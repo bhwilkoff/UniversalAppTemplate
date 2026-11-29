@@ -43,17 +43,17 @@ separate words. One tick, one commit.
   phone: whether Meet keeps the call's sound going when someone switches
   to the browser, and how Excalidraw's touch toolbar looks there.
 
-- **Thursday with Alexis: the demo is ready.** "Seeing Through Chance" is
-  in your gmail Drive (Human Shaped sessions): two of Alexis's models, The
-  Positive Test (a copy each) and Praise or Yell? (one shared), with slides,
-  three questions, and a workbook. The run sheet is
+- **Thursday with Alexis: the demo is ready.** "Base Rates and Regression"
+  is in your gmail Drive (Human Shaped sessions): The Positive Test (a copy
+  each), a room question after counting, the flight instructor, Praise or
+  Yell? (one shared), one word, a workbook, and credits. The run sheet is
   ~/.humanshaped/alexis-demo/run-sheet.md: Start a session, then press the
   big button at the foot of the panel for each step.
 
 - **A Minerva slip to undo (my mistake):** my first save of the demo went to
   your Minerva Drive, because I pressed the wrong account in Google's
   window. It made a "Human Shaped sessions" folder with "Seeing Through
-  Chance.json". I have not opened that account; delete both when you like.
+  Chance.json" (an earlier version). I have not opened that account; delete both when you like.
 
 - **Delete "Randomness test (delete me).json" and "What did you notice?
   answers 2026-11-28.csv"** in your Drive's Human Shaped sessions folder
@@ -655,3 +655,15 @@ breakout state.
   Next: The Positive Test, Next: One word. 755 node tests pass. Not
   later fresh call (rqa-zhkf-gqg): the welcome read Seeing Through Chance
   with Next: Welcome.
+- 2026-11-28, tick 31 (Ben: "Does the content actually make any sense?",
+  then "Yes. Let's make those updates."). The demo became "Base Rates and
+  Regression": dropped the routine slide, the repeated guess, and the
+  ranking; a room question after The Positive Test shows whether the room
+  moved; a bridge slide names the shared mistake; the one-word question
+  asks what changed the landings. Saved over the same gmail file (account
+  checked), reopened in the panel, and run in a real call (bjg-hdvq-ber)
+  with the phone page and two terminal people: every part, the phone
+  locking in a guess and counting 1,000 people, "luck" on the stage.
+  Fixed on the way: a model's credit covered its own Previous and Next on
+  a phone (now a strip under the model); a planned slides part that builds
+  started whole (now its first point).
