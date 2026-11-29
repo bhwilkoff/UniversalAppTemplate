@@ -36,6 +36,13 @@ separate words. One tick, one commit.
   everyone's pointers, and sends its own pointer; drawing with the mouse in
   Safari is the one thing I could not drive.
 
+- **Phones, needing a real one (P4):** a person on a phone joins the call
+  in the Meet app, then opens humanshaped.org/room in the browser and types
+  the call's code (or scans the code on the stage's welcome). Everything
+  passed at phone size in Chrome and in a real call, but not on a real
+  phone: whether Meet keeps the call's sound going when someone switches
+  to the browser, and how Excalidraw's touch toolbar looks there.
+
 - **Thursday with Alexis: a run sheet.** In any Meet call, open Human
   Shaped and press Start a session (no account). Tools, then Give
   everyone a model: pick one and choose "A copy for each person" (each
@@ -145,6 +152,13 @@ by the Course Builder import or by SQL.
 - [x] C7. More than two people: extra participants from the terminal in a real call (drawing, workbook, shared model).
 - [x] C8. A Drive session's slide picture drawn on a stage in a call.
 - [x] C9. In a call: the "On the stage" color and "Just you".
+
+### P. Phones (Ben, November 28: "Is there any way that we could allow mobile users to connect to a Google meet add-on session even though these kinds of add-ons don't work on the mobile version of Google Meet?", then "Yes. Please build and test.")
+
+- [x] P1. The room page holds the stage and the panel together: beside each other wide, stacked on a phone.
+- [x] P2. A way in: /room/ asks for the call's code (with or without dashes, or the whole Meet link); the Meet stage's welcome shows the room's address and a code to scan; the host's People says "On a phone, or without the add-on".
+- [x] P3. Tested at phone size and in a real Meet call (tick 29).
+- [ ] P4. A real iPhone and Android phone in a call (needs Ben or someone with a phone).
 
 ### I. Ideas at Play (demo for Ben's meeting with Alexis, Thursday December 3)
 
@@ -592,3 +606,31 @@ breakout state.
   session ended the workbook line said answers would leave later. C5: see
   For Ben. Test data: Randomness file now has the star-field picture (in
   Ben's Drive, link readable), "Quick check (delete me) answers" CSV.
+- 2026-11-28, tick 29 (P1 to P3, 37b99bcd and after). The room page is
+  now the stage and the panel together (room-page.js, room/index.html):
+  the panel mounts first so the stage in the frame reads the same room
+  key, and the room counts one person; the stage knows it is framed by
+  this site and drops its own name box and reaction strip, and points a
+  workbook to "the panel". On a phone the stage is drawn at 640 by 360 and
+  scaled down whole (at its own size the choices ran off it), grows on its
+  own for drawing or a website and goes back after; a guest is asked their
+  name first; Keep a copy downloads outside Meet; the stage frame carries
+  a version stamp because Pages let a browser keep an older stage page.
+  /room/ with no code asks for one (RoomLib.typed, tested). The Meet
+  stage's welcome shows the room's address and a code to scan
+  (qrcode-generator 1.4.4 from jsdelivr, pinned with its hash). 754 node
+  tests pass. **Verified:** in a 390 by 780 frame against a terminal host
+  (zzz-phon-tst): the code box (a short code refused, a pasted Meet link
+  and a spaced code accepted), slides, a name, a choice answer counted
+  once under the name, an order (Sound, Slides, Video reached the room as
+  places 1, 3, 2), a workbook answered and collected by the host, Keep a
+  copy built with the answers (caught in the page, nothing downloaded),
+  breakout rooms with Join room 1, drawing a rectangle that a late stage
+  received, the stage growing for drawing and shrinking for slides; the
+  wide layout side by side. In a real Meet call (zua-kgoh-uzv, Ben's
+  leader profile): Start a session showed the code to scan and
+  humanshaped.org/room/?zua-kgoh-uzv on the stage; the phone frame joined
+  ("2 here"), answered the host's question, and the host's panel read 1
+  answer with the phone user's name in People; End the session reached
+  the phone page. Not verified: a real phone (P4), scanning the code with
+  a camera.

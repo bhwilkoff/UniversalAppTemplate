@@ -110,7 +110,7 @@ role you hold and the role named on the page, never a switcher.
 | `/meet/` | The Meet add-on: what it does in a session, in any other call, adding it, what it never does | Add it to Google Meet |
 | `/meet/before/` | Trying the add-on in a call of your own before a first session, and the move that brings the stage back | Start a call of your own |
 | `/meet/built/` | How the add-on was built with an agent, a Course Builder course running in Meet, and the template and skills to take away (shared after demos) | Open the template |
-| `/room/?<code>` | An open room's main stage, for people without the add-on | Answer, add to the board, react |
+| `/room/` and `/room/?<code>` | Anyone in the call whose Meet cannot run the add-on (a phone) or who has not installed it | With no code: the call's code, typed or pasted however it comes. With a code: the main stage and the open room's panel together, side by side on a wide screen, the stage over the panel on a phone (scaled down whole, growing on its own for drawing or a website, Larger stage by hand); a name first, answering every question kind including an order, workbooks with Keep a copy as a download, breakout links, reactions and stances, drawing together |
 | `/apps/`, `/apps/app/?…` | Apps built this way; one app | Read, open the app |
 | `/events/`, `/start/…` | Events; kits for running one | Read, add an event |
 | `/showcase/?c=` | One cohort's public showing | Read, come to it |
