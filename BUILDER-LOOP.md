@@ -43,19 +43,17 @@ separate words. One tick, one commit.
   phone: whether Meet keeps the call's sound going when someone switches
   to the browser, and how Excalidraw's touch toolbar looks there.
 
-- **Thursday with Alexis: a run sheet.** In any Meet call, open Human
-  Shaped and press Start a session (no account). Tools, then Give
-  everyone a model: pick one and choose "A copy for each person" (each
-  person explores alone) or "One model everyone shares" (anyone's
-  change appears on every stage). 76 of the 77 models can be shared;
-  "Python together" cannot, and the picker says so. Some models keep
-  a person's prediction private by their own design (Selection bias
-  does not show others' prediction picks), while their sliders and
-  settings do travel. For a whole planned session, open /plan/
-  beforehand, add slides, a question, a model, and a workbook, save it
-  to your Drive, and in the call open it from Slides, then Open from
-  my Drive. Every stage shows each model's title, author, Ideas at
-  Play, and CC BY 4.0.
+- **Thursday with Alexis: the demo is ready.** "Seeing Through Chance" is
+  in your gmail Drive (Human Shaped sessions): two of Alexis's models, The
+  Positive Test (a copy each) and Praise or Yell? (one shared), with slides,
+  three questions, and a workbook. The run sheet is
+  ~/.humanshaped/alexis-demo/run-sheet.md: Start a session, then press the
+  big button at the foot of the panel for each step.
+
+- **A Minerva slip to undo (my mistake):** my first save of the demo went to
+  your Minerva Drive, because I pressed the wrong account in Google's
+  window. It made a "Human Shaped sessions" folder with "Seeing Through
+  Chance.json". I have not opened that account; delete both when you like.
 
 - **Delete "Randomness test (delete me).json" and "What did you notice?
   answers 2026-11-28.csv"** in your Drive's Human Shaped sessions folder
@@ -636,3 +634,23 @@ breakout state.
   the same code drawn from the same library decodes with zbar to
   https://humanshaped.org/room/?zua-kgoh-uzv (white border widened to
   the standard four modules after).
+
+- 2026-11-28, tick 30 (the demo for Alexis). "Seeing Through Chance"
+  (~/.humanshaped/alexis-demo/build.py, nine parts: slides with a kinetic
+  path, a guess, The Positive Test for each person, one word, a slide,
+  Praise or Yell? shared, an order, a workbook, kinetic credits), saved
+  from /plan/ to Ben's gmail Drive (the account checked with Drive's about
+  call after a first save went to Minerva by a wrong click). Rehearsed in a
+  real Meet call (mfb-stai-dgu) with the phone page and two terminal
+  people: every part ran; the Meet stage showed each model's credit; the
+  phone stage grew for models and shrank for questions; Praise or Yell?'s
+  step and dials travelled both ways (Luck's share 90% reached the phone),
+  each person locking in their own guess first. Found and fixed: the
+  host's button read "Last slide" or "Back to the slides" in a planned
+  session (now "Next: <part>", tested); a new session began its plan where
+  the last one stopped and took the last slides' title; the phone panel
+  did not scroll (taller than its space); the stage's own reaction strip
+  showed on the phone page over a model. Checked in a fresh call
+  (qbn-guzc-quq): Next: Welcome, Next: Your guess, Close the question,
+  Next: The Positive Test, Next: One word. 755 node tests pass. Not
+  verified: the welcome title fix in a fresh call (pushed after it).
