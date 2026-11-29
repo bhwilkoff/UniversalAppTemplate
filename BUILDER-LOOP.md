@@ -55,10 +55,6 @@ separate words. One tick, one commit.
   window. It made a "Human Shaped sessions" folder with "Seeing Through
   Chance.json" (an earlier version). I have not opened that account; delete both when you like.
 
-- **Delete "Randomness test (delete me).json" and "What did you notice?
-  answers 2026-11-28.csv"** in your Drive's Human Shaped sessions folder
-  when you like; they are test files.
-
 - **Credentials in a cohort on another subject.** A credential today
   needs an app ("Needs a repository and a live address"). In a custom
   cohort the app fields are hidden, so no learner there can earn one.
@@ -669,3 +665,12 @@ breakout state.
   started whole (now its first point).  Both fixes seen in a fresh call (cei-yujs-fqa): the credit strip under
   The Positive Test, and Thank you starting with its first block and Next
   point.
+- 2026-11-28, cleanup (Ben: "Yes. Go with your suggestions for cleanup."):
+  140 local branches deleted, each first checked as contained in main or
+  site (git branch -d, then -D only after merge-base --is-ancestor site);
+  the merged .wt-template-keychain worktree removed. Left: main, site, and
+  m10-submit (an October 3 agent worktree with one uncommitted file, never
+  merged or pushed, for Ben to decide). Eight test files in Ben's gmail
+  Drive moved to the trash (restorable for 30 days), each name checked
+  against its id first; only "Base Rates and Regression.json" remains. The
+  Minerva copy stays for Ben.
