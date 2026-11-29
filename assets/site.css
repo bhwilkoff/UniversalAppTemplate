@@ -3835,8 +3835,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .room-page[hidden] { display: none; }
 .room-stage { position: relative; min-width: 0; min-height: 0; background: #000; }
 .room-stage-frame { display: block; width: 100%; height: 100%; border: 0; }
-.room-panel { min-height: 0; height: 100%; border-left: 1px solid var(--rule); overflow: hidden; }
-.room-panel .p2 { height: 100%; }
+.room-panel { min-height: 0; height: 100%; border-left: 1px solid var(--rule); overflow: hidden; display: flex; flex-direction: column; }
+.room-panel > .account-state:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.room-panel .p2 { flex: 1 1 auto; height: auto; min-height: 0; }
 .room-stage-size { display: none; }
 @media (max-width: 799px) {
   .room-page { display: flex; flex-direction: column; }
