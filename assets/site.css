@@ -3830,7 +3830,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .room-ask-form label { font-weight: 600; }
 .room-ask-form input { font: inherit; font-size: 1.25rem; letter-spacing: 0.04em; padding: 0.6rem 0.75rem; border: 1px solid var(--edge, var(--rule)); border-radius: 8px; background: var(--card, transparent); color: var(--ink); min-width: 0; }
 .room-ask-form .btn-primary { justify-self: start; }
-.room-ask-error { color: var(--error, #b3261e); margin: 0; }
+.room-ask-error { color: var(--accent); font-weight: 600; margin: 0; }
 .room-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; height: 100dvh; }
 .room-page[hidden] { display: none; }
 .room-stage { position: relative; min-width: 0; min-height: 0; background: #000; }

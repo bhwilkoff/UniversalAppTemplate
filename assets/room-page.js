@@ -25,6 +25,7 @@
   var root = document.querySelector('[data-addon]');
   // The panel first: it makes this browser's room key, which the stage in
   // the frame then reads, so the room counts one person and not two.
+  root.querySelector('[data-state="open"]').hidden = false;
   window.OpenRoom.mount({ root: root, code: code, side: null, stageHere: true, name: '' });
 
   var box = document.querySelector('[data-room-stage]');
