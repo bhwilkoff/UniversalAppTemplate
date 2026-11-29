@@ -3843,7 +3843,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
   .room-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: 45dvh; }
   .room-page.is-big .room-stage { aspect-ratio: auto; height: 72dvh; max-height: none; }
   .room-panel { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); }
-  .room-stage-size { display: block; position: absolute; right: 8px; bottom: 8px; z-index: 2; font: 500 12px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: 7px 10px; border-radius: 999px; border: 0; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; }
+  .room-stage-size { display: block; position: absolute; right: 8px; top: 8px; z-index: 2; font: 500 12px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: 7px 10px; border-radius: 999px; border: 0; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; }
 }
 /* The stage inside that page: the panel under it holds the reactions. */
 .addon-stage.is-embedded .stage-reacts { display: none; }
