@@ -26,7 +26,7 @@
   // Framed by this site itself: the room's own page (room-page.js), which
   // holds this stage beside its panel.
   var embedded = false;
-  if (framed) { try { embedded = window.top.location.origin === location.origin; } catch (e) { embedded = false; } }
+  if (framed) { try { embedded = window.parent.location.origin === location.origin; } catch (e) { embedded = false; } }
   var roomPage = !!roomCode && (!framed || embedded);
   if (embedded) root.classList.add('is-embedded');
   if (!A || !L || (!roomPage && (!framed || !window.meet || !window.meet.addon))) { show('outside'); return; }
