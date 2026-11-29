@@ -868,8 +868,8 @@
     $('[data-rw-link]').textContent = url.replace(/^https?:\/\//, '');
     var qr = window.qrcode(0, 'M'); qr.addData(url); qr.make();
     var n = qr.getModuleCount(), d = '';
-    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (qr.isDark(y, x)) d += 'M' + (x + 2) + ' ' + (y + 2) + 'h1v1h-1z';
-    $('[data-rw-qr]').innerHTML = '<svg viewBox="0 0 ' + (n + 4) + ' ' + (n + 4) + '" role="img" aria-label="A code to scan for ' + url + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (qr.isDark(y, x)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
+    $('[data-rw-qr]').innerHTML = '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" role="img" aria-label="A code to scan for ' + url + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
   }
   function drawRoomBoard() {
     $('[data-rb-prompt]').textContent = view.prompt;

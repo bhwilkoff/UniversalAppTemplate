@@ -632,5 +632,7 @@ breakout state.
   humanshaped.org/room/?zua-kgoh-uzv on the stage; the phone frame joined
   ("2 here"), answered the host's question, and the host's panel read 1
   answer with the phone user's name in People; End the session reached
-  the phone page. Not verified: a real phone (P4), scanning the code with
-  a camera.
+  the phone page. Not verified: a real phone (P4), scanning with a camera;
+  the same code drawn from the same library decodes with zbar to
+  https://humanshaped.org/room/?zua-kgoh-uzv (white border widened to
+  the standard four modules after).
