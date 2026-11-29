@@ -488,6 +488,14 @@
       return row;
     }
     function guestNow(pane) {
+      // On the room's own page nobody's name comes from Meet, so a person
+      // without one is asked first; the host and the room see it.
+      if (o.stageHere && !client.name()) {
+        var who = el('div', 'p2-group');
+        who.appendChild(el('h2', null, 'Your name'));
+        nameField(who);
+        pane.appendChild(who);
+      }
       if (room.canTakeOver) pane.appendChild(btn('Take over as host', 'btn-secondary', function () { send({ t: 'claim' }); }));
       if (room.groups) groupsNow(pane, false);
       if (room.workbook && room.workbook.open) workbookGuest(pane);
