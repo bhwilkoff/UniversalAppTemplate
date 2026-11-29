@@ -172,3 +172,9 @@ test('a code typed on the room page, however it is written', () => {
   assert.equal(R.typed(''), null);
   assert.equal(R.typed('123-4567-890'), null);
 });
+
+test('a workbook on the room page’s own stage points to the panel there', () => {
+  const r = room({ show: 'workbook', workbook: { id: 'w1', title: 'Notes', blocks: [], open: true } });
+  assert.match(R.toView(r, {}).card.body, /beside the call/);
+  assert.equal(R.toView(r, { here: true }).card.body, 'Answer “Notes” in the panel.');
+});

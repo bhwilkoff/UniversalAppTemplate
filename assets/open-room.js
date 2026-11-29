@@ -991,7 +991,7 @@
       var f = el('form', 'open-add'), i = field('input', 'Your name', client.name()); i.maxLength = 60; i.autocomplete = 'name';
       var s = el('button', 'btn-secondary', 'Save'); s.type = 'submit';
       f.appendChild(i); f.appendChild(s);
-      f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; });
+      f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; i.blur(); });
       pane.appendChild(f);
     }
     function drawPeople() {
