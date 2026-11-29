@@ -36,12 +36,25 @@
   f.allow = 'fullscreen; clipboard-write';
   box.insertBefore(f, box.firstChild);
 
-  // A phone's stage is small; one press gives it most of the screen.
+  // A stage narrower than a laptop's is drawn at a small laptop's size and
+  // scaled down whole, so a question and its choices keep their layout (at
+  // a phone's own size the choices ran off the stage). Larger stage gives
+  // it most of the screen at its own size.
+  var W = 640, H = 360;
+  function scale() {
+    var w = box.clientWidth, small = w < W && !page.classList.contains('is-big');
+    f.style.width = small ? W + 'px' : '';
+    f.style.height = small ? H + 'px' : '';
+    f.style.transform = small ? 'scale(' + (w / W) + ')' : '';
+  }
+  if (window.ResizeObserver) new ResizeObserver(scale).observe(box);
+  scale();
   var size = document.querySelector('[data-room-size]');
   size.addEventListener('click', function () {
     var big = !page.classList.contains('is-big');
     page.classList.toggle('is-big', big);
     size.setAttribute('aria-pressed', String(big));
     size.textContent = big ? 'Smaller stage' : 'Larger stage';
+    scale();
   });
 })();

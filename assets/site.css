@@ -3856,3 +3856,5 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .room-phone strong { display: block; color: var(--ink); overflow-wrap: anywhere; }
 .is-room.is-embedded { --foot: 0px; }
 .is-room.is-embedded.has-stance .stage-ready:not([hidden]) { padding-bottom: 2vmin; }
+.room-stage { overflow: hidden; }
+.room-stage-frame { transform-origin: 0 0; }
