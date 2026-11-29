@@ -68,6 +68,8 @@
     }
     function startRoom() {
       if (lobby && lobby.input.value.trim() !== client.name()) client.setName(lobby.input.value);
+      // A new session runs its plan from the top, not from where the last one stopped.
+      if (plan) { plan.at = null; put(PLAN, JSON.stringify(plan)); }
       send({ t: 'start', title: R.titleOf(talk) });
       sendTalk(false);
       if (!stageUp()) openStage();
