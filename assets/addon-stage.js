@@ -757,6 +757,9 @@
     var mine = roomMine && roomState.question && roomMine.id === roomState.question.id ? roomMine.answer : null;
     view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.STARTER } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded });
     show('ready'); draw();
+    // The room's own page enlarges this stage for what people use with their
+    // hands (drawing, a website or model) and lets it go after.
+    if (embedded) try { window.parent.postMessage({ hsRoomPage: 'mode', mode: view.mode }, location.origin); } catch (e) {}
     // A room's answers carry no names, so the cohort's line about leaders does not apply.
     $('[data-answer-panel]').hidden = true;
     var st = roomState.stance;

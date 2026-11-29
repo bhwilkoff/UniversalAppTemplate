@@ -50,11 +50,25 @@
   if (window.ResizeObserver) new ResizeObserver(scale).observe(box);
   scale();
   var size = document.querySelector('[data-room-size]');
-  size.addEventListener('click', function () {
-    var big = !page.classList.contains('is-big');
+  function setBig(big) {
     page.classList.toggle('is-big', big);
     size.setAttribute('aria-pressed', String(big));
     size.textContent = big ? 'Smaller stage' : 'Larger stage';
     scale();
+  }
+  // Drawing together or a website on the stage is used with one's hands, so
+  // the stage grows for it on its own; a person's own choice wins until the
+  // stage shows something else.
+  var HANDS = ['roomdraw', 'page'], mode = '', grew = false, chose = false;
+  size.addEventListener('click', function () { chose = true; grew = false; setBig(!page.classList.contains('is-big')); });
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.source !== f.contentWindow || e.origin !== location.origin || !d || d.hsRoomPage !== 'mode' || d.mode === mode) return;
+    mode = d.mode;
+    if (box.clientWidth >= W && !page.classList.contains('is-big')) return;
+    var hands = HANDS.indexOf(mode) >= 0;
+    if (hands && !chose && !page.classList.contains('is-big')) { grew = true; setBig(true); }
+    else if (!hands && grew) { grew = false; setBig(false); }
+    if (!hands) chose = false;
   });
 })();
