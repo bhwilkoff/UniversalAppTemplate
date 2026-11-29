@@ -149,6 +149,40 @@ where to look, or what to focus on.
   panel and a stage per pretend person, answering, drawing, and pointing when
   the room asks, turns a two-profile test into a four-person call.
 
+## Phones: the call's room on its own page (measured 2026-11-28)
+
+Meet's phone apps do not run a web add-on. Android runs only add-ons built
+as Android apps with Google's Android kit (last listed as alpha), and
+iOS runs none; a web add-on there is "Unavailable" ("Can't join the
+activity"). Building a native Android add-on would still leave iPhones
+out. What reaches every phone is a web page for the call's room:
+
+- **One address per call, keyed by the Meet code**, that holds the main
+  stage and the side panel together: side by side on a wide screen, the
+  stage over the panel on a phone. The person keeps the Meet app for sound
+  and video and opens the page in the browser.
+- **Mount the panel before framing the stage**, so the stage reads the
+  same device secret and the room counts one person, as it does for the
+  panel and stage inside Meet.
+- **The stage knows it is framed by its own site** (`window.parent` is
+  same-origin; inside Meet that check throws) and drops what the panel
+  already does, such as its name box and reaction strip.
+- **Draw a phone's stage at a small laptop's size and scale it down
+  whole** (640 by 360 into the phone's width). At the phone's own size a
+  question's choices ran off the stage even at the smallest zoom the fit
+  allows. Let it grow on its own for whatever people use with their hands
+  (a shared drawing, a website) and go back after; a button does it by hand.
+- **Ask for a name first**: nothing in the page knows who the person is.
+- **Downloads work outside Meet**: a file the panel opens in a window
+  inside Meet can download directly on the page.
+- **The way in**: the address with no code asks for one and reads it
+  however it comes (with or without dashes, spaces, or the whole Meet
+  link). The stage's welcome inside Meet shows the address and a code to
+  scan with a full four-module white border, since stages are often dark.
+- **Stamp the framed stage's address with a version**, or a browser that
+  kept an older stage page (the ten-minute cache) loads it beside a newer
+  panel.
+
 ## Fitting content to any stage
 
 The stage is whatever size Meet gives it: a laptop with the panel open leaves
