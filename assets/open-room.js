@@ -69,7 +69,12 @@
     function startRoom() {
       if (lobby && lobby.input.value.trim() !== client.name()) client.setName(lobby.input.value);
       // A new session runs its plan from the top, not from where the last one stopped.
-      if (plan) { plan.at = null; put(PLAN, JSON.stringify(plan)); }
+      // Its first slides go to the room, not the ones the last session ended on.
+      if (plan) {
+        plan.at = null; put(PLAN, JSON.stringify(plan));
+        var first = plan.parts.filter(function (p) { return p.kind === 'talk'; })[0];
+        if (first) { talk = first.slides; put(TALK, talk); slidesKey = null; }
+      }
       send({ t: 'start', title: (plan && plan.title) || R.titleOf(talk) });
       sendTalk(false);
       if (!stageUp()) openStage();
