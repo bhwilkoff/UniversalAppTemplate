@@ -105,10 +105,19 @@
   }
 
   // What the host's one button does next.
+  // s.planNext ({ title, part }): a planned session's next part, which the
+  // button offers once there is no slide left to move to here (found
+  // rehearsing a demo: the last slide read "Last slide" and a model on the
+  // stage offered "Back to the slides" while the next part waited in the list).
   function nextStep(room, s) {
     s = s || {};
     if (!s.stageOn) return { label: 'Open the main stage', act: 'stage' };
     if (room.show === 'question') return { label: 'Close the question', act: 'close' };
+    var step = slideStep(room, s);
+    if (s.planNext && step.act !== 'next') return { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part };
+    return step;
+  }
+  function slideStep(room, s) {
     var list = s.stops || [];
     if (room.show !== 'slides') {
       if (!list.length) return { label: 'Write your slides', act: 'talk' };

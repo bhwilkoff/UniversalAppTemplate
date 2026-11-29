@@ -105,7 +105,7 @@
     function drawTop() {
       if (!F || !room || !room.on) return;
       var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : null;
-      var on = stageUp(), step = host ? R.nextStep(room, { stageOn: on, stops: stops() }) : null;
+      var on = stageUp(), step = host ? R.nextStep(room, { stageOn: on, stops: stops(), planNext: planNext() }) : null;
       var chips = [];
       if (host) chips.push({ text: on ? 'Stage on' : 'Stage off', on: on });
       chips.push({ text: R.here(room.here), on: false });
@@ -118,8 +118,15 @@
     }
     setInterval(function () { if (room && room.clock) drawTop(); }, 1000);
 
+    // A planned session's next part, for the button at the foot.
+    function planNext() {
+      if (!plan) return null;
+      var n = plan.at == null ? 0 : plan.at + 1;
+      return n < plan.parts.length ? { title: plan.parts[n].title, part: n } : null;
+    }
     function next() {
-      var step = R.nextStep(room, { stageOn: stageUp(), stops: stops() });
+      var step = R.nextStep(room, { stageOn: stageUp(), stops: stops(), planNext: planNext() });
+      if (step.act === 'part') return runPart(step.part);
       if (step.act === 'stage') return openStage();
       if (step.act === 'close') return send({ t: 'close' });
       if (step.act === 'talk') return F.show('slides');
@@ -235,7 +242,7 @@
       plan.at = i; put(PLAN, JSON.stringify(plan));
       if (part.kind === 'talk') { talk = part.slides; put(TALK, talk); slidesKey = null; sendTalk(true); }
       else P.messages(part).forEach(send);
-      nowKey = null; drawNow();
+      nowKey = null; drawNow(); drawTop();
     }
     function planNow(pane) {
       var box = el('section', 'p2-group open-plan');

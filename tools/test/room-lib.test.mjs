@@ -178,3 +178,15 @@ test('a workbook on the room page’s own stage points to the panel there', () =
   assert.match(R.toView(r, {}).card.body, /beside the call/);
   assert.equal(R.toView(r, { here: true }).card.body, 'Answer “Notes” in the panel.');
 });
+
+test('a planned session’s next part waits until the slides here are done', () => {
+  const stops = [{ slide: 0, shown: 0 }, { slide: 1, shown: 0 }];
+  const planNext = { title: 'Your guess', part: 1 };
+  assert.equal(R.nextStep(room({ show: 'slides', at: 0 }), { stageOn: true, stops, planNext }).act, 'next');
+  const last = R.nextStep(room({ show: 'slides', at: 1 }), { stageOn: true, stops, planNext });
+  assert.deepEqual([last.label, last.act, last.part], ['Next: Your guess', 'part', 1]);
+  assert.equal(R.nextStep(room({ show: 'page' }), { stageOn: true, stops, planNext }).label, 'Next: Your guess');
+  assert.equal(R.nextStep(room({ show: 'question' }), { stageOn: true, stops, planNext }).act, 'close');
+  assert.equal(R.nextStep(room({ show: 'slides' }), { stageOn: false, stops, planNext }).act, 'stage');
+  assert.equal(R.nextStep(room({ show: 'slides', at: 1 }), { stageOn: true, stops }).label, 'Last slide');
+});
