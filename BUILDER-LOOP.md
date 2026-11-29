@@ -653,4 +653,5 @@ breakout state.
   showed on the phone page over a model. Checked in a fresh call
   (qbn-guzc-quq): Next: Welcome, Next: Your guess, Close the question,
   Next: The Positive Test, Next: One word. 755 node tests pass. Not
-  verified: the welcome title fix in a fresh call (pushed after it).
+  later fresh call (rqa-zhkf-gqg): the welcome read Seeing Through Chance
+  with Next: Welcome.
