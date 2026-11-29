@@ -23,7 +23,12 @@
   // An open room (ADDON-DESIGN.md): this stage takes what it shows from the
   // room itself, inside Meet or on the room's own page.
   var RL = window.RoomLib, roomCode = RL ? RL.codeOfSearch(location.search) : null;
-  var roomPage = !!roomCode && !framed;
+  // Framed by this site itself: the room's own page (room-page.js), which
+  // holds this stage beside its panel.
+  var embedded = false;
+  if (framed) { try { embedded = window.top.location.origin === location.origin; } catch (e) { embedded = false; } }
+  var roomPage = !!roomCode && (!framed || embedded);
+  if (embedded) root.classList.add('is-embedded');
   if (!A || !L || (!roomPage && (!framed || !window.meet || !window.meet.addon))) { show('outside'); return; }
 
   function clockText(part) {
@@ -802,7 +807,8 @@
       if (k.stance) room.send({ t: 'stance', stance: k.stance });
     });
     var name = $('[data-rw-name]');
-    name.hidden = !roomPage || !!window.RoomClient.savedName();
+    name.hidden = !roomPage || embedded || !!window.RoomClient.savedName();
+    if (embedded) $('[data-answer-panel]').textContent = 'Put these in order in the panel.';
     name.addEventListener('submit', function (e) { e.preventDefault(); room.setName(name.querySelector('input').value); name.hidden = true; });
     $('[data-rb-form]').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -844,6 +850,23 @@
     $('[data-rw-kicker]').textContent = 'Welcome';
     $('[data-rw-title]').textContent = view.waiting ? 'This session has not started yet.' : (view.title || 'The session is about to begin.');
     $('[data-rw-host]').textContent = view.host ? 'With ' + view.host : '';
+    drawPhoneWay();
+  }
+  // Inside Meet, the welcome shows the way in for anyone whose Meet cannot
+  // run the add-on (a phone): the room's address and a code to scan.
+  var phoneDrawn = false;
+  function drawPhoneWay() {
+    var box = $('[data-rw-phone]');
+    if (!box || roomPage || !window.qrcode) return;
+    box.hidden = false;
+    if (phoneDrawn) return;
+    phoneDrawn = true;
+    var url = RL.link(location.origin, roomCode);
+    $('[data-rw-link]').textContent = url.replace(/^https?:\/\//, '');
+    var qr = window.qrcode(0, 'M'); qr.addData(url); qr.make();
+    var n = qr.getModuleCount(), d = '';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (qr.isDark(y, x)) d += 'M' + (x + 2) + ' ' + (y + 2) + 'h1v1h-1z';
+    $('[data-rw-qr]').innerHTML = '<svg viewBox="0 0 ' + (n + 4) + ' ' + (n + 4) + '" role="img" aria-label="A code to scan for ' + url + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
   }
   function drawRoomBoard() {
     $('[data-rb-prompt]').textContent = view.prompt;

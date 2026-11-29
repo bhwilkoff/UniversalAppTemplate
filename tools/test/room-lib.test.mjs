@@ -160,3 +160,15 @@ test('only a copy of the site on this computer stops asking the live rooms, afte
   assert.equal(R.refusedHere(500, 'humanshaped.org', live), false);
   assert.equal(R.refusedHere(500, 'localhost', 'http://localhost:8787'), false);
 });
+
+test('a code typed on the room page, however it is written', () => {
+  assert.equal(R.typed('abc-defg-hij'), 'abc-defg-hij');
+  assert.equal(R.typed(' ABC DEFG HIJ '), 'abc-defg-hij');
+  assert.equal(R.typed('abcdefghij'), 'abc-defg-hij');
+  assert.equal(R.typed('https://meet.google.com/abc-defg-hij?authuser=0'), 'abc-defg-hij');
+  assert.equal(R.typed('meet.google.com/abc-defg-hij'), 'abc-defg-hij');
+  assert.equal(R.typed('abc-defg-hi'), null);
+  assert.equal(R.typed('abc-defg-hijk'), null);
+  assert.equal(R.typed(''), null);
+  assert.equal(R.typed('123-4567-890'), null);
+});

@@ -13,6 +13,14 @@
     var named = /(?:^|&)room=([a-z-]+)/.exec(q);
     return code(named ? named[1] : q.split('&')[0]);
   }
+  // A code as a person types it into the room page: the Meet code with or
+  // without its dashes, in any case, with spaces, or the call's whole link.
+  function typed(s) {
+    s = String(s == null ? '' : s).trim().toLowerCase();
+    var m = /meet\.google\.com\/([a-z-]+)/.exec(s);
+    var letters = (m ? m[1] : s).replace(/[^a-z]/g, '');
+    return letters.length === 10 ? code(letters.slice(0, 3) + '-' + letters.slice(3, 7) + '-' + letters.slice(7)) : null;
+  }
   function link(origin, c) { return origin + '/room/?' + c; }
   function socket(base, c) { return String(base).replace(/^http/, 'ws').replace(/\/$/, '') + '/room/' + c; }
 
@@ -178,7 +186,7 @@
     return tries >= 5 && local.test(pageHost || '') && !local.test(new URL(rooms).hostname);
   }
 
-  var lib = { retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame };
+  var lib = { retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

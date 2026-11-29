@@ -57,6 +57,8 @@
     function sendTalk(show) { send({ t: 'talk', text: deck(), title: R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
 
     function openStage() {
+      // The room's own page holds its stage already.
+      if (o.stageHere) return;
       if (!o.side) return say('Open this in Google Meet to use the main stage.');
       say('');
       Promise.resolve(o.side.startActivity({ mainStageUrl: location.origin + '/addon/stage/?room=' + o.code, sidePanelUrl: location.origin + '/addon/' })).then(function () {
@@ -142,13 +144,15 @@
     function buildLobby() {
       var s = el('div', 'open-lobby');
       s.innerHTML = '<p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>';
-      s.appendChild(el('h1', null, ended ? 'That session has ended.' : 'Teach this call together.'));
+      // On the room's own page, most people came to join a session, not run one.
+      var joining = !!o.stageHere && !ended;
+      s.appendChild(el('h1', null, ended ? 'That session has ended.' : joining ? 'The session has not started yet.' : 'Teach this call together.'));
       if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
-      s.appendChild(el('p', 'small', 'Slides, questions, a vote on ideas, and websites you build, for everyone here.'));
+      s.appendChild(el('p', 'small', joining ? 'It appears here when someone in the call starts it.' : 'Slides, questions, a vote on ideas, and websites you build, for everyone here.'));
       var input = field('input', 'Your name', client.name());
       input.maxLength = 60; input.autocomplete = 'name';
       s.appendChild(input);
-      s.appendChild(btn('Start a session', 'btn-primary', startRoom));
+      s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'btn-secondary' : 'btn-primary', startRoom));
       s.appendChild(el('p', 'small', 'Free, with no account. The room is erased when the call ends.'));
       s.appendChild(status);
       if (leads.length && o.runSession) s.appendChild(runPick());
@@ -397,6 +401,15 @@
       (function () {
         var md = window.SessionPlan ? window.SessionPlan.myCopy(w, a) : '';
         var name = w.title.replace(/[^A-Za-z0-9 ._-]+/g, '').trim().slice(0, 80) + '.md';
+        // Outside Meet (the room's own page, often on a phone) the file
+        // downloads at once; Meet's panel cannot download, so it opens a window.
+        if (!o.side) {
+          var dl = document.createElement('a');
+          dl.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+          dl.download = name; document.body.appendChild(dl); dl.click(); dl.remove();
+          setTimeout(function () { URL.revokeObjectURL(dl.href); }, 60000);
+          return;
+        }
         var win = window.open('', '_blank');
         if (!win) return say('The copy could not open. Allow pop-ups for this call and try again.');
         var d = win.document;
@@ -995,7 +1008,7 @@
       inRoom.appendChild(ul);
       pane.appendChild(inRoom);
       var g = el('div', 'p2-group');
-      g.appendChild(el('h2', null, 'Join without the add-on'));
+      g.appendChild(el('h2', null, 'On a phone, or without the add-on'));
       var url = R.link(location.origin, o.code);
       g.appendChild(el('p', 'small open-link', url));
       var copy = btn('Copy the link', 'btn-secondary', function () {

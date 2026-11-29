@@ -2,16 +2,63 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Human Shaped room</title>
+  <meta name="description" content="An open room's main stage and panel, for anyone in the call on a phone or without the add-on.">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/assets/favicon.svg?v=20261006q" type="image/svg+xml">
-  <script>
-    // A room's own address, /room/?abc-defg-hij: the main stage, for people
-    // without the add-on (ADDON-DESIGN.md, "Open rooms").
-    var c = /^\?([a-z]{3}-[a-z]{4}-[a-z]{3})$/.exec(location.search);
-    location.replace(c ? '/addon/stage/?room=' + c[1] : '/meet/');
-  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css?v=20261128v">
 </head>
-<body></body>
+<body class="addon-body room-page-body" data-no-app-nav>
+  <!-- An open room's own address, /room/?abc-defg-hij (ADDON-DESIGN.md, "Open
+       rooms"): Meet's mobile apps cannot run a web add-on, so a person on a
+       phone, or anyone without the add-on, opens this beside the call. The
+       main stage and the side panel, together. Words by Claude, awaiting
+       Ben's review. -->
+  <section class="room-ask" data-room-ask hidden>
+    <p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>
+    <h1>Join the session in your call</h1>
+    <form class="room-ask-form" data-room-ask-form novalidate>
+      <label for="room-code">The call’s code</label>
+      <input id="room-code" name="code" placeholder="abc-defg-hij" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
+      <button class="btn-primary" type="submit">Join</button>
+      <p class="small room-ask-error" data-room-ask-error role="alert" hidden>That is not a Meet code. It has three letters, four, and three, like abc-defg-hij.</p>
+    </form>
+    <p class="small">Keep Meet open for the call’s sound and video.</p>
+    <p class="small"><a href="/meet/">Use it in your own call</a></p>
+  </section>
+
+  <div class="room-page" data-room-page hidden>
+    <div class="room-stage" data-room-stage>
+      <button class="room-stage-size" type="button" data-room-size aria-pressed="false">Larger stage</button>
+    </div>
+    <main class="addon-panel live-page p2-panel room-panel" data-addon aria-live="polite">
+      <section class="account-state" data-state="open" hidden></section>
+    </main>
+  </div>
+
+  <script src="/assets/ui.js?v=20261112b" defer></script>
+  <script src="/assets/hub-config.js?v=20261016a" defer></script>
+  <script src="/assets/addon-config.js" defer></script>
+  <script src="/assets/live-lib.js?v=20261111i" defer></script>
+  <script src="/assets/question-view.js?v=20261128b" defer></script>
+  <script src="/assets/addon-lib.js?v=20261128a" defer></script>
+  <script src="/assets/react-lib.js?v=20261107a" defer></script>
+  <script src="/assets/vendor/deck-kit.js?v=20261112v" defer></script>
+  <script src="/assets/slides-lib.js?v=20261127b" defer></script>
+  <script src="/assets/kinetic-kit.js?v=20261126g" defer></script>
+  <script src="/assets/panel-frame.js?v=20261118x" defer></script>
+  <script src="/assets/room-lib.js?v=20261128e" defer></script>
+  <script src="/assets/room-client.js?v=20261128d" defer></script>
+  <script src="/assets/model-picker.js?v=20261128c" defer></script>
+  <script src="/assets/my-drive.js?v=20261128d" defer></script>
+  <script src="/assets/session-plan.js?v=20261128d" defer></script>
+  <script src="/assets/open-room.js?v=20261128t" defer></script>
+  <script src="/assets/room-page.js?v=20261128a" defer></script>
+</body>
 </html>
