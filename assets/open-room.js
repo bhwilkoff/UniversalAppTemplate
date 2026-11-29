@@ -247,7 +247,13 @@
       var P = window.SessionPlan, part = plan && plan.parts[i];
       if (!P || !part) return;
       plan.at = i; put(PLAN, JSON.stringify(plan));
-      if (part.kind === 'talk') { talk = part.slides; put(TALK, talk); slidesKey = null; sendTalk(true); }
+      if (part.kind === 'talk') {
+        talk = part.slides; put(TALK, talk); slidesKey = null;
+        // A first slide that builds starts with its first point, as Start the slides does.
+        var first = R.stops(SL.frames(talk))[0];
+        if (first && first.shown) send({ t: 'talk', text: deck(), title: R.titleOf(talk), show: true, at: first.slide, shown: first.shown });
+        else sendTalk(true);
+      }
       else P.messages(part).forEach(send);
       nowKey = null; drawNow(); drawTop();
     }
