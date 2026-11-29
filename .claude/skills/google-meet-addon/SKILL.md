@@ -145,6 +145,19 @@ where to look, or what to focus on.
 - **Check framing when a page is offered, not when it is shown.** A page that
   refuses framing (X-Frame-Options or frame-ancestors) draws as a broken frame
   on every stage; tell the person who offered it, so they can share their screen.
+- **A planned session walks on one button.** When the host runs a saved
+  plan, the panel's main button offers "Next: <the next part>" whenever
+  there is no slide left to move to here: at the last slide, after a
+  question closes, while a model or website is up. A button that only knows
+  slides reads "Last slide" or "Back to the slides" and strands the host,
+  with the next part buried in a list (found rehearsing a demo). Starting a
+  new session runs the plan from the top with its own first slides and
+  title, not where the last session stopped.
+- **Know whose Drive a token belongs to.** Google's account chooser lists
+  every account in the browser; a token for the wrong one saves silently,
+  and a page holds it for an hour. Check with Drive's
+  `about?fields=user(emailAddress)` before trusting a save made while
+  testing on someone's machine.
 - **Test a crowd from the terminal.** A Node script that joins the room as a
   panel and a stage per pretend person, answering, drawing, and pointing when
   the room asks, turns a two-profile test into a four-person call.
