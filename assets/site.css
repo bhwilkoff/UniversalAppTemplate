@@ -3858,3 +3858,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .is-room.is-embedded { --strip: 0px; --lane: 1.75rem; --foot: var(--lane); }
 .room-stage { overflow: hidden; }
 .room-stage-frame { transform-origin: 0 0; }
+/* A model's credit is a strip under it, not over it: over it, it covered the
+   model's own Previous and Next on a phone (found rehearsing the demo). */
+.stage-app-frame:has(> .stage-credit) { display: flex; flex-direction: column; }
+.stage-app-frame:has(> .stage-credit) > iframe { flex: 1 1 auto; min-height: 0; height: auto; }
+.stage-app-frame > .stage-credit { position: static; flex: none; border-radius: 0; opacity: 1; padding: 0.3rem 0.6rem; background: #162019; }
