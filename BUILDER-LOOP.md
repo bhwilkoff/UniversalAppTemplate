@@ -666,4 +666,6 @@ breakout state.
   locking in a guess and counting 1,000 people, "luck" on the stage.
   Fixed on the way: a model's credit covered its own Previous and Next on
   a phone (now a strip under the model); a planned slides part that builds
-  started whole (now its first point).
+  started whole (now its first point).  Both fixes seen in a fresh call (cei-yujs-fqa): the credit strip under
+  The Positive Test, and Thank you starting with its first block and Next
+  point.
