@@ -215,21 +215,25 @@ The listing still describes cohorts only. Once Google has approved the current t
 
 ### Short description (172 characters; the limit is 200)
 
-> Teach in any Google Meet™ call with slides that move, questions, votes on ideas, drawing together, breakout rooms, and websites on the main stage, free and with no account.
+> Teach in any Google Meet™ call with slides that move, questions everyone answers, votes on ideas, drawing together, and breakout rooms, all free and with no account needed.
 
 ### Detailed description
 
-> Human Shaped puts what you need to teach a call inside Google Meet™ itself, so the people in the call stay the thing everyone is looking at and nobody has to keep a second window open beside it. It works in any call with no account at all, and it is also how a free Human Shaped cohort runs its weekly session.
+*Rewritten November 30 against BEN.md (LearningIsChange) and docs/maintaining/WRITING.md, after Ben: "Just make sure you are using my voice and tone document." Approved in substance: "the wording and ideas work as well as the shift to any call."*
+
+> I lead cohorts that meet on Google Meet™ every week, and I wanted everything a session needs to live inside the call itself, so that the people in it stay the thing everyone is looking at rather than a second window open beside it. So, I built Human Shaped, and it now works in any call, whether or not you are part of a cohort, with no account at all.
 >
-> In any call, open Human Shaped and press Start a session. You get slides with your own speaker notes, questions that everyone answers in their own panel and that are counted on the main stage without names, a way for everyone to propose ideas and vote on them, a space to draw together, a shared workbook, breakout rooms, a clock, and reactions. You can show a website on the main stage so that everyone in the call gets their own working copy to use, open a session you saved to your own Google Drive™, and move from one prepared session to the next without leaving the call. Nothing from an open room is kept after the call ends.
+> Open it in a call and press Start a session. You get slides with your own speaker notes, questions that folks answer in their own panel (counted on the main stage without names), a way for everyone to propose ideas and vote on them, a space to draw together, a shared workbook, breakout rooms, a clock, and reactions. You can put a website on the main stage so that each person in the call gets their own working copy to try, open a session you saved to your own Google Drive™, and move from one prepared session to the next without anyone leaving the call. Nothing from an open room is kept once the call ends.
 >
-> Slides can be kinetic: each press of Next brings one point in with its own kind of motion, chosen from twenty-four, such as a path walked stop by stop, cards that turn over from before to after, circles that overlap, or ideas placed on a grid. A leader edits a slide where it is shown, on the main stage or on humanshaped.org, by typing over its words in place and choosing how it moves, and the side panel shows every slide as it finally looks, so a leader can go to any one of them in a press.
+> I wanted slides that bring in one idea at a time, because a slide that shows everything at once lets the room read ahead of the person who is talking. So, slides can be kinetic: each press of Next brings in one point with its own kind of motion, chosen from twenty-four of them (a path walked stop by stop, cards that turn over from before to after, circles that overlap, ideas placed on a grid). You edit a slide right where it is shown, on the main stage or on humanshaped.org, by typing over its words and choosing how it moves, and the side panel shows every slide as it finally looks, so that you can jump to any one of them.
 >
-> In a cohort, the side panel knows which session the call belongs to from the call itself. A leader sees the part of the session happening now and its clock, who is ready to show their work, the questions they prepared, and the breakout rooms, and puts one thing at a time on the main stage. A learner's panel follows the same session, and it is where they answer and see how long their room has left.
+> In a Human Shaped cohort, the side panel knows which session the call belongs to from the call itself. A leader sees the part of the session happening now and its clock, who is ready to show their work, the questions they prepared, and the breakout rooms, and puts one thing at a time on the main stage. A learner's panel follows along, and it is where they answer and see how long their room has left.
 >
-> What it does not do matters as much. It never joins the call as a participant, so no bot or AI sits in the call with you, and it never gives anyone a score or compares people. From Google it asks only to sign you in, which shares your name, email address, and profile picture, and the only thing it reads from Google Meet™ is the call's meeting code. It opens your Google Drive™ only when you choose a session saved there, and then only the files you open with Human Shaped. A leader can record a session with Human Shaped's recorder, which opens in its own window, only after saying so out loud and in the chat, and everyone sees that it is recording.
+> What it never does matters just as much.
 >
-> Everything is free, and what you build is yours.
+> It never joins the call as a participant, so no bot or AI sits in the call with you. It never gives anyone a score or compares people. And it never asks Google for more than it needs: signing in shares your name, email address, and profile picture, and the only thing it reads from Google Meet™ is the call's meeting code. It opens your Google Drive™ only when you choose a session saved there, and then only the files you open with Human Shaped. A leader can record a session with Human Shaped's recorder, which opens in its own window, but only after saying so out loud and in the chat, and everyone can see that it is recording.
+>
+> It is free, and what you build with it is yours.
 >
 > Google Meet™, Google Drive™, and Google Workspace Marketplace™ are trademarks of Google LLC.
 
@@ -244,7 +248,6 @@ The listing still describes cohorts only. Once Google has approved the current t
 7. Drawing together.
 8. Starting a session in any call, with no account.
 
-### Questions for Ben
+### Decided
 
-- The current listing (November 7) still opens with the five-week course. This draft leads with "any call, no account" and puts cohorts fourth. Is that the order you want?
-- The draft names Google Drive™ for the first time, since sessions can come from your Drive. It uses the drive.file permission, asked for at the moment someone chooses a Drive session, not in the add-on's listed scopes; saying so plainly is safer with review than leaving it out.
+- Ben, November 30: any call first, cohorts after ("the shift to any call without having to use a human shaped cohort as the basis of the session"), and Google Drive™ named with its narrow permission.
