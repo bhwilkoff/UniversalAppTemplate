@@ -111,7 +111,7 @@ test('a kinetic slide is read from the deck the stage is sent, head, pictures, a
   assert.equal(lib.kineticAt(lib.deck(KINETIC), 1), null);
 });
 test('a picture with no words lends its words to the point, and only https pictures count', () => {
-  assert.deepEqual(lib.pointOf('![The hub](https://e.org/h.png)'), { words: 'The hub', picture: { alt: 'The hub', url: 'https://e.org/h.png' } });
+  assert.deepEqual(lib.pointOf('![The hub](https://e.org/h.png)'), { words: 'The hub', parts: ['The hub', ''], depth: 0, picture: { alt: 'The hub', url: 'https://e.org/h.png' } });
   assert.equal(lib.pointOf('See ![x](http://e.org/h.png)').picture, null);
 });
 test('slides written with the first fence name, motion, still read', () => {
@@ -149,5 +149,35 @@ test('the kit wrapper draws kinetic slides still, once per kit', () => {
 
 test('the kinds that draw words only say so, so the editor can offer pictures only where they show', () => {
   const words = lib.KINETIC_KINDS.filter((k) => k.pictures === false).map((k) => k.key);
-  assert.deepEqual(words.sort(), ['gather', 'stack']);
+  assert.deepEqual(words.sort(), ['cause', 'define', 'gather', 'matrix', 'scale', 'size', 'stack', 'venn']);
+});
+
+const fence = (kind, body, head = '') => '## A\n\n```kinetic\n---\nkind: ' + kind + '\n' + head + '---\n' + body + '\n```';
+test('a point written "left | right" keeps its halves, and labels name the two sides', () => {
+  const m = lib.kineticAt(fence('versus', '- Talks at you | Talks with you\n- One pace |', 'labels: Lecture | Seminar\n'), 0);
+  assert.deepEqual(m.labels, ['Lecture', 'Seminar']);
+  assert.deepEqual(m.points.map((p) => p.parts), [['Talks at you', 'Talks with you'], ['One pace', '']]);
+  assert.deepEqual(m.beats, ['Talks at you ↔ Talks with you', 'One pace']);
+});
+test('a question and its answer are two steps, and so is a thing and its group', () => {
+  const ask = lib.kineticAt(fence('ask', '- Why do leaves turn? | Chlorophyll breaks down\n- Where is the orange from? | It was there all along'), 0);
+  assert.deepEqual(ask.beats, ['Why do leaves turn?', '↳ Chlorophyll breaks down', 'Where is the orange from?', '↳ It was there all along']);
+  assert.equal(lib.frames(fence('sort', '- Solar | Renewable\n- Coal | Finite')).length, 4);
+});
+test('a before and after first shows every before, and a word first shows itself whole', () => {
+  assert.deepEqual(lib.kineticAt(fence('flip', '- Paper forms | Online sign-up\n- Weekly email | A live feed'), 0).beats, ['Before: Paper forms; Weekly email', 'Paper forms → Online sign-up', 'Weekly email → A live feed']);
+  assert.deepEqual(lib.kineticAt(fence('define', '- photo | light\n- synthesis | putting together\n- Plants make sugar from light'), 0).beats, ['photosynthesis', 'photo: light', 'synthesis: putting together', 'Plants make sugar from light']);
+});
+test('each weight on a balance is its own step, on its own side', () => {
+  assert.deepEqual(lib.kineticAt(fence('scale', '- Faster to build | Harder to change\n- | Locks us in'), 0).beats, ['For: Faster to build', 'Against: Harder to change', 'Against: Locks us in']);
+});
+test('a cause\'s indent is how far down the chain it is', () => {
+  const m = lib.kineticAt(fence('cause', '- Drought\n  - Crops fail\n    - Prices rise\n  - Wells run dry'), 0);
+  assert.deepEqual(m.points.map((p) => p.depth), [0, 1, 2, 1]);
+  assert.deepEqual(m.beats, ['Drought', '→ Crops fail', '→ → Prices rise', '→ Wells run dry']);
+});
+test('a slide without 3D shows a pair kind as its steps, never the bars', () => {
+  const s = lib.still(lib.deck(fence('venn', '- Smooth skin | Frogs\n- Lay eggs in water | both', 'labels: Frogs | Toads\n')));
+  assert.match(s, /- Smooth skin \(Frogs\)/);
+  assert.doesNotMatch(s, /\|/);
 });

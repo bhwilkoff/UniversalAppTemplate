@@ -46,6 +46,15 @@
   // with a card or a sign draw on it. The first slides, written on November 26,
   // used the fence name motion, which still reads.
   var KINETIC = /^```\s*(kinetic|motion)\b/;
+  // Each kind: key (the fence's kind:), name (how it moves), when (what it is
+  // for), and, for kinds that relate two things, how a point is written:
+  // pair, the names of the two halves of a point written "left | right", and
+  // labels, the names of the two values a "labels: A | B" line gives. lead: a
+  // first step that shows the whole before any point changes it. two: each
+  // point is two steps, so the room can think before the second.
+  // The first twelve follow one thing after another; the rest show how things
+  // relate: contrast, change, groups, weight, place, overlap, cause, parts,
+  // size, and meaning. Each was chosen for teaching (BUILDER-LOOP.md, K).
   var KINETIC_KINDS = [
     { key: 'stack', name: 'Blocks stack up', when: 'Something built a piece at a time', pictures: false },
     { key: 'pile', name: 'Cards land in a pile', when: 'Notes, feedback, or things gathered' },
@@ -58,14 +67,49 @@
     { key: 'target', name: 'Rings close in', when: 'From the broad to the point' },
     { key: 'grow', name: 'Plants grow', when: 'Ideas that grow from small beginnings' },
     { key: 'timeline', name: 'A timeline', when: 'Things in the order they happened' },
-    { key: 'gather', name: 'Words gather', when: 'One idea at a time, said large', pictures: false }
+    { key: 'gather', name: 'Words gather', when: 'One idea at a time, said large', pictures: false },
+    { key: 'versus', name: 'Side by side', when: 'Two things compared, point by point', pair: ['One side', 'The other'], labels: ['Left side', 'Right side'], group: 'relate' },
+    { key: 'flip', name: 'Cards turn over', when: 'What changed: before and after', pair: ['Before', 'After'], labels: ['Before', 'After'], lead: true, group: 'relate' },
+    { key: 'ask', name: 'Question, then answer', when: 'Asking before telling', pair: ['Question', 'Answer'], two: true, group: 'relate' },
+    { key: 'sort', name: 'Sorted into groups', when: 'Things that belong in different groups', pair: ['Thing', 'Its group'], two: true, group: 'relate' },
+    { key: 'scale', name: 'A balance tips', when: 'Weighing one side against the other', pair: ['For', 'Against'], labels: ['For', 'Against'], group: 'relate', pictures: false },
+    { key: 'spectrum', name: 'Placed on a line', when: 'Where things sit between two ends', pair: ['Thing', 'Where, 0 to 100'], labels: ['One end', 'The other end'], group: 'relate' },
+    { key: 'venn', name: 'Circles overlap', when: 'What two things share, and what is their own', pair: ['Thing', 'Left, right, or both'], labels: ['Left circle', 'Right circle'], group: 'relate', pictures: false },
+    { key: 'matrix', name: 'Four corners', when: 'Placing ideas on two scales at once', pair: ['Idea', 'Across, up (0 to 100)'], labels: ['Across', 'Up'], group: 'relate', pictures: false },
+    { key: 'cause', name: 'Causes branch', when: 'One thing leading to several', depth: true, group: 'relate', pictures: false },
+    { key: 'zoom', name: 'Zoom into the parts', when: 'A whole, then each of its parts', pair: ['Part', 'What it does'], group: 'relate' },
+    { key: 'size', name: 'Sizes to scale', when: 'How much bigger, shown honestly', pair: ['Thing', 'Amount'], group: 'relate', pictures: false },
+    { key: 'define', name: 'A word comes apart', when: 'A term and the meaning of its pieces', pair: ['Piece', 'Its meaning'], lead: true, group: 'relate', pictures: false }
   ];
   var KINETIC_MOST = 8;
   var POINT_PICTURE = /!\[([^\]]*)\]\(((?:https:\/\/|pic:)[^\s)]+)\)/;
-  function pointOf(text) {
+  // A point: its words, its picture, and, for a kind that relates two
+  // things, its halves: "left | right" (one half may be empty).
+  function pointOf(text, depth) {
     var m = POINT_PICTURE.exec(text);
-    var words = text.replace(POINT_PICTURE, ' ').replace(/\s+/g, ' ').trim();
-    return { words: words || (m ? m[1] : ''), picture: m ? { alt: m[1] || words, url: m[2] } : null };
+    var words = text.replace(POINT_PICTURE, ' ').replace(/\s+/g, ' ').trim() || (m ? m[1] : '');
+    var bar = words.indexOf('|'), parts = bar < 0 ? [words, ''] : [words.slice(0, bar).trim(), words.slice(bar + 1).trim()];
+    return { words: words, parts: parts, depth: depth || 0, picture: m ? { alt: m[1] || words, url: m[2] } : null };
+  }
+  function kindOf(key) { return KINETIC_KINDS.filter(function (x) { return x.key === key; })[0] || KINETIC_KINDS[0]; }
+  // The steps of a kinetic slide, as the words a slide without 3D shows for
+  // each, a line a step: most kinds a point a step; a pair as its halves.
+  function beatsOf(kind, points, labels) {
+    var k = kindOf(kind), out = [];
+    function both(p, mark) { return p.parts[1] ? (p.parts[0] ? p.parts[0] + mark + p.parts[1] : p.parts[1]) : p.parts[0]; }
+    if (k.lead) out.push(kind === 'define' ? points.filter(function (p) { return p.parts[1]; }).map(function (p) { return p.parts[0]; }).join('') || points[0].parts[0]
+      : (labels[0] || 'Before') + ': ' + points.map(function (p) { return p.parts[0]; }).filter(Boolean).join('; '));
+    points.forEach(function (p) {
+      if (k.two) { out.push(p.parts[0]); out.push('↳ ' + (p.parts[1] || '…')); return; }
+      if (kind === 'versus') out.push(both(p, ' ↔ '));
+      else if (kind === 'flip') out.push(both(p, ' → '));
+      else if (kind === 'scale') { if (p.parts[0]) out.push((labels[0] || 'For') + ': ' + p.parts[0]); if (p.parts[1]) out.push((labels[1] || 'Against') + ': ' + p.parts[1]); }
+      else if (kind === 'cause') out.push((p.depth ? new Array(p.depth + 1).join('→ ') : '') + p.words);
+      else if (kind === 'venn' || kind === 'spectrum' || kind === 'matrix') out.push(p.parts[0] + (p.parts[1] && kind === 'venn' ? ' (' + p.parts[1] + ')' : ''));
+      else if (k.pair) out.push(both(p, ': '));
+      else out.push(p.words);
+    });
+    return out.filter(Boolean);
   }
   function kineticOf(lines) {
     lines = lines || [];
@@ -78,12 +122,16 @@
     var head = /^---\n([\s\S]*?)\n---(\n|$)/.exec(body);
     var kind = head ? ((/^kind:\s*(\S+)/m.exec(head[1]) || [])[1] || '') : '';
     if (!KINETIC_KINDS.some(function (x) { return x.key === kind; })) kind = 'stack';
+    var lab = head ? (/^labels:\s*(.+)$/m.exec(head[1]) || [])[1] || '' : '';
+    var labels = lab ? lab.split('|').map(function (x) { return x.trim(); }).slice(0, 2) : [];
+    // A point's indent, two spaces a level, is how far down a chain of causes it is.
     var points = (head ? body.slice(head[0].length) : body).split('\n')
-      .map(function (l) { var m = /^\s*[-*]\s+(.*)$/.exec(l); return m ? pointOf(m[1].trim()) : null; })
+      .map(function (l) { var m = /^(\s*)[-*]\s+(.*)$/.exec(l); return m ? pointOf(m[2].trim(), Math.min(3, Math.floor(m[1].replace(/\t/g, '  ').length / 2))) : null; })
       .filter(function (p) { return p && p.words; }).slice(0, KINETIC_MOST);
     var title = '';
     for (var h = 0; h < lines.length; h++) if (/^#{1,2}\s/.test(lines[h])) { title = lines[h].replace(/^#{1,2}\s+/, '').replace(/\s*\{[^}]*\}\s*$/, '').trim(); break; }
-    return { kind: kind, points: points, beats: points.map(function (p) { return p.words; }), title: title, from: from, to: to };
+    var beats = points.length ? beatsOf(kind, points, labels) : [];
+    return { kind: kind, points: points, labels: labels, beats: beats, title: title, from: from, to: to };
   }
   function bare(text) { var t = String(text || ''); return t.indexOf(HEAD) === 0 ? t.slice(HEAD.length) : t; }
   function kineticAt(text, i) { return kineticOf(split(bare(resolve(text)))[i]); }
@@ -181,7 +229,7 @@
     split(text).forEach(function (s, i) {
       var build = s.some(function (l) { return BUILD.test(l); });
       var moving = kineticOf(s);
-      var n = moving ? moving.points.length : build ? lines(s) : 0;
+      var n = moving ? moving.beats.length : build ? lines(s) : 0;
       if (n < 2) { out.push({ slide: i, shown: Infinity }); return; }
       for (var k = 1; k <= n; k++) out.push({ slide: i, shown: k === n ? Infinity : k });
     });
@@ -360,7 +408,7 @@
   }
   function slideAt(text, caret) { return Math.max(0, count(String(text || '').slice(0, caret)) - 1); }
 
-  var lib = { ghAll: ghAll, ghDrop: ghDrop, ghLinks: ghLinks, ghSpecs: ghSpecs, ghHold: ghHold, ghHas: ghHas, ghExpand: ghExpand, HEAD: HEAD, split: split, count: count, withoutNotes: withoutNotes, notes: notes, deck: deck, render: render, pictures: pictures, blanks: blanks, clean: clean, frames: frames, frameOf: frameOf, step: step, arrive: arrive, ADD: ADD, NOTE: NOTE, insert: insert, insertNote: insertNote, offset: offset, slideAt: slideAt, KINETIC_KINDS: KINETIC_KINDS, KINETIC_MOST: KINETIC_MOST, kineticOf: kineticOf, kineticAt: kineticAt, pointOf: pointOf, still: still, kit: kit, usePictures: usePictures, picNames: picNames, picsFor: picsFor, pictureUrl: pictureUrl, resolve: resolve, PIC_NAME: PIC_NAME };
+  var lib = { ghAll: ghAll, ghDrop: ghDrop, ghLinks: ghLinks, ghSpecs: ghSpecs, ghHold: ghHold, ghHas: ghHas, ghExpand: ghExpand, HEAD: HEAD, split: split, count: count, withoutNotes: withoutNotes, notes: notes, deck: deck, render: render, pictures: pictures, blanks: blanks, clean: clean, frames: frames, frameOf: frameOf, step: step, arrive: arrive, ADD: ADD, NOTE: NOTE, insert: insert, insertNote: insertNote, offset: offset, slideAt: slideAt, KINETIC_KINDS: KINETIC_KINDS, KINETIC_MOST: KINETIC_MOST, kindOf: kindOf, beatsOf: beatsOf, kineticOf: kineticOf, kineticAt: kineticAt, pointOf: pointOf, still: still, kit: kit, usePictures: usePictures, picNames: picNames, picsFor: picsFor, pictureUrl: pictureUrl, resolve: resolve, PIC_NAME: PIC_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SlidesLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -25,6 +25,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const args = process.argv.slice(2), out = args[0], thumbs = args.includes('--thumbs');
 if (!out) { console.log('Say where the pictures go: node tools/motion/look.mjs <folder> [--thumbs] [kind ...]'); process.exit(1); }
 const named = args.slice(1).filter((a) => !a.startsWith('--'));
+const onlyOverlaps = args.includes('--overlaps');
 const kinds = named.length ? named : L.KINETIC_KINDS.map((k) => k.key);
 await mkdir(out, { recursive: true });
 
@@ -111,7 +112,8 @@ for (const kind of kinds) {
       // still: once a step has settled; moving: while it plays, when a piece
       // passing in front of another for a moment is allowed more.
       let still = 0, moving = 0, high = -1, at = 0;
-      for (let s = 1; s <= n; s++) {
+      const steps = SlidesLib.kineticAt(window.text, 0).beats.length;
+      for (let s = 1; s <= steps; s++) {
         window.at(s);
         for (let f = 0; f < 12; f++) {
           await new Promise((ok) => setTimeout(ok, 150));

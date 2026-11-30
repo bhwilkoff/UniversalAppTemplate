@@ -18,11 +18,25 @@
     timeline: ['Nov 4: The first session in Meet', 'Nov 11: Breakouts with workbooks', 'Nov 18: The four-part routine', 'Dec 2: In their shoes', 'Dec 9: Finishing touches', 'Dec 16: A last look', 'Jan 6: The next cohort', 'Jan 13: Week two'],
     gather: ['Try it as the person it is for', 'Say what you did', 'Then decide', 'One more idea', 'And another', 'Six', 'Seven', 'Eight'],
     long: ['Leaders see the plan, their tools, and the people in the call', 'Everyone tries it, quietly, for three minutes', 'Each person says what they did and what happened', 'One "I wonder if," then one decision from the builder', 'Meet would not draw a PDF, so each one became slides', 'A workbook held real applicants, so we blurred them', 'Outcomes came over as numbers, so we found their names', 'Nothing is finished until it works in a real call'],
+    versus: ['Talks at you | Talks with you', 'One pace for everyone | Each finds their own pace', 'Ends with a test | Ends with something made', 'Questions wait | Questions lead', 'Notes | Drafts', 'Rows | Circles', 'Listen | Try', 'Graded | Shown'],
+    flip: ['Paper sign-up forms | An online sign-up', 'A weekly email | A live feed', 'Slides as PDFs | Slides on the stage', 'Breakouts by hand | Breakouts in one press', 'One leader talks | Everyone answers', 'Notes on paper | Notes kept', 'A video call | A classroom', 'Waiting | Building'],
+    ask: ['Why do leaves change color? | The green fades first', 'Where does the orange come from? | It was there all along', 'Why red in some trees? | New pigment made in fall', 'What triggers it? | Shorter days', 'Five? | Five', 'Six? | Six', 'Seven? | Seven', 'Eight? | Eight'],
+    sort: ['Solar | Renewable', 'Coal | Finite', 'Wind | Renewable', 'Natural gas | Finite', 'Hydro | Renewable', 'Oil | Finite', 'Geothermal | Renewable', 'Uranium | Finite'],
+    scale: ['Faster to build | Harder to change later', 'Cheaper to start | Locks us in', 'Everyone knows it |', ' | Slower pages', 'Big community |', 'Good docs |', ' | Heavy', ' | Updates break things'],
+    spectrum: ['A lecture | 5', 'Choice board | 35', 'Project menu | 60', 'Open inquiry | 92', 'Worked example | 15', 'Pair work | 45', 'Studio time | 75', 'Self-directed | 100'],
+    venn: ['Smooth, wet skin | Frogs', 'Dry, bumpy skin | Toads', 'Lay eggs in water | both', 'Long hind legs | Frogs', 'Short legs | Toads', 'Eat insects | both', 'Live near water | Frogs', 'Live on land | Toads'],
+    matrix: ['Quick wins | 20, 85', 'Big bets | 85, 80', 'Fill-ins | 25, 20', 'Money pits | 80, 15', 'Tutoring | 60, 55', 'A new app | 90, 45', 'Office hours | 35, 40', 'Peer review | 45, 70'],
+    cause: ['A long drought', '  - Crops fail', '    - Food prices rise', '    - Farmers leave', '  - Wells run dry', '    - Towns ration water', '  - Wildfires spread', '    - The air turns smoky'],
+    zoom: ['The cell', 'Nucleus | Holds the DNA', 'Mitochondria | Makes the energy', 'Membrane | Lets things in and out', 'Ribosomes | Builds proteins', 'Vacuole | Stores water', 'Golgi | Packs and ships', 'Cytoplasm | Holds it all'],
+    size: ['A text message | 0.1', 'A song | 4', 'A photo | 3', 'A movie | 2,000', 'Five | 50', 'Six | 600', 'Seven | 900', 'Eight | 1,200'],
+    define: ['photo | light', 'synthesis | putting together', 'Plants put together sugar using light', 'Four', 'Five', 'Six', 'Seven', 'Eight'],
     def: ['We wrote down what a leader needs', 'We tried it in a real Meet call', 'We fixed what broke', 'We tried it again with learners', 'We asked what was still unclear', 'We changed the plan', 'We wrote the next round', 'We shipped it']
   };
-  var say = (q.get('long') ? SAY.long : SAY[kind] || SAY.def).slice(0, n);
+  var RELATE = ['versus', 'flip', 'ask', 'sort', 'scale', 'spectrum', 'venn', 'matrix', 'cause', 'zoom', 'size', 'define'];
+  var say = (q.get('long') && RELATE.indexOf(kind) < 0 ? SAY.long : SAY[kind] || SAY.def).slice(0, n);
   var pic = q.get('pic') ? ' ![A desk with a laptop](https://humanshaped.org/assets/photos/desk-800.webp)' : '';
-  var raw = '## How we built the stage\n\n```kinetic\n---\nkind: ' + kind + '\n---\n' + say.map(function (s, i) { return '- ' + s + (i === 0 ? pic : ''); }).join('\n') + '\n```\n\n> A note\n';
+  var LAB = { versus: 'Lecture | Seminar', flip: 'Before | After', scale: 'For | Against', spectrum: 'Teacher decides | Learner decides', venn: 'Frogs | Toads', matrix: 'Effort | Impact' };
+  var raw = '## How we built the stage\n\n```kinetic\n---\nkind: ' + kind + '\n' + (LAB[kind] ? 'labels: ' + LAB[kind] + '\n' : '') + '---\n' + say.map(function (s, i) { return (/^\s+- /.test(s) ? s : '- ' + s) + (i === 0 ? pic : ''); }).join('\n') + '\n```\n\n> A note\n';
   KineticKit.quality = q.get('q') || 'high';
   var L = SlidesLib, K = L.kit(DeckKit), text = L.deck(raw);
   // Fifty trips in and out of every kind in one box: what the 3D holds after
