@@ -167,8 +167,11 @@
   // Between a person's own panel and their own stage, through Meet's frame
   // messages: the two do not share this browser's storage inside Meet
   // (measured November 6, 2026). Kinds: hello (stage asks), you (the panel's
-  // room identity, and whether the slides are being edited), edit, deck, done.
-  var FRAME = 'hs-room-frame', KINDS = ['hello', 'you', 'edit', 'deck', 'done'];
+  // room identity, and whether the slides are being edited), edit, deck, done,
+  // and go: the panel sends a stage of the other kind (a cohort's, or an open
+  // room's) to the stage this call runs now, after a switch of sessions.
+  var FRAME = 'hs-room-frame', KINDS = ['hello', 'you', 'edit', 'deck', 'done', 'go'];
+  var STAGE_PAGE = /^\/addon\/stage\/(\?room=[a-z]{3}-[a-z]{4}-[a-z]{3})?$/;
   function frameMessage(k, data) { return JSON.stringify(Object.assign({}, data || {}, { type: FRAME, k: k })); }
   function readFrame(payload) {
     var m;
@@ -176,6 +179,7 @@
     if (!m || m.type !== FRAME || KINDS.indexOf(m.k) < 0) return null;
     if (m.k === 'you' && !(typeof m.secret === 'string' && /^[0-9a-f]{32}$/.test(m.secret))) return null;
     if (m.text != null && typeof m.text !== 'string') return null;
+    if (m.k === 'go' && !STAGE_PAGE.test(String(m.url || ''))) return null;
     return m;
   }
 

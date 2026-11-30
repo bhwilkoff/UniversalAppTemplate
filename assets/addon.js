@@ -1389,6 +1389,29 @@
     pick.setAttribute('aria-expanded', 'false');
     acts.appendChild(pick);
     if (S.callRun) acts.appendChild(button('Back to the schedule', 'link-button', function () { said.textContent = 'Going back…'; stopCallRun(function (m) { said.textContent = m; }); }));
+    // In a call that is not the cohort's own, a session from the leader's
+    // Drive runs in its open room: the file is read here, from this click,
+    // handed to the open room, and the call goes back to it (OpenRoom.keep).
+    if (S.callRun && window.MyDrive && window.OpenRoom) {
+      var driveLi = el('li', 'p2-run-drive');
+      var driveBtn = button('Show my Drive sessions', 'link-button', function () {
+        said.textContent = 'Reading your Drive…';
+        window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (files) {
+          said.textContent = files.length ? '' : 'No sessions in your Drive yet.';
+          driveBtn.remove();
+          files.forEach(function (f) {
+            var title = f.name.replace(/\.json$/, '');
+            var b = button(title, 'p2-run-row', function () {
+              said.textContent = 'Opening ' + title + '…';
+              window.MyDrive.open(token, f.id).then(function (sess) { window.OpenRoom.keep(sess, f, true); stopCallRun(function (m) { said.textContent = m; }); }, function (e) { said.textContent = e.message; });
+            });
+            b.appendChild(el('span', 'p2-run-where', 'In your Drive'));
+            var li = el('li'); li.appendChild(b); list.appendChild(li);
+          });
+        }); }, function (e) { said.textContent = e.message; });
+      });
+      driveLi.appendChild(driveBtn);
+    }
     (S.sessions || []).forEach(function (x) {
       if (x.id === S.session.id) return;
       var li = el('li');
@@ -1398,6 +1421,7 @@
       }));
       list.appendChild(li);
     });
+    if (driveLi) list.appendChild(driveLi);
     box.appendChild(acts);
     box.appendChild(list);
     box.appendChild(said);
@@ -3612,6 +3636,14 @@
   // stage in the panel through the browser.
   function onFrame(m, inPanel) {
     if (m && opened && opened.frame(m.payload)) return;
+    // A stage of the other kind, left from the session before a switch, asks
+    // who it is: send it to the stage this call runs now (RoomLib 'go').
+    var RL = window.RoomLib;
+    if (m && !inPanel && side && RL) {
+      var rf = !openCode ? RL.readFrame(m.payload) : null;
+      var wrong = openCode ? A.isHello(m.payload) && '/addon/stage/?room=' + openCode : rf && rf.k === 'hello' && '/addon/stage/';
+      if (wrong) { try { Promise.resolve(side.notifyMainStage(RL.frameMessage('go', { url: wrong }))).catch(function () {}); } catch (e) {} return; }
+    }
     if (m && A.isHello(m.payload)) {
       if (inPanel) { S.mini.ready = true; }
       else { S.stageOn = true; stageButtons(true); }

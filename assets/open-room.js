@@ -4,7 +4,7 @@
 // stays here is the host's own talk, notes, and repository, in this browser.
 (function () {
   var R = window.RoomLib, SL = window.SlidesLib, L = window.LiveLib, RX = window.ReactLib, A = window.AddonLib;
-  var TALK = 'hs-room-talk', REPO = 'hs-room-repo', EDIT = 'hs-room-edit', GH = 'hs-room-github', DRIVE = 'hs-room-drive', PLAN = 'hs-room-plan';
+  var TALK = 'hs-room-talk', REPO = 'hs-room-repo', EDIT = 'hs-room-edit', GH = 'hs-room-github', DRIVE = 'hs-room-drive', PLAN = 'hs-room-plan', AUTO = 'hs-room-start';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function btn(label, cls, fn) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function out(label, href, cls) { var a = el('a', cls || '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
@@ -12,6 +12,19 @@
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function icon(name) { return '<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261022j#' + name + '"/></svg>'; }
+
+  // A session file made ready to run in this browser's open room: its slides,
+  // its parts, and which Drive file it came from. start: the room starts it as
+  // soon as the panel opens (the cohort panel hands a session over this way).
+  function keep(sess, file, start) {
+    var P = window.SessionPlan, parts = P ? P.clean(sess.parts) : [], talk = window.MyDrive ? window.MyDrive.talkOf(sess) : '';
+    if (talk) put(TALK, talk);
+    put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
+    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', parts: parts, at: null } : null;
+    put(PLAN, plan ? JSON.stringify(plan) : '');
+    if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
+    return { plan: plan, talk: talk };
+  }
 
   function mount(o) {
     var box = o.root.querySelector('[data-state="open"]');
@@ -21,12 +34,18 @@
     var talk = get(TALK) || R.STARTER, repo = R.repoOf(get(REPO) || ''), lobby = null, person = { name: o.name, member: o.member, github: o.github || '' };
     var status = el('p', 'small'); status.setAttribute('role', 'status');
     var name = o.name || window.RoomClient.savedName();
+    // A session handed over to start here, a moment ago (keep()).
+    var auto = (function () { try { var a = JSON.parse(get(AUTO) || 'null'); return a && Date.now() - a.t < 120000 ? a : null; } catch (e) { return null; } })(), switching = false;
+    put(AUTO, '');
 
     var wait = el('p', 'small open-wait', 'Opening the room…');
     box.replaceChildren(wait);
     var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, on: {
       welcome: function (m) { you = m.you; mine = m.mine; },
-      room: function (r) { room = r; if (r.on) ended = false; draw(); },
+      room: function (r) {
+        room = r; if (r.on) ended = false; draw();
+        if (auto && you) { auto = null; if (!r.on) startRoom(); else if (r.host === you) begin(); }
+      },
       words: function (w) { words = w; drawNow(); },
       works: function (w) { works = w; drawNow(); },
       myWork: function (u) { myWork = u; drawNow(); },
@@ -34,7 +53,11 @@
       wbAll: function (all) { keepAnswers(all); },
       talk: function (t) { roomDeck = t; drawNow(); drawTop(); drawSlides(); },
       mine: function (m) { mine = m; drawNow(); },
-      ended: function () { ended = true; roomDeck = null; mine = null; words = null; works = null; myWork = null; wbMine = null; tool = null; },
+      ended: function () {
+        ended = true; roomDeck = null; mine = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
+        // Switching sessions ends this one and starts the next, for everyone.
+        if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
+      },
       error: function (t) { say(t); },
       status: function (s) {
         online = s === 'on'; drawTop();
@@ -78,6 +101,14 @@
       send({ t: 'start', title: (plan && plan.title) || R.titleOf(talk) });
       sendTalk(false);
       if (!stageUp()) openStage();
+    }
+
+    // Starts the session now in this browser's plan: in a room already on,
+    // the session running ends first, so everyone moves to the new one.
+    function begin() {
+      picking = false;
+      if (room && room.on && isHost()) { switching = true; send({ t: 'end' }); return; }
+      startRoom();
     }
 
     // --------------------------------------------------------------
@@ -169,37 +200,78 @@
       s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'btn-secondary' : 'btn-primary', startRoom));
       s.appendChild(el('p', 'small', 'Free, with no account. The room is erased when the call ends.'));
       s.appendChild(status);
-      if (leads.length && o.runSession) s.appendChild(runPick());
+      s.appendChild(sessionsPick());
       s.appendChild(links());
       box.appendChild(s);
       lobby = { input: input };
     }
-    // A leader of a cohort makes this call that cohort's, running any of its
-    // sessions again for someone who missed it (call_runs).
-    var leads = [];
-    function runPick() {
-      var wrap = el('div', 'open-runs');
-      var list = el('div', 'open-run-list'); list.hidden = true;
+    // Every session this person has made, in one list, to start or to switch
+    // to without leaving the call (ADDON-DESIGN.md, "One call, many
+    // sessions"): the session files in their Drive and, for a leader, their
+    // cohorts' sessions, which make this call that cohort's (call_runs).
+    var leads = [], drive = null, picking = false;
+    function sessionsPick() {
+      var wrap = el('section', 'open-sessions');
+      wrap.appendChild(el('h2', null, 'Your sessions'));
       var said = el('p', 'small'); said.setAttribute('role', 'status');
-      var open = btn('Run a cohort session', 'btn-secondary', function () { list.hidden = !list.hidden; open.setAttribute('aria-expanded', String(!list.hidden)); });
-      open.setAttribute('aria-expanded', 'false');
-      leads.forEach(function (c) {
-        var g = el('div', 'open-run-cohort');
-        if (leads.length > 1) g.appendChild(el('p', 'open-label', c.title));
-        var ul = el('ul', 'open-run-sessions');
+      var ul = el('ul', 'open-session-list'), held = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
+      function row(title, where, current, fn) {
+        var li = el('li'), b = el('button', 'open-session-row'); b.type = 'button';
+        b.innerHTML = icon(current ? 'check-circle' : 'play-fill');
+        var t = el('span', 'open-session-text');
+        t.appendChild(el('span', 'open-session-title', title));
+        t.appendChild(el('span', 'open-session-where', current ? 'Running now' : where));
+        b.appendChild(t);
+        if (current) b.setAttribute('aria-current', 'true');
+        b.addEventListener('click', fn);
+        li.appendChild(b); ul.appendChild(li);
+      }
+      var on = !!room && room.on;
+      if (drive) drive.list.forEach(function (f) {
+        var title = f.name.replace(/\.json$/, ''), current = on && held && held.id === f.id && !!plan;
+        row(title, 'In your Drive', current, function () {
+          said.textContent = 'Opening ' + title + '…';
+          window.MyDrive.open(drive.token, f.id).then(function (sess) {
+            var k = keep(sess, f, false);
+            plan = k.plan; if (k.talk) { talk = k.talk; slidesKey = null; }
+            said.textContent = '';
+            begin();
+          }, function (e) { said.textContent = e.message; });
+        });
+      });
+      if (o.runSession) leads.forEach(function (c) {
         c.sessions.forEach(function (x) {
-          var li = el('li');
-          li.appendChild(btn(x.label, 'p2-run-row', function () {
+          row(x.label, c.title, false, function () {
             said.textContent = 'Opening ' + x.label + '…';
             o.runSession(x.id, function (m) { said.textContent = m; });
-          }));
-          ul.appendChild(li);
+          });
         });
-        g.appendChild(ul);
-        list.appendChild(g);
       });
-      wrap.appendChild(open); wrap.appendChild(list); wrap.appendChild(said);
+      if (ul.childNodes.length) wrap.appendChild(ul);
+      if (window.MyDrive && !drive) wrap.appendChild(btn('Show my Drive sessions', 'btn-secondary', function () {
+        said.textContent = 'Reading your Drive…';
+        window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (l) {
+          drive = { token: token, list: l };
+          said.textContent = l.length ? '' : 'No sessions in your Drive yet. Plan one at humanshaped.org/plan.';
+          if (frameRole === 'lobby') { var typed = lobby && lobby.input.value; build('lobby'); if (typed != null) lobby.input.value = typed; }
+          else { nowKey = null; drawNow(); }
+        }); }, function (e) { said.textContent = e.message; });
+      }));
+      wrap.appendChild(said);
       return wrap;
+    }
+    // The running session's name, and the way to every other.
+    function sessionBar(pane) {
+      var bar = el('div', 'open-session-bar');
+      var t = el('p', 'open-session-now');
+      t.appendChild(el('span', 'open-label', 'Session'));
+      t.appendChild(el('span', 'open-session-name', (plan && plan.title) || room.title || 'Your session'));
+      bar.appendChild(t);
+      var b = btn(picking ? 'Close' : 'Change', 'btn-secondary small', function () { picking = !picking; nowKey = null; drawNow(); });
+      b.setAttribute('aria-expanded', String(picking));
+      bar.appendChild(b);
+      pane.appendChild(bar);
+      if (picking) pane.appendChild(sessionsPick());
     }
     function links() {
       var p = el('p', 'open-links small');
@@ -217,7 +289,7 @@
     function drawNow() {
       if (!F || !room || !room.on) return;
       var host = isHost();
-      var key = JSON.stringify([plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp()]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp()]);
       if (key === nowKey) return;
       var pane = F.pane('now');
       // A half-written note or answer stays while the room changes around it.
@@ -454,6 +526,8 @@
       pane.appendChild(box);
     }
     function hostNow(pane) {
+      sessionBar(pane);
+      if (picking) return;
       if (plan) planNow(pane);
       if (room.workbook) workbookHost(pane);
       if (room.groups) groupsNow(pane, true);
@@ -1115,5 +1189,5 @@
       }
     };
   }
-  window.OpenRoom = { mount: mount };
+  window.OpenRoom = { mount: mount, keep: keep };
 })();

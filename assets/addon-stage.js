@@ -737,7 +737,16 @@
   function store(k, v) { try { if (v == null) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function toPanel(k, data) { if (stageClient) try { Promise.resolve(stageClient.notifySidePanel(RL.frameMessage(k, data))).catch(function () {}); } catch (e) {} }
   function roomEditing() { return !!roomState && roomState.on && roomState.host === room.you() && (editOn || store(EDIT) === roomCode); }
+  // The panel says this call now runs the other kind of session: this frame
+  // becomes that kind's stage, in place, so nobody restarts the activity.
+  function goStage(url) {
+    var want = RL.codeOfSearch(url.indexOf('?') >= 0 ? url.slice(url.indexOf('?')) : '');
+    if ((want || null) === (roomCode || null)) return;
+    console.log('[stage] the call switched sessions; becoming ' + (want ? 'the open room stage' : 'the cohort stage'));
+    location.replace(url);
+  }
   function heardFrame(m) {
+    if (m.k === 'go') return goStage(m.url);
     if (m.k === 'you') {
       heardPanel = true;
       room.adopt(m.secret);
@@ -1030,6 +1039,8 @@
         input.value = '';
       });
       stage.on('frameToFrameMessage', function (m) {
+        var go = m && RL ? RL.readFrame(m.payload) : null;
+        if (go && go.k === 'go') return goStage(go.url);
         var coach = m && window.CoachLib ? window.CoachLib.readMessage(m.payload) : null;
         if (coach) { coachMsg = coach.hide ? null : coach.show; drawCoach(); return; }
         var react = m && window.ReactLib ? window.ReactLib.readStage(m.payload) : null;

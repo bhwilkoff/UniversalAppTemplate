@@ -190,3 +190,9 @@ test('a planned session’s next part waits until the slides here are done', () 
   assert.equal(R.nextStep(room({ show: 'slides' }), { stageOn: false, stops, planNext }).act, 'stage');
   assert.equal(R.nextStep(room({ show: 'slides', at: 1 }), { stageOn: true, stops }).label, 'Last slide');
 });
+
+test('a panel can send a stage only to one of the two stage pages', () => {
+  assert.equal(R.readFrame(R.frameMessage('go', { url: '/addon/stage/' })).url, '/addon/stage/');
+  assert.equal(R.readFrame(R.frameMessage('go', { url: '/addon/stage/?room=abc-defg-hij' })).k, 'go');
+  for (const url of ['https://evil.example/', '/addon/stage/?room=x', '//evil.example/addon/stage/', '/addon/stage/?room=abc-defg-hij&x=1', '']) assert.equal(R.readFrame(R.frameMessage('go', { url })), null);
+});
