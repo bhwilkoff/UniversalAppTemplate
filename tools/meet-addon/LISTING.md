@@ -249,6 +249,10 @@ In `listing/2026-11-30/`, uploaded to the draft in this order:
 
 How they were taken: each from Chrome's own window by its number (`screencapture -l`), never the screen and never bringing Chrome forward, after 25 seconds without browser actions so the agent's banner fades; the window sized so the page is exactly 1280 by 800. A counted question was left out: honest answers need several real people in the call.
 
+### Status
+
+Submitted for Google's review on November 30, 2026, after Ben chose "Submit as is" (his name and photo are in his Meet tile in each shot). The live listing stays up during review; the draft can't be edited until Google answers at benwilkoff@gmail.com.
+
 ### Decided
 
 - Ben, November 30: any call first, cohorts after ("the shift to any call without having to use a human shaped cohort as the basis of the session"), and Google Drive™ named with its narrow permission.
