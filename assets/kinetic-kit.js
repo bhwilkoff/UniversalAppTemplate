@@ -130,7 +130,10 @@
     o = o || {};
     var w = o.w || 3.6, h = o.h || 2.25, d = o.d || 0.05, px = o.px || 200;
     var side = new T.MeshStandardMaterial({ color: SIDE, roughness: 0.8 });
-    var front = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.words, { w: Math.round(w * px), h: Math.round(h * px), bg: INK, fg: DARK, stripe: accent(i), size: o.size || 78, most: o.most || 4, pad: 0.1 }, point.img) });
+    // A kind dresses its cards in its own material: a sticky note (bg the
+    // accent, no stripe), a dark tag, a cream plant label, an outlined card.
+    var look = function (k) { return { w: Math.round(w * px), h: Math.round(h * px), bg: k.bg || INK, fg: k.fg || DARK, stripe: k.stripe === false ? null : (k.stripe || accent(i)), border: k.border, radius: k.border ? 0.06 : undefined, size: o.size || 78, most: o.most || 4, pad: 0.1 }; };
+    var front = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.words, look(o), point.img) });
     var back = o.back ? new T.MeshBasicMaterial({ toneMapped: false, map: face(T, String(i + 1), { w: Math.round(w * 100), h: Math.round(h * 100), bg: accent(i), fg: DARK, size: 120, most: 1 }) }) : side;
     var mats = o.flat ? [side, side, front, side, side, side] : [side, side, side, side, front, back];
     var m = new T.Mesh(o.flat ? new T.BoxGeometry(w, d, h) : new T.BoxGeometry(w, h, d), mats);
@@ -138,6 +141,8 @@
     // words (Ben, 2026-11-30: One at a time darkened the cards waiting below).
     m.castShadow = true; m.receiveShadow = false;
     m.userData.words = true;
+    // A second face to swap in (the spotlight's lit tag).
+    if (o.alt) { m.userData.main = front; m.userData.alt = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.words, look(o.alt), point.img) }); }
     return m;
   }
 
@@ -280,7 +285,7 @@
     // edges of their words read as the pile and not as the point.
     var w = world(T), items = [], beat = 0;
     points.forEach(function (point, i) {
-      var c = card(T, point, i, { flat: true, w: 3.6, h: 2.25, d: 0.045, size: 76 });
+      var c = card(T, point, i, { flat: true, w: 3.0, h: 2.6, d: 0.03, size: 80, bg: accent(i), stripe: false });
       w.scene.add(c);
       var a = hash(i + 3) * Math.PI * 2, r = i ? 0.3 + hash(i + 5) * 0.45 : 0, side = i % 2 ? 1 : -1;
       var land = { x: Math.cos(a) * r, y: 0.03 + i * 0.05, z: Math.sin(a) * r * 0.55, ry: (hash(i + 7) - 0.5) * (i === points.length - 1 ? 0.25 : 0.6) };
@@ -346,7 +351,7 @@
     w.scene.add(beam);
     var xs = points.map(function (p, i) { return (i - (n - 1) / 2) * span; });
     var cards = points.map(function (point, i) {
-      var c = card(T, point, i, { w: cw, h: cw * 0.66, size: 84, most: 4 });
+      var c = card(T, point, i, { w: cw, h: cw * 0.66, size: 84, most: 4, bg: '#252D29', fg: '#9AA59F', stripe: '#3A4540', alt: { bg: '#FFF8EC', fg: DARK, stripe: accent(i) } });
       var base = new T.Mesh(new T.CylinderGeometry(cw * 0.32, cw * 0.36, 0.25, 32), new T.MeshStandardMaterial({ color: '#2b3430', roughness: 0.9 }));
       base.receiveShadow = true; base.position.set(xs[i], 0.125, 0); w.scene.add(base);
       var g = new T.Group(); g.add(c); w.scene.add(g);
@@ -355,6 +360,7 @@
         g.position.set(xs[i], 0.25 + cw * 0.33 + e * 0.35, e * 0.9);
         var s = 1 + e * 0.12; g.scale.set(s, s, s);
         g.rotation.y = (1 - e) * -xs[i] * 0.04;
+        c.material[4] = e > 0.5 ? c.userData.alt : c.userData.main;
       });
       items.push(it);
       return it;
@@ -399,7 +405,7 @@
       var at = curve.getPoint(stops[i]), g = new T.Group();
       var post = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1, 10), new T.MeshStandardMaterial({ color: '#8a958f' }));
       post.castShadow = true; g.add(post);
-      var c = card(T, point, i, { w: sw, h: sw * 0.56, d: 0.06, size: 74, most: 3 });
+      var c = card(T, point, i, { w: sw, h: sw * 0.56, d: 0.06, size: 74, most: 3, bg: accent(i), stripe: false });
       g.add(c); g.position.set(at.x, 0, at.z - 0.35); w.scene.add(g);
       posts.push(post); cards.push(c); groups.push(g);
     });
@@ -470,7 +476,7 @@
     }
     var cw = Math.min(3.0, 12.5 / n);
     var stations = points.map(function (point, i) {
-      var p = pos(ang(i)), g = new T.Group(), c = card(T, point, i, { w: cw, h: cw * 0.7, size: 80, most: 4 });
+      var p = pos(ang(i)), g = new T.Group(), c = card(T, point, i, { w: cw, h: cw * 0.7, size: 80, most: 4, stripe: false, border: accent(i) });
       c.position.y = cw * 0.35 + 0.15; g.add(c); g.position.set(p.x, 0, p.z); w.scene.add(g);
       var it = piece(function (q) { var e = easeOut(q); g.position.y = e * 0.35; var s = 0.92 + e * 0.12; g.scale.set(s, s, s); c.material[4].color.setScalar(lerp(0.82, 1, Math.min(1, q * 2 + (it.seen ? 1 : 0)))); });
       it.seen = false;
@@ -545,7 +551,7 @@
       var top = (i + 1) * rise, mat = new T.MeshStandardMaterial({ color: '#3d4842', roughness: 0.7 });
       var blk = new T.Mesh(new T.BoxGeometry(run, top, depth), mat);
       blk.position.set(x0 + i * run, top / 2, 0); blk.castShadow = true; blk.receiveShadow = true; w.scene.add(blk);
-      var c = card(T, point, i, { w: run * 0.94, h: run * 0.62, d: 0.05, size: 80, most: 3 });
+      var c = card(T, point, i, { w: run * 0.94, h: run * 0.62, d: 0.05, size: 80, most: 3, bg: '#222A26', fg: accent(i), stripe: false, border: accent(i) });
       // The sign stands a little above the step's back half, so the climber,
       // rolling along the front edge, passes under it in plain sight
       // (Ben, 2026-11-30: the ball "gets entirely lost as it goes up the steps").
@@ -600,7 +606,7 @@
     var tagW = 4.6, tagH = Math.min(1.3, 4.4 / n);
     var tags = [], darts = [];
     points.forEach(function (point, i) {
-      var c = card(T, point, i, { w: tagW, h: tagH, d: 0.04, size: 78, most: 2, px: 220 });
+      var c = card(T, point, i, { w: tagW, h: tagH, d: 0.04, size: 78, most: 2, px: 220, bg: accent(i), stripe: false });
       var y = cy + (n - 1) * tagH * 0.58 - i * tagH * 1.16;
       c.position.set(3.2, y, 0.2); w.scene.add(c);
       var a = hash(i + 21) * Math.PI * 2, rr = rings[i].r;
@@ -643,7 +649,7 @@
       stem.castShadow = true; w.scene.add(stem);
       var leafMat = new T.MeshStandardMaterial({ color: '#8FD6B4', roughness: 0.55 });
       var leaves = [-1, 1].map(function (s) { var l = new T.Mesh(new T.SphereGeometry(0.3, 16, 10), leafMat); l.scale.set(1, 0.18, 0.5); l.castShadow = true; w.scene.add(l); return { m: l, s: s }; });
-      var c = card(T, point, i, { w: tw, h: tw * 0.62, d: 0.05, size: 80, most: 3 }); w.scene.add(c);
+      var c = card(T, point, i, { w: tw, h: tw * 0.62, d: 0.05, size: 80, most: 3, bg: '#F1EAD6', fg: '#2F4A3A', stripe: '#6FAF7E' }); w.scene.add(c);
       items.push(piece(function (p, t, still) {
         c.material[4].color.setScalar(i < beat - 1 ? 0.86 : 1);
         var sp = easeOut(clamp(p / 0.6)), lp = easeOut(clamp((p - 0.3) / 0.4)), bp = easeOut(clamp((p - 0.55) / 0.45));
@@ -671,7 +677,7 @@
       var x = x0 + i * gap, m = /^([^:]{1,18}):\s+(.+)$/.exec(point.words), when = m ? m[1] : '', words = m ? m[2] : point.words;
       var dot = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.12, 24), new T.MeshStandardMaterial({ color: accent(i), roughness: 0.4 }));
       dot.castShadow = true; w.scene.add(dot);
-      var c = card(T, { words: words, img: point.img }, i, { w: 3.6, h: 2.2, d: 0.05, size: 78, most: 4 }); w.scene.add(c);
+      var c = card(T, { words: words, img: point.img }, i, { w: 3.6, h: 2.2, d: 0.05, size: 78, most: 4, bg: '#232B27', fg: INK, stripe: false, border: accent(i) }); w.scene.add(c);
       var tag = null;
       if (when) {
         // The when lies on the floor in front of the rail, so it reads below

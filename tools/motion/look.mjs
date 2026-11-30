@@ -39,10 +39,16 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const origin = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] });
-const page = await browser.newPage({ viewport: { width: 1928, height: 608 } });
 const said = [];
-page.on('console', (m) => { if (!/GL Driver|status of 404/.test(m.text())) said.push(m.text()); });
-page.on('pageerror', (e) => said.push('error: ' + e.message));
+// A fresh page for each kind's pictures: one page drawing every kind in turn
+// ran headless Chrome out of WebGL memory and closed it partway through.
+async function freshPage() {
+  const p = await browser.newPage({ viewport: { width: 1928, height: 608 } });
+  p.on('console', (m) => { if (!/GL Driver|status of 404/.test(m.text())) said.push(m.text()); });
+  p.on('pageerror', (e) => said.push('error: ' + e.message));
+  return p;
+}
+let page = await freshPage();
 let failed = 0;
 async function look(kind, query, name, wait = 4500) {
   await page.goto(origin + '/tools/motion/check.html?kind=' + kind + '&' + query);
@@ -138,6 +144,7 @@ for (const kind of kinds) {
 said.push('overlaps checked for ' + kinds.length + ' kinds');
 if (args.includes('--only-checks')) { await browser.close(); server.close(); console.log([...new Set(said)].join('\n')); console.log(failed ? failed + ' failed' : 'reduced motion, lighter drawing, and fifty trips all passed'); process.exit(failed ? 1 : 0); }
 for (const kind of kinds) {
+  await page.close(); page = await freshPage();
   for (const shown of [1, 2, 3, 0]) await look(kind, 'shown=' + shown, kind + '-' + (shown || 'all'));
   await look(kind, 'shown=2&back=1', kind + '-back', 6500);
   await look(kind, 'shown=0&n=1', kind + '-one');

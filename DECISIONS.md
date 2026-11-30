@@ -1672,5 +1672,6 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 - A new kind builds its words with `face()` on a `MeshBasicMaterial({ toneMapped: false })`, or with `label()`; never a lit material for words.
 - Mark what was said with `color.setScalar` between about 0.84 and 1, so it stays readable.
 - Circles overlap writes each thing straight onto its region, each row as wide as its region is at that height; Zoom into the parts never hides a part's note once it is said.
+- The kinds that still use cards dress them in their own material through `card()`'s `bg`, `fg`, `stripe`, `border`, and `alt`: Cards land in a pile are sticky notes; A spotlight moves has dark tags that turn bright when the light reaches them; A path has a colored sign per stop; Stairs climb has dark signs with colored words; Rings close in labels each point in its ring's color; Plants grow has cream plant tags; A timeline has dark cards outlined in color; Around a loop has outlined cards. Cards come forward keeps the plain white card.
 - `node tools/motion/look.mjs <folder>` still checks every kind for overlap after any change.
 

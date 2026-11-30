@@ -742,3 +742,11 @@ breakout state.
   changed kinds pass the whole check alone; 764 unit tests. The check's
   picture phase crashes headless Chrome on a full run, on the old code too.
   Left: a live Meet look at the new kinds.
+- **November 30: the order kinds get their own materials.** Pile (sticky
+  notes), Spotlight (dark tags lit by the light), Path (colored signs),
+  Stairs (dark signs, colored words), Rings (tags in their ring's color),
+  Plants (cream plant tags), Timeline (dark outlined cards), Loop (outlined
+  cards); Cards come forward keeps the white card. `look.mjs` now opens a
+  fresh page for each kind's pictures, so a full run no longer runs headless
+  Chrome out of memory. Verified: these nine pass the whole check; 764 unit
+  tests.
