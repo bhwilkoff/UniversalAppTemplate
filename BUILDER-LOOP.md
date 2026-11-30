@@ -750,3 +750,9 @@ breakout state.
   fresh page for each kind's pictures, so a full run no longer runs headless
   Chrome out of memory. Verified: these nine pass the whole check; 764 unit
   tests.
+- **November 30: seen live in Meet (call mxc-mzev-ttv).** Spotlight's dark
+  tags and its one bright tag, Circles overlap fitting its circles, and Zoom
+  keeping every note were stepped through on the real stage; Go to a slide's
+  thumbnails show the new materials. Two fixes from looking: Zoom's board
+  grows with its rows (the last notes touched its edge), and Circles overlap
+  and Zoom set every phrase at one lettering size.

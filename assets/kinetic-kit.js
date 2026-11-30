@@ -1074,12 +1074,25 @@
     });
     // Rows are spread down the middle of the circles, the same rows in each region.
     var most = Math.max(1, slots[0], slots[1], slots[2]), first = cy + (most - 1) * step / 2;
+    // One size for every row: the largest at which each row's words fit on
+    // one line in its own region, so a longer phrase is not set smaller.
+    var spans = points.map(function (point, i) {
+      var r = where[i].r, y = first - where[i].s * step, dy = Math.abs(y - cy) + rowH / 2, half = Math.sqrt(Math.max(0.01, R * R - dy * dy));
+      var sp = r === 0 ? [-cx - half, cx - half] : r === 1 ? [-cx + half, cx + half] : [cx - half, -cx + half];
+      return Math.max(0.8, sp[1] - sp[0] - 0.2);
+    });
+    var meas = document.createElement('canvas').getContext('2d'), even = 110;
+    points.forEach(function (point, i) {
+      meas.font = '600 100px ' + FONT;
+      var wide = meas.measureText(point.parts[0]).width / 100, room = spans[i] * 260 * 0.96;
+      even = Math.min(even, Math.max(64, Math.floor(room / Math.max(1, wide))));
+    });
     points.forEach(function (point, i) {
       var r = where[i].r, y = first - where[i].s * step, dy = Math.abs(y - cy) + rowH / 2, half = Math.sqrt(Math.max(0.01, R * R - dy * dy));
       // The region's edges at this height: [left, right].
       var span = r === 0 ? [-cx - half, cx - half] : r === 1 ? [-cx + half, cx + half] : [cx - half, -cx + half];
       var width = Math.max(0.8, span[1] - span[0] - 0.2), x = (span[0] + span[1]) / 2;
-      var c = label(T, point.parts[0], { w: width, h: rowH, fg: INK, size: 110, most: 2, pad: 0.02, px: 260 });
+      var c = label(T, point.parts[0], { w: width, h: rowH, fg: INK, size: even, most: 2, pad: 0.02, px: 260 });
       w.scene.add(c);
       items.push(piece(function (p) { var e = easeOut(p); c.visible = p > 0; c.material.opacity = clamp(p * 1.5); c.position.set(x, y + (1 - e) * 0.35, 0.05); }));
     });
@@ -1188,19 +1201,23 @@
   // explained (Ben, 2026-11-30: it "seems to reveal and hide content in ways
   // that don't fully make sense").
   KINDS.zoom = function (T, points) {
-    var w = world(T), items = [], whole = points[0], parts = points.slice(1), k = parts.length, BW = 9.2, BH = 4.9, cy = 2.85;
+    var w = world(T), items = [], whole = points[0], parts = points.slice(1), k = parts.length, BW = 9.2, cy = 2.85;
+    var cols0 = k <= 2 ? Math.max(1, k) : k <= 4 ? 2 : k <= 6 ? 3 : 4, rows0 = Math.max(1, Math.ceil(k / cols0)), BH = Math.max(4.9, 1.6 + rows0 * 1.95);
     var board = new T.Mesh(rounded(T, BW, BH, 0.2, 0.3), new T.MeshStandardMaterial({ color: '#202925', roughness: 0.92 }));
     board.position.set(0, cy, -0.15); board.receiveShadow = true; w.scene.add(board);
     var name = label(T, whole.parts[0], { w: BW - 1, h: 0.7, fg: ACCENTS[0], size: 112, most: 1, weight: 700 });
     name.position.set(0, cy + BH / 2 - 0.55, 0.02); w.scene.add(name);
     var cols = k <= 2 ? Math.max(1, k) : k <= 4 ? 2 : k <= 6 ? 3 : 4, rows = Math.max(1, Math.ceil(k / cols));
     var tw = Math.min(3.0, (BW - 0.8) / cols - 0.35), th = Math.min(0.8, ((BH - 1.3) / rows - 0.3) * 0.5), nh = th * 1.0, rowStep = th + nh + 0.5;
+    var meas = document.createElement('canvas').getContext('2d'), even = 100;
+    meas.font = '600 100px ' + FONT;
+    parts.forEach(function (p) { even = Math.min(even, Math.max(56, Math.floor(tw * 220 * 0.94 / Math.max(0.01, meas.measureText(p.parts[0]).width / 100)))); });
     var tiles = parts.map(function (p, i) {
       var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, k - r * cols);
       var x = (c - (inRow - 1) / 2) * (tw + 0.35), y = cy + BH / 2 - 1.25 - r * rowStep - th / 2;
       var g = new T.Group(); g.position.set(x, y, 0.05); w.scene.add(g);
-      var dim = label(T, p.parts[0], { w: tw, h: th, bg: '#3A4641', fg: '#DCE3DF', radius: 0.28, size: 100, most: 2 });
-      var lit = label(T, p.parts[0], { w: tw, h: th, bg: INK, fg: DARK, border: accent(i + 1), radius: 0.28, size: 100, most: 2 });
+      var dim = label(T, p.parts[0], { w: tw, h: th, bg: '#3A4641', fg: '#DCE3DF', radius: 0.28, size: even, most: 2 });
+      var lit = label(T, p.parts[0], { w: tw, h: th, bg: INK, fg: DARK, border: accent(i + 1), radius: 0.28, size: even, most: 2 });
       g.add(dim); g.add(lit);
       var note = p.parts[1] ? label(T, p.parts[1], { w: tw + 0.2, h: nh, fg: '#C9D0CC', size: 84, most: 2, pad: 0.02 }) : null;
       if (note) { note.position.set(x, y - th / 2 - 0.2 - nh / 2, 0.06); w.scene.add(note); }
