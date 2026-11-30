@@ -21,7 +21,7 @@ case "${1:-}" in
   keygen)
     v="$(openssl rand -hex 24)"
     printf 'add-generic-password -U -a %s -s %s -w %s\n' "$ACCOUNT" "$ITEM" "$v" | security -i >/dev/null
-    printf '%s' "$v" | (cd "$DIR/rooms" && npx --yes wrangler@4 secret put DIAG_KEY >/dev/null)
+    printf "%s" "$v" | "$DIR/cf.sh" wrangler secret put DIAG_KEY >/dev/null
     v=""; echo "DIAG_KEY is in the Keychain and the rooms worker." ;;
   on) code_ok "${2:-}"; call POST "$2" "op=switch&minutes=${3:-60}"; echo ;;
   off) code_ok "${2:-}"; call POST "$2" "op=switch&minutes=0"; echo ;;
