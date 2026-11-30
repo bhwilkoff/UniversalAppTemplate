@@ -88,6 +88,16 @@ Ben, November 30, 2026: "I'd like to be able to start and stop sessions that I'v
 2. **Choosing one switches everyone.** In an open room the running session ends for everyone and the chosen one starts from its top. A cohort session makes the call that cohort's (Running a session again). In a call running a cohort session again, Plan lists the Drive's sessions too: the file is read from that click and handed to the open room, which starts it.
 3. **The stage comes along.** A stage of the other kind asks its panel who it is, and the panel sends it to the stage this call runs now (RoomLib frame `go`), keeping Meet's own parameters on its address. Nobody restarts Meet's activity, and the panel never asks Meet for a second one.
 
+## Seeing inside the add-on
+
+Ben, November 30, 2026: "please build an unobtrusive way to fully see inside of the Google meet add-on for the purposes of building and testing." Meet runs the add-on in frames no outside tool can read, so the frames report out, on purpose and only when asked.
+
+1. **Off for every call until switched on.** `tools/diag.sh on <code> [minutes]` switches one call on, for at most two hours, with a key kept in the login Keychain. Nothing else can switch it on.
+2. **Only a leader's panel, or a signed-in host's, asks.** Learners' frames never contact it. The stage joins when its own panel tells it.
+3. **What the frames send while it is on:** their versions, what they log, errors, failed requests (addresses without their queries), and, on `tools/diag.sh snap`, a snapshot: the frame's words, its controls, its state in brief, and the names (not values) of what it stores.
+4. **It shows.** A six-pixel dot sits in the corner of each frame while it is on, so no session is ever watched without a sign.
+5. **Only the key reads it, and it does not last.** It is erased an hour after it switches off.
+
 ## Parts brought from Course Builder
 
 Ben, November 10, 2026: "Quiet student should function based upon any data that we can actually use (someone who hasn't done any reactions is an indicator, someone who hasn't shared anything yet is another indicator)."
