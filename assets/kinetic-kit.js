@@ -124,7 +124,9 @@
     var back = o.back ? new T.MeshStandardMaterial({ map: face(T, String(i + 1), { w: Math.round(w * 100), h: Math.round(h * 100), bg: accent(i), fg: DARK, size: 120, most: 1 }), roughness: 0.7 }) : side;
     var mats = o.flat ? [side, side, front, side, side, side] : [side, side, side, side, front, back];
     var m = new T.Mesh(o.flat ? new T.BoxGeometry(w, d, h) : new T.BoxGeometry(w, h, d), mats);
-    m.castShadow = true; m.receiveShadow = true;
+    // A card throws a shadow onto the floor and stands, never takes one onto its
+    // words (Ben, 2026-11-30: One at a time darkened the cards waiting below).
+    m.castShadow = true; m.receiveShadow = false;
     m.userData.words = true;
     return m;
   }
@@ -293,15 +295,17 @@
     var w = world(T), n = points.length, items = [];
     // The row waits behind the front card, and a card leaves the front before
     // the next one arrives, so the two never pass through each other.
-    var front = { x: 0, y: 2.2, z: 1.8 }, span = Math.min(1.75, 10 / Math.max(1, n - 1)), small = Math.min(0.42, span * 0.94 / 3.8);
+    var front = { x: 0, y: 2.55, z: 1.8 }, span = Math.min(1.75, 10 / Math.max(1, n - 1)), small = Math.min(0.42, span * 0.94 / 3.8);
     var cards = points.map(function (point, i) {
       var g = new T.Group(); g.add(card(T, point, i, { w: 3.8, h: 2.4, size: 80, back: true })); w.scene.add(g);
-      var c = { g: g, out: piece(), up: piece(), row: { x: (i - (n - 1) / 2) * span, y: 0.02, z: 0.2 } };
+      // The row's cards stand on the floor, not half through it, where the
+      // floor's shadow darkened their lower halves.
+      var c = { g: g, out: piece(), up: piece(), row: { x: (i - (n - 1) / 2) * span, y: 2.4 * small / 2 + 0.03, z: 0.2 } };
       items.push(c.out, c.up);
       return c;
     });
-    w.camera.position.set(0, 2.9, 12);
-    w.camera.lookAt(0, 1.85, 0);
+    w.camera.position.set(0, 3.2, 12.6);
+    w.camera.lookAt(0, 2.15, 0);
     return kind(w, items, function (b) {
       cards.forEach(function (c, i) { c.out.to = i === b - 1 ? 1 : 0; c.up.to = i < b ? 1 : 0; });
     }, function (dt, t, still) {
@@ -497,7 +501,7 @@
       var front = new T.MeshStandardMaterial({ map: face(T, point.words, { w: Math.round(dw * 200), h: Math.round(dh * 200), bg: INK, fg: DARK, stripe: accent(i), size: 88, most: 4, pad: 0.09 }, point.img), roughness: 0.6 });
       var blank = new T.MeshStandardMaterial({ map: face(T, '', { w: 120, h: 124, bg: INK, fg: DARK, stripe: accent(i), size: 20, most: 1 }), roughness: 0.6 });
       var m = new T.Mesh(new T.BoxGeometry(dw, dh, dd), [side, side, side, side, blank, side]);
-      m.castShadow = true; m.receiveShadow = true; m.userData.words = true;
+      m.castShadow = true; m.receiveShadow = false; m.userData.words = true;
       m.position.set(0, dh / 2, dd / 2);
       var pivot = new T.Group(); pivot.add(m);
       var x = (i % 2 ? 0.35 : -0.35), z = -i * gap;
