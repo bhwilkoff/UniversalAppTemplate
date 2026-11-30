@@ -303,8 +303,11 @@
     }, function (dt, t, still) {
       cards.forEach(function (c, i) {
         var o = easeInOut(clamp((c.out.p - 0.4) / 0.6)), u = easeInOut(clamp((c.up.p - 0.4) / 0.6)), bob = still ? 0 : Math.sin(t * 1.3 + i * 1.7) * 0.05;
-        c.g.position.set(lerp(c.row.x, front.x, o), lerp(c.row.y, front.y, o) + Math.sin(o * Math.PI) * 0.5 + bob * o, lerp(c.row.z, front.z, o));
-        var s = lerp(small, 1, o); c.g.scale.set(s, s, s);
+        var up = 1 - (1 - o) * (1 - o);
+        c.g.position.set(lerp(c.row.x, front.x, o), lerp(c.row.y, front.y, up) + Math.sin(o * Math.PI) * 0.5 + bob * o, lerp(c.row.z, front.z, up));
+        // It rises out of the row first and grows on the way, so a card
+        // leaving or arriving never spreads over its neighbors in the row.
+        var s = lerp(small, 1, o * o); c.g.scale.set(s, s, s);
         c.g.rotation.set(-0.05 * (1 - o), Math.PI * (1 - u), 0);
       });
       return still ? false : 'idle';
