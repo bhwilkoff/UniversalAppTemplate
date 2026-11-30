@@ -3983,3 +3983,4 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .open-session-cohort[open] > summary { border-bottom: 1px solid var(--rule); }
 .open-session-cohort .open-session-list { padding: 6px; }
 .open-sessions > .btn-secondary { justify-self: stretch; }
+.addon-panel .open-session-cohort > summary, .open-session-cohort > summary { padding: 8px 12px; font-weight: 400; }

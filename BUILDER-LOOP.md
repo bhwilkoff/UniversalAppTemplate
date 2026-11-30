@@ -674,3 +674,26 @@ breakout state.
   Drive moved to the trash (restorable for 30 days), each name checked
   against its id first; only "Base Rates and Regression.json" remains. The
   Minerva copy stays for Ben.
+- **November 30: kinetic slides, the studio, and sessions in one call**
+  (Ben's four asks). (1) Overlaps measured from the demo deck at Meet's size,
+  frame by frame; fixed in all twelve kinds; look.mjs now fails on any words
+  that overlap or reach the headline (KineticKit.boxes). (2) Twelve kinds that
+  relate things (versus, flip, ask, sort, scale, spectrum, venn, matrix,
+  cause, zoom, size, define), written "left | right", by indent, and with
+  "labels: A | B"; every new kind passes look.mjs. (3) The studio redesigned
+  after research into Keynote, Google Slides, Pitch, Beautiful.ai, Gamma, and
+  iA Presenter, and measured first in a real call (Meet's stage beside a tile
+  is about 765 by 430): one toolbar, the slide moving with a step bar, an
+  inspector of sections, point rows that wrap with a grip, a picture slot, and
+  a menu; checked by hand in Chrome at the stage's size and a page's. (4) One
+  list of every session (Drive files, each cohort folded); switching ends one
+  and starts the next for everyone; a stage of the other kind is sent to the
+  right page keeping Meet's parameters. Passed in real calls (wnq-hsqt-uhv,
+  saj-fbwc-cbk): Kinetic Slides run, a point pressed on the stage opened its
+  row, then Base Rates and Regression from Drive with the stage following and
+  no second activity. Bugs found live and fixed: the stage lost meet_sdk when
+  it moved itself; a handed-over session asked Meet for a second activity; a
+  press on a kinetic slide opened its headline. Not yet checked: a second
+  person's panel and stage following a switch; switching between two Drive
+  sessions inside an open room (only one file exists); the new kinds in a
+  real call with learners; Safari.
