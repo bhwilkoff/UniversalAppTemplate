@@ -379,6 +379,11 @@
     var who = { name: meta ? meta.full_name || meta.name || meta.user_name || '' : '', member: !!meta, github: gh };
     if (opened) { opened.person(who); myCohortSessions().then(function (l) { opened.cohorts(l); }); return; }
     root.classList.add('p2-panel');
+    // A signed-in host's panel asks whether diagnostics are on for this call.
+    if (window.HSDiag && who.member && !standalone) {
+      if (side) window.HSDiag.toStage(function (msg) { try { Promise.resolve(side.notifyMainStage(msg)).catch(function () {}); } catch (e) {} });
+      window.HSDiag.code(code);
+    }
     opened = window.OpenRoom.mount({ root: root, code: code, side: side, name: who.name, member: who.member, github: who.github, signIn: signedOut,
       runSession: function (id, said) { return runInCall(id, said); } });
     myCohortSessions().then(function (l) { opened.cohorts(l); });
@@ -415,6 +420,17 @@
         S.groups = S.allGroups.filter(function (g) { return !g.ended_at; });
         S.teaching = res[2].data.some(function (t) { return t.user_id === S.me.id; });
         S.teacherIds = res[2].data.map(function (t) { return t.user_id; });
+        // A leader's panel is the one that asks whether diagnostics are on.
+        if (S.teaching && window.HSDiag && S.room && S.room.code && !standalone) {
+          window.HSDiag.state('panel', function () {
+            var p = partNow();
+            return { mode: 'cohort', teaching: S.teaching, session: S.session && { id: S.session.id, number: S.session.number, title: S.session.title },
+              part: p && { key: p.key, name: p.name, kind: p.kind }, slide: slideNow(), slideInfo: slideInfo(), callRun: S.callRun || null,
+              stageOn: !!S.stageOn, onStage: S.onStage || null, shared: shared(), parts: (S.list || []).length };
+          });
+          window.HSDiag.toStage(function (msg) { try { Promise.resolve(side.notifyMainStage(msg)).catch(function () {}); } catch (e) {} });
+          window.HSDiag.code(S.room.code);
+        }
         S.sayLike = {};
         S.people.concat(res[2].data).forEach(function (p) { if (p.profiles) { S.names[p.user_id] = p.profiles.display_name || p.profiles.github_login; if (p.profiles.say_like) S.sayLike[p.user_id] = p.profiles.say_like; } });
         useGuests(res[4].data);
@@ -1499,6 +1515,8 @@
       svgs.forEach(function (svg, n) {
         var li = el('li'), b = el('button', 'p2-slide-thumb'); b.type = 'button';
         b.setAttribute('aria-label', 'Go to slide ' + (n + 1)); b.innerHTML = svg;
+        // A kinetic slide shows its last step, so slides tell apart at a glance.
+        if (window.KineticKit) window.KineticKit.thumb(b, SD.deck(text), n);
         b.addEventListener('click', function () {
           var i = stops.findIndex(function (f) { return f.slide === n; });
           S.run.go(part.key, Math.max(0, i)).then(afterMove);

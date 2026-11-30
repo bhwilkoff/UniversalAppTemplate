@@ -3996,3 +3996,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-slide-thumb[aria-current="true"] { border-color: var(--accent); }
 .p2-slide-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .p2-slide-n { font-size: 11px; line-height: 14px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+/* A kinetic slide's thumbnail: its last step drawn in 3D, with its headline's
+   words over it as the stage lays them (KineticKit.thumb). */
+.kinetic-thumb { position: relative; display: block; overflow: hidden; background: #131916; }
+.kinetic-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kinetic-thumb > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

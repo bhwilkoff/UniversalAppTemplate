@@ -1419,6 +1419,50 @@
     box.__kinetic = null;
   }
 
+  // A kinetic slide's last step as a picture, for thumbnails (Go to a slide,
+  // the film): drawn one at a time in one offscreen renderer shared by every
+  // picture, since a page may hold only a few 3D contexts, and kept by its
+  // words. Resolves { url, top } (top: the headline's words to lay over the
+  // picture, as the stage does), or null where 3D cannot draw it.
+  var shot = null, shots = Promise.resolve(), snaps = {};
+  function snapshot(text, at) {
+    var m = L.kineticAt(text, at);
+    if (!m || !m.points.length || !canMove()) return Promise.resolve(null);
+    var key = at + '\n' + m.kind + '\n' + m.labels.join('|') + '\n' + m.points.map(function (p) { return p.depth + p.words + (p.picture ? ' ' + p.picture.url : ''); }).join('\n');
+    if (snaps[key]) return snaps[key];
+    var imgs = Promise.all(m.points.map(function (p) { return p.picture ? picture(p.picture.url) : null; }));
+    snaps[key] = shots = shots.then(function () { return Promise.all([three(), fonts(), imgs]); }).then(function (r) {
+      var T = threeNow = r[0];
+      if (!shot) {
+        var c = document.createElement('canvas');
+        shot = { c: c, r: new T.WebGLRenderer({ canvas: c, antialias: true, alpha: false, preserveDrawingBuffer: true }) };
+        shot.r.setPixelRatio(1); shot.r.outputColorSpace = T.SRGBColorSpace; shot.r.toneMapping = T.NeutralToneMapping;
+        shot.r.shadowMap.enabled = true; shot.r.shadowMap.type = T.PCFSoftShadowMap; shot.r.setClearColor(PAPER, 1);
+        shot.r.setSize(480, 300, false);
+      }
+      var points = m.points.map(function (p, i) { return { words: p.words, parts: p.parts || [p.words, ''], depth: p.depth || 0, img: r[2][i] || null }; });
+      var k = (KINDS[m.kind] || KINDS.stack)(T, points, m);
+      if (FLAT.indexOf(m.kind) >= 0) flat(k.scene);
+      k.set(m.beats.length, true); k.update(0, 0, true);
+      shot.r.render(k.scene, k.camera);
+      var url = shot.c.toDataURL('image/webp', 0.86);
+      dispose(k.scene);
+      var tmp = document.createElement('div'); tmp.innerHTML = headline(text, at, m);
+      return { url: url, top: words(tmp) };
+    }).catch(function (e) { console.log('[kinetic] a thumbnail did not draw: ' + (e && e.message)); return null; });
+    return snaps[key];
+  }
+  // Puts a kinetic slide's last step into a thumbnail's box in place of its
+  // still slide, when it is ready.
+  function thumb(box, text, at) {
+    return snapshot(text, at).then(function (r) {
+      if (!r || !box.isConnected) return false;
+      box.classList.add('kinetic-thumb');
+      box.innerHTML = '<img alt="" src="' + r.url + '">' + r.top;
+      return true;
+    });
+  }
+
   // Where each piece of words is on the stage now, for the check: boxes from
   // -1 to 1 for every shown mesh that carries a point's words.
   function boxes(box) {
@@ -1438,5 +1482,5 @@
   }
 
   // quality: 'auto' steps down on a slow computer; 'low' and 'high' are for checks.
-  var KineticKit = window.KineticKit = { show: show, clear: clear, drop: drop, canMove: canMove, boxes: boxes, CEILING: CEILING, KINDS: Object.keys(KINDS), quality: 'auto' };
+  var KineticKit = window.KineticKit = { show: show, clear: clear, drop: drop, canMove: canMove, boxes: boxes, CEILING: CEILING, snapshot: snapshot, thumb: thumb, KINDS: Object.keys(KINDS), quality: 'auto' };
 })();

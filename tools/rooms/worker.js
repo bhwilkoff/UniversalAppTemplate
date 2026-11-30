@@ -13,6 +13,8 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/') return new Response('Human Shaped rooms', { headers: { 'content-type': 'text/plain' } });
     if (url.pathname === '/frame') return frameCheck(req, env, url);
+    const dg = /^\/diag\/([a-z-]+)$/.exec(url.pathname);
+    if (dg) return diag(req, env, url, dg[1]);
     const m = /^\/room\/([a-z-]+)$/.exec(url.pathname);
     if (!m || !CODE.test(m[1])) return new Response('Not found', { status: 404 });
     if (req.headers.get('upgrade') !== 'websocket') return new Response('A room is a WebSocket', { status: 426 });
@@ -42,6 +44,63 @@ async function frameCheck(req, env, url) {
   const anywhere = !fa || /(^|\s)(\*|https:)(\s|$)/.test(fa[1]);
   const framed = (!xfo || !!fa) && anywhere;
   return new Response(JSON.stringify({ ok: framed, why: framed ? null : 'refuses', url: siteOk(res.url) || href }), { headers: head });
+}
+
+// Diagnostics for building and testing the add-on (ADDON-DESIGN.md, "Seeing
+// inside the add-on"): off for every call until the holder of DIAG_KEY
+// switches one call on, for at most two hours. A leader's panel asks whether
+// it is on; while it is, the add-on's frames send what they log, their errors,
+// and on request a snapshot of what they show. Only DIAG_KEY reads it, and it
+// is erased an hour after it switches off.
+async function diag(req, env, url, code) {
+  if (!CODE.test(code)) return new Response('Not found', { status: 404 });
+  const origin = req.headers.get('origin') || '';
+  const ok = String(env.ORIGINS || '').split(' ').includes(origin);
+  const head = { 'content-type': 'application/json', 'access-control-allow-origin': ok ? origin : 'null', vary: 'origin' };
+  const op = url.searchParams.get('op') || '';
+  const keyed = !!env.DIAG_KEY && req.headers.get('authorization') === 'Bearer ' + env.DIAG_KEY;
+  if (['switch', 'read', 'ask'].includes(op) ? !keyed : !(ok && ['state', 'log'].includes(op))) return new Response('{"ok":false}', { status: 403, headers: head });
+  const res = await env.DIAG.get(env.DIAG.idFromName(code)).fetch(req);
+  return new Response(res.body, { status: res.status, headers: head });
+}
+
+export class Diag extends DurableObject {
+  async fetch(req) {
+    const url = new URL(req.url), op = url.searchParams.get('op'), st = this.ctx.storage, now = Date.now();
+    const until = (await st.get('until')) || 0, on = until > now;
+    const json = (o) => new Response(JSON.stringify(o));
+    if (op === 'state') return json({ on, until, ask: on ? (await st.get('ask')) || null : null });
+    if (op === 'switch') {
+      const min = Math.max(0, Math.min(120, Number(url.searchParams.get('minutes')) || 0));
+      if (!min) { await st.put('until', 0); await st.setAlarm(now + 3600000); return json({ on: false }); }
+      await st.put('until', now + min * 60000); await st.setAlarm(now + min * 60000 + 3600000);
+      return json({ on: true, until: now + min * 60000 });
+    }
+    if (op === 'ask') { const ask = { id: crypto.randomUUID().slice(0, 8), what: 'snapshot', at: now }; await st.put('ask', ask); return json(ask); }
+    if (op === 'log') {
+      if (!on) return json({ ok: false, on: false });
+      let list;
+      try { list = JSON.parse((await req.text()).slice(0, 300000)); } catch (e) { return json({ ok: false }); }
+      let seq = (await st.get('seq')) || 0;
+      const put = {};
+      (Array.isArray(list) ? list : []).slice(0, 400).forEach((e) => {
+        seq += 1;
+        const big = e && e.k === 'snap';
+        put['e:' + String(seq).padStart(9, '0')] = { n: seq, at: now, t: Number(e && e.t) || now, f: String(e && e.f || '').slice(0, 12), id: String(e && e.id || '').slice(0, 12), k: String(e && e.k || '').slice(0, 12), m: String(e && e.m || '').slice(0, big ? 120000 : 4000) };
+      });
+      put.seq = seq;
+      await st.put(put);
+      if (seq > 4000) { const old = await st.list({ prefix: 'e:', end: 'e:' + String(seq - 4000).padStart(9, '0') }); if (old.size) await st.delete([...old.keys()]); }
+      return json({ ok: true });
+    }
+    if (op === 'read') {
+      const since = Number(url.searchParams.get('since')) || 0;
+      const got = await st.list({ prefix: 'e:', start: 'e:' + String(since + 1).padStart(9, '0'), limit: 1000 });
+      return json({ on, until, seq: (await st.get('seq')) || 0, entries: [...got.values()] });
+    }
+    return new Response('{"ok":false}', { status: 400 });
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
 async function pidOf(secret) {

@@ -752,6 +752,9 @@
     var q = keep.toString();
     location.replace(location.pathname + (q ? '?' + q : ''));
   }
+  if (window.HSDiag) window.HSDiag.state('stage', function () {
+    return { roomCode: roomCode, embedded: embedded, view: view && { mode: view.mode, slides: view.slides && { at: view.slides.at, shown: view.slides.shown }, part: view.part && view.part.key }, heard: heard };
+  });
   function heardFrame(m) {
     if (m.k === 'go') return goStage(m.url);
     if (m.k === 'you') {
@@ -1015,7 +1018,7 @@
     client.then(function (stage) {
       stageClient = stage;
       if (roomCode) {
-        stage.on('frameToFrameMessage', function (m) { var f = m && RL.readFrame(m.payload); if (f && room) heardFrame(f); });
+        stage.on('frameToFrameMessage', function (m) { if (m && window.HSDiag && window.HSDiag.heard(m.payload)) return; var f = m && RL.readFrame(m.payload); if (f && room) heardFrame(f); });
         useRoom();
         // A message reaches only a frame that is listening, so the stage asks
         // its panel who it is until it hears, then now and then.
@@ -1046,6 +1049,7 @@
         input.value = '';
       });
       stage.on('frameToFrameMessage', function (m) {
+        if (m && window.HSDiag && window.HSDiag.heard(m.payload)) return;
         var go = m && RL ? RL.readFrame(m.payload) : null;
         if (go && go.k === 'go') return goStage(go.url);
         var coach = m && window.CoachLib ? window.CoachLib.readMessage(m.payload) : null;

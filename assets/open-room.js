@@ -68,6 +68,10 @@
       }
     } });
     function send(m) { client.send(m); }
+    if (window.HSDiag) window.HSDiag.state('room', function () {
+      return { role: frameRole, you: you, online: online, room: room && { on: room.on, host: room.host === you, title: room.title, show: room.show, at: room.at, shown: room.shown, people: (room.people || []).length, stages: (room.stages || []).length },
+        plan: plan && { title: plan.title, at: plan.at, parts: plan.parts.length }, editing: editing(), picking: picking, switching: switching, talkLength: talk.length };
+    });
     function say(t) { status.textContent = t || ''; }
     function isHost() { return !!room && room.on && room.host === you; }
 
@@ -736,6 +740,8 @@
         var li = el('li');
         var b = el('button', 'open-thumb'); b.type = 'button';
         b.innerHTML = svg;
+        // A kinetic slide shows its last step, as it will look once said.
+        if (window.KineticKit) window.KineticKit.thumb(b, text, n);
         b.setAttribute('aria-label', 'Show slide ' + (n + 1));
         if (room.show === 'slides' && room.at === n) b.setAttribute('aria-current', 'true');
         // A slide that builds opens on its first point, as Next would arrive at it.

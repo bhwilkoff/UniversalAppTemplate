@@ -46,7 +46,7 @@
   function mount(box, o) {
     var readOnly = !!o.readOnly;
     var list = M.slides(o.text || ''), at = 0, K = null;
-    var past = [], ahead = [], typing = null, svgs = [], timer = null, asText = false;
+    var past = [], ahead = [], typing = null, svgs = [], timer = null, asText = false, filmTimer = null;
 
     var root = el('div', 'studio' + (readOnly ? ' is-reading' : ''));
     var film = el('ol', 'studio-film'); film.setAttribute('aria-label', 'Slides');
@@ -97,7 +97,15 @@
     }
     function paint() {
       svgs = list.length ? K.render(drawnText()) : [];
-      Array.prototype.forEach.call(film.querySelectorAll('.studio-thumb'), function (t, i) { t.innerHTML = svgs[i] || ''; });
+      var kk = window.KineticKit;
+      Array.prototype.forEach.call(film.querySelectorAll('.studio-thumb'), function (t, i) { if (!t.classList.contains('kinetic-thumb') || !kk || !L.kineticAt(drawnText(), i)) { t.classList.remove('kinetic-thumb'); t.innerHTML = svgs[i] || ''; } });
+      // A kinetic slide shows its last step in the film, as it will look once
+      // said, drawn again once typing pauses rather than at every letter.
+      clearTimeout(filmTimer);
+      if (kk) filmTimer = setTimeout(function () {
+        var deckAll = L.deck(L.withoutNotes(text()));
+        Array.prototype.forEach.call(film.querySelectorAll('.studio-thumb'), function (t, i) { if (L.kineticAt(deckAll, i)) kk.thumb(t, deckAll, i); });
+      }, 700);
       // A kinetic slide is edited as it moves: the 3D, at the step chosen
       // below it, where the room's computers can draw it.
       var kin = list.length ? L.kineticOf(list[at]) : null, kk = window.KineticKit;
@@ -147,6 +155,7 @@
         if (i === at) b.setAttribute('aria-current', 'true');
         b.appendChild(el('span', 'studio-num', String(i + 1)));
         var t = el('span', 'studio-thumb'); t.innerHTML = svgs[i] || ''; b.appendChild(t);
+        if (window.KineticKit) window.KineticKit.thumb(t, L.deck(L.withoutNotes(text())), i);
         b.addEventListener('click', function () { finish(); at = i; step = 0; jump.hidden = true; redraw(); });
         li.appendChild(b); g.appendChild(li);
       });
