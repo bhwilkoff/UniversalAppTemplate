@@ -1647,3 +1647,17 @@ whole. A kind's row in `KINETIC_KINDS` says how it is written (pair, labels,
 depth, lead, two) and the studio draws its fields from that. Every kind is
 framed by `front()` under the headline, and `look.mjs` fails on any words that
 overlap or reach the headline, measured from `KineticKit.boxes`.
+
+## Workers deploy with one Keychain Cloudflare token (November 30, 2026)
+
+**Rule**: Deploy this repository's Worker with `tools/cf.sh wrangler deploy`, never `wrangler login`. The script hands wrangler the owner's one Cloudflare API token ("Claude Code deploys (humanshaped workers)": the Edit Cloudflare Workers template, the owner's account, All zones, no expiration), kept in the login Keychain as `cloudflare:CLOUDFLARE_API_TOKEN` and shared by every repository on the account. The token moves only through pipes: never echoed, on a command line, or in a file.
+
+**Why**: wrangler's OAuth login expired on 2026-11-30, though its key was in the Keychain, and every deploy stopped at "You are not authenticated." The owner: "The whole reason why we were using the keychain version of the Wrangler login was so that this wouldn't happen again ... I don't wanna have to keep doing this"; then "Can all of my repositories use that token easily?" and "Yes, please do that." Also: "I definitely don't mess around in the creation of workers ... you need to be responsible for creating and deploying workers."
+
+**How to apply**:
+- `tools/cf.sh check` says whether the token is active, never showing it; `tools/cf.sh wrangler <command>` runs any wrangler command with it, in the Worker folder (`--dir` for another).
+- Agents create and deploy Workers themselves; the owner is never asked to log in or to create a Worker.
+- Here there are two Workers: `tools/cf.sh wrangler --dir tools/rooms deploy` and `--dir tools/video-relay`. `tools/diag.sh keygen` sets DIAG_KEY through it.
+- A new computer: create the token as above, copy it with Cloudflare's own Copy button, then `pbpaste | tools/cf.sh store && pbcopy < /dev/null`.
+- Revoking the token stops deploys in every repository at once. A brand-new token can be refused (code 10500) for about a minute.
+- Source: UniversalAppTemplate's `tools/cf.sh` and its `secrets-without-bookkeeping` skill (one-time steps).
