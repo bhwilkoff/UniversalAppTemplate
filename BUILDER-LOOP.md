@@ -707,3 +707,14 @@ breakout state.
   build3-before-2026-11-30.py). Rendered at Meet's size first, then stepped
   through in a real call (ydu-dxbj-gsa): stack, pile, spotlight, loop, versus,
   flip, and ask played as written.
+- **November 30: runs start at the beginning; go to any slide; shadows; the
+  stairs' climber.** Why a run opened at its end: a session's place
+  (show_state) is kept for good so a panel reopening mid-class resumes, and
+  running the session again read the last run's place. run_in_call now clears
+  it on the server (migration 20261130010000; the page's own clearing first
+  tried did not take in a real call). The leader's Now has Go to a slide (the
+  part's slides as pictures, each to its first point). The key light is high
+  and overhead with lighter floor shadows, and face-on kinds cast none. The
+  stairs' climber is gold and rolls in front, under lifted signs. Passed in a
+  real call (qmf-yndn-hxj): Session 3 opened "Not started yet", started on
+  slide 1 of 28, and Go to a slide jumped to slide 13 at its first point.

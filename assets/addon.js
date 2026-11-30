@@ -1448,7 +1448,7 @@
     var list = S.list || [], at = part ? list.indexOf(part) : -1;
     S.frame.draw({
       title: part ? part.name : lib.sessionTitle(S.session, S.cohort),
-      step: part && at >= 0 ? 'Part ' + (at + 1) + ' of ' + list.length : list.length ? 'Not started yet, ' + list.length + ' parts' : '',
+      step: part && at >= 0 ? 'Part ' + (at + 1) + ' of ' + list.length : list.length ? 'Not started yet, ' + (list.length === 1 ? '1 part' : list.length + ' parts') : '',
       time: S.teaching && left != null ? window.LiveLib.clock(left) : '', over: S.teaching && left === 0,
       nudge: !!(S.teaching && left), chips: chips, next: nextStep() || undefined, canBack: !!part
     });
