@@ -842,9 +842,9 @@
   KINDS.flip = function (T, points, m) {
     var w = world(T), n = points.length, items = [], labels = m.labels || [];
     var cols = n > 3 ? Math.ceil(n / 2) : n, rows = n > 3 ? 2 : 1, tw = Math.min(4.4, 12.4 / cols), th = tw * 0.56, gx = tw * 1.06, gy = th * 1.18;
-    var title = chip(T, (labels[0] || 'Before') + '  →  ' + (labels[1] || 'After'), '#C9D0CC', 4.2, 0.62, { size: 92 });
+    // The heading is the leader's own labels, and nothing when there are none.
     var top = 0.5 + rows * gy + 0.4;
-    title.position.set(0, top + 0.1, 0); w.scene.add(title);
+    if (labels[0] || labels[1]) { var title = chip(T, (labels[0] || '') + '  →  ' + (labels[1] || ''), '#C9D0CC', 4.2, 0.62, { size: 92 }); title.position.set(0, top + 0.1, 0); w.scene.add(title); }
     points.forEach(function (point, i) {
       var r = rows === 2 ? (i < cols ? 0 : 1) : 0, cIdx = rows === 2 ? i % cols : i, inRow = rows === 2 && r === 1 ? n - cols : cols;
       var side = new T.MeshStandardMaterial({ color: SIDE, roughness: 0.8 });

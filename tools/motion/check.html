@@ -37,6 +37,7 @@
   var pic = q.get('pic') ? ' ![A desk with a laptop](https://humanshaped.org/assets/photos/desk-800.webp)' : '';
   var LAB = { versus: 'Lecture | Seminar', flip: 'Before | After', scale: 'For | Against', spectrum: 'Teacher decides | Learner decides', venn: 'Frogs | Toads', matrix: 'Effort | Impact' };
   var raw = '## How we built the stage\n\n```kinetic\n---\nkind: ' + kind + '\n' + (LAB[kind] ? 'labels: ' + LAB[kind] + '\n' : '') + '---\n' + say.map(function (s, i) { return (/^\s+- /.test(s) ? s : '- ' + s) + (i === 0 ? pic : ''); }).join('\n') + '\n```\n\n> A note\n';
+  if (q.get('raw')) raw = q.get('raw');
   KineticKit.quality = q.get('q') || 'high';
   var L = SlidesLib, K = L.kit(DeckKit), text = L.deck(raw);
   // Fifty trips in and out of every kind in one box: what the 3D holds after

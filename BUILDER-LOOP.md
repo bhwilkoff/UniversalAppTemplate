@@ -756,3 +756,12 @@ breakout state.
   thumbnails show the new materials. Two fixes from looking: Zoom's board
   grows with its rows (the last notes touched its edge), and Circles overlap
   and Zoom set every phrase at one lettering size.
+- **November 30: Minerva Weeks 4 and 5 get more kinetic slides.** Ben: "Go
+  ahead and make those changes." Week 4 "Say it in two lines" is Blocks stack
+  up (a card that turns over, or a question then its answer, hid the plan line
+  people are still answering); Week 5 "When it is your turn" is Stairs climb
+  and "One of mine, from November 18" is Causes branch. Words unchanged; the
+  rows were edited in place, guarded on updated_at, notes untouched. Cards
+  turn over no longer shows "Before → After" when no labels are written.
+  `tools/motion/check.html?raw=` draws any slide text. Verified: rendered
+  each, and the stored rows parse as kinetic slides (4, 2, 3, and 2 steps).
