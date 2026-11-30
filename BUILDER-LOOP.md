@@ -718,3 +718,12 @@ breakout state.
   stairs' climber is gold and rolls in front, under lifted signs. Passed in a
   real call (qmf-yndn-hxj): Session 3 opened "Not started yet", started on
   slide 1 of 28, and Go to a slide jumped to slide 13 at its first point.
+- **November 30: seeing inside the add-on, verified; deploys by token.**
+  `tools/diag.sh` passed in real calls: moj-fmuy-ocf (panel: script versions,
+  state, words, controls, storage key names) and htr-ubcq-qgx (stage too,
+  after the panel began telling its stage at every check: the stage reported
+  slide 2 of Session 3's Kinetic slides, matching the panel's slide 1 of 28,
+  stage on, a rerun). A gold dot showed in each frame while on; switched off
+  after each test. The rooms Worker now deploys with `tools/cf.sh` and the
+  Keychain's Cloudflare token (DECISIONS "Workers deploy with one Keychain
+  Cloudflare token"); the same script is in every repository with a Worker.
