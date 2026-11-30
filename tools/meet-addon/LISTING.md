@@ -207,3 +207,44 @@ Each step names the screen and what goes in each field.
 ## Next edit, after the current review
 
 The listing still describes cohorts only. Once Google has approved the current text, add that the tools work in any call with no account (ADDON-DESIGN.md, "Open rooms"), keeping the ™ rule and the trademark footnote.
+
+
+## The November 30 update (draft for Ben)
+
+*Written by Claude, awaiting Ben's review. Ben, November 30, 2026: "Can we update the Google workspace marketplace app/add on listing with new screenshots and information about what the add on can and does do?" Text in the App Details section goes to Google's manual review; the live listing stays up meanwhile. Every Google product name keeps ™, and the footnote names each one.*
+
+### Short description (172 characters; the limit is 200)
+
+> Teach in any Google Meet™ call with slides that move, questions, votes on ideas, drawing together, breakout rooms, and websites on the main stage, free and with no account.
+
+### Detailed description
+
+> Human Shaped puts what you need to teach a call inside Google Meet™ itself, so the people in the call stay the thing everyone is looking at and nobody has to keep a second window open beside it. It works in any call with no account at all, and it is also how a free Human Shaped cohort runs its weekly session.
+>
+> In any call, open Human Shaped and press Start a session. You get slides with your own speaker notes, questions that everyone answers in their own panel and that are counted on the main stage without names, a way for everyone to propose ideas and vote on them, a space to draw together, a shared workbook, breakout rooms, a clock, and reactions. You can show a website on the main stage so that everyone in the call gets their own working copy to use, open a session you saved to your own Google Drive™, and move from one prepared session to the next without leaving the call. Nothing from an open room is kept after the call ends.
+>
+> Slides can be kinetic: each press of Next brings one point in with its own kind of motion, chosen from twenty-four, such as a path walked stop by stop, cards that turn over from before to after, circles that overlap, or ideas placed on a grid. A leader edits a slide where it is shown, on the main stage or on humanshaped.org, by typing over its words in place and choosing how it moves, and the side panel shows every slide as it finally looks, so a leader can go to any one of them in a press.
+>
+> In a cohort, the side panel knows which session the call belongs to from the call itself. A leader sees the part of the session happening now and its clock, who is ready to show their work, the questions they prepared, and the breakout rooms, and puts one thing at a time on the main stage. A learner's panel follows the same session, and it is where they answer and see how long their room has left.
+>
+> What it does not do matters as much. It never joins the call as a participant, so no bot or AI sits in the call with you, and it never gives anyone a score or compares people. From Google it asks only to sign you in, which shares your name, email address, and profile picture, and the only thing it reads from Google Meet™ is the call's meeting code. It opens your Google Drive™ only when you choose a session saved there, and then only the files you open with Human Shaped. A leader can record a session with Human Shaped's recorder, which opens in its own window, only after saying so out loud and in the chat, and everyone sees that it is recording.
+>
+> Everything is free, and what you build is yours.
+>
+> Google Meet™, Google Drive™, and Google Workspace Marketplace™ are trademarks of Google LLC.
+
+### Screenshots (1280 by 800, from real calls, sample sessions only)
+
+1. A kinetic slide on the main stage with the leader's panel beside it, in Google Meet™.
+2. Go to a slide: every slide in its final look.
+3. The slide editor on the main stage.
+4. Placing ideas on a grid by dragging them in the editor.
+5. A question answered in the panel and counted on the stage without names.
+6. Proposing ideas and voting on them.
+7. Drawing together.
+8. Starting a session in any call, with no account.
+
+### Questions for Ben
+
+- The current listing (November 7) still opens with the five-week course. This draft leads with "any call, no account" and puts cohorts fourth. Is that the order you want?
+- The draft names Google Drive™ for the first time, since sessions can come from your Drive. It uses the drive.file permission, asked for at the moment someone chooses a Drive session, not in the add-on's listed scopes; saying so plainly is safer with review than leaving it out.
