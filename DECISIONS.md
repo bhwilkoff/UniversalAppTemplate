@@ -1661,3 +1661,16 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 - A new computer: create the token as above, copy it with Cloudflare's own Copy button, then `pbpaste | tools/cf.sh store && pbcopy < /dev/null`.
 - Revoking the token stops deploys in every repository at once. A brand-new token can be refused (code 10500) for about a minute.
 - Source: UniversalAppTemplate's `tools/cf.sh` and its `secrets-without-bookkeeping` skill (one-time steps).
+
+## Words on a kinetic slide are never lit (November 30, 2026)
+
+**Rule**: a kinetic slide's words (every card face, label, and pill) are drawn unlit, at their true colors (`MeshBasicMaterial`, no tone mapping). Only bodies, edges, floors, and shadows take the lights. A point already said is marked by a small, even dimming, never by a light's angle. Kinds that lay things out like a page (Side by side, Sorted into groups, Placed on a line, Circles overlap, Four corners, Causes branch, Zoom into the parts) use flat labels and pills (`label()` in `assets/kinetic-kit.js`), so the twenty-four kinds do not all look like the same cards.
+
+**Why**: Ben, November 30, 2026: "Many of the individual cards on a slide are now darker than they should be because of the issues we've had with shadows. I think we need a better solution for that as well," and "each of the slide types could use some design iteration so that they don't all look the same." Moving the key light and turning off shadows per kind (the `FLAT` list) only moved the darkness around: a face turned from the light, or under a neighbor, still went grey, and a grey card reads as "not important".
+
+**How to apply**:
+- A new kind builds its words with `face()` on a `MeshBasicMaterial({ toneMapped: false })`, or with `label()`; never a lit material for words.
+- Mark what was said with `color.setScalar` between about 0.84 and 1, so it stays readable.
+- Circles overlap writes each thing straight onto its region, each row as wide as its region is at that height; Zoom into the parts never hides a part's note once it is said.
+- `node tools/motion/look.mjs <folder>` still checks every kind for overlap after any change.
+

@@ -727,3 +727,18 @@ breakout state.
   after each test. The rooms Worker now deploys with `tools/cf.sh` and the
   Keychain's Cloudflare token (DECISIONS "Workers deploy with one Keychain
   Cloudflare token"); the same script is in every repository with a Worker.
+- **November 30: kinetic slides, design pass; Four corners pins drag.**
+  Found: card faces greyed by the lights and shadows; Venn words spilling
+  past the circles; Zoom hiding notes; every kind the same white card.
+  Done: every face is drawn unlit at its true colors (DECISIONS "Words on a
+  kinetic slide are never lit"); Side by side is a two-column table; Cards
+  turn over start dark; Sorted items are pills that take their group's
+  color; Placed on a line and Four corners use outlined pills; Causes are
+  pills colored by depth; Circles overlap writes each row to fit its region;
+  Zoom keeps each part's note once said and leans the camera toward the part.
+  Four corners pins drag on the slide in the studio, or move with arrow keys.
+  Verified: drag and keys in a real Chrome tab (Fill-ins to 51, 47, then
+  26, 35, with focus kept); `look.mjs` overlaps pass for all 24 kinds, and the
+  changed kinds pass the whole check alone; 764 unit tests. The check's
+  picture phase crashes headless Chrome on a full run, on the old code too.
+  Left: a live Meet look at the new kinds.

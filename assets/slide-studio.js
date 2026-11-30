@@ -60,7 +60,8 @@
     var canvas = el('div', 'studio-canvas');
     var art = el('div', 'studio-art');
     var hits = el('div', 'studio-hits');
-    canvas.appendChild(art); canvas.appendChild(hits);
+    var pins = el('div', 'studio-pins'); pins.hidden = true;
+    canvas.appendChild(art); canvas.appendChild(hits); canvas.appendChild(pins);
     var said = el('ul', 'slide-said'); said.setAttribute('role', 'status');
     var noteBox = el('label', 'studio-notes');
     var noteHead = el('span', 'studio-notes-head');
@@ -116,8 +117,66 @@
         kk.show(art, deckNow, at, step || kin.beats.length, step ? K.frame(drawnText(), at, step) : svgs[at]);
       } else { if (kk) kk.clear(art); art.innerHTML = svgs[at] || ''; }
       drawScrub(moving ? kin : null);
+      drawPins(moving && kin.kind === 'matrix' ? kin : null);
       said.replaceChildren();
       if (!readOnly && list.length) K.lint(drawnText()).slice(0, 3).forEach(function (f) { said.appendChild(el('li', null, f.words)); });
+    }
+
+    // Four corners: a handle on each idea's pin, dragged (or moved with the
+    // arrow keys) to any spot on the field; letting go writes "across, up",
+    // 0 to 100, into the idea (Ben, 2026-11-30: "should be able to be dragged
+    // around to get a precise spot on the slide").
+    var pinTry = 0, pinFocus = -1;
+    function drawPins(kin) {
+      pins.replaceChildren();
+      pins.hidden = !kin || readOnly;
+      if (pins.hidden) return;
+      var kk = window.KineticKit, f = kk && kk.field && kk.field(art);
+      if (!f) { if (pinTry++ < 40) requestAnimationFrame(function () { if (!pins.hidden || pinTry) drawPins(L.kineticOf(list[at])); }); return; }
+      pinTry = 0;
+      var W = canvas.clientWidth || 1, H = canvas.clientHeight || 1;
+      var ax = { x: f.br.x - f.bl.x, y: f.br.y - f.bl.y }, ay = { x: f.tl.x - f.bl.x, y: f.tl.y - f.bl.y };
+      function toPx(a, u) { return { x: f.bl.x + ax.x * a / 100 + ay.x * u / 100, y: f.bl.y + ax.y * a / 100 + ay.y * u / 100 }; }
+      function fromPx(x, y) {
+        var dx = x - f.bl.x, dy = y - f.bl.y, det = ax.x * ay.y - ax.y * ay.x || 1;
+        var a = (dx * ay.y - dy * ay.x) / det * 100, u = (ax.x * dy - ax.y * dx) / det * 100;
+        return [Math.round(Math.max(0, Math.min(100, a))), Math.round(Math.max(0, Math.min(100, u)))];
+      }
+      var spots = [[25, 75], [75, 75], [25, 25], [75, 25], [50, 50], [40, 60], [60, 40], [50, 15]];
+      var pts = M.kineticPoints(M.block(list[at]).body);
+      function save(i, v) {
+        pts[i].parts = [pts[i].parts[0], v[0] + ', ' + v[1]]; pts[i].paired = true;
+        list[at] = M.setBlock(list[at], M.setKineticPoints(M.block(list[at]).body, pts));
+        changed(); paint(); drawSide();
+        var back = pinFocus >= 0 && pins.querySelectorAll('.studio-pin')[pinFocus];
+        if (back) { pinFocus = -1; back.focus(); }
+      }
+      pts.forEach(function (p, i) {
+        var v = String(p.parts[1] || '').split(/[,\s]+/).map(parseFloat).filter(isFinite);
+        var now = v.length >= 2 ? [v[0], v[1]] : spots[i] || [50, 50];
+        var h = el('button', 'studio-pin'); h.type = 'button';
+        h.style.setProperty('--pin', ['#DCC4F0', '#8FD6B4', '#F2C879', '#9CC7F0', '#F2A79C'][i % 5]);
+        h.setAttribute('aria-label', 'Move ' + (p.parts[0] || 'idea ' + (i + 1)) + ': across ' + now[0] + ', up ' + now[1]);
+        var tip = el('span', 'studio-pin-tip', now[0] + ', ' + now[1]); h.appendChild(tip);
+        function place(a, u) { var q = toPx(a, u); h.style.left = (q.x / W * 100) + '%'; h.style.top = (q.y / H * 100) + '%'; tip.textContent = Math.round(a) + ', ' + Math.round(u); }
+        place(now[0], now[1]);
+        h.addEventListener('pointerdown', function (ev) {
+          ev.preventDefault(); h.setPointerCapture(ev.pointerId); h.classList.add('is-moving'); remember();
+          var r = canvas.getBoundingClientRect(), sx = r.width / W, sy = r.height / H, moved = now;
+          function move(e) { moved = fromPx((e.clientX - r.left) / sx, (e.clientY - r.top) / sy); place(moved[0], moved[1]); }
+          function up() { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); h.classList.remove('is-moving'); if (moved[0] !== now[0] || moved[1] !== now[1]) save(i, moved); }
+          h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+        });
+        h.addEventListener('keydown', function (ev) {
+          var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+          if (!d) return;
+          ev.preventDefault(); remember();
+          var n = ev.shiftKey ? 10 : 1, next = [Math.max(0, Math.min(100, now[0] + d[0] * n)), Math.max(0, Math.min(100, now[1] + d[1] * n))];
+          pinFocus = i; save(i, next);
+        });
+        pins.appendChild(h);
+        if (pinFocus === i) { pinFocus = -1; h.focus(); }
+      });
     }
 
     // Under a kinetic slide: a segment for each step, and the whole of it,
@@ -995,7 +1054,7 @@
     note.addEventListener('input', function () { list[at] = M.setNote(list[at], note.value); changed(); });
 
     root.addEventListener('keydown', function (ev) {
-      var mine = ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable]');
+      var mine = ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable], .studio-pin');
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !mine) {
         ev.preventDefault();
         if (ev.shiftKey) restore(ahead, past); else restore(past, ahead);

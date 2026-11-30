@@ -75,11 +75,21 @@
     if (line) out.push(line);
     return out;
   }
+  // A face is drawn unlit, at its true colors (MeshBasicMaterial, no tone
+  // mapping), so a point's words never darken under a light's angle or another
+  // piece's shadow (Ben, 2026-11-30: "many of the individual cards on a slide
+  // are now darker than they should be"). Bodies, edges, and shadows stay lit.
   function face(T, words, o, img) {
     var c = document.createElement('canvas');
     c.width = o.w; c.height = o.h;
     var ctx = c.getContext('2d');
-    if (o.bg !== 'transparent') { ctx.fillStyle = o.bg; ctx.fillRect(0, 0, o.w, o.h); }
+    if (o.radius != null) {
+      // A pill or a rounded label: its own shape, with nothing drawn outside it.
+      var rr = Math.min(o.h / 2, o.radius * o.h), lw = o.border ? Math.max(4, Math.round(o.h * 0.07)) : 0;
+      ctx.beginPath(); ctx.roundRect(lw / 2 + 1, lw / 2 + 1, o.w - lw - 2, o.h - lw - 2, rr);
+      if (o.bg && o.bg !== 'transparent') { ctx.fillStyle = o.bg; ctx.fill(); }
+      if (o.border) { ctx.lineWidth = lw; ctx.strokeStyle = o.border; ctx.stroke(); }
+    } else if (o.bg !== 'transparent') { ctx.fillStyle = o.bg; ctx.fillRect(0, 0, o.w, o.h); }
     var band = o.stripe ? Math.round(o.h * 0.07) : 0;
     if (o.stripe) { ctx.fillStyle = o.stripe; ctx.fillRect(0, 0, o.w, band); }
     var pad = o.pad == null ? 0.08 : o.pad, top = band, tall = o.h - band, most = o.most || 3;
@@ -120,8 +130,8 @@
     o = o || {};
     var w = o.w || 3.6, h = o.h || 2.25, d = o.d || 0.05, px = o.px || 200;
     var side = new T.MeshStandardMaterial({ color: SIDE, roughness: 0.8 });
-    var front = new T.MeshStandardMaterial({ map: face(T, point.words, { w: Math.round(w * px), h: Math.round(h * px), bg: INK, fg: DARK, stripe: accent(i), size: o.size || 78, most: o.most || 4, pad: 0.1 }, point.img), roughness: 0.72 });
-    var back = o.back ? new T.MeshStandardMaterial({ map: face(T, String(i + 1), { w: Math.round(w * 100), h: Math.round(h * 100), bg: accent(i), fg: DARK, size: 120, most: 1 }), roughness: 0.7 }) : side;
+    var front = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.words, { w: Math.round(w * px), h: Math.round(h * px), bg: INK, fg: DARK, stripe: accent(i), size: o.size || 78, most: o.most || 4, pad: 0.1 }, point.img) });
+    var back = o.back ? new T.MeshBasicMaterial({ toneMapped: false, map: face(T, String(i + 1), { w: Math.round(w * 100), h: Math.round(h * 100), bg: accent(i), fg: DARK, size: 120, most: 1 }) }) : side;
     var mats = o.flat ? [side, side, front, side, side, side] : [side, side, side, side, front, back];
     var m = new T.Mesh(o.flat ? new T.BoxGeometry(w, d, h) : new T.BoxGeometry(w, h, d), mats);
     // A card throws a shadow onto the floor and stands, never takes one onto its
@@ -238,7 +248,7 @@
       var mat = new T.MeshStandardMaterial({ color: color, roughness: 0.55, transparent: true });
       var block = new T.Mesh(rounded(T, bw, h, 2.3, 0.12), mat);
       block.castShadow = true; block.receiveShadow = true;
-      var label = new T.Mesh(new T.PlaneGeometry(bw - 0.3, h - 0.12), new T.MeshStandardMaterial({ map: face(T, point.words, { w: Math.round((bw - 0.3) * 200), h: Math.round((h - 0.12) * 200), bg: color, fg: DARK, size: 66, most: 2, pad: 0.04 }), roughness: 0.6, transparent: true }));
+      var label = new T.Mesh(new T.PlaneGeometry(bw - 0.3, h - 0.12), new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.words, { w: Math.round((bw - 0.3) * 200), h: Math.round((h - 0.12) * 200), bg: color, fg: DARK, size: 66, most: 2, pad: 0.04 }), transparent: true }));
       label.position.z = 1.151; label.userData.words = true;
       block.add(label);
       var g = new T.Group(); g.add(block); w.scene.add(g);
@@ -277,7 +287,7 @@
       var from = { x: land.x + side * 9, y: land.y + 0.9, z: land.z + 0.6, rx: 0, rz: side * 0.5, ry: land.ry - side * 1.2 };
       items.push(piece(function (p) {
         c.visible = p > 0;
-        c.material[2].color.setScalar(i < beat - 1 ? 0.55 : 1);
+        c.material[2].color.setScalar(i < beat - 1 ? 0.66 : 1);
         var f = clamp(p / 0.82), q = clamp((p - 0.82) / 0.18), e = easeOut(f);
         c.position.set(lerp(from.x, land.x, e), lerp(from.y, land.y, f * f) + 0.12 * bump(q), lerp(from.z, land.z, e));
         c.rotation.set(lerp(from.rx, 0, e), lerp(from.ry, land.ry, e), lerp(from.rz, 0, e) + 0.03 * Math.sin(q * Math.PI));
@@ -420,7 +430,7 @@
         g.visible = p > 0;
         post.scale.y = Math.max(0.001, tall * e); post.position.y = post.scale.y / 2;
         c.visible = o > 0; c.scale.set(s0 * Math.max(0.001, o), s0 * Math.max(0.001, o), s0);
-        c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
+        c.material[4].color.setScalar(i < beat - 1 ? 0.86 : 1);
       });
       items.push(it);
       return it;
@@ -462,7 +472,7 @@
     var stations = points.map(function (point, i) {
       var p = pos(ang(i)), g = new T.Group(), c = card(T, point, i, { w: cw, h: cw * 0.7, size: 80, most: 4 });
       c.position.y = cw * 0.35 + 0.15; g.add(c); g.position.set(p.x, 0, p.z); w.scene.add(g);
-      var it = piece(function (q) { var e = easeOut(q); g.position.y = e * 0.35; var s = 0.92 + e * 0.12; g.scale.set(s, s, s); c.material[4].color.setScalar(lerp(0.62, 1, Math.min(1, q * 2 + (it.seen ? 1 : 0)))); });
+      var it = piece(function (q) { var e = easeOut(q); g.position.y = e * 0.35; var s = 0.92 + e * 0.12; g.scale.set(s, s, s); c.material[4].color.setScalar(lerp(0.82, 1, Math.min(1, q * 2 + (it.seen ? 1 : 0)))); });
       it.seen = false;
       items.push(it);
       return it;
@@ -498,8 +508,8 @@
     // the edges of the next point never peek out beside this one.
     var doms = points.map(function (point, i) {
       var side = new T.MeshStandardMaterial({ color: '#2b3430', roughness: 0.6 });
-      var front = new T.MeshStandardMaterial({ map: face(T, point.words, { w: Math.round(dw * 200), h: Math.round(dh * 200), bg: INK, fg: DARK, stripe: accent(i), size: 88, most: 4, pad: 0.09 }, point.img), roughness: 0.6 });
-      var blank = new T.MeshStandardMaterial({ map: face(T, '', { w: 120, h: 124, bg: INK, fg: DARK, stripe: accent(i), size: 20, most: 1 }), roughness: 0.6 });
+      var front = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.words, { w: Math.round(dw * 200), h: Math.round(dh * 200), bg: INK, fg: DARK, stripe: accent(i), size: 88, most: 4, pad: 0.09 }, point.img) });
+      var blank = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, '', { w: 120, h: 124, bg: INK, fg: DARK, stripe: accent(i), size: 20, most: 1 }) });
       var m = new T.Mesh(new T.BoxGeometry(dw, dh, dd), [side, side, side, side, blank, side]);
       m.castShadow = true; m.receiveShadow = false; m.userData.words = true;
       m.position.set(0, dh / 2, dd / 2);
@@ -516,7 +526,7 @@
     var cam = rig(T, w.camera, [3, 5.6, 10], [0, 1.5, 0]), reach = 1;
     return kind(w, items, function (b, now) {
       reach = Math.max(1, b);
-      doms.forEach(function (d, i) { d.it.to = i < b - 1 ? 1 : 0; d.front.color.setScalar(i < b - 1 ? 0.6 : 1); });
+      doms.forEach(function (d, i) { d.it.to = i < b - 1 ? 1 : 0; d.front.color.setScalar(i < b - 1 ? 0.72 : 1); });
       var c = doms[Math.max(0, b - 1)];
       cam.to([c.x + 3.3, 5.6, c.z + 10.6], [c.x, 2.3, c.z - 0.5], now);
     }, function (dt, t, still) {
@@ -543,7 +553,7 @@
       var post = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.42, 8), new T.MeshStandardMaterial({ color: '#8a958f' }));
       post.position.y = 0.21; g.add(post);
       var it = piece(function (p) {
-        c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
+        c.material[4].color.setScalar(i < beat - 1 ? 0.86 : 1);
         var e = easeOut(p); g.visible = p > 0; g.scale.set(1, Math.max(0.001, e), 1);
         mat.color.set('#3d4842').lerp(new T.Color(accent(i)), e * 0.85);
       });
@@ -614,7 +624,7 @@
     var beat = 0;
     return kind(w, items, function (b) { beat = b; upto(items, b); }, function () {
       rings.forEach(function (r, i) { r.mat.color.copy(r.color).lerp(dim, i < beat ? (i === beat - 1 ? 0 : 0.35) : 0.75); r.mat.emissive = r.mat.emissive || new T.Color(); r.mat.emissive.set(i === beat - 1 ? r.color : '#000000').multiplyScalar(0.18); });
-      tags.forEach(function (c, i) { c.material[4].color.setScalar(i === beat - 1 ? 1 : 0.7); });
+      tags.forEach(function (c, i) { c.material[4].color.setScalar(i === beat - 1 ? 1 : 0.84); });
       return false;
     });
   };
@@ -635,7 +645,7 @@
       var leaves = [-1, 1].map(function (s) { var l = new T.Mesh(new T.SphereGeometry(0.3, 16, 10), leafMat); l.scale.set(1, 0.18, 0.5); l.castShadow = true; w.scene.add(l); return { m: l, s: s }; });
       var c = card(T, point, i, { w: tw, h: tw * 0.62, d: 0.05, size: 80, most: 3 }); w.scene.add(c);
       items.push(piece(function (p, t, still) {
-        c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
+        c.material[4].color.setScalar(i < beat - 1 ? 0.86 : 1);
         var sp = easeOut(clamp(p / 0.6)), lp = easeOut(clamp((p - 0.3) / 0.4)), bp = easeOut(clamp((p - 0.55) / 0.45));
         var h = Math.max(0.001, hgt * sp), sway = still ? 0 : Math.sin(t * 1.1 + i) * 0.03 * sp;
         stem.visible = p > 0; stem.scale.set(1, h, 1); stem.position.set(x, 0.75 + h / 2, 0); stem.rotation.z = sway;
@@ -670,7 +680,7 @@
         tag.rotation.x = -Math.PI / 2 + 0.6; tag.position.set(x, 0.2, 1.45); w.scene.add(tag);
       }
       items.push(piece(function (p) {
-        c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
+        c.material[4].color.setScalar(i < beat - 1 ? 0.86 : 1);
         var d = easeOut(clamp(p / 0.5)), r = easeOut(clamp((p - 0.35) / 0.65));
         dot.visible = p > 0; dot.position.set(x, 0.1 + (1 - d) * 3, 0.6);
         c.visible = r > 0; c.scale.set(1, Math.max(0.001, r), 1); c.position.set(x, 0.25 + 1.05 * r + 0.3, 0.1);
@@ -753,11 +763,21 @@
   // Each takes the slide's parsed points (with their halves, "left | right")
   // and its labels, and counts steps as SlidesLib.beatsOf does.
 
+  // Words on a flat label of their own shape, unlit: a pill (radius 0.5, a
+  // fill and maybe a border), a rounded label, or bare words (bg
+  // 'transparent'). For kinds laid out like a page, where a card is too heavy.
+  function label(T, words, o) {
+    var px = o.px || 220, w = o.w, h = o.h, NONE = 'transparent';
+    var tex = face(T, words, { w: Math.round(w * px), h: Math.round(h * px), bg: o.bg || NONE, fg: o.fg || INK, size: o.size || 80, most: o.most || 2, pad: o.pad == null ? 0.07 : o.pad, weight: o.weight, radius: o.radius == null && o.bg && o.bg !== NONE ? 0.5 : o.radius, border: o.border });
+    var m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
+    m.userData.words = true;
+    return m;
+  }
   // A flat sign of one color with words on its front, for labels and headings.
   function chip(T, words, color, w, h, o) {
     o = o || {};
     var side = new T.MeshStandardMaterial({ color: SIDE, roughness: 0.8 });
-    var front = new T.MeshStandardMaterial({ map: face(T, words, { w: Math.round(w * (o.px || 200)), h: Math.round(h * (o.px || 200)), bg: color, fg: o.fg || DARK, size: o.size || 66, most: o.most || 1, pad: o.pad == null ? 0.06 : o.pad }), roughness: 0.7 });
+    var front = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, words, { w: Math.round(w * (o.px || 200)), h: Math.round(h * (o.px || 200)), bg: color, fg: o.fg || DARK, size: o.size || 66, most: o.most || 1, pad: o.pad == null ? 0.06 : o.pad }) });
     var m = new T.Mesh(new T.BoxGeometry(w, h, o.d || 0.04), [side, side, side, side, front, side]);
     m.castShadow = true; m.userData.words = true;
     return m;
@@ -775,42 +795,44 @@
     return { at: at, aim: aim };
   }
 
-  // Side by side: two headings, and each step brings one row of the
-  // comparison in from both outer edges at once, so its halves read across.
+  // Side by side, as a comparison table: two tinted columns, each headed by
+  // its name in its own color, and each step writes one row across both,
+  // sliding in from the outer edges, with a rule under each row.
   KINDS.versus = function (T, points, m) {
     var w = world(T), n = points.length, items = [], beat = 0, labels = m.labels || [];
-    var colW = 4.8, gap = 0.3, rowH = Math.min(1.15, 4.3 / n), has = !!(labels[0] || labels[1]);
-    var top = 0.45 + n * rowH + (has ? 0.95 : 0);
-    if (has) [0, 1].forEach(function (s) {
-      if (!labels[s]) return;
-      var c = chip(T, labels[s], accent(s), colW, 0.78, { size: 100 });
-      c.position.set((s ? 1 : -1) * (colW / 2 + gap), top - 0.4, 0.05); w.scene.add(c);
+    var colW = 4.9, gap = 0.18, rowH = Math.min(1.0, 4.0 / n), has = !!(labels[0] || labels[1]), headH = has ? 0.9 : 0.25;
+    var top = 0.35 + n * rowH + headH, tints = ['#2E2838', '#22312A'];
+    [0, 1].forEach(function (s) {
+      var x = (s ? 1 : -1) * (colW / 2 + gap);
+      var plate = new T.Mesh(rounded(T, colW, top - 0.15, 0.12, 0.14), new T.MeshStandardMaterial({ color: tints[s], roughness: 0.9 }));
+      plate.position.set(x, (top - 0.15) / 2 + 0.05, -0.12); plate.receiveShadow = true; w.scene.add(plate);
+      if (labels[s]) { var hd = label(T, labels[s], { w: colW - 0.4, h: 0.7, fg: accent(s), size: 110, most: 1, weight: 700 }); hd.position.set(x, top - 0.5, 0.02); w.scene.add(hd); }
     });
-    var seam = new T.Mesh(new T.BoxGeometry(0.06, top, 0.06), new T.MeshStandardMaterial({ color: ACCENTS[2], emissive: ACCENTS[2], emissiveIntensity: 0.5 }));
-    seam.position.set(0, top / 2, 0); w.scene.add(seam);
     points.forEach(function (point, i) {
-      var y = top - (has ? 0.95 : 0) - rowH * (i + 0.5);
-      var halves = [0, 1].map(function (s) {
+      var y = top - headH - rowH * (i + 0.5);
+      var cells = [0, 1].map(function (s) {
         if (!point.parts[s]) return null;
-        var c = card(T, { words: point.parts[s], img: s === 0 ? point.img : null }, s, { w: colW, h: rowH * 0.86, d: 0.05, size: 104, most: 2 });
+        var c = label(T, point.parts[s], { w: colW - 0.5, h: rowH * 0.86, fg: INK, size: 96, most: 2 });
         w.scene.add(c); return c;
       });
+      var rule = new T.Mesh(new T.PlaneGeometry(2 * colW + 2 * gap - 0.6, 0.02), new T.MeshBasicMaterial({ color: '#56625b', toneMapped: false }));
+      rule.position.set(0, y - rowH / 2, 0.01); w.scene.add(rule);
       items.push(piece(function (p) {
         var e = easeOut(p);
-        halves.forEach(function (c, s) {
+        rule.visible = p > 0.5 && i < n - 1; rule.scale.x = Math.max(0.001, easeOut(clamp(p * 2 - 1)));
+        cells.forEach(function (c, s) {
           if (!c) return;
-          var x = (s ? 1 : -1) * (colW / 2 + gap);
-          c.visible = p > 0; c.position.set(x + (s ? 1 : -1) * 7 * (1 - e), y, 0.1);
-          c.material[4].color.setScalar(i < beat - 1 ? 0.8 : 1);
+          c.visible = p > 0; c.material.opacity = clamp(p * 1.6) * (i < beat - 1 ? 0.82 : 1);
+          c.position.set((s ? 1 : -1) * (colW / 2 + gap) + (s ? 1 : -1) * 2.2 * (1 - e), y, 0.03);
         });
       }));
     });
-    front(w.camera, 2 * colW + 2 * gap + 0.6, top, top / 2 + 0.1);
+    front(w.camera, 2 * colW + 2 * gap + 0.4, top, top / 2 + 0.05);
     return kind(w, items, function (b) { beat = b; upto(items, b); });
   };
 
-  // Cards turn over: every "before" is on the stage first, in a muted
-  // color, and each step turns one over to its "after".
+  // Cards turn over: every "before" is on the stage first, dark and quiet,
+  // and each step turns one over to its bright "after".
   KINDS.flip = function (T, points, m) {
     var w = world(T), n = points.length, items = [], labels = m.labels || [];
     var cols = n > 3 ? Math.ceil(n / 2) : n, rows = n > 3 ? 2 : 1, tw = Math.min(4.4, 12.4 / cols), th = tw * 0.56, gx = tw * 1.06, gy = th * 1.18;
@@ -820,8 +842,8 @@
     points.forEach(function (point, i) {
       var r = rows === 2 ? (i < cols ? 0 : 1) : 0, cIdx = rows === 2 ? i % cols : i, inRow = rows === 2 && r === 1 ? n - cols : cols;
       var side = new T.MeshStandardMaterial({ color: SIDE, roughness: 0.8 });
-      var before = new T.MeshStandardMaterial({ map: face(T, point.parts[0], { w: Math.round(tw * 200), h: Math.round(th * 200), bg: '#AEB7B2', fg: '#26302B', stripe: '#7f8a84', size: 116, most: 3, pad: 0.09 }), roughness: 0.75 });
-      var after = new T.MeshStandardMaterial({ map: face(T, point.parts[1] || point.parts[0], { w: Math.round(tw * 200), h: Math.round(th * 200), bg: INK, fg: DARK, stripe: accent(i), size: 116, most: 3, pad: 0.09 }, point.img), roughness: 0.7 });
+      var before = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.parts[0], { w: Math.round(tw * 200), h: Math.round(th * 200), bg: '#28312D', fg: '#AEB7B2', stripe: '#3D4842', size: 116, most: 3, pad: 0.09 }) });
+      var after = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.parts[1] || point.parts[0], { w: Math.round(tw * 200), h: Math.round(th * 200), bg: INK, fg: DARK, stripe: accent(i), size: 116, most: 3, pad: 0.09 }, point.img) });
       var tile = new T.Mesh(new T.BoxGeometry(tw, th, 0.06), [side, side, side, side, before, after]);
       tile.castShadow = true; tile.userData.words = true;
       tile.position.set((cIdx - (inRow - 1) / 2) * gx, top - 0.35 - (r + 0.5) * gy, 0); w.scene.add(tile);
@@ -843,8 +865,8 @@
     var small = Math.min(0.36, 10.4 / Math.max(1, n - 1) / cw), center = { x: 0, y: 3.0, z: 1.0 };
     var cards = points.map(function (point, i) {
       var side = new T.MeshStandardMaterial({ color: SIDE, roughness: 0.8 });
-      var q = new T.MeshStandardMaterial({ map: face(T, point.parts[0], { w: Math.round(cw * 200), h: Math.round(ch * 200), bg: INK, fg: DARK, stripe: accent(i), size: 92, most: 3, pad: 0.08 }, point.img), roughness: 0.7 });
-      var a = new T.MeshStandardMaterial({ map: face(T, point.parts[1] || '…', { w: Math.round(cw * 200), h: Math.round(ch * 200), bg: accent(i), fg: DARK, size: 92, most: 3, pad: 0.08 }), roughness: 0.7 });
+      var q = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.parts[0], { w: Math.round(cw * 200), h: Math.round(ch * 200), bg: INK, fg: DARK, stripe: accent(i), size: 92, most: 3, pad: 0.08 }, point.img) });
+      var a = new T.MeshBasicMaterial({ toneMapped: false, map: face(T, point.parts[1] || '…', { w: Math.round(cw * 200), h: Math.round(ch * 200), bg: accent(i), fg: DARK, size: 92, most: 3, pad: 0.08 }) });
       var mesh = new T.Mesh(new T.BoxGeometry(cw, ch, 0.06), [side, side, side, side, q, a]);
       mesh.castShadow = true; mesh.userData.words = true; w.scene.add(mesh);
       var slot = { x: n > 1 ? (i - (n - 2) / 2) * cw * small * 1.08 : 0, y: ch * small / 2 + 0.25, z: 0.6 };
@@ -889,9 +911,11 @@
     });
     var hover = { x: 0, y: 3.5 + Math.max(0, most * step - 2.2), z: 1.6 };
     var cards = points.map(function (point, i) {
-      var c = card(T, { words: point.parts[0], img: point.img }, where[i].j, { w: bw * 0.92, h: ih, d: 0.05, size: 70, most: 2 });
-      w.scene.add(c);
-      var at = { x: xs[where[i].j], y: 0.62 + ih / 2 + where[i].s * step, z: -0.1 }, it = { c: c, come: piece(), drop: piece(), at: at };
+      // It waits as a white pill and takes its group's color as it lands.
+      var c = new T.Group(), plain = label(T, point.parts[0], { w: bw * 0.92, h: ih, bg: INK, fg: DARK, size: 84, most: 2 });
+      var tinted = label(T, point.parts[0], { w: bw * 0.92, h: ih, bg: accent(where[i].j), fg: DARK, size: 84, most: 2 });
+      c.add(plain); c.add(tinted); w.scene.add(c);
+      var at = { x: xs[where[i].j], y: 0.62 + ih / 2 + where[i].s * step, z: -0.1 }, it = { c: c, plain: plain, tinted: tinted, come: piece(), drop: piece(), at: at };
       items.push(it.come, it.drop);
       return it;
     });
@@ -904,6 +928,7 @@
         c.visible = it.come.p > 0;
         c.position.set(lerp(hover.x, it.at.x, d), lerp(hover.y, it.at.y, d) + Math.sin(d * Math.PI) * 0.5, lerp(hover.z, it.at.z, d));
         c.scale.setScalar(Math.max(0.001, e) * lerp(big, 1, d));
+        it.plain.visible = d < 0.6; it.tinted.visible = d >= 0.6;
       });
       return false;
     });
@@ -932,7 +957,7 @@
       var color = accent(x.s), h = bh * 0.94;
       var blk = new T.Mesh(rounded(T, bw, h, 1.1, 0.06), new T.MeshStandardMaterial({ color: color, roughness: 0.55 }));
       blk.castShadow = true;
-      var lab = new T.Mesh(new T.PlaneGeometry(bw - 0.2, h - 0.06), new T.MeshStandardMaterial({ map: face(T, x.words, { w: Math.round((bw - 0.2) * 200), h: Math.round((h - 0.06) * 200), bg: color, fg: DARK, size: 62, most: 2, pad: 0.03 }), roughness: 0.6 }));
+      var lab = new T.Mesh(new T.PlaneGeometry(bw - 0.2, h - 0.06), new T.MeshBasicMaterial({ toneMapped: false, map: face(T, x.words, { w: Math.round((bw - 0.2) * 200), h: Math.round((h - 0.06) * 200), bg: color, fg: DARK, size: 62, most: 2, pad: 0.03 }) }));
       lab.position.z = 0.551; lab.userData.words = true; blk.add(lab);
       pans[x.s].add(blk);
       var y = 0.05 + h / 2 + x.k * bh;
@@ -996,7 +1021,8 @@
     });
     var at = points.map(function (p, i) { var v = parseFloat(p.parts[1]); return isFinite(v) ? Math.max(0, Math.min(100, v)) : (i + 1) / (n + 1) * 100; });
     var cw = n > 5 ? 2.3 : 2.9;
-    var cards = points.map(function (point, i) { var c = card(T, { words: point.parts[0], img: point.img }, i, { w: cw, h: cw * 0.5, d: 0.05, size: 72, most: 3 }); w.scene.add(c); return c; });
+    // Each thing is a pill outlined in its own color, pinned to its place.
+    var cards = points.map(function (point, i) { var c = label(T, point.parts[0], { w: cw, h: cw * 0.5, bg: INK, fg: DARK, border: accent(i), radius: 0.32, size: 84, most: 3 }); w.scene.add(c); return c; });
     front(w.camera, 2 * half + 0.8, 4.6, 2.6);
     settleCards(T, w.camera, cards, function (i) {
       var x = Math.max(-half - 0.4 + cw / 2, Math.min(half + 0.4 - cw / 2, -half + at[i] / 100 * 2 * half)), out = [];
@@ -1021,31 +1047,35 @@
     return kind(w, items, function (b) { upto(items, b); });
   };
 
-  // Circles overlap: two circles, each with its name, and each step drops a
-  // thing into one circle or into the overlap both share.
+  // Circles overlap: two circles, each with its name inside its top, and
+  // each step writes a thing straight onto its region: one circle's own part
+  // or the overlap both share. Each row is as wide as its region is at that
+  // height, so the words stay inside the circles.
   KINDS.venn = function (T, points, m) {
-    var w = world(T), items = [], labels = m.labels || [], R = 2.75, cx = 1.6, cy = 2.85;
+    var w = world(T), items = [], labels = m.labels || [], R = 2.9, cx = 1.45, cy = 2.95, step = 0.72, rowH = 0.62;
     [0, 1].forEach(function (s) {
       var x = (s ? 1 : -1) * cx;
-      var disc = new T.Mesh(new T.CircleGeometry(R, 72), new T.MeshStandardMaterial({ color: accent(s), transparent: true, opacity: 0.28, roughness: 0.9, depthWrite: false }));
+      var disc = new T.Mesh(new T.CircleGeometry(R, 96), new T.MeshBasicMaterial({ color: accent(s), transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
       disc.position.set(x, cy, -0.2 - s * 0.01); w.scene.add(disc);
-      var ring = new T.Mesh(new T.RingGeometry(R - 0.05, R, 96), new T.MeshBasicMaterial({ color: accent(s) }));
+      var ring = new T.Mesh(new T.RingGeometry(R - 0.045, R, 128), new T.MeshBasicMaterial({ color: accent(s), toneMapped: false }));
       ring.position.set(x, cy, -0.18); w.scene.add(ring);
-      if (labels[s]) { var c = chip(T, labels[s], accent(s), 2.4, 0.56, { size: 88 }); c.position.set(x + (s ? 1 : -1) * 1.05, cy + R * 0.66, 0); w.scene.add(c); }
+      if (labels[s]) { var c = label(T, labels[s], { w: 2.3, h: 0.56, fg: accent(s), size: 104, most: 1, weight: 700 }); c.position.set(x + (s ? 1 : -1) * 0.55, cy + R * 0.66, 0); w.scene.add(c); }
     });
-    var low = labels.map(function (x) { return String(x || '').toLowerCase(); });
-    var slots = [0, 0, 0];
+    var low = labels.map(function (x) { return String(x || '').toLowerCase(); }), slots = [0, 0, 0];
     var where = points.map(function (p) {
       var g = (p.parts[1] || '').toLowerCase(), r = g === 'both' || g === 'shared' ? 2 : g === 'right' || (g && g === low[1]) ? 1 : 0;
       return { r: r, s: slots[r]++ };
     });
-    var cards = points.map(function (point, i) {
-      var r = where[i].r, cw = r === 2 ? 2.15 : 2.7;
-      var c = card(T, { words: point.parts[0] }, r === 2 ? 2 : r, { w: cw, h: 0.62, d: 0.04, size: 96, most: 2, px: 230 });
-      var x = r === 2 ? 0 : (r ? 1 : -1) * (cx + 1.15), y = cy + 0.95 - where[i].s * 0.74;
+    // Rows are spread down the middle of the circles, the same rows in each region.
+    var most = Math.max(1, slots[0], slots[1], slots[2]), first = cy + (most - 1) * step / 2;
+    points.forEach(function (point, i) {
+      var r = where[i].r, y = first - where[i].s * step, dy = Math.abs(y - cy) + rowH / 2, half = Math.sqrt(Math.max(0.01, R * R - dy * dy));
+      // The region's edges at this height: [left, right].
+      var span = r === 0 ? [-cx - half, cx - half] : r === 1 ? [-cx + half, cx + half] : [cx - half, -cx + half];
+      var width = Math.max(0.8, span[1] - span[0] - 0.2), x = (span[0] + span[1]) / 2;
+      var c = label(T, point.parts[0], { w: width, h: rowH, fg: INK, size: 110, most: 2, pad: 0.02, px: 260 });
       w.scene.add(c);
-      items.push(piece(function (p) { var e = easeOut(p); c.visible = p > 0; c.position.set(x, y, 0.05 + (1 - e) * 3); c.scale.setScalar(Math.max(0.001, lerp(0.5, 1, e))); }));
-      return c;
+      items.push(piece(function (p) { var e = easeOut(p); c.visible = p > 0; c.material.opacity = clamp(p * 1.5); c.position.set(x, y + (1 - e) * 0.35, 0.05); }));
     });
     front(w.camera, 2 * (cx + R) + 0.4, 2 * R + 0.2, cy);
     return kind(w, items, function (b) { upto(items, b); });
@@ -1077,7 +1107,8 @@
       return { x: x0 + Math.max(0, Math.min(100, s[0])) / 100 * BW, y: y0 + Math.max(0, Math.min(100, s[1])) / 100 * BH };
     });
     var cw = 2.5, ch = 0.58;
-    var cards = points.map(function (point, i) { var c = card(T, { words: point.parts[0] }, i, { w: cw, h: ch, d: 0.04, size: 84, most: 2, px: 230 }); w.scene.add(c); return c; });
+    // Each idea is a pill outlined in its pin's color, set beside its pin.
+    var cards = points.map(function (point, i) { var c = label(T, point.parts[0], { w: cw, h: ch, bg: INK, fg: DARK, border: accent(i), size: 88, most: 2 }); w.scene.add(c); return c; });
     front(w.camera, BW + 1.6, BH + 1.3, cy + 0.05);
     settleCards(T, w.camera, cards, function (i) {
       var p = at[i], o = [[cw / 2 + 0.25, 0], [-cw / 2 - 0.25, 0], [0, ch + 0.1], [0, -ch - 0.1], [cw / 2 + 0.25, ch], [cw / 2 + 0.25, -ch], [-cw / 2 - 0.25, ch], [-cw / 2 - 0.25, -ch]];
@@ -1088,7 +1119,10 @@
       pin.position.set(at[i].x, at[i].y, 0.05); pin.castShadow = true; w.scene.add(pin);
       items.push(piece(function (p) { var e = easeOut(clamp(p / 0.5)), o = easeOut(clamp((p - 0.3) / 0.7)); pop(pin, e); pop(c, o); }));
     });
-    return kind(w, items, function (b) { upto(items, b); });
+    var k = kind(w, items, function (b) { upto(items, b); });
+    // Where the field is, so the editor can turn a drag into "across, up".
+    k.field = { x0: x0, y0: y0, w: BW, h: BH, z: 0.05 };
+    return k;
   };
 
   // An arrow from one point to another, grown along its length by e.
@@ -1125,7 +1159,8 @@
     var top = 0.6 + leaves * rowH;
     var pos = points.map(function (p, i) { return { x: -((deep - 1) * gapX) / 2 + p.d * gapX, y: top - (slot[i] + 0.5) * rowH, z: 0 }; });
     var cards = points.map(function (point, i) {
-      var c = card(T, { words: point.words }, point.d, { w: cw, h: ch, d: 0.05, size: 92, most: 2 });
+      // A cause and what follows are pills colored by how far down the chain they are.
+      var c = label(T, point.words, { w: cw, h: ch, bg: accent(point.d), fg: DARK, radius: 0.3, size: 96, most: 2 });
       c.position.set(pos[i].x, pos[i].y, 0); w.scene.add(c);
       var a = parent[i] >= 0 ? arrow(T, '#c3cbc6') : null; if (a) w.scene.add(a.g);
       var from = parent[i] >= 0 ? { x: pos[parent[i]].x + cw / 2 + 0.05, y: pos[parent[i]].y, z: 0.05 } : null, to = { x: pos[i].x - cw / 2 - 0.08, y: pos[i].y };
@@ -1140,46 +1175,49 @@
     return kind(w, items, function (b) { upto(items, b); });
   };
 
-  // Zoom into the parts: the whole first, with its parts on it; each step
-  // flies the camera to one part and opens what it does beside it.
+  // Zoom into the parts: the whole first, its name over its parts. Each step
+  // brings one part forward, lit and a little larger, as the camera leans
+  // toward it, and opens what it does beneath it. A part's note stays once
+  // said, so nothing shown is ever taken away, and the last step is the whole
+  // explained (Ben, 2026-11-30: it "seems to reveal and hide content in ways
+  // that don't fully make sense").
   KINDS.zoom = function (T, points) {
-    var w = world(T), items = [], whole = points[0], parts = points.slice(1), k = parts.length, BW = 8.6, BH = 4.4, cy = 2.8;
-    var board = new T.Mesh(rounded(T, BW, BH, 0.2, 0.3), new T.MeshStandardMaterial({ color: '#25302B', roughness: 0.9 }));
+    var w = world(T), items = [], whole = points[0], parts = points.slice(1), k = parts.length, BW = 9.2, BH = 4.9, cy = 2.85;
+    var board = new T.Mesh(rounded(T, BW, BH, 0.2, 0.3), new T.MeshStandardMaterial({ color: '#202925', roughness: 0.92 }));
     board.position.set(0, cy, -0.15); board.receiveShadow = true; w.scene.add(board);
-    var name = chip(T, whole.parts[0], ACCENTS[0], Math.min(5.5, BW - 1), 0.7, { size: 72 });
+    var name = label(T, whole.parts[0], { w: BW - 1, h: 0.7, fg: ACCENTS[0], size: 112, most: 1, weight: 700 });
     name.position.set(0, cy + BH / 2 - 0.55, 0.02); w.scene.add(name);
-    var cols = k <= 2 ? k : k <= 4 ? 2 : k <= 6 ? 3 : 4, rows = Math.max(1, Math.ceil(k / Math.max(1, cols)));
-    // Each part keeps room under it for what it does, so an opened note never
-    // lands on the part below.
-    var tw = Math.min(3.0, (BW - 0.8) / Math.max(1, cols) - 0.3), th = Math.min(0.85, ((BH - 1.4) / rows - 0.3) * 0.55), nh = th * 0.8, rowStep = th + nh + 0.3;
+    var cols = k <= 2 ? Math.max(1, k) : k <= 4 ? 2 : k <= 6 ? 3 : 4, rows = Math.max(1, Math.ceil(k / cols));
+    var tw = Math.min(3.0, (BW - 0.8) / cols - 0.35), th = Math.min(0.8, ((BH - 1.3) / rows - 0.3) * 0.5), nh = th * 1.0, rowStep = th + nh + 0.5;
     var tiles = parts.map(function (p, i) {
       var r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, k - r * cols);
-      var t = card(T, { words: p.parts[0], img: p.img }, i + 1, { w: tw, h: th, d: 0.06, size: 96, most: 2 });
-      t.position.set((c - (inRow - 1) / 2) * (tw + 0.3), cy + BH / 2 - 1.3 - r * rowStep - th / 2, 0.05); w.scene.add(t);
-      var note = p.parts[1] ? card(T, { words: p.parts[1] }, i + 1, { w: tw, h: nh, d: 0.04, size: 80, most: 2 }) : null;
-      if (note) { note.position.set(t.position.x, t.position.y - th / 2 - 0.1 - nh / 2, 0.25); w.scene.add(note); }
-      return { t: t, note: note, row: r };
+      var x = (c - (inRow - 1) / 2) * (tw + 0.35), y = cy + BH / 2 - 1.25 - r * rowStep - th / 2;
+      var g = new T.Group(); g.position.set(x, y, 0.05); w.scene.add(g);
+      var dim = label(T, p.parts[0], { w: tw, h: th, bg: '#3A4641', fg: '#DCE3DF', radius: 0.28, size: 100, most: 2 });
+      var lit = label(T, p.parts[0], { w: tw, h: th, bg: INK, fg: DARK, border: accent(i + 1), radius: 0.28, size: 100, most: 2 });
+      g.add(dim); g.add(lit);
+      var note = p.parts[1] ? label(T, p.parts[1], { w: tw + 0.2, h: nh, fg: '#C9D0CC', size: 84, most: 2, pad: 0.02 }) : null;
+      if (note) { note.position.set(x, y - th / 2 - 0.2 - nh / 2, 0.06); w.scene.add(note); }
+      return { g: g, dim: dim, lit: lit, note: note, front: piece(), told: piece() };
     });
-    var whole0 = front(null, BW + 0.6, BH + 0.4, cy), cam = rig(T, w.camera, whole0.at, whole0.aim), beat = 0;
-    var seen = parts.map(function () { return piece(); }), shown = piece();
-    items.push(shown); items.push.apply(items, seen);
+    var shown = piece();
+    items.push(shown); tiles.forEach(function (t) { items.push(t.front, t.told); });
+    var whole0 = front(null, BW + 0.6, BH + 0.9, cy - 0.1), cam = rig(T, w.camera, whole0.at, whole0.aim);
     return kind(w, items, function (b, now) {
-      beat = b; shown.to = b >= 1 ? 1 : 0;
-      seen.forEach(function (s, i) { s.to = b === i + 2 ? 1 : 0; });
+      shown.to = b >= 1 ? 1 : 0;
+      tiles.forEach(function (t, i) { t.front.to = b === i + 2 ? 1 : 0; t.told.to = b >= i + 2 ? 1 : 0; });
       var at = b >= 2 ? tiles[b - 2] : null;
-      if (at) { var p = at.t.position, f = front(null, tw + 2.2, th + nh + 1.0, p.y - nh / 2, p.x); cam.to(f.at, f.aim, now); }
+      if (at) { var p = at.g.position; cam.to([whole0.at[0] + p.x * 0.3, whole0.at[1] + Math.min(0, p.y - cy) * 0.3, whole0.at[2] * 0.9], [whole0.aim[0] + p.x * 0.3, whole0.aim[1] + Math.min(0, p.y - cy) * 0.3, 0], now); }
       else cam.to(whole0.at, whole0.aim, now);
     }, function (dt, t, still) {
       var e = easeOut(shown.p);
-      board.visible = shown.p > 0; board.scale.setScalar(Math.max(0.001, lerp(0.85, 1, e)));
-      name.visible = shown.p > 0 && beat < 2;
-      // Zoomed in, the part's own row stays as its context and the other
-      // rows step back, so none sits behind the headline.
-      var near = beat >= 2 ? tiles[beat - 2].row : -1;
+      board.visible = name.visible = shown.p > 0; board.scale.setScalar(Math.max(0.001, lerp(0.9, 1, e)));
       tiles.forEach(function (x, i) {
-        pop(x.t, easeOut(clamp(shown.p * 1.5 - i * 0.08)) * (near < 0 || x.row === near ? 1 : 0));
-        x.t.material[4].color.setScalar(beat >= 2 && beat - 2 !== i ? 0.45 : 1);
-        if (x.note) pop(x.note, easeOut(seen[i].p));
+        var f = easeInOut(x.front.p), seen = x.told.p > 0.5;
+        pop(x.g, easeOut(clamp(shown.p * 1.4 - i * 0.06)), 1 + 0.06 * f);
+        x.g.position.z = 0.05 + 0.25 * f;
+        x.lit.visible = f > 0.5 || seen; x.dim.visible = !x.lit.visible;
+        if (x.note) { var n = easeOut(x.told.p); x.note.visible = n > 0.01; x.note.material.opacity = n; }
       });
       return cam.step(dt, still);
     });
@@ -1467,6 +1505,18 @@
     });
   }
 
+  // Where a slide's field lies on the stage, as its four corners in the
+  // box's own pixels (Four corners: the editor drags a pin there and reads
+  // back "across, up" from 0 to 100). Null for a kind with no field.
+  function field(box) {
+    var st = box && box.__kinetic;
+    if (!st || !st.kind || !st.kind.field || !threeNow) return null;
+    var T = threeNow, f = st.kind.field, cam = st.kind.camera, r = st.canvas.getBoundingClientRect(), b = box.getBoundingClientRect();
+    aim(cam);
+    function at(x, y) { var v = new T.Vector3(x, y, f.z).project(cam); return { x: r.left - b.left + (v.x + 1) / 2 * r.width, y: r.top - b.top + (1 - v.y) / 2 * r.height }; }
+    return { bl: at(f.x0, f.y0), br: at(f.x0 + f.w, f.y0), tl: at(f.x0, f.y0 + f.h), tr: at(f.x0 + f.w, f.y0 + f.h) };
+  }
+
   // Where each piece of words is on the stage now, for the check: boxes from
   // -1 to 1 for every shown mesh that carries a point's words.
   function boxes(box) {
@@ -1486,5 +1536,5 @@
   }
 
   // quality: 'auto' steps down on a slow computer; 'low' and 'high' are for checks.
-  var KineticKit = window.KineticKit = { show: show, clear: clear, drop: drop, canMove: canMove, boxes: boxes, CEILING: CEILING, snapshot: snapshot, thumb: thumb, KINDS: Object.keys(KINDS), quality: 'auto' };
+  var KineticKit = window.KineticKit = { show: show, clear: clear, drop: drop, canMove: canMove, boxes: boxes, CEILING: CEILING, snapshot: snapshot, thumb: thumb, field: field, KINDS: Object.keys(KINDS), quality: 'auto' };
 })();
