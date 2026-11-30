@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Studio check</title>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<style>body{margin:0}#wrap{padding:12px}</style>
+</head><body>
+<!-- The slide studio on its own, for looking at its design: as it opens on
+     Meet's main stage (?stage=1; frame.html holds it at the stage's own size), or
+     on the site's own pages. ?slide=n opens that slide. -->
+<div id="wrap"><div id="box"></div></div>
+<script src="/assets/ui.js"></script>
+<script src="/assets/vendor/deck-kit.js"></script>
+<script src="/assets/slides-lib.js"></script>
+<script src="/assets/kinetic-kit.js"></script>
+<script src="/assets/slide-editor.js"></script>
+<script src="/assets/slide-model.js"></script>
+<script src="/assets/slide-studio.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  var DECK = [
+    '# Base Rates and Regression {.title}\n\nTwo models by Alexis Diamond, run in a Meet call\n\n> Welcome everyone.',
+    '## Nine minutes, in this order\n\n```kinetic\n---\nkind: path\n---\n- The builder asks one question\n- Everyone tries it, quietly, for three minutes\n- Each person says what they did and what happened ![A desk](https://humanshaped.org/assets/photos/desk-800.webp)\n- One "I wonder if," then one decision from the builder\n```\n\n> This is how each builder\'s turn runs.',
+    '## Lecture or seminar?\n\n```kinetic\n---\nkind: versus\nlabels: Lecture | Seminar\n---\n- Talks at you | Talks with you\n- One pace for everyone | Each finds their own pace\n- Ends with a test | Ends with something made\n```\n\n> Read across each row.',
+    '## The same mistake, a different story\n\nA flight instructor\'s claim: praise a good landing and the next one is worse.\n\n- Praise, then a worse landing\n- Yell, then a better one\n\n> Kahneman tells this story.'
+  ].join('\n\n---\n\n');
+  var box = document.getElementById('box');
+  if (q.get('stage')) { document.body.className = 'addon-body'; var w = document.getElementById('wrap'); w.style.padding = '0'; var s = document.createElement('main'); s.className = 'addon-stage'; var v = document.createElement('div'); v.className = 'stage-studio'; s.appendChild(v); v.appendChild(box); w.appendChild(s); }
+  window.api = SlideStudio.mount(box, { text: DECK, onChange: function (t) { window.__text = t; }, done: (function () { var b = document.createElement('button'); b.className = 'btn-primary small'; b.textContent = 'Done'; return b; })() });
+  if (q.get('slide')) setTimeout(function () { var picks = document.querySelectorAll('.studio-pick'); var p = picks[Number(q.get('slide'))]; if (p) p.click(); }, 600);
+</script>
+</body></html>

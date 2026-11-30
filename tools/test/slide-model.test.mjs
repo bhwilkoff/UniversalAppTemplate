@@ -174,3 +174,20 @@ test('a kinetic slide made plain keeps its points, in order, and its notes', () 
   assert.deepEqual(M.makeStill(lines), ['## A', '', '- One', '- Two', '', '> note']);
   assert.deepEqual(M.makeStill(['## A', '- b']), ['## A', '- b']);
 });
+
+test('a paired point goes back with its halves, and an indented one with its indent', () => {
+  const body = '---\nkind: cause\n---\n- Drought\n  - Crops fail';
+  const pts = M.kineticPoints(body);
+  assert.deepEqual(pts.map((p) => p.depth), [0, 1]);
+  assert.equal(M.setKineticPoints(body, pts), body);
+  const pair = '---\nkind: versus\n---\n- Talks at you | Talks with you';
+  const p2 = M.kineticPoints(pair);
+  p2[0].parts[1] = 'Talks | with you';
+  assert.equal(M.setKineticPoints(pair, p2), '---\nkind: versus\n---\n- Talks at you | Talks / with you');
+});
+test('labels are set in the head, and taken out when both are empty', () => {
+  const b = '---\nkind: versus\n---\n- A | B';
+  const set = M.setKineticLabels(b, ['Lecture', 'Seminar']);
+  assert.match(set, /labels: Lecture \| Seminar/);
+  assert.equal(M.setKineticLabels(set, ['', '']), b);
+});

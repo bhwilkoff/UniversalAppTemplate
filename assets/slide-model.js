@@ -202,22 +202,36 @@
   // A kinetic fence's points, each its words and maybe a picture, and back.
   function kineticPoints(body) {
     var head = /^---\n[\s\S]*?\n---\n?/.exec(body), rest = head ? body.slice(head[0].length) : body;
-    return rest.split('\n').map(function (l) { var m = POINT.exec(l); return m && m[2].trim() ? L.pointOf(m[2].trim()) : null; }).filter(Boolean);
+    return rest.split('\n').map(function (l) { var m = POINT.exec(l); return m && m[2].trim() ? L.pointOf(m[2].trim(), Math.min(3, Math.floor(m[1].replace(/\t/g, '  ').replace(/[-*]\s+$/, '').length / 2))) : null; }).filter(Boolean);
   }
+  // A point is written back from its halves when it has a second one (a kind
+  // that relates two things), indented by how far down a chain it is.
   function setKineticPoints(body, points) {
     var head = /^---\n[\s\S]*?\n---\n?/.exec(body);
     var out = points.map(function (p) {
-      var words = String(p.words || '').replace(/\s*\n\s*/g, ' ').trim();
-      var pic = p.picture && p.picture.url ? ' ![' + String(p.picture.alt || words).replace(/[\[\]]/g, '') + '](' + p.picture.url + ')' : '';
-      return '- ' + (words || 'A point') + pic;
+      var one = function (x) { return String(x || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '/').trim(); };
+      var words = p.parts && p.parts.length === 2 && (p.paired || one(p.parts[1])) ? one(p.parts[0]) + ' | ' + one(p.parts[1]) : String(p.words || '').replace(/\s*\n\s*/g, ' ').trim();
+      var pic = p.picture && p.picture.url ? ' ![' + String(p.picture.alt || words).replace(/[\[\]|]/g, '') + '](' + p.picture.url + ')' : '';
+      return new Array((p.depth || 0) + 1).join('  ') + '- ' + (words.replace(/^\s*\|\s*$/, '') || 'A point') + pic;
     });
     return (head ? head[0].replace(/\n?$/, '\n') : '') + out.join('\n');
+  }
+  // The two names a kind that relates two things gives its sides
+  // ("labels: Lecture | Seminar" in the fence's head); none takes the line out.
+  function setKineticLabels(body, labels) {
+    var a = String(labels[0] || '').replace(/\|/g, '/').trim(), b = String(labels[1] || '').replace(/\|/g, '/').trim();
+    var line = a || b ? 'labels: ' + a + ' | ' + b : '';
+    var head = /^---\n([\s\S]*?)\n---(\n|$)/.exec(body);
+    if (!head) return line ? '---\n' + line + '\n---\n' + body : body;
+    var inner = head[1].split('\n').filter(function (l) { return !/^labels:/.test(l); });
+    if (line) inner.push(line);
+    return '---\n' + inner.join('\n') + '\n---' + head[2] + body.slice(head[0].length);
   }
   // A kinetic slide made plain again: its points become the slide's points.
   function makeStill(lines) {
     var b = block(lines);
     if (!b || !/^(kinetic|motion)$/.test(b.app)) return lines;
-    var a = lines.slice(), pts = kineticPoints(b.body).map(function (p) { return '- ' + p.words; });
+    var a = lines.slice(), pts = kineticPoints(b.body).map(function (p) { return '- ' + (p.parts[1] ? p.parts[0] + ' — ' + p.parts[1] : p.words); });
     a.splice.apply(a, [b.from, b.to - b.from + 1].concat(pts));
     return a;
   }
@@ -281,7 +295,7 @@
   var lib = { slides: slides, join: join, pieces: pieces, editable: editable, setWords: setWords, addAfter: addAfter, remove: remove,
     plain: plain, match: match, LAYOUTS: LAYOUTS, layoutOf: layoutOf, setLayout: setLayout, revealed: revealed,
     setRevealed: setRevealed, iconOf: iconOf, setIcon: setIcon, noteOf: noteOf, setNote: setNote, block: block, setBlock: setBlock,
-    grid: grid, ungrid: ungrid, setKineticKind: setKineticKind, makeKinetic: makeKinetic, kineticPoints: kineticPoints, setKineticPoints: setKineticPoints, makeStill: makeStill, outline: outline, setOutline: setOutline, even: even, move: move,
+    grid: grid, ungrid: ungrid, setKineticKind: setKineticKind, setKineticLabels: setKineticLabels, makeKinetic: makeKinetic, kineticPoints: kineticPoints, setKineticPoints: setKineticPoints, makeStill: makeStill, outline: outline, setOutline: setOutline, even: even, move: move,
     picture: picture, setPicture: setPicture, removePicture: removePicture };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SlideModel = lib;

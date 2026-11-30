@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Stage frame</title>
+<style>body{margin:0;padding:24px;background:#202124;font:14px system-ui;color:#ccc}iframe{border:0;border-radius:8px;display:block;margin-bottom:8px}</style></head><body>
+<!-- The studio as Meet frames it: ?w=765&h=430 is Meet's stage beside one
+     video tile (measured November 30, 2026); &slide=n opens that slide. -->
+<script>
+  var q = new URLSearchParams(location.search), w = q.get('w') || 765, h = q.get('h') || 430;
+  var f = document.createElement('iframe'); f.width = w; f.height = h;
+  f.src = '/tools/motion/studio.html?stage=1' + (q.get('slide') ? '&slide=' + q.get('slide') : '');
+  document.body.appendChild(f);
+  document.body.appendChild(document.createTextNode(w + ' by ' + h));
+</script></body></html>
