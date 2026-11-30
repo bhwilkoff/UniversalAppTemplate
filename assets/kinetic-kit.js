@@ -21,7 +21,7 @@
   var FONT = 'Commissioner, system-ui, -apple-system, "Segoe UI", sans-serif';
   var STEP = 0.9;
 
-  var loading = null;
+  var loading = null, threeNow = null;
   function three() { return loading || (loading = import(SRC)); }
   function fonts() {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
@@ -125,8 +125,30 @@
     var mats = o.flat ? [side, side, front, side, side, side] : [side, side, side, side, front, back];
     var m = new T.Mesh(o.flat ? new T.BoxGeometry(w, d, h) : new T.BoxGeometry(w, h, d), mats);
     m.castShadow = true; m.receiveShadow = true;
+    m.userData.words = true;
     return m;
   }
+
+  // Where a piece falls on the stage, as a box from -1 to 1 each way, so a
+  // kind can keep its words clear of each other and of the headline, and the
+  // check (tools/motion/look.mjs) can measure that they are.
+  function onScreen(T, camera, obj) {
+    obj.updateWorldMatrix(true, true);
+    var box = new T.Box3().setFromObject(obj), v = new T.Vector3(), r = { x0: 9, y0: 9, x1: -9, y1: -9 };
+    if (box.isEmpty()) return null;
+    for (var k = 0; k < 8; k++) {
+      v.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(camera);
+      if (v.z > 1) return null;
+      r.x0 = Math.min(r.x0, v.x); r.x1 = Math.max(r.x1, v.x); r.y0 = Math.min(r.y0, v.y); r.y1 = Math.max(r.y1, v.y);
+    }
+    r.x0 = Math.max(-1, r.x0); r.x1 = Math.min(1, r.x1); r.y0 = Math.max(-1, r.y0); r.y1 = Math.min(1, r.y1);
+    return r.x0 < r.x1 && r.y0 < r.y1 ? r : null;
+  }
+  function crosses(a, b, pad) { pad = pad || 0; return a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.y0 < b.y1 + pad && b.y0 < a.y1 + pad; }
+  // The headline's foot, as the same -1 to 1: words drawn above it would sit
+  // on the headline.
+  var CEILING = 0.5;
+  function aim(camera) { camera.aspect = W / H; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); }
 
   // The room every kind is drawn in: a soft key light, a fill in the site's
   // lilac, a light from the front for the words, and a floor that shows only
@@ -211,17 +233,18 @@
       var block = new T.Mesh(rounded(T, bw, h, 2.3, 0.12), mat);
       block.castShadow = true; block.receiveShadow = true;
       var label = new T.Mesh(new T.PlaneGeometry(bw - 0.3, h - 0.12), new T.MeshStandardMaterial({ map: face(T, point.words, { w: Math.round((bw - 0.3) * 200), h: Math.round((h - 0.12) * 200), bg: color, fg: DARK, size: 66, most: 2, pad: 0.04 }), roughness: 0.6, transparent: true }));
-      label.position.z = 1.151;
+      label.position.z = 1.151; label.userData.words = true;
       block.add(label);
       var g = new T.Group(); g.add(block); w.scene.add(g);
       var y = h / 2 + i * (h + 0.02), x = (hash(i + 1) - 0.5) * 0.3, ry = (hash(i + 9) - 0.5) * 0.12;
       items.push(piece(function (p) {
         g.visible = p > 0;
         var fall = Math.min(1, p / 0.72), q = clamp((p - 0.72) / 0.28);
-        g.position.set(x, y + 7.5 * (1 - fall * fall) + 0.32 * bump(q), 0);
+        // A short drop that fades in, so a falling block never crosses the headline.
+        g.position.set(x, y + 1.5 * (1 - fall * fall) + 0.32 * bump(q), 0);
         g.rotation.y = ry + (1 - easeOut(p)) * 0.5;
         block.scale.set(1 + 0.05 * bump(q), 1 - 0.1 * bump(q), 1);
-        mat.opacity = label.material.opacity = clamp(p / 0.15);
+        mat.opacity = label.material.opacity = clamp(p / 0.4);
         mat.color.set(color).lerp(dim, i < beat - 1 ? 0.18 : 0);
       }));
       mats.push(mat);
@@ -230,21 +253,25 @@
     return kind(w, items, function (b, now) {
       beat = b; upto(items, b);
       var top = Math.max(1, b) * (h + 0.02), d = 12 + top * 1.25;
-      cam.to([0, top * 0.5 + d * 0.22, d], [0, top * 0.5 + d * 0.035, 0], now);
+      cam.to([0, top * 0.5 + d * 0.22, d], [0, top * 0.5 + d * 0.035 + 0.8, 0], now);
     }, function (dt, t, still) { return cam.step(dt, still); });
   };
 
   // Cards land in a pile: each point is a card that falls onto the others.
   KINDS.pile = function (T, points) {
-    var w = world(T), items = [];
+    // A card is tossed in from the side, low across the table, so it never
+    // passes over the headline; the cards under the newest one dim, so the
+    // edges of their words read as the pile and not as the point.
+    var w = world(T), items = [], beat = 0;
     points.forEach(function (point, i) {
       var c = card(T, point, i, { flat: true, w: 3.6, h: 2.25, d: 0.045, size: 76 });
       w.scene.add(c);
-      var a = hash(i + 3) * Math.PI * 2, r = i ? 0.45 + hash(i + 5) * 0.75 : 0;
-      var land = { x: Math.cos(a) * r, y: 0.03 + i * 0.05, z: Math.sin(a) * r * 0.55, ry: (hash(i + 7) - 0.5) * (i === points.length - 1 ? 0.25 : 0.8) };
-      var from = { x: land.x + (hash(i + 11) - 0.5) * 4, y: land.y + 6.5, z: land.z - 2.5, rx: -1.1, rz: (hash(i + 13) - 0.5) * 1.6, ry: land.ry + 1.4 };
+      var a = hash(i + 3) * Math.PI * 2, r = i ? 0.3 + hash(i + 5) * 0.45 : 0, side = i % 2 ? 1 : -1;
+      var land = { x: Math.cos(a) * r, y: 0.03 + i * 0.05, z: Math.sin(a) * r * 0.55, ry: (hash(i + 7) - 0.5) * (i === points.length - 1 ? 0.25 : 0.6) };
+      var from = { x: land.x + side * 9, y: land.y + 0.9, z: land.z + 0.6, rx: 0, rz: side * 0.5, ry: land.ry - side * 1.2 };
       items.push(piece(function (p) {
         c.visible = p > 0;
+        c.material[2].color.setScalar(i < beat - 1 ? 0.55 : 1);
         var f = clamp(p / 0.82), q = clamp((p - 0.82) / 0.18), e = easeOut(f);
         c.position.set(lerp(from.x, land.x, e), lerp(from.y, land.y, f * f) + 0.12 * bump(q), lerp(from.z, land.z, e));
         c.rotation.set(lerp(from.rx, 0, e), lerp(from.ry, land.ry, e), lerp(from.rz, 0, e) + 0.03 * Math.sin(q * Math.PI));
@@ -252,7 +279,7 @@
     });
     w.camera.position.set(0, 8.2, 6.6);
     w.camera.lookAt(0, 0, -0.9);
-    return kind(w, items, function (b) { upto(items, b); });
+    return kind(w, items, function (b) { beat = b; upto(items, b); });
   };
 
   // Cards come forward: the points wait face down in a row, and each step
@@ -260,10 +287,12 @@
   // to the row face up.
   KINDS.forward = function (T, points) {
     var w = world(T), n = points.length, items = [];
-    var front = { x: 0, y: 2.2, z: 1.0 }, span = Math.min(1.75, 10 / Math.max(1, n - 1));
+    // The row waits behind the front card, and a card leaves the front before
+    // the next one arrives, so the two never pass through each other.
+    var front = { x: 0, y: 2.2, z: 1.8 }, span = Math.min(1.75, 10 / Math.max(1, n - 1)), small = Math.min(0.42, span * 0.94 / 3.8);
     var cards = points.map(function (point, i) {
       var g = new T.Group(); g.add(card(T, point, i, { w: 3.8, h: 2.4, size: 80, back: true })); w.scene.add(g);
-      var c = { g: g, out: piece(), up: piece(), row: { x: (i - (n - 1) / 2) * span, y: 0.02, z: 1.2 } };
+      var c = { g: g, out: piece(), up: piece(), row: { x: (i - (n - 1) / 2) * span, y: 0.02, z: 0.2 } };
       items.push(c.out, c.up);
       return c;
     });
@@ -273,9 +302,9 @@
       cards.forEach(function (c, i) { c.out.to = i === b - 1 ? 1 : 0; c.up.to = i < b ? 1 : 0; });
     }, function (dt, t, still) {
       cards.forEach(function (c, i) {
-        var o = easeInOut(c.out.p), u = easeInOut(c.up.p), bob = still ? 0 : Math.sin(t * 1.3 + i * 1.7) * 0.05;
-        c.g.position.set(lerp(c.row.x, front.x, o), lerp(c.row.y, front.y, o) + Math.sin(c.out.p * Math.PI) * 0.7 + bob, lerp(c.row.z, front.z, o));
-        var s = lerp(0.42, 1, o); c.g.scale.set(s, s, s);
+        var o = easeInOut(clamp((c.out.p - 0.4) / 0.6)), u = easeInOut(clamp((c.up.p - 0.4) / 0.6)), bob = still ? 0 : Math.sin(t * 1.3 + i * 1.7) * 0.05;
+        c.g.position.set(lerp(c.row.x, front.x, o), lerp(c.row.y, front.y, o) + Math.sin(o * Math.PI) * 0.5 + bob * o, lerp(c.row.z, front.z, o));
+        var s = lerp(small, 1, o); c.g.scale.set(s, s, s);
         c.g.rotation.set(-0.05 * (1 - o), Math.PI * (1 - u), 0);
       });
       return still ? false : 'idle';
@@ -286,7 +315,9 @@
   // light finds each in turn, which steps forward into it.
   KINDS.spotlight = function (T, points) {
     var w = world(T, true), n = points.length, items = [];
-    var cw = Math.min(3.2, 12.5 / n), span = cw * 1.12;
+    // Room enough between them that the one in the light, a little larger and
+    // a step forward, still clears its neighbors.
+    var cw = Math.min(3.2, 12 / n), span = cw * 1.26;
     var spot = new T.SpotLight('#fff6e8', 300, 30, 0.22, 0.5, 1.6);
     spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024);
     spot.position.set(0, 10, 6); w.scene.add(spot); w.scene.add(spot.target);
@@ -294,14 +325,14 @@
     w.scene.add(beam);
     var xs = points.map(function (p, i) { return (i - (n - 1) / 2) * span; });
     var cards = points.map(function (point, i) {
-      var c = card(T, point, i, { w: cw, h: cw * 0.66, size: 84, most: 3 });
+      var c = card(T, point, i, { w: cw, h: cw * 0.66, size: 84, most: 4 });
       var base = new T.Mesh(new T.CylinderGeometry(cw * 0.32, cw * 0.36, 0.25, 32), new T.MeshStandardMaterial({ color: '#2b3430', roughness: 0.9 }));
       base.receiveShadow = true; base.position.set(xs[i], 0.125, 0); w.scene.add(base);
       var g = new T.Group(); g.add(c); w.scene.add(g);
       var it = piece(function (p) {
         var e = easeInOut(p);
-        g.position.set(xs[i], 0.25 + cw * 0.33 + e * 0.45, e * 1.1);
-        var s = 1 + e * 0.22; g.scale.set(s, s, s);
+        g.position.set(xs[i], 0.25 + cw * 0.33 + e * 0.35, e * 0.9);
+        var s = 1 + e * 0.12; g.scale.set(s, s, s);
         g.rotation.y = (1 - e) * -xs[i] * 0.04;
       });
       items.push(it);
@@ -335,16 +366,51 @@
       s.position.set(at.x, 0.04, at.z); s.receiveShadow = true; w.scene.add(s);
       stones.push({ m: s, t: t });
     }
-    var signs = points.map(function (point, i) {
+    w.camera.position.set(0, 7.6, 16.6);
+    w.camera.lookAt(0, 3.4, 0.6);
+    aim(w.camera);
+    // Each sign stands on the lowest post that keeps its words off every sign
+    // already placed and under the headline, measured as the stage sees them;
+    // where no height clears, the signs are made smaller and placed again.
+    var sw = n > 5 ? 2.4 : n > 4 ? 2.9 : 3.3, placed;
+    var posts = [], cards = [], groups = [];
+    points.forEach(function (point, i) {
       var at = curve.getPoint(stops[i]), g = new T.Group();
-      // Neighboring signs stand at two heights, so none covers another's words.
-      var rows = n > 5 ? 3 : 2, tall = 1.3 + (i % rows) * (rows === 3 ? 1.45 : 2.05), sw = n > 5 ? 2.4 : n > 4 ? 2.9 : 3.3;
-      var post = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, tall, 10), new T.MeshStandardMaterial({ color: '#8a958f' }));
-      post.position.y = tall / 2; post.castShadow = true; g.add(post);
+      var post = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1, 10), new T.MeshStandardMaterial({ color: '#8a958f' }));
+      post.castShadow = true; g.add(post);
       var c = card(T, point, i, { w: sw, h: sw * 0.56, d: 0.06, size: 74, most: 3 });
-      c.position.y = tall + sw * 0.28; g.add(c);
-      g.position.set(at.x, 0, at.z - 0.35); w.scene.add(g);
-      var it = piece(function (p) { var e = easeOut(clamp(p * 1.4 - 0.25)); g.visible = p > 0; g.scale.set(1, Math.max(0.001, e), 1); c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1); });
+      g.add(c); g.position.set(at.x, 0, at.z - 0.35); w.scene.add(g);
+      posts.push(post); cards.push(c); groups.push(g);
+    });
+    function stand(i, tall, s) {
+      posts[i].scale.y = tall; posts[i].position.y = tall / 2;
+      cards[i].scale.setScalar(s); cards[i].position.y = tall + sw * 0.28 * s;
+    }
+    for (var shrink = 1; shrink > 0.55; shrink -= 0.08) {
+      placed = [];
+      var ok = groups.every(function (g, i) {
+        for (var tall = 1.2; tall < 6; tall += 0.15) {
+          stand(i, tall, shrink);
+          var r = onScreen(T, w.camera, cards[i]);
+          if (!r) return true;
+          if (r.y1 > CEILING) return false;
+          if (!placed.some(function (q) { return crosses(q, r, 0.02); })) { placed.push(r); return true; }
+        }
+        return false;
+      });
+      if (ok) break;
+    }
+    // The post grows and the sign opens where it stands, so a rising sign
+    // never sweeps across the signs below it.
+    var signs = groups.map(function (g, i) {
+      var c = cards[i], post = posts[i], tall = post.scale.y, s0 = c.scale.x;
+      var it = piece(function (p) {
+        var e = easeOut(clamp(p * 1.6)), o = easeOut(clamp((p - 0.45) / 0.55));
+        g.visible = p > 0;
+        post.scale.y = Math.max(0.001, tall * e); post.position.y = post.scale.y / 2;
+        c.visible = o > 0; c.scale.set(s0 * Math.max(0.001, o), s0 * Math.max(0.001, o), s0);
+        c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
+      });
       items.push(it);
       return it;
     });
@@ -352,8 +418,6 @@
     var walker = new T.Mesh(new T.SphereGeometry(0.28, 28, 20), new T.MeshStandardMaterial({ color: ACCENTS[0], roughness: 0.4 }));
     walker.castShadow = true; w.scene.add(walker);
     var trav = { t: 0, from: 0, to: 0, p: 1 };
-    w.camera.position.set(0, 8.2, 17.4);
-    w.camera.lookAt(0, 2.3, 0.6);
     return kind(w, items, function (b, now) {
       beat = b; upto(signs, b);
       var goal = stops[Math.max(0, b - 1)];
@@ -372,8 +436,10 @@
   // Around a loop: the points stand around a ring, a marker travels it, and
   // the ring lights up behind the marker until the loop closes.
   KINDS.loop = function (T, points) {
+    // The stations sit half a turn off the front, so none stands right before
+    // the camera covering the ring and the stations behind it.
     var w = world(T), n = points.length, items = [], R = 4.3;
-    var ang = function (i) { return Math.PI / 2 + (i / n) * Math.PI * 2; };
+    var ang = function (i) { return Math.PI / 2 + ((i + (n > 1 ? 0.5 : 0)) / n) * Math.PI * 2; };
     var pos = function (a) { return { x: Math.cos(a) * R, z: Math.sin(a) * R * 0.78 }; };
     var beads = [];
     for (var k = 0; k < 72; k++) {
@@ -381,15 +447,16 @@
       var bead = new T.Mesh(new T.SphereGeometry(0.09, 10, 8), new T.MeshStandardMaterial({ color: '#3d4842' }));
       bead.position.set(p.x, 0.09, p.z); w.scene.add(bead); beads.push({ m: bead, a: a });
     }
-    var cw = Math.min(3.4, 16 / n);
+    var cw = Math.min(3.0, 12.5 / n);
     var stations = points.map(function (point, i) {
       var p = pos(ang(i)), g = new T.Group(), c = card(T, point, i, { w: cw, h: cw * 0.7, size: 80, most: 4 });
       c.position.y = cw * 0.35 + 0.15; g.add(c); g.position.set(p.x, 0, p.z); w.scene.add(g);
-      var it = piece(function (q) { var e = easeOut(q); g.position.y = e * 0.35; var s = 0.9 + e * 0.2; g.scale.set(s, s, s); c.material[4].color.setScalar(lerp(0.62, 1, Math.min(1, q * 2 + (it.seen ? 1 : 0)))); });
+      var it = piece(function (q) { var e = easeOut(q); g.position.y = e * 0.35; var s = 0.92 + e * 0.12; g.scale.set(s, s, s); c.material[4].color.setScalar(lerp(0.62, 1, Math.min(1, q * 2 + (it.seen ? 1 : 0)))); });
       it.seen = false;
       items.push(it);
       return it;
     });
+    beads.forEach(function (bd) { if (bd.a < ang(0)) bd.a += Math.PI * 2; });
     var marker = new T.Mesh(new T.SphereGeometry(0.24, 24, 16), new T.MeshStandardMaterial({ color: ACCENTS[2], roughness: 0.35 }));
     marker.castShadow = true; w.scene.add(marker);
     var trav = { a: ang(0), from: ang(0), to: ang(0), p: 1 }, lit = ang(0);
@@ -416,11 +483,14 @@
   // the front one over, face up, to show the one behind it.
   KINDS.dominoes = function (T, points) {
     var w = world(T), n = points.length, items = [], dh = 3.0, dw = 2.9, dd = 0.34, gap = 3.25;
+    // A domino shows its words only once it is the one standing in front, so
+    // the edges of the next point never peek out beside this one.
     var doms = points.map(function (point, i) {
       var side = new T.MeshStandardMaterial({ color: '#2b3430', roughness: 0.6 });
       var front = new T.MeshStandardMaterial({ map: face(T, point.words, { w: Math.round(dw * 200), h: Math.round(dh * 200), bg: INK, fg: DARK, stripe: accent(i), size: 88, most: 4, pad: 0.09 }, point.img), roughness: 0.6 });
-      var m = new T.Mesh(new T.BoxGeometry(dw, dh, dd), [side, side, side, side, front, side]);
-      m.castShadow = true; m.receiveShadow = true;
+      var blank = new T.MeshStandardMaterial({ map: face(T, '', { w: 120, h: 124, bg: INK, fg: DARK, stripe: accent(i), size: 20, most: 1 }), roughness: 0.6 });
+      var m = new T.Mesh(new T.BoxGeometry(dw, dh, dd), [side, side, side, side, blank, side]);
+      m.castShadow = true; m.receiveShadow = true; m.userData.words = true;
       m.position.set(0, dh / 2, dd / 2);
       var pivot = new T.Group(); pivot.add(m);
       var x = (i % 2 ? 0.35 : -0.35), z = -i * gap;
@@ -430,14 +500,19 @@
         pivot.rotation.x = -(Math.PI / 2) * f * f + 0.06 * bump(q);
       });
       items.push(it);
-      return { it: it, z: z, x: x };
+      return { it: it, z: z, x: x, m: m, front: front, blank: blank };
     });
-    var cam = rig(T, w.camera, [3, 5.6, 10], [0, 1.5, 0]);
+    var cam = rig(T, w.camera, [3, 5.6, 10], [0, 1.5, 0]), reach = 1;
     return kind(w, items, function (b, now) {
-      doms.forEach(function (d, i) { d.it.to = i < b - 1 ? 1 : 0; });
+      reach = Math.max(1, b);
+      doms.forEach(function (d, i) { d.it.to = i < b - 1 ? 1 : 0; d.front.color.setScalar(i < b - 1 ? 0.6 : 1); });
       var c = doms[Math.max(0, b - 1)];
-      cam.to([c.x + 3.3, 6.0, c.z + 10.6], [c.x, 1.7, c.z - 0.5], now);
-    }, function (dt, t, still) { return cam.step(dt, still); });
+      cam.to([c.x + 3.3, 5.6, c.z + 10.6], [c.x, 2.3, c.z - 0.5], now);
+    }, function (dt, t, still) {
+      // The words appear as the domino in front of it falls past halfway.
+      doms.forEach(function (d, i) { d.m.material[4] = i < reach && (i === 0 || doms[i - 1].it.p > 0.55) ? d.front : d.blank; });
+      return cam.step(dt, still);
+    });
   };
 
   // Stairs climb: a marker climbs a stair a step at a time, and each step's
@@ -461,9 +536,10 @@
     var climber = new T.Mesh(new T.SphereGeometry(0.26, 24, 16), new T.MeshStandardMaterial({ color: INK, roughness: 0.35 }));
     climber.castShadow = true; w.scene.add(climber);
     var trav = { from: 0, to: 0, at: 0, p: 1 };
-    var mid = n * rise / 2;
-    w.camera.position.set(2.5, mid + 4.2, 14.5);
-    w.camera.lookAt(0, mid + 0.4, 0);
+    // Far enough back that the whole stair, first step to last, is on the stage.
+    var mid = n * rise / 2, back = Math.max(14.5, (run * n + 2.5) / 0.86);
+    w.camera.position.set(1.2, mid + 3.6 + back * 0.05, back);
+    w.camera.lookAt(0, mid + 0.2, 0);
     return kind(w, items, function (b, now) {
       beat = b; upto(items, b);
       var goal = Math.max(0, b - 1);
@@ -495,10 +571,10 @@
       return { mat: mat, r: (outer + inner) / 2, color: new T.Color(accent(i)) };
     });
     var dim = new T.Color('#2f3833');
-    var tagW = 4.6, tagH = Math.min(1.0, 5.2 / n);
+    var tagW = 4.6, tagH = Math.min(1.3, 4.4 / n);
     var tags = [], darts = [];
     points.forEach(function (point, i) {
-      var c = card(T, point, i, { w: tagW, h: tagH, d: 0.04, size: 70, most: 2, px: 220 });
+      var c = card(T, point, i, { w: tagW, h: tagH, d: 0.04, size: 78, most: 2, px: 220 });
       var y = cy + (n - 1) * tagH * 0.58 - i * tagH * 1.16;
       c.position.set(3.2, y, 0.2); w.scene.add(c);
       var a = hash(i + 21) * Math.PI * 2, rr = rings[i].r;
@@ -530,7 +606,7 @@
   // Plants grow: each point is a pot whose stem rises, leaves open, and the
   // point's words bloom at the top.
   KINDS.grow = function (T, points) {
-    var beat = 0, w = world(T), n = points.length, items = [], span = Math.min(3.2, 13.5 / n), tw = Math.min(3.1, span * 0.97);
+    var beat = 0, w = world(T), n = points.length, items = [], span = Math.min(3.3, 13 / n), tw = Math.min(3.0, span * 0.9);
     points.forEach(function (point, i) {
       var x = (i - (n - 1) / 2) * span, hgt = 1.3 + (n > 1 ? i / (n - 1) : 0) * 1.1;
       var pot = new T.Mesh(new T.CylinderGeometry(0.55, 0.42, 0.75, 28), new T.MeshStandardMaterial({ color: '#B98A6E', roughness: 0.85 }));
@@ -560,7 +636,7 @@
   // it and raises the point's card; the camera moves along with the time.
   // A point written "When: what" puts its "when" on the rail.
   KINDS.timeline = function (T, points) {
-    var beat = 0, w = world(T), n = points.length, items = [], gap = 3.9;
+    var beat = 0, w = world(T), n = points.length, items = [], gap = 4.2;
     var x0 = -gap * (n - 1) / 2, len = gap * (n - 1) + 6;
     var rail = new T.Mesh(new T.BoxGeometry(len, 0.08, 0.16), new T.MeshStandardMaterial({ color: '#56625b' }));
     rail.position.set(0, 0.04, 0.6); rail.receiveShadow = true; w.scene.add(rail);
@@ -572,8 +648,10 @@
       var c = card(T, { words: words, img: point.img }, i, { w: 3.6, h: 2.2, d: 0.05, size: 78, most: 4 }); w.scene.add(c);
       var tag = null;
       if (when) {
+        // The when lies on the floor in front of the rail, so it reads below
+        // its marker rather than over it.
         tag = new T.Mesh(new T.PlaneGeometry(3.0, 0.62), new T.MeshBasicMaterial({ map: face(T, when, { w: 600, h: 124, bg: 'transparent', fg: '#E8EDEA', size: 72, most: 1, pad: 0.02, weight: 600 }), transparent: true, toneMapped: false, depthWrite: false }));
-        tag.position.set(x, 0.5, 1.5); w.scene.add(tag);
+        tag.rotation.x = -Math.PI / 2 + 0.6; tag.position.set(x, 0.2, 1.45); w.scene.add(tag);
       }
       items.push(piece(function (p) {
         c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
@@ -587,8 +665,9 @@
     var cam = rig(T, w.camera, [0, 3.4, 11], [0, 1.5, 0]);
     return kind(w, items, function (b, now) {
       beat = b; upto(items, b);
-      var x = n <= 3 ? 0 : xs[Math.max(0, b - 1)];
-      cam.to([x + 1.0, 3.4, n <= 3 ? 15 : 13], [x, 1.35, 0], now);
+      // The point just said and the one before it are both whole on the stage.
+      var x = n <= 3 ? 0 : xs[Math.max(0, b - 1)] - (b > 1 ? gap / 2 : 0);
+      cam.to([x + 0.6, 3.6, n <= 3 ? 15 : 13.5], [x, 1.2, 0], now);
     }, function (dt, t, still) { return cam.step(dt, still); });
   };
 
@@ -624,8 +703,9 @@
       for (var i = 0; i < N; i++) {
         var d = hash(i + 0.5) * 0.35, q = clamp((prog.p - d) / (1 - 0.35)), e = easeInOut(q);
         now[i].lerpVectors(from[i], to[i], e);
-        var lift = Math.sin(q * Math.PI) * (1.2 + hash(i + 4) * 1.6);
-        dummy.position.set(now[i].x + Math.sin(q * Math.PI) * (hash(i + 9) - 0.5) * 2, now[i].y + lift + (still ? 0 : Math.sin(t * 1.4 + i) * 0.012), now[i].z + Math.sin(q * Math.PI) * 1.4);
+        // A low flight, out toward the room rather than up, so the swarm stays under the headline.
+        var lift = Math.sin(q * Math.PI) * (0.3 + hash(i + 4) * 0.6);
+        dummy.position.set(now[i].x + Math.sin(q * Math.PI) * (hash(i + 9) - 0.5) * 2, now[i].y + lift + (still ? 0 : Math.sin(t * 1.4 + i) * 0.012), now[i].z + Math.sin(q * Math.PI) * 2.6);
         dummy.rotation.set(i + t * (q < 1 ? 3 : 0.3), i * 2.1, 0);
         dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
       }
@@ -772,7 +852,7 @@
     var beat = shown && shown !== Infinity ? Math.min(shown, m.points.length) : m.points.length;
     st.want = { key: m.kind + '\n' + m.points.map(function (p) { return p.words + (p.picture ? ' ' + p.picture.url : ''); }).join('\n'), m: m, beat: beat };
     var imgs = Promise.all(m.points.map(function (p) { return p.picture ? picture(p.picture.url) : null; }));
-    Promise.all([three(), fonts(), imgs]).then(function (r) { if (box.__kinetic === st && st.el.isConnected) apply(st, r[0], r[2]); })
+    Promise.all([three(), fonts(), imgs]).then(function (r) { threeNow = r[0]; if (box.__kinetic === st && st.el.isConnected) apply(st, r[0], r[2]); })
       .catch(function (e) { console.log('[kinetic] three.js did not load: ' + (e && e.message)); st.broken = true; st.still.innerHTML = st.svg; });
     return true;
   }
@@ -818,6 +898,24 @@
     box.__kinetic = null;
   }
 
+  // Where each piece of words is on the stage now, for the check: boxes from
+  // -1 to 1 for every shown mesh that carries a point's words.
+  function boxes(box) {
+    var st = box && box.__kinetic, out = [];
+    if (!st || !st.kind || !threeNow) return out;
+    var T = threeNow;
+    aim(st.kind.camera);
+    st.kind.scene.traverse(function (o) {
+      if (!o.userData.words) return;
+      for (var p = o; p; p = p.parent) if (!p.visible) return;
+      var s = new T.Vector3(); o.getWorldScale(s);
+      if (Math.min(s.x, s.y, s.z) < 0.2) return;
+      var r = onScreen(T, st.kind.camera, o);
+      if (r) out.push(r);
+    });
+    return out;
+  }
+
   // quality: 'auto' steps down on a slow computer; 'low' and 'high' are for checks.
-  var KineticKit = window.KineticKit = { show: show, clear: clear, drop: drop, canMove: canMove, KINDS: Object.keys(KINDS), quality: 'auto' };
+  var KineticKit = window.KineticKit = { show: show, clear: clear, drop: drop, canMove: canMove, boxes: boxes, CEILING: CEILING, KINDS: Object.keys(KINDS), quality: 'auto' };
 })();

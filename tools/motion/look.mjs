@@ -97,6 +97,43 @@ for (const kind of ['pile', 'gather']) {
   said.push('after 12 trips: ' + JSON.stringify(first) + '; after ' + (trips.indexOf(last) + 1) + ': ' + JSON.stringify(last));
   if (grew) { failed += 1; said.push('the 3D grew across fifty trips'); }
 }
+// No point's words may cover another's, or rise into the headline, at any
+// moment of any step: with four long points and with eight. Measured from the
+// kit's own boxes, several times while each step moves. A pile is cards on
+// cards, and waiting dominoes show no words, so those two may overlap.
+const MAY_OVERLAP = ['pile', 'dominoes'];
+for (const kind of kinds) {
+  for (const n of [4, 8]) {
+    await page.goto(origin + '/tools/motion/check.html?kind=' + kind + '&shown=1&long=1&n=' + n);
+    await page.waitForFunction(() => { const c = document.querySelector('.kinetic-canvas'); return c && !c.hidden; }, null, { timeout: 15000 });
+    const worst = await page.evaluate(async (n) => {
+      const box = document.getElementById('m'), C = KineticKit.CEILING, area = (a) => Math.max(1e-6, (a.x1 - a.x0) * (a.y1 - a.y0));
+      // still: once a step has settled; moving: while it plays, when a piece
+      // passing in front of another for a moment is allowed more.
+      let still = 0, moving = 0, high = -1, at = 0;
+      for (let s = 1; s <= n; s++) {
+        window.at(s);
+        for (let f = 0; f < 12; f++) {
+          await new Promise((ok) => setTimeout(ok, 150));
+          const bx = KineticKit.boxes(box), settled = f >= 9;
+          for (let i = 0; i < bx.length; i++) {
+            if (bx[i].y1 - C > high) { high = bx[i].y1 - C; at = s; }
+            for (let j = i + 1; j < bx.length; j++) {
+              const a = bx[i], b = bx[j], ix = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)), iy = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+              const o = ix * iy / Math.min(area(a), area(b));
+              if (settled && o > still) { still = o; at = s; }
+              if (!settled && o > moving) moving = o;
+            }
+          }
+        }
+      }
+      return { still: Math.round(still * 100), moving: Math.round(moving * 100), high: Math.round(high * 100), at };
+    }, n);
+    const bad = (!MAY_OVERLAP.includes(kind) && (worst.still > 6 || worst.moving > 40)) || worst.high > 30;
+    if (bad) { failed += 1; said.push(kind + ' with ' + n + ' long points overlaps: ' + JSON.stringify(worst)); }
+  }
+}
+said.push('overlaps checked for ' + kinds.length + ' kinds');
 if (args.includes('--only-checks')) { await browser.close(); server.close(); console.log([...new Set(said)].join('\n')); console.log(failed ? failed + ' failed' : 'reduced motion, lighter drawing, and fifty trips all passed'); process.exit(failed ? 1 : 0); }
 for (const kind of kinds) {
   for (const shown of [1, 2, 3, 0]) await look(kind, 'shown=' + shown, kind + '-' + (shown || 'all'));
