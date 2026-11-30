@@ -514,7 +514,7 @@
     box.addEventListener('pointermove', function (ev) { box.style.cursor = wordsAt(ev) ? 'text' : ''; });
     box.addEventListener('click', function (ev) {
       var p = wordsAt(ev);
-      if (p) act({ a: 'edit', slide: view.slides.at, x: p.x, y: p.y });
+      if (p) act({ a: 'edit', slide: view.slides.at, x: p.x, y: p.y, shown: view.slides.shown === Infinity ? 0 : Number(view.slides.shown) || 0 });
     });
   })();
 

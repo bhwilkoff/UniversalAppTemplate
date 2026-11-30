@@ -34,7 +34,7 @@
   f.title = 'The main stage';
   // The stage's own stamp, bumped with addon-stage.js, so a browser that
   // kept an older stage page (Pages lets it for ten minutes) loads this one.
-  f.src = '/addon/stage/?room=' + code + '&v=20261130b';
+  f.src = '/addon/stage/?room=' + code + '&v=20261130c';
   f.allow = 'fullscreen; clipboard-write';
   box.insertBefore(f, box.firstChild);
 

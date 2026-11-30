@@ -107,7 +107,7 @@
   function studioOf(d) {
     var out = { key: cut(d.key, 60), text: cut(d.text, 60000), gh: d.gh && typeof d.gh === 'object' ? d.gh : {} };
     // Where on the slide the leader pressed, so the editor opens there.
-    if (d.at && isFinite(d.at.slide) && isFinite(d.at.x) && isFinite(d.at.y)) out.at = { slide: Number(d.at.slide), x: Number(d.at.x), y: Number(d.at.y) };
+    if (d.at && isFinite(d.at.slide) && isFinite(d.at.x) && isFinite(d.at.y)) out.at = { slide: Number(d.at.slide), x: Number(d.at.x), y: Number(d.at.y), shown: Math.max(0, Math.min(99, Number(d.at.shown) || 0)) };
     return out;
   }
   function frameable(url) {

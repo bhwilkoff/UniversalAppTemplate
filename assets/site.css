@@ -3976,3 +3976,10 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .studio-side .kp-fields textarea + textarea:focus { color: var(--ink); }
 .studio:not(.is-reading) .studio-canvas { max-width: calc((100vh - 230px) * 1.6); min-width: min(100%, 420px); }
 .stage-studio .studio:not(.is-reading) .studio-canvas { min-width: 0; }
+.open-session-cohort { border: 1px solid var(--rule); border-radius: 8px; background: var(--card); }
+.open-session-cohort > summary { display: grid; gap: 0; padding: 8px 12px; cursor: pointer; list-style: none; }
+.open-session-cohort > summary::-webkit-details-marker { display: none; }
+.open-session-cohort > summary::after { content: ''; }
+.open-session-cohort[open] > summary { border-bottom: 1px solid var(--rule); }
+.open-session-cohort .open-session-list { padding: 6px; }
+.open-sessions > .btn-secondary { justify-self: stretch; }

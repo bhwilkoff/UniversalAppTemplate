@@ -2961,7 +2961,7 @@
     // A leader's press on the words of a slide opens the editor at those words.
     if (a.a === 'edit' && S.teaching && !S.studioKey) {
       var here = partNow();
-      if (here && here.own && here.slides) startStudio(here.key, { slide: Number(a.slide) || 0, x: Number(a.x) || 0, y: Number(a.y) || 0 });
+      if (here && here.own && here.slides) startStudio(here.key, { slide: Number(a.slide) || 0, x: Number(a.x) || 0, y: Number(a.y) || 0, shown: Number(a.shown) || 0 });
       return;
     }
     if (a.a === 'studioDone') return S.teaching && S.studioKey ? studioDone() : null;

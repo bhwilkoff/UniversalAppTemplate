@@ -1015,6 +1015,17 @@
       if (!o.at || readOnly || !list.length) return;
       at = Math.max(0, Math.min(list.length - 1, o.at.slide || 0));
       redraw();
+      // A kinetic slide opens on its points, not its headline: the row for the
+      // step the stage was showing, ready to type.
+      var kin = L.kineticOf(list[at]);
+      if (kin && kin.points.length) {
+        var rowsNow = side.querySelectorAll('.kp-row'), shownStep = o.at.shown && o.at.shown !== Infinity ? o.at.shown : 0, pick = null;
+        Array.prototype.forEach.call(rowsNow, function (r) { if (!pick && shownStep && Number(r.getAttribute('data-step')) >= shownStep) pick = r; });
+        pick = pick || rowsNow[rowsNow.length - 1];
+        var f = pick && pick.querySelector('textarea');
+        if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+        return;
+      }
       var c = canvas.getBoundingClientRect(), x = c.left + o.at.x / W * c.width, y = c.top + o.at.y / H * c.height;
       var best = null, near = 60;
       Array.prototype.forEach.call(hits.querySelectorAll('.studio-hit:not(.is-block)'), function (h) {

@@ -239,16 +239,26 @@
           }, function (e) { said.textContent = e.message; });
         });
       });
-      if (o.runSession) leads.forEach(function (c) {
-        c.sessions.forEach(function (x) {
-          row(x.label, c.title, false, function () {
-            said.textContent = 'Opening ' + x.label + '…';
-            o.runSession(x.id, function (m) { said.textContent = m; });
-          });
-        });
-      });
       if (ul.childNodes.length) wrap.appendChild(ul);
-      if (window.MyDrive && !drive) wrap.appendChild(btn('Show my Drive sessions', 'btn-secondary', function () {
+      // A leader's cohorts, each folded under its name, so a long course does
+      // not push the Drive's sessions out of sight.
+      if (o.runSession) leads.forEach(function (c) {
+        var fold = el('details', 'open-session-cohort'), sum = el('summary');
+        sum.appendChild(el('span', 'open-session-title', c.title));
+        sum.appendChild(el('span', 'open-session-where', c.sessions.length === 1 ? '1 session' : c.sessions.length + ' sessions'));
+        fold.appendChild(sum);
+        var inner = el('ul', 'open-session-list');
+        c.sessions.forEach(function (x) {
+          var li = el('li'), b2 = el('button', 'open-session-row'); b2.type = 'button';
+          b2.innerHTML = icon('play-fill');
+          var t2 = el('span', 'open-session-text'); t2.appendChild(el('span', 'open-session-title', x.label)); b2.appendChild(t2);
+          b2.addEventListener('click', function () { said.textContent = 'Opening ' + x.label + '…'; o.runSession(x.id, function (m) { said.textContent = m; }); });
+          li.appendChild(b2); inner.appendChild(li);
+        });
+        fold.appendChild(inner);
+        wrap.appendChild(fold);
+      });
+      if (window.MyDrive && !drive) wrap.insertBefore(btn('Show my Drive sessions', 'btn-secondary', function () {
         said.textContent = 'Reading your Drive…';
         window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (l) {
           drive = { token: token, list: l };
@@ -256,7 +266,7 @@
           if (frameRole === 'lobby') { var typed = lobby && lobby.input.value; build('lobby'); if (typed != null) lobby.input.value = typed; }
           else { nowKey = null; drawNow(); }
         }); }, function (e) { said.textContent = e.message; });
-      }));
+      }), wrap.children[1] || null);
       wrap.appendChild(said);
       return wrap;
     }
