@@ -697,3 +697,13 @@ breakout state.
   person's panel and stage following a switch; switching between two Drive
   sessions inside an open room (only one file exists); the new kinds in a
   real call with learners; Safari.
+- **November 30: the Kinetic Slides demo, redone** (Ben: "make it about the
+  animation rather than some random set of text that lacks all context").
+  Demo cohort Session 3 is now 28 slides: a title, the twelve sequence kinds,
+  a divider, the twelve relating kinds, and a close. Each slide says something
+  true about presenting while its own motion is the example; each note names
+  the kind and when to choose it; the counted slide's numbers count the deck.
+  Source ~/.humanshaped/demo-session/build3.py (old one kept as
+  build3-before-2026-11-30.py). Rendered at Meet's size first, then stepped
+  through in a real call (ydu-dxbj-gsa): stack, pile, spotlight, loop, versus,
+  flip, and ask played as written.
