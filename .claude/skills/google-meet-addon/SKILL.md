@@ -293,6 +293,15 @@ browser tabs (which share storage) and failed in Meet (whose frames do not).
 - Test an editor by **changing what is already there**, then pressing each
   button once after typing. Adding and deleting passed while editing broke.
 
+## One activity, many sessions: switch the stage in place
+
+Meet allows one add-on activity at a time, and asking for a second shows the host a dialog ("You can't start an activity"). To move from one kind of session to another in the same call, keep the running activity and change what its frames show:
+
+- **The panel sends the stage to its new page** by a frame message; the stage navigates itself with `location.replace`.
+- **Keep Meet's own query parameters** (`meet_sdk`, `meet_addon_frame_type`, `meet_control_channel_name`) on the new address, changing only your own. Drop them and the new page cannot create its add-on session and looks as if it is outside Meet (measured in a real call, November 30, 2026).
+- **Never call `startActivity` when an activity is running**; let the stage come over instead.
+- **Test it in a fresh call after each deploy:** Meet keeps the old frames, and Chrome partitions its cache by top site, so a page can be up to ten minutes stale inside Meet.
+
 ## Marketplace listing and review
 
 - **Every Google product name in the listing needs ™** (Google Meet™), plus a

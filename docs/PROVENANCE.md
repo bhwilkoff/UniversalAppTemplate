@@ -177,6 +177,7 @@ nobody rediscovers an exclusion.
 
 | An add-on with no account: the call's room as the backend, the host's Drive for anything kept, clicks for Google's window, answers that need a way out, breakouts by pasted Meet links with names kept at dealing, framing checked on offer, a terminal crowd; a drawing relayed by a room, pointers never kept, malformed layer keys (humanshaped.org builder loop, 2026-11-28) | `google-meet-addon` "An add-on that needs no account", `shared-canvas-editing` "With no database" and merge rule 8 |
 | Phones in a Meet add-on session: Meet's phone apps run no web add-on, so the call's room gets a page holding the stage and the panel together, the stage scaled down whole on a phone, one device secret for both, a way in by code or a code to scan (humanshaped.org, 2026-11-28) | `google-meet-addon` "Phones: the call's room on its own page" |
+| Several sessions in one Meet call: one activity at a time, so the stage switches pages in place, keeping Meet's own query parameters (meet_sdk, frame type, control channel), and never asks for a second activity (humanshaped.org, 2026-11-30) | `google-meet-addon` "One activity, many sessions" |
 
 ## Deliberate exclusions (do not "rediscover" these)
 
