@@ -36,25 +36,32 @@ The page opens where the person is needed: a leader on Plan, a learner on Before
 
 ## The slide studio
 
-A part's slides are edited on the slide itself.
+A part's slides are edited on the slide itself. Redesigned November 30, 2026 (Ben: "It should look like a highly polished presentation editor and text, icons, and other elements should be well chosen and not just there because we need the functionality"), after Keynote, Google Slides, Pitch, Beautiful.ai, Gamma, iA Presenter, and Notion, and measured in a real call: Meet's stage beside one video tile is about 765 by 430.
 
 ```
-+------+ +---------------------------+ +---------+
-| 1    | |                           | | Layout  |
-| 2 <  | |   the slide, as it will   | | Reveal  |
-| 3    | |   appear on the stage     | | Icon    |
-|      | |                           | | Add     |
-| + Add| +---------------------------+ | a table |
-|      | | Your notes for this slide | | ...     |
-+------+ +---------------------------+ +---------+
++--------------------------------------------------------------+
+| < 2 of 13 >  [+ New slide] copy trash | undo redo  Slide|Text  > Done |
++------+-----------------------------------+-------------------+
+| film | the slide, drawn as it will show  | How it moves      |
+| (a   | (a kinetic slide moving)          |  [picture] Change |
+| page |-----------------------------------| The two sides     |
+| only)| Step [==][==][  ][  ]       All   | Points       3 of 8|
+|      | Spoken words (only leaders)       |  :: 1 words  [pic] ...|
+|      |                                   |  + Add a point    |
++------+-----------------------------------+-------------------+
 ```
 
+- One toolbar. Routine actions are icons with their names as tooltips; New slide, Play, and Done keep their words. Where there is no room for the film (Meet's stage), the slides open from "2 of 13" as a grid of thumbnails.
 - Click any words and type over them, in place, at their real size. Enter adds the next point; Backspace on an empty line removes it.
-- The renderer always draws the slide. The editor only ever sits on top of it, so what a leader sees is what the stage shows.
-- The deck stays text underneath, in the same format. "Edit as text" is always one press away, and nothing a leader can write there is lost here.
-- A table's cells and a diagram's labels are typed on the slide too: Tab and Enter move between cells, and Tab past the last cell adds a row. The side panel holds only structure (rows, columns, a diagram's branches). A chart's numbers keep a grid there, because a bar has no words to type over.
-- Everything saves itself and says so. Undo walks back every change.
-- A learner sees the same slides and film strip, with no tools and no notes.
+- The renderer always draws the slide, a kinetic slide in motion, and the editor only sits on top of it, so what a leader sees is what the stage shows. Under a kinetic slide a bar of its steps shows any moment of it.
+- The inspector reads the same on every slide: sections, each a name then its controls. A plain slide has Layout (Kinetic is one of its tiles), Icon, and Add to this slide. A kinetic slide has How it moves (a card that opens every kind as a picture, in two groups, Plain slide first), The two sides where its kind names them, and its points.
+- A point is a row: a drag grip, its number, its words (or its two halves), a picture slot where the kind draws pictures, and a menu (move up or down, indent for causes, remove the picture, delete). Rows wrap to show every word. Choosing a row shows its step on the slide. Pressing a point on the stage opens the studio with the cursor in that point's row.
+- Spoken words sit under the slide, apart from what is on it, marked as only leaders see them.
+- The deck stays text underneath, in the same format. Slide or Text is always one press away, and nothing a leader can write there is lost here.
+- A table's cells and a diagram's labels are typed on the slide too: Tab and Enter move between cells, and Tab past the last cell adds a row.
+- Everything saves itself. Undo walks back every change.
+- One component on every surface: container queries fit it to Meet's stage and to a page. Look at it with `tools/motion/frame.html` (the stage's size) and `tools/motion/studio.html` (a page) in a real browser before it ships.
+- A learner sees the same slides, with no tools and no notes.
 
 ## Rules
 

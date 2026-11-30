@@ -1621,3 +1621,29 @@ new part must copy its folder too (today `copy_scenes` copies no slides at all,
 so nothing is copied). Tidying never runs mid-edit, so undo never reaches for a
 deleted file, and skips files under ten minutes old. The old public bucket is
 emptied by the move in `20261127020000_slide_pictures_gone.sql`.
+
+## Kinetic kinds that relate things (November 30, 2026)
+
+Kinetic slides show how things relate as well as one thing after another.
+Ben: "There are many other ways of conveying information than doing it
+sequentially. For example, contrasting information or diagrams that help to
+better understand a concept... much more capabilities than essentially making
+bullet points more interesting."
+
+**Why:** a list of points that arrive in order teaches only order. Teachers
+explain by contrast, change, grouping, weighing, placing, overlap, cause, parts,
+size, and meaning; the research (Beautiful.ai's smart slides, SmartArt, Roam's
+six ways of seeing, Caviglioli's graphic organizers, Duarte, Prezi's zoom,
+Mayer's signaling and segmenting) names these over and over.
+
+**How to apply:** twelve kinds (versus, flip, ask, sort, scale, spectrum, venn,
+matrix, cause, zoom, size, define) are written the way every kind is, one line
+a point, so a deck stays hand-writable text: "left | right" for a point's two
+halves, two spaces of indent a level down a chain of causes, and "labels: A | B"
+in the fence's head for two named sides. Steps come from `SlidesLib.beatsOf`,
+which is also what a slide without 3D shows, never a second count: ask and sort
+take two steps a point so the room can think, flip and define first show the
+whole. A kind's row in `KINETIC_KINDS` says how it is written (pair, labels,
+depth, lead, two) and the studio draws its fields from that. Every kind is
+framed by `front()` under the headline, and `look.mjs` fails on any words that
+overlap or reach the headline, measured from `KineticKit.boxes`.

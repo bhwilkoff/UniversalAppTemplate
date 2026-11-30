@@ -80,6 +80,14 @@ Ben, November 10, 2026: "sometimes a cohort member has to miss a session. They c
 4. **The leader sees it is a rerun.** The top of the panel says the session's name and "again" (Week 2 again, or Session 4 again) while it lasts.
 5. **A draft runs for its leaders alone.** A leader can run a draft's session in any call to try it, and nobody else in that call follows it, becomes its guest, or can run another session over it.
 
+## One call, many sessions
+
+Ben, November 30, 2026: "I'd like to be able to start and stop sessions that I've pre-built (i.e., I'd like to be able to do the kinetic slides demo and then launch the Ideasatplay session without having to quit out of the google meet session and relaunch it."
+
+1. **Every session a host made is one list.** An open room's lobby, and the running session's name with Change at the top of Now, list the session files in the host's Drive and, for a leader, each cohort's sessions folded under its name.
+2. **Choosing one switches everyone.** In an open room the running session ends for everyone and the chosen one starts from its top. A cohort session makes the call that cohort's (Running a session again). In a call running a cohort session again, Plan lists the Drive's sessions too: the file is read from that click and handed to the open room, which starts it.
+3. **The stage comes along.** A stage of the other kind asks its panel who it is, and the panel sends it to the stage this call runs now (RoomLib frame `go`), keeping Meet's own parameters on its address. Nobody restarts Meet's activity, and the panel never asks Meet for a second one.
+
 ## Parts brought from Course Builder
 
 Ben, November 10, 2026: "Quiet student should function based upon any data that we can actually use (someone who hasn't done any reactions is an indicator, someone who hasn't shared anything yet is another indicator)."
