@@ -72,7 +72,9 @@
     if (!code) return;
     (f0 || fetch)(W + '/diag/' + code + '?op=state').then(function (r) { return r.json(); }).then(function (s) {
       var was = on; on = !!s.on; mark();
-      if (on && !was) { push('info', 'diagnostics on: ' + frame + ' ' + innerWidth + 'x' + innerHeight + ' ' + versions()); if (stageSend) stageSend(JSON.stringify({ type: 'hs-diag', code: code })); }
+      if (on && !was) push('info', 'diagnostics on: ' + frame + ' ' + innerWidth + 'x' + innerHeight + ' ' + versions());
+      // Again at every check while on, since a stage can open, or open again, at any time.
+      if (on && stageSend) stageSend(JSON.stringify({ type: 'hs-diag', code: code }));
       if (on && s.ask && s.ask.id !== lastAsk) { lastAsk = s.ask.id; buf.push({ t: Date.now(), f: frame, id: id, k: 'snap', m: snapshot() }); }
       flush();
     }, function () {}).then(function () { timer = setTimeout(poll, on ? 3000 : 60000); });
