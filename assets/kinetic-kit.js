@@ -1027,9 +1027,9 @@
       return { r: r, s: slots[r]++ };
     });
     var cards = points.map(function (point, i) {
-      var r = where[i].r, cw = r === 2 ? 2.05 : 2.55;
-      var c = card(T, { words: point.parts[0] }, r === 2 ? 2 : r, { w: cw, h: 0.56, d: 0.04, size: 84, most: 2, px: 230 });
-      var x = r === 2 ? 0 : (r ? 1 : -1) * (cx + 1.2), y = cy + 0.95 - where[i].s * 0.68;
+      var r = where[i].r, cw = r === 2 ? 2.15 : 2.7;
+      var c = card(T, { words: point.parts[0] }, r === 2 ? 2 : r, { w: cw, h: 0.62, d: 0.04, size: 96, most: 2, px: 230 });
+      var x = r === 2 ? 0 : (r ? 1 : -1) * (cx + 1.15), y = cy + 0.95 - where[i].s * 0.74;
       w.scene.add(c);
       items.push(piece(function (p) { var e = easeOut(p); c.visible = p > 0; c.position.set(x, y, 0.05 + (1 - e) * 3); c.scale.setScalar(Math.max(0.001, lerp(0.5, 1, e))); }));
       return c;
