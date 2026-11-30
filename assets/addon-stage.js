@@ -743,7 +743,14 @@
     var want = RL.codeOfSearch(url.indexOf('?') >= 0 ? url.slice(url.indexOf('?')) : '');
     if ((want || null) === (roomCode || null)) return;
     console.log('[stage] the call switched sessions; becoming ' + (want ? 'the open room stage' : 'the cohort stage'));
-    location.replace(url);
+    // Meet's own parameters (meet_sdk, meet_addon_frame_type, the control
+    // channel) stay on the address, or the new page cannot reach Meet
+    // (found in a real call: it showed "Open this in Google Meet").
+    var keep = new URLSearchParams(location.search);
+    keep.delete('room'); keep.delete('v');
+    if (want) keep.set('room', want);
+    var q = keep.toString();
+    location.replace(location.pathname + (q ? '?' + q : ''));
   }
   function heardFrame(m) {
     if (m.k === 'go') return goStage(m.url);

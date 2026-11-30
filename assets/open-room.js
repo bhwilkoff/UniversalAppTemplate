@@ -37,6 +37,7 @@
     // A session handed over to start here, a moment ago (keep()).
     var auto = (function () { try { var a = JSON.parse(get(AUTO) || 'null'); return a && Date.now() - a.t < 120000 ? a : null; } catch (e) { return null; } })(), switching = false;
     put(AUTO, '');
+    var handed = false;
 
     var wait = el('p', 'small open-wait', 'Opening the room…');
     box.replaceChildren(wait);
@@ -44,7 +45,9 @@
       welcome: function (m) { you = m.you; mine = m.mine; },
       room: function (r) {
         room = r; if (r.on) ended = false; draw();
-        if (auto && you) { auto = null; if (!r.on) startRoom(); else if (r.host === you) begin(); }
+        // A session handed over from a cohort's run: Meet's activity is
+        // running already, and its stage comes over by itself (RoomLib 'go').
+        if (auto && you) { auto = null; handed = true; if (!r.on) startRoom(); else if (r.host === you) begin(); }
       },
       words: function (w) { words = w; drawNow(); },
       works: function (w) { works = w; drawNow(); },
@@ -100,7 +103,7 @@
       }
       send({ t: 'start', title: (plan && plan.title) || R.titleOf(talk) });
       sendTalk(false);
-      if (!stageUp()) openStage();
+      if (!stageUp() && !handed) openStage();
     }
 
     // Starts the session now in this browser's plan: in a room already on,
