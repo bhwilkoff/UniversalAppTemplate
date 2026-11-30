@@ -158,7 +158,10 @@
     scene.fog = new T.Fog(PAPER, 24, 48);
     scene.add(new T.HemisphereLight('#ffffff', '#1d2622', dark ? 0.35 : 1.5));
     var key = new T.DirectionalLight('#ffffff', dark ? 0.35 : 2.2);
-    key.position.set(-6, 13, 9);
+    // High and nearly overhead, so a piece's shadow stays under it and never
+    // stretches back across the pieces behind (Ben, 2026-11-30: "the shadows
+    // on some of the kinetic slides get in the way of the other content").
+    key.position.set(-2.5, 16, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     var sc = key.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 50;
@@ -170,7 +173,8 @@
     var front = new T.DirectionalLight('#ffffff', dark ? 0.12 : 0.7);
     front.position.set(0, 3, 12);
     scene.add(front);
-    var floor = new T.Mesh(new T.PlaneGeometry(120, 120), new T.ShadowMaterial({ opacity: 0.5 }));
+    var floor = new T.Mesh(new T.PlaneGeometry(120, 120), new T.ShadowMaterial({ opacity: 0.28 }));
+    floor.userData.floor = true;
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -528,7 +532,12 @@
       var blk = new T.Mesh(new T.BoxGeometry(run, top, depth), mat);
       blk.position.set(x0 + i * run, top / 2, 0); blk.castShadow = true; blk.receiveShadow = true; w.scene.add(blk);
       var c = card(T, point, i, { w: run * 0.94, h: run * 0.62, d: 0.05, size: 80, most: 3 });
-      var g = new T.Group(); g.add(c); c.position.y = run * 0.31; g.position.set(x0 + i * run, top, depth * 0.18); w.scene.add(g);
+      // The sign stands a little above the step's back half, so the climber,
+      // rolling along the front edge, passes under it in plain sight
+      // (Ben, 2026-11-30: the ball "gets entirely lost as it goes up the steps").
+      var g = new T.Group(); g.add(c); c.position.y = run * 0.31 + 0.42; g.position.set(x0 + i * run, top, -depth * 0.12); w.scene.add(g);
+      var post = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.42, 8), new T.MeshStandardMaterial({ color: '#8a958f' }));
+      post.position.y = 0.21; g.add(post);
       var it = piece(function (p) {
         c.material[4].color.setScalar(i < beat - 1 ? 0.78 : 1);
         var e = easeOut(p); g.visible = p > 0; g.scale.set(1, Math.max(0.001, e), 1);
@@ -536,7 +545,7 @@
       });
       items.push(it); steps.push({ x: x0 + i * run, y: top });
     });
-    var climber = new T.Mesh(new T.SphereGeometry(0.26, 24, 16), new T.MeshStandardMaterial({ color: INK, roughness: 0.35 }));
+    var climber = new T.Mesh(new T.SphereGeometry(0.24, 24, 16), new T.MeshStandardMaterial({ color: ACCENTS[2], emissive: ACCENTS[2], emissiveIntensity: 0.25, roughness: 0.35 }));
     climber.castShadow = true; w.scene.add(climber);
     var trav = { from: 0, to: 0, at: 0, p: 1 };
     // Far enough back that the whole stair, first step to last, is on the stage.
@@ -552,7 +561,7 @@
       trav.at = lerp(trav.from, trav.to, easeInOut(trav.p));
       var i = Math.round(trav.at), s = steps[Math.max(0, Math.min(n - 1, i))], f = trav.at - Math.floor(trav.at);
       var lo = steps[Math.max(0, Math.floor(trav.at))], hi = steps[Math.min(n - 1, Math.ceil(trav.at))];
-      climber.position.set(lerp(lo.x, hi.x, f), lerp(lo.y, hi.y, f) + 0.26 + Math.sin(f * Math.PI) * 0.5, -depth * 0.25);
+      climber.position.set(lerp(lo.x, hi.x, f), lerp(lo.y, hi.y, f) + 0.24 + Math.sin(f * Math.PI) * 0.5, depth * 0.36);
       return trav.p < 1 || !s;
     });
   };
@@ -1236,6 +1245,13 @@
     });
   };
 
+  // Kinds laid out face on, like a page or a board: where things stand is the
+  // meaning, so they cast no shadows to darken what is behind them.
+  var FLAT = ['versus', 'flip', 'ask', 'sort', 'spectrum', 'venn', 'matrix', 'cause', 'zoom', 'size', 'define', 'target'];
+  function flat(scene) {
+    scene.traverse(function (o) { o.castShadow = false; if (o.userData.floor) o.visible = false; });
+  }
+
   function dispose(scene) {
     scene.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
@@ -1334,6 +1350,7 @@
       try { st.kind = (KINDS[want.m.kind] || KINDS.stack)(T, points, want.m); }
       catch (e) { console.log('[kinetic] the ' + want.m.kind + ' slide did not build: ' + (e && e.message)); st.kind = null; st.key = null; st.broken = true; st.still.innerHTML = st.svg || ''; return; }
       st.key = want.key;
+      if (FLAT.indexOf(want.m.kind) >= 0) flat(st.kind.scene);
       if (st.low) lighter(st);
       st.kind.set(Math.max(0, want.beat - 1), true);
       st.kind.update(0, 0, true);

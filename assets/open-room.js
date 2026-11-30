@@ -738,7 +738,8 @@
         b.innerHTML = svg;
         b.setAttribute('aria-label', 'Show slide ' + (n + 1));
         if (room.show === 'slides' && room.at === n) b.setAttribute('aria-current', 'true');
-        b.addEventListener('click', function () { send({ t: 'go', at: n, shown: 0 }); });
+        // A slide that builds opens on its first point, as Next would arrive at it.
+        b.addEventListener('click', function () { var f = stops().filter(function (x) { return x.slide === n; })[0]; send({ t: 'go', at: n, shown: f && f.shown !== Infinity ? f.shown : 0 }); });
         li.appendChild(b);
         li.appendChild(el('span', 'open-thumb-n', String(n + 1)));
         grid.appendChild(li);

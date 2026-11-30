@@ -3984,3 +3984,15 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .open-session-cohort .open-session-list { padding: 6px; }
 .open-sessions > .btn-secondary { justify-self: stretch; }
 .addon-panel .open-session-cohort > summary, .open-session-cohort > summary { padding: 8px 12px; font-weight: 400; }
+/* Go to a slide: the part's slides as a row of pictures in the leader's Now. */
+.p2-slide-jump { display: grid; gap: 6px; }
+.p2-slide-jump[hidden] { display: none; }
+.p2-slide-jump-head { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); }
+.p2-slide-row { list-style: none; margin: 0; padding: 2px 2px 6px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; }
+.p2-slide-row li { flex: 0 0 96px; display: grid; gap: 2px; scroll-snap-align: center; }
+.p2-slide-thumb { display: block; width: 96px; aspect-ratio: 8 / 5; padding: 0; border: 2px solid var(--rule); border-radius: 6px; overflow: hidden; background: #131916; cursor: pointer; }
+.p2-slide-thumb svg { display: block; width: 100%; height: 100%; }
+.p2-slide-thumb:hover { border-color: var(--edge); }
+.p2-slide-thumb[aria-current="true"] { border-color: var(--accent); }
+.p2-slide-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.p2-slide-n { font-size: 11px; line-height: 14px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }

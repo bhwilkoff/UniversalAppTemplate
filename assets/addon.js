@@ -323,9 +323,15 @@
       });
     }, 15000);
   }
+  // Choosing a session to run starts it from its beginning: its place from
+  // the last run is cleared (show_state), though a panel opening again in the
+  // middle of a run still finds its place (Ben, 2026-11-30: it "was at the
+  // very end of the session and I had to press back about 100 times").
   function runInCall(sessionId, said) {
     var code = (S.room && S.room.code) || openCode;
-    return db.rpc('run_in_call', { code: code, session: sessionId }).then(function (r) {
+    return db.from('show_state').delete().eq('session_id', sessionId).then(function () {
+      return db.rpc('run_in_call', { code: code, session: sessionId });
+    }).then(function (r) {
       if (r.error) { if (said) said(r.error.message); return; }
       try { sessionStorage.removeItem('hs-call-run:' + code); } catch (e) {}
       location.reload();
@@ -1461,6 +1467,7 @@
         said.split(/\n{2,}/).forEach(function (t) { if (t.trim()) S.nowNotes.appendChild(el('p', null, t.trim())); });
       }
       S.nowNotes.hidden = !said;
+      drawSlideJump(part, info);
     }
     // Breakouts belong to Now while they run.
     var b = $('[data-breakouts]'), running = !!(st.rooms || st.together), pane = S.frame.pane('now');
@@ -1472,6 +1479,43 @@
     if (w && !S.teaching && running && w.parentNode && w.parentNode.firstChild !== w) w.parentNode.insertBefore(w, w.parentNode.firstChild);
   }
 
+  // Every slide of the part as a picture, to go straight to any one, its
+  // first point first (Ben, 2026-11-30: "solve for skipping around in a
+  // session if you want to").
+  function drawSlideJump(part, info) {
+    var SD = window.SlidesLib, K = SD && window.DeckKit ? SD.kit(window.DeckKit) : null;
+    if (!S.nowSlides) {
+      S.nowSlides = el('section', 'p2-group p2-slide-jump'); S.nowSlides.setAttribute('aria-label', 'Go to a slide');
+      S.nowNotes.parentNode.insertBefore(S.nowSlides, S.nowNotes.nextSibling);
+    }
+    var box = S.nowSlides, text = part && part.slides;
+    if (!text || !K || !shared() || SD.count(text) < 2) { box.hidden = true; return; }
+    box.hidden = false;
+    var key = part.key + '\n' + text.length;
+    if (box.getAttribute('data-key') !== key) {
+      box.setAttribute('data-key', key); box.replaceChildren();
+      box.appendChild(el('h3', 'p2-slide-jump-head', 'Go to a slide'));
+      var row = el('ol', 'p2-slide-row'), svgs = K.render(SD.deck(text)), stops = SD.frames(text);
+      svgs.forEach(function (svg, n) {
+        var li = el('li'), b = el('button', 'p2-slide-thumb'); b.type = 'button';
+        b.setAttribute('aria-label', 'Go to slide ' + (n + 1)); b.innerHTML = svg;
+        b.addEventListener('click', function () {
+          var i = stops.findIndex(function (f) { return f.slide === n; });
+          S.run.go(part.key, Math.max(0, i)).then(afterMove);
+        });
+        li.appendChild(b); li.appendChild(el('span', 'p2-slide-n', String(n + 1)));
+        row.appendChild(li);
+      });
+      box.appendChild(row);
+    }
+    var at = info ? info.at : -1, row2 = box.querySelector('.p2-slide-row');
+    box.querySelectorAll('.p2-slide-thumb').forEach(function (b, n) {
+      var on = String(n === at);
+      if (b.getAttribute('aria-current') === on) return;
+      b.setAttribute('aria-current', on);
+      if (on === 'true' && row2) row2.scrollTo({ left: b.parentNode.offsetLeft - row2.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
+    });
+  }
   // Where the show is in this part's slides, for the plan and the stage.
   function slideNow() { return shared() && S.run.slide ? S.run.slide() : 0; }
   function slideInfo() {
