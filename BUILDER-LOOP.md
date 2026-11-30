@@ -765,3 +765,10 @@ breakout state.
   turn over no longer shows "Before → After" when no labels are written.
   `tools/motion/check.html?raw=` draws any slide text. Verified: rendered
   each, and the stored rows parse as kinetic slides (4, 2, 3, and 2 steps).
+- **November 30: Marketplace listing update, drafted in the console.** Ben
+  approved the text ("the wording and ideas work") and asked for his voice
+  (BEN.md). New short and detailed descriptions (any call first, Google
+  Drive™ named with its narrow permission, ™ on every Google name) and five
+  real-call screenshots are saved in the store listing draft; the console
+  says the draft needs Google's review. Pin handles in the studio shrank
+  (they covered words at Meet's stage size).

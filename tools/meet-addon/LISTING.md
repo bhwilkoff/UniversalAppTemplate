@@ -239,14 +239,15 @@ The listing still describes cohorts only. Once Google has approved the current t
 
 ### Screenshots (1280 by 800, from real calls, sample sessions only)
 
-1. A kinetic slide on the main stage with the leader's panel beside it, in Google Meet™.
-2. Go to a slide: every slide in its final look.
-3. The slide editor on the main stage.
-4. Placing ideas on a grid by dragging them in the editor.
-5. A question answered in the panel and counted on the stage without names.
-6. Proposing ideas and voting on them.
-7. Drawing together.
-8. Starting a session in any call, with no account.
+In `listing/2026-11-30/`, uploaded to the draft in this order:
+
+1. `1-kinetic-slide.png`: Take turns (A spotlight moves) on the main stage, the leader's notes in the panel.
+2. `2-go-to-a-slide.png`: Circles overlap on the stage, Go to a slide in the panel.
+3. `5-slide-editor.png`: the slide editor on the main stage, a Four corners slide.
+4. `4-open-room-website.png`: an open room with no account, a live website on the stage, every tool in the panel.
+5. `3-board.png`: notes on the board, one with a vote (the four sample notes were deleted after).
+
+How they were taken: each from Chrome's own window by its number (`screencapture -l`), never the screen and never bringing Chrome forward, after 25 seconds without browser actions so the agent's banner fades; the window sized so the page is exactly 1280 by 800. A counted question was left out: honest answers need several real people in the call.
 
 ### Decided
 
