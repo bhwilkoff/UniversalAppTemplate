@@ -712,7 +712,7 @@ breakout state.
   (show_state) is kept for good so a panel reopening mid-class resumes, and
   running the session again read the last run's place. run_in_call now clears
   it on the server (migration 20261130010000; the page's own clearing first
-  tried did not take in a real call). The leader's Now has Go to a slide (the
+  tried did not take in a real call). The leader's Session tab has Go to a slide (the
   part's slides as pictures, each to its first point). The key light is high
   and overhead with lighter floor shadows, and face-on kinds cast none. The
   stairs' climber is gold and rolls in front, under lifted signs. Passed in a
