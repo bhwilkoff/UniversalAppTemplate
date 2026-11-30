@@ -4005,9 +4005,12 @@ html.stage-in-panel .stage-corner { display: none !important; }
 /* Four corners: a handle on each idea's pin, to drag to a precise spot. */
 .studio-pins { position: absolute; inset: 0; pointer-events: none; }
 .studio-pins[hidden] { display: none; }
-.studio-pin { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; border-radius: 50%; border: 2px solid var(--pin); background: color-mix(in srgb, var(--pin) 22%, transparent); cursor: grab; pointer-events: auto; touch-action: none; }
-.studio-pin:hover, .studio-pin:focus-visible, .studio-pin.is-moving { background: color-mix(in srgb, var(--pin) 45%, transparent); outline: none; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+.studio-pin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0; border-radius: 50%; border: 2px solid var(--pin); background: transparent; cursor: grab; pointer-events: auto; touch-action: none; }
+.studio-pin:hover, .studio-pin:focus-visible, .studio-pin.is-moving { background: color-mix(in srgb, var(--pin) 30%, transparent); outline: none; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
 .studio-pin.is-moving { cursor: grabbing; }
 .studio-pin-tip { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 2px 6px; border-radius: 6px; background: #111; color: #fff; font: 500 12px/1.3 Roboto, system-ui, sans-serif; white-space: nowrap; opacity: 0; transition: opacity .12s; pointer-events: none; }
 .studio-pin:hover .studio-pin-tip, .studio-pin:focus-visible .studio-pin-tip, .studio-pin.is-moving .studio-pin-tip { opacity: 1; }
 
+
+/* A bigger target than it looks: the ring stays small so it never covers the idea's words. */
+.studio-pin::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
