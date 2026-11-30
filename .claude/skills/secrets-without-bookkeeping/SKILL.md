@@ -77,8 +77,16 @@ and never in cleartext on disk.
 
 ## The owner's one-time steps (no value is typed or seen)
 
-- `wrangler login --use-keyring` (moves the Cloudflare tokens out of a
-  plaintext `default.toml`). `gh auth` should say "keyring".
+- One Cloudflare API token for deploys, never `wrangler login`: wrangler's
+  OAuth login expires or is replaced even with `--use-keyring`, and then every
+  deploy stops at "You are not authenticated" (2026-11-30). Create it in the
+  dashboard with the "Edit Cloudflare Workers" template, the owner's account,
+  All zones, no expiration; copy it with Cloudflare's own Copy button, then
+  `pbpaste | tools/cf.sh store && pbcopy < /dev/null`. It lives in the
+  Keychain as `cloudflare:CLOUDFLARE_API_TOKEN`, one per computer, and every
+  repository on the account deploys with `tools/cf.sh wrangler deploy`.
+  A token does not cover D1 or other services outside the template; keep
+  those on the owner's own login. `gh auth` should say "keyring".
 - `git config core.hooksPath .githooks` in each clone (an agent in an
   isolated worktree may not change shared git config).
 - One `autoMode.allow` sentence in `~/.claude/settings.json` naming the
