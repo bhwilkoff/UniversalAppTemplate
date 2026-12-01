@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<title>Example social card</title>
+<!--
+  One master, every placement. Pick a layout with
+  ?format=square|portrait|story|wide  (default: portrait).
+
+      python3 tools/render_social_cards.py example-card
+
+  Each format is LAID OUT for its shape, never scaled and cropped: a
+  portrait card squeezed into a 9:16 story or a 1.91:1 link preview loses
+  either the details or the headline. Size the headline so it survives a
+  phone-feed thumbnail about 300 px wide, which is where most people meet
+  it. The story layout keeps text out of the app's top 250 px and bottom
+  480 px.
+
+  WHEN YOU CHANGE COPY, RE-MEASURE. `body` is overflow:hidden, so
+  scrollHeight never exceeds the canvas, and an overflow check on it says
+  "ok" while the last line is cut off. Measure the bottom of the last
+  element against the canvas height instead.
+
+  A master may opt into other formats instead of the four post
+  placements, e.g. <meta name="formats" content="fbcover">.
+-->
+<style>
+:root{--ink:#1F2933;--accent:#2F6B1D;--paper:#F4F6F4}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+.sheet{height:100%;display:flex;flex-direction:column;justify-content:center;padding:96px}
+h1{font-size:120px;line-height:1.02;font-weight:800;letter-spacing:-.01em}
+.sub{font-size:44px;line-height:1.3;margin-top:36px;max-width:26ch}
+.foot{font-size:34px;font-weight:700;color:var(--accent);margin-top:60px}
+body.portrait{width:1080px;height:1350px}
+body.square{width:1080px;height:1080px}
+body.square h1{font-size:104px}
+body.story{width:1080px;height:1920px}
+body.story .sheet{padding:290px 96px 520px}
+body.wide{width:1200px;height:630px}
+body.wide .sheet{padding:64px 72px}
+body.wide h1{font-size:84px}
+body.wide .sub{font-size:34px;margin-top:22px}
+body.wide .foot{font-size:28px;margin-top:30px}
+</style>
+</head>
+<body>
+<script>
+  const f = new URLSearchParams(location.search).get('format') || 'portrait';
+  document.body.className = ['square','portrait','story','wide'].includes(f) ? f : 'portrait';
+</script>
+<div class="sheet">
+  <h1>Say one thing.</h1>
+  <p class="sub">The line under the headline adds what the picture cannot say on its own.</p>
+  <p class="foot">example.org</p>
+</div>
+</body></html>

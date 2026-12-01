@@ -1,6 +1,6 @@
 ---
 name: web-platform-patterns
-description: "Use before any web (vanilla HTML/CSS/JS, no build step, static hosting) UI / routing / data / offline / image work. The web umbrella skill — view-system architecture, URL-driven state + canonical share URLs, the 404-forwarder, image fallback chains with jittered retry, service-worker versioning discipline, IndexedDB schema migration, the CSS gotchas that cost real iteration (sticky containing-box, scroll-snap rails, container-query heroes), bounded fetches, and the headless verification protocol (Node DOM shim, CDN cache-bust). Triggers on vanilla JS, hash router, showView, service worker, PWA, IndexedDB, share link, playlist link, [hidden], facet chips, native video controls, node --check, GitHub Pages, scroll-snap, position sticky, image fallback, 404.html, URL params, AbortSignal, \"works locally but not deployed\"."
+description: "Use before any web (vanilla HTML/CSS/JS, no build step, static hosting) UI / routing / data / offline / image work. The web umbrella skill — view-system architecture, URL-driven state + canonical share URLs, the 404-forwarder, image fallback chains with jittered retry, service-worker versioning discipline, IndexedDB schema migration, the CSS gotchas that cost real iteration (sticky containing-box, scroll-snap rails, container-query heroes), bounded fetches, and the headless verification protocol (Node DOM shim, CDN cache-bust). Triggers on vanilla JS, hash router, showView, service worker, PWA, IndexedDB, share link, share button, clipboard, window.open, playlist link, [hidden], facet chips, native video controls, node --check, GitHub Pages, scroll-snap, position sticky, image fallback, 404.html, URL params, AbortSignal, \"works locally but not deployed\"."
 ---
 
 # Web Platform Patterns
@@ -283,6 +283,37 @@ Safari calls itself a Mac (`/Macintosh/` with `maxTouchPoints > 1` is an
 iPad). Ask for the microphone in the steps: both recorders leave it off
 unless chosen, and a silent screen recording explains nothing.
 (humanshaped.org exchanges, 2026-10-15.)
+
+## Share buttons: a real link, a same-gesture copy, a visible fallback
+
+A "share to Facebook / Messages / email" button that also puts the
+person's words on the clipboard fails in two opposite ways, both seen
+in Chrome on a campaign's share studio (2026-09-02). Awaiting the
+clipboard write and THEN calling `window.open` is a popup after an
+`await`, which Safari blocks, so the network never opens. Opening first
+and copying after fails the other way: the new tab takes focus and the
+async Clipboard API rejects with "document is not focused", so the
+composer opens empty.
+
+- Each target is an `<a href>` to the network's compose intent or a
+  scheme (`sms:`, `mailto:`, `fb-messenger:`). Never `window.open`, and
+  never an `await` before the navigation.
+- In the same click, copy SYNCHRONOUSLY (select a hidden textarea +
+  `document.execCommand('copy')`), with the async Clipboard API only as
+  a fallback.
+- After the navigation, show a line: "Didn't open? Your words are on
+  your clipboard. Open {network} and paste", with a plain link, plus a
+  "Copy my words" button.
+- Show each network's length fit BEFORE the click (Bluesky 300 minus the
+  link, Threads 500, a `mailto:` body about 1,500) and trim with a
+  visible ellipsis. A network that silently refuses an over-long post
+  reads as a broken button.
+- Order the targets by device: phones lead with the share sheet,
+  Messages, WhatsApp, Messenger; desktops with the networks and email,
+  ending with a hand-off to the phone (the draft in the URL).
+- Test with a REAL click in a real browser. A programmatic `.click()` has
+  no user activation, so it cannot exercise the clipboard path at all,
+  and a passing headless test proves nothing here.
 
 ## Porting deterministic logic to JS
 

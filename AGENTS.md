@@ -109,7 +109,7 @@ Sources: `docs/research/gemini-and-other-agents.md`. Rows follow the
 | Video/audio streaming from hosts you don't control | `resilient-media-streaming` |
 | SharePlay / Group Activities | `shareplay-activities` |
 | Capturing camera, mic, or another app's audio, mixing sources, or publishing live (RTMP) | `live-capture-and-broadcast` |
-| Vertical social video (Reels, Shorts, TikTok), burned captions, posting cadence | `social-video-teaser-craft` |
+| Social posts, video edits, publishing photos of people | `social-post-craft` + `short-video-editing` + `media-privacy-review` |
 | Real-time multiplayer, or a $0 watch party | `cross-platform-multiplayer` + `zero-cost-hosted-backend` |
 | A board or document many people edit at once | `shared-canvas-editing` |
 | A Google Meet add-on, or live class sessions (questions, guests, breakouts, replay) | `google-meet-addon` + `live-learning-sessions` |

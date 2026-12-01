@@ -113,6 +113,10 @@ The runbooks are `docs/CLOUD-SUBMISSION.md` (build, sign, upload) and
 | `sqlite_publish_guard.py` | Refuses to publish a shared database that lost rows. |
 | `catalog_delta.py` | Makes a data-mutating tool safe to run without holding a lock. |
 | `ffmpeg_limits.py` | One place that decides how much of the machine ffmpeg may use. |
+| `reel_kit.py` | The reusable parts of hand-cutting a vertical video: cuts in measured pauses, whole-frame PCM segments, one final loudness pass, caption checks by re-hearing, platform-style text that refuses to overrun the app's bands, Live Photo and still motion, timestamped contact sheets, shot bounds, and the check sheet. The method is the `short-video-editing` skill. |
+| `render_social_cards.py` | Renders every HTML master in `branding/social/` at each placement size (square, portrait, story, wide, Facebook cover) in headless Chrome with the real web fonts. Start from `branding/social/example-card.html`. |
+| `media_scan.swift` | Apple Vision faces and text for a list of images, so a person knows where to look before media goes public. Points, never decides (`media-privacy-review`). |
+| `photos_export.applescript` | Exports originals and Live Photo clips from macOS Photos by UUID, fetching from iCloud as needed. |
 
 ## Tests
 
@@ -123,6 +127,7 @@ fail.
 | Test | Holds |
 |---|---|
 | `test_workflow_health.py`, `test_workflow_health_gate.py` | The auditor never goes blind to a failure, and never cries wolf. |
+| `test_reel_kit.py` | Cuts land in pauses, segments keep audio exactly as long as video, a lost audio track and text in the app's bands are refused, and "could not check" a caption is never a pass. Skips without ffmpeg or Pillow. |
 | `test_pulse_collect.py`, `test_pulse_charts.mjs`, `test_pulse_render.mjs` | Pulse never draws a zero it did not read, and its charts mean what they show. |
 | `test_home_screen_probe.py` | The Apple TV home-screen check says "I cannot tell" when it cannot. |
 | `test_gtv_scenario.py`, `test_roku_run.py` | The Google TV and Roku runners parse what devices really return. |

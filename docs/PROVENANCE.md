@@ -103,6 +103,27 @@ nobody rediscovers an exclusion.
   content, the people's exports and emails, account and app
   identifiers, and BOBA's shutdown page itself.
 
+- **2026-12-01**, Yes on 4A (repository `YesOnMLO`), the volunteer
+  campaign for Ballot Issue 4A, a $10 million mill levy override for
+  Littleton Public Schools, which passed on November 3, 2026. The owner
+  led its social media team, and built its Reels, carousels,
+  Stories and a toolkit site with an agent from September to
+  November. Every one of its skills was vendored on 2026-08-26 and never
+  edited there, so the lessons were in its campaign docs
+  (`MEDIA-PLAYBOOK.md`, `RETROSPECTIVE.md`, `VIDEO-SOURCES.md`), its
+  session log, its memory files, Decisions 058, 061, 062 and 063, and
+  about 3,000 lines of per-batch build scripts. Three skills came out of
+  it (`short-video-editing`, `social-post-craft`, `media-privacy-review`),
+  along with a share-button section in `web-platform-patterns`, a scope
+  note on sound in `social-video-teaser-craft` (unattended posts carry
+  sound, and a montage a person posts renders silent for the Reels
+  editor), and four tools (`reel_kit.py` with `test_reel_kit.py`,
+  `render_social_cards.py` with `branding/social/example-card.html`,
+  `media_scan.swift`, `photos_export.applescript`). Porting
+  `render_social_cards.py` found a latent bug (fixed here): a master
+  that showed its `formats` meta tag in a comment opted itself into
+  that format. Left behind on purpose: see the exclusions below.
+
 ## Coverage: domain → home in this template
 
 | Domain | Lives in |
@@ -163,7 +184,11 @@ nobody rediscovers an exclusion.
 | Reading archive.org (scrape vs search, throttled is not empty, main-host connection limit, honest UA, upload dates, many-works items, private files, derivatives, storage nodes, CORS) | `internet-archive-source` skill |
 | Many works in one source item (`<item>@<token>` ids, stored `sourceID`, placement by evidence) and merged ids that keep their public URL | `canonical-entity-identity` (AW 166-168, Search Console fix) |
 | On-device capture and live broadcast (own the protocol, prove it locally, capture clocks and per-voice sync, link adaptation, the host in the show) | `live-capture-and-broadcast` skill (AW 127, 129, 132, 138, 160, 161) |
-| Vertical social video | `social-video-teaser-craft` skill (vendored from the global skill) |
+| Vertical social video posted by a pipeline (safe areas, caption order per platform, cadence, metrics) | `social-video-teaser-craft` skill (vendored from the global skill) |
+| Cutting a short video by hand (script per batch, safe bands, clean cuts in measured pauses, whole-frame PCM joins, shot-boundary hygiene, centered dissolves, silent montage vs. kept dialogue, captions re-heard, one premise and fixed roles, Live Photos and Photos export, the check sheet; Yes on 4A, 2026-12-01) | `short-video-editing` skill, `tools/reel_kit.py` + `tools/test_reel_kit.py`, `tools/photos_export.applescript` |
+| Social posts a person posts by hand (one generated posting document, native over links, lines that ask rather than describe, nostalgia that carries the ask, claims checked at the source, naming in full on first mention, speech vs. identity marks, organic vs. paid disclaimer, graphics from one HTML master; Yes on 4A) | `social-post-craft` skill, `tools/render_social_cards.py`, `branding/social/example-card.html` |
+| Publishing pictures of people (rule first, children by present age, Vision scan as a pointer, blurred over raw, allowlist build, metadata verified by parsing, a scanner that lies, permission to post vs. republish; Yes on 4A) | `media-privacy-review` skill, `tools/media_scan.swift` |
+| Share buttons that open a network and copy the words (real links, a same-gesture synchronous copy, a visible fallback, length fit before the click; Yes on 4A Decision 061) | `web-platform-patterns` "Share buttons" |
 | Samsung 2022 floor (Chromium 85), the exit question, Tizen player traps, retail-set inspection | `js/compat.js`, `tools/test_tv_compat.py`, `tv.js` `askToExit`, `tools/tv_inspect.mjs` + `tv_press.mjs` + `tv_walk.mjs`, `docs/store/tizen-submission.md` §2b, `docs/DEVICE-HARNESSES.md` "Retail Tizen" (AW 162) |
 | iPhone Duo, App Store creative assets, Asset Library API, public-Xcode rule | `ios-production-gotchas`, `store-submission-playbook`, `tools/asc_asset_library.py` + `asc_stage_assets.py` |
 | Push races, durable failure memory, ingest gated before publish, fair queues | `docs/CI-FLEET.md` §2-3, `ci-fleet-engineering`, `pulse.yml` and `play-release.yml` retry loops |
@@ -223,6 +248,22 @@ nobody rediscovers an exclusion.
   pipeline itself, the Radish-specific tooling, the practice-battle
   engine, and its filled-in binding design docs, which are app-specific; their
   generic halves now live in the skills listed above.)
+
+- **Yes on 4A's campaign specifics.** That repository is itself the
+  template for the next election (`docs/RUN-IT-AGAIN.md` there), so the
+  election machinery stays with it: the campaign brief and its facts data
+  plane with estimate labels (its Decision 054; the general form is this
+  template's Decision 034), Colorado compliance research and the
+  attribution architecture (its Decision 055), the election-night results
+  watcher for the county's Clarity feed (`tools/campaign/election_watch.py`
+  and `ELECTION-NIGHT.md`), its narrow-scope and naming rules (59 and 62;
+  the generic halves are in `social-post-craft`), and the toolkit site.
+  Also left behind: the private per-batch Reel scripts and their sources
+  (the patterns are in `reel_kit.py` and the skill), the finished posts
+  and media (its `campaign-archive` branch), the catalog of 88
+  archive.org voting clips (`docs/campaign/VIDEO-SOURCES.md` there), the
+  strategy and audience notes, and anything about the people in its
+  photos.
 
 ## The upstreaming rule
 

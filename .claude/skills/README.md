@@ -1,8 +1,9 @@
 # The skills
 
-There are 163 folders in this directory. 73 of them I wrote, one lesson
+There are 166 folders in this directory. 76 of them I wrote, one lesson
 at a time, while building BOBA Playbook, Bsky Dreams, Tidbits Trivia,
-Archive Watch, and humanshaped.org. The other 90 came from people who wrote good skills
+Archive Watch, and humanshaped.org, and while running social media for
+Yes on 4A, a school-funding campaign. The other 90 came from people who wrote good skills
 before I needed them, and they are credited below.
 
 This page says what each one is for, when it fires, and where it came
@@ -152,6 +153,9 @@ them. "From" names the app where the lesson was learned.
 | `resilient-media-streaming` | Video from hosts you do not control, without stalls. | Archive Watch |
 | `live-capture-and-broadcast` | Capturing and mixing several sources, or publishing live, with every sample on one clock and the bitrate steered by what the link carried. | Archive Watch |
 | `social-video-teaser-craft` | Vertical social video: safe areas under platform chrome, burned captions checked against the audio, cadence per platform. | Archive Watch |
+| `short-video-editing` | Cutting a short video by hand from real footage: cuts that land in pauses so no word is clipped, montages under building text, supercuts, dissolves that keep caption timing, a caption checked by hearing it, one premise per video, and a check sheet read before handing it off. | A school-funding campaign |
+| `social-post-craft` | Posts a person makes and posts by hand: one generated posting document, native posts over links, a line under a photo that asks or says something, nostalgia that carries the ask on the image, claims checked at the source, and whose mark goes on what. | A school-funding campaign |
+| `media-privacy-review` | Before pictures of people go public: decide the rule first (children judged by their age today), scan to know where to look, then look at everything, publish only from an allowlist, strip metadata and check it, and remember a scanner can lie. | A school-funding campaign |
 | `cross-platform-multiplayer` | Real-time play across native apps and the web, in the same room or online. | Tidbits Trivia |
 | `cross-platform-determinism` | A value (a daily pick, a shuffle) that must come out identical on every platform. | Tidbits Trivia |
 | `values-based-feed-ranking` | A feed or "for you" surface that passes the four questions as a ranking function. | Bsky Dreams |
