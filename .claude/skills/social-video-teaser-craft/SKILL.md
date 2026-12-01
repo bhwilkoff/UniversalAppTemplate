@@ -33,6 +33,10 @@ through by the platform.
 
 ## Every teaser carries sound
 
+This is for UNATTENDED posts, where nobody adds a sound in the app. A
+montage a person posts by hand renders silent on purpose so they can
+pick a sound in the Reels editor (`short-video-editing`, section 6).
+
 A silent Short does not read as restraint, it reads as broken. Keep
 the audio on EVERY clip, not just the ones where dialogue is the
 point. Normalise it (`loudnorm=I=-16:TP=-1.5:LRA=11`) because archive
@@ -153,6 +157,10 @@ the post itself.
 
 ## See also
 
+- [[short-video-editing]], cutting a video by hand: clean cuts in
+  pauses, montages, supercuts, dissolves, the check sheet
+- [[social-post-craft]], posts a person makes and posts by hand
+- [[media-privacy-review]], before pictures of people go public
 - [[autonomous-loop-cadence]] — pacing the loop that drives this
 - [[learning-orientation-design]] — the gate that refuses engagement
   bait; a question YOU write has no source, but a film that asks one
