@@ -50,7 +50,7 @@
         return xml(relName).then(function (d) {
           var out = {};
           if (d) Array.prototype.forEach.call(d.getElementsByTagName('Relationship'), function (r) {
-            var t = r.getAttribute('Target') || '', path = /^\//.test(t) ? t.slice(1) : resolve(dir, t);
+            var t = r.getAttribute('Target') || '', path = r.getAttribute('TargetMode') === 'External' ? t : /^\//.test(t) ? t.slice(1) : resolve(dir, t);
             out[r.getAttribute('Id')] = { type: (r.getAttribute('Type') || '').split('/').pop(), path: path };
           });
           return out;
@@ -66,7 +66,12 @@
 
       function oneSlide(path, i) {
         return Promise.all([xml(path), rels(path)]).then(function (x) {
-          var d = x[0], r = x[1], s = { hidden: d.documentElement.getAttribute('show') === '0', texts: [], tables: [], notes: [], picture: null };
+          var d = x[0], r = x[1], s = { hidden: d.documentElement.getAttribute('show') === '0', texts: [], tables: [], charts: [], notes: [], picture: null };
+          // Charts, from the numbers each chart part keeps for itself.
+          var charts = all(d, 'chart').filter(function (c) { return c.namespaceURI && /chart$/.test(c.namespaceURI); }).map(function (c) {
+            var rel = r[c.getAttribute('r:id') || attrNS(c, 'id')];
+            return rel ? xml(rel.path).then(function (cd) { var g = chartOf(cd); if (g) s.charts.push(g); }) : Promise.resolve();
+          });
           // Tables, as rows of cell words.
           Array.prototype.forEach.call(all(d, 'tbl'), function (t) {
             s.tables.push(Array.prototype.map.call(all(t, 'tr'), function (tr) {
@@ -88,9 +93,11 @@
             var paras = [];
             Array.prototype.forEach.call(all(sp, 'p'), function (p) {
               var pPr = all(p, 'pPr')[0], t = Array.prototype.map.call(all(p, 't'), function (n) { return n.textContent; }).join('');
-              paras.push({ text: t, lvl: pPr && pPr.getAttribute('lvl') ? +pPr.getAttribute('lvl') : 0 });
+              var links = all(p, 'hlinkClick').map(function (h) { var q = r[h.getAttribute('r:id') || attrNS(h, 'id')]; return q && /^https?:\/\//i.test(q.path) ? q.path : null; }).filter(Boolean)
+                .filter(function (u, k, arr) { return arr.indexOf(u) === k; });
+              paras.push({ text: t, lvl: pPr && pPr.getAttribute('lvl') ? +pPr.getAttribute('lvl') : 0, links: links });
             });
-            if (paras.some(function (p) { return p.text.trim(); })) s.texts.push({ ph: ph ? (ph.getAttribute('type') || 'body') : '', x: off ? +off.getAttribute('x') : 0, y: off ? +off.getAttribute('y') : 0, paras: paras });
+            if (paras.some(function (p) { return p.text.trim(); })) s.texts.push({ ph: ph ? (ph.getAttribute('type') || 'body') : '', x: off ? +off.getAttribute('x') : 0, y: off ? +off.getAttribute('y') : 0, paras: paras, numbered: all(sp, 'buAutoNum').length > 0 });
           });
           // The largest picture on the slide, if it is one a browser can show.
           var best = null;
@@ -114,10 +121,31 @@
             var type = /\.png$/i.test(best.path) ? 'image/png' : /\.gif$/i.test(best.path) ? 'image/gif' : /\.webp$/i.test(best.path) ? 'image/webp' : 'image/jpeg';
             return o.upload(new Blob([b], { type: type }), 'Slide ' + (i + 1) + ' ' + best.path.split('/').pop());
           }).then(function (url) { s.picture = best.alt; s.pictureUrl = url; }, function () {}) : Promise.resolve();
-          return Promise.all([notes, pic].concat(diagrams)).then(function () { return s; });
+          return Promise.all([notes, pic].concat(diagrams, charts)).then(function () { return s; });
         });
       }
     });
+  }
+  // A chart part's kind, category names, and series of numbers.
+  var KIND = { barChart: 'bar', bar3DChart: 'bar', lineChart: 'line', line3DChart: 'line', areaChart: 'line', area3DChart: 'line', scatterChart: 'line', radarChart: 'line', pieChart: 'pie', pie3DChart: 'pie', doughnutChart: 'pie', ofPieChart: 'pie' };
+  function chartOf(cd) {
+    if (!cd) return null;
+    var plot = all(cd, 'plotArea')[0]; if (!plot) return null;
+    var kindEl = Array.prototype.filter.call(plot.children, function (n) { return KIND[n.localName]; })[0]; if (!kindEl) return null;
+    function cache(n) {
+      var out = [];
+      if (n) all(n, 'pt').forEach(function (pt) { var v = all(pt, 'v')[0]; out[+pt.getAttribute('idx') || 0] = v ? v.textContent : ''; });
+      return out;
+    }
+    var names = [], series = [];
+    all(kindEl, 'ser').forEach(function (ser) {
+      var kids = function (local) { return Array.prototype.filter.call(ser.children, function (n) { return n.localName === local; })[0]; };
+      var cat = cache(kids('cat') || kids('xVal')), val = cache(kids('val') || kids('yVal')), tx = kids('tx');
+      if (cat.length > names.length) names = cat;
+      series.push({ name: tx ? Array.prototype.map.call(all(tx, 'v').concat(all(tx, 't')), function (n) { return n.textContent; }).join(' ').trim() : '', values: val.map(function (v) { return v === '' || v == null ? null : +v; }) });
+    });
+    if (!names.length && series.length) names = series[0].values.map(function (_, i) { return String(i + 1); });
+    return series.length ? { kind: KIND[kindEl.localName], names: names.map(function (n) { return n == null ? '' : n; }), series: series } : null;
   }
   function all(d, local) { return d ? Array.prototype.slice.call(d.getElementsByTagNameNS('*', local)) : []; }
   function attrNS(n, local) { for (var i = 0; i < n.attributes.length; i++) if (n.attributes[i].localName === local) return n.attributes[i].value; return null; }

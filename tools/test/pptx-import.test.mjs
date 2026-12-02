@@ -86,3 +86,41 @@ test('a table comes in as a table block, and then only four points stay', () => 
   assert.ok(!/kinetic/.test(r.text));
   assert.match(r.text, /> e$/);
 });
+
+test('a paragraph-length point goes to the spoken words, word for word', () => {
+  const para = Array.from({ length: 30 }, (_, i) => 'w' + i).join(' ');
+  const r = L.slide({ texts: [title('Thanks'), body(['Short point', para])] });
+  assert.match(r.text, /- Short point\n\n> w0 w1/);
+  assert.ok(r.look.includes('long'));
+});
+
+test('a picture description that is only a file name or path is left empty', () => {
+  assert.equal(L.alt('E:\\Point of View Sculpture\\f0391100 corrected.jpg'), '');
+  assert.equal(L.alt('Picture 3.png'), '');
+  assert.equal(L.alt('/Users/someone/chart.png'), '');
+  assert.equal(L.alt('A chart of sales by month'), 'A chart of sales by month');
+});
+
+test('a chart comes in as a chart slide drawn from its own numbers', () => {
+  const r = L.slide({ texts: [title('Enrollment')], charts: [{ kind: 'bar', names: ['2010', '2011'], series: [{ name: 'Fall', values: [120, 135.5] }, { name: 'Spring', values: [100, null] }] }] });
+  assert.match(r.text, /```sheet\n---\nchart: bar\n---\nName \| Fall:number \| Spring:number\n--- \| --- \| ---\n2010 \| 120 \| 100\n2011 \| 135\.5 \| \n```/);
+  const g = M.grid('---\nchart: bar\n---\nName | Fall:number\n--- | ---\n2010 | 120\n');
+  assert.equal(g.chart, 'bar');
+});
+
+test('two text boxes side by side become Two columns', () => {
+  const left = { ph: 'body', x: 100, y: 200, paras: [{ text: 'Pros', lvl: 0 }, { text: 'Cheap', lvl: 0 }] };
+  const right = { ph: 'body', x: 5000, y: 200, paras: [{ text: 'Cons', lvl: 0 }, { text: 'Slow', lvl: 0 }] };
+  const r = L.slide({ texts: [title('Trade-offs'), left, right] });
+  assert.equal(r.text, '## Trade-offs {.two}\n\n- Pros\n- Cheap\n\n|\n\n- Cons\n- Slow');
+});
+
+test('a numbered list of five or more becomes a path, stop by stop', () => {
+  const b = body(['a', 'b', 'c', 'd', 'e']); b.numbered = true;
+  assert.match(L.slide({ texts: [title('Steps'), b] }).text, /kind: path/);
+});
+
+test('a link keeps its address in the spoken words', () => {
+  const r = L.slide({ texts: [title('Read more'), body([{ text: 'The report', lvl: 0, links: ['https://example.org/r'] }])] });
+  assert.match(r.text, /- The report\n\n> The report: https:\/\/example\.org\/r/);
+});
