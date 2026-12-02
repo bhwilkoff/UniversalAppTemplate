@@ -390,3 +390,13 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   frame check); Propose and vote shows faint ideas.
 - **Research started:** importing slides from Google Slides, PowerPoint,
   and Keynote into Human Shaped slides (`research-slide-import.md`).
+- **December 2, more per-kind checks.** Website: the framing check said
+  eardrama.app "unreachable" (Ben: eardrama.org is his site; .app does
+  not exist), and the editor had shown the "refuses" words for every
+  answer; now each answer has the add-on's own words, and eardrama.org
+  shows live on the stage. Interactive model: two controls set the same
+  thing (a toggle of mine and the picker's radios): only the picker's
+  now; its search styled; a chosen model's stage is a live preview
+  (shared `preview()` with Website), and it names an untitled part.
+  Still to check: Timer, a workbook with blocks, light theme at
+  desktop, the Add a part menu, the add-on's Now list.
