@@ -3733,7 +3733,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-link { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
 .plan-link .plan-field { flex: 1 1 16rem; }
 
-.plan-work { display: grid; grid-template-columns: 19.5rem minmax(0, 1fr); min-height: calc(100vh - var(--plan-top)); }
+.plan-work { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); min-height: calc(100vh - var(--plan-top)); }
 .plan-rail { position: sticky; top: var(--plan-top); height: calc(100vh - var(--plan-top)); overflow-y: auto; padding: 1.1rem 0.75rem 2rem; border-right: 1px solid var(--rule); background: var(--surface); }
 .plan-rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; padding: 0 0.4rem; }
 .plan-rail-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
@@ -3798,14 +3798,16 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-inline-add { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; }
 .plan-inline-add .icon { width: 1rem; height: 1rem; }
 .plan-split { display: grid; gap: 1.75rem; }
-.plan-split .plan-stage { margin: 0; }
+/* The stage as large as the editing area allows, short enough that its
+   fields stay in view below it (Ben: "the preview window is extremely small"). */
+.plan-split .plan-stage { margin: 0; width: 100%; max-width: min(100%, calc((100vh - 15rem) * 1.6)); }
 .plan-side .plan-notes { margin-top: 2rem; }
 .plan-view { container-type: inline-size; }
-.plan-split .plan-stage { max-width: 44rem; }
-/* Beside the rail, once the editing area itself has room for both. */
-@container (min-width: 46rem) {
-  .plan-view > .plan-split { max-width: 80rem; grid-template-columns: minmax(0, 1.2fr) minmax(17rem, 1fr); align-items: start; }
-  .plan-split .plan-stage { position: sticky; top: calc(var(--plan-top) + 1.5rem); max-width: none; }
+.plan-view > .plan-split { max-width: 72rem; }
+@container (min-width: 50rem) {
+  .plan-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.25rem; align-items: start; }
+  .plan-side .plan-notes { margin-top: 0; padding-top: 0; border-top: 0; }
+  .plan-side.is-notes-only { grid-template-columns: minmax(0, 1fr); max-width: 40rem; }
 }
 .plan-stage-clock { margin: 0; text-align: center; font-size: clamp(2.5rem, 16cqw, 6rem); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
 .plan-stage-clock + .plan-stage-line { text-align: center; }
@@ -3828,6 +3830,13 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-label { color: var(--ink); font-size: 0.875rem; font-weight: 600; }
 .plan-field input, .plan-field textarea, .plan-field select, .plan-notes textarea { width: 100%; }
 .plan-field-short input { max-width: 7rem; }
+/* Every field in the editor, at the lowest weight so the title fields, the
+   slide studio, and the whiteboard keep their own; nothing inside the
+   whiteboard (Excalidraw) is touched. */
+:where(.plan-app) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea):not(:where(.excalidraw, .excalidraw *, .plan-title, .plan-part-title-input)) {
+  min-width: 0; min-height: 2.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--edge); border-radius: 0.6rem; background: var(--card); color: var(--ink); font: inherit; font-size: 0.95rem; }
+:where(.plan-app) :where(input, select, textarea):not(:where(.excalidraw, .excalidraw *, .plan-title, .plan-part-title-input)):focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: 0; }
+:where(.plan-app) :where(.ui-edit-fields input, .plan-field input, .plan-field select, .plan-field textarea, .plan-notes textarea, .plan-model-pick input) { width: 100%; }
 .plan-app .plan-field input:not([type="checkbox"]):not([type="radio"]), .plan-app .plan-field select, .plan-app .plan-field textarea, .plan-app .plan-notes textarea, .plan-app .plan-mins, .plan-app .plan-block-head select, .plan-app .ui-edit-row input {
   width: 100%; min-width: 0; min-height: 2.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--edge); border-radius: 0.6rem; background: var(--card); color: var(--ink); font: inherit; font-size: 0.95rem; }
 .plan-app .plan-field textarea, .plan-app .plan-notes textarea { min-height: 0; line-height: 1.45; resize: vertical; }
