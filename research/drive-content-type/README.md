@@ -46,8 +46,7 @@ next unchecked item, and writes what it found.
 - [ ] V1. Verify in real Chrome: New > Human Shaped Session makes a file
   in the folder, double-click reopens it, a shared person opens it
 - [x] B3. Safe saves (merge). - [ ] V2. two people editing one file at once (two windows of one account seen; two accounts not yet)
-- [ ] B4. Run in Meet from the editor, and the add-on opening a file
-  shared with you; V3. in a real call
+- [x] B4. Run in Meet from the editor, add-on labels (Ready to run, Shared with you). - [ ] V3. in a real call. - [ ] Find a session shared with you (Google's picker in a window)
 
 ## Questions for Ben
 
@@ -195,3 +194,19 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   **Still to see:** two editors live, which needs a Google token in each
   window, which means Google's window on Ben's screen; waiting for his
   go-ahead to do those clicks in one short batch.
+- **December 2, listing prepared, not submitted.** Marketplace SDK >
+  App Configuration (draft saved): Drive app ticked (it was, once the
+  Drive SDK was configured), scopes `drive.file` and `drive.install`
+  added beside email and profile. Google Auth Platform > Data access
+  (saved, still there after a reload): `drive.install` and
+  `userinfo.profile` added; all five scopes non-sensitive. The store
+  listing shows "This app is published" with a draft, which fits Ben's
+  sense that the November 30 update was approved (no email found).
+  **Before pressing Submit for review:** see Human Shaped under New in
+  Drive on a real account (still not showing), see two editors live
+  (B5) and Run in Meet in a real call (V3), add one screenshot of the
+  Drive editor, and Ben's words for one line about Drive in the
+  detailed description (draft below, his to change).
+  - Draft line: "In Google Drive™, New, More, Human Shaped Session makes
+    a session as a file in your own Drive that you can share, plan with
+    others at the same time, and run in any call."
