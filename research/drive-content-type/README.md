@@ -45,7 +45,7 @@ next unchecked item, and writes what it found.
   answers the install question)
 - [ ] V1. Verify in real Chrome: New > Human Shaped Session makes a file
   in the folder, double-click reopens it, a shared person opens it
-- [x] B3. Safe saves (merge). - [ ] V2. two people editing one file at once (two windows of one account seen; two accounts not yet)
+- [x] B3. Safe saves (merge). - [x] V2. two people editing one file at once (two accounts, December 2)
 - [x] B4. Run in Meet from the editor, add-on labels (Ready to run, Shared with you). - [ ] V3. in a real call. - [x] Find a session shared with you (built, not yet seen)
 
 ## Questions for Ben
@@ -228,3 +228,26 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   published one. If so, nothing shows until the listing update is
   approved. Ways to find out: wait out the 24 hours Google allows, or
   submit the listing (Ben's call).
+- **December 2, live checks with Ben's go-ahead.** Shared the test file
+  with ben@learningischange.com (writer). **Picker:** opens and draws;
+  Shared with me did not yet list a file shared a minute earlier, and
+  the custom-type view showed nothing (the picker's search index lags
+  new shares, and may not filter custom types); opening the picker on
+  the file's id (`DocsView.setFileIds`) showed it at once and choosing
+  it gave that account's Human Shaped `canEdit: true`. So the dependable
+  way in for a shared session is by its link or id, not search (to
+  build: paste a Drive link). **Live editing, first try:** presence
+  worked but every who-is-here list made each page resend its part and
+  the relay answered each with a new list: an echo, 196,098 Durable
+  Object requests in under a minute (rooms kept working; DECISIONS.md
+  "The session relay brakes every connection"). Fixed both ends, added
+  a 100-messages-in-10-seconds brake (d7d436fc, relay f6f2bca9).
+  **Second try, measured:** the second account's consent screen asked
+  only for "Connect itself to your Google Drive"; both pages show the
+  other under Here now; B's card words appeared in A within 1.5 s with
+  B's name on the card's row; A's new name appeared in B while B's card
+  stayed open; Drive held both, saved once by the keeper (A), B never
+  wrote; a probe heard one message in 20 quiet seconds; relay traffic
+  1 to 3 requests a minute. Found: the editor asks for `drive.install`
+  on every open from Drive, which makes a newcomer's open from a
+  scripted click fail ("could not open here"); fine for real clicks.
