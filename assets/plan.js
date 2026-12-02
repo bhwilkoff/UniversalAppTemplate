@@ -208,6 +208,7 @@
     $('[data-plan-start]').hidden = !!plan || !!drive;
     $('[data-plan-edit]').hidden = !plan;
     $('[data-plan-save]').hidden = !!drive;
+    $('[data-plan-run]').hidden = !(drive && fileId);
     if (!plan) return drawStart();
     var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title || '';
     var list = $('[data-plan-parts]'); list.replaceChildren();
@@ -263,6 +264,15 @@
   });
   $('[data-plan-title]').addEventListener('input', function (ev) { plan.title = ev.target.value; keep(); });
   $('[data-plan-drive-go]').addEventListener('click', fromDrive);
+  // No link opens Meet with an add-on already running, so the file carries
+  // a mark the add-on reads to list this session first (PLAN.md, "From the
+  // file to a call"). The call opens from this click, before any wait.
+  $('[data-plan-run]').addEventListener('click', function () {
+    window.open('https://meet.google.com/new', '_blank');
+    clearTimeout(timer); saveNow();
+    D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
+      .then(function () { said('In the call, open Human Shaped from Activities. This session is at the top of its list.'); }, function (e) { said(e.message, 'problem'); });
+  });
   // drive.install puts Human Shaped in Drive's New and Open with menus for
   // this Google account (research/drive-content-type/PLAN.md).
   $('[data-plan-install]').addEventListener('click', function () {

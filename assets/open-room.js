@@ -236,7 +236,7 @@
       var on = !!room && room.on;
       if (drive) drive.list.forEach(function (f) {
         var title = window.MyDrive.title(f), current = on && held && held.id === f.id && !!plan;
-        row(title, 'In your Drive', current, function () {
+        row(title, window.MyDrive.where(f), current, function () {
           said.textContent = 'Opening ' + title + '…';
           window.MyDrive.open(drive.token, f.id).then(function (sess) {
             var k = keep(sess, f, false);

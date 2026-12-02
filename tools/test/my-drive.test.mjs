@@ -46,3 +46,17 @@ test('title drops either extension', () => {
   assert.equal(D.title({ name: 'B.humanshaped' }), 'B');
   assert.equal(D.title({ name: 'C' }), 'C');
 });
+
+test('a session marked to run in the last six hours lists first; an old mark does not count', () => {
+  const now = Date.now();
+  const files = D.ranked([
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B', appProperties: { humanshapedRun: String(now - 7 * 3600e3) } },
+    { id: 'c', name: 'C', appProperties: { humanshapedRun: String(now - 60e3) } },
+    { id: 'd', name: 'D', ownedByMe: false }
+  ], now);
+  assert.deepEqual(files.map(f => f.id), ['c', 'a', 'b', 'd']);
+  assert.equal(D.where(files[0]), 'Ready to run');
+  assert.equal(D.where(files[1]), 'In your Drive');
+  assert.equal(D.where(files[3]), 'Shared with you');
+});

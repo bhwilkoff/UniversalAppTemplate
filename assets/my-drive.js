@@ -91,8 +91,23 @@
 
   function list(token) {
     var q = "trashed = false and (mimeType = '" + TYPE + "' or appProperties has { key='humanshaped' and value='" + KIND + "' })";
-    return call(token, 'GET', API + '/files?orderBy=modifiedTime%20desc&pageSize=50&fields=files(id,name,modifiedTime)&q=' + encodeURIComponent(q))
-      .then(function (r) { return (r && r.files) || []; });
+    return call(token, 'GET', API + '/files?orderBy=modifiedTime%20desc&pageSize=50&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id,name,modifiedTime,ownedByMe,appProperties)&q=' + encodeURIComponent(q))
+      .then(function (r) { return ranked((r && r.files) || [], Date.now()); });
+  }
+  // A session someone pressed Run in Meet on in the last six hours comes
+  // first (its mark is in the file, since the add-on's frame inside Meet
+  // cannot read the editor's browser storage); then the newest.
+  var RUN = 'humanshapedRun', FRESH = 6 * 3600 * 1000;
+  function ranked(files, now) {
+    files.forEach(function (f) { var t = +((f.appProperties || {})[RUN] || 0); f.runNext = t > now - FRESH ? t : 0; });
+    return files.map(function (f, i) { return [f, i]; }).sort(function (a, b) { return (b[0].runNext - a[0].runNext) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+  }
+  function markRun(token, id) {
+    var props = {}; props[RUN] = String(Date.now());
+    return call(token, 'PATCH', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=id', JSON.stringify({ appProperties: props }));
+  }
+  // Where a listed session is, in a few words.
+  function where(f) { return f.runNext ? 'Ready to run' : f.ownedByMe === false ? 'Shared with you' : 'In your Drive';
   }
 
   // One request with the file's details and its contents together.
@@ -196,5 +211,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

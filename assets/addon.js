@@ -1427,7 +1427,7 @@
               said.textContent = 'Opening ' + title + '…';
               window.MyDrive.open(token, f.id).then(function (sess) { window.OpenRoom.keep(sess, f, true); stopCallRun(function (m) { said.textContent = m; }); }, function (e) { said.textContent = e.message; });
             });
-            b.appendChild(el('span', 'p2-run-where', 'In your Drive'));
+            b.appendChild(el('span', 'p2-run-where', window.MyDrive.where(f)));
             var li = el('li'); li.appendChild(b); list.appendChild(li);
           });
         }); }, function (e) { said.textContent = e.message; });
