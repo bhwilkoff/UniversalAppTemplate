@@ -436,7 +436,11 @@
   if (importInput) importInput.addEventListener('change', function () {
       var f = importInput.files && importInput.files[0]; if (!f || !plan) return;
       said('Reading ' + f.name + '\u2026');
-      window.PptxImport.read(f, { upload: function (blob, name) { return token().then(function (t) { return D.picture(t, blob, name); }); } }).then(function (r) {
+      var sent = 0;
+      window.PptxImport.read(f, { upload: function (blob, name) {
+        sent += 1; said('Reading ' + f.name + '\u2026 adding picture ' + sent + ' to your Google Drive');
+        return token().then(function (t) { return D.picture(t, blob, name); });
+      } }).then(function (r) {
         if (!r.slides) return said('That file has no slides with words or pictures.', 'problem');
         var p = { kind: 'talk', title: f.name.replace(/\.[^.]+$/, '').slice(0, 120), slides: r.text, mins: Math.min(120, Math.max(5, r.slides)) };
         plan.parts.push(p); ensureIds(); keep(); select(p.id);
