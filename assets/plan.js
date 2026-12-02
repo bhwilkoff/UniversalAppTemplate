@@ -608,7 +608,7 @@
     } else if (p.kind === 'model') {
       // The picker holds its own choice of a copy each or one shared.
       var pick = el('div', 'plan-model-pick'); box.appendChild(pick);
-      if (window.ModelPicker) window.ModelPicker.mount(pick, { send: function (mm) { p.url = mm.url; p.title = p.title || mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
+      if (window.ModelPicker) window.ModelPicker.mount(pick, { send: function (mm) { p.url = mm.url; if (!p.title || p.title === K.model.name) p.title = mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
     } else if (p.kind === 'workbook') {
       workbookFields(p, box, changed);
     }
