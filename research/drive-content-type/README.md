@@ -285,3 +285,38 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   except the item in Drive's New menu, which Drive has not shown yet
   (integration saved, app connected, about 1.5 hours). The listing
   update stays a draft until Ben says go.
+- **December 2, Ben's review of the editor.** "it seems as though you
+  are simply checking of features and doing no design work or thinking
+  about the user experience ... what is a card? what is "put it back"?
+  ... Everything looks incredible chunky ... the creation/editing page
+  still shows with the login/content wrapping ... I really don't think
+  you should keep waiting on the "new menu."" Response:
+  - **Redesign (892a64b6, then field styles):** PLAN-DESIGN.md (binding);
+    `/plan/` is its own tool with no site chrome or sign-in: a top bar
+    (title in place, Saved to Drive, who is here, Share, Run in Meet), a
+    run of show (minutes against a 30/45/60/90 length, the cohort plan's
+    color families, About this session, every part with what it still
+    needs, drag to move, Add a part with each kind's one-line meaning),
+    each part drawn as its main stage, Your notes (Only editors) on every
+    part, outcomes and before on About. Kinds renamed for newcomers:
+    Instructions (was card), Timer (clock), Interactive model; new kinds
+    Propose and vote and Draw together run through the add-on's existing
+    room messages. Lexicon, kit status (`file`) and visibility
+    (`editors`) updated; tests 784.
+  - **Same-tab sign-in (a1aeb99c):** Ben: "figure out the right harness
+    to allow for any window that is opened from your claude-in-chrome
+    session to be accesible". Google's pop-up opened outside the tab
+    group; `/plan/` now goes to Google's page in the same tab and comes
+    back (`MyDrive.redirect`/`landed`, a one-time value checks the
+    return, the token kept for the tab's session), so a file opened from
+    Drive needs no extra click, and Reconnect keeps unsaved edits when
+    the hour's token ends. Redirect address added to the sign-in client;
+    first try: `redirect_uri_mismatch` while Google applies it.
+  - **New menu research** (`research-new-menu.md`): a grant made before
+    Drive took in the settings can leave a stale install; `apps.get` on
+    `drive/v3/apps/1086485459450` with the drive.file token shows what
+    Drive has registered. Next: run it, and disconnect and reinstall if
+    stale. A local harness with a stand-in Drive was refused by auto
+    mode's safety check (not worked around).
+  - **Picker key:** Ben chose to test the picker without its key, then
+    delete the key if it is not needed.
