@@ -478,3 +478,11 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   panel in step. Not yet: links on the slide itself, sub-points kept as
   indents, EMF/WMF pictures (browsers cannot draw them), a status while
   pictures upload (a 4-picture deck sat at "Reading" about 15 seconds).
+- **December 2, import progress.** While a deck imports, the status line
+  says which picture is going to Drive ("adding picture 2 to your Google
+  Drive"). **Measured** with a public 23-slide security talk (3 pictures):
+  the line counted 1, 2, 3, then "23 slides imported; look at slides 2, 3,
+  4, 5, 9, ..." (14 of 23); its cover drew in the Title layout. Noted, not
+  built: a list of 14 slide numbers is a lot to read in one line; marking
+  those slides in the slide strip would say it better. Next: Google Slides
+  through Google's picker, exported to .pptx and read by the same reader.
