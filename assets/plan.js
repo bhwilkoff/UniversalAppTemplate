@@ -240,6 +240,11 @@
   });
   $('[data-plan-title]').addEventListener('input', function (ev) { plan.title = ev.target.value; keep(); });
   $('[data-plan-drive-go]').addEventListener('click', fromDrive);
+  // drive.install puts Human Shaped in Drive's New and Open with menus for
+  // this Google account (research/drive-content-type/PLAN.md).
+  $('[data-plan-install]').addEventListener('click', function () {
+    D.connect({ install: true }).then(function () { said("Added. In Google Drive on a computer: New, More, Human Shaped Session."); }, function (e) { said(e.message, 'problem'); });
+  });
   var adds = $('[data-plan-add]');
   KINDS.forEach(function (k) {
     adds.appendChild(U.button(k[1], 'btn-secondary small', function () {

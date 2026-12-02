@@ -141,7 +141,7 @@
     var meta = { name: name, mimeType: TYPE, contentHints: hints(s) };
     if (id) {
       var m = multipart(meta, s);
-      return call(token, 'PATCH', UPLOAD + '/' + encodeURIComponent(id) + '?uploadType=multipart&fields=id', m.body, m.type).then(function (f) { return f.id; });
+      return call(token, 'PATCH', UPLOAD + '/' + encodeURIComponent(id) + '?uploadType=multipart&fields=id&supportsAllDrives=true', m.body, m.type).then(function (f) { return f.id; });
     }
     return (folderId ? Promise.resolve(folderId) : folder(token)).then(function (parent) {
       var m = multipart(Object.assign(meta, { parents: [parent], appProperties: { humanshaped: KIND } }), s);
