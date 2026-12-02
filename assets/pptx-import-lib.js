@@ -141,10 +141,13 @@
       if (chart.series.length > sers.length || (s.charts || []).length > 1) changed.push('chart');
     }
     var picture = !chart && s.picture != null ? '![' + alt(s.picture) + '](' + (s.pictureUrl || 'about:blank') + ')' : '';
-    // A kinetic slide carries pictures only on its points, so its picture
-    // goes on a picture slide of its own just before it, under its title.
+    // A picture sits beside up to four plain points; next to a kinetic slide,
+    // a table, a chart, or two columns it gets a slide of its own just before,
+    // under the same title.
     var before = '';
-    if (picture && changed.indexOf('kinetic') >= 0) { before = (title ? '## ' + title + '\n\n' : '') + picture + '\n\n---\n\n'; changed.push('picture'); }
+    var plain = !table && !chart && changed.indexOf('kinetic') < 0 && !/\{\.two\}$/.test(lines[0] || '');
+    if (picture && plain) lines.push('', picture);
+    else if (picture && lines.length > (title ? 1 : 0)) { before = (title ? '## ' + title.replace(/\s*\{[^}]*\}$/, '') + '\n\n' : '') + picture + '\n\n---\n\n'; changed.push('picture'); }
     else if (picture) lines.push('', picture);
     var notes = (s.notes || []).map(clean).filter(Boolean).concat(spoken);
     if (notes.length) { lines.push(''); notes.forEach(function (t) { lines.push('> ' + t); }); }

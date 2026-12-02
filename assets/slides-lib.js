@@ -317,7 +317,30 @@
       return fence ? l : l.replace(/(\\?)(_{3,})/g, function (all, esc, run) { return esc ? all : run.replace(/_/g, '\\_'); });
     }).join('\n');
   }
-  function deck(text) { return text ? HEAD + ghExpand(blanks(clean(text))) : ''; }
+  // A slide with words that ends on its picture lost its points and swallowed
+  // the slide after it in the renderer (the Picture example did, whenever a
+  // slide followed it); a notes line after the picture, never drawn, keeps
+  // both. Found importing a public deck, December 2, 2026.
+  function pictureEnds(text) {
+    var out = [], fence = false, slide = [];
+    function close() {
+      var body = slide.filter(function (l) { return l.trim() && !/^#/.test(l) && !/^>/.test(l); });
+      var last = slide.map(function (l) { return l.trim(); }).filter(Boolean).pop() || '';
+      if (body.length > 1 && /^!\[[^\]]*\]\([^)]*\)$/.test(last)) {
+        while (slide.length && !slide[slide.length - 1].trim()) slide.pop();
+        slide.push('', '> .', '');
+      }
+      out = out.concat(slide); slide = [];
+    }
+    String(text || '').split('\n').forEach(function (l) {
+      if (/^```/.test(l)) fence = !fence;
+      if (!fence && /^---\s*$/.test(l)) { close(); out.push(l); return; }
+      slide.push(l);
+    });
+    close();
+    return out.join('\n');
+  }
+  function deck(text) { return text ? HEAD + ghExpand(blanks(pictureEnds(clean(text)))) : ''; }
 
   // A slide that is only a picture (![words](https://...)) draws the picture,
   // fitted to the slide, because the renderer draws no images (found running

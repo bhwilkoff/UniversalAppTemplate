@@ -59,7 +59,16 @@ test('the deck leaves hidden slides out, counts them, and lists slides to look a
 
 test('a picture comes in with its description and its address', () => {
   const r = L.slide({ texts: [title('A chart')], picture: 'Sales by month', pictureUrl: 'https://drive.google.com/thumbnail?id=x&sz=w2000' });
-  assert.match(r.text, /!\[Sales by month\]\(https:\/\/drive\.google\.com\/thumbnail\?id=x&sz=w2000\)/);
+  assert.equal(r.text, '## A chart\n\n![Sales by month](https://drive.google.com/thumbnail?id=x&sz=w2000)');
+  assert.equal(r.count, 1);
+});
+
+test('a picture sits beside a few plain points, but gets its own slide next to a table', () => {
+  const r = L.slide({ texts: [title('Team'), body(['Carlos', 'Diane'])], picture: '', pictureUrl: 'https://x/y.png' });
+  assert.equal(r.text, '## Team\n\n- Carlos\n- Diane\n\n![](https://x/y.png)');
+  const t = L.slide({ texts: [title('Data')], tables: [[['A', 'B'], ['1', '2']]], picture: 'Logo', pictureUrl: 'https://x/y.png' });
+  assert.equal(t.count, 2);
+  assert.match(t.text, /^## Data\n\n!\[Logo\]\(https:\/\/x\/y\.png\)\n\n---\n\n## Data\n\n```sheet/);
 });
 
 test('a slide that becomes kinetic keeps its picture on a picture slide just before it', () => {
@@ -137,4 +146,11 @@ test('a slide with a chart and a table keeps the chart and says so', () => {
   assert.match(r.text, /chart: pie/);
   assert.ok(!/Sedan \| Hatch\n/.test(r.text));
   assert.ok(r.look.includes('table'));
+});
+
+test('a slide with words that ends on its picture gets a notes line after it, so the next slide is kept', () => {
+  const S = createRequire(import.meta.url)('../../assets/slides-lib.js');
+  const out = S.deck('## A\n\n- x\n\n![p](https://x/y.png)\n\n---\n\n## B\n\n- z\n\n---\n\n## C\n\n![p](https://x/y.png)');
+  assert.match(out, /!\[p\]\(https:\/\/x\/y\.png\)\n\n> \.\n\n---\n\n## B/);
+  assert.match(out, /## C\n\n!\[p\]\(https:\/\/x\/y\.png\)$/, 'a picture-only slide is left alone');
 });
