@@ -486,3 +486,18 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   built: a list of 14 slide numbers is a lot to read in one line; marking
   those slides in the slide strip would say it better. Next: Google Slides
   through Google's picker, exported to .pptx and read by the same reader.
+- **December 3, phase 2: Import from Google Slides.** Add a part has
+  "Import from Google Slides": Google's picker (inside the page, no popup)
+  shows Google Slides and PowerPoint files in Drive; choosing one grants
+  this page that file (drive.file); Google Slides are exported as .pptx
+  (`MyDrive.deckFile`; Drive's 10 MB export limit says to download instead)
+  and read by the same importer. **Measured** with a public 2011
+  conference deck uploaded to Ben's Drive as Google Slides ("(delete me)
+  Import test, public conference deck"): picked in the real picker, "29
+  slides imported" (the same count as the .pptx directly), six pictures
+  to Drive with progress. Speaker notes survive Google's export (the
+  export holds a notes part per slide; the source had 22 with notes).
+  Rule found and fixed: a lone lead-in line over sub-points now keeps the
+  first-level sub-points on the slide (that slide went from one line with
+  ten reasons spoken to four reasons shown one at a time). Next: phase 3,
+  PDF as picture slides.
