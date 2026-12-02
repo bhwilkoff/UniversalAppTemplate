@@ -169,3 +169,29 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   throwaway query (`&r=`) and confirm script versions before measuring.
   Ben asked me to stop pulling focus with Google's window: test tabs
   now share one token through the site's own storage, removed after.
+- **December 2, B4 built (032271e5), not yet seen in Meet.** `/plan/`
+  opened from Drive has Run in Meet: it opens `meet.google.com/new` from
+  the click and writes `appProperties.humanshapedRun` (the time) on the
+  file; `MyDrive.list` ranks a session marked in the last six hours first,
+  and the add-on's Drive lists (open room, Run another session) label
+  rows Ready to run, Shared with you, or In your Drive (unit-tested).
+  Drive's New and Open with still do not list Human Shaped (rechecked;
+  Manage apps shows it with no description).
+- **December 2, B5 built and deployed, not yet seen with two people.**
+  `tools/session-relay/` (Worker `humanshaped-sessions`): one Durable
+  Object per file, no storage, no alarms, hibernating sockets. Admission
+  moved from a hello message to the WebSocket subprotocol `['hs1',
+  token]`, checked with Drive before the socket opens, after a first
+  version left silent sockets open (its timer fired exactly at the
+  cutoff, and a socket closed from another request never reached the
+  client). **Probed:** no token 401, a token that cannot open the file
+  403 ("This file is not one you can open."), another origin 403, plain
+  GET 426. `assets/session-live.js` seals edits (AES-GCM, key in the
+  file's `appProperties.humanshapedKey`), reconnects with backoff, stops
+  after eight tries. `/plan/` sends the name, a changed part, or the
+  part list; applies others' changes in place, keeping the cursor; shows
+  Here now and each person's name on the part they are in; only the
+  keeper (first to arrive) saves, and tells the others the revision.
+  **Still to see:** two editors live, which needs a Google token in each
+  window, which means Google's window on Ben's screen; waiting for his
+  go-ahead to do those clicks in one short batch.
