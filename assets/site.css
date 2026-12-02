@@ -3798,6 +3798,24 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-inline-add { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; }
 .plan-inline-add .icon { width: 1rem; height: 1rem; }
 .plan-split { display: grid; gap: 1.75rem; }
+/* Each kind at the shape of what people meet (Ben: "make sure that the
+   content type matches the design for it"). */
+.plan-split[data-kind="question"] .plan-stage, .plan-split[data-kind="vote"] .plan-stage, .plan-split[data-kind="card"] .plan-stage, .plan-split[data-kind="clock"] .plan-stage { max-width: 56rem; }
+.plan-split[data-kind="site"] .plan-stage.is-site, .plan-split[data-kind="model"] .plan-stage.is-site { aspect-ratio: auto; height: max(30rem, calc(100vh - var(--plan-top) - 11rem)); }
+.plan-split[data-kind="site"] .plan-stage-site iframe, .plan-split[data-kind="model"] .plan-stage-site iframe { width: 125%; height: 125%; transform: scale(0.8); pointer-events: auto; }
+.plan-board { aspect-ratio: auto !important; height: max(32rem, calc(100vh - var(--plan-top) - 11rem)); }
+.plan-panel-preview { margin: 0; padding: 0.9rem; border: 1px solid var(--rule); border-radius: 14px; background: var(--surface); }
+.plan-panel-label { display: block; margin: 0 0 0.6rem; color: var(--muted); font-size: 0.8rem; font-weight: 600; }
+.plan-panel-sheet { padding: 1rem 1.1rem; border-radius: 10px; background: var(--paper); box-shadow: 0 0 0 1px var(--rule); }
+.plan-panel-title { margin: 0 0 0.5rem; font-weight: 600; }
+.plan-panel-empty { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.plan-panel-sheet .open-wb-block textarea, .plan-panel-sheet .open-wb-table input { pointer-events: none; }
+@container (min-width: 50rem) {
+  .plan-split[data-kind="workbook"] { grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem); align-items: start; }
+  .plan-split[data-kind="workbook"] .plan-side { order: -1; display: block; }
+  .plan-split[data-kind="workbook"] .plan-side .plan-notes { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+  .plan-split[data-kind="workbook"] .plan-panel-preview { position: sticky; top: calc(var(--plan-top) + 1.25rem); max-height: calc(100vh - var(--plan-top) - 2.5rem); overflow: auto; }
+}
 /* The stage as wide as the editing area, with no cap from the window's
    height; its fields follow below (Ben: "the preview window is extremely
    small", then "How about height? The preview is constrained by height as well."). */

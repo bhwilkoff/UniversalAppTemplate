@@ -485,8 +485,12 @@
     if (p.kind === 'draw') return drawBoard(v, p);
     // The stage beside its fields on a wide screen (it stays in view while
     // you type), above them on a narrow one.
-    var split = el('div', 'plan-split'); v.appendChild(split);
-    var stage = el('figure', 'plan-stage'); stage.setAttribute('aria-label', 'The main stage, as everyone will see it');
+    // Each kind takes the shape of what people meet: a title card for a
+    // question, a tall live page for a website or model, and for a workbook
+    // what each person sees in their own panel (PLAN-DESIGN.md).
+    var split = el('div', 'plan-split'); split.setAttribute('data-kind', p.kind); v.appendChild(split);
+    var stage = el('figure', p.kind === 'workbook' ? 'plan-panel-preview' : 'plan-stage');
+    stage.setAttribute('aria-label', p.kind === 'workbook' ? 'What each person sees on their own screen' : 'The main stage, as everyone will see it');
     split.appendChild(stage);
     var side = el('div', 'plan-side'); split.appendChild(side);
     var body = el('div', 'plan-fields');
@@ -544,16 +548,39 @@
       box.appendChild(el('p', 'plan-stage-clock', m + ':00'));
       if (p.title) box.appendChild(el('p', 'plan-stage-line', p.title));
     } else if (p.kind === 'workbook') {
-      // Each person fills it in on their own screen; the stage shows its questions.
-      var bl = (p.blocks || []).filter(function (b) { return String(b.text || '').trim(); });
-      big(p.title && p.title !== k.name ? p.title : '', 'Each person fills this in on their own screen');
-      if (bl.length) {
-        var ol = el('ol', 'plan-stage-blocks');
-        bl.slice(0, 4).forEach(function (b) { ol.appendChild(el('li', null, String(b.text).split('\n')[0])); });
-        if (bl.length > 4) ol.appendChild(el('li', 'is-more', (bl.length - 4) + ' more'));
-        box.appendChild(ol);
-      }
+      panelPreview(box, p);
     }
+  }
+
+  // A workbook as each person meets it in their own panel, drawn with the
+  // add-on's own workbook pieces (open-room.js, open-wb-*), answers not saved.
+  function panelPreview(box, p) {
+    box.replaceChildren();
+    box.appendChild(el('span', 'plan-panel-label', 'What each person sees'));
+    var sheet = el('div', 'plan-panel-sheet'); box.appendChild(sheet);
+    sheet.appendChild(el('p', 'plan-panel-title', p.title && p.title !== K.workbook.name ? p.title : 'Workbook'));
+    var blocks = (p.blocks || []).filter(function (b) { return String(b.text || '').trim(); });
+    if (!blocks.length) { sheet.appendChild(el('p', 'plan-panel-empty', 'Add a block to see it here')); return; }
+    blocks.forEach(function (b, n) {
+      var part = el('div', 'open-wb-block');
+      if (b.type === 'text') { part.appendChild(el('p', 'open-wb-words', b.text)); sheet.appendChild(part); return; }
+      part.appendChild(el('p', 'open-wb-q', b.text));
+      if (b.type === 'choice') {
+        (b.choices || []).forEach(function (c) {
+          var l = el('label', 'check'), i = el('input'); i.type = b.multiple ? 'checkbox' : 'radio'; i.name = 'wb' + n; i.tabIndex = -1;
+          l.appendChild(i); l.appendChild(document.createTextNode(' ' + c)); part.appendChild(l);
+        });
+      } else if (b.type === 'table') {
+        var t = el('table', 'open-wb-table');
+        (b.rows || []).forEach(function (r, ri) {
+          var tr = el('tr');
+          r.forEach(function (c) { var td = el('td'); if (c.text || ri === 0) td.textContent = c.text; else { var i = el('input'); i.tabIndex = -1; td.appendChild(i); } tr.appendChild(td); });
+          t.appendChild(tr);
+        });
+        part.appendChild(t);
+      } else { var a = el('textarea'); a.rows = 3; a.tabIndex = -1; a.setAttribute('aria-label', 'An answer'); part.appendChild(a); }
+      sheet.appendChild(part);
+    });
   }
 
   // A page on the stage, shown live when it allows being shown inside
@@ -566,7 +593,8 @@
     frameCheck(url, function (c) {
       if (!box.isConnected) return;
       if (c && c.ok) {
-        var f = el('iframe'); f.src = c.url || url; f.title = 'A preview of ' + name; f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); f.setAttribute('loading', 'lazy'); f.tabIndex = -1;
+        // Live and usable: scroll it and try it as people will.
+        var f = el('iframe'); f.src = c.url || url; f.title = 'A preview of ' + name; f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms'); f.setAttribute('loading', 'lazy');
         shot.replaceChildren(f);
       } else {
         box.classList.remove('is-site');
