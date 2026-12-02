@@ -39,7 +39,7 @@ next unchecked item, and writes what it found.
 - [x] P1. Written plan: the file format, the editor's address and
   shape, the install path, co-editing design, the Meet path, and every
   decision only Ben can make, as questions
-- [ ] B1. Prototype the editor at its Open/New address, reading Drive's
+- [x] B1. Prototype the editor at its Open/New address, reading Drive's
   `state` parameter (create in a folder, open by id)
 - [ ] B2. Register Drive UI integration in the Cloud console (after Ben
   answers the install question)
@@ -110,3 +110,23 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   a relay for live editing (fields, not Yjs), Run in Meet through a mark
   on the file, Shared with you through Google's picker in a window, and
   Q1 to Q4 for Ben. Next: B1.
+- **December 2, B1 done and seen live** (adc1108e). `/plan/` reads
+  Drive's `state` (create in `folderId`, open `ids[0]`) and then carries
+  `?file=`; a file opened that way saves itself 3 seconds after a change,
+  unfinished parts included (readers keep only runnable parts), and
+  skips a save when nothing changed. `MyDrive.save` makes every session
+  `application/vnd.humanshaped.session+json`, `<title>.humanshaped`,
+  with `indexableText` and a drawn picture; old `.json` files convert on
+  their next save; the list finds both. **Measured on
+  benwilkoff@gmail.com** with a hand-made `state` aimed at the Human
+  Shaped sessions folder: "Untitled session.humanshaped" appeared there
+  with the new type; typing a name and a card renamed the file and saved
+  ("Saved in your Drive"); a reload of `?file=` reopened the name and
+  the card's words; the token's scopes include `drive.install`; Drive
+  reports `hasThumbnail: true`; `modifiedTime` stayed put while the page
+  sat open (no save loop). 768 unit tests, the four new ones fail on the
+  old code. Test file left: "Drive type test (delete me).humanshaped"
+  (Ben deletes it; the connector cannot). Found: Google's account
+  window opens with a "Claude started debugging" banner that disappears
+  and moves the list up about 60 pixels, so close the banner before
+  choosing an account. Next: B2, Drive UI integration in the console.
