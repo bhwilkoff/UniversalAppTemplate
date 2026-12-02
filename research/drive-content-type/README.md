@@ -333,3 +333,22 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   a Marketplace draft"). Waiting will not change it. Ways forward (Ben's
   call): submit the listing update with the Drive app; or prove it first
   in a separate Cloud project with no listing.
+- **December 2, design pass on the live editor (looked at, element by
+  element).** Same-tab sign-in works (Ben confirmed the address took);
+  the picker works with no key (file-id and browsing views, measured),
+  so the key was removed from the code and deleted from the Cloud
+  project (37579736). Fixed from close looks: a site-wide `.icon` rule
+  (the principles pages' big icons) gave every icon a 1rem bottom margin
+  and the accent color, which threw every icon in the editor off its
+  line; reset inside the editor (a site-wide fix is left for later).
+  Add a part was carrying the global button class: now a quiet dashed
+  row. Family tiles mixed at 26 percent read as gray on dark: now solid
+  family colors with dark icons, and Timer's family a light neutral so
+  its icon shows. Slides had two notes fields (the studio's spoken words
+  and Your notes): one now. Untitled rows no longer read "Slides /
+  Slides". About this session opens with its title. On a phone the
+  title takes its own line and Share is an icon. Seen at 1280 dark, and
+  at 375 dark and light side by side, with live presence showing the
+  other frame on its part. Still heavy: the kit's edit rows for
+  outcomes (a repeated "Outcome" label in a box); the Add a part menu
+  is long inside the narrow rail.
