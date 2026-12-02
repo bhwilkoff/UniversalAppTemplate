@@ -148,10 +148,12 @@
       return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id&supportsAllDrives=true', m.body, m.type).then(function (f) { return f.id; });
     });
   }
-  // The file's version (Drive counts every change) and who saved it last,
+  // The file's latest contents revision (Drive's `version` also counts
+  // changes nobody made to the contents, such as another app opening it or
+  // Drive drawing its picture) and who saved it last,
   // so an editor can tell whether someone else saved since it last looked.
   function meta(token, id) {
-    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=version,lastModifyingUser(displayName,me)');
+    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=headRevisionId,lastModifyingUser(displayName,me)');
   }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 
