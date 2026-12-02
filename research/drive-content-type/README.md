@@ -320,3 +320,16 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
     mode's safety check (not worked around).
   - **Picker key:** Ben chose to test the picker without its key, then
     delete the key if it is not needed.
+- **December 2, why New is missing, measured.** With the same-tab
+  sign-in working, `GET drive/v3/apps/1086485459450?fields=*` as
+  benwilkoff@gmail.com returned `installed: true, authorized: true`, but
+  `supportsCreate: false`, empty descriptions, no open or create
+  address, and only the default shortcut type
+  (`application/vnd.google-apps.drive-sdk.1086485459450`), with
+  `productUrl` the Marketplace listing. So Drive's record of the app
+  carries none of the Drive UI Integration settings saved three hours
+  earlier: it follows the published Marketplace app, which has no Drive
+  app integration yet (the research's "can't be previewed and tested as
+  a Marketplace draft"). Waiting will not change it. Ways forward (Ben's
+  call): submit the listing update with the Drive app; or prove it first
+  in a separate Cloud project with no listing.
