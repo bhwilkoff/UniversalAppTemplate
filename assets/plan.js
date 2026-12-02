@@ -423,6 +423,21 @@
       var it = el('span', 'plan-row-text'); it.appendChild(el('span', 'plan-row-title', 'Import slides')); it.appendChild(el('span', 'plan-row-sub', 'From a PowerPoint file. Long slides become ones that show their points one at a time.')); imp.appendChild(it);
       imp.addEventListener('click', function () { menu.remove(); importSlides(); });
       menu.appendChild(imp);
+      var gs = el('button', 'plan-menu-item plan-menu-import'); gs.type = 'button'; gs.setAttribute('role', 'menuitem');
+      gs.style.setProperty('--fam', 'var(--fam-say)');
+      var gi = el('span', 'plan-row-icon'); gi.appendChild(U.icon('arrow-square-out')); gs.appendChild(gi);
+      var gt = el('span', 'plan-row-text'); gt.appendChild(el('span', 'plan-row-title', 'Import from Google Slides')); gt.appendChild(el('span', 'plan-row-sub', 'Choose slides in your Google Drive, or a PowerPoint file kept there.')); gs.appendChild(gt);
+      gs.addEventListener('click', function () {
+        menu.remove();
+        token().then(function (t) {
+          return D.pickDeck(t).then(function (f) {
+            if (!f) return;
+            said('Getting ' + f.name + ' from Google Drive\u2026');
+            return D.deckFile(t, f).then(importFile);
+          });
+        }).catch(function (e) { if (!e || !e.reconnect) said(e && e.message || 'Those slides could not be imported.', 'problem'); });
+      });
+      menu.appendChild(gs);
     }
     anchor.after(menu);
     var first = menu.querySelector('button'); if (first) first.focus();
@@ -433,8 +448,9 @@
 
   var importInput = $('[data-plan-import]');
   function importSlides() { importInput.value = ''; importInput.click(); }
-  if (importInput) importInput.addEventListener('change', function () {
-      var f = importInput.files && importInput.files[0]; if (!f || !plan) return;
+  if (importInput) importInput.addEventListener('change', function () { importFile(importInput.files && importInput.files[0]); });
+  function importFile(f) {
+      if (!f || !plan) return;
       said('Reading ' + f.name + '\u2026');
       var sent = 0;
       window.PptxImport.read(f, { upload: function (blob, name) {
@@ -449,7 +465,7 @@
         if (r.hidden) bits.push(r.hidden + ' hidden ' + (r.hidden === 1 ? 'slide' : 'slides') + ' left out');
         said(bits.join('; ') + '.');
       }, function (e) { said(e.message, 'problem'); });
-  });
+  }
 
   // ---- the selected part (or About this session) ------------------------------
   function field(label, input, cls) { var l = el('label', 'plan-field' + (cls ? ' ' + cls : '')); l.appendChild(el('span', 'plan-label', label)); l.appendChild(input); return l; }

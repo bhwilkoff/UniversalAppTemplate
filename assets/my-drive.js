@@ -256,6 +256,37 @@
       });
     });
   }
+  // A deck to import: Google Slides or a PowerPoint file in Drive. Choosing
+  // it is what lets this page read it (drive.file).
+  var SLIDES = 'application/vnd.google-apps.presentation', PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  function pickDeck(token) {
+    return loadPicker().then(function () {
+      return new Promise(function (resolve) {
+        var G = root.google.picker;
+        new G.PickerBuilder()
+          .addView(new G.DocsView(G.ViewId.PRESENTATIONS).setMimeTypes(SLIDES + ',' + PPTX).setMode(G.DocsViewMode.GRID))
+          .addView(new G.DocsView(G.ViewId.DOCS).setMimeTypes(SLIDES + ',' + PPTX).setOwnedByMe(false).setMode(G.DocsViewMode.LIST))
+          .setOAuthToken(token).setAppId(root.HUB.googleProject)
+          .setTitle('Choose slides to import')
+          .setCallback(function (d) {
+            if (d[G.Response.ACTION] === G.Action.PICKED) { var f = d[G.Response.DOCUMENTS][0]; resolve({ id: f[G.Document.ID], name: f[G.Document.NAME], type: f[G.Document.MIME_TYPE] }); }
+            else if (d[G.Response.ACTION] === G.Action.CANCEL) resolve(null);
+          }).build().setVisible(true);
+      });
+    });
+  }
+  // The chosen deck as a .pptx file: Google Slides exported (Drive's export
+  // stops at 10 MB), a PowerPoint file read as it is.
+  function deckFile(token, f) {
+    var url = f.type === SLIDES ? API + '/files/' + encodeURIComponent(f.id) + '/export?mimeType=' + encodeURIComponent(PPTX) : API + '/files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true';
+    return fetch(url, { headers: { Authorization: 'Bearer ' + token } }).then(function (r) {
+      if (r.ok) return r.blob();
+      return r.json().catch(function () { return {}; }).then(function (e) {
+        var why = e && e.error && (e.error.errors || [])[0] && e.error.errors[0].reason;
+        throw new Error(why === 'exportSizeLimitExceeded' ? 'Too big for Google Drive to export. In Google Slides, choose File, Download, PowerPoint, and import that file.' : 'Google Drive would not give those slides (' + r.status + ').');
+      });
+    }).then(function (b) { return new File([b], String(f.name || 'Slides').replace(/\.pptx$/i, '') + '.pptx', { type: PPTX }); });
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 
   function open(token, id) {
@@ -297,5 +328,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);
