@@ -170,23 +170,44 @@
     if (pic) h.thumbnail = { image: pic, mimeType: 'image/png' };
     return h;
   }
+  // The file's picture in Drive, drawn like the editor's run of show: the
+  // stage's dark paper, the title large enough to read at card size, the
+  // hour bar colored by kind of part, and how many parts and minutes.
+  var FAM = { talk: '#DCC4F0', card: '#DCC4F0', question: '#8FD6B4', vote: '#8FD6B4', draw: '#F2C879', site: '#F2C879', model: '#F2C879', workbook: '#F2C879', clock: '#C9D1CD' };
+  var MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10 };
   function thumbnail(s) {
     try {
-      var c = document.createElement('canvas'); c.width = 800; c.height = 500;
+      var W = 800, H = 500, X = 56, c = document.createElement('canvas'); c.width = W; c.height = H;
       var g = c.getContext('2d'); if (!g) return null;
-      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 800, 500);
-      g.fillStyle = '#1F4D3A'; g.fillRect(0, 0, 800, 14);
-      g.fillStyle = '#162019'; g.font = '600 52px Commissioner, system-ui, sans-serif';
-      var words = String(s.title || 'A session').split(/\s+/), line = '', y = 120, lines = 0;
+      var font = 'Commissioner, system-ui, sans-serif';
+      g.fillStyle = '#131916'; g.fillRect(0, 0, W, H);
+      // The title, at most two lines, ending in an ellipsis if it runs on.
+      g.fillStyle = '#E8EDEA'; g.font = '600 60px ' + font;
+      var words = String(s.title || 'A session').trim().split(/\s+/), lines = [''];
       words.forEach(function (w) {
-        if (lines > 2) return;
-        if (g.measureText(line + w).width > 700 && line) { g.fillText(line.trim(), 50, y); y += 64; line = ''; lines++; }
-        line += w + ' ';
+        var at = lines.length - 1, next = (lines[at] + ' ' + w).trim();
+        if (g.measureText(next).width <= W - 2 * X || !lines[at]) lines[at] = next;
+        else lines.push(w);
       });
-      if (lines <= 2 && line) g.fillText(line.trim(), 50, y);
-      g.fillStyle = '#4A5550'; g.font = '400 30px Commissioner, system-ui, sans-serif';
-      (s.parts || []).slice(0, 5).forEach(function (p, i) { g.fillText(String(p.title || p.kind).slice(0, 44), 50, 300 + i * 40); });
-      g.fillStyle = '#1F4D3A'; g.font = '600 26px Commissioner, system-ui, sans-serif'; g.fillText('Human Shaped session', 50, 470);
+      if (lines.length > 2) {
+        lines = lines.slice(0, 2);
+        while (g.measureText(lines[1] + '…').width > W - 2 * X && lines[1].indexOf(' ') > 0) lines[1] = lines[1].replace(/\s+\S+$/, '');
+        lines[1] += '…';
+      }
+      lines.forEach(function (l, i) { g.fillText(l, X, 132 + i * 72); });
+      // The hour bar: each part as long as its minutes.
+      var parts = (s.parts || []).filter(function (p) { return p.kind !== 'about'; });
+      var mins = parts.map(function (p) { return Math.max(1, +(p.kind === 'clock' ? p.minutes : p.mins) || MIN[p.kind] || 5); });
+      var total = mins.reduce(function (a, b) { return a + b; }, 0), x = X, bw = W - 2 * X, gap = 6;
+      if (total) mins.forEach(function (m, i) {
+        var w = Math.max(6, (bw - gap * (mins.length - 1)) * m / total);
+        g.fillStyle = FAM[parts[i].kind] || '#C9D1CD';
+        if (g.roundRect) { g.beginPath(); g.roundRect(x, 318, w, 22, 11); g.fill(); } else g.fillRect(x, 318, w, 22);
+        x += w + gap;
+      });
+      g.fillStyle = '#A9B5AF'; g.font = '400 30px ' + font;
+      g.fillText(parts.length ? parts.length + (parts.length === 1 ? ' part, ' : ' parts, ') + total + ' minutes' : 'No parts yet', X, 386);
+      g.fillStyle = '#DCC4F0'; g.font = '600 26px ' + font; g.fillText('Human Shaped session', X, 452);
       return c.toDataURL('image/png').split(',')[1].replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     } catch (e) { return null; }
   }
@@ -331,5 +352,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);
