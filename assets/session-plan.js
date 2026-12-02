@@ -11,7 +11,8 @@
 //   { kind: 'clock', title, minutes }                    a clock for the part
 //   { kind: 'workbook', title, blocks }                  each person answers in their panel
 //   { kind: 'vote', title, prompt }                      Propose and vote: ideas, then votes
-//   { kind: 'draw', title }                              Draw together: the shared whiteboard
+//   { kind: 'draw', title, elements? }                   Draw together: the shared whiteboard,
+//                                                        set up ahead with Excalidraw elements
 //   Any part may also keep minutes (how long it should take) and notes (for
 //   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
@@ -44,6 +45,20 @@
       return o;
     }).filter(Boolean);
   }
+  // A board set up ahead (Draw together): Excalidraw elements the room will
+  // take ('strokes' in tools/rooms/room-logic.js), drawn ones only, no
+  // pictures (the room's board has no images), within the room's limits.
+  var DRAW_MOST = 2000, DRAW_BYTES = 1200000;
+  function drawing(list) {
+    var out = [], bytes = 0;
+    (Array.isArray(list) ? list : []).forEach(function (e) {
+      if (out.length >= DRAW_MOST || !e || typeof e !== 'object' || e.isDeleted || e.type === 'image') return;
+      if (typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(e.id) || !Number.isInteger(e.version) || !Number.isInteger(e.versionNonce)) return;
+      var n = JSON.stringify(e).length; if (n > 60000 || bytes + n > DRAW_BYTES) return;
+      bytes += n; out.push(e);
+    });
+    return out;
+  }
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
   function https(u) { return /^https:\/\/\S+$/.test(String(u || '')) && String(u).length <= 2000; }
 
@@ -66,7 +81,7 @@
       if (p.kind === 'workbook') { var bl = blocks(p.blocks); return bl.length ? { kind: 'workbook', title: title || 'A workbook', blocks: bl } : null; }
       if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
       if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
-      if (p.kind === 'draw') return { kind: 'draw', title: title || 'Draw together' };
+      if (p.kind === 'draw') { var d = { kind: 'draw', title: title || 'Draw together' }, els = drawing(p.elements); if (els.length) d.elements = els; return d; }
       return null;
     }).filter(Boolean);
   }
@@ -84,7 +99,11 @@
     if (p.kind === 'clock') return [{ t: 'clock', seconds: p.minutes * 60, label: p.title }];
     if (p.kind === 'workbook') return [{ t: 'workbook', title: p.title, blocks: p.blocks }];
     if (p.kind === 'vote') return [{ t: 'board', prompt: p.prompt }];
-    if (p.kind === 'draw') return [{ t: 'draw', clear: true }];
+    if (p.kind === 'draw') {
+      var m = [{ t: 'draw', clear: true }], els = p.elements || [];
+      for (var i = 0; i < els.length; i += 150) m.push({ t: 'strokes', elements: els.slice(i, i + 150) });
+      return m;
+    }
     return [];
   }
 
@@ -159,7 +178,7 @@
     return out.join('\n');
   }
 
-  var lib = { KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes };
+  var lib = { drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionPlan = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

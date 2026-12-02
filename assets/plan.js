@@ -232,6 +232,12 @@
     else if (m.k === 'part' && m.v && m.v.id && K[m.v.kind]) {
       var i = partIndex(m.v.id);
       if (i < 0) { plan.parts.push(m.v); refresh(null); }
+      else if (m.v.kind === 'draw' && board && board.id === m.v.id && board.api) {
+        // The open board takes the change in place, keeping its view.
+        plan.parts[i].elements = m.v.elements; plan.parts[i].title = m.v.title; plan.parts[i].notes = m.v.notes;
+        board.api.updateScene({ elements: m.v.elements || [] });
+        drawRail();
+      }
       else {
         // In place, so the open part's fields keep pointing at it.
         var p = plan.parts[i];
@@ -439,6 +445,8 @@
   }
 
   function drawView() {
+    if (board && board.unmount) board.unmount();
+    board = null;
     var v = $('[data-plan-view]'); v.replaceChildren();
     var back = U.button('', 'plan-back', function () { $('[data-plan-work]').setAttribute('data-show', 'rail'); });
     back.appendChild(U.icon('caret-left')); back.appendChild(el('span', null, 'Run of show'));
@@ -474,6 +482,7 @@
     v.appendChild(title);
 
     if (p.kind === 'talk') return drawSlides(v, p);
+    if (p.kind === 'draw') return drawBoard(v, p);
     // The stage beside its fields on a wide screen (it stays in view while
     // you type), above them on a narrow one.
     var split = el('div', 'plan-split'); v.appendChild(split);
@@ -610,6 +619,44 @@
       });
     }
     // Slides keep their notes as each slide's spoken words, in the studio.
+  }
+
+  // Draw together, set up ahead: the stage is the board itself, the same
+  // Excalidraw the call uses (no pictures, as on the room's board). What is
+  // drawn here is on the board when the part runs (SessionPlan.messages).
+  var EXCALIDRAW = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261124f', board = null;
+  function plainElements(list) { return P.drawing(JSON.parse(JSON.stringify(list || []))); }
+  function drawBoard(v, p) {
+    window.EXCALIDRAW_ASSET_PATH = 'https://cdn.jsdelivr.net/npm/@excalidraw/excalidraw@0.18.1/dist/prod/';
+    var wrap = el('div', 'plan-board'); wrap.setAttribute('aria-label', 'The board, as everyone will see it when this part starts');
+    var canvas = el('div', 'plan-board-canvas'); wrap.appendChild(canvas);
+    v.appendChild(wrap);
+    var note = el('p', 'plan-board-note', 'The board starts this way when the part begins.');
+    v.appendChild(note);
+    var side = el('div', 'plan-side is-notes-only'); v.appendChild(side);
+    side.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
+    var id = p.id, timer2 = null, lastJson = JSON.stringify(p.elements || []);
+    board = { id: id, api: null };
+    import(EXCALIDRAW).then(function (X) {
+      if (!canvas.isConnected) return;
+      var root = X.createRoot(canvas), mine = board;
+      root.render(X.createElement(X.Excalidraw, {
+        excalidrawAPI: function (a) { if (a && mine) mine.api = a; },
+        onChange: function (elements) {
+          clearTimeout(timer2);
+          timer2 = setTimeout(function () {
+            var next = plainElements(elements), json = JSON.stringify(next);
+            if (json === lastJson) return;
+            lastJson = json; p.elements = next; keep(); drawRail();
+          }, 700);
+        },
+        aiEnabled: false, langCode: 'en',
+        theme: document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
+        initialData: { elements: p.elements || [], appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true },
+        UIOptions: { tools: { image: false }, canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false, export: false, saveAsImage: true } }
+      }));
+      board.unmount = function () { try { root.unmount(); } catch (e) {} };
+    }, function () { canvas.textContent = 'The drawing tools did not load. Check the connection and try again.'; });
   }
 
   function drawAbout(v) {

@@ -89,3 +89,18 @@ test('Propose and vote and Draw together can be planned and run', () => {
   assert.deepEqual(P.messages(parts[0]), [{ t: 'board', prompt: 'What should we build next?' }]);
   assert.deepEqual(P.messages(parts[1]), [{ t: 'draw', clear: true }]);
 });
+
+test('a board set up ahead keeps its drawn elements, leaves out pictures and deleted ones, and runs in batches the room takes', () => {
+  const el = (id, extra) => Object.assign({ id, type: 'rectangle', version: 1, versionNonce: 7 }, extra);
+  const els = [el('a'), el('b', { isDeleted: true }), el('c', { type: 'image' }), { id: 'bad id!', version: 1, versionNonce: 1 }];
+  for (let i = 0; i < 160; i++) els.push(el('n' + i));
+  const [d] = P.clean([{ kind: 'draw', elements: els }]);
+  assert.equal(d.elements.length, 161);
+  assert.ok(!d.elements.some(e => e.id === 'b' || e.id === 'c'));
+  const m = P.messages(d);
+  assert.deepEqual(m[0], { t: 'draw', clear: true });
+  assert.equal(m.length, 3);
+  assert.equal(m[1].t, 'strokes');
+  assert.equal(m[1].elements.length, 150);
+  assert.deepEqual(P.messages(P.clean([{ kind: 'draw' }])[0]), [{ t: 'draw', clear: true }]);
+});
