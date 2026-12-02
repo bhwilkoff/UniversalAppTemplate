@@ -12,7 +12,12 @@
   function entries(buf) {
     var v = new DataView(buf), end = -1;
     for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (u32(v, i) === 0x06054b50) { end = i; break; }
-    if (end < 0) throw new Error('That file is not a PowerPoint file.');
+    if (end < 0) {
+      var head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+      // An older PowerPoint file (.ppt) is not a zip at all.
+      if (head[0] === 0xD0 && head[1] === 0xCF && head[2] === 0x11 && head[3] === 0xE0) throw new Error('That is an older PowerPoint file (.ppt). Open it in PowerPoint, Keynote, or Google Slides, save it as .pptx, and import that.');
+      throw new Error(head[0] === 0x50 && head[1] === 0x4B ? 'That file could not be opened. It may be damaged; try saving it again as .pptx.' : 'That file is not a PowerPoint file.');
+    }
     var count = u16(v, end + 10), at = u32(v, end + 16), map = {}, dec = new TextDecoder();
     for (var n = 0; n < count; n++) {
       if (u32(v, at) !== 0x02014b50) break;
@@ -61,7 +66,23 @@
 
       function oneSlide(path, i) {
         return Promise.all([xml(path), rels(path)]).then(function (x) {
-          var d = x[0], r = x[1], s = { hidden: d.documentElement.getAttribute('show') === '0', texts: [], notes: [], picture: null };
+          var d = x[0], r = x[1], s = { hidden: d.documentElement.getAttribute('show') === '0', texts: [], tables: [], notes: [], picture: null };
+          // Tables, as rows of cell words.
+          Array.prototype.forEach.call(all(d, 'tbl'), function (t) {
+            s.tables.push(Array.prototype.map.call(all(t, 'tr'), function (tr) {
+              return Array.prototype.map.call(all(tr, 'tc'), function (tc) { return Array.prototype.map.call(all(tc, 't'), function (n) { return n.textContent; }).join(' '); });
+            }));
+          });
+          // SmartArt keeps its words in a diagram part: they come in as points.
+          var diagrams = Array.prototype.map.call(all(d, 'relIds'), function (ri) {
+            var rel = r[ri.getAttribute('r:dm') || attrNS(ri, 'dm')];
+            return rel ? xml(rel.path).then(function (dd) {
+              if (!dd) return;
+              var words = Array.prototype.filter.call(all(dd, 'pt'), function (pt) { var ty = pt.getAttribute('type'); return !ty || ty === 'node'; })
+                .map(function (pt) { return Array.prototype.map.call(all(pt, 't'), function (n) { return n.textContent; }).join(' '); }).filter(function (w) { return w.trim(); });
+              if (words.length) s.texts.push({ ph: '', x: 0, y: 1e12, paras: words.map(function (w) { return { text: w, lvl: 0 }; }) });
+            }) : Promise.resolve();
+          });
           Array.prototype.forEach.call(all(d, 'sp'), function (sp) {
             var ph = all(sp, 'ph')[0], off = all(sp, 'off')[0];
             var paras = [];
@@ -93,7 +114,7 @@
             var type = /\.png$/i.test(best.path) ? 'image/png' : /\.gif$/i.test(best.path) ? 'image/gif' : /\.webp$/i.test(best.path) ? 'image/webp' : 'image/jpeg';
             return o.upload(new Blob([b], { type: type }), 'Slide ' + (i + 1) + ' ' + best.path.split('/').pop());
           }).then(function (url) { s.picture = best.alt; s.pictureUrl = url; }, function () {}) : Promise.resolve();
-          return Promise.all([notes, pic]).then(function () { return s; });
+          return Promise.all([notes, pic].concat(diagrams)).then(function () { return s; });
         });
       }
     });

@@ -79,3 +79,10 @@ test('the count and the slides to look at follow the slides the import made', ()
   assert.equal(d.slides, 4);
   assert.deepEqual(d.looks.map(l => l.n), [3, 4]);
 });
+
+test('a table comes in as a table block, and then only four points stay', () => {
+  const r = L.slide({ texts: [title('Results'), body(['a', 'b', 'c', 'd', 'e'])], tables: [[['Name', 'Count'], ['First', '3'], ['Second | x', '5']]] });
+  assert.match(r.text, /```sheet\nName \| Count\n--- \| ---\nFirst \| 3\nSecond \/ x \| 5\n```/);
+  assert.ok(!/kinetic/.test(r.text));
+  assert.match(r.text, /> e$/);
+});

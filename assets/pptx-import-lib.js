@@ -3,7 +3,8 @@
 // pptx-import.js reads the file and hands each slide here as plain data, so
 // these rules are tested in tools/test/pptx-import.test.mjs.
 //
-// A slide is { title, sub, hidden, texts: [{ ph, x, y, paras: [{ text, lvl }] }], notes: [text], picture: alt|null }
+// A slide is { hidden, texts: [{ ph, x, y, paras: [{ text, lvl }] }], tables: [[[cell]]], notes: [text], picture: alt|null }
+//   A SmartArt diagram arrives as a text shape of its words; a table as rows of cells.
 //   ph: the placeholder type ('title', 'ctrTitle', 'subTitle', 'body', ...) or ''.
 //
 // The rules (Ben, December 2, 2026: "We are attempting to provide better
@@ -45,6 +46,10 @@
     if (title) lines.push('## ' + title + (isCover && !points.length ? ' {.title}' : ''));
     if (isCover && !points.length) sub.forEach(function (t) { lines.push('', t); });
     else if (sub.length) points = sub.concat(points);
+    // A slide holds one block: a table, when it has one, is it, and then
+    // only four points stay (the rest are spoken words) rather than a kinetic slide.
+    var table = (s.tables || []).filter(function (t) { return t.length && t[0].length; })[0];
+    if (table && points.length > MOST_POINTS) { spoken = points.slice(MOST_POINTS).concat(spoken); points = points.slice(0, MOST_POINTS); changed.push('long'); }
     if (points.length > MOST_KINETIC) { spoken = points.slice(MOST_KINETIC).concat(spoken); points = points.slice(0, MOST_KINETIC); changed.push('long'); }
     if (points.length > MOST_POINTS) {
       lines.push('', '```kinetic', '---', 'kind: stack', '---');
@@ -54,6 +59,13 @@
     } else if (points.length) {
       lines.push('');
       points.forEach(function (t) { lines.push('- ' + t); });
+    }
+    if (table) {
+      var cell = function (c) { return clean(c).replace(/\|/g, '/') || ' '; }, width = table[0].length;
+      lines.push('', '```sheet', table[0].map(cell).join(' | '), table[0].map(function () { return '---'; }).join(' | '));
+      table.slice(1).forEach(function (r) { var row = r.slice(0, width); while (row.length < width) row.push(''); lines.push(row.map(cell).join(' | ')); });
+      lines.push('```');
+      if ((s.tables || []).length > 1) changed.push('tables');
     }
     var picture = s.picture != null ? '![' + clean(s.picture).replace(/[\[\]]/g, '') + '](' + (s.pictureUrl || 'about:blank') + ')' : '';
     // A kinetic slide carries pictures only on its points, so its picture
