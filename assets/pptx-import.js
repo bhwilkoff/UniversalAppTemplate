@@ -176,9 +176,10 @@
     return loadPdfJs().then(function (lib) {
       return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; });
     }).then(function (doc) {
-      var n = Math.min(doc.numPages, MOST_PAGES), out = [], i = 1;
+      // Pages render one after another; up to four go to Drive at once.
+      var n = Math.min(doc.numPages, MOST_PAGES), out = [], i = 1, flying = [], done = 0;
       function next() {
-        if (i > n) return Promise.resolve();
+        if (i > n) return Promise.all(flying);
         return doc.getPage(i).then(function (page) {
           var base = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(3, 1600 / base.width) });
           var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
@@ -187,9 +188,13 @@
             page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () { return new Promise(function (y) { c.toBlob(y, 'image/jpeg', 0.85); }); }),
             page.getTextContent().then(function (t) { return t.items.map(function (x) { return x.str; }).join(' '); }, function () { return ''; })
           ]).then(function (got) {
-            return o.upload(got[0], 'Page ' + i + ' of ' + String(file.name || 'slides').replace(/\.pdf$/i, '') + '.jpg').then(function (url) {
-              out.push(root.PptxImportLib.pageSlide(got[1], url)); i++; return next();
+            var at = i - 1;
+            var up = o.upload(got[0], 'Page ' + i + ' of ' + String(file.name || 'slides').replace(/\.pdf$/i, '') + '.jpg', true).then(function (url) {
+              out[at] = root.PptxImportLib.pageSlide(got[1], url);
+              done += 1; if (o.progress) o.progress(done, n);
             });
+            flying.push(up); i++;
+            return (flying.length >= 4 ? flying.shift() : Promise.resolve()).then(next);
           });
         });
       }

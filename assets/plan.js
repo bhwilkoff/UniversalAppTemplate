@@ -453,8 +453,8 @@
       if (!f || !plan) return;
       said('Reading ' + f.name + '\u2026');
       var sent = 0;
-      window.PptxImport.read(f, { upload: function (blob, name) {
-        sent += 1; said('Reading ' + f.name + '\u2026 adding picture ' + sent + ' to your Google Drive');
+      window.PptxImport.read(f, { progress: function (k, n) { said('Reading ' + f.name + ', page ' + k + ' of ' + n + '\u2026'); }, upload: function (blob, name, page) {
+        if (!page) { sent += 1; said('Reading ' + f.name + '\u2026 adding picture ' + sent + ' to your Google Drive'); }
         return token().then(function (t) { return D.picture(t, blob, name); });
       } }).then(function (r) {
         if (!r.slides) return said('That file has no slides with words or pictures.', 'problem');
