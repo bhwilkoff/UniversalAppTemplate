@@ -330,7 +330,8 @@
     var list = el('ol', 'plan-rows');
     list.appendChild(row('about', 'house', 'About this session', aboutLine(), '', 'say'));
     plan.parts.forEach(function (p, i) {
-      var r = row(p.id, K[p.kind].icon, p.title || K[p.kind].name, needs(p) || K[p.kind].name, minutes(p) ? minutes(p) + ' min' : '', K[p.kind].fam, !!needs(p));
+      // The second line names the kind only under a title of its own.
+      var r = row(p.id, K[p.kind].icon, p.title || K[p.kind].name, needs(p) || (p.title ? K[p.kind].name : ''), minutes(p) ? minutes(p) + ' min' : '', K[p.kind].fam, !!needs(p));
       // Drag a row to move its part; the part's own buttons move it too.
       r.draggable = true;
       r.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', String(i)); r.classList.add('is-dragging'); });
@@ -363,7 +364,7 @@
     var ic = el('span', 'plan-row-icon'); ic.appendChild(U.icon(icon)); b.appendChild(ic);
     var txt = el('span', 'plan-row-text');
     txt.appendChild(el('span', 'plan-row-title', title));
-    txt.appendChild(el('span', 'plan-row-sub' + (warn ? ' is-warn' : ''), sub));
+    if (sub) txt.appendChild(el('span', 'plan-row-sub' + (warn ? ' is-warn' : ''), sub));
     b.appendChild(txt);
     if (mins) b.appendChild(el('span', 'plan-row-mins', mins));
     var who = el('span', 'plan-row-who'); who.setAttribute('data-plan-who', id); b.appendChild(who);
@@ -440,7 +441,7 @@
     head.appendChild(kind);
     var tools = el('div', 'plan-part-tools');
     if (p.kind !== 'clock') {
-      var mins = el('input', 'plan-mins'); mins.type = 'number'; mins.min = 1; mins.max = 120; mins.value = p.mins || '';
+      var mins = el('input', 'plan-mins'); mins.type = 'number'; mins.min = 1; mins.max = 120; mins.value = p.mins || ''; mins.placeholder = String(DEFAULT_MIN[p.kind] || 5);
       mins.setAttribute('aria-label', 'Minutes');
       mins.addEventListener('input', function () { var n = Math.round(Number(mins.value)); p.mins = n > 0 ? Math.min(n, 120) : undefined; keep(); drawRail(); });
       var ml = el('label', 'plan-mins-wrap'); ml.appendChild(mins); ml.appendChild(el('span', null, 'min'));
@@ -557,7 +558,7 @@
         upload: function (file) { return token().then(function (t) { return D.picture(t, file, file.name); }); }
       });
     }
-    v.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
+    // Slides keep their notes as each slide's spoken words, in the studio.
   }
 
   function drawAbout(v) {

@@ -89,7 +89,7 @@ newcomer cannot see by looking, so it earns its sentence).
 
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach
-the stage). Words on screens follow session-content-rules: a title that
+the stage). Slides keep theirs as each slide's spoken words in the slide studio, so a slides part has no second notes field. Words on screens follow session-content-rules: a title that
 states the one point, a few short lines at most.
 
 ## Words
