@@ -451,3 +451,30 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   sub-point in spoken words. Keynote files are refused with the export
   instruction. Next: phase 2, Google Slides through Google's picker
   exported to .pptx (then this same reader).
+- **December 2, slide import tested on other people's decks** (Ben: "please
+  use someone else's rather than one of mine"). 17 public .pptx files from
+  Apache POI's test data (conference talks, lectures, a LibreOffice export,
+  a Keynote export, Japanese text, SmartArt, tables, grouped shapes), kept
+  only in the session scratchpad. Counted what they hold: sub-points 41
+  slides, tables 19, two columns 16, charts 11, numbered lists 7, links 3.
+  Built (Ben: "If there are things ... we should be able to display (like
+  tables) but that we don't currently support, let's build support for
+  them!"): tables become table blocks, merged-cell tables close up (a banner
+  row becomes the title, empty columns go); charts become chart slides from
+  the numbers saved in the file (bars, line, pie; a chart beats a table of
+  the same numbers); side-by-side boxes become Two columns; numbered lists
+  of five or more become a path; links keep their address in the spoken
+  words; a point over 25 words is spoken; a picture description that is
+  only a file name is dropped; an older .ppt and a damaged file each say
+  what to do. Sub-points stay spoken words, per Ben. **Found and fixed a
+  renderer bug that was not about import:** a slide with words that ends on
+  its picture (the editor's own Picture example) lost its points and
+  swallowed the slide after it in the preview and on the stage;
+  `SlidesLib.deck` now puts a notes line after such a picture. **Measured**:
+  all 17 read (one is a broken zip and says so; SmartArt and grouped-shape
+  files with no words give 0 slides, correctly); the LibreOffice deck
+  imported through the real button shows its pie charts with the right
+  numbers and its first slide's points beside its picture, preview and
+  panel in step. Not yet: links on the slide itself, sub-points kept as
+  indents, EMF/WMF pictures (browsers cannot draw them), a status while
+  pictures upload (a 4-picture deck sat at "Reading" about 15 seconds).
