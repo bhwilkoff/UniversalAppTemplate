@@ -170,6 +170,40 @@
   function meta(token, id) {
     return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=headRevisionId,lastModifyingUser(displayName,me)');
   }
+  // Google's file picker, showing sessions shared with you and your own.
+  // Under drive.file, Human Shaped reaches a file someone shared only once
+  // the person chooses it here (or opens it from Drive); then it is in their
+  // list everywhere, the add-on included. Resolves the chosen file, or null.
+  var picker = null;
+  function loadPicker() {
+    if (root.google && root.google.picker) return Promise.resolve();
+    if (picker) return picker;
+    picker = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://apis.google.com/js/api.js'; s.async = true;
+      s.onload = function () { root.gapi.load('picker', { callback: resolve, onerror: function () { picker = null; reject(new Error('Google\'s picker did not load')); } }); };
+      s.onerror = function () { picker = null; reject(new Error('Google could not be reached')); };
+      document.head.appendChild(s);
+    });
+    return picker;
+  }
+  function pick(token) {
+    if (!root.HUB || !root.HUB.pickerKey) return Promise.reject(new Error('Google\'s picker is not set up on this site'));
+    return loadPicker().then(function () {
+      return new Promise(function (resolve) {
+        var G = root.google.picker;
+        var shared = new G.DocsView(G.ViewId.DOCS).setMimeTypes(TYPE).setOwnedByMe(false).setMode(G.DocsViewMode.LIST);
+        var mine = new G.DocsView(G.ViewId.DOCS).setMimeTypes(TYPE + ',application/json').setOwnedByMe(true).setMode(G.DocsViewMode.LIST);
+        new G.PickerBuilder().addView(shared).addView(mine)
+          .setOAuthToken(token).setDeveloperKey(root.HUB.pickerKey).setAppId(root.HUB.googleProject)
+          .setTitle('Choose a session')
+          .setCallback(function (d) {
+            if (d[G.Response.ACTION] === G.Action.PICKED) { var f = d[G.Response.DOCUMENTS][0]; resolve({ id: f[G.Document.ID], name: f[G.Document.NAME] }); }
+            else if (d[G.Response.ACTION] === G.Action.CANCEL) resolve(null);
+          }).build().setVisible(true);
+      });
+    });
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 
   function open(token, id) {
@@ -211,5 +245,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, pick: pick, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

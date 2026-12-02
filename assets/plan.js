@@ -379,6 +379,16 @@
     D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
       .then(function () { said('In the call, open Human Shaped from Activities. This session is at the top of its list.'); }, function (e) { said(e.message, 'problem'); });
   });
+  // A session someone shared: chosen once in Google's picker, it opens here
+  // like a file opened from Drive (and is in the add-on's list from then on).
+  // ?pick=1 is the add-on's way here, since the picker is wider than Meet's panel.
+  $('[data-plan-pick]').addEventListener('click', function () {
+    D.connect().then(function (token) { return D.pick(token); }).then(function (f) {
+      if (!f) return;
+      if (/[?&]pick=1/.test(location.search)) return said(D.title(f) + ' is in your sessions in Human Shaped now. In the call, choose Show my Drive sessions.');
+      drive = { action: 'open', id: f.id }; fromDrive();
+    }, function (e) { said(e.message, 'problem'); });
+  });
   // drive.install puts Human Shaped in Drive's New and Open with menus for
   // this Google account (research/drive-content-type/PLAN.md).
   $('[data-plan-install]').addEventListener('click', function () {

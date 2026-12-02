@@ -274,6 +274,13 @@
           else { nowKey = null; drawNow(); }
         }); }, function (e) { said.textContent = e.message; });
       }), wrap.children[1] || null);
+      // A session someone shared reaches Human Shaped once its person chooses
+      // it in Google's picker, which is wider than this panel: its own window.
+      if (window.MyDrive) {
+        var find = el('a', 'link-button open-session-find', 'Find a session shared with you');
+        find.href = 'https://humanshaped.org/plan/?pick=1'; find.target = '_blank'; find.rel = 'noopener';
+        wrap.appendChild(find);
+      }
       wrap.appendChild(said);
       return wrap;
     }

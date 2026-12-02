@@ -10,7 +10,13 @@ window.HUB = {
   // The relay that streams exchange videos from their owners' Drive
   // (tools/video-relay, a Cloudflare Worker). It serves only files that
   // are videos in an exchange.
-  videoRelay: 'https://humanshaped-video.benwilkoff.workers.dev'
+  videoRelay: 'https://humanshaped-video.benwilkoff.workers.dev',
+  // Google's file picker, for choosing a session someone shared (MyDrive.pick).
+  // A browser key, public by design: Google accepts it only for the Picker
+  // API and only from https://humanshaped.org pages ("Session picker" in the
+  // human-shaped Cloud project's credentials).
+  pickerKey: 'AIzaSyBpaLk9xDmC1i-lKsbXz5IPySeBmKTjMY8',
+  googleProject: '1086485459450'
 };
 
 // One connection per page, shared by every script on it (AGENTS.md: "All
