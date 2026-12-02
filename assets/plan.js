@@ -415,12 +415,37 @@
       });
       menu.appendChild(b);
     });
+    // Slides from another app, made into a new Slides part (research-slide-import.md).
+    if (window.PptxImport) {
+      var imp = el('button', 'plan-menu-item plan-menu-import'); imp.type = 'button'; imp.setAttribute('role', 'menuitem');
+      imp.style.setProperty('--fam', 'var(--fam-say)');
+      var ii = el('span', 'plan-row-icon'); ii.appendChild(U.icon('arrow-square-out')); imp.appendChild(ii);
+      var it = el('span', 'plan-row-text'); it.appendChild(el('span', 'plan-row-title', 'Import slides')); it.appendChild(el('span', 'plan-row-sub', 'From a PowerPoint file. Long slides become ones that show their points one at a time.')); imp.appendChild(it);
+      imp.addEventListener('click', function () { menu.remove(); importSlides(); });
+      menu.appendChild(imp);
+    }
     anchor.after(menu);
     var first = menu.querySelector('button'); if (first) first.focus();
     function close(e) { if (!menu.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { menu.remove(); document.removeEventListener('click', close, true); } }
     setTimeout(function () { document.addEventListener('click', close, true); });
     menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu.remove(); anchor.focus(); } });
   }
+
+  var importInput = $('[data-plan-import]');
+  function importSlides() { importInput.value = ''; importInput.click(); }
+  if (importInput) importInput.addEventListener('change', function () {
+      var f = importInput.files && importInput.files[0]; if (!f || !plan) return;
+      said('Reading ' + f.name + '\u2026');
+      window.PptxImport.read(f, { upload: function (blob, name) { return token().then(function (t) { return D.picture(t, blob, name); }); } }).then(function (r) {
+        if (!r.slides) return said('That file has no slides with words or pictures.', 'problem');
+        var p = { kind: 'talk', title: f.name.replace(/\.[^.]+$/, '').slice(0, 120), slides: r.text, mins: Math.min(120, Math.max(5, r.slides)) };
+        plan.parts.push(p); ensureIds(); keep(); select(p.id);
+        var bits = [r.slides + (r.slides === 1 ? ' slide' : ' slides') + ' imported'];
+        if (r.looks.length) bits.push('look at ' + (r.looks.length === 1 ? 'slide ' : 'slides ') + r.looks.map(function (x) { return x.n; }).join(', ') + ' (their words were moved or set to show one at a time)');
+        if (r.hidden) bits.push(r.hidden + ' hidden ' + (r.hidden === 1 ? 'slide' : 'slides') + ' left out');
+        said(bits.join('; ') + '.');
+      }, function (e) { said(e.message, 'problem'); });
+  });
 
   // ---- the selected part (or About this session) ------------------------------
   function field(label, input, cls) { var l = el('label', 'plan-field' + (cls ? ' ' + cls : '')); l.appendChild(el('span', 'plan-label', label)); l.appendChild(input); return l; }

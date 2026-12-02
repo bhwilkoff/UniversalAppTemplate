@@ -1,0 +1,110 @@
+// Reading a PowerPoint file (.pptx) in the browser, with nothing sent
+// anywhere but the person's own Drive (for pictures). A .pptx is a zip of
+// XML: the zip is read here with the browser's own DecompressionStream and
+// the XML with DOMParser, and each slide is handed to PptxImportLib as plain
+// data (research/drive-content-type/research-slide-import.md).
+//
+//   PptxImport.read(file, { upload(blob, name) -> Promise<url> }) -> Promise<{ text, slides, hidden, looks }>
+(function (root) {
+  // ---- the zip: its central directory, then each wanted entry -------------
+  function u16(v, o) { return v.getUint16(o, true); }
+  function u32(v, o) { return v.getUint32(o, true); }
+  function entries(buf) {
+    var v = new DataView(buf), end = -1;
+    for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (u32(v, i) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('That file is not a PowerPoint file.');
+    var count = u16(v, end + 10), at = u32(v, end + 16), map = {}, dec = new TextDecoder();
+    for (var n = 0; n < count; n++) {
+      if (u32(v, at) !== 0x02014b50) break;
+      var method = u16(v, at + 10), size = u32(v, at + 20), nameLen = u16(v, at + 28), extra = u16(v, at + 30), comment = u16(v, at + 32), local = u32(v, at + 42);
+      var name = dec.decode(new Uint8Array(buf, at + 46, nameLen));
+      map[name] = { method: method, size: size, local: local };
+      at += 46 + nameLen + extra + comment;
+    }
+    return map;
+  }
+  function bytes(buf, e) {
+    var v = new DataView(buf), start = e.local + 30 + u16(v, e.local + 26) + u16(v, e.local + 28);
+    var data = new Uint8Array(buf, start, e.size);
+    if (e.method === 0) return Promise.resolve(data);
+    if (e.method !== 8) return Promise.reject(new Error('Part of that file is packed in a way this cannot read.'));
+    var s = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(s).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+
+  function read(file, o) {
+    o = o || {};
+    var L = root.PptxImportLib;
+    if (/\.key$/i.test(file.name || '')) return Promise.reject(new Error('Keynote files cannot be read here. In Keynote, choose File, Export To, PowerPoint, then import that file.'));
+    return file.arrayBuffer().then(function (buf) {
+      var zip = entries(buf), dec = new TextDecoder();
+      function text(name) { return zip[name] ? bytes(buf, zip[name]).then(function (b) { return dec.decode(b); }) : Promise.resolve(''); }
+      function xml(name) { return text(name).then(function (t) { return t ? new DOMParser().parseFromString(t, 'application/xml') : null; }); }
+      function rels(name) {
+        var dir = name.replace(/[^/]*$/, ''), relName = dir + '_rels/' + name.slice(dir.length) + '.rels';
+        return xml(relName).then(function (d) {
+          var out = {};
+          if (d) Array.prototype.forEach.call(d.getElementsByTagName('Relationship'), function (r) {
+            var t = r.getAttribute('Target') || '', path = /^\//.test(t) ? t.slice(1) : resolve(dir, t);
+            out[r.getAttribute('Id')] = { type: (r.getAttribute('Type') || '').split('/').pop(), path: path };
+          });
+          return out;
+        });
+      }
+      if (!zip['ppt/presentation.xml']) throw new Error('That file is not a PowerPoint file.');
+      return Promise.all([xml('ppt/presentation.xml'), rels('ppt/presentation.xml')]).then(function (x) {
+        var order = Array.prototype.map.call(all(x[0], 'sldId'), function (s) { var r = x[1][s.getAttribute('r:id') || attrNS(s, 'id')]; return r && r.path; }).filter(Boolean);
+        return order.reduce(function (p, path, i) {
+          return p.then(function (list) { return oneSlide(path, i).then(function (s) { list.push(s); return list; }); });
+        }, Promise.resolve([]));
+      }).then(function (slides) { return L.deck(slides); });
+
+      function oneSlide(path, i) {
+        return Promise.all([xml(path), rels(path)]).then(function (x) {
+          var d = x[0], r = x[1], s = { hidden: d.documentElement.getAttribute('show') === '0', texts: [], notes: [], picture: null };
+          Array.prototype.forEach.call(all(d, 'sp'), function (sp) {
+            var ph = all(sp, 'ph')[0], off = all(sp, 'off')[0];
+            var paras = [];
+            Array.prototype.forEach.call(all(sp, 'p'), function (p) {
+              var pPr = all(p, 'pPr')[0], t = Array.prototype.map.call(all(p, 't'), function (n) { return n.textContent; }).join('');
+              paras.push({ text: t, lvl: pPr && pPr.getAttribute('lvl') ? +pPr.getAttribute('lvl') : 0 });
+            });
+            if (paras.some(function (p) { return p.text.trim(); })) s.texts.push({ ph: ph ? (ph.getAttribute('type') || 'body') : '', x: off ? +off.getAttribute('x') : 0, y: off ? +off.getAttribute('y') : 0, paras: paras });
+          });
+          // The largest picture on the slide, if it is one a browser can show.
+          var best = null;
+          Array.prototype.forEach.call(all(d, 'pic'), function (pic) {
+            var blip = all(pic, 'blip')[0], ext = all(pic, 'ext')[0], pr = all(pic, 'cNvPr')[0];
+            var rid = blip && (blip.getAttribute('r:embed') || attrNS(blip, 'embed')), rel = rid && r[rid];
+            if (!rel || !/\.(png|jpe?g|gif|webp)$/i.test(rel.path)) return;
+            var area = ext ? (+ext.getAttribute('cx')) * (+ext.getAttribute('cy')) : 0;
+            if (!best || area > best.area) best = { area: area, path: rel.path, alt: (pr && (pr.getAttribute('descr') || pr.getAttribute('title'))) || '' };
+          });
+          var notesRel = Object.keys(r).map(function (k) { return r[k]; }).filter(function (q) { return q.type === 'notesSlide'; })[0];
+          var notes = notesRel ? xml(notesRel.path).then(function (nd) {
+            if (!nd) return;
+            Array.prototype.forEach.call(all(nd, 'sp'), function (sp) {
+              var ph = all(sp, 'ph')[0];
+              if (!ph || ph.getAttribute('type') !== 'body') return;
+              Array.prototype.forEach.call(all(sp, 'p'), function (p) { var t = Array.prototype.map.call(all(p, 't'), function (n) { return n.textContent; }).join(''); if (t.trim()) s.notes.push(t); });
+            });
+          }) : Promise.resolve();
+          var pic = best && !s.hidden && o.upload ? bytes(buf, zip[best.path] || { size: 0 }).then(function (b) {
+            var type = /\.png$/i.test(best.path) ? 'image/png' : /\.gif$/i.test(best.path) ? 'image/gif' : /\.webp$/i.test(best.path) ? 'image/webp' : 'image/jpeg';
+            return o.upload(new Blob([b], { type: type }), 'Slide ' + (i + 1) + ' ' + best.path.split('/').pop());
+          }).then(function (url) { s.picture = best.alt; s.pictureUrl = url; }, function () {}) : Promise.resolve();
+          return Promise.all([notes, pic]).then(function () { return s; });
+        });
+      }
+    });
+  }
+  function all(d, local) { return d ? Array.prototype.slice.call(d.getElementsByTagNameNS('*', local)) : []; }
+  function attrNS(n, local) { for (var i = 0; i < n.attributes.length; i++) if (n.attributes[i].localName === local) return n.attributes[i].value; return null; }
+  function resolve(dir, t) {
+    var parts = (dir + t).split('/'), out = [];
+    parts.forEach(function (p) { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); });
+    return out.join('/');
+  }
+
+  root.PptxImport = { read: read };
+})(typeof window !== 'undefined' ? window : this);
