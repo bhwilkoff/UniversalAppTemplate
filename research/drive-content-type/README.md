@@ -45,7 +45,7 @@ next unchecked item, and writes what it found.
   answers the install question)
 - [ ] V1. Verify in real Chrome: New > Human Shaped Session makes a file
   in the folder, double-click reopens it, a shared person opens it
-- [ ] B3. Co-editing, V2. two profiles editing one file at once
+- [x] B3. Safe saves (merge). - [ ] V2. two people editing one file at once (two windows of one account seen; two accounts not yet)
 - [ ] B4. Run in Meet from the editor, and the add-on opening a file
   shared with you; V3. in a real call
 
@@ -147,3 +147,25 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   Settings > Manage apps lists "Human Shaped" with no description, so
   Drive has not picked up the new settings yet (its docs: up to 24 hours
   for icons). Recheck each tick.
+- **December 2, B3 done and seen live.** `assets/session-merge.js`
+  (three-way merge by part `id`, field by field; whoever alone changed a
+  value wins, a field both changed keeps mine and is named; their
+  reorder kept when I only edited words; 7 tests). `/plan/` checks the
+  file's `headRevisionId` before each save and merges with what is in
+  Drive when it moved, then says so ("Ana saved too, and their changes
+  are in. Where you both changed X, yours was kept."). First run used
+  Drive's `version`, which also rises when another window merely opens
+  the file, so it cried wolf; `headRevisionId` changes only with the
+  contents. **Measured** in two windows of one account (fresh code
+  confirmed by script versions): A's two saves both "Saved in your
+  Drive"; B, holding the older copy, changed the card's title and got
+  "saved in another window too, and those changes are in", Drive holding
+  B's title with A's newer words; both changing the words gave B's
+  message naming the part, B's words kept. Left as designed until the
+  relay: an open window does not update until its own next save. Known
+  gap: a save landing between the check and the write is still lost
+  (window of about a second; draw.io's `If-Match` on v2 to try).
+  Testing note: the browser served a cached `/plan/` page once; add a
+  throwaway query (`&r=`) and confirm script versions before measuring.
+  Ben asked me to stop pulling focus with Google's window: test tabs
+  now share one token through the site's own storage, removed after.
