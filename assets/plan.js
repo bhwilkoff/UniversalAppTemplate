@@ -391,6 +391,17 @@
   // A session someone shared: chosen once in Google's picker, it opens here
   // like a file opened from Drive (and is in the add-on's list from then on).
   // ?pick=1 is the add-on's way here, since the picker is wider than Meet's panel.
+  function chosen(f) {
+    if (!f) return;
+    if (/[?&]pick=1/.test(location.search)) return said(D.title(f) + ' is in your sessions in Human Shaped now. In the call, choose Show my Drive sessions.');
+    drive = { action: 'open', id: f.id }; fromDrive();
+  }
+  $('[data-plan-link]').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var id = D.idFromLink($('[data-plan-link-input]').value);
+    if (!id) return said('That is not a Google Drive link to a file.', 'problem');
+    D.connect().then(function (token) { return D.pick(token, id); }).then(chosen, function (e) { said(e.message, 'problem'); });
+  });
   $('[data-plan-pick]').addEventListener('click', function () {
     D.connect().then(function (token) { return D.pick(token); }).then(function (f) {
       if (!f) return;

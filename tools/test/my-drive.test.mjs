@@ -60,3 +60,10 @@ test('a session marked to run in the last six hours lists first; an old mark doe
   assert.equal(D.where(files[1]), 'In your Drive');
   assert.equal(D.where(files[3]), 'Shared with you');
 });
+
+test('a Drive link gives its file id; other text does not', () => {
+  assert.equal(D.idFromLink('https://drive.google.com/file/d/1HbzQMb2Snd_AjDgxNdL7w3shOYLAwD1C/view?usp=sharing'), '1HbzQMb2Snd_AjDgxNdL7w3shOYLAwD1C');
+  assert.equal(D.idFromLink('https://drive.google.com/open?id=1HbzQMb2Snd_AjDgxNdL7w3shOYLAwD1C'), '1HbzQMb2Snd_AjDgxNdL7w3shOYLAwD1C');
+  assert.equal(D.idFromLink('https://example.org/'), null);
+  assert.equal(D.idFromLink(''), null);
+});

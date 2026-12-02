@@ -187,14 +187,24 @@
     });
     return picker;
   }
-  function pick(token) {
+  // The file id in a Drive link (drive.google.com/file/d/<id>/..., ?id=<id>), or null.
+  function idFromLink(text) {
+    var m = /\/d\/([\w-]{20,})/.exec(String(text || '')) || /[?&]id=([\w-]{20,})/.exec(String(text || '')) || /^\s*([\w-]{25,})\s*$/.exec(String(text || ''));
+    return m ? m[1] : null;
+  }
+  // With fileId, the picker opens on that one file (DocsView.setFileIds), which
+  // works the moment a file is shared; its search can lag a new share by minutes.
+  function pick(token, fileId) {
     if (!root.HUB || !root.HUB.pickerKey) return Promise.reject(new Error('Google\'s picker is not set up on this site'));
     return loadPicker().then(function () {
       return new Promise(function (resolve) {
         var G = root.google.picker;
         var shared = new G.DocsView(G.ViewId.DOCS).setMimeTypes(TYPE).setOwnedByMe(false).setMode(G.DocsViewMode.LIST);
         var mine = new G.DocsView(G.ViewId.DOCS).setMimeTypes(TYPE + ',application/json').setOwnedByMe(true).setMode(G.DocsViewMode.LIST);
-        new G.PickerBuilder().addView(shared).addView(mine)
+        var b = new G.PickerBuilder();
+        if (fileId) b.addView(new G.DocsView(G.ViewId.DOCS).setFileIds(fileId).setMode(G.DocsViewMode.LIST));
+        else b.addView(shared).addView(mine);
+        b
           .setOAuthToken(token).setDeveloperKey(root.HUB.pickerKey).setAppId(root.HUB.googleProject)
           .setTitle('Choose a session')
           .setCallback(function (d) {
@@ -245,5 +255,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, pick: pick, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, pick: pick, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

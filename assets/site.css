@@ -3709,6 +3709,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-field input, .plan-field textarea, .plan-field select { width: 100%; }
 .plan-title input { font-size: 1.15rem; }
 .plan-files, .plan-parts { list-style: none; margin: 0.75rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.plan-link { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; margin: 0.75rem 0 0; }
+.plan-link .plan-field { flex: 1 1 16rem; margin: 0; }
 .plan-file { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: 0.6rem 0.8rem; border: 1px solid var(--rule); border-radius: 0.5rem; background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .plan-file-when { color: var(--muted); }
 .plan-part { border: 1px solid var(--rule); border-radius: 0.5rem; background: var(--card); }
