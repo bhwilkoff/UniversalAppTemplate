@@ -374,3 +374,19 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   Add a part menu (long in the narrow rail: a wider popover?); the
   kit's edit rows for outcomes and choices (heavy); the Drive thumbnail
   drawn from the new design; the add-on's Now list with the new names.
+- **December 2, a board set up ahead (Ben: "Can we allow for setting
+  things up on a whiteboard ahead of time rather than leaving it blank
+  until the session?").** Draw together now holds a board drawn in the
+  editor: the stage area is the call's own Excalidraw (0.18.1, no
+  pictures, as on the room's board); its elements are kept in the part
+  (`SessionPlan.drawing`: drawn ones, no images or deleted ones, within
+  the room's limits) and run as `draw` (clear) then `strokes` in batches
+  of 150 (tested). Seen: text typed on the board was in the Drive file
+  after a reload ("Ideas to try"); a scripted rectangle drag did not
+  draw (check by hand); open boards take live changes in place. Not
+  yet seen: the board starting that way in a real call. Also this pass:
+  a website's stage is a live preview when the site allows framing and
+  warns in the add-on's words when it does not (the rooms Worker's
+  frame check); Propose and vote shows faint ideas.
+- **Research started:** importing slides from Google Slides, PowerPoint,
+  and Keynote into Human Shaped slides (`research-slide-import.md`).
