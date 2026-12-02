@@ -273,7 +273,50 @@ Each of these was a rejected cut.
   page that links each source with its rights note, rather than copying
   the files into a public repository.
 
-## 10. Check before you hand it off
+## 10. A showcase reel from a recorded call (16:9)
+
+Learned cutting a sizzle reel from a two-hour Zoom showcase of apps built by
+educators, for a university-wide showing (December 2026). Each rule is a
+correction the owner made after seeing a cut.
+
+- **One section per presenter, in the order they presented**, opened by a
+  short title card naming them and their work. Not a string of quotes, and
+  never a name plate laid over their slides.
+- **Choose the sound and the picture separately.** The sound is the
+  presenter's single best plain description of the app: what it is, what it
+  does, who it is for (whole sentences, cut in pauses). The picture is the
+  clearest footage of that app WORKING (something changing on screen), taken
+  from anywhere in their demo, in two or three held shots. Talking heads,
+  title slides and "read more at" lines are the weakest choices; detail-level
+  numbers ("in the weeds") are wrong for an overview audience.
+- **Never a montage under a voice.** Shots under about four seconds, or a
+  picture unrelated to the words, read as rapid fire and disconnected.
+- **Show the whole browser window**, tabs and address bar included, fitted
+  inside the frame over a blurred, darkened copy of itself. Crop away only
+  the desktop, the dock and the call's own video tiles. Cropping into an app
+  to fill 16:9 hides what is happening.
+- **Blur by purpose.** For an internal audience, never blur content. Blur or
+  crop a face only when it is out of sync with the audio (a presenter's
+  webcam tile over footage from another moment); cover a tile with the
+  panel's own color rather than leave a talking head that does not match.
+- **Moving slides must be shown moving.** A presentation sits still between
+  clicks, so find the animation bursts by frame difference (pixels that
+  change per half second) and place every shot inside one, ending before the
+  next slide appears (a read-ahead of a few frames can leak it).
+- **One section per person, the owner's included.** Two clips about one
+  person's work are one section whose lines hand off to each other, not two
+  sections "slammed together".
+- **Use the brand the audience lives in** (the institution's brand standards
+  and its own logo file), not platform-native social styling.
+- **Spell names the way they resolve** (a site at ideasatplay.org is never
+  "Ideas@Play").
+- **Run heavy jobs at low priority with few threads** (`nice -n 20`, `-t 4`):
+  a full-speed whisper run on a long recording takes the owner's computer.
+- **Capture only a window, never the screen**, when the source is a live app
+  on the owner's computer (`screencapture -l <window number>`): a region
+  capture once caught a private chat that happened to be in front.
+
+## 11. Check before you hand it off
 
 - The check sheet: one frame from the middle of every beat plus the end
   card, tiled, written beside the video. Read it.

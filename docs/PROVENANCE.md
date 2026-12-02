@@ -124,6 +124,15 @@ nobody rediscovers an exclusion.
   that showed its `formats` meta tag in a comment opted itself into
   that format. Left behind on purpose: see the exclusions below.
 
+- **2026-12-02**, a showcase sizzle reel (a private working folder, not a
+  repository): a 16:9 reel cut from a two-hour recorded call of educators'
+  apps plus a screen recording, through seven rounds of the owner's notes.
+  The lessons went into `short-video-editing` section 10 (one section per
+  presenter, sound and picture chosen separately, whole browser windows over
+  a blurred fill, blur by purpose, motion bursts by frame difference, window
+  captures only). Left behind: the recordings, transcripts and build script,
+  which name real people.
+
 ## Coverage: domain → home in this template
 
 | Domain | Lives in |
