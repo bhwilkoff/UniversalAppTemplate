@@ -1,0 +1,111 @@
+# A Human Shaped Session as its own kind of file in Google Drive
+
+Ben, December 2, 2026: "Success would look like the ability to press the
+"New" button in Google Drive and have a "Human Shaped Session" show up as
+one of the content types. If you selected that option, it would open a
+brand new session window and allow you to add content and build out a
+full session that could then be launched from Google Drive directly or
+loaded from a Google Meet session. It should also allow for leveraging
+the sharing options from Google Drive which would allow for multiple
+people to edit the session (synchronously, if possible) and also launch
+it from their own Google Meet meetings if they have the session shared
+with them in Google Drive." Constraints in his words: "a $0
+implementation", "without the need to have anything hosted on
+HumanShaped.org" (the session lives in Drive, not in our database).
+
+This folder is the loop's plan and log. Every tick reads it, does the
+next unchecked item, and writes what it found.
+
+## What we start from
+
+- `assets/my-drive.js`: sessions are JSON files (`kind:
+  human-shaped-session`, `version: 1`, `parts`) in a "Human Shaped
+  sessions" folder, MIME `application/json`, found by `appProperties`,
+  scope `drive.file` only, Google Identity Services token client.
+- `/plan/` builds a whole session and saves it to Drive; the Meet
+  add-on's open room lists and runs Drive sessions (seen live, November
+  28).
+- One Cloud project and OAuth client (`HUB.googleClientId`), the Meet
+  add-on already approved on the Marketplace.
+
+## Plan
+
+- [x] R1. Drive UI integration: New menu, Open with, MIME type and
+  extension, install path, verification cost (research-drive-ui.md)
+- [x] R2. Co-editing at $0: what Drive offers, how draw.io does it, a
+  relay that stores nothing (research-realtime.md)
+- [x] R3. From the file to a call: launching into Meet, shared files
+  under `drive.file`, Picker in the panel (research-meet-launch.md)
+- [x] P1. Written plan: the file format, the editor's address and
+  shape, the install path, co-editing design, the Meet path, and every
+  decision only Ben can make, as questions
+- [ ] B1. Prototype the editor at its Open/New address, reading Drive's
+  `state` parameter (create in a folder, open by id)
+- [ ] B2. Register Drive UI integration in the Cloud console (after Ben
+  answers the install question)
+- [ ] V1. Verify in real Chrome: New > Human Shaped Session makes a file
+  in the folder, double-click reopens it, a shared person opens it
+- [ ] B3. Co-editing, V2. two profiles editing one file at once
+- [ ] B4. Run in Meet from the editor, and the add-on opening a file
+  shared with you; V3. in a real call
+
+## Questions for Ben
+
+Q1 to Q4 are at the end of PLAN.md.
+
+## Log
+
+- **December 2, tick 1.** Read `my-drive.js`, `/plan/`, and the add-on's
+  Drive notes; started three research passes (R1 to R3).
+- **December 2, tick 2.** Read `/plan/`: it already has the whole
+  editor (title, parts list, slide studio, model picker, question,
+  Save to my Drive updating the same file) built from shared assets
+  (`session-plan.js`, `slide-studio.js`, `my-drive.js`, `plan.js`). So
+  the Drive editor is likely `/plan/` taught to read Drive's `state`
+  parameter, not a second editor. Research still running.
+- **December 2, R3 done** (`research-meet-launch.md`). Doc-confirmed: no
+  link, URL parameter, or Meet REST field opens a call with an add-on
+  already running; the only outside-Meet hand-off is screen-share
+  promotion (`exposeToMeetWhenScreensharing`, Chrome 102+, origin in
+  `addOnOrigins`, `additionalData` under 4,096 characters). `drive.file`
+  covers files "you open with an app or that the user shares with an
+  app while using the Google Picker", so a file Alice shares does not
+  reach Bob's add-on until Bob opens it from Drive or picks it once;
+  Picker can filter to our MIME type, show Shared with me, and open on
+  given file ids (`setFileIds`), but its dialog is at least 566px wide,
+  wider than Meet's side panel. Inferred, untested: "Run in Meet" marks
+  the file as the one to run and opens `meet.google.com/new`; the
+  add-on puts it first. The open room already hands its content to
+  everyone, so participants need no Drive access.
+- **December 2, R1 done** (`research-drive-ui.md`). Doc-confirmed: Drive
+  UI integration (Cloud console, Drive API) takes an Open URL, a New URL
+  ("Creating files"), MIME types and extensions; both URLs need a domain
+  verified in Search Console (humanshaped.org should already be, as an
+  authorized domain). Drive redirects with `?state=` (create:
+  `folderId`, `folderResourceKey`, `userId`; open: `ids`,
+  `resourceKeys`, `userId`), read entirely in the browser as draw.io and
+  StackEdit do, so a static page works and an Apps Script URL does not.
+  `drive.install` (what puts the app in New and Open with) and
+  `drive.file` are both non-sensitive: basic verification, no security
+  assessment, no fee. A Drive app can join the Meet add-on's existing
+  listing; admins who installed it re-approve the new scope. Drive's
+  phone apps do none of this (computer only). A real file of our own
+  MIME type gets Drive's generic icon (only shortcut files wear the
+  app's icon), so each save should upload a thumbnail; search text goes
+  in `indexableText`. Inferred: the item sits under New > More; asking
+  for `drive.install` from the site may show it before the listing
+  update is approved. Check on a real account.
+- **December 2, R2 done** (`research-realtime.md`). Google's Realtime
+  API shut in January 2019 with no Drive successor; Drive v3 has
+  `version` and `headRevisionId` but documents no conditional write,
+  while draw.io sends `If-Match` to the v2 upload and treats 412 as a
+  conflict (to measure). draw.io's live editing runs through its own
+  relay plus a three-way merge on conflict. A Durable Object relay with
+  hibernation, no storage and no alarms fits Cloudflare's free plan;
+  the existing rooms worker's `storage.put` and `setAlarm` are not to
+  be copied.
+- **December 2, P1 done.** PLAN.md: the file type, the editor at
+  `/plan/` reading Drive's `state`, two install routes, safe saves then
+  a relay for live editing (fields, not Yjs), Run in Meet through a mark
+  on the file, Shared with you through Google's picker in a window, and
+  Q1 to Q4 for Ben. Next: B1.
