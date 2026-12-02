@@ -430,3 +430,24 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   `drive.file`; Keynote exported to PowerPoint or PDF first; PDF as
   picture slides (port of the board's pdf.js path). Phases and Ben's
   questions in the note.
+- **December 2, slide import phase 1 built and seen working.**
+  `assets/pptx-import-lib.js` (the rules, 10 tests) and
+  `assets/pptx-import.js` (the .pptx read in the browser: its own zip
+  reader on DecompressionStream, DOMParser, slide order from
+  presentation.xml, notes from each notes slide, the largest
+  browser-showable picture uploaded to the person's Drive). Add a part
+  has Import slides; an import becomes a new Slides part named for the
+  file. Rules per Ben: titles word for word; up to four points stay;
+  five to eight become a kinetic Blocks stack up slide shown one at a
+  time; past eight and sub-points go to spoken words; notes are spoken
+  words; hidden slides left out and counted; a kinetic slide's picture
+  goes on a picture slide just before it (seen: a kinetic slide drew no
+  slide-level picture). **Measured** with a hand-built test deck (cover,
+  six points with notes and two pictures, ten points with a sub-point,
+  a hidden slide): "4 slides imported; look at slides 3, 4 ... 1 hidden
+  slide left out"; cover drawn in the Title layout; six points drawn as
+  Blocks stack up with the notes as spoken words; the chart (not the
+  tiny logo) uploaded and drawn on its own slide; items 9, 10 and the
+  sub-point in spoken words. Keynote files are refused with the export
+  instruction. Next: phase 2, Google Slides through Google's picker
+  exported to .pptx (then this same reader).
