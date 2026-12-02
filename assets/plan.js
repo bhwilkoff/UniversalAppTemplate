@@ -386,7 +386,7 @@
     window.open('https://meet.google.com/new' + (drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''), '_blank');
     clearTimeout(timer); saveNow();
     D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
-      .then(function () { said('In the call, open Human Shaped from Activities. This session is at the top of its list.'); }, function (e) { said(e.message, 'problem'); });
+      .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
   });
   // A session someone shared: chosen once in Google's picker, it opens here
   // like a file opened from Drive (and is in the add-on's list from then on).

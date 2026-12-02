@@ -46,7 +46,7 @@ next unchecked item, and writes what it found.
 - [ ] V1. Verify in real Chrome: New > Human Shaped Session makes a file
   in the folder, double-click reopens it, a shared person opens it
 - [x] B3. Safe saves (merge). - [x] V2. two people editing one file at once (two accounts, December 2)
-- [x] B4. Run in Meet from the editor, add-on labels (Ready to run, Shared with you). - [ ] V3. in a real call. - [x] Find a session shared with you (built, not yet seen)
+- [x] B4. Run in Meet from the editor, add-on labels (Ready to run, Shared with you). - [x] V3. in a real call (December 2). - [x] Find a session shared with you (built, not yet seen)
 
 ## Questions for Ben
 
@@ -251,3 +251,25 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   1 to 3 requests a minute. Found: the editor asks for `drive.install`
   on every open from Drive, which makes a newcomer's open from a
   scripted click fail ("could not open here"); fine for real clicks.
+- **December 2, V3 seen in a real Meet call.** Run in Meet now opens
+  the call in the account that holds the file (`?authuser=`, d7d436fc's
+  successor), since a person with several Google accounts otherwise
+  lands in their first. **Measured:** the click opened call axf-zznj-fwy
+  as benwilkoff@gmail.com and wrote the run mark (4 s old when read);
+  `MyDrive.list` ranked the file first, Ready to run; in the call,
+  Activities > Add-ons > Human Shaped > Show my Drive sessions (Google's
+  window, gmail) listed "Drive type test, two editors (delete me), Ready
+  to run" above the other sessions; choosing it loaded the session in
+  Now; starting the activity and Next put the card on the main stage:
+  "Live from learningischange at 2:21:31 PM", the words the second
+  account typed live in the Drive editor and the keeper saved. Activity
+  ended, call left, diagnostics off (only warning: two Supabase clients
+  in the panel). Notes: `meet.google.com/new` joins at once with the
+  camera on (Meet's behavior; turned off within seconds); the editor's
+  message now names Show my Drive sessions.
+- **Left to build:** open a shared session by pasting its Drive link
+  (the picker by file id, which works at once where the picker's search
+  lags); the New menu (Drive has not shown it yet); listing submission
+  after Ben's go-ahead. Test leftovers for Ben: "Drive type test, two
+  editors (delete me).humanshaped" in the gmail Human Shaped sessions
+  folder, shared with ben@learningischange.com.
