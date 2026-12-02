@@ -273,3 +273,15 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   after Ben's go-ahead. Test leftovers for Ben: "Drive type test, two
   editors (delete me).humanshaped" in the gmail Human Shaped sessions
   folder, shared with ben@learningischange.com.
+- **December 2, open by Drive link, seen working (b27f4204).** `/plan/`
+  has "Or paste a session's Drive link" (`MyDrive.idFromLink`, tested);
+  Open asks Google's picker for that one file (`setFileIds`). Measured
+  as ben@learningischange.com: pasted the share link, the picker listed
+  only that session, Select opened it in the editor (`?file=`) with Run
+  in Meet. Seen at 375 pixels (buttons stack, field and Open on one
+  line) and at desktop width. The first deploy hit GitHub Pages' 503;
+  rerun succeeded.
+- **State left:** every part of the plan is built and seen working
+  except the item in Drive's New menu, which Drive has not shown yet
+  (integration saved, app connected, about 1.5 hours). The listing
+  update stays a draft until Ben says go.
