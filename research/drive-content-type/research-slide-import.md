@@ -428,3 +428,10 @@ all until pictures are saved), and Phases 2 and 3 are thin on top of it.
 8. Where an import lands: a new slides part (proposed), appended to the part
    being edited, or a new session?
 9. Enable the Slides API on the Cloud project (needed only for phase 4)?
+
+## Ben's answers (December 2, 2026)
+
+- **Long slides:** "We are trying to encourage slides to be simple without too much text on the slide. So, it makes sense to either have the extra words go into the spoken words/notes section OR to be converted into a new slide type (Kinetic, for example) that allows for more content to be shown on the slide, but to reveal it over time instead of having it all on the screen at once. We are attempting to provide better teaching and learning practices rather than replicating the overly wordy slides of powerpoint or Google Slides." So: a slide with more than four lines becomes a kinetic slide that reveals its points one at a time (within the kinetic limit of eight points), or, past that, keeps four and moves the rest to spoken words; never rewritten.
+- **Pictures:** the largest one per slide, readable by link as slide pictures are now.
+- **Keynote:** export to PowerPoint or PDF first, with a one-line instruction.
+- **Where an import lands:** a new Slides part in the run of show.
