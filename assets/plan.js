@@ -463,14 +463,18 @@
     v.appendChild(title);
 
     if (p.kind === 'talk') return drawSlides(v, p);
+    // The stage beside its fields on a wide screen (it stays in view while
+    // you type), above them on a narrow one.
+    var split = el('div', 'plan-split'); v.appendChild(split);
     var stage = el('figure', 'plan-stage'); stage.setAttribute('aria-label', 'The main stage, as everyone will see it');
-    v.appendChild(stage);
+    split.appendChild(stage);
+    var side = el('div', 'plan-side'); split.appendChild(side);
     var body = el('div', 'plan-fields');
-    v.appendChild(body);
+    side.appendChild(body);
     function paint() { stage.replaceChildren(); stagePicture(stage, p); }
     partFields(p, body, function () { paint(); drawRail(); });
     paint();
-    v.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
+    side.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
   }
 
   // The main stage, drawn as everyone will see it, in the stage's colors.
@@ -481,7 +485,11 @@
     if (p.kind === 'question') {
       big(p.prompt, 'Your question appears here');
       var listed = ['choice', 'multi', 'rank'].indexOf(p.ask) >= 0;
-      if (listed) { var ul = el('ul', 'plan-stage-choices'); (p.choices || []).filter(Boolean).forEach(function (c) { ul.appendChild(el('li', null, c)); }); box.appendChild(ul); }
+      if (listed) {
+        var ul = el('ul', 'plan-stage-choices'), cs = (p.choices || []).filter(Boolean);
+        (cs.length ? cs : ['A choice', 'Another choice']).forEach(function (c) { ul.appendChild(el('li', cs.length ? null : 'is-empty', c)); });
+        box.appendChild(ul);
+      }
       else box.appendChild(el('p', 'plan-stage-line', 'Answers appear here when you show them'));
     } else if (p.kind === 'vote') {
       big(p.prompt, 'What you ask people to propose appears here');
@@ -503,9 +511,15 @@
       box.appendChild(el('p', 'plan-stage-clock', m + ':00'));
       if (p.title) box.appendChild(el('p', 'plan-stage-line', p.title));
     } else if (p.kind === 'workbook') {
-      big(p.title || '', 'Workbook');
-      var n = P.blocks(p.blocks).length;
-      box.appendChild(el('p', 'plan-stage-line', n ? 'Each person fills in ' + n + (n === 1 ? ' part' : ' parts') + ' on their own screen' : 'Add the questions and tables below'));
+      // Each person fills it in on their own screen; the stage shows its questions.
+      var bl = (p.blocks || []).filter(function (b) { return String(b.text || '').trim(); });
+      big(p.title && p.title !== k.name ? p.title : '', 'Each person fills this in on their own screen');
+      if (bl.length) {
+        var ol = el('ol', 'plan-stage-blocks');
+        bl.slice(0, 4).forEach(function (b) { ol.appendChild(el('li', null, String(b.text).split('\n')[0])); });
+        if (bl.length > 4) ol.appendChild(el('li', 'is-more', (bl.length - 4) + ' more'));
+        box.appendChild(ol);
+      }
     }
   }
 
@@ -615,7 +629,7 @@
       });
     }
     redraw();
-    var add = U.button('', 'btn-secondary small', function () { p.blocks.push({ type: 'free', text: '' }); keep(); changed(); redraw(); });
+    var add = U.button('', 'btn-secondary small plan-inline-add', function () { p.blocks.push({ type: 'free', text: '' }); keep(); changed(); redraw(); });
     add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a block'));
     box.appendChild(add);
   }

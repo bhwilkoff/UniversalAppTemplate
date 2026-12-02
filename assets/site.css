@@ -3752,7 +3752,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-row-text { display: grid; min-width: 0; }
 .plan-row-title { overflow: hidden; font-size: 0.92rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .plan-row-sub { overflow: hidden; color: var(--muted); font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
-.plan-row-sub.is-warn { color: var(--danger); }
+.plan-row-sub.is-warn { display: inline-flex; align-items: center; gap: 0.35rem; }
+.plan-row-sub.is-warn::before { content: ""; flex: none; width: 0.45rem; height: 0.45rem; border: 1.5px solid currentColor; border-radius: 50%; opacity: 0.8; }
 .plan-row-mins { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .plan-row-who { display: flex; padding-left: 0.25rem; }
 .plan-row-who:empty { display: none; }
@@ -3791,6 +3792,21 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-stage-line { margin: 0; color: #C1CAC5; font-size: 0.95rem; overflow-wrap: anywhere; }
 .plan-stage-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .plan-stage-choices li { padding: 0.35rem 0.85rem; border: 1px solid rgba(232, 237, 234, 0.28); border-radius: 999px; font-size: 0.95rem; }
+.plan-stage-choices li.is-empty { color: rgba(232, 237, 234, 0.36); border-style: dashed; }
+.plan-stage-blocks { display: grid; gap: 0.4rem; margin: 0; padding-left: 1.2rem; color: #C1CAC5; font-size: 0.95rem; }
+.plan-stage-blocks .is-more { list-style: none; margin-left: -1.2rem; opacity: 0.7; }
+.plan-inline-add { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; }
+.plan-inline-add .icon { width: 1rem; height: 1rem; }
+.plan-split { display: grid; gap: 1.75rem; }
+.plan-split .plan-stage { margin: 0; }
+.plan-side .plan-notes { margin-top: 2rem; }
+.plan-view { container-type: inline-size; }
+.plan-split .plan-stage { max-width: 44rem; }
+/* Beside the rail, once the editing area itself has room for both. */
+@container (min-width: 46rem) {
+  .plan-view > .plan-split { max-width: 80rem; grid-template-columns: minmax(0, 1.2fr) minmax(17rem, 1fr); align-items: start; }
+  .plan-split .plan-stage { position: sticky; top: calc(var(--plan-top) + 1.5rem); max-width: none; }
+}
 .plan-stage-clock { margin: 0; text-align: center; font-size: clamp(2.5rem, 9vw, 5.5rem); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
 .plan-stage-clock + .plan-stage-line { text-align: center; }
 .plan-stage-board { flex: 1; min-height: 4rem; border-radius: 10px; background: #FBFAF7; opacity: 0.92; }
