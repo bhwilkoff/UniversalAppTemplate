@@ -410,3 +410,23 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   window, 1152 x 720 at 1600), its fields and notes side by side beneath
   when wide; the rail is narrower (17.5rem). The side-by-side
   stage-and-fields layout from earlier was the cause of the small stage.
+- **December 2, each kind at its own shape (Ben: "the whiteboard, the
+  interactive models, and the other piecees of content that show as
+  full width but far too short on height ... make sure that the content
+  type matches the design for it. Obviously the "about this session"
+  doesn't need an enormous preview.").** Draw together: a tall working
+  board (the window's height below the header, at least 32rem). Website
+  and Interactive model: a tall live page at 80 percent that can be
+  scrolled and tried. Question, Propose and vote, Instructions, Timer:
+  title cards at a stage shape, at most 56rem wide. Workbook: not a
+  stage; its blocks beside a preview of each person's panel at a Meet
+  panel's width, drawn with the add-on's own workbook pieces. About:
+  no preview. Found: container queries measure inside the editing
+  area's padding (about 750 of 864 pixels), so the 50rem breakpoints
+  never applied; now 40rem. Seen at 1144 wide for each kind.
+- **Slide import research done** (`research-slide-import.md`): .pptx as
+  the one format, read in the browser (zip + DOMParser, nothing
+  vendored); Google Slides chosen in Picker exported to .pptx under
+  `drive.file`; Keynote exported to PowerPoint or PDF first; PDF as
+  picture slides (port of the board's pdf.js path). Phases and Ben's
+  questions in the note.
