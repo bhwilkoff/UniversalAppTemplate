@@ -95,6 +95,12 @@
       said(''); draw();
       if (!plan.title) $('[data-plan-title]').focus();
       goLive();
+      // Which Google account holds the file, so Run in Meet opens the call in
+      // that account (someone with several would otherwise land in their
+      // browser's first one, whose Drive does not have this session).
+      D.connect({ hint: drive.user }).then(function (token) {
+        return fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + token } }).then(function (x) { return x.json(); });
+      }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {});
     }, function (e) { said(e.message, 'problem'); });
   }
 
@@ -377,7 +383,7 @@
   // a mark the add-on reads to list this session first (PLAN.md, "From the
   // file to a call"). The call opens from this click, before any wait.
   $('[data-plan-run]').addEventListener('click', function () {
-    window.open('https://meet.google.com/new', '_blank');
+    window.open('https://meet.google.com/new' + (drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''), '_blank');
     clearTimeout(timer); saveNow();
     D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
       .then(function () { said('In the call, open Human Shaped from Activities. This session is at the top of its list.'); }, function (e) { said(e.message, 'problem'); });
