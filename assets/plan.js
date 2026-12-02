@@ -29,6 +29,14 @@
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
   var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order']];
   var LENGTHS = [30, 45, 60, 90];
+  // Whether a website lets itself be shown inside another page, asked of the
+  // rooms Worker (the add-on asks the same before it puts a site on the stage).
+  var ROOMS = 'https://humanshaped-rooms.benwilkoff.workers.dev', framing = {};
+  function frameCheck(url, then) {
+    if (framing[url]) return then(framing[url]);
+    fetch(ROOMS + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
+      .then(function (c) { framing[url] = c; then(c); }, function () { then(null); });
+  }
   var DEFAULT_MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10 };
 
   var plan = null, sel = 'about', studio = null, fileId = null, files = null;
@@ -475,8 +483,11 @@
     var body = el('div', 'plan-fields');
     side.appendChild(body);
     function paint() { stage.replaceChildren(); stagePicture(stage, p); }
-    partFields(p, body, function () { paint(); drawRail(); });
+    var repaint = null;
+    partFields(p, body, function () { drawRail(); clearTimeout(repaint); repaint = setTimeout(paint, p.kind === 'site' ? 700 : 0); });
     paint();
+    // A kind with nothing to fill in (Draw together) shows only its notes.
+    if (!body.children.length) { body.remove(); side.classList.add('is-notes-only'); }
     side.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
   }
 
@@ -496,14 +507,33 @@
       else box.appendChild(el('p', 'plan-stage-line', 'Answers appear here when you show them'));
     } else if (p.kind === 'vote') {
       big(p.prompt, 'What you ask people to propose appears here');
-      box.appendChild(el('p', 'plan-stage-line', 'Ideas and votes appear here'));
+      var ideas = el('ul', 'plan-stage-ideas');
+      ['An idea', 'Another idea'].forEach(function (t) { var li = el('li', 'is-empty'); li.appendChild(el('span', null, t)); li.appendChild(el('span', 'plan-stage-votes', '0')); ideas.appendChild(li); });
+      box.appendChild(ideas);
     } else if (p.kind === 'draw') {
-      big(p.title || '', 'A blank whiteboard');
+      // What everyone sees is the board itself.
+      box.classList.add('is-board');
       box.appendChild(el('div', 'plan-stage-board'));
     } else if (p.kind === 'site') {
       var host = ''; try { host = p.url ? new URL(p.url).hostname.replace(/^www\./, '') : ''; } catch (e) {}
-      big(host, 'The website appears here');
-      if (p.url) box.appendChild(el('p', 'plan-stage-line', p.url));
+      if (!host) big('', 'The website appears here');
+      else {
+        box.classList.add('is-site');
+        var shot = el('div', 'plan-stage-site'); box.appendChild(shot);
+        shot.appendChild(el('p', 'plan-stage-line', host));
+        frameCheck(p.url, function (c) {
+          if (!box.isConnected) return;
+          if (c && c.ok) {
+            var f = el('iframe'); f.src = c.url || p.url; f.title = 'A preview of ' + host; f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); f.setAttribute('loading', 'lazy'); f.tabIndex = -1;
+            shot.replaceChildren(f);
+          } else {
+            box.classList.remove('is-site');
+            shot.replaceChildren(el('p', 'plan-stage-title', host));
+            var warn = $('[data-plan-site-warn]');
+            if (warn && c) warn.textContent = c.why === 'address' ? 'That address cannot be shown here. Use a page that starts with https://.' : 'That page does not allow itself to be shown inside another page. Share your screen to show it instead.';
+          }
+        });
+      }
     } else if (p.kind === 'model') {
       big(p.url ? (p.title || 'A model') : '', 'Choose a model below');
       if (p.url) box.appendChild(el('p', 'plan-stage-line', p.together ? 'One model everyone shares' : 'Each person explores their own copy'));
@@ -545,6 +575,9 @@
       t('What people propose', 'prompt', 300, { long: true, rows: 2, placeholder: 'What should we try next?' });
     } else if (p.kind === 'site') {
       t('Website', 'url', 2000, { type: 'url', placeholder: 'https://' });
+      var warn = el('p', 'plan-warn'); warn.setAttribute('data-plan-site-warn', ''); warn.setAttribute('role', 'status');
+      box.appendChild(warn);
+      box.addEventListener('input', function () { warn.textContent = ''; });
     } else if (p.kind === 'card') {
       t('What everyone sees', 'body', 400, { long: true, rows: 3, placeholder: 'Pair up and compare your first drafts' });
     } else if (p.kind === 'clock') {

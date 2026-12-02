@@ -3809,7 +3809,17 @@ html.stage-in-panel .stage-corner { display: none !important; }
 }
 .plan-stage-clock { margin: 0; text-align: center; font-size: clamp(2.5rem, 16cqw, 6rem); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
 .plan-stage-clock + .plan-stage-line { text-align: center; }
-.plan-stage-board { flex: 1; min-height: 4rem; border-radius: 10px; background: #FBFAF7; opacity: 0.92; }
+.plan-stage-board { flex: 1; min-height: 4rem; border-radius: 10px; background: #FBFAF7 radial-gradient(circle, rgba(19, 25, 22, 0.14) 1px, transparent 1.2px) 0 0 / 18px 18px; }
+.plan-stage.is-board { justify-content: stretch; padding: 2.4rem 1rem 1rem; }
+.plan-stage.is-site { padding: 2.4rem 0 0; }
+.plan-stage-site { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 0 0 14px 14px; }
+.plan-stage-site iframe { width: 200%; height: 200%; border: 0; transform: scale(0.5); transform-origin: 0 0; place-self: start; pointer-events: none; background: #FFF; }
+.plan-stage-ideas { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; max-width: 28rem; }
+.plan-stage-ideas li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.75rem; border: 1px dashed rgba(232, 237, 234, 0.28); border-radius: 0.55rem; color: rgba(232, 237, 234, 0.4); font-size: clamp(0.8rem, 2.4cqw, 1rem); }
+.plan-stage-votes { font-variant-numeric: tabular-nums; }
+.plan-warn { margin: 0; color: var(--danger); font-size: 0.9rem; }
+.plan-warn:empty { display: none; }
+.plan-side.is-notes-only .plan-notes { margin-top: 0; padding-top: 0; border-top: 0; }
 .plan-fields { display: grid; gap: 1.1rem; max-width: 40rem; }
 .plan-field { display: grid; gap: 0.35rem; margin: 0; }
 .plan-label { color: var(--ink); font-size: 0.875rem; font-weight: 600; }
