@@ -10,6 +10,10 @@
 //   { kind: 'card', title, body }                        words on every stage
 //   { kind: 'clock', title, minutes }                    a clock for the part
 //   { kind: 'workbook', title, blocks }                  each person answers in their panel
+//   { kind: 'vote', title, prompt }                      Propose and vote: ideas, then votes
+//   { kind: 'draw', title }                              Draw together: the shared whiteboard
+//   Any part may also keep minutes (how long it should take) and notes (for
+//   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
 //     (a cohort workbook's own block shape, without files)
 (function (root) {
@@ -58,9 +62,11 @@
       }
       if (p.kind === 'model') return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, together: p.together === true } : null;
       if (p.kind === 'site') return https(p.url) ? { kind: 'site', title: title || 'A website', url: p.url } : null;
-      if (p.kind === 'card') { var body = str(p.body, 400); return body ? { kind: 'card', title: title || 'A card', body: body } : null; }
+      if (p.kind === 'card') { var body = str(p.body, 400); return body ? { kind: 'card', title: title || 'Instructions', body: body } : null; }
       if (p.kind === 'workbook') { var bl = blocks(p.blocks); return bl.length ? { kind: 'workbook', title: title || 'A workbook', blocks: bl } : null; }
-      if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'A clock', minutes: m } : null; }
+      if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
+      if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
+      if (p.kind === 'draw') return { kind: 'draw', title: title || 'Draw together' };
       return null;
     }).filter(Boolean);
   }
@@ -77,6 +83,8 @@
     if (p.kind === 'card') return [{ t: 'card', body: p.body }];
     if (p.kind === 'clock') return [{ t: 'clock', seconds: p.minutes * 60, label: p.title }];
     if (p.kind === 'workbook') return [{ t: 'workbook', title: p.title, blocks: p.blocks }];
+    if (p.kind === 'vote') return [{ t: 'board', prompt: p.prompt }];
+    if (p.kind === 'draw') return [{ t: 'draw', clear: true }];
     return [];
   }
 

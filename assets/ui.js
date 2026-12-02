@@ -45,6 +45,7 @@
     right: { held: ['done', 'Held'], none: ['off', 'Not held'] },
     action: { saving: ['waiting', 'Saving'], signing: ['waiting', 'Signing'], failed: ['problem', 'Failed'] },
     feedback: { draft: ['waiting', 'Draft'], shared: ['done', 'Shared'], sent: ['done', 'In their repository'] },
+    file: { saving: ['waiting', 'Saving'], saved: ['done', 'Saved to Drive'], unsaved: ['problem', 'Not saved'] },
     announcement: { scheduled: ['waiting', 'Scheduled'], sending: ['waiting', 'Posting'], posted: ['done', 'Posted'], failed: ['problem', 'Not posted'] }
   };
   function status(thing, state) {
@@ -66,6 +67,7 @@
     them: ['user', 'Them and leaders', 'The person it is written to, and this cohort’s leaders.'],
     cohort: ['users', 'Your cohort', 'The people in this cohort and its leaders.'],
     members: ['users-three', 'Human Shaped members', 'People in a cohort, now or before, and leaders.'],
+    editors: ['lock-simple', 'Only editors', 'You and the people you share this file with to edit. It never reaches the main stage.'],
     link: ['link', 'Anyone with the link', 'Anyone you give the address to, signed in or not.'],
     public: ['globe-simple', 'Everyone', 'Anyone on the web.']
   };

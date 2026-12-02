@@ -82,3 +82,10 @@ test('a ranking question keeps its choices in a session file, from a cohort plan
   const f = P.fromScenes([{ id: 's', kind: 'question', title: 'Matters', config: { prompt: 'Rank these', kind: 'rank', options: ['Speed', 'Care'] } }], {});
   assert.deepEqual(f[0], { kind: 'question', title: 'Matters', prompt: 'Rank these', ask: 'rank', choices: ['Speed', 'Care'] });
 });
+
+test('Propose and vote and Draw together can be planned and run', () => {
+  const parts = P.clean([{ kind: 'vote', prompt: 'What should we build next?' }, { kind: 'vote', prompt: '  ' }, { kind: 'draw' }]);
+  assert.deepEqual(parts.map(p => p.kind), ['vote', 'draw']);
+  assert.deepEqual(P.messages(parts[0]), [{ t: 'board', prompt: 'What should we build next?' }]);
+  assert.deepEqual(P.messages(parts[1]), [{ t: 'draw', clear: true }]);
+});

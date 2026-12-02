@@ -338,7 +338,7 @@
       pane.appendChild(el('p', 'small', L.counted(r.total, 'answer', 'answers') + ', with no names.'));
     }
     // A session from the host's Drive, run part by part (SessionPlan).
-    var KIND_WORD = { talk: 'Slides', question: 'Question', model: 'Model', site: 'Website', card: 'Card', clock: 'Clock', workbook: 'Workbook' };
+    var KIND_WORD = { talk: 'Slides', question: 'Question', model: 'Interactive model', site: 'Website', card: 'Instructions', clock: 'Timer', vote: 'Propose and vote', draw: 'Draw together', workbook: 'Workbook' };
     function runPart(i) {
       var P = window.SessionPlan, part = plan && plan.parts[i];
       if (!P || !part) return;
@@ -847,7 +847,7 @@
     // Tools
     // --------------------------------------------------------------
 
-    var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Clock', 'clock'], ['message', 'Message', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
+    var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Timer', 'clock'], ['message', 'Instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
     function drawTools() {
       var pane = F && F.pane('kit');
       if (!pane) return;

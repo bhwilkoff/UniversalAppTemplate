@@ -2657,8 +2657,8 @@
   // Tools as tiles: one tool at a time, and the way back to all of them.
   // Each tile says what it does to the room (Ben, November 11, 2026). Names
   // from the lexicon stay as they are: Propose and vote, Show a website.
-  var TOOL_LABELS = { 'Breakouts': 'Send to breakouts', 'The board': 'Put up the board', 'Apps': 'Show someone’s app', 'A clock': 'Start a clock',
-    'A card for everyone': 'Put up a card', 'Who is presenting': 'Feature someone', 'Waiting to show work': 'Who is ready to show',
+  var TOOL_LABELS = { 'Breakouts': 'Send to breakouts', 'The board': 'Put up the board', 'Apps': 'Show someone’s app', 'A clock': 'Start a timer',
+    'A card for everyone': 'Put up instructions', 'Who is presenting': 'Feature someone', 'Waiting to show work': 'Who is ready to show',
     'Questions': 'Read the answers', 'Recording': 'Record the session', 'Stances': 'Ask where people stand' };
   function toolLabel(name) { return TOOL_LABELS[name] || name; }
   var TOOL_ICONS = { 'Main stage': 'app-window', 'Ask a question': 'chats-circle', 'Breakouts': 'users-three', 'Apps': 'laptop', 'A card for everyone': 'megaphone-simple',

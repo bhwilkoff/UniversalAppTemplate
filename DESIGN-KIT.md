@@ -70,12 +70,13 @@ light and dark.
 | Propose and vote (an open room's tool: the host asks for ideas, everyone proposes them and votes; each one is an idea) | ideas board, board, poll (a poll is a cohort's weekly-time poll), suggestion box |
 | Show a website (an open room's tool; a website is any site shown on the main stage) | page, Page tool, embed |
 | Ask where people stand (the leader's tool for stances: Agree, Not sure, Disagree) | poll, vote, reactions |
-| A leader's tools say what they do to the room: Send to breakouts, Put up a card, Put up the board, Start a clock, Feature someone, Record the session, Read the answers | Breakouts, A card for everyone, A clock, Who is presenting, Recording, Questions (as tile names) |
+| A leader's tools say what they do to the room: Send to breakouts, Put up instructions, Put up the board, Start a timer, Feature someone, Record the session, Read the answers | Breakouts, A card for everyone, A clock, Who is presenting, Recording, Questions (as tile names) |
 | Files (the cohort's shared files, in its repository) | resources page, library, uploads |
 | leader (anyone who leads a cohort), learner (anyone in one, including someone returning) | teacher, co-teacher, student, mentor, instructor, facilitator (Ben, October 22, 2026: "the people inside of the system are either Learners or Leaders") |
 | Leading (the area), Leader's guide | Teaching, the teaching page, the teaching guide |
 | Human Shaped, humanshaped.org | the hub (a metaphor, not a label; Ben, October 22, 2026) |
 | Admin, Roles | Running the hub |
+| A session's parts (PLAN-DESIGN.md, December 2, 2026): Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook; the list of them is the run of show | card (now Instructions), clock (now Timer), model (now Interactive model), scene (in the editor), Put it away |
 | Overview (an area's first page) | desk, dashboard (the site's metaphors are teaching and performance: run of show, scenes, main stage, rehearsal, the showing; Ben, October 21, 2026) |
 
 ## The parts
@@ -132,6 +133,7 @@ mirrors it; a test checks they match):
 - action: Saving (waiting), Signing (waiting), Failed (problem)
 - feedback: Draft (waiting), Shared (done), In their repository (done)
 - announcement: Scheduled (waiting), Posting (waiting), Posted (done), Not posted (problem)
+- file: Saving (waiting), Saved to Drive (done), Not saved (problem)
 
 ### Visibility marker — `UI.visibility(audience)` (R§6.5, R§2.15)
 Who can see this, as an icon and fixed words, narrow to wide. Each word is
@@ -149,11 +151,13 @@ labeled ("Exchange" Your cohort, "Video file" Anyone with the link).
 | approvers | You and approvers | user |
 | them | Them and leaders | user |
 | cohort | Your cohort | users |
+| editors | Only editors | lock-simple |
 | members | Human Shaped members | users-three |
 | link | Anyone with the link | link |
 | public | Everyone | globe-simple |
 
 A public place is a fact, not an audience ("On GitHub").
+`editors` is a session file's notes (PLAN-DESIGN.md): the people the file is shared with to edit.
 
 ### Count — `UI.count(n, noun)` (R§6.6)
 How many things wait, always beside its noun, never zero (absent instead),

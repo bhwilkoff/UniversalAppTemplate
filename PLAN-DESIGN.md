@@ -1,0 +1,120 @@
+# The session editor's design (`/plan/`)
+
+Binding for `/plan/`, like DESIGN-KIT.md and SESSION-DESIGN.md. Fix this
+file first, then the page.
+
+Ben, December 2, 2026, on the first version: "There are terms that will
+mean nothing to people who have never seen a Human Shaped Session (what is
+a card? what is "put it back"? Almost none of this is intuitive). There
+are buttons and text without any design or polish to them. Everything
+looks incredible chunky and not like a tool you would use to create
+serious content. I also see that the creation/editing page still shows
+with the login/content wrapping. If people are launching it from Google
+Drive, they won't have a humanshaped.org login."
+
+## Who it is for
+
+Someone who opened a `.humanshaped` file from Google Drive, or pressed New
+in Drive, and has never seen Human Shaped. They have a Google account and
+no account on humanshaped.org. They are planning an hour they will lead in
+a Google Meet call, maybe with a colleague editing beside them. The page
+is a tool in the family of Google Slides and Keynote, not a page of the
+site: it has no site header, sidebar, footer, or sign-in.
+
+The four questions (learning-orientation-design), answered by the design:
+the run of show teaches what a session is (an arc of parts with time, not
+a list of widgets); every word on the stage is the author's own (no
+generated content); every kind of part names what happens in the room, so
+nothing has to be tried to be understood; and it is the same session file
+the add-on already runs, shown better, not a second model.
+
+## The frame
+
+```
+Desktop (1280)
++------------------------------------------------------------------------------+
+| (arch) [Untitled session_______________]  Saved to Drive   (A)(B)  Share  [Run in Meet] |
++-------------------------+----------------------------------------------------+
+| RUN OF SHOW   45 of 60 m |  Question                         4 min   ...     |
+| [=====|==|=======|====]  |  +----------------------------------------------+ |
+|  [i] About this session  |  |  the main stage, as everyone will see it     | |
+|  -------------------------|  |  (dark, 16:10)                               | |
+|  :: [deck] Opening    5m |  +----------------------------------------------+ |
+|  :: [?] What we noticed 4m|  What everyone answers  [____________________] |
+|  :: [timer] Try it   10m |  How they answer        (One choice v)          |
+|  :: [vote] Next steps 8m |  Choices                [A] [B] [+ Add]         |
+|                          |  Your notes   (lock) Only you and co-editors   |
+|  [+ Add a part]          |  [______________________________________]      |
++-------------------------+----------------------------------------------------+
+
+Phone (375): the run of show is the page; a part opens full width with a
+back arrow (caret-left) to the run of show.
+```
+
+- **Top bar.** The arch (opens humanshaped.org in a new tab, labeled
+  Human Shaped); the session's title, typed in place (placeholder
+  "Untitled session"); the save state as a status (Saving, Saved to Drive,
+  Not saved: offline); who else is here as initials in circles, each with
+  their name as its label; Share (Drive's own sharing, for the file); Run
+  in Meet, the one filled button.
+- **Run of show** (left). The session's minutes against its length (30,
+  45, 60, or 90, chosen by pressing the total), as the same bar the cohort
+  plan uses; About this session first; then every part as a row: drag grip,
+  the kind's icon, its title, its minutes, and the initials of anyone
+  editing it. Add a part at the end opens the menu of kinds.
+- **The part** (center). Its kind and minutes in a header, the main stage
+  drawn as everyone will see it, then the few fields that change it, then
+  Your notes. Slides open the slide studio across the whole center.
+- **About this session.** What people will be able to do (a short list,
+  one line each), What to do before (a few lines for the people coming),
+  and Your notes for the whole session.
+
+## The kinds of part
+
+Each kind is named for what happens in the room. In the Add a part menu
+each shows its icon, its name, and one line saying what happens (a fact a
+newcomer cannot see by looking, so it earns its sentence).
+
+| Name | What happens (the menu's line) | Was |
+|---|---|---|
+| Slides | You present, and everyone sees your slides. | Slides |
+| Question | Everyone answers on their own screen, and you choose when to show the answers. | Question |
+| Propose and vote | Everyone suggests ideas, then votes on them. | (could not be planned) |
+| Draw together | A shared whiteboard on the main stage that anyone can draw on. | (could not be planned) |
+| Website | A website fills the main stage for everyone. | Website |
+| Interactive model | Everyone explores an Ideas at Play model, each on their own or all together. | Model |
+| Instructions | A few words stay on everyone's screen while they work. | Card |
+| Timer | A countdown on the main stage while people work. | Clock |
+| Workbook | Questions and tables each person fills in, and you can read everyone's. | Workbook |
+
+Every part also keeps its **minutes** (how long it should take) and **Your
+notes** (only the people who can edit the file see them; they never reach
+the stage). Words on screens follow session-content-rules: a title that
+states the one point, a few short lines at most.
+
+## Words
+
+- Field labels are what the field holds, three words at most: Title, What
+  everyone sees, What everyone answers, How they answer, Choices, Website,
+  Minutes, Your notes.
+- Gone: Its name, Its name in the plan, Put it away, Card, Clock, Words on
+  every stage, Chosen: (a model), Connect your Drive to add pictures (a
+  file opened from Drive is already connected).
+- A part with nothing in it yet says so on its row ("Needs a question"),
+  in the kit's status label, and the stage draws its empty state. Nothing
+  blocks saving: the file keeps unfinished parts, and the add-on runs only
+  the finished ones.
+
+## Rules
+
+1. No site chrome and no humanshaped.org sign-in on this page. The only
+   account is the person's Google account, and only Drive's narrow
+   permission.
+2. One filled button in view: Run in Meet.
+3. Every part is drawn as its main stage, in the stage's dark colors,
+   whatever the page's theme.
+4. The kit's parts and type only (DESIGN-KIT.md), at the kit's sizes;
+   designed at 375 first, checked at 375 and 1280, light and dark.
+5. It saves itself to the Drive file; there is no Save button when a file
+   is open.
+6. A kind's name is the same here, in the add-on, and in the lexicon.

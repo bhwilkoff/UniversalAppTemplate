@@ -1,25 +1,37 @@
-// Plan a session (/plan/; PAGES.md): anyone with a Google account makes a
-// whole session as a file in their own Drive, and runs it in any Meet call
-// with Human Shaped, with no cohort and no account here (Ben, November 28,
-// 2026: "use the add-on without a GitHub account or any other dependencies";
-// Drive storage approved the same day). One session is slides, questions,
-// Ideas at Play models, websites, cards, and clocks (SessionPlan), saved
-// through MyDrive. Until it is saved, the draft stays in this browser.
+// The session editor (/plan/; PLAN-DESIGN.md, binding). A Human Shaped
+// session is a file in the person's own Google Drive (.humanshaped), opened
+// from Drive (New, or the file) or here, edited by anyone it is shared with,
+// and run in any Meet call with the add-on. The page is its own tool: no
+// site chrome, no humanshaped.org account, only Drive's narrow permission.
+//
+// Opened from Drive, the address carries ?state= (the folder to make the
+// file in, or the file to open); afterwards ?file=, so a reload reopens it.
+// The file saves itself a few seconds after each change, unfinished parts
+// included; whatever runs it keeps only the parts that can run.
 (function () {
   var root = document.querySelector('[data-plan]');
   if (!root || !window.SessionPlan || !window.MyDrive || !window.UI) return;
   var P = window.SessionPlan, D = window.MyDrive, U = window.UI, el = U.el;
-  var DRAFT = 'hs-plan-draft';
-  var KINDS = [['talk', 'Slides'], ['question', 'Question'], ['model', 'Model'], ['site', 'Website'], ['card', 'Card'], ['clock', 'Clock'], ['workbook', 'Workbook']];
-  var NAME = {}; KINDS.forEach(function (k) { NAME[k[0]] = k[1]; });
+
+  // The kinds of part, each named for what happens in the room (PLAN-DESIGN.md).
+  // fam: the color family the run of show shares with the cohort plan.
+  var KINDS = [
+    { key: 'talk', name: 'Slides', icon: 'squares-four', fam: 'say', what: 'You present, and everyone sees your slides.' },
+    { key: 'question', name: 'Question', icon: 'chats-circle', fam: 'ask', what: 'Everyone answers on their own screen, and you choose when to show the answers.' },
+    { key: 'vote', name: 'Propose and vote', icon: 'check-circle', fam: 'ask', what: 'Everyone suggests ideas, then votes on them.' },
+    { key: 'draw', name: 'Draw together', icon: 'pencil-simple-line', fam: 'do', what: 'A shared whiteboard on the main stage that anyone can draw on.' },
+    { key: 'site', name: 'Website', icon: 'globe-simple', fam: 'do', what: 'A website fills the main stage for everyone.' },
+    { key: 'model', name: 'Interactive model', icon: 'cube', fam: 'do', what: 'Everyone explores an Ideas at Play model, each on their own or all together.' },
+    { key: 'card', name: 'Instructions', icon: 'megaphone-simple', fam: 'say', what: 'A few words stay on everyone’s screen while they work.' },
+    { key: 'clock', name: 'Timer', icon: 'clock', fam: 'rest', what: 'A countdown on the main stage while people work.' },
+    { key: 'workbook', name: 'Workbook', icon: 'book-open-text', fam: 'do', what: 'Questions and tables each person fills in, and you can read everyone’s.' }
+  ];
+  var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
   var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order']];
-  var plan = null, open = null, studio = null, fileId = null, files = null;
-  // Opened from Google Drive (New > Human Shaped Session, or a session file
-  // opened with Human Shaped): Drive sends ?state= with the folder to make
-  // the file in, or the file to open (research/drive-content-type/PLAN.md).
-  // Afterwards the address carries ?file=, so a reload reopens it. Such a
-  // file saves itself a few seconds after each change, unfinished parts
-  // included; whatever runs it keeps only the parts that can run.
+  var LENGTHS = [30, 45, 60, 90];
+  var DEFAULT_MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10 };
+
+  var plan = null, sel = 'about', studio = null, fileId = null, files = null;
   var drive = null, timer = null, saving = null, again = false, quiet = false, last = null;
   // Someone else may save the same file (Drive sharing): `base` is the
   // session as this page last read or saved it and `known` Drive's contents
@@ -30,7 +42,7 @@
   // to arrive (the keeper) saves to Drive for everyone. Without the relay,
   // each editor saves with merges as above.
   var Live = window.SessionLive, live = null, keeper = true, me = null, here = [], sent = null, sendTimer = null, lastWhere;
-  function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
+
   try {
     var q = new URLSearchParams(location.search), st = q.get('state');
     if (st) { var j = JSON.parse(st); drive = { action: j.action === 'create' ? 'create' : 'open', folderId: j.folderId || null, id: (j.ids || [])[0] || null, user: j.userId || null }; }
@@ -38,16 +50,27 @@
     if (drive && drive.action === 'open' && !/^[\w-]{10,}$/.test(drive.id || '')) drive = null;
   } catch (e) { drive = null; }
 
-  function $(s) { return root.querySelector(s); }
-  function keep() {
-    if (drive) { if (!quiet) { broadcast(); autosave(); } return; }
-    try { localStorage.setItem(DRAFT, JSON.stringify({ plan: plan, fileId: fileId })); } catch (e) {}
-  }
-  function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && NAME[p.kind]; }).slice(0, 60); }
+  function $(s) { return document.querySelector(s); }
+  function said(t, tone) { U.say($('[data-plan-status]'), t, tone); }
+  function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
+  function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && K[p.kind]; }).slice(0, 60); }
+  function about(a) { a = a && typeof a === 'object' ? a : {}; return { outcomes: (Array.isArray(a.outcomes) ? a.outcomes : []).map(String).slice(0, 12), before: String(a.before || ''), notes: String(a.notes || '') }; }
+  function partIndex(id) { for (var i = 0; i < plan.parts.length; i++) if (plan.parts[i].id === id) return i; return -1; }
+  function minutes(p) { var m = Math.round(Number(p.kind === 'clock' ? p.minutes : p.mins)); return m > 0 ? m : 0; }
+
+  // ---- the file -------------------------------------------------------------
+  function keep() { if (!quiet && drive && plan) { broadcast(); autosave(); } }
   function whole() {
     quiet = true; try { if (studio && studio.flush) studio.flush(); } finally { quiet = false; }
     ensureIds();
-    return { kind: P.KIND, version: 1, title: (plan.title || '').trim().slice(0, 120) || 'Untitled session', parts: plan.parts.map(function (p) { return Object.assign({}, p, { title: p.title || NAME[p.kind] }); }) };
+    return {
+      kind: P.KIND, version: 1, title: (plan.title || '').trim().slice(0, 120) || 'Untitled session',
+      length: plan.length || 60, about: about(plan.about),
+      parts: plan.parts.map(function (p) { return Object.assign({}, p, { title: p.title || K[p.kind].name }); })
+    };
+  }
+  function fromFile(s) {
+    return { title: s.title === 'Untitled session' ? '' : s.title || '', length: LENGTHS.indexOf(+s.length) >= 0 ? +s.length : 60, about: about(s.about), parts: loose(s.parts) };
   }
   function autosave() {
     if (!plan || !fileId) return;
@@ -55,11 +78,12 @@
     clearTimeout(timer);
     timer = setTimeout(saveNow, 3000);
   }
+  function saveState(state) { var b = $('[data-plan-save]'); b.replaceChildren(U.status('file', state)); b.hidden = false; }
   function saveNow() {
     if (saving) { again = true; return; }
     var s = whole(), json = JSON.stringify(s), note = '';
     if (json === last) return;
-    said('Saving…');
+    saveState('saving');
     saving = D.connect({ hint: drive.user }).then(function (token) {
       return D.meta(token, fileId).then(function (m) {
         if (!Merge || known == null || m.headRevisionId === known) return token;
@@ -69,30 +93,34 @@
           var r = Merge.merge(base, whole(), theirs), u = m.lastModifyingUser || {};
           note = (u.me || !u.displayName ? 'This session was saved in another window too, and those changes are in.' : u.displayName + ' saved too, and their changes are in.') +
             (r.both.length ? ' Where you both changed ' + r.both.join(', ') + ', yours was kept.' : '');
-          plan.title = r.session.title === 'Untitled session' ? '' : r.session.title; plan.parts = loose(r.session.parts);
+          var f = fromFile(r.session); plan.title = f.title; plan.parts = f.parts; plan.about = f.about; plan.length = f.length;
           draw();
           s = whole(); json = JSON.stringify(s);
           return token;
         });
       }).then(function (token) { return D.save(token, s, fileId).then(function () { return D.meta(token, fileId); }); });
     })
-      .then(function (m) { known = m.headRevisionId; base = s; last = json; said(note || 'Saved in your Drive'); if (live) live.saved(known); }, function (e) { said(e.message, 'problem'); })
+      .then(function (m) { known = m.headRevisionId; base = s; last = json; saveState('saved'); if (note) said(note); if (live) live.saved(known); },
+        function (e) { saveState('unsaved'); said(e.message, 'problem'); })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
+  window.addEventListener('beforeunload', function (e) { if (plan && fileId && (saving || timer && JSON.stringify(whole()) !== last)) { e.preventDefault(); e.returnValue = ''; } });
+
   function fromDrive() {
     said(drive.action === 'create' ? 'Making the session in your Drive…' : 'Opening…');
     D.connect({ hint: drive.user, install: true }).then(function (token) {
       if (drive.action === 'create') {
-        var fresh = { title: '', parts: [] };
-        return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', parts: [] }, null, drive.folderId).then(function (id) {
+        var fresh = { title: '', length: 60, about: about(), parts: [] };
+        return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', length: 60, about: about(), parts: [] }, null, drive.folderId).then(function (id) {
           return D.meta(token, id).then(function (m) { return { id: id, plan: fresh, version: m.headRevisionId }; });
         });
       }
-      return Promise.all([D.open(token, drive.id), D.meta(token, drive.id)]).then(function (x) { var s = x[0]; return { id: drive.id, version: x[1].headRevisionId, plan: { title: s.title === 'Untitled session' ? '' : s.title || '', parts: loose(s.parts) } }; });
+      return Promise.all([D.open(token, drive.id), D.meta(token, drive.id)]).then(function (x) { return { id: drive.id, version: x[1].headRevisionId, plan: fromFile(x[0]) }; });
     }).then(function (r) {
-      plan = r.plan; fileId = r.id; open = null; drive.action = 'open'; drive.id = r.id; base = whole(); last = JSON.stringify(base); known = r.version;
+      plan = r.plan; fileId = r.id; sel = plan.parts.length ? plan.parts[0].id : 'about'; drive.action = 'open'; drive.id = r.id;
+      base = whole(); last = JSON.stringify(base); known = r.version;
       try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
-      said(''); draw();
+      said(''); saveState('saved'); draw();
       if (!plan.title) $('[data-plan-title]').focus();
       goLive();
       // Which Google account holds the file, so Run in Meet opens the call in
@@ -103,8 +131,9 @@
       }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {});
     }, function (e) { said(e.message, 'problem'); });
   }
+  function openFile(id) { drive = { action: 'open', id: id }; fromDrive(); }
 
-  // ---- live ------------------------------------------------------------------
+  // ---- live -------------------------------------------------------------------
   function goLive() {
     if (!Live || live || !window.crypto || !crypto.subtle) return;
     D.connect({ hint: drive.user }).then(function (token) {
@@ -124,21 +153,23 @@
             if (first) { lastWhere = undefined; tellWhere(); }
           },
           onWant: function (from) { if (keeper) live.state(whole(), from); },
-          onState: function (st) { if (!st || !Array.isArray(st.parts)) return; plan.title = st.title === 'Untitled session' ? '' : st.title || ''; plan.parts = loose(st.parts); sent = whole(); refresh(null); },
+          onState: function (st) { if (!st || !Array.isArray(st.parts)) return; var f = fromFile(st); plan.title = f.title; plan.parts = f.parts; plan.about = f.about; plan.length = f.length; sent = whole(); refresh(null); },
           onEdit: apply,
-          onSaved: function (rev) { known = rev; base = whole(); last = JSON.stringify(base); }
+          onSaved: function (rev) { known = rev; base = whole(); last = JSON.stringify(base); saveState('saved'); }
         });
       });
     }).catch(function () { live = null; });
   }
   // What changed since the last send, as the smallest whole pieces: the
-  // name, one part, or the list of parts when parts came, went, or moved.
+  // name, the length, the session's about, one part, or the list of parts.
   function broadcast() {
     if (!live || !live.up()) return;
     clearTimeout(sendTimer);
     sendTimer = setTimeout(function () {
       var s = whole(), was = sent || { parts: [] }; sent = s;
       if (s.title !== was.title) live.send({ k: 'title', v: s.title });
+      if (s.length !== was.length) live.send({ k: 'length', v: s.length });
+      if (JSON.stringify(s.about) !== JSON.stringify(was.about)) live.send({ k: 'about', v: s.about });
       var ids = function (x) { return x.parts.map(function (p) { return p.id; }).join(','); };
       if (ids(s) !== ids(was)) return live.send({ k: 'parts', v: s.parts });
       var old = {}; was.parts.forEach(function (p) { old[p.id] = JSON.stringify(p); });
@@ -150,13 +181,15 @@
     if (m.k === 'title' && typeof m.v === 'string') {
       plan.title = m.v === 'Untitled session' ? '' : m.v;
       var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title;
-    } else if (m.k === 'parts' && Array.isArray(m.v)) {
-      plan.parts = loose(m.v); refresh(null);
-    } else if (m.k === 'part' && m.v && m.v.id && NAME[m.v.kind]) {
-      var p = plan.parts.filter(function (x) { return x.id === m.v.id; })[0];
-      if (!p) { plan.parts.push(m.v); refresh(null); }
+    } else if (m.k === 'length' && LENGTHS.indexOf(+m.v) >= 0) { plan.length = +m.v; drawRail(); }
+    else if (m.k === 'about') { plan.about = about(m.v); if (sel === 'about') refresh(null); else drawRail(); }
+    else if (m.k === 'parts' && Array.isArray(m.v)) { plan.parts = loose(m.v); refresh(null); }
+    else if (m.k === 'part' && m.v && m.v.id && K[m.v.kind]) {
+      var i = partIndex(m.v.id);
+      if (i < 0) { plan.parts.push(m.v); refresh(null); }
       else {
         // In place, so the open part's fields keep pointing at it.
+        var p = plan.parts[i];
         Object.keys(p).forEach(function (k) { if (!(k in m.v)) delete p[k]; });
         Object.assign(p, m.v);
         refresh(p.id);
@@ -166,138 +199,375 @@
     if (keeper) autosave();
   }
   // Redraw after someone else's change, keeping the cursor where it was. A
-  // change to a part that is not open only renames its row.
+  // change to a part that is not open only redraws the run of show.
   function refresh(partId) {
-    var i = plan.parts.findIndex(function (x) { return x.id === partId; });
-    if (partId && i >= 0 && open !== i) {
-      var rows = root.querySelectorAll('.plan-part-title');
-      if (rows[i]) rows[i].textContent = plan.parts[i].title || NAME[plan.parts[i].kind];
-      return;
-    }
+    if (partId && partId !== sel) return drawRail();
     var fields = Array.prototype.slice.call(root.querySelectorAll('input, textarea, select'));
-    var at = fields.indexOf(document.activeElement), a = document.activeElement, sel = null;
-    try { if (a && a.selectionStart != null) sel = [a.selectionStart, a.selectionEnd]; } catch (e) {}
-    if (open != null && open >= plan.parts.length) open = null;
+    var at = fields.indexOf(document.activeElement), a = document.activeElement, cur = null;
+    try { if (a && a.selectionStart != null) cur = [a.selectionStart, a.selectionEnd]; } catch (e) {}
+    if (sel !== 'about' && partIndex(sel) < 0) sel = 'about';
     draw();
     if (at >= 0) {
       var now = root.querySelectorAll('input, textarea, select')[at];
-      if (now) { now.focus(); try { if (sel) now.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+      if (now) { now.focus(); try { if (cur) now.setSelectionRange(cur[0], cur[1]); } catch (e) {} }
     }
   }
   function tellWhere() {
     if (!live) return;
-    var id = open != null && plan && plan.parts[open] ? plan.parts[open].id : null;
+    var id = sel === 'about' ? null : sel;
     if (id !== lastWhere) { lastWhere = id; live.where(id); }
   }
-  // Who else has the file open, and where: on the line under the name and
-  // on the row of the part each is in.
+  function initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join(''); }
+  function others() { return here.filter(function (p) { return p.id !== me; }); }
+  // Who else has the file open: their initials in the top bar, and on the
+  // row of the part each one is in.
   function drawHere() {
-    var line = $('[data-plan-here]'); if (!line) return;
-    var others = here.filter(function (p) { return p.id !== me; });
-    line.replaceChildren(); line.hidden = !others.length;
-    if (others.length) line.appendChild(el('span', 'ui-edit-label', 'Here now'));
-    others.forEach(function (p) { line.appendChild(el('span', 'plan-here-person', p.name)); });
-    root.querySelectorAll('[data-plan-who]').forEach(function (x) { x.remove(); });
-    var rows = root.querySelectorAll('.plan-part-name');
-    plan && plan.parts.forEach(function (part, i) {
-      var who = others.filter(function (p) { return p.part === part.id; }).map(function (p) { return p.name; });
-      if (who.length && rows[i]) { var w = el('span', 'plan-part-who', who.join(', ')); w.setAttribute('data-plan-who', ''); rows[i].appendChild(w); }
+    var box = $('[data-plan-here]'); box.replaceChildren();
+    others().forEach(function (p) {
+      var c = el('span', 'plan-person', initials(p.name));
+      c.title = p.name; c.setAttribute('aria-label', p.name + ' is here');
+      box.appendChild(c);
+    });
+    box.hidden = !others().length;
+    root.querySelectorAll('[data-plan-who]').forEach(function (x) {
+      var id = x.getAttribute('data-plan-who'), who = others().filter(function (p) { return (p.part || 'about') === id; });
+      x.replaceChildren();
+      who.forEach(function (p) { var c = el('span', 'plan-person small', initials(p.name)); c.title = p.name + ' is here'; x.appendChild(c); });
     });
   }
 
-  function said(t, tone) { U.say($('[data-plan-status]'), t, tone); }
-
-  function field(label, input) { var l = el('label', 'plan-field'); l.appendChild(el('span', 'ui-edit-label', label)); l.appendChild(input); return l; }
-  function text(value, max, on, long) {
-    var t = el(long ? 'textarea' : 'input'); if (long) t.rows = 3; t.maxLength = max; t.value = value || '';
-    t.addEventListener('input', function () { on(t.value); keep(); });
-    return t;
+  // ---- what a part still needs, in a few words -------------------------------
+  function needs(p) {
+    if (P.clean([Object.assign({}, p, { title: p.title || 'x' })]).length) return '';
+    if (p.kind === 'question') return !String(p.prompt || '').trim() ? 'Needs a question' : 'Needs two choices';
+    if (p.kind === 'vote') return 'Needs a prompt';
+    if (p.kind === 'site') return 'Needs a website';
+    if (p.kind === 'model') return 'Needs a model';
+    if (p.kind === 'card') return 'Needs words';
+    if (p.kind === 'clock') return 'Needs minutes';
+    if (p.kind === 'workbook') return 'Needs a block';
+    if (p.kind === 'talk') return 'Needs a slide';
+    return 'Not finished';
   }
 
-  // ---- one part's fields, by kind ------------------------------------------
-  function partFields(p, box) {
-    if (p.kind === 'talk') {
-      // A picture goes to the host's Drive, and Google's window opens only
-      // from a click, never from choosing a file (found November 28).
-      if (!D.connected()) {
-        var row = el('p', 'plan-connect');
-        var cb = U.button('Connect your Drive to add pictures', 'btn-secondary small', function () {
-          D.connect().then(function () { row.remove(); }, function (e) { said(e.message, 'problem'); });
-        });
-        row.appendChild(cb); box.appendChild(row);
-      }
-      var deck = el('div', 'plan-deck'); box.appendChild(deck);
-      if (window.SlideStudio) {
-        studio = window.SlideStudio.mount(deck, {
-          text: p.slides || '# A title\n\n- What you will say',
-          onChange: function (t) { p.slides = t; keep(); },
-          upload: function (file) {
-            if (!D.connected()) return Promise.reject(new Error('Press Connect your Drive to add pictures first.'));
-            return D.connect().then(function (token) { return D.picture(token, file, file.name); });
-          }
-        });
-        if (!p.slides) p.slides = '# A title\n\n- What you will say';
-      }
-      return;
+  // ---- the frame ----------------------------------------------------------------
+  function draw() {
+    if (studio && studio.flush) { quiet = true; try { studio.flush(); } finally { quiet = false; } }
+    studio = null;
+    var on = !!plan;
+    $('[data-plan-start]').hidden = on;
+    $('[data-plan-work]').hidden = !on;
+    $('[data-plan-run]').hidden = !(on && fileId);
+    $('[data-plan-share]').hidden = !(on && fileId);
+    $('[data-plan-title]').hidden = !on;
+    if (!on) { $('[data-plan-save]').hidden = true; return drawStart(); }
+    var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title || '';
+    if (fileId) $('[data-plan-share]').href = 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';
+    drawRail();
+    drawView();
+    drawHere();
+    tellWhere();
+  }
+
+  // The run of show: the session's minutes against its length, then About
+  // this session, then every part, then Add a part.
+  function drawRail() {
+    var rail = $('[data-plan-rail]'); rail.replaceChildren();
+    var head = el('div', 'plan-rail-head');
+    head.appendChild(el('h2', 'plan-rail-title', 'Run of show'));
+    var total = plan.parts.reduce(function (n, p) { return n + minutes(p); }, 0), len = plan.length || 60;
+    var lenBtn = U.button(total + ' of ' + len + ' min', 'plan-length' + (total > len ? ' is-over' : ''), function () {
+      plan.length = LENGTHS[(LENGTHS.indexOf(len) + 1) % LENGTHS.length]; keep(); drawRail();
+    });
+    lenBtn.title = 'Session length: press to change';
+    lenBtn.setAttribute('aria-label', total + ' of ' + len + ' minutes planned. Change the session length');
+    head.appendChild(lenBtn);
+    rail.appendChild(head);
+    var bar = el('div', 'plan-hour plan-rail-bar');
+    plan.parts.forEach(function (p) {
+      var m = minutes(p); if (!m) return;
+      var seg = el('span', 'plan-seg'); seg.style.flex = m + ' 1 0'; seg.style.setProperty('--fam', 'var(--fam-' + K[p.kind].fam + ')');
+      seg.title = (p.title || K[p.kind].name) + ', ' + m + ' min';
+      bar.appendChild(seg);
+    });
+    if (total < len) { var gap = el('span', 'plan-seg plan-seg-free'); gap.style.flex = (len - total) + ' 1 0'; gap.title = (len - total) + ' min free'; bar.appendChild(gap); }
+    rail.appendChild(bar);
+
+    var list = el('ol', 'plan-rows');
+    list.appendChild(row('about', 'house', 'About this session', aboutLine(), '', 'say'));
+    plan.parts.forEach(function (p, i) {
+      var r = row(p.id, K[p.kind].icon, p.title || K[p.kind].name, needs(p) || K[p.kind].name, minutes(p) ? minutes(p) + ' min' : '', K[p.kind].fam, !!needs(p));
+      // Drag a row to move its part; the part's own buttons move it too.
+      r.draggable = true;
+      r.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', String(i)); r.classList.add('is-dragging'); });
+      r.addEventListener('dragend', function () { r.classList.remove('is-dragging'); });
+      r.addEventListener('dragover', function (e) { e.preventDefault(); r.classList.add('is-drop'); });
+      r.addEventListener('dragleave', function () { r.classList.remove('is-drop'); });
+      r.addEventListener('drop', function (e) {
+        e.preventDefault(); r.classList.remove('is-drop');
+        var from = +e.dataTransfer.getData('text/plain'); if (isNaN(from) || from === i) return;
+        plan.parts.splice(i, 0, plan.parts.splice(from, 1)[0]); keep(); draw();
+      });
+      list.appendChild(r);
+    });
+    rail.appendChild(list);
+    var add = U.button('', 'btn-secondary plan-add', function () { openAdd(add); });
+    add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a part'));
+    add.setAttribute('aria-haspopup', 'true');
+    rail.appendChild(add);
+    drawHere();
+  }
+  function aboutLine() {
+    var a = about(plan.about), n = a.outcomes.filter(function (x) { return x.trim(); }).length;
+    return n ? n + (n === 1 ? ' outcome' : ' outcomes') : 'Outcomes, before, notes';
+  }
+  function row(id, icon, title, sub, mins, fam, warn) {
+    var li = el('li', 'plan-row' + (sel === id ? ' is-on' : ''));
+    li.style.setProperty('--fam', 'var(--fam-' + fam + ')');
+    var b = el('button', 'plan-row-button'); b.type = 'button';
+    if (sel === id) b.setAttribute('aria-current', 'true');
+    var ic = el('span', 'plan-row-icon'); ic.appendChild(U.icon(icon)); b.appendChild(ic);
+    var txt = el('span', 'plan-row-text');
+    txt.appendChild(el('span', 'plan-row-title', title));
+    txt.appendChild(el('span', 'plan-row-sub' + (warn ? ' is-warn' : ''), sub));
+    b.appendChild(txt);
+    if (mins) b.appendChild(el('span', 'plan-row-mins', mins));
+    var who = el('span', 'plan-row-who'); who.setAttribute('data-plan-who', id); b.appendChild(who);
+    b.addEventListener('click', function () { select(id); });
+    li.appendChild(b);
+    return li;
+  }
+  function select(id) {
+    sel = id;
+    $('[data-plan-work]').setAttribute('data-show', 'part');
+    draw();
+    window.scrollTo(0, 0);
+  }
+
+  // Add a part: every kind with what happens in the room.
+  function openAdd(anchor) {
+    var old = $('.plan-menu'); if (old) { old.remove(); return; }
+    var menu = el('div', 'plan-menu'); menu.setAttribute('role', 'menu');
+    KINDS.forEach(function (k) {
+      var b = el('button', 'plan-menu-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
+      b.style.setProperty('--fam', 'var(--fam-' + k.fam + ')');
+      var ic = el('span', 'plan-row-icon'); ic.appendChild(U.icon(k.icon)); b.appendChild(ic);
+      var t = el('span', 'plan-row-text'); t.appendChild(el('span', 'plan-row-title', k.name)); t.appendChild(el('span', 'plan-row-sub', k.what)); b.appendChild(t);
+      b.addEventListener('click', function () {
+        menu.remove();
+        var p = { kind: k.key, title: '' };
+        if (k.key === 'clock') p.minutes = 5; else p.mins = DEFAULT_MIN[k.key];
+        if (k.key === 'talk') p.slides = '# A title\n\n- What you will say';
+        plan.parts.push(p); ensureIds(); keep(); select(p.id);
+      });
+      menu.appendChild(b);
+    });
+    anchor.after(menu);
+    var first = menu.querySelector('button'); if (first) first.focus();
+    function close(e) { if (!menu.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { menu.remove(); document.removeEventListener('click', close, true); } }
+    setTimeout(function () { document.addEventListener('click', close, true); });
+    menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu.remove(); anchor.focus(); } });
+  }
+
+  // ---- the selected part (or About this session) ------------------------------
+  function field(label, input, cls) { var l = el('label', 'plan-field' + (cls ? ' ' + cls : '')); l.appendChild(el('span', 'plan-label', label)); l.appendChild(input); return l; }
+  function text(value, max, on, opt) {
+    opt = opt || {};
+    var t = el(opt.long ? 'textarea' : 'input'); if (opt.long) t.rows = opt.rows || 3; t.maxLength = max; t.value = value || '';
+    if (opt.placeholder) t.placeholder = opt.placeholder;
+    if (opt.type) t.type = opt.type;
+    t.addEventListener('input', function () { on(t.value); keep(); if (opt.after) opt.after(); });
+    return t;
+  }
+  function notes(get, set) {
+    var wrap = el('div', 'plan-notes');
+    var head = el('div', 'plan-notes-head');
+    head.appendChild(el('span', 'plan-label', 'Your notes'));
+    head.appendChild(U.visibility('editors'));
+    wrap.appendChild(head);
+    var t = text(get(), 4000, set, { long: true, rows: 4, placeholder: 'What you will say, what to watch for, what comes next' });
+    t.setAttribute('aria-label', 'Your notes');
+    wrap.appendChild(t);
+    return wrap;
+  }
+
+  function drawView() {
+    var v = $('[data-plan-view]'); v.replaceChildren();
+    var back = U.button('', 'plan-back', function () { $('[data-plan-work]').setAttribute('data-show', 'rail'); });
+    back.appendChild(U.icon('caret-left')); back.appendChild(el('span', null, 'Run of show'));
+    v.appendChild(back);
+    if (sel === 'about') return drawAbout(v);
+    var i = partIndex(sel); if (i < 0) { sel = 'about'; return drawAbout(v); }
+    var p = plan.parts[i], k = K[p.kind];
+
+    var head = el('div', 'plan-part-head');
+    head.style.setProperty('--fam', 'var(--fam-' + k.fam + ')');
+    var kind = el('span', 'plan-kind'); kind.appendChild(U.icon(k.icon)); kind.appendChild(el('span', null, k.name));
+    head.appendChild(kind);
+    var tools = el('div', 'plan-part-tools');
+    if (p.kind !== 'clock') {
+      var mins = el('input', 'plan-mins'); mins.type = 'number'; mins.min = 1; mins.max = 120; mins.value = p.mins || '';
+      mins.setAttribute('aria-label', 'Minutes');
+      mins.addEventListener('input', function () { var n = Math.round(Number(mins.value)); p.mins = n > 0 ? Math.min(n, 120) : undefined; keep(); drawRail(); });
+      var ml = el('label', 'plan-mins-wrap'); ml.appendChild(mins); ml.appendChild(el('span', null, 'min'));
+      tools.appendChild(ml);
     }
+    [['arrow-up', 'Move up', i > 0, function () { plan.parts.splice(i - 1, 0, plan.parts.splice(i, 1)[0]); keep(); draw(); }],
+     ['arrow-down', 'Move down', i < plan.parts.length - 1, function () { plan.parts.splice(i + 1, 0, plan.parts.splice(i, 1)[0]); keep(); draw(); }],
+     ['copy', 'Duplicate', true, function () { var c = JSON.parse(JSON.stringify(p)); delete c.id; plan.parts.splice(i + 1, 0, c); ensureIds(); keep(); select(c.id); }],
+     ['trash', 'Remove', true, function () { plan.parts.splice(i, 1); sel = plan.parts[i] ? plan.parts[i].id : plan.parts[i - 1] ? plan.parts[i - 1].id : 'about'; keep(); draw(); }]
+    ].forEach(function (a) {
+      var b = U.button('', 'plan-icon-button', a[3]); b.appendChild(U.icon(a[0])); b.setAttribute('aria-label', a[1]); b.title = a[1]; b.disabled = !a[2];
+      tools.appendChild(b);
+    });
+    head.appendChild(tools);
+    v.appendChild(head);
+    var title = text(p.title, 120, function (val) { p.title = val; }, { placeholder: k.name, after: drawRail });
+    title.className = 'plan-part-title-input'; title.setAttribute('aria-label', 'Title');
+    v.appendChild(title);
+
+    if (p.kind === 'talk') return drawSlides(v, p);
+    var stage = el('figure', 'plan-stage'); stage.setAttribute('aria-label', 'The main stage, as everyone will see it');
+    v.appendChild(stage);
+    var body = el('div', 'plan-fields');
+    v.appendChild(body);
+    function paint() { stage.replaceChildren(); stagePicture(stage, p); }
+    partFields(p, body, function () { paint(); drawRail(); });
+    paint();
+    v.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
+  }
+
+  // The main stage, drawn as everyone will see it, in the stage's colors.
+  function stagePicture(box, p) {
+    var k = K[p.kind];
+    box.appendChild(el('span', 'plan-stage-eyebrow', k.name));
+    function big(t, empty) { box.appendChild(el('p', 'plan-stage-title' + (t ? '' : ' is-empty'), t || empty)); }
     if (p.kind === 'question') {
-      box.appendChild(field('The question', text(p.prompt, 500, function (v) { p.prompt = v; }, true)));
+      big(p.prompt, 'Your question appears here');
+      var listed = ['choice', 'multi', 'rank'].indexOf(p.ask) >= 0;
+      if (listed) { var ul = el('ul', 'plan-stage-choices'); (p.choices || []).filter(Boolean).forEach(function (c) { ul.appendChild(el('li', null, c)); }); box.appendChild(ul); }
+      else box.appendChild(el('p', 'plan-stage-line', 'Answers appear here when you show them'));
+    } else if (p.kind === 'vote') {
+      big(p.prompt, 'What you ask people to propose appears here');
+      box.appendChild(el('p', 'plan-stage-line', 'Ideas and votes appear here'));
+    } else if (p.kind === 'draw') {
+      big(p.title || '', 'A blank whiteboard');
+      box.appendChild(el('div', 'plan-stage-board'));
+    } else if (p.kind === 'site') {
+      var host = ''; try { host = p.url ? new URL(p.url).hostname.replace(/^www\./, '') : ''; } catch (e) {}
+      big(host, 'The website appears here');
+      if (p.url) box.appendChild(el('p', 'plan-stage-line', p.url));
+    } else if (p.kind === 'model') {
+      big(p.url ? (p.title || 'A model') : '', 'Choose a model below');
+      if (p.url) box.appendChild(el('p', 'plan-stage-line', p.together ? 'One model everyone shares' : 'Each person explores their own copy'));
+    } else if (p.kind === 'card') {
+      big(p.body, 'The words everyone sees appear here');
+    } else if (p.kind === 'clock') {
+      var m = minutes(p) || 0;
+      box.appendChild(el('p', 'plan-stage-clock', m + ':00'));
+      if (p.title) box.appendChild(el('p', 'plan-stage-line', p.title));
+    } else if (p.kind === 'workbook') {
+      big(p.title || '', 'Workbook');
+      var n = P.blocks(p.blocks).length;
+      box.appendChild(el('p', 'plan-stage-line', n ? 'Each person fills in ' + n + (n === 1 ? ' part' : ' parts') + ' on their own screen' : 'Add the questions and tables below'));
+    }
+  }
+
+  function partFields(p, box, changed) {
+    function t(label, key, max, opt) { box.appendChild(field(label, text(p[key], max, function (v) { p[key] = v; changed(); }, opt))); }
+    if (p.kind === 'question') {
+      t('What everyone answers', 'prompt', 500, { long: true, rows: 2, placeholder: 'What surprised you most?' });
       var how = el('select'); ASKS.forEach(function (a) { var o = el('option', null, a[1]); o.value = a[0]; how.appendChild(o); });
       how.value = p.ask || 'short';
-      box.appendChild(field('How people answer', how));
-      var mount = el('div'); box.appendChild(mount);
+      box.appendChild(field('How they answer', how));
+      var mount = el('div', 'plan-choices'); box.appendChild(mount);
       var rows = U.editRows(mount, { fields: [{ key: 'c', label: 'Choice', max: 120 }], rows: (p.choices || []).map(function (c) { return { c: c }; }), add: 'Add a choice', most: 8 });
-      function sync() { p.choices = rows.get().map(function (r) { return r.c || ''; }); keep(); }
+      function sync() { p.choices = rows.get().map(function (r) { return r.c || ''; }); keep(); changed(); }
       mount.addEventListener('input', sync);
       mount.addEventListener('click', function () { setTimeout(sync); });
       function fit() { mount.hidden = ['choice', 'multi', 'rank'].indexOf(how.value) < 0; }
-      how.addEventListener('change', function () { p.ask = how.value; fit(); keep(); });
+      how.addEventListener('change', function () { p.ask = how.value; fit(); keep(); changed(); });
       fit();
-      return;
-    }
-    if (p.kind === 'model') {
-      var chosen = el('p', 'small plan-chosen');
-      function show() { chosen.textContent = p.url ? 'Chosen: ' + (p.title || 'a model') + (p.together ? ', one everyone shares' : ', a copy for each person') : 'Choose a model below.'; }
-      show(); box.appendChild(chosen);
-      var pick = el('div'); box.appendChild(pick);
-      if (window.ModelPicker) window.ModelPicker.mount(pick, { send: function (m) { p.url = m.url; p.title = m.name; p.together = m.together === true; show(); keep(); draw(); } });
-      return;
-    }
-    if (p.kind === 'site') { var u = text(p.url, 2000, function (v) { p.url = v.trim(); }); u.type = 'url'; u.placeholder = 'https://'; box.appendChild(field('Its address', u)); return; }
-    if (p.kind === 'card') { box.appendChild(field('Words on every stage', text(p.body, 400, function (v) { p.body = v; }, true))); return; }
-    if (p.kind === 'workbook') return workbookFields(p, box);
-    if (p.kind === 'clock') {
+    } else if (p.kind === 'vote') {
+      t('What people propose', 'prompt', 300, { long: true, rows: 2, placeholder: 'What should we try next?' });
+    } else if (p.kind === 'site') {
+      t('Website', 'url', 2000, { type: 'url', placeholder: 'https://' });
+    } else if (p.kind === 'card') {
+      t('What everyone sees', 'body', 400, { long: true, rows: 3, placeholder: 'Pair up and compare your first drafts' });
+    } else if (p.kind === 'clock') {
       var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = p.minutes || 5;
-      m.addEventListener('input', function () { p.minutes = Number(m.value); keep(); });
-      box.appendChild(field('Minutes', m));
+      m.addEventListener('input', function () { p.minutes = Number(m.value); keep(); changed(); });
+      box.appendChild(field('Minutes', m, 'plan-field-short'));
+    } else if (p.kind === 'model') {
+      var together = el('div', 'ui-segmented'); together.setAttribute('role', 'radiogroup'); together.setAttribute('aria-label', 'Who explores it');
+      [[false, 'Each their own'], [true, 'One shared']].forEach(function (o) {
+        var b = U.button(o[1], 'ui-segment' + ((p.together === true) === o[0] ? ' is-on' : ''), function () { p.together = o[0]; keep(); changed(); together.querySelectorAll('button').forEach(function (x, n) { x.classList.toggle('is-on', n === (o[0] ? 1 : 0)); x.setAttribute('aria-checked', String(n === (o[0] ? 1 : 0))); }); });
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String((p.together === true) === o[0]));
+        together.appendChild(b);
+      });
+      box.appendChild(field('Who explores it', together));
+      var pick = el('div', 'plan-model-pick'); box.appendChild(pick);
+      if (window.ModelPicker) window.ModelPicker.mount(pick, { send: function (mm) { p.url = mm.url; p.title = p.title || mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
+    } else if (p.kind === 'workbook') {
+      workbookFields(p, box, changed);
     }
+  }
+
+  function drawSlides(v, p) {
+    var deck = el('div', 'plan-deck'); v.appendChild(deck);
+    if (window.SlideStudio) {
+      if (!p.slides) p.slides = '# A title\n\n- What you will say';
+      studio = window.SlideStudio.mount(deck, {
+        text: p.slides,
+        onChange: function (t) { p.slides = t; keep(); },
+        upload: function (file) { return D.connect({ hint: drive && drive.user }).then(function (token) { return D.picture(token, file, file.name); }); }
+      });
+    }
+    v.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
+  }
+
+  function drawAbout(v) {
+    var a = plan.about = about(plan.about);
+    var head = el('div', 'plan-part-head'); head.style.setProperty('--fam', 'var(--fam-say)');
+    var kind = el('span', 'plan-kind'); kind.appendChild(U.icon('house')); kind.appendChild(el('span', null, 'About this session'));
+    head.appendChild(kind); v.appendChild(head);
+    var box = el('div', 'plan-fields plan-about'); v.appendChild(box);
+    var oh = el('div', 'plan-field');
+    oh.appendChild(el('span', 'plan-label', 'What people will be able to do'));
+    var mount = el('div', 'plan-outcomes'); oh.appendChild(mount); box.appendChild(oh);
+    var rows = U.editRows(mount, { fields: [{ key: 'o', label: 'Outcome', max: 200 }], rows: (a.outcomes.length ? a.outcomes : ['']).map(function (o) { return { o: o }; }), add: 'Add an outcome', most: 12 });
+    function sync() { a.outcomes = rows.get().map(function (r) { return r.o || ''; }); keep(); drawRail(); }
+    mount.addEventListener('input', sync);
+    mount.addEventListener('click', function () { setTimeout(sync); });
+    box.appendChild(field('What to do before', text(a.before, 2000, function (val) { a.before = val; }, { long: true, rows: 3, placeholder: 'Read this short piece and bring one question' })));
+    v.appendChild(notes(function () { return a.notes; }, function (val) { a.notes = val; }));
   }
 
   // ---- a workbook: blocks in the cohort workbook's shape (SessionPlan.blocks)
   var BLOCKS = [['text', 'Words to read'], ['free', 'An answer in words'], ['choice', 'A choice'], ['table', 'A table']];
   function tableSource(rows) { return (rows || []).map(function (r) { return r.map(function (c) { return c.fill ? '' : c.text; }).join(' | '); }).join('\n'); }
   function tableRows(src) { return String(src || '').split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return l.split('|').map(function (c) { return { text: c.trim() }; }); }); }
-  function workbookFields(p, box) {
+  function workbookFields(p, box, changed) {
     p.blocks = Array.isArray(p.blocks) ? p.blocks : [];
     var list = el('ol', 'plan-blocks'); box.appendChild(list);
     function redraw() {
       list.replaceChildren();
       p.blocks.forEach(function (b, i) {
         var li = el('li', 'plan-block');
-        var type = el('select'); BLOCKS.forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; type.appendChild(o); });
+        var type = el('select'); type.setAttribute('aria-label', 'Kind of block'); BLOCKS.forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; type.appendChild(o); });
         type.value = b.type || 'free';
-        type.addEventListener('change', function () { b.type = type.value; keep(); redraw(); });
-        var head = el('div', 'plan-block-head'); head.appendChild(type);
-        var side = el('div', 'ui-edit-side plan-moves');
-        var up = U.button('', 'ui-edit-button', function () { p.blocks.splice(i - 1, 0, p.blocks.splice(i, 1)[0]); keep(); redraw(); });
-        up.appendChild(U.icon('arrow-up')); up.setAttribute('aria-label', 'Move block ' + (i + 1) + ' up'); up.disabled = i === 0;
-        var rm = U.button('', 'ui-edit-button', function () { p.blocks.splice(i, 1); keep(); redraw(); });
-        rm.appendChild(U.icon('trash')); rm.setAttribute('aria-label', 'Remove block ' + (i + 1));
-        side.appendChild(up); side.appendChild(rm); head.appendChild(side);
-        li.appendChild(head);
-        li.appendChild(field(b.type === 'text' ? 'The words' : 'The question', text(b.text, 3000, function (v) { b.text = v; }, true)));
+        type.addEventListener('change', function () { b.type = type.value; keep(); changed(); redraw(); });
+        var bh = el('div', 'plan-block-head'); bh.appendChild(type);
+        var side = el('div', 'plan-part-tools');
+        var up = U.button('', 'plan-icon-button', function () { p.blocks.splice(i - 1, 0, p.blocks.splice(i, 1)[0]); keep(); redraw(); });
+        up.appendChild(U.icon('arrow-up')); up.setAttribute('aria-label', 'Move block ' + (i + 1) + ' up'); up.title = 'Move up'; up.disabled = i === 0;
+        var rm = U.button('', 'plan-icon-button', function () { p.blocks.splice(i, 1); keep(); changed(); redraw(); });
+        rm.appendChild(U.icon('trash')); rm.setAttribute('aria-label', 'Remove block ' + (i + 1)); rm.title = 'Remove';
+        side.appendChild(up); side.appendChild(rm); bh.appendChild(side);
+        li.appendChild(bh);
+        li.appendChild(field(b.type === 'text' ? 'The words' : 'The question', text(b.text, 3000, function (v) { b.text = v; changed(); }, { long: true, rows: 2 })));
         if (b.type === 'choice') {
-          li.appendChild(field('The choices, one per line', text((b.choices || []).join('\n'), 2400, function (v) { b.choices = v.split('\n').map(function (c) { return c.trim(); }).filter(Boolean); }, true)));
+          li.appendChild(field('Choices, one per line', text((b.choices || []).join('\n'), 2400, function (v) { b.choices = v.split('\n').map(function (c) { return c.trim(); }).filter(Boolean); changed(); }, { long: true })));
           var lab = el('label', 'check'), cb = el('input'); cb.type = 'checkbox'; cb.checked = b.multiple === true;
           cb.addEventListener('change', function () { b.multiple = cb.checked; keep(); });
           lab.appendChild(cb); lab.appendChild(document.createTextNode(' People may pick several'));
@@ -305,148 +575,74 @@
         }
         if (b.type === 'table') {
           var src = b.src != null ? b.src : tableSource(b.rows);
-          li.appendChild(field('One row per line, cells between |; an empty cell is filled in', text(src, 4000, function (v) { b.src = v; b.rows = tableRows(v); }, true)));
+          li.appendChild(field('One row per line, cells between |', text(src, 4000, function (v) { b.src = v; b.rows = tableRows(v); changed(); }, { long: true })));
         }
         list.appendChild(li);
       });
     }
     redraw();
-    box.appendChild(U.button('Add a block', 'btn-secondary small', function () { p.blocks.push({ type: 'free', text: '' }); keep(); redraw(); }));
+    var add = U.button('', 'btn-secondary small', function () { p.blocks.push({ type: 'free', text: '' }); keep(); changed(); redraw(); });
+    add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a block'));
+    box.appendChild(add);
   }
 
-  // ---- the plan ------------------------------------------------------------
-  function draw() {
-    if (studio && studio.flush) studio.flush();
-    studio = null;
-    $('[data-plan-drive]').hidden = !(drive && !plan);
-    $('[data-plan-start]').hidden = !!plan || !!drive;
-    $('[data-plan-edit]').hidden = !plan;
-    $('[data-plan-save]').hidden = !!drive;
-    $('[data-plan-run]').hidden = !(drive && fileId);
-    if (!plan) return drawStart();
-    var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title || '';
-    var list = $('[data-plan-parts]'); list.replaceChildren();
-    if (!plan.parts.length) list.appendChild(U.empty('No parts yet'));
-    plan.parts.forEach(function (p, i) {
-      var li = el('li', 'plan-part' + (open === i ? ' is-open' : ''));
-      var head = el('div', 'plan-part-head');
-      var b = el('button', 'plan-part-name'); b.type = 'button'; b.setAttribute('aria-expanded', String(open === i));
-      b.appendChild(el('span', 'plan-part-kind', NAME[p.kind]));
-      b.appendChild(el('span', 'plan-part-title', p.title || NAME[p.kind]));
-      b.addEventListener('click', function () { open = open === i ? null : i; draw(); });
-      head.appendChild(b);
-      var side = el('div', 'ui-edit-side plan-moves');
-      var up = U.button('', 'ui-edit-button', function () { plan.parts.splice(i - 1, 0, plan.parts.splice(i, 1)[0]); open = open === i ? i - 1 : open; keep(); draw(); });
-      up.appendChild(U.icon('arrow-up')); up.setAttribute('aria-label', 'Move ' + (p.title || NAME[p.kind]) + ' up'); up.disabled = i === 0;
-      var rm = U.button('', 'ui-edit-button', function () { plan.parts.splice(i, 1); open = null; keep(); draw(); });
-      rm.appendChild(U.icon('trash')); rm.setAttribute('aria-label', 'Remove ' + (p.title || NAME[p.kind]));
-      side.appendChild(up); side.appendChild(rm); head.appendChild(side);
-      li.appendChild(head);
-      if (open === i) {
-        var box = el('div', 'plan-part-body');
-        if (p.kind !== 'model') box.appendChild(field('Its name in the plan', text(p.title, 120, function (v) { p.title = v; li.querySelector('.plan-part-title').textContent = v || NAME[p.kind]; })));
-        partFields(p, box);
-        li.appendChild(box);
-      }
-      list.appendChild(li);
-    });
-    if (live) { drawHere(); tellWhere(); }
-  }
-
+  // ---- the start: no file open yet ---------------------------------------------
   function drawStart() {
     var list = $('[data-plan-files]'); list.replaceChildren();
     list.hidden = !files;
     (files || []).forEach(function (f) {
       var li = el('li'), b = el('button', 'plan-file'); b.type = 'button';
-      b.appendChild(el('span', 'plan-file-name', f.name.replace(/\.json$/, '')));
-      b.appendChild(el('span', 'plan-file-when', new Date(f.modifiedTime).toLocaleDateString()));
-      b.addEventListener('click', function () {
-        said('Opening…');
-        D.connect().then(function (token) { return D.open(token, f.id); }).then(function (s) {
-          plan = { title: s.title || '', parts: P.clean(s.parts) }; fileId = f.id; open = null; keep(); said(''); draw();
-        }, function (e) { said(e.message, 'problem'); });
-      });
+      var ic = el('span', 'plan-row-icon'); ic.appendChild(U.icon('squares-four')); b.appendChild(ic);
+      var t = el('span', 'plan-row-text');
+      t.appendChild(el('span', 'plan-row-title', D.title(f)));
+      t.appendChild(el('span', 'plan-row-sub', D.where(f) + ', ' + new Date(f.modifiedTime).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })));
+      b.appendChild(t);
+      b.addEventListener('click', function () { openFile(f.id); });
       li.appendChild(b); list.appendChild(li);
     });
-    if (files && !files.length) list.appendChild(el('li', 'small', 'No sessions in your Drive yet.'));
+    if (files && !files.length) list.appendChild(U.empty('No sessions in your Drive yet'));
   }
 
   // ---- buttons ---------------------------------------------------------------
-  $('[data-plan-new]').addEventListener('click', function () { plan = { title: '', parts: [] }; fileId = null; open = null; keep(); draw(); $('[data-plan-title]').focus(); });
+  $('[data-plan-title]').addEventListener('input', function (ev) { if (plan) { plan.title = ev.target.value; keep(); } });
+  $('[data-plan-new]').addEventListener('click', function () { drive = { action: 'create', folderId: null }; fromDrive(); });
   $('[data-plan-open]').addEventListener('click', function () {
     said('Reading your Drive…');
-    D.connect().then(function (token) { return D.list(token); }).then(function (l) { files = l; said(''); draw(); }, function (e) { said(e.message, 'problem'); });
+    D.connect().then(function (token) { return D.list(token); }).then(function (l) { files = l; said(''); drawStart(); }, function (e) { said(e.message, 'problem'); });
   });
-  $('[data-plan-title]').addEventListener('input', function (ev) { plan.title = ev.target.value; keep(); });
-  $('[data-plan-drive-go]').addEventListener('click', fromDrive);
-  // No link opens Meet with an add-on already running, so the file carries
-  // a mark the add-on reads to list this session first (PLAN.md, "From the
-  // file to a call"). The call opens from this click, before any wait.
-  $('[data-plan-run]').addEventListener('click', function () {
-    window.open('https://meet.google.com/new' + (drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''), '_blank');
-    clearTimeout(timer); saveNow();
-    D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
-      .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
-  });
-  // A session someone shared: chosen once in Google's picker, it opens here
-  // like a file opened from Drive (and is in the add-on's list from then on).
-  // ?pick=1 is the add-on's way here, since the picker is wider than Meet's panel.
+  // A session someone shared: by its link (Google's picker opened on that one
+  // file, which works the moment it is shared), or chosen in the picker. ?pick=1
+  // is the add-on's way here, since the picker is wider than Meet's panel.
   function chosen(f) {
     if (!f) return;
     if (/[?&]pick=1/.test(location.search)) return said(D.title(f) + ' is in your sessions in Human Shaped now. In the call, choose Show my Drive sessions.');
-    drive = { action: 'open', id: f.id }; fromDrive();
+    openFile(f.id);
   }
   $('[data-plan-link]').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var id = D.idFromLink($('[data-plan-link-input]').value);
-    if (!id) return said('That is not a Google Drive link to a file.', 'problem');
+    if (!id) return said('Paste a link to a file in Google Drive', 'problem');
     D.connect().then(function (token) { return D.pick(token, id); }).then(chosen, function (e) { said(e.message, 'problem'); });
   });
   $('[data-plan-pick]').addEventListener('click', function () {
-    D.connect().then(function (token) { return D.pick(token); }).then(function (f) {
-      if (!f) return;
-      if (/[?&]pick=1/.test(location.search)) return said(D.title(f) + ' is in your sessions in Human Shaped now. In the call, choose Show my Drive sessions.');
-      drive = { action: 'open', id: f.id }; fromDrive();
-    }, function (e) { said(e.message, 'problem'); });
+    D.connect().then(function (token) { return D.pick(token); }).then(chosen, function (e) { said(e.message, 'problem'); });
   });
   // drive.install puts Human Shaped in Drive's New and Open with menus for
-  // this Google account (research/drive-content-type/PLAN.md).
+  // this Google account.
   $('[data-plan-install]').addEventListener('click', function () {
-    D.connect({ install: true }).then(function () { said("Added. In Google Drive on a computer: New, More, Human Shaped Session."); }, function (e) { said(e.message, 'problem'); });
+    D.connect({ install: true }).then(function () { said('Human Shaped is connected to your Google Drive.'); }, function (e) { said(e.message, 'problem'); });
   });
-  var adds = $('[data-plan-add]');
-  KINDS.forEach(function (k) {
-    adds.appendChild(U.button(k[1], 'btn-secondary small', function () {
-      plan.parts.push({ kind: k[0], title: '' }); open = plan.parts.length - 1; keep(); draw();
-    }));
-  });
-  $('[data-plan-save]').addEventListener('click', function () {
-    if (studio && studio.flush) studio.flush();
-    var parts = plan.parts.map(function (p) { return Object.assign({}, p, { title: p.title || NAME[p.kind] }); });
-    var ready = P.clean(parts);
-    if (!(plan.title || '').trim()) { $('[data-plan-title]').focus(); return said('Give the session a name first.', 'problem'); }
-    var short = parts.filter(function (p) { return p.kind === 'workbook' && P.blocks(p.blocks).length < (p.blocks || []).length; });
-    if (short.length) return said('Finish every block in ' + short.map(function (p) { return p.title || NAME[p.kind]; }).join(', ') + ': each needs its words, a choice needs two choices, and a table needs a row.', 'problem');
-    if (ready.length < parts.length) {
-      var gaps = parts.filter(function (p) { return !P.clean([p]).length; }).map(function (p) { return p.title || NAME[p.kind]; });
-      return said('Finish these first: ' + gaps.join(', ') + '.', 'problem');
-    }
-    said('Saving to your Drive…');
-    var file = P.session(plan.title, ready);
-    D.connect().then(function (token) {
-      return D.save(token, file, fileId).catch(function (e) { if (fileId) return D.save(token, file); throw e; });
-    }).then(function (id) { fileId = id; keep(); said('Saved in your Drive. Open it from Slides in Human Shaped in any Meet call.'); }, function (e) { said(e.message, 'problem'); });
-  });
-  $('[data-plan-close]').addEventListener('click', function () {
-    if (studio && studio.flush) studio.flush();
-    if (live) { live.close(); live = null; here = []; }
-    if (drive) { clearTimeout(timer); if (fileId) saveNow(); drive = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
-    plan = null; fileId = null; open = null; files = null;
-    try { localStorage.removeItem(DRAFT); } catch (e) {}
-    said(''); draw();
+  // No link opens Meet with an add-on already running, so the file carries
+  // a mark the add-on reads to list this session first. The call opens from
+  // this click, before any wait.
+  $('[data-plan-run]').addEventListener('click', function () {
+    window.open('https://meet.google.com/new' + (drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''), '_blank');
+    clearTimeout(timer); saveNow();
+    D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
+      .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
   });
 
-  if (drive) $('[data-plan-drive-go]').textContent = drive.action === 'create' ? 'Make the session in your Drive' : 'Open the session';
-  else try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && d.plan && Array.isArray(d.plan.parts)) { plan = d.plan; fileId = d.fileId || null; } } catch (e) {}
-  draw();
+  if (drive) { $('[data-plan-start]').hidden = true; $('[data-plan-drive]').hidden = false; $('[data-plan-drive-go]').textContent = drive.action === 'create' ? 'Make the session in your Drive' : 'Open the session'; }
+  $('[data-plan-drive-go]').addEventListener('click', function () { $('[data-plan-drive]').hidden = true; fromDrive(); });
+  if (!drive) draw();
 })();
