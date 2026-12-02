@@ -515,3 +515,16 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   Beamer PDF is one page per build step ("4 / 37" in its footer, 53
   pages), so the part's minutes (one per slide) run high; each step still
   reveals in turn when stepping through.
+- **December 3, design checks: light theme and the Drive picture.** Light
+  theme at desktop width checked by eye on a question part (fields,
+  choice control, notes) and a slides part: readable, the stage preview
+  stays dark as the Meet stage is. The file's picture in Drive was a white
+  card whose part list ran into its label; it is now drawn like the run of
+  show (stage paper, the title at card size, the hour bar colored by kind
+  of part, "13 parts, 174 minutes", the label), with minutes counted as the
+  rail counts them. **Measured**: after one edit, Drive's own thumbnail
+  link serves the new picture with 174 minutes, matching the rail. Seen
+  again: a second "BW" presence on the test file, so this tab saved as a
+  non-keeper (about 15 seconds to "Saved to Drive"); still unexplained.
+  Left: the add-on's Now list with the new names, and a board set up
+  ahead starting in a real call (both need a Meet call).
