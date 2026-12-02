@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { relayable, roster, admit, offered, LIMITS, FILE } from '../session-relay/relay-logic.js';
+import { relayable, roster, admit, offered, brake, LIMITS, FILE } from '../session-relay/relay-logic.js';
 
 test('only known messages pass, and edits only as sealed boxes', () => {
   assert.deepEqual(relayable('{"t":"edit","box":"abc","extra":1}'), { t: 'edit', box: 'abc' });
@@ -37,4 +37,13 @@ test('the token comes only as the subprotocol after hs1', () => {
   assert.equal(offered('ya29.a0AfB_byC-abcdefghijklmnop'), null);
   assert.equal(offered('hs1'), null);
   assert.equal(offered('hs1, bad token with spaces'), null);
+});
+
+test('a connection sending faster than the brake allows is stopped; a slow one never is', () => {
+  const fast = {}; let stopped = false;
+  for (let i = 0; i <= LIMITS.burst; i++) stopped = brake(fast, 1000 + i);
+  assert.equal(stopped, true);
+  const slow = {}; let ever = false;
+  for (let i = 0; i < 500; i++) ever = ever || brake(slow, i * 200);
+  assert.equal(ever, false);
 });

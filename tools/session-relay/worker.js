@@ -7,7 +7,7 @@
 // that file: the browser offers the subprotocols ['hs1', token], and the
 // Worker asks Drive before it lets the socket open at all.
 import { DurableObject } from 'cloudflare:workers';
-import { LIMITS, FILE, relayable, roster, admit, offered } from './relay-logic.js';
+import { LIMITS, FILE, relayable, roster, admit, offered, brake } from './relay-logic.js';
 
 const DRIVE = 'https://www.googleapis.com/drive/v3';
 
@@ -66,9 +66,13 @@ export class Session extends DurableObject {
   async webSocketMessage(ws, data) {
     const me = this.who(ws);
     if (!me || !me.ok) return;
+    if (brake(me, Date.now())) { try { ws.close(4008, 'Too fast'); } catch (e) {} return; }
+    ws.serializeAttachment(me);
     const m = relayable(data);
     if (!m) return;
-    if (m.t === 'where') { me.part = m.part; ws.serializeAttachment(me); return this.tellRoster(); }
+    // A roster goes out only when someone's part really changes: a client
+    // that answered every roster with a where once made two pages echo forever.
+    if (m.t === 'where') { if (me.part === m.part) return; me.part = m.part; ws.serializeAttachment(me); return this.tellRoster(); }
     if (m.t === 'state') {
       const to = this.people().find((p) => p.me.ok && p.me.id === m.to);
       if (to) this.send(to.ws, { t: 'state', box: m.box, from: me.id });

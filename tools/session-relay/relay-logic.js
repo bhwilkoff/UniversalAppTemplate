@@ -3,7 +3,7 @@
 // between the people editing one Drive session file and stores nothing
 // (research/drive-content-type/PLAN.md, "Editing together").
 
-export const LIMITS = { sockets: 20, bytes: 65536 };
+export const LIMITS = { sockets: 20, bytes: 65536, burst: 100, burstMs: 10000 };
 export const FILE = /^[A-Za-z0-9_-]{10,80}$/;
 
 // A message from an admitted editor, checked before it is passed on. Edits
@@ -42,4 +42,14 @@ export function offered(header) {
   const parts = String(header || '').split(',').map((x) => x.trim());
   if (parts[0] !== 'hs1' || !parts[1]) return null;
   return /^[A-Za-z0-9._~-]{20,4096}$/.test(parts[1]) ? parts[1] : null;
+}
+
+// A brake on any one connection: more than LIMITS.burst messages within
+// LIMITS.burstMs closes it. Counted in the socket's attachment (memory, not
+// storage). On December 2 a client bug made two pages echo who-is-here at
+// each other and sent 196,098 messages in under a minute.
+export function brake(me, now) {
+  if (!me.since || now - me.since > LIMITS.burstMs) { me.since = now; me.n = 0; }
+  me.n = (me.n || 0) + 1;
+  return me.n > LIMITS.burst;
 }

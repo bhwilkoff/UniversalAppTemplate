@@ -1675,3 +1675,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 - The kinds that still use cards dress them in their own material through `card()`'s `bg`, `fg`, `stripe`, `border`, and `alt`: Cards land in a pile are sticky notes; A spotlight moves has dark tags that turn bright when the light reaches them; A path has a colored sign per stop; Stairs climb has dark signs with colored words; Rings close in labels each point in its ring's color; Plants grow has cream plant tags; A timeline has dark cards outlined in color; Around a loop has outlined cards. Cards come forward keeps the plain white card.
 - `node tools/motion/look.mjs <folder>` still checks every kind for overlap after any change.
 
+
+## The session relay brakes every connection (December 2, 2026)
+
+**A relay connection that sends more than 100 messages in 10 seconds is closed, and a who-is-here message goes out only when someone's part really changes.** Counted in memory (the socket's attachment), never storage.
+
+**Why:** in the first two-account test of live editing, `/plan/` resent its position on every who-is-here list and the relay answered every position with a new list, so two pages echoed at each other: 196,098 Durable Object requests in under a minute on the Cloudflare account every app shares. The free plan counts incoming socket messages at one twentieth, so the rooms kept working (checked: a room still opened), but a heavier loop or an alarm would not have been forgiven.
+
+**How to apply:** any message a client sends in answer to a message from the server must change state on the server, or it is dropped there; check both ends of every reply path before a two-person test, and read the account's Durable Object requests (Cloudflare GraphQL, `durableObjectsInvocationsAdaptiveGroups`) right after one.

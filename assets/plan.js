@@ -106,13 +106,16 @@
         sent = whole();
         live = Live.join({
           fileId: fileId, token: token, key: k,
-          onUp: function (on) { if (!on) { here = []; keeper = true; drawHere(); } },
+          onUp: function (on) { if (!on) { here = []; keeper = true; me = null; drawHere(); } },
           onHere: function (people, you) {
             var first = me == null; me = you; here = people;
             keeper = !people.length || people[0].id === you;
             drawHere();
             if (first && !keeper) live.want();
-            lastWhere = undefined; tellWhere();
+            // Only when this page first hears who is here (or reconnects):
+            // the relay answers a where with a new roster, so resending it on
+            // every roster made two pages echo forever (seen December 2).
+            if (first) { lastWhere = undefined; tellWhere(); }
           },
           onWant: function (from) { if (keeper) live.state(whole(), from); },
           onState: function (st) { if (!st || !Array.isArray(st.parts)) return; plan.title = st.title === 'Untitled session' ? '' : st.title || ''; plan.parts = loose(st.parts); sent = whole(); refresh(null); },
