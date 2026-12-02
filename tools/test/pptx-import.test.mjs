@@ -154,3 +154,8 @@ test('a slide with words that ends on its picture gets a notes line after it, so
   assert.match(out, /!\[p\]\(https:\/\/x\/y\.png\)\n\n> \.\n\n---\n\n## B/);
   assert.match(out, /## C\n\n!\[p\]\(https:\/\/x\/y\.png\)$/, 'a picture-only slide is left alone');
 });
+
+test('a lead-in line over its sub-points keeps the sub-points on the slide', () => {
+  const r = L.slide({ texts: [title('The problem'), body(['Under-used because of', { text: 'the research', lvl: 1 }, { text: 'its style', lvl: 1 }, { text: 'a detail', lvl: 2 }])] });
+  assert.equal(r.text, '## The problem\n\n- Under-used because of\n- the research\n- its style\n\n> a detail');
+});

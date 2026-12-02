@@ -61,10 +61,15 @@
     var cols = body.filter(function (x) { return x.paras.some(function (p) { return clean(p.text); }); });
     var two = cols.length === 2 && cols[0].ph !== '' && cols[1].ph !== '' && Math.abs(cols[0].x - cols[1].x) > 0 && Math.abs(cols[0].y - cols[1].y) < Math.max(1, Math.abs(cols[0].x - cols[1].x)) ? cols.slice().sort(function (a, b) { return a.x - b.x; }) : null;
     var numbered = body.some(function (x) { return x.numbered; });
+    // A lead-in line over its sub-points ("Under-used because of:") has the
+    // slide's real points one level down: they stay on the slide.
+    var tops = 0, firsts = 0;
+    body.forEach(function (x) { x.paras.forEach(function (p) { if (!clean(p.text)) return; if (!p.lvl) tops += 1; else if (p.lvl === 1) firsts += 1; }); });
+    var lift = tops <= 1 && firsts >= 2 ? 1 : 0;
     body.forEach(function (x) {
       x.paras.forEach(function (p) {
         var t = clean(p.text); if (!t) return;
-        if (p.lvl > 0) { spoken.push(t); if (changed.indexOf('sub') < 0) changed.push('sub'); } else points.push(t);
+        if (p.lvl > lift) { spoken.push(t); if (changed.indexOf('sub') < 0) changed.push('sub'); } else points.push(t);
         (p.links || []).forEach(function (u) { spoken.push(t + ': ' + u); });
       });
     });
