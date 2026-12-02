@@ -501,3 +501,17 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   first-level sub-points on the slide (that slide went from one line with
   ten reasons spoken to four reasons shown one at a time). Next: phase 3,
   PDF as picture slides.
+- **December 3, phase 3: PDF as picture slides.** Import slides and the
+  Google picker take PDFs; each page (at most 60) becomes a picture-only
+  slide, described by the page's own text (cut near 300 letters), never
+  words we write. pdf.js 3.11.174 from cdnjs, as the board loads it.
+  **Measured** with a public 7 MB conference talk (VisIt, EGPGV 2011,
+  Beamer): 53 pages imported through the real button; the title page
+  and a figure page drawn sharp and full width, descriptions from the
+  page text. One page at a time took about four minutes, so pages now
+  render in order while up to four go to Drive at once, and the line says
+  "page N of 53": with a stand-in one-second upload, 53 pages in 15
+  seconds, at most four at once, in page order. Found, not built: a
+  Beamer PDF is one page per build step ("4 / 37" in its footer, 53
+  pages), so the part's minutes (one per slide) run high; each step still
+  reveals in turn when stepping through.
