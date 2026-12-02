@@ -52,6 +52,32 @@
 
   function $(s) { return document.querySelector(s); }
   function said(t, tone) { U.say($('[data-plan-status]'), t, tone); }
+  // Google access for this tab. When it has run out (an hour), the page
+  // offers Reconnect rather than opening a window no one asked for.
+  function token(opt) {
+    opt = Object.assign({ hint: drive && drive.user }, opt || {});
+    if (D.connected(opt)) return D.connect(opt);
+    return Promise.reject(Object.assign(new Error('Reconnect to Google Drive to keep saving'), { reconnect: true }));
+  }
+  // Go to Google's page in this tab and come back to `intent` (MyDrive.redirect).
+  function need(intent, opt, now) {
+    opt = Object.assign({ hint: drive && drive.user }, opt || {});
+    if (D.connected(opt)) return now();
+    said('Going to Google…');
+    D.redirect(opt, intent);
+  }
+  var UNSAVED = 'hs-plan-unsaved';
+  // The add-on's way here (?pick=1): the picker is wider than Meet's panel.
+  var fromAddon = /[?&]pick=1/.test(location.search);
+  function reconnect() {
+    // What is on screen but not yet in Drive comes back after the trip, merged.
+    try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
+    D.redirect({ hint: drive && drive.user, install: true }, { go: 'drive', drive: { action: 'open', id: fileId, user: drive && drive.user } });
+  }
+  function showReconnect() {
+    var b = $('[data-plan-save]'); b.replaceChildren(); b.hidden = false;
+    b.appendChild(U.button('Reconnect to Drive', 'btn-secondary small', reconnect));
+  }
   function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
   function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && K[p.kind]; }).slice(0, 60); }
   function about(a) { a = a && typeof a === 'object' ? a : {}; return { outcomes: (Array.isArray(a.outcomes) ? a.outcomes : []).map(String).slice(0, 12), before: String(a.before || ''), notes: String(a.notes || '') }; }
@@ -84,7 +110,7 @@
     var s = whole(), json = JSON.stringify(s), note = '';
     if (json === last) return;
     saveState('saving');
-    saving = D.connect({ hint: drive.user }).then(function (token) {
+    saving = token().then(function (token) {
       return D.meta(token, fileId).then(function (m) {
         if (!Merge || known == null || m.headRevisionId === known) return token;
         return D.open(token, fileId).then(function (theirs) {
@@ -101,42 +127,50 @@
       }).then(function (token) { return D.save(token, s, fileId).then(function () { return D.meta(token, fileId); }); });
     })
       .then(function (m) { known = m.headRevisionId; base = s; last = json; saveState('saved'); if (note) said(note); if (live) live.saved(known); },
-        function (e) { saveState('unsaved'); said(e.message, 'problem'); })
+        function (e) { if (e && e.reconnect) return showReconnect(); saveState('unsaved'); said(e.message, 'problem'); })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
   window.addEventListener('beforeunload', function (e) { if (plan && fileId && (saving || timer && JSON.stringify(whole()) !== last)) { e.preventDefault(); e.returnValue = ''; } });
 
   function fromDrive() {
     said(drive.action === 'create' ? 'Making the session in your Drive…' : 'Opening…');
-    D.connect({ hint: drive.user, install: true }).then(function (token) {
+    token({ install: true }).then(function (token) {
       if (drive.action === 'create') {
         var fresh = { title: '', length: 60, about: about(), parts: [] };
         return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', length: 60, about: about(), parts: [] }, null, drive.folderId).then(function (id) {
           return D.meta(token, id).then(function (m) { return { id: id, plan: fresh, version: m.headRevisionId }; });
         });
       }
-      return Promise.all([D.open(token, drive.id), D.meta(token, drive.id)]).then(function (x) { return { id: drive.id, version: x[1].headRevisionId, plan: fromFile(x[0]) }; });
+      return Promise.all([D.open(token, drive.id), D.meta(token, drive.id)]).then(function (x) {
+        var f = fromFile(x[0]), back = null;
+        try { back = JSON.parse(sessionStorage.getItem(UNSAVED) || 'null'); sessionStorage.removeItem(UNSAVED); } catch (e) {}
+        // Edits made before a reconnect, merged with whatever Drive has now.
+        if (back && back.id === drive.id && back.mine && Merge) { f = fromFile(Merge.merge(back.base, back.mine, x[0]).session); f.unsaved = true; }
+        return { id: drive.id, version: x[1].headRevisionId, plan: f };
+      });
     }).then(function (r) {
       plan = r.plan; fileId = r.id; sel = plan.parts.length ? plan.parts[0].id : 'about'; drive.action = 'open'; drive.id = r.id;
-      base = whole(); last = JSON.stringify(base); known = r.version;
+      var restored = plan.unsaved; delete plan.unsaved;
+      base = whole(); last = restored ? null : JSON.stringify(base); known = r.version;
       try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
       said(''); saveState('saved'); draw();
       if (!plan.title) $('[data-plan-title]').focus();
+      if (restored) autosave();
       goLive();
       // Which Google account holds the file, so Run in Meet opens the call in
       // that account (someone with several would otherwise land in their
       // browser's first one, whose Drive does not have this session).
-      D.connect({ hint: drive.user }).then(function (token) {
+      token().then(function (token) {
         return fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + token } }).then(function (x) { return x.json(); });
       }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {});
-    }, function (e) { said(e.message, 'problem'); });
+    }, function (e) { if (e && e.reconnect) return D.redirect({ hint: drive.user, install: true }, { go: 'drive', drive: drive }); said(e.message, 'problem'); });
   }
   function openFile(id) { drive = { action: 'open', id: id }; fromDrive(); }
 
   // ---- live -------------------------------------------------------------------
   function goLive() {
     if (!Live || live || !window.crypto || !crypto.subtle) return;
-    D.connect({ hint: drive.user }).then(function (token) {
+    token().then(function (token) {
       return Live.key(token, fileId).then(function (k) {
         sent = whole();
         live = Live.join({
@@ -520,7 +554,7 @@
       studio = window.SlideStudio.mount(deck, {
         text: p.slides,
         onChange: function (t) { p.slides = t; keep(); },
-        upload: function (file) { return D.connect({ hint: drive && drive.user }).then(function (token) { return D.picture(token, file, file.name); }); }
+        upload: function (file) { return token().then(function (t) { return D.picture(t, file, file.name); }); }
       });
     }
     v.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
@@ -605,44 +639,60 @@
 
   // ---- buttons ---------------------------------------------------------------
   $('[data-plan-title]').addEventListener('input', function (ev) { if (plan) { plan.title = ev.target.value; keep(); } });
-  $('[data-plan-new]').addEventListener('click', function () { drive = { action: 'create', folderId: null }; fromDrive(); });
-  $('[data-plan-open]').addEventListener('click', function () {
+  function create() { drive = { action: 'create', folderId: null }; fromDrive(); }
+  function listMine() {
     said('Reading your Drive…');
-    D.connect().then(function (token) { return D.list(token); }).then(function (l) { files = l; said(''); drawStart(); }, function (e) { said(e.message, 'problem'); });
-  });
+    token().then(function (t) { return D.list(t); }).then(function (l) { files = l; said(''); drawStart(); }, function (e) { said(e.message, 'problem'); });
+  }
+  function pickShared(id) { token().then(function (t) { return D.pick(t, id); }).then(chosen, function (e) { said(e.message, 'problem'); }); }
+  $('[data-plan-new]').addEventListener('click', function () { need({ go: 'create' }, { install: true }, create); });
+  $('[data-plan-open]').addEventListener('click', function () { need({ go: 'list' }, {}, listMine); });
   // A session someone shared: by its link (Google's picker opened on that one
   // file, which works the moment it is shared), or chosen in the picker. ?pick=1
   // is the add-on's way here, since the picker is wider than Meet's panel.
   function chosen(f) {
     if (!f) return;
-    if (/[?&]pick=1/.test(location.search)) return said(D.title(f) + ' is in your sessions in Human Shaped now. In the call, choose Show my Drive sessions.');
+    if (fromAddon) return said(D.title(f) + ' is in your sessions in Human Shaped now. In the call, choose Show my Drive sessions.');
     openFile(f.id);
   }
   $('[data-plan-link]').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var id = D.idFromLink($('[data-plan-link-input]').value);
     if (!id) return said('Paste a link to a file in Google Drive', 'problem');
-    D.connect().then(function (token) { return D.pick(token, id); }).then(chosen, function (e) { said(e.message, 'problem'); });
+    need({ go: 'pick', id: id, addon: fromAddon }, {}, function () { pickShared(id); });
   });
-  $('[data-plan-pick]').addEventListener('click', function () {
-    D.connect().then(function (token) { return D.pick(token); }).then(chosen, function (e) { said(e.message, 'problem'); });
-  });
+  $('[data-plan-pick]').addEventListener('click', function () { need({ go: 'pick', addon: fromAddon }, {}, function () { pickShared(); }); });
   // drive.install puts Human Shaped in Drive's New and Open with menus for
   // this Google account.
-  $('[data-plan-install]').addEventListener('click', function () {
-    D.connect({ install: true }).then(function () { said('Human Shaped is connected to your Google Drive.'); }, function (e) { said(e.message, 'problem'); });
-  });
+  $('[data-plan-install]').addEventListener('click', function () { need({ go: 'install' }, { install: true }, function () { said('Human Shaped is connected to your Google Drive.'); }); });
   // No link opens Meet with an add-on already running, so the file carries
   // a mark the add-on reads to list this session first. The call opens from
   // this click, before any wait.
   $('[data-plan-run]').addEventListener('click', function () {
     window.open('https://meet.google.com/new' + (drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''), '_blank');
     clearTimeout(timer); saveNow();
-    D.connect({ hint: drive.user }).then(function (token) { return D.markRun(token, fileId); })
+    token().then(function (t) { return D.markRun(t, fileId); })
       .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
   });
 
-  if (drive) { $('[data-plan-start]').hidden = true; $('[data-plan-drive]').hidden = false; $('[data-plan-drive-go]').textContent = drive.action === 'create' ? 'Make the session in your Drive' : 'Open the session'; }
-  $('[data-plan-drive-go]').addEventListener('click', function () { $('[data-plan-drive]').hidden = true; fromDrive(); });
-  if (!drive) draw();
+  // A file from Drive (or a reload of one) goes straight to Google and back
+  // when this tab has no access yet; the return carries on where it was.
+  $('[data-plan-drive-go]').addEventListener('click', function () { need({ go: 'drive', drive: drive }, { install: true }, function () { $('[data-plan-drive]').hidden = true; fromDrive(); }); });
+  var land = D.landed();
+  if (land && land.error) said(land.error, 'problem');
+  var go = land && !land.error && land.state || {};
+  if (go.go === 'drive' && go.drive) drive = go.drive;
+  if (go.addon) fromAddon = true;
+  if (drive) {
+    $('[data-plan-start]').hidden = true; $('[data-plan-drive]').hidden = false;
+    $('[data-plan-drive-go]').textContent = drive.action === 'create' ? 'Make the session in your Drive' : 'Open the session';
+    if (D.connected({ hint: drive.user, install: true })) { $('[data-plan-drive]').hidden = true; fromDrive(); }
+    else if (!(land && land.error)) { said('Going to Google…'); D.redirect({ hint: drive.user, install: true }, { go: 'drive', drive: drive }); }
+  } else {
+    draw();
+    if (go.go === 'create') create();
+    else if (go.go === 'list') listMine();
+    else if (go.go === 'pick') pickShared(go.id);
+    else if (go.go === 'install') said('Human Shaped is connected to your Google Drive.');
+  }
 })();

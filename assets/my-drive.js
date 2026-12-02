@@ -41,10 +41,53 @@
     return gis;
   }
 
+  // A token is kept for this tab only (sessionStorage), so a reload or a
+  // return from Google's page does not ask again within the hour.
+  var STORE = 'hs-drive-token', NONCE = 'hs-drive-nonce';
+  function remember(t) { held = t; try { root.sessionStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {} }
+  function recall() {
+    if (held) return held;
+    try { var t = JSON.parse(root.sessionStorage.getItem(STORE) || 'null'); if (t && t.token && t.expires > Date.now() + 60000) held = t; } catch (e) {}
+    return held;
+  }
+  function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install)); }
+
+  // Signing in by going to Google's page in this same tab and coming back
+  // (/plan/; PLAN-DESIGN.md), rather than in a pop-up window: a file opened
+  // from Drive needs no extra click, and nothing can be blocked as a pop-up.
+  // `state` is what to do on return; a one-time value checks the return is ours.
+  function redirect(opt, state) {
+    opt = opt || {};
+    if (!root.HUB || !root.HUB.googleClientId) throw new Error('Google is not set up on this site');
+    var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { root.sessionStorage.setItem(NONCE, nonce); } catch (e) {}
+    var q = new URLSearchParams({
+      client_id: root.HUB.googleClientId, redirect_uri: root.location.origin + root.location.pathname,
+      response_type: 'token', scope: opt.install ? SCOPE + ' ' + INSTALL : SCOPE, include_granted_scopes: 'true',
+      state: nonce + '.' + btoa(unescape(encodeURIComponent(JSON.stringify(state || {}))))
+    });
+    if (opt.hint) q.set('login_hint', opt.hint);
+    root.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
+  }
+  // Back from Google's page: the token from the address (then removed from
+  // it), and what to do next. Null when this page load is not a return.
+  function landed() {
+    var h = new URLSearchParams(String(root.location.hash || '').slice(1));
+    if (!h.get('access_token') && !h.get('error')) return null;
+    try { root.history.replaceState(null, '', root.location.pathname + root.location.search); } catch (e) {}
+    var st = String(h.get('state') || ''), dot = st.indexOf('.'), want = null, state = null;
+    try { want = root.sessionStorage.getItem(NONCE); root.sessionStorage.removeItem(NONCE); } catch (e) {}
+    if (!want || dot < 0 || st.slice(0, dot) !== want) return { error: 'The return from Google could not be checked. Try again.' };
+    try { state = JSON.parse(decodeURIComponent(escape(atob(st.slice(dot + 1))))); } catch (e) { state = null; }
+    if (h.get('error')) return { state: state, error: h.get('error') === 'access_denied' ? 'Google Drive was not connected.' : 'Google said ' + h.get('error').replace(/_/g, ' ') };
+    remember({ token: h.get('access_token'), expires: Date.now() + (+h.get('expires_in') || 3600) * 1000, install: String(h.get('scope') || '').indexOf(INSTALL) >= 0 });
+    return { state: state };
+  }
+
   function connect(opt) {
     opt = typeof opt === 'object' && opt ? opt : { hint: opt };
     var email = opt.hint;
-    if (held && held.expires > Date.now() + 60000 && (!opt.install || held.install)) return Promise.resolve(held.token);
+    if (usable(opt)) return Promise.resolve(held.token);
     if (!root.HUB || !root.HUB.googleClientId) return Promise.reject(new Error('Google is not set up on this site'));
     return loadGoogle().then(function (oauth) {
       return new Promise(function (resolve, reject) {
@@ -52,7 +95,7 @@
           client_id: root.HUB.googleClientId, scope: opt.install ? SCOPE + ' ' + INSTALL : SCOPE, login_hint: email || undefined,
           callback: function (r) {
             if (!r || r.error || !r.access_token) return reject(new Error(r && r.error ? 'Google said ' + r.error.replace(/_/g, ' ') : 'Google did not connect Drive'));
-            held = { token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000, install: String(r.scope || '').indexOf(INSTALL) >= 0 };
+            remember({ token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000, install: String(r.scope || '').indexOf(INSTALL) >= 0 });
             resolve(r.access_token);
           },
           error_callback: function (e) {
@@ -65,7 +108,7 @@
 
   // Whether Drive is connected right now, so a page can ask for the click
   // that connects it before an action that cannot open Google's window.
-  function connected() { return !!(held && held.expires > Date.now() + 60000); }
+  function connected(opt) { return usable(opt); }
 
   function call(token, method, url, body, type) {
     return fetch(url, { method: method, headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': type || 'application/json' } : {}), body: body })
@@ -255,5 +298,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, pick: pick, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);
