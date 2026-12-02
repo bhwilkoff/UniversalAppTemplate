@@ -75,7 +75,8 @@
           // Tables, as rows of cell words.
           Array.prototype.forEach.call(all(d, 'tbl'), function (t) {
             s.tables.push(Array.prototype.map.call(all(t, 'tr'), function (tr) {
-              return Array.prototype.map.call(all(tr, 'tc'), function (tc) { return Array.prototype.map.call(all(tc, 't'), function (n) { return n.textContent; }).join(' '); });
+              // A cell merged into the one before it is null; merged from above, empty.
+              return Array.prototype.map.call(all(tr, 'tc'), function (tc) { return tc.getAttribute('hMerge') === '1' ? null : tc.getAttribute('vMerge') === '1' ? '' : Array.prototype.map.call(all(tc, 't'), function (n) { return n.textContent; }).join(' '); });
             }));
           });
           // SmartArt keeps its words in a diagram part: they come in as points.

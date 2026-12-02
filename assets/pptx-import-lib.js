@@ -29,6 +29,22 @@
     t = clean(t).replace(/[\[\]]/g, '');
     return /^([a-z]:)?[\\/]|[\\/].*\.\w{2,4}$|^[\w ().-]+\.(png|jpe?g|gif|bmp|tiff?|emf|wmf|webp)$/i.test(t) ? '' : t;
   }
+  // A table's rows tidied: merged cells (null) closed up, a row that is one
+  // cell across the whole table taken out as a sentence (the first one can be
+  // the title), and columns and rows with nothing in them left out.
+  function tidy(t) {
+    var title = '', said = [], rows = [];
+    t.forEach(function (r, i) {
+      var real = r.filter(function (c) { return c !== null; });
+      if (r.length > 1 && real.length === 1) { var w = clean(real[0]); if (w) { if (!rows.length && !title && !said.length) title = w; else said.push(w); } return; }
+      rows.push(r.map(function (c) { return c === null ? '' : clean(c); }));
+    });
+    var width = Math.max.apply(null, rows.map(function (r) { return r.length; }).concat(0));
+    var keep = [];
+    for (var c = 0; c < width; c++) if (rows.some(function (r) { return r[c]; })) keep.push(c);
+    rows = rows.map(function (r) { return keep.map(function (c) { return r[c] || ''; }); }).filter(function (r) { return r.some(Boolean); });
+    return { title: title, said: said, rows: rows.length && keep.length ? rows : [] };
+  }
   function titleOf(s) {
     var t = s.texts.filter(function (x) { return x.ph === 'title' || x.ph === 'ctrTitle'; })[0];
     return t ? clean(t.paras.map(function (p) { return p.text; }).join(' ')) : '';
@@ -63,8 +79,18 @@
     else if (sub.length) points = sub.concat(points);
     // A slide holds one block: a table, when it has one, is it, and then
     // only four points stay (the rest are spoken words) rather than a kinetic slide.
-    var table = (s.tables || []).filter(function (t) { return t.length && t[0].length; })[0];
-    var chart = !table && (s.charts || []).filter(function (c) { return c.names.length && c.series.length; })[0];
+    var chart = (s.charts || []).filter(function (c) { return c.names.length && c.series.length; })[0];
+    // A slide with a chart and a table usually shows one number twice: the chart is kept.
+    var table = null;
+    (s.tables || []).some(function (t) {
+      var g = tidy(t);
+      if (!title && g.title) title = g.title, lines.unshift('## ' + g.title);
+      else if (g.title) spoken.push(g.title);
+      spoken = spoken.concat(g.said);
+      if (g.rows.length) table = g.rows;
+      return table;
+    });
+    if (chart && table) { table = null; changed.push('table'); }
     if (two && title && !table && !chart && !isCover) {
       // Each column keeps up to four of its own points; the rest are spoken.
       var side = function (x) {
@@ -140,7 +166,7 @@
     return { text: out.join('\n\n---\n\n'), slides: made, hidden: hidden, looks: looks };
   }
 
-  var lib = { slide: slide, deck: deck, clean: clean, alt: alt, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };
+  var lib = { slide: slide, deck: deck, clean: clean, alt: alt, tidy: tidy, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.PptxImportLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

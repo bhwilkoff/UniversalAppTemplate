@@ -124,3 +124,17 @@ test('a link keeps its address in the spoken words', () => {
   const r = L.slide({ texts: [title('Read more'), body([{ text: 'The report', lvl: 0, links: ['https://example.org/r'] }])] });
   assert.match(r.text, /- The report\n\n> The report: https:\/\/example\.org\/r/);
 });
+
+test('a table built with merged cells closes up: its banner row becomes the title, empty columns go', () => {
+  const N = null;
+  const t = [['Which car would you buy?', N, N, N], ['Sedan', '', 'Hatch', ''], ['13', '', '6', ''], ['Sedan was preferred.', N, N, N]];
+  const r = L.slide({ texts: [], tables: [t] });
+  assert.equal(r.text, '## Which car would you buy?\n\n```sheet\nSedan | Hatch\n--- | ---\n13 | 6\n```\n\n> Sedan was preferred.');
+});
+
+test('a slide with a chart and a table keeps the chart and says so', () => {
+  const r = L.slide({ texts: [title('Cars')], tables: [[['Sedan', 'Hatch'], ['13', '6']]], charts: [{ kind: 'pie', names: ['Sedan', 'Hatch'], series: [{ name: 'Votes', values: [13, 6] }] }] });
+  assert.match(r.text, /chart: pie/);
+  assert.ok(!/Sedan \| Hatch\n/.test(r.text));
+  assert.ok(r.look.includes('table'));
+});
