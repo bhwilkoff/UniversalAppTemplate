@@ -772,3 +772,27 @@ breakout state.
   real-call screenshots are saved in the store listing draft; the console
   says the draft needs Google's review. Pin handles in the studio shrank
   (they covered words at Meet's stage size).
+- **December 2: handoff (Ben: "document everything and start fresh").**
+  State left, so the next session starts from here:
+  - **Kinetic slides:** 24 kinds, unlit faces, distinct materials, Four
+    corners pins drag in the studio. Seen live in Meet: spotlight, Venn,
+    Zoom, Go to a slide thumbnails. Not checked: Safari; a second person
+    following a session switch; two Drive sessions switching between each
+    other.
+  - **Seeing inside the add-on:** `tools/diag.sh` (on, snap, read, off)
+    works for the panel and the stage in real calls. Always switch it off.
+  - **Marketplace listing:** the November 30 update (any call first,
+    ideasatplay.org-era text in Ben's voice, five real-call screenshots in
+    `tools/meet-addon/listing/2026-11-30/`) is in Google's review; the reply
+    goes to benwilkoff@gmail.com. The live listing stays up meanwhile.
+  - **Minerva Week 4 (today):** refreshed this morning from every
+    repository (database rows, not this repository; backup and script in
+    ~/.humanshaped/minerva-week4-5/). Not opened in Meet after the edit.
+    Aibiike's MEETING-BRIEF.md asks Ben four questions (test identity or
+    staging, privacy review, publish name, step times). Week 5 has
+    "REFRESH AFTER DECEMBER 2" notes to fill from today's Start with lines.
+  - **Sizzle reel:** final cut on Ben's Desktop ("Sizzle Reel 16x9.mp4",
+    3:37); one-command rebuild in ~/.humanshaped/sizzle-reel/build.py. Each
+    presenter should agree before it is shown university-wide.
+  - **Deploys:** every Worker deploys with `tools/cf.sh` and the Keychain
+    Cloudflare token, in every repository that has one.
