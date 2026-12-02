@@ -331,7 +331,8 @@
     list.appendChild(row('about', 'house', 'About this session', aboutLine(), '', 'say'));
     plan.parts.forEach(function (p, i) {
       // The second line names the kind only under a title of its own.
-      var r = row(p.id, K[p.kind].icon, p.title || K[p.kind].name, needs(p) || (p.title ? K[p.kind].name : ''), minutes(p) ? minutes(p) + ' min' : '', K[p.kind].fam, !!needs(p));
+      var named = p.title && p.title !== K[p.kind].name;
+      var r = row(p.id, K[p.kind].icon, p.title || K[p.kind].name, needs(p) || (named ? K[p.kind].name : ''), minutes(p) ? minutes(p) + ' min' : '', K[p.kind].fam, !!needs(p));
       // Drag a row to move its part; the part's own buttons move it too.
       r.draggable = true;
       r.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', String(i)); r.classList.add('is-dragging'); });
@@ -563,9 +564,7 @@
 
   function drawAbout(v) {
     var a = plan.about = about(plan.about);
-    var head = el('div', 'plan-part-head'); head.style.setProperty('--fam', 'var(--fam-say)');
-    var kind = el('span', 'plan-kind'); kind.appendChild(U.icon('house')); kind.appendChild(el('span', null, 'About this session'));
-    head.appendChild(kind); v.appendChild(head);
+    v.appendChild(el('h1', 'plan-part-title-input plan-about-title', 'About this session'));
     var box = el('div', 'plan-fields plan-about'); v.appendChild(box);
     var oh = el('div', 'plan-field');
     oh.appendChild(el('span', 'plan-label', 'What people will be able to do'));

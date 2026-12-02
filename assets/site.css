@@ -3704,7 +3704,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 
 /* The session editor (/plan/; PLAN-DESIGN.md): its own tool, with no site
    chrome. The run of show shares the cohort plan's color families. */
-.plan-app { --fam-say: var(--thistle); --fam-ask: #8FD6B4; --fam-do: #F2C879; --fam-rest: var(--edge); --slide-paper: #131916; --slide-ink: #E8EDEA; --plan-top: 3.5rem; min-height: 100vh; background: var(--paper); }
+.plan-app { --fam-say: var(--thistle); --fam-ask: #8FD6B4; --fam-do: #F2C879; --fam-rest: #C9D1CD; --slide-paper: #131916; --slide-ink: #E8EDEA; --plan-top: 3.5rem; min-height: 100vh; background: var(--paper); }
 /* The site's first .icon rule (big icons on the principles pages) adds a
    1rem bottom margin and the accent color to every icon; inside the editor
    an icon sits on its line and takes its text's color. */
@@ -3747,7 +3747,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-row-button, .plan-menu-item, .plan-file { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.65rem; width: 100%; padding: 0.5rem 0.55rem; border: 0; border-radius: 0.6rem; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .plan-row-button:hover, .plan-menu-item:hover, .plan-menu-item:focus-visible, .plan-file:hover { background: var(--card); }
 .plan-row.is-on .plan-row-button { background: var(--card); box-shadow: inset 3px 0 0 var(--fam), 0 1px 2px rgba(0, 0, 0, 0.06); }
-.plan-row-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background: color-mix(in srgb, var(--fam, var(--fam-say)) 40%, var(--card)); color: var(--ink); }
+.plan-row-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background: var(--fam, var(--fam-say)); color: #1D1A22; }
 .plan-row-icon .icon { width: 1.05rem; height: 1.05rem; }
 .plan-row-text { display: grid; min-width: 0; }
 .plan-row-title { overflow: hidden; font-size: 0.92rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -3771,7 +3771,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-back { display: none; align-items: center; gap: 0.3rem; margin: 0 0 0.75rem; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .plan-part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .plan-kind { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
-.plan-kind .icon { width: 1.05rem; height: 1.05rem; padding: 0.3rem; box-sizing: content-box; border-radius: 0.45rem; background: color-mix(in srgb, var(--fam, var(--fam-say)) 40%, var(--card)); color: var(--ink); }
+.plan-kind .icon { width: 1.05rem; height: 1.05rem; padding: 0.3rem; box-sizing: content-box; border-radius: 0.45rem; background: var(--fam, var(--fam-say)); color: #1D1A22; }
 .plan-part-tools { display: flex; align-items: center; gap: 0.15rem; }
 .plan-icon-button { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; border: 0; border-radius: 0.5rem; background: none; color: var(--muted); cursor: pointer; }
 .plan-icon-button:hover:not(:disabled), .plan-icon-button:focus-visible { background: var(--surface); color: var(--ink); }
@@ -3780,6 +3780,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-mins-wrap { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.35rem; color: var(--muted); font-size: 0.85rem; }
 .plan-mins { width: 3.6rem; padding: 0.25rem 0.4rem; text-align: right; font-variant-numeric: tabular-nums; }
 .plan-part-title-input { display: block; width: 100%; margin: 0.4rem 0 1.1rem -0.45rem; padding: 0.2rem 0.45rem; border: 1px solid transparent; border-radius: 0.45rem; background: transparent; color: var(--ink); font: inherit; font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 600; letter-spacing: -0.01em; }
+.plan-about-title { margin-top: 0; margin-left: 0; padding-left: 0; border: 0; }
 .plan-part-title-input:hover { border-color: var(--rule); }
 .plan-part-title-input:focus { border-color: var(--accent); background: var(--card); outline: none; }
 .plan-stage { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.8rem; aspect-ratio: 16 / 10; margin: 0 0 1.75rem; padding: clamp(1.25rem, 5%, 3rem); overflow: hidden; border-radius: 14px; background: var(--slide-paper); color: var(--slide-ink); box-shadow: 0 0 0 1px var(--edge), 0 18px 40px -24px rgba(0, 0, 0, 0.55); }
