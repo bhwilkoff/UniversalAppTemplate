@@ -235,7 +235,7 @@
       }
       var on = !!room && room.on;
       if (drive) drive.list.forEach(function (f) {
-        var title = f.name.replace(/\.json$/, ''), current = on && held && held.id === f.id && !!plan;
+        var title = window.MyDrive.title(f), current = on && held && held.id === f.id && !!plan;
         row(title, 'In your Drive', current, function () {
           said.textContent = 'Opening ' + title + '…';
           window.MyDrive.open(drive.token, f.id).then(function (sess) {
@@ -785,7 +785,7 @@
         var ul = el('ul', 'open-sites');
         driveFiles.list.forEach(function (f) {
           var li = el('li'), b = el('button', 'open-site'); b.type = 'button';
-          b.appendChild(el('span', 'open-site-name', f.name.replace(/\.json$/, '')));
+          b.appendChild(el('span', 'open-site-name', window.MyDrive.title(f)));
           b.addEventListener('click', function () {
             line.textContent = 'Opening…';
             D.open(driveFiles.token, f.id).then(function (sess) {

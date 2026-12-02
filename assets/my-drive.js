@@ -6,16 +6,26 @@
 // Shaped sessions" folder the person can open, move, share, or delete in
 // Drive like any file; nothing is kept on humanshaped.org.
 //
-//   MyDrive.connect(email)            -> Promise<token>   (from a click)
+//   MyDrive.connect(email | { hint, install }) -> Promise<token>   (from a click)
 //   MyDrive.list(token)               -> Promise<[{ id, name, modifiedTime }]>
-//   MyDrive.save(token, session, id?) -> Promise<id>      (a new file, or that file)
+//   MyDrive.save(token, session, id?, folderId?) -> Promise<id>  (a new file, or that file)
 //   MyDrive.open(token, id)           -> Promise<session>
+//   MyDrive.title(file)               -> the file's name without its extension
+//
+// A session file is its own kind of file in Drive (Ben, December 2, 2026:
+// "a brand new content type inside of Google Drive"): TYPE, named
+// "<title>.humanshaped". Files saved before then are application/json and
+// become the new type the next time they are saved. `install` adds Drive's
+// drive.install permission, which puts Human Shaped in Drive's New and Open
+// with menus (research/drive-content-type/PLAN.md).
 //   MyDrive.session(title, talk)      -> a session in the file's own shape
 (function (root) {
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
   var API = 'https://www.googleapis.com/drive/v3';
   var UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+  var INSTALL = 'https://www.googleapis.com/auth/drive.install';
   var KIND = 'human-shaped-session';
+  var TYPE = 'application/vnd.humanshaped.session+json', EXT = '.humanshaped';
   var gis = null, held = null;
 
   function loadGoogle() {
@@ -31,16 +41,18 @@
     return gis;
   }
 
-  function connect(email) {
-    if (held && held.expires > Date.now() + 60000) return Promise.resolve(held.token);
+  function connect(opt) {
+    opt = typeof opt === 'object' && opt ? opt : { hint: opt };
+    var email = opt.hint;
+    if (held && held.expires > Date.now() + 60000 && (!opt.install || held.install)) return Promise.resolve(held.token);
     if (!root.HUB || !root.HUB.googleClientId) return Promise.reject(new Error('Google is not set up on this site'));
     return loadGoogle().then(function (oauth) {
       return new Promise(function (resolve, reject) {
         oauth.initTokenClient({
-          client_id: root.HUB.googleClientId, scope: SCOPE, login_hint: email || undefined,
+          client_id: root.HUB.googleClientId, scope: opt.install ? SCOPE + ' ' + INSTALL : SCOPE, login_hint: email || undefined,
           callback: function (r) {
             if (!r || r.error || !r.access_token) return reject(new Error(r && r.error ? 'Google said ' + r.error.replace(/_/g, ' ') : 'Google did not connect Drive'));
-            held = { token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000 };
+            held = { token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000, install: String(r.scope || '').indexOf(INSTALL) >= 0 };
             resolve(r.access_token);
           },
           error_callback: function (e) {
@@ -78,7 +90,7 @@
   }
 
   function list(token) {
-    var q = "trashed = false and appProperties has { key='humanshaped' and value='" + KIND + "' }";
+    var q = "trashed = false and (mimeType = '" + TYPE + "' or appProperties has { key='humanshaped' and value='" + KIND + "' })";
     return call(token, 'GET', API + '/files?orderBy=modifiedTime%20desc&pageSize=50&fields=files(id,name,modifiedTime)&q=' + encodeURIComponent(q))
       .then(function (r) { return (r && r.files) || []; });
   }
@@ -90,20 +102,56 @@
       '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + JSON.stringify(json, null, 1) + '\r\n--' + b + '--' };
   }
 
-  function save(token, s, id) {
-    var name = (String(s.title || '').trim() || 'A session').slice(0, 120) + '.json';
-    if (id) {
-      var m = multipart({ name: name }, s);
-      return call(token, 'PATCH', UPLOAD + '/' + encodeURIComponent(id) + '?uploadType=multipart&fields=id', m.body, m.type).then(function (f) { return f.id; });
-    }
-    return folder(token).then(function (parent) {
-      var m = multipart({ name: name, parents: [parent], mimeType: 'application/json', appProperties: { humanshaped: KIND } }, s);
-      return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id', m.body, m.type).then(function (f) { return f.id; });
-    });
+  // Drive's search reads indexableText, and Drive shows the picture in its
+  // grid, since a file of our own type otherwise wears Drive's plain icon.
+  function hints(s) {
+    var words = [s.title].concat((s.parts || []).map(function (p) {
+      return [p.title, p.prompt, p.body, p.slides, (p.choices || []).join(' '), (p.blocks || []).map(function (b) { return b.text; }).join(' ')].filter(Boolean).join(' ');
+    })).join('\n').replace(/[<>&]/g, ' ').slice(0, 120000);
+    var h = { indexableText: { text: words } }, pic = thumbnail(s);
+    if (pic) h.thumbnail = { image: pic, mimeType: 'image/png' };
+    return h;
+  }
+  function thumbnail(s) {
+    try {
+      var c = document.createElement('canvas'); c.width = 800; c.height = 500;
+      var g = c.getContext('2d'); if (!g) return null;
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 800, 500);
+      g.fillStyle = '#1F4D3A'; g.fillRect(0, 0, 800, 14);
+      g.fillStyle = '#162019'; g.font = '600 52px Commissioner, system-ui, sans-serif';
+      var words = String(s.title || 'A session').split(/\s+/), line = '', y = 120, lines = 0;
+      words.forEach(function (w) {
+        if (lines > 2) return;
+        if (g.measureText(line + w).width > 700 && line) { g.fillText(line.trim(), 50, y); y += 64; line = ''; lines++; }
+        line += w + ' ';
+      });
+      if (lines <= 2 && line) g.fillText(line.trim(), 50, y);
+      g.fillStyle = '#4A5550'; g.font = '400 30px Commissioner, system-ui, sans-serif';
+      (s.parts || []).slice(0, 5).forEach(function (p, i) { g.fillText(String(p.title || p.kind).slice(0, 44), 50, 300 + i * 40); });
+      g.fillStyle = '#1F4D3A'; g.font = '600 26px Commissioner, system-ui, sans-serif'; g.fillText('Human Shaped session', 50, 470);
+      return c.toDataURL('image/png').split(',')[1].replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (e) { return null; }
   }
 
+  // A new file goes in the folder given (Drive's New, from inside a folder)
+  // or the sessions folder; saving a file again replaces its contents and
+  // makes it the session type if it was saved before there was one.
+  function save(token, s, id, folderId) {
+    var name = (String(s.title || '').trim() || 'A session').slice(0, 120) + EXT;
+    var meta = { name: name, mimeType: TYPE, contentHints: hints(s) };
+    if (id) {
+      var m = multipart(meta, s);
+      return call(token, 'PATCH', UPLOAD + '/' + encodeURIComponent(id) + '?uploadType=multipart&fields=id', m.body, m.type).then(function (f) { return f.id; });
+    }
+    return (folderId ? Promise.resolve(folderId) : folder(token)).then(function (parent) {
+      var m = multipart(Object.assign(meta, { parents: [parent], appProperties: { humanshaped: KIND } }), s);
+      return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id&supportsAllDrives=true', m.body, m.type).then(function (f) { return f.id; });
+    });
+  }
+  function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
+
   function open(token, id) {
-    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?alt=media').then(function (s) {
+    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true').then(function (s) {
       if (!s || s.kind !== KIND || !Array.isArray(s.parts)) throw new Error('That file is not a Human Shaped session.');
       return s;
     });
@@ -141,5 +189,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { TYPE: TYPE, title: title, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

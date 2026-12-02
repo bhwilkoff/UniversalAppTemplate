@@ -1422,7 +1422,7 @@
           said.textContent = files.length ? '' : 'No sessions in your Drive yet.';
           driveBtn.remove();
           files.forEach(function (f) {
-            var title = f.name.replace(/\.json$/, '');
+            var title = window.MyDrive.title(f);
             var b = button(title, 'p2-run-row', function () {
               said.textContent = 'Opening ' + title + '…';
               window.MyDrive.open(token, f.id).then(function (sess) { window.OpenRoom.keep(sess, f, true); stopCallRun(function (m) { said.textContent = m; }); }, function (e) { said.textContent = e.message; });

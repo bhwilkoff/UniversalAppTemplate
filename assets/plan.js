@@ -14,9 +14,60 @@
   var NAME = {}; KINDS.forEach(function (k) { NAME[k[0]] = k[1]; });
   var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order']];
   var plan = null, open = null, studio = null, fileId = null, files = null;
+  // Opened from Google Drive (New > Human Shaped Session, or a session file
+  // opened with Human Shaped): Drive sends ?state= with the folder to make
+  // the file in, or the file to open (research/drive-content-type/PLAN.md).
+  // Afterwards the address carries ?file=, so a reload reopens it. Such a
+  // file saves itself a few seconds after each change, unfinished parts
+  // included; whatever runs it keeps only the parts that can run.
+  var drive = null, timer = null, saving = null, again = false, quiet = false, last = null;
+  try {
+    var q = new URLSearchParams(location.search), st = q.get('state');
+    if (st) { var j = JSON.parse(st); drive = { action: j.action === 'create' ? 'create' : 'open', folderId: j.folderId || null, id: (j.ids || [])[0] || null, user: j.userId || null }; }
+    else if (q.get('file')) drive = { action: 'open', id: q.get('file') };
+    if (drive && drive.action === 'open' && !/^[\w-]{10,}$/.test(drive.id || '')) drive = null;
+  } catch (e) { drive = null; }
 
   function $(s) { return root.querySelector(s); }
-  function keep() { try { localStorage.setItem(DRAFT, JSON.stringify({ plan: plan, fileId: fileId })); } catch (e) {} }
+  function keep() {
+    if (drive) { if (!quiet) autosave(); return; }
+    try { localStorage.setItem(DRAFT, JSON.stringify({ plan: plan, fileId: fileId })); } catch (e) {}
+  }
+  function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && NAME[p.kind]; }).slice(0, 60); }
+  function whole() {
+    quiet = true; try { if (studio && studio.flush) studio.flush(); } finally { quiet = false; }
+    return { kind: P.KIND, version: 1, title: (plan.title || '').trim().slice(0, 120) || 'Untitled session', parts: plan.parts.map(function (p) { return Object.assign({}, p, { title: p.title || NAME[p.kind] }); }) };
+  }
+  function autosave() {
+    if (!plan || !fileId) return;
+    clearTimeout(timer);
+    timer = setTimeout(saveNow, 3000);
+  }
+  function saveNow() {
+    if (saving) { again = true; return; }
+    var s = whole(), json = JSON.stringify(s);
+    if (json === last) return;
+    said('Saving…');
+    saving = D.connect({ hint: drive.user }).then(function (token) { return D.save(token, s, fileId); })
+      .then(function () { last = json; said('Saved in your Drive'); }, function (e) { said(e.message, 'problem'); })
+      .then(function () { saving = null; if (again) { again = false; saveNow(); } });
+  }
+  function fromDrive() {
+    said(drive.action === 'create' ? 'Making the session in your Drive…' : 'Opening…');
+    D.connect({ hint: drive.user, install: true }).then(function (token) {
+      if (drive.action === 'create') {
+        var fresh = { title: '', parts: [] };
+        return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', parts: [] }, null, drive.folderId).then(function (id) { return { id: id, plan: fresh }; });
+      }
+      return D.open(token, drive.id).then(function (s) { return { id: drive.id, plan: { title: s.title === 'Untitled session' ? '' : s.title || '', parts: loose(s.parts) } }; });
+    }).then(function (r) {
+      plan = r.plan; fileId = r.id; open = null; drive.action = 'open'; drive.id = r.id; last = JSON.stringify(whole());
+      try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
+      said(''); draw();
+      if (!plan.title) $('[data-plan-title]').focus();
+    }, function (e) { said(e.message, 'problem'); });
+  }
+
   function said(t, tone) { U.say($('[data-plan-status]'), t, tone); }
 
   function field(label, input) { var l = el('label', 'plan-field'); l.appendChild(el('span', 'ui-edit-label', label)); l.appendChild(input); return l; }
@@ -130,8 +181,10 @@
   function draw() {
     if (studio && studio.flush) studio.flush();
     studio = null;
-    $('[data-plan-start]').hidden = !!plan;
+    $('[data-plan-drive]').hidden = !(drive && !plan);
+    $('[data-plan-start]').hidden = !!plan || !!drive;
     $('[data-plan-edit]').hidden = !plan;
+    $('[data-plan-save]').hidden = !!drive;
     if (!plan) return drawStart();
     var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title || '';
     var list = $('[data-plan-parts]'); list.replaceChildren();
@@ -186,6 +239,7 @@
     D.connect().then(function (token) { return D.list(token); }).then(function (l) { files = l; said(''); draw(); }, function (e) { said(e.message, 'problem'); });
   });
   $('[data-plan-title]').addEventListener('input', function (ev) { plan.title = ev.target.value; keep(); });
+  $('[data-plan-drive-go]').addEventListener('click', fromDrive);
   var adds = $('[data-plan-add]');
   KINDS.forEach(function (k) {
     adds.appendChild(U.button(k[1], 'btn-secondary small', function () {
@@ -211,11 +265,13 @@
   });
   $('[data-plan-close]').addEventListener('click', function () {
     if (studio && studio.flush) studio.flush();
+    if (drive) { clearTimeout(timer); if (fileId) saveNow(); drive = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
     plan = null; fileId = null; open = null; files = null;
     try { localStorage.removeItem(DRAFT); } catch (e) {}
     said(''); draw();
   });
 
-  try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && d.plan && Array.isArray(d.plan.parts)) { plan = d.plan; fileId = d.fileId || null; } } catch (e) {}
+  if (drive) $('[data-plan-drive-go]').textContent = drive.action === 'create' ? 'Make the session in your Drive' : 'Open the session';
+  else try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && d.plan && Array.isArray(d.plan.parts)) { plan = d.plan; fileId = d.fileId || null; } } catch (e) {}
   draw();
 })();

@@ -51,7 +51,8 @@ next unchecked item, and writes what it found.
 
 ## Questions for Ben
 
-Q1 to Q4 are at the end of PLAN.md.
+Q1 to Q4 answered December 2 (end of PLAN.md): `/plan/` is the editor;
+start the listing's Drive app review now; `.humanshaped`; build the relay.
 
 ## Log
 

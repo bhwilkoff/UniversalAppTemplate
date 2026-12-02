@@ -26,7 +26,7 @@ source code and still has to be seen working.
 ## The file
 
 - **Type:** `application/vnd.humanshaped.session+json`, extension
-  `.hss` (to decide: Q3). Contents stay today's JSON (`kind:
+  `.humanshaped` (Ben, Q3). Contents stay today's JSON (`kind:
   human-shaped-session`, `version`, `title`, `parts`), so the add-on,
   `/plan/` and the session page read it unchanged. `application/json`
   is registered as a secondary type so every session already saved
@@ -165,3 +165,13 @@ Drive the only store:
 - **Q4. Live editing.** Approve a new relay Worker (stores nothing,
   cannot read sessions, free plan), or keep editing together to safe
   saves with merging for now?
+
+## Ben's answers (December 2, 2026)
+
+- **Q1:** "Yes, /plan/". The editor is the static `/plan/` page.
+- **Q2:** "I'm pretty sure that the re-review just got approved, so I
+  think we are good to start setting up a new approval process for this
+  newly added set of features." Add the Drive app to the listing now
+  (check the November 30 review's outcome first).
+- **Q3:** `.humanshaped`.
+- **Q4:** "Build the relay". Safe merged saves first, then the relay.
