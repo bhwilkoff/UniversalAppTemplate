@@ -22,8 +22,8 @@
   // included; whatever runs it keeps only the parts that can run.
   var drive = null, timer = null, saving = null, again = false, quiet = false, last = null;
   // Someone else may save the same file (Drive sharing): `base` is the
-  // session as this page last read or saved it and `known` Drive's version
-  // then; a save finding a newer version merges (SessionMerge) first.
+  // session as this page last read or saved it and `known` Drive's contents
+  // revision then; a save finding a newer revision merges (SessionMerge) first.
   var base = null, known = null, Merge = window.SessionMerge;
   function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
   try {
