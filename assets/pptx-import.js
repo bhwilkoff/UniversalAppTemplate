@@ -41,6 +41,7 @@
     o = o || {};
     var L = root.PptxImportLib;
     if (/\.key$/i.test(file.name || '')) return Promise.reject(new Error('Keynote files cannot be read here. In Keynote, choose File, Export To, PowerPoint, then import that file.'));
+    if (/\.pdf$/i.test(file.name || '') || file.type === 'application/pdf') return pdf(file, o);
     return file.arrayBuffer().then(function (buf) {
       var zip = entries(buf), dec = new TextDecoder();
       function text(name) { return zip[name] ? bytes(buf, zip[name]).then(function (b) { return dec.decode(b); }) : Promise.resolve(''); }
@@ -147,6 +148,56 @@
     });
     if (!names.length && series.length) names = series[0].values.map(function (_, i) { return String(i + 1); });
     return series.length ? { kind: KIND[kindEl.localName], names: names.map(function (n) { return n == null ? '' : n; }), series: series } : null;
+  }
+  // A PDF: each page a picture slide, its description the page's own words
+  // (the author's, never ours). pdf.js is the version the board loads.
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  var PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var MOST_PAGES = 60, pdfReady = null;
+  function loadPdfJs() {
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions.workerSrc) return Promise.resolve(window.pdfjsLib);
+    if (pdfReady) return pdfReady;
+    pdfReady = new Promise(function (yes, no) {
+      var s = document.createElement('script');
+      s.src = PDFJS; s.crossOrigin = 'anonymous';
+      s.onload = function () {
+        fetch(PDFJS_WORKER).then(function (r) { return r.blob(); }).then(function (b) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b);
+          yes(window.pdfjsLib);
+        }, no);
+      };
+      s.onerror = function () { pdfReady = null; no(new Error('The PDF reader did not load. Try again.')); };
+      document.head.appendChild(s);
+    });
+    return pdfReady;
+  }
+  function pdf(file, o) {
+    if (!o.upload) return Promise.reject(new Error('A PDF needs Google Drive to keep its pages.'));
+    return loadPdfJs().then(function (lib) {
+      return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; });
+    }).then(function (doc) {
+      var n = Math.min(doc.numPages, MOST_PAGES), out = [], i = 1;
+      function next() {
+        if (i > n) return Promise.resolve();
+        return doc.getPage(i).then(function (page) {
+          var base = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Math.min(3, 1600 / base.width) });
+          var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          var ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+          return Promise.all([
+            page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () { return new Promise(function (y) { c.toBlob(y, 'image/jpeg', 0.85); }); }),
+            page.getTextContent().then(function (t) { return t.items.map(function (x) { return x.str; }).join(' '); }, function () { return ''; })
+          ]).then(function (got) {
+            return o.upload(got[0], 'Page ' + i + ' of ' + String(file.name || 'slides').replace(/\.pdf$/i, '') + '.jpg').then(function (url) {
+              out.push(root.PptxImportLib.pageSlide(got[1], url)); i++; return next();
+            });
+          });
+        });
+      }
+      return next().then(function () {
+        var looks = doc.numPages > n ? [{ n: n, why: ['pages'] }] : [];
+        return { text: out.join('\n\n---\n\n'), slides: out.length, hidden: 0, looks: looks, pages: doc.numPages > n ? doc.numPages - n : 0 };
+      });
+    });
   }
   function all(d, local) { return d ? Array.prototype.slice.call(d.getElementsByTagNameNS('*', local)) : []; }
   function attrNS(n, local) { for (var i = 0; i < n.attributes.length; i++) if (n.attributes[i].localName === local) return n.attributes[i].value; return null; }

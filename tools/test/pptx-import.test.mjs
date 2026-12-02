@@ -159,3 +159,9 @@ test('a lead-in line over its sub-points keeps the sub-points on the slide', () 
   const r = L.slide({ texts: [title('The problem'), body(['Under-used because of', { text: 'the research', lvl: 1 }, { text: 'its style', lvl: 1 }, { text: 'a detail', lvl: 2 }])] });
   assert.equal(r.text, '## The problem\n\n- Under-used because of\n- the research\n- its style\n\n> a detail');
 });
+
+test('a PDF page is a picture slide described by its own words, cut near 300 letters', () => {
+  assert.equal(L.pageSlide('  Week 3 [draft]  ', 'https://x/p1.jpg'), '![Week 3 draft](https://x/p1.jpg)');
+  const long = L.pageSlide(Array.from({ length: 100 }, () => 'word').join(' '), 'https://x/p.jpg');
+  assert.ok(long.length < 330 && long.includes('…'));
+});

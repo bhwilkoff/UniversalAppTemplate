@@ -420,13 +420,13 @@
       var imp = el('button', 'plan-menu-item plan-menu-import'); imp.type = 'button'; imp.setAttribute('role', 'menuitem');
       imp.style.setProperty('--fam', 'var(--fam-say)');
       var ii = el('span', 'plan-row-icon'); ii.appendChild(U.icon('arrow-square-out')); imp.appendChild(ii);
-      var it = el('span', 'plan-row-text'); it.appendChild(el('span', 'plan-row-title', 'Import slides')); it.appendChild(el('span', 'plan-row-sub', 'From a PowerPoint file. Long slides become ones that show their points one at a time.')); imp.appendChild(it);
+      var it = el('span', 'plan-row-text'); it.appendChild(el('span', 'plan-row-title', 'Import slides')); it.appendChild(el('span', 'plan-row-sub', 'From a PowerPoint or PDF file. Long slides show their points one at a time.')); imp.appendChild(it);
       imp.addEventListener('click', function () { menu.remove(); importSlides(); });
       menu.appendChild(imp);
       var gs = el('button', 'plan-menu-item plan-menu-import'); gs.type = 'button'; gs.setAttribute('role', 'menuitem');
       gs.style.setProperty('--fam', 'var(--fam-say)');
       var gi = el('span', 'plan-row-icon'); gi.appendChild(U.icon('arrow-square-out')); gs.appendChild(gi);
-      var gt = el('span', 'plan-row-text'); gt.appendChild(el('span', 'plan-row-title', 'Import from Google Slides')); gt.appendChild(el('span', 'plan-row-sub', 'Choose slides in your Google Drive, or a PowerPoint file kept there.')); gs.appendChild(gt);
+      var gt = el('span', 'plan-row-text'); gt.appendChild(el('span', 'plan-row-title', 'Import from Google Slides')); gt.appendChild(el('span', 'plan-row-sub', 'Choose Google Slides, or a PowerPoint or PDF file, in your Google Drive.')); gs.appendChild(gt);
       gs.addEventListener('click', function () {
         menu.remove();
         token().then(function (t) {
@@ -461,7 +461,8 @@
         var p = { kind: 'talk', title: f.name.replace(/\.[^.]+$/, '').slice(0, 120), slides: r.text, mins: Math.min(120, Math.max(5, r.slides)) };
         plan.parts.push(p); ensureIds(); keep(); select(p.id);
         var bits = [r.slides + (r.slides === 1 ? ' slide' : ' slides') + ' imported'];
-        if (r.looks.length) bits.push('look at ' + (r.looks.length === 1 ? 'slide ' : 'slides ') + r.looks.map(function (x) { return x.n; }).join(', ') + ' (their words were moved or set to show one at a time)');
+        if (r.pages) bits.push('the last ' + r.pages + (r.pages === 1 ? ' page was' : ' pages were') + ' left out (60 at most)');
+        else if (r.looks.length) bits.push('look at ' + (r.looks.length === 1 ? 'slide ' : 'slides ') + r.looks.map(function (x) { return x.n; }).join(', ') + ' (their words were moved or set to show one at a time)');
         if (r.hidden) bits.push(r.hidden + ' hidden ' + (r.hidden === 1 ? 'slide' : 'slides') + ' left out');
         said(bits.join('; ') + '.');
       }, function (e) { said(e.message, 'problem'); });

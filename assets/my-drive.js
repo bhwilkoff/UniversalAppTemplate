@@ -264,8 +264,8 @@
       return new Promise(function (resolve) {
         var G = root.google.picker;
         new G.PickerBuilder()
-          .addView(new G.DocsView(G.ViewId.PRESENTATIONS).setMimeTypes(SLIDES + ',' + PPTX).setMode(G.DocsViewMode.GRID))
-          .addView(new G.DocsView(G.ViewId.DOCS).setMimeTypes(SLIDES + ',' + PPTX).setOwnedByMe(false).setMode(G.DocsViewMode.LIST))
+          .addView(new G.DocsView(G.ViewId.PRESENTATIONS).setMimeTypes(SLIDES + ',' + PPTX + ',application/pdf').setMode(G.DocsViewMode.GRID))
+          .addView(new G.DocsView(G.ViewId.DOCS).setMimeTypes(SLIDES + ',' + PPTX + ',application/pdf').setOwnedByMe(false).setMode(G.DocsViewMode.LIST))
           .setOAuthToken(token).setAppId(root.HUB.googleProject)
           .setTitle('Choose slides to import')
           .setCallback(function (d) {
@@ -285,7 +285,10 @@
         var why = e && e.error && (e.error.errors || [])[0] && e.error.errors[0].reason;
         throw new Error(why === 'exportSizeLimitExceeded' ? 'Too big for Google Drive to export. In Google Slides, choose File, Download, PowerPoint, and import that file.' : 'Google Drive would not give those slides (' + r.status + ').');
       });
-    }).then(function (b) { return new File([b], String(f.name || 'Slides').replace(/\.pptx$/i, '') + '.pptx', { type: PPTX }); });
+    }).then(function (b) {
+      if (f.type === 'application/pdf') return new File([b], String(f.name || 'Slides').replace(/\.pdf$/i, '') + '.pdf', { type: 'application/pdf' });
+      return new File([b], String(f.name || 'Slides').replace(/\.pptx$/i, '') + '.pptx', { type: PPTX });
+    });
   }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 

@@ -174,7 +174,15 @@
     return { text: out.join('\n\n---\n\n'), slides: made, hidden: hidden, looks: looks };
   }
 
-  var lib = { slide: slide, deck: deck, clean: clean, alt: alt, tidy: tidy, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };
+  // A PDF page: a picture slide, described by the page's own words (cut at a
+  // word near 300 letters so it reads aloud in a breath or two).
+  function pageSlide(words, url) {
+    var t = clean(words).replace(/[\[\]()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length > 300) t = t.slice(0, 300).replace(/\s+\S*$/, '') + '\u2026';
+    return '![' + t + '](' + url + ')';
+  }
+
+  var lib = { slide: slide, deck: deck, pageSlide: pageSlide, clean: clean, alt: alt, tidy: tidy, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.PptxImportLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
