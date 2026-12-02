@@ -3705,6 +3705,10 @@ html.stage-in-panel .stage-corner { display: none !important; }
 /* The session editor (/plan/; PLAN-DESIGN.md): its own tool, with no site
    chrome. The run of show shares the cohort plan's color families. */
 .plan-app { --fam-say: var(--thistle); --fam-ask: #8FD6B4; --fam-do: #F2C879; --fam-rest: var(--edge); --slide-paper: #131916; --slide-ink: #E8EDEA; --plan-top: 3.5rem; min-height: 100vh; background: var(--paper); }
+/* The site's first .icon rule (big icons on the principles pages) adds a
+   1rem bottom margin and the accent color to every icon; inside the editor
+   an icon sits on its line and takes its text's color. */
+.plan-app .icon { display: block; margin: 0; color: currentColor; }
 .plan-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 0.6rem; height: var(--plan-top); padding: 0 0.75rem 0 0.6rem; background: var(--paper); border-bottom: 1px solid var(--rule); }
 .plan-mark { display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 0.6rem; color: var(--accent); }
 .plan-mark svg { width: 1.5rem; height: 0.75rem; }
@@ -3755,7 +3759,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-row[draggable="true"] { cursor: grab; }
 .plan-row.is-dragging { opacity: 0.45; }
 .plan-row.is-drop { box-shadow: 0 -2px 0 var(--accent); }
-.plan-add { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; margin-top: 0.85rem; }
+.plan-add { display: flex; align-items: center; gap: 0.55rem; width: 100%; margin-top: 0.6rem; padding: 0.55rem 0.6rem; border: 1px dashed var(--edge); border-radius: 0.6rem; background: none; color: var(--muted); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.plan-add:hover, .plan-add:focus-visible { border-style: solid; color: var(--ink); background: var(--card); }
+.plan-add .icon { width: 1rem; height: 1rem; margin: 0 0.5rem; flex: none; }
 .plan-menu { display: grid; gap: 2px; margin-top: 0.5rem; padding: 0.35rem; border: 1px solid var(--rule); border-radius: 0.8rem; background: var(--paper); box-shadow: 0 16px 36px -20px rgba(0, 0, 0, 0.5); }
 .plan-menu-item { grid-template-columns: 2rem minmax(0, 1fr); align-items: start; }
 .plan-menu-item .plan-row-sub { white-space: normal; line-height: 1.35; }
@@ -3776,7 +3782,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-part-title-input { display: block; width: 100%; margin: 0.4rem 0 1.1rem -0.45rem; padding: 0.2rem 0.45rem; border: 1px solid transparent; border-radius: 0.45rem; background: transparent; color: var(--ink); font: inherit; font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 600; letter-spacing: -0.01em; }
 .plan-part-title-input:hover { border-color: var(--rule); }
 .plan-part-title-input:focus { border-color: var(--accent); background: var(--card); outline: none; }
-.plan-stage { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.8rem; aspect-ratio: 16 / 10; margin: 0 0 1.75rem; padding: clamp(1.25rem, 5%, 3rem); overflow: hidden; border-radius: 14px; background: var(--slide-paper); color: var(--slide-ink); box-shadow: 0 0 0 1px var(--rule), 0 18px 40px -24px rgba(0, 0, 0, 0.55); }
+.plan-stage { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.8rem; aspect-ratio: 16 / 10; margin: 0 0 1.75rem; padding: clamp(1.25rem, 5%, 3rem); overflow: hidden; border-radius: 14px; background: var(--slide-paper); color: var(--slide-ink); box-shadow: 0 0 0 1px var(--edge), 0 18px 40px -24px rgba(0, 0, 0, 0.55); }
+.plan-stage::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(120% 90% at 30% 20%, rgba(255, 255, 255, 0.05), transparent 60%); }
 .plan-stage-eyebrow { position: absolute; top: 0.9rem; left: 1.1rem; color: #C1CAC5; font-size: 0.75rem; }
 .plan-stage-title { max-width: 34ch; margin: 0; color: var(--slide-ink); font-size: clamp(1.15rem, 3vw, 2.1rem); font-weight: 600; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .plan-stage-title.is-empty { color: rgba(232, 237, 234, 0.36); }

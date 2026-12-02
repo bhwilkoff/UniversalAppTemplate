@@ -345,7 +345,7 @@
       list.appendChild(r);
     });
     rail.appendChild(list);
-    var add = U.button('', 'btn-secondary plan-add', function () { openAdd(add); });
+    var add = U.button('', 'plan-add', function () { openAdd(add); });
     add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a part'));
     add.setAttribute('aria-haspopup', 'true');
     rail.appendChild(add);
