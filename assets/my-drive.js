@@ -238,7 +238,6 @@
   // With fileId, the picker opens on that one file (DocsView.setFileIds), which
   // works the moment a file is shared; its search can lag a new share by minutes.
   function pick(token, fileId) {
-    if (!root.HUB || !root.HUB.pickerKey) return Promise.reject(new Error('Google\'s picker is not set up on this site'));
     return loadPicker().then(function () {
       return new Promise(function (resolve) {
         var G = root.google.picker;
@@ -248,7 +247,7 @@
         if (fileId) b.addView(new G.DocsView(G.ViewId.DOCS).setFileIds(fileId).setMode(G.DocsViewMode.LIST));
         else b.addView(shared).addView(mine);
         b
-          .setOAuthToken(token).setDeveloperKey(root.HUB.pickerKey).setAppId(root.HUB.googleProject)
+          .setOAuthToken(token).setAppId(root.HUB.googleProject)
           .setTitle('Choose a session')
           .setCallback(function (d) {
             if (d[G.Response.ACTION] === G.Action.PICKED) { var f = d[G.Response.DOCUMENTS][0]; resolve({ id: f[G.Document.ID], name: f[G.Document.NAME] }); }

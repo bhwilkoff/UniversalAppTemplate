@@ -11,11 +11,10 @@ window.HUB = {
   // (tools/video-relay, a Cloudflare Worker). It serves only files that
   // are videos in an exchange.
   videoRelay: 'https://humanshaped-video.benwilkoff.workers.dev',
-  // Google's file picker, for choosing a session someone shared (MyDrive.pick).
-  // A browser key, public by design: Google accepts it only for the Picker
-  // API and only from https://humanshaped.org pages ("Session picker" in the
-  // human-shaped Cloud project's credentials).
-  pickerKey: 'AIzaSyBpaLk9xDmC1i-lKsbXz5IPySeBmKTjMY8',
+  // The Cloud project's number, which Google's file picker needs so that a
+  // file someone chooses there is opened to Human Shaped (MyDrive.pick). The
+  // picker needs no key when it is given the person's own token (measured
+  // December 2, 2026), so there is none here.
   googleProject: '1086485459450'
 };
 
