@@ -539,7 +539,11 @@
             box.classList.remove('is-site');
             shot.replaceChildren(el('p', 'plan-stage-title', host));
             var warn = $('[data-plan-site-warn]');
-            if (warn && c) warn.textContent = c.why === 'address' ? 'That address cannot be shown here. Use a page that starts with https://.' : 'That page does not allow itself to be shown inside another page. Share your screen to show it instead.';
+            // The add-on's own words for each answer (open-room.js).
+            if (warn) warn.textContent = !c ? 'The check did not answer. Try again in a minute.'
+              : c.why === 'address' ? 'That address cannot be shown here. Use a page that starts with https://.'
+              : c.why === 'refuses' ? 'That page does not allow itself to be shown inside another page. Share your screen to show it instead.'
+              : 'That page did not answer. Check the link and try again.';
           }
         });
       }
