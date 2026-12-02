@@ -220,3 +220,11 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   (the picker is at least 566 pixels wide), which says the session is in
   the person's list now. Seeing it needs a token, so it joins the batch
   waiting for Ben's go-ahead. New menu rechecked: still absent.
+- **December 2, about 1 hour after setup:** New and Open with still do
+  not list Human Shaped on the gmail account. A hypothesis to weigh (not
+  in any doc found): this Cloud project already has a published
+  Marketplace listing, and its published configuration has no Drive app
+  integration yet (only the draft does), so Drive may be reading the
+  published one. If so, nothing shows until the listing update is
+  approved. Ways to find out: wait out the 24 hours Google allows, or
+  submit the listing (Ben's call).
