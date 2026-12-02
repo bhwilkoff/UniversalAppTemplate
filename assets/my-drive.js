@@ -148,6 +148,11 @@
       return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id&supportsAllDrives=true', m.body, m.type).then(function (f) { return f.id; });
     });
   }
+  // The file's version (Drive counts every change) and who saved it last,
+  // so an editor can tell whether someone else saved since it last looked.
+  function meta(token, id) {
+    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=version,lastModifyingUser(displayName,me)');
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 
   function open(token, id) {
@@ -189,5 +194,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { TYPE: TYPE, title: title, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { TYPE: TYPE, title: title, meta: meta, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

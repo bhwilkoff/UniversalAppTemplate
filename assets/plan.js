@@ -21,6 +21,11 @@
   // file saves itself a few seconds after each change, unfinished parts
   // included; whatever runs it keeps only the parts that can run.
   var drive = null, timer = null, saving = null, again = false, quiet = false, last = null;
+  // Someone else may save the same file (Drive sharing): `base` is the
+  // session as this page last read or saved it and `known` Drive's version
+  // then; a save finding a newer version merges (SessionMerge) first.
+  var base = null, known = null, Merge = window.SessionMerge;
+  function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
   try {
     var q = new URLSearchParams(location.search), st = q.get('state');
     if (st) { var j = JSON.parse(st); drive = { action: j.action === 'create' ? 'create' : 'open', folderId: j.folderId || null, id: (j.ids || [])[0] || null, user: j.userId || null }; }
@@ -36,6 +41,7 @@
   function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && NAME[p.kind]; }).slice(0, 60); }
   function whole() {
     quiet = true; try { if (studio && studio.flush) studio.flush(); } finally { quiet = false; }
+    ensureIds();
     return { kind: P.KIND, version: 1, title: (plan.title || '').trim().slice(0, 120) || 'Untitled session', parts: plan.parts.map(function (p) { return Object.assign({}, p, { title: p.title || NAME[p.kind] }); }) };
   }
   function autosave() {
@@ -45,11 +51,24 @@
   }
   function saveNow() {
     if (saving) { again = true; return; }
-    var s = whole(), json = JSON.stringify(s);
+    var s = whole(), json = JSON.stringify(s), note = '';
     if (json === last) return;
     said('Saving…');
-    saving = D.connect({ hint: drive.user }).then(function (token) { return D.save(token, s, fileId); })
-      .then(function () { last = json; said('Saved in your Drive'); }, function (e) { said(e.message, 'problem'); })
+    saving = D.connect({ hint: drive.user }).then(function (token) {
+      return D.meta(token, fileId).then(function (m) {
+        if (!Merge || known == null || m.version === known) return token;
+        return D.open(token, fileId).then(function (theirs) {
+          var r = Merge.merge(base, whole(), theirs), u = m.lastModifyingUser || {};
+          note = (u.me || !u.displayName ? 'This session was saved in another window too, and those changes are in.' : u.displayName + ' saved too, and their changes are in.') +
+            (r.both.length ? ' Where you both changed ' + r.both.join(', ') + ', yours was kept.' : '');
+          plan.title = r.session.title === 'Untitled session' ? '' : r.session.title; plan.parts = loose(r.session.parts);
+          draw();
+          s = whole(); json = JSON.stringify(s);
+          return token;
+        });
+      }).then(function (token) { return D.save(token, s, fileId).then(function () { return D.meta(token, fileId); }); });
+    })
+      .then(function (m) { known = m.version; base = s; last = json; said(note || 'Saved in your Drive'); }, function (e) { said(e.message, 'problem'); })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
   function fromDrive() {
@@ -57,11 +76,13 @@
     D.connect({ hint: drive.user, install: true }).then(function (token) {
       if (drive.action === 'create') {
         var fresh = { title: '', parts: [] };
-        return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', parts: [] }, null, drive.folderId).then(function (id) { return { id: id, plan: fresh }; });
+        return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', parts: [] }, null, drive.folderId).then(function (id) {
+          return D.meta(token, id).then(function (m) { return { id: id, plan: fresh, version: m.version }; });
+        });
       }
-      return D.open(token, drive.id).then(function (s) { return { id: drive.id, plan: { title: s.title === 'Untitled session' ? '' : s.title || '', parts: loose(s.parts) } }; });
+      return Promise.all([D.open(token, drive.id), D.meta(token, drive.id)]).then(function (x) { var s = x[0]; return { id: drive.id, version: x[1].version, plan: { title: s.title === 'Untitled session' ? '' : s.title || '', parts: loose(s.parts) } }; });
     }).then(function (r) {
-      plan = r.plan; fileId = r.id; open = null; drive.action = 'open'; drive.id = r.id; last = JSON.stringify(whole());
+      plan = r.plan; fileId = r.id; open = null; drive.action = 'open'; drive.id = r.id; base = whole(); last = JSON.stringify(base); known = r.version;
       try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
       said(''); draw();
       if (!plan.title) $('[data-plan-title]').focus();
