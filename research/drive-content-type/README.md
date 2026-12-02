@@ -352,3 +352,25 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   other frame on its part. Still heavy: the kit's edit rows for
   outcomes (a repeated "Outcome" label in a box); the Add a part menu
   is long inside the narrow rail.
+- **December 2, second design pass, and a data-loss bug.** Ben: "I want
+  to make sure you are actually paying attention to those designs as
+  you are going rather than just skimming over them". Each change was
+  zoomed into after it went live. The stage sits beside its fields
+  when the editing area has room (container query, the stage sticky),
+  its type scales with it and clears its label; an empty choice
+  question shows faint choices; a workbook's stage lists its questions;
+  to-dos are a quiet ring, not red. **Bug found by looking:** seven
+  parts vanished on reload while the page said Saved to Drive: a closed
+  test frame was still the keeper, so no one saved. Fixed in the relay
+  (a page silent two and a half minutes is gone; a once-a-minute
+  check-in) and the editor (every editor saves as a backstop after ten
+  seconds; the status says Saving until confirmed); seen: three new
+  parts saved by the backstop and there after a reload. DECISIONS.md
+  "Every editor of a session file saves, the keeper first". Ben chose
+  "Keep polishing first" for the listing.
+- **Next design checks (one at a time, zoomed):** Propose and vote, Draw
+  together, Website, Interactive model (the model picker inside the side
+  column), Timer, a workbook with blocks; light theme at desktop; the
+  Add a part menu (long in the narrow rail: a wider popover?); the
+  kit's edit rows for outcomes and choices (heavy); the Drive thumbnail
+  drawn from the new design; the add-on's Now list with the new names.
