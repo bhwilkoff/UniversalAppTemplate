@@ -85,7 +85,7 @@
   function minutes(p) { var m = Math.round(Number(p.kind === 'clock' ? p.minutes : p.mins)); return m > 0 ? m : 0; }
 
   // ---- the file -------------------------------------------------------------
-  function keep() { if (!quiet && drive && plan) { broadcast(); autosave(); } }
+  function keep() { if (!quiet && drive && plan && fileId) { saveState('saving'); broadcast(); autosave(); } }
   function whole() {
     quiet = true; try { if (studio && studio.flush) studio.flush(); } finally { quiet = false; }
     ensureIds();
@@ -98,17 +98,20 @@
   function fromFile(s) {
     return { title: s.title === 'Untitled session' ? '' : s.title || '', length: LENGTHS.indexOf(+s.length) >= 0 ? +s.length : 60, about: about(s.about), parts: loose(s.parts) };
   }
+  // The keeper saves a few seconds after a change; everyone else saves too if
+  // no save of these changes has come from the keeper ten seconds later (a
+  // keeper that is gone cannot lose anyone's work). A save of what Drive
+  // already has is skipped, and two saves of different work merge.
   function autosave() {
     if (!plan || !fileId) return;
-    if (live && live.up() && !keeper) return;
     clearTimeout(timer);
-    timer = setTimeout(saveNow, 3000);
+    timer = setTimeout(saveNow, live && live.up() && !keeper ? 10000 : 3000);
   }
   function saveState(state) { var b = $('[data-plan-save]'); b.replaceChildren(U.status('file', state)); b.hidden = false; }
   function saveNow() {
     if (saving) { again = true; return; }
     var s = whole(), json = JSON.stringify(s), note = '';
-    if (json === last) return;
+    if (json === last) { saveState('saved'); return; }
     saveState('saving');
     saving = token().then(function (token) {
       return D.meta(token, fileId).then(function (m) {
@@ -189,7 +192,7 @@
           onWant: function (from) { if (keeper) live.state(whole(), from); },
           onState: function (st) { if (!st || !Array.isArray(st.parts)) return; var f = fromFile(st); plan.title = f.title; plan.parts = f.parts; plan.about = f.about; plan.length = f.length; sent = whole(); refresh(null); },
           onEdit: apply,
-          onSaved: function (rev) { known = rev; base = whole(); last = JSON.stringify(base); saveState('saved'); }
+          onSaved: function (rev) { known = rev; base = whole(); last = JSON.stringify(base); clearTimeout(timer); saveState('saved'); }
         });
       });
     }).catch(function () { live = null; });

@@ -53,7 +53,9 @@
     function connect() {
       if (closed) return;
       try { ws = new WebSocket(RELAY + o.fileId, ['hs1', o.token]); } catch (e) { return later(); }
-      ws.onopen = function () { up = true; wait = 2000; on(o.onUp)(true); ping = setInterval(function () { try { ws.send('ping'); } catch (e) {} }, 30000); };
+      // A check-in each minute tells the relay this page is still here (a page
+      // closed without a goodbye otherwise stays listed, and could keep the file).
+      ws.onopen = function () { up = true; wait = 2000; tries = 0; on(o.onUp)(true); ping = setInterval(function () { try { ws.send(JSON.stringify({ t: 'beat' })); } catch (e) {} }, 60000); };
       ws.onmessage = function (e) {
         if (e.data === 'pong') return;
         var m; try { m = JSON.parse(e.data); } catch (x) { return; }

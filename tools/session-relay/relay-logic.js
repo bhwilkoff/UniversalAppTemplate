@@ -3,7 +3,7 @@
 // between the people editing one Drive session file and stores nothing
 // (research/drive-content-type/PLAN.md, "Editing together").
 
-export const LIMITS = { sockets: 20, bytes: 65536, burst: 100, burstMs: 10000 };
+export const LIMITS = { sockets: 20, bytes: 65536, burst: 100, burstMs: 10000, staleMs: 150000 };
 export const FILE = /^[A-Za-z0-9_-]{10,80}$/;
 
 // A message from an admitted editor, checked before it is passed on. Edits
@@ -17,14 +17,19 @@ export function relayable(raw) {
   if (m.t === 'where' && (m.part == null || (typeof m.part === 'string' && m.part.length <= 40))) return { t: 'where', part: m.part || null };
   if (m.t === 'saved' && typeof m.rev === 'string' && m.rev.length <= 120) return { t: 'saved', rev: m.rev };
   if (m.t === 'want') return { t: 'want' };
+  if (m.t === 'beat') return { t: 'beat' };
   if (m.t === 'state' && typeof m.box === 'string' && typeof m.to === 'string') return { t: 'state', box: m.box, to: m.to };
   return null;
 }
 
 // Who is here, in the order they came; the first of them keeps the file
 // (saves to Drive for everyone), so one person writes and the rest do not.
-export function roster(people) {
-  const here = people.filter((p) => p && p.id && p.ok).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+// Someone not heard from in LIMITS.staleMs (a page closed without saying
+// so) is not here: on December 2 such a ghost was the keeper, and no one
+// saved. `now` defaults to the present.
+export function roster(people, now) {
+  const t = now || Date.now();
+  const here = people.filter((p) => p && p.id && p.ok && (!p.seen || t - p.seen < LIMITS.staleMs)).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   return here.map((p, i) => ({ id: p.id, name: p.name, part: p.part || null, keeper: i === 0 }));
 }
 

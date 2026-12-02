@@ -50,7 +50,7 @@ export class Session extends DurableObject {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     const name = decodeURIComponent(req.headers.get('x-hs-name') || 'Someone').slice(0, 60);
-    pair[1].serializeAttachment({ id: crypto.randomUUID().slice(0, 8), ok: true, at: Date.now(), name, part: null });
+    pair[1].serializeAttachment({ id: crypto.randomUUID().slice(0, 8), ok: true, at: Date.now(), seen: Date.now(), name, part: null });
     this.tellRoster();
     return new Response(null, { status: 101, webSocket: pair[0], headers: { 'sec-websocket-protocol': 'hs1' } });
   }
@@ -67,9 +67,18 @@ export class Session extends DurableObject {
     const me = this.who(ws);
     if (!me || !me.ok) return;
     if (brake(me, Date.now())) { try { ws.close(4008, 'Too fast'); } catch (e) {} return; }
+    me.seen = Date.now();
     ws.serializeAttachment(me);
     const m = relayable(data);
     if (!m) return;
+    // A page's check-in (once a minute): close anyone gone quiet, and tell the
+    // rest only if someone left.
+    if (m.t === 'beat') {
+      let gone = false;
+      this.people().forEach((p) => { if (p.me.ok && p.me.seen && Date.now() - p.me.seen >= LIMITS.staleMs) { gone = true; try { p.ws.close(4000, 'Gone quiet'); } catch (e) {} } });
+      if (gone) this.tellRoster();
+      return;
+    }
     // A roster goes out only when someone's part really changes: a client
     // that answered every roster with a where once made two pages echo forever.
     if (m.t === 'where') { if (me.part === m.part) return; me.part = m.part; ws.serializeAttachment(me); return this.tellRoster(); }

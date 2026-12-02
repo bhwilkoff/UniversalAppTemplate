@@ -47,3 +47,13 @@ test('a connection sending faster than the brake allows is stopped; a slow one n
   for (let i = 0; i < 500; i++) ever = ever || brake(slow, i * 200);
   assert.equal(ever, false);
 });
+
+test('someone not heard from in two and a half minutes is not here, and cannot be the keeper', () => {
+  const now = 1000000;
+  const list = roster([
+    { id: 'ghost', name: 'Old tab', ok: true, at: 1, seen: now - LIMITS.staleMs - 1 },
+    { id: 'b', name: 'Bea', ok: true, at: 5, seen: now - 1000 }
+  ], now);
+  assert.deepEqual(list.map(p => [p.id, p.keeper]), [['b', true]]);
+  assert.deepEqual(relayable('{"t":"beat"}'), { t: 'beat' });
+});
