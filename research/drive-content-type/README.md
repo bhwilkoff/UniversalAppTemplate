@@ -46,7 +46,7 @@ next unchecked item, and writes what it found.
 - [ ] V1. Verify in real Chrome: New > Human Shaped Session makes a file
   in the folder, double-click reopens it, a shared person opens it
 - [x] B3. Safe saves (merge). - [ ] V2. two people editing one file at once (two windows of one account seen; two accounts not yet)
-- [x] B4. Run in Meet from the editor, add-on labels (Ready to run, Shared with you). - [ ] V3. in a real call. - [ ] Find a session shared with you (Google's picker in a window)
+- [x] B4. Run in Meet from the editor, add-on labels (Ready to run, Shared with you). - [ ] V3. in a real call. - [x] Find a session shared with you (built, not yet seen)
 
 ## Questions for Ben
 
@@ -210,3 +210,13 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   - Draft line: "In Google Drive™, New, More, Human Shaped Session makes
     a session as a file in your own Drive that you can share, plan with
     others at the same time, and run in any call."
+- **December 2, shared-with-you built, not yet seen.** Google Picker
+  API enabled; a browser key "Session picker (humanshaped.org)" limited
+  to the Picker API and `https://humanshaped.org/*` (public by design,
+  `hub-config.js` `pickerKey`, beside `googleProject`). `MyDrive.pick`
+  shows Shared with me (session type) and My Drive (session type and
+  old JSON); `/plan/` has Find a session shared with you (opens it in
+  the editor); the open room links to `/plan/?pick=1` in its own window
+  (the picker is at least 566 pixels wide), which says the session is in
+  the person's list now. Seeing it needs a token, so it joins the batch
+  waiting for Ben's go-ahead. New menu rechecked: still absent.
