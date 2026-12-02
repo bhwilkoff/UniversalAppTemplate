@@ -1,0 +1,45 @@
+// What the session relay decides, kept apart from Cloudflare so it can be
+// tested (tools/test/session-relay.test.mjs). The relay passes messages
+// between the people editing one Drive session file and stores nothing
+// (research/drive-content-type/PLAN.md, "Editing together").
+
+export const LIMITS = { sockets: 20, bytes: 65536 };
+export const FILE = /^[A-Za-z0-9_-]{10,80}$/;
+
+// A message from an admitted editor, checked before it is passed on. Edits
+// travel encrypted (`box`: the sealed text, readable only with the key kept
+// in the Drive file), so the relay sees only their size and kind.
+export function relayable(raw) {
+  if (typeof raw !== 'string' || raw.length > LIMITS.bytes) return null;
+  let m; try { m = JSON.parse(raw); } catch (e) { return null; }
+  if (!m || typeof m !== 'object') return null;
+  if (m.t === 'edit' && typeof m.box === 'string') return { t: 'edit', box: m.box };
+  if (m.t === 'where' && (m.part == null || (typeof m.part === 'string' && m.part.length <= 40))) return { t: 'where', part: m.part || null };
+  if (m.t === 'saved' && typeof m.rev === 'string' && m.rev.length <= 120) return { t: 'saved', rev: m.rev };
+  if (m.t === 'want') return { t: 'want' };
+  if (m.t === 'state' && typeof m.box === 'string' && typeof m.to === 'string') return { t: 'state', box: m.box, to: m.to };
+  return null;
+}
+
+// Who is here, in the order they came; the first of them keeps the file
+// (saves to Drive for everyone), so one person writes and the rest do not.
+export function roster(people) {
+  const here = people.filter((p) => p && p.id && p.ok).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+  return here.map((p, i) => ({ id: p.id, name: p.name, part: p.part || null, keeper: i === 0 }));
+}
+
+// Drive's answer about one token and one file, in the relay's terms.
+export function admit(file, about) {
+  if (!file || !file.capabilities) return { ok: false, why: 'This file is not one you can open.' };
+  if (!file.capabilities.canEdit) return { ok: false, why: 'You can look at this session, not edit it.' };
+  const name = (about && about.user && about.user.displayName) || 'Someone';
+  return { ok: true, name: String(name).slice(0, 60) };
+}
+
+// The token the browser offered as a WebSocket subprotocol, after 'hs1'
+// (a header, never the address, so it stays out of request logs).
+export function offered(header) {
+  const parts = String(header || '').split(',').map((x) => x.trim());
+  if (parts[0] !== 'hs1' || !parts[1]) return null;
+  return /^[A-Za-z0-9._~-]{20,4096}$/.test(parts[1]) ? parts[1] : null;
+}

@@ -25,6 +25,11 @@
   // session as this page last read or saved it and `known` Drive's contents
   // revision then; a save finding a newer revision merges (SessionMerge) first.
   var base = null, known = null, Merge = window.SessionMerge;
+  // Live, through the session relay (SessionLive): everyone with the file
+  // open sees each change as it is made and who is in which part; the first
+  // to arrive (the keeper) saves to Drive for everyone. Without the relay,
+  // each editor saves with merges as above.
+  var Live = window.SessionLive, live = null, keeper = true, me = null, here = [], sent = null, sendTimer = null, lastWhere;
   function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
   try {
     var q = new URLSearchParams(location.search), st = q.get('state');
@@ -35,7 +40,7 @@
 
   function $(s) { return root.querySelector(s); }
   function keep() {
-    if (drive) { if (!quiet) autosave(); return; }
+    if (drive) { if (!quiet) { broadcast(); autosave(); } return; }
     try { localStorage.setItem(DRAFT, JSON.stringify({ plan: plan, fileId: fileId })); } catch (e) {}
   }
   function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && NAME[p.kind]; }).slice(0, 60); }
@@ -46,6 +51,7 @@
   }
   function autosave() {
     if (!plan || !fileId) return;
+    if (live && live.up() && !keeper) return;
     clearTimeout(timer);
     timer = setTimeout(saveNow, 3000);
   }
@@ -70,7 +76,7 @@
         });
       }).then(function (token) { return D.save(token, s, fileId).then(function () { return D.meta(token, fileId); }); });
     })
-      .then(function (m) { known = m.headRevisionId; base = s; last = json; said(note || 'Saved in your Drive'); }, function (e) { said(e.message, 'problem'); })
+      .then(function (m) { known = m.headRevisionId; base = s; last = json; said(note || 'Saved in your Drive'); if (live) live.saved(known); }, function (e) { said(e.message, 'problem'); })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
   function fromDrive() {
@@ -88,7 +94,106 @@
       try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
       said(''); draw();
       if (!plan.title) $('[data-plan-title]').focus();
+      goLive();
     }, function (e) { said(e.message, 'problem'); });
+  }
+
+  // ---- live ------------------------------------------------------------------
+  function goLive() {
+    if (!Live || live || !window.crypto || !crypto.subtle) return;
+    D.connect({ hint: drive.user }).then(function (token) {
+      return Live.key(token, fileId).then(function (k) {
+        sent = whole();
+        live = Live.join({
+          fileId: fileId, token: token, key: k,
+          onUp: function (on) { if (!on) { here = []; keeper = true; drawHere(); } },
+          onHere: function (people, you) {
+            var first = me == null; me = you; here = people;
+            keeper = !people.length || people[0].id === you;
+            drawHere();
+            if (first && !keeper) live.want();
+            lastWhere = undefined; tellWhere();
+          },
+          onWant: function (from) { if (keeper) live.state(whole(), from); },
+          onState: function (st) { if (!st || !Array.isArray(st.parts)) return; plan.title = st.title === 'Untitled session' ? '' : st.title || ''; plan.parts = loose(st.parts); sent = whole(); refresh(null); },
+          onEdit: apply,
+          onSaved: function (rev) { known = rev; base = whole(); last = JSON.stringify(base); }
+        });
+      });
+    }).catch(function () { live = null; });
+  }
+  // What changed since the last send, as the smallest whole pieces: the
+  // name, one part, or the list of parts when parts came, went, or moved.
+  function broadcast() {
+    if (!live || !live.up()) return;
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(function () {
+      var s = whole(), was = sent || { parts: [] }; sent = s;
+      if (s.title !== was.title) live.send({ k: 'title', v: s.title });
+      var ids = function (x) { return x.parts.map(function (p) { return p.id; }).join(','); };
+      if (ids(s) !== ids(was)) return live.send({ k: 'parts', v: s.parts });
+      var old = {}; was.parts.forEach(function (p) { old[p.id] = JSON.stringify(p); });
+      s.parts.forEach(function (p) { if (JSON.stringify(p) !== old[p.id]) live.send({ k: 'part', v: p }); });
+    }, 250);
+  }
+  function apply(m) {
+    if (!plan || !m) return;
+    if (m.k === 'title' && typeof m.v === 'string') {
+      plan.title = m.v === 'Untitled session' ? '' : m.v;
+      var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title;
+    } else if (m.k === 'parts' && Array.isArray(m.v)) {
+      plan.parts = loose(m.v); refresh(null);
+    } else if (m.k === 'part' && m.v && m.v.id && NAME[m.v.kind]) {
+      var p = plan.parts.filter(function (x) { return x.id === m.v.id; })[0];
+      if (!p) { plan.parts.push(m.v); refresh(null); }
+      else {
+        // In place, so the open part's fields keep pointing at it.
+        Object.keys(p).forEach(function (k) { if (!(k in m.v)) delete p[k]; });
+        Object.assign(p, m.v);
+        refresh(p.id);
+      }
+    } else return;
+    sent = whole();
+    if (keeper) autosave();
+  }
+  // Redraw after someone else's change, keeping the cursor where it was. A
+  // change to a part that is not open only renames its row.
+  function refresh(partId) {
+    var i = plan.parts.findIndex(function (x) { return x.id === partId; });
+    if (partId && i >= 0 && open !== i) {
+      var rows = root.querySelectorAll('.plan-part-title');
+      if (rows[i]) rows[i].textContent = plan.parts[i].title || NAME[plan.parts[i].kind];
+      return;
+    }
+    var fields = Array.prototype.slice.call(root.querySelectorAll('input, textarea, select'));
+    var at = fields.indexOf(document.activeElement), a = document.activeElement, sel = null;
+    try { if (a && a.selectionStart != null) sel = [a.selectionStart, a.selectionEnd]; } catch (e) {}
+    if (open != null && open >= plan.parts.length) open = null;
+    draw();
+    if (at >= 0) {
+      var now = root.querySelectorAll('input, textarea, select')[at];
+      if (now) { now.focus(); try { if (sel) now.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+    }
+  }
+  function tellWhere() {
+    if (!live) return;
+    var id = open != null && plan && plan.parts[open] ? plan.parts[open].id : null;
+    if (id !== lastWhere) { lastWhere = id; live.where(id); }
+  }
+  // Who else has the file open, and where: on the line under the name and
+  // on the row of the part each is in.
+  function drawHere() {
+    var line = $('[data-plan-here]'); if (!line) return;
+    var others = here.filter(function (p) { return p.id !== me; });
+    line.replaceChildren(); line.hidden = !others.length;
+    if (others.length) line.appendChild(el('span', 'ui-edit-label', 'Here now'));
+    others.forEach(function (p) { line.appendChild(el('span', 'plan-here-person', p.name)); });
+    root.querySelectorAll('[data-plan-who]').forEach(function (x) { x.remove(); });
+    var rows = root.querySelectorAll('.plan-part-name');
+    plan && plan.parts.forEach(function (part, i) {
+      var who = others.filter(function (p) { return p.part === part.id; }).map(function (p) { return p.name; });
+      if (who.length && rows[i]) { var w = el('span', 'plan-part-who', who.join(', ')); w.setAttribute('data-plan-who', ''); rows[i].appendChild(w); }
+    });
   }
 
   function said(t, tone) { U.say($('[data-plan-status]'), t, tone); }
@@ -236,6 +341,7 @@
       }
       list.appendChild(li);
     });
+    if (live) { drawHere(); tellWhere(); }
   }
 
   function drawStart() {
@@ -303,6 +409,7 @@
   });
   $('[data-plan-close]').addEventListener('click', function () {
     if (studio && studio.flush) studio.flush();
+    if (live) { live.close(); live = null; here = []; }
     if (drive) { clearTimeout(timer); if (fileId) saveNow(); drive = null; try { history.replaceState(null, '', location.pathname); } catch (e) {} }
     plan = null; fileId = null; open = null; files = null;
     try { localStorage.removeItem(DRAFT); } catch (e) {}

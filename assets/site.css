@@ -3717,6 +3717,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-part-name { flex: 1; display: grid; gap: 0.05rem; padding: 0.35rem 0.8rem; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .plan-part-kind { color: var(--muted); font-size: 0.8rem; }
 .plan-part-title { font-weight: 600; }
+.plan-part-who { color: var(--accent); font-size: 0.8rem; }
+.plan-here { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0.4rem 0 0; }
+.plan-here-person { padding: 0.1rem 0.55rem; border: 1px solid var(--edge); border-radius: 999px; font-size: 0.85rem; }
 .plan-moves { flex-direction: row; }
 .plan-part-body { padding: 0 0.8rem 0.8rem; }
 .plan-chosen { margin: 0.4rem 0; }
