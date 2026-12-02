@@ -3823,6 +3823,15 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-warn { margin: 0; color: var(--danger); font-size: 0.9rem; }
 .plan-warn:empty { display: none; }
 .plan-side.is-notes-only .plan-notes { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Short lists (outcomes, choices) as plain lines: no box per line, and the
+   repeated label kept only for screen readers. */
+.plan-app .ui-edit-rows { gap: 0.5rem; }
+.plan-app .ui-edit-row { padding: 0; border: 0; align-items: center; }
+.plan-app .ui-edit-row .ui-edit-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.plan-app .ui-edit-side { flex-direction: row; }
+.plan-app .ui-edit-button { width: 2.1rem; height: 2.1rem; border-color: transparent; color: var(--muted); }
+.plan-app .ui-edit-button:hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.plan-app .ui-edit-button:disabled { opacity: 0.3; }
 .plan-board { position: relative; aspect-ratio: 16 / 10; max-width: 84rem; min-height: 22rem; overflow: hidden; border-radius: 14px; background: #FFF; box-shadow: 0 0 0 1px var(--edge), 0 18px 40px -24px rgba(0, 0, 0, 0.55); }
 .plan-board-canvas { position: absolute; inset: 0; }
 .plan-board-note { max-width: 40rem; margin: 0.75rem 0 2rem; color: var(--muted); font-size: 0.9rem; }
