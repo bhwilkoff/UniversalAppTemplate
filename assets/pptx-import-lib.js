@@ -55,23 +55,30 @@
       lines.push('');
       points.forEach(function (t) { lines.push('- ' + t); });
     }
-    if (s.picture != null) lines.push('', '![' + clean(s.picture).replace(/[\[\]]/g, '') + '](' + (s.pictureUrl || 'about:blank') + ')');
+    var picture = s.picture != null ? '![' + clean(s.picture).replace(/[\[\]]/g, '') + '](' + (s.pictureUrl || 'about:blank') + ')' : '';
+    // A kinetic slide carries pictures only on its points, so its picture
+    // goes on a picture slide of its own just before it, under its title.
+    var before = '';
+    if (picture && changed.indexOf('kinetic') >= 0) { before = (title ? '## ' + title + '\n\n' : '') + picture + '\n\n---\n\n'; changed.push('picture'); }
+    else if (picture) lines.push('', picture);
     var notes = (s.notes || []).map(clean).filter(Boolean).concat(spoken);
     if (notes.length) { lines.push(''); notes.forEach(function (t) { lines.push('> ' + t); }); }
-    return { text: lines.join('\n').trim(), look: changed };
+    return { text: (before + lines.join('\n')).trim(), look: changed, count: before ? 2 : 1 };
   }
 
   // The whole deck: its slides in order, hidden ones left out and counted.
   function deck(slides) {
-    var out = [], looks = [], hidden = 0;
+    var out = [], looks = [], hidden = 0, made = 0;
     (slides || []).forEach(function (s) {
       if (s.hidden) { hidden += 1; return; }
       var r = slide(s);
       if (!r.text) return;
-      if (r.look.length) looks.push({ n: out.length + 1, why: r.look });
+      made += r.count;
+      // The slide to look at is the last one this source slide made.
+      if (r.look.length) looks.push({ n: made, why: r.look });
       out.push(r.text);
     });
-    return { text: out.join('\n\n---\n\n'), slides: out.length, hidden: hidden, looks: looks };
+    return { text: out.join('\n\n---\n\n'), slides: made, hidden: hidden, looks: looks };
   }
 
   var lib = { slide: slide, deck: deck, clean: clean, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };

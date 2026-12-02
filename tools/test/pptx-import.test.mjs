@@ -61,3 +61,21 @@ test('a picture comes in with its description and its address', () => {
   const r = L.slide({ texts: [title('A chart')], picture: 'Sales by month', pictureUrl: 'https://drive.google.com/thumbnail?id=x&sz=w2000' });
   assert.match(r.text, /!\[Sales by month\]\(https:\/\/drive\.google\.com\/thumbnail\?id=x&sz=w2000\)/);
 });
+
+test('a slide that becomes kinetic keeps its picture on a picture slide just before it', () => {
+  const r = L.slide({ texts: [title('Six'), body(['a', 'b', 'c', 'd', 'e', 'f'])], picture: 'A chart', pictureUrl: 'https://drive.google.com/thumbnail?id=y&sz=w2000' });
+  const parts = r.text.split('\n\n---\n\n');
+  assert.equal(parts[0], '## Six\n\n![A chart](https://drive.google.com/thumbnail?id=y&sz=w2000)');
+  assert.match(parts[1], /^## Six\n\n```kinetic/);
+  assert.ok(r.look.includes('picture'));
+});
+
+test('the count and the slides to look at follow the slides the import made', () => {
+  const d = L.deck([
+    { texts: [title('One')] },
+    { texts: [title('Six'), body(['a', 'b', 'c', 'd', 'e', 'f'])], picture: 'A chart', pictureUrl: 'https://x/y.png' },
+    { texts: [title('Last'), body(['a', 'b', 'c', 'd', 'e'])] }
+  ]);
+  assert.equal(d.slides, 4);
+  assert.deepEqual(d.looks.map(l => l.n), [3, 4]);
+});
