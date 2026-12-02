@@ -3834,6 +3834,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-app .plan-field :is(input, select, textarea):focus, .plan-app .plan-notes textarea:focus, .plan-app .plan-mins:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: 0; }
 .plan-app .plan-mins { width: 3.8rem; min-height: 2.1rem; padding: 0.25rem 0.45rem; text-align: right; }
 .plan-app .plan-block-head select { width: auto; }
+.plan-app .plan-model-pick input:not([type="checkbox"]):not([type="radio"]) { width: 100%; min-height: 2.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--edge); border-radius: 0.6rem; background: var(--card); color: var(--ink); font: inherit; font-size: 0.95rem; }
 .plan-app ::placeholder { color: var(--muted); opacity: 0.8; }
 .plan-notes { display: grid; gap: 0.45rem; max-width: 40rem; margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
 .plan-notes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }

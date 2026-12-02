@@ -526,30 +526,17 @@
     } else if (p.kind === 'site') {
       var host = ''; try { host = p.url ? new URL(p.url).hostname.replace(/^www\./, '') : ''; } catch (e) {}
       if (!host) big('', 'The website appears here');
-      else {
-        box.classList.add('is-site');
-        var shot = el('div', 'plan-stage-site'); box.appendChild(shot);
-        shot.appendChild(el('p', 'plan-stage-line', host));
-        frameCheck(p.url, function (c) {
-          if (!box.isConnected) return;
-          if (c && c.ok) {
-            var f = el('iframe'); f.src = c.url || p.url; f.title = 'A preview of ' + host; f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); f.setAttribute('loading', 'lazy'); f.tabIndex = -1;
-            shot.replaceChildren(f);
-          } else {
-            box.classList.remove('is-site');
-            shot.replaceChildren(el('p', 'plan-stage-title', host));
+      else preview(box, p.url, host, '', function (c) {
             var warn = $('[data-plan-site-warn]');
             // The add-on's own words for each answer (open-room.js).
             if (warn) warn.textContent = !c ? 'The check did not answer. Try again in a minute.'
               : c.why === 'address' ? 'That address cannot be shown here. Use a page that starts with https://.'
               : c.why === 'refuses' ? 'That page does not allow itself to be shown inside another page. Share your screen to show it instead.'
               : 'That page did not answer. Check the link and try again.';
-          }
-        });
-      }
+      });
     } else if (p.kind === 'model') {
-      big(p.url ? (p.title || 'A model') : '', 'Choose a model below');
-      if (p.url) box.appendChild(el('p', 'plan-stage-line', p.together ? 'One model everyone shares' : 'Each person explores their own copy'));
+      if (!p.url) big('', 'Choose a model');
+      else preview(box, p.url, p.title || 'A model', p.together ? 'One model everyone shares' : 'Each person explores their own copy');
     } else if (p.kind === 'card') {
       big(p.body, 'The words everyone sees appear here');
     } else if (p.kind === 'clock') {
@@ -567,6 +554,27 @@
         box.appendChild(ol);
       }
     }
+  }
+
+  // A page on the stage, shown live when it allows being shown inside
+  // another page (scaled, not clickable); otherwise its name, and refused()
+  // says why.
+  function preview(box, url, name, line, refused) {
+    box.classList.add('is-site');
+    var shot = el('div', 'plan-stage-site'); box.appendChild(shot);
+    shot.appendChild(el('p', 'plan-stage-line', name));
+    frameCheck(url, function (c) {
+      if (!box.isConnected) return;
+      if (c && c.ok) {
+        var f = el('iframe'); f.src = c.url || url; f.title = 'A preview of ' + name; f.setAttribute('sandbox', 'allow-scripts allow-same-origin'); f.setAttribute('loading', 'lazy'); f.tabIndex = -1;
+        shot.replaceChildren(f);
+      } else {
+        box.classList.remove('is-site');
+        shot.replaceChildren(el('p', 'plan-stage-title', name));
+        if (line) shot.appendChild(el('p', 'plan-stage-line', line));
+        if (refused) refused(c);
+      }
+    });
   }
 
   function partFields(p, box, changed) {
@@ -598,13 +606,7 @@
       m.addEventListener('input', function () { p.minutes = Number(m.value); keep(); changed(); });
       box.appendChild(field('Minutes', m, 'plan-field-short'));
     } else if (p.kind === 'model') {
-      var together = el('div', 'ui-segmented'); together.setAttribute('role', 'radiogroup'); together.setAttribute('aria-label', 'Who explores it');
-      [[false, 'Each their own'], [true, 'One shared']].forEach(function (o) {
-        var b = U.button(o[1], 'ui-segment' + ((p.together === true) === o[0] ? ' is-on' : ''), function () { p.together = o[0]; keep(); changed(); together.querySelectorAll('button').forEach(function (x, n) { x.classList.toggle('is-on', n === (o[0] ? 1 : 0)); x.setAttribute('aria-checked', String(n === (o[0] ? 1 : 0))); }); });
-        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String((p.together === true) === o[0]));
-        together.appendChild(b);
-      });
-      box.appendChild(field('Who explores it', together));
+      // The picker holds its own choice of a copy each or one shared.
       var pick = el('div', 'plan-model-pick'); box.appendChild(pick);
       if (window.ModelPicker) window.ModelPicker.mount(pick, { send: function (mm) { p.url = mm.url; p.title = p.title || mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
     } else if (p.kind === 'workbook') {
