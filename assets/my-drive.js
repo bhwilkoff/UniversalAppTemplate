@@ -174,7 +174,6 @@
   // stage's dark paper, the title large enough to read at card size, the
   // hour bar colored by kind of part, and how many parts and minutes.
   var FAM = { talk: '#DCC4F0', card: '#DCC4F0', question: '#8FD6B4', vote: '#8FD6B4', draw: '#F2C879', site: '#F2C879', model: '#F2C879', workbook: '#F2C879', clock: '#C9D1CD' };
-  var MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10 };
   function thumbnail(s) {
     try {
       var W = 800, H = 500, X = 56, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -197,17 +196,19 @@
       lines.forEach(function (l, i) { g.fillText(l, X, 132 + i * 72); });
       // The hour bar: each part as long as its minutes.
       var parts = (s.parts || []).filter(function (p) { return p.kind !== 'about'; });
-      var mins = parts.map(function (p) { return Math.max(1, +(p.kind === 'clock' ? p.minutes : p.mins) || MIN[p.kind] || 5); });
+      // Minutes counted as the run of show counts them: unset is none.
+      var mins = parts.map(function (p) { var m = Math.round(Number(p.kind === 'clock' ? p.minutes : p.mins)); return m > 0 ? m : 0; });
       var total = mins.reduce(function (a, b) { return a + b; }, 0), x = X, bw = W - 2 * X, gap = 6;
-      if (total) mins.forEach(function (m, i) {
-        var w = Math.max(6, (bw - gap * (mins.length - 1)) * m / total);
+      var room = bw - gap * Math.max(0, mins.length - 1) - 8 * mins.filter(function (m) { return !m; }).length;
+      if (parts.length) mins.forEach(function (m, i) {
+        var w = m && total ? Math.max(8, room * m / total) : 8;
         g.fillStyle = FAM[parts[i].kind] || '#C9D1CD';
         if (g.roundRect) { g.beginPath(); g.roundRect(x, 318, w, 22, 11); g.fill(); } else g.fillRect(x, 318, w, 22);
         x += w + gap;
       });
-      g.fillStyle = '#A9B5AF'; g.font = '400 30px ' + font;
-      g.fillText(parts.length ? parts.length + (parts.length === 1 ? ' part, ' : ' parts, ') + total + ' minutes' : 'No parts yet', X, 386);
-      g.fillStyle = '#DCC4F0'; g.font = '600 26px ' + font; g.fillText('Human Shaped session', X, 452);
+      g.fillStyle = '#A9B5AF'; g.font = '400 38px ' + font;
+      g.fillText(parts.length ? parts.length + (parts.length === 1 ? ' part, ' : ' parts, ') + total + ' minutes' : 'No parts yet', X, 396);
+      g.fillStyle = '#DCC4F0'; g.font = '600 34px ' + font; g.fillText('Human Shaped session', X, 458);
       return c.toDataURL('image/png').split(',')[1].replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     } catch (e) { return null; }
   }
