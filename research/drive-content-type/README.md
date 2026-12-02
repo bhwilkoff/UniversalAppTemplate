@@ -400,3 +400,13 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   (shared `preview()` with Website), and it names an untitled part.
   Still to check: Timer, a workbook with blocks, light theme at
   desktop, the Add a part menu, the add-on's Now list.
+- **December 2, fields and stage size (Ben: unstyled text fields "in a
+  few other places", "the preview window is extremely small", "How about
+  height?").** One field style now covers every text box, select, and
+  text area in the editor (lowest weight, the whiteboard untouched)
+  instead of styling fields one by one; outcomes and choices are plain
+  lines. The stage is on top at the editing area's full width with no
+  cap from the window's height (measured: 772 x 483 in a 1144-wide
+  window, 1152 x 720 at 1600), its fields and notes side by side beneath
+  when wide; the rail is narrower (17.5rem). The side-by-side
+  stage-and-fields layout from earlier was the cause of the small stage.
