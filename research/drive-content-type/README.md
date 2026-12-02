@@ -130,3 +130,20 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   window opens with a "Claude started debugging" banner that disappears
   and moves the list up about 60 pixels, so close the banner before
   choosing an account. Next: B2, Drive UI integration in the console.
+- **December 2, B2 registered (874dbe59).** Cloud console, project
+  human-shaped, Drive API > Drive UI Integration, as benwilkoff@gmail.com:
+  name Human Shaped, short and long descriptions, icons 16 to 256
+  (`tools/drive-app/icons/`, the favicon's arch), Open URL and New URL
+  `https://humanshaped.org/plan/`, default MIME
+  `application/vnd.humanshaped.session+json`, extension `humanshaped`,
+  Creating files on, Document Name "Human Shaped Session", mobile
+  browser support and shared drives support on; no secondary
+  `application/json` (it would put Human Shaped in Open with on every
+  JSON file; old sessions convert on their next save from the add-on or
+  `/plan/`). Settings still there after a reload. `/plan/` gained "Add
+  to Drive's New menu" (asks for `drive.install`). **Not yet seen:** the
+  item under New > More. After the integration was saved and the gmail
+  account granted `drive.install` again (verified gmail.com), Drive's
+  Settings > Manage apps lists "Human Shaped" with no description, so
+  Drive has not picked up the new settings yet (its docs: up to 24 hours
+  for icons). Recheck each tick.
