@@ -1683,3 +1683,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** in the first two-account test of live editing, `/plan/` resent its position on every who-is-here list and the relay answered every position with a new list, so two pages echoed at each other: 196,098 Durable Object requests in under a minute on the Cloudflare account every app shares. The free plan counts incoming socket messages at one twentieth, so the rooms kept working (checked: a room still opened), but a heavier loop or an alarm would not have been forgiven.
 
 **How to apply:** any message a client sends in answer to a message from the server must change state on the server, or it is dropped there; check both ends of every reply path before a two-person test, and read the account's Durable Object requests (Cloudflare GraphQL, `durableObjectsInvocationsAdaptiveGroups`) right after one.
+
+## Every editor of a session file saves, the keeper first (December 2, 2026)
+
+**The keeper saves a session file a few seconds after a change, and every other editor saves too if the keeper has not ten seconds later; a page silent for two and a half minutes stops counting as here.** The status says Saving from the first keystroke until a save is confirmed.
+
+**Why:** in testing, a test frame closed without a goodbye stayed listed as the keeper, so no one saved, while the page said Saved to Drive; seven new parts were lost on reload. A keeper is a convenience that saves Drive writes, never the only path to Drive.
+
+**How to apply:** any "one client writes for everyone" design needs a backstop writer and an expiry for clients that vanish (a check-in, not an alarm); a save status shows what is confirmed, not what is hoped.
