@@ -1699,3 +1699,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** with a second tab of the same person open in another window, that tab was the keeper, and Chrome slows timers in background tabs, so a change typed in the front tab took about fifteen seconds to reach Drive. Reading the code also showed a save notice from the keeper cleared this tab's pending save even when it held a change the keeper had not seen, which could lose that change.
 
 **How to apply:** when picking who writes, prefer the client where the change happened (it is in front of the person); count local changes and clear "unsaved" only for the changes a save actually covered.
+
+## A page reaches the stage only after the frame check (December 3, 2026)
+
+**Every route in the add-on that puts a learner's page on the stage asks the rooms worker's /frame first, and a site that refuses never goes up; the learner hears it before anything is queued, and is offered their screen instead. A blocked window is always said, with a link that opens it.** ADDON-DESIGN.md, "Show your work".
+
+**Why:** in Week 4 a learner pressed Ask to show my work, which queued her app's address unchecked; her site sends X-Frame-Options DENY, so the leader's stage said it refused to connect, and her pop-up blocker stopped the sharing window without a word. Only one of four routes (Show it in Now) checked.
+
+**How to apply:** queue or pin a page through `pinItem` or `siteVerdict` in `addon.js`, never with a bare insert or `setPin`; a screen needs no check, and GitHub's links are drawn as words so they skip it. Test every `window.open` result with `AddonLib.windowBlocked`.

@@ -1119,8 +1119,9 @@
       var acts = el('div', 'actions');
       ['[data-open-stage]', '[data-open-panels]', '[data-close-stage]', '[data-welcome-toggle]'].forEach(function (s) { acts.appendChild($(s)); });
       // The leader shares a screen onto the stage the same way a learner does.
-      acts.appendChild(button('Share my screen on the stage', 'btn-secondary', function () { openShare(); }));
+      acts.appendChild(button('Share my screen on the stage', 'btn-secondary', function () { openShare(); drawShareSaid(); }));
       stage.appendChild(acts);
+      S.shareSaid = el('div'); stage.appendChild(S.shareSaid);
       stage.appendChild($('[data-stage-status]'));
       F.put('tools', stage);
       F.put('tools', $('[data-ask-wrap]'));
@@ -2258,13 +2259,14 @@
     // (found in the live Meet test: the box offered nothing).
     if (S.teaching && (next || now)) {
       var acts = el('div', 'actions');
+      var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
       if (next) acts.appendChild(button(now ? 'Thank them, and bring up ' + nameOf(next.user_id) : 'Bring up ' + nameOf(next.user_id) + '', 'btn-primary', function () {
-        var done = now ? db.from('live_queue').update({ state: 'shown' }).eq('id', now.id) : Promise.resolve({});
-        done.then(function () { setPin({ kind: 'item', id: next.id }); refreshLive(); });
+        pinItem(next, said, now ? function () { return db.from('live_queue').update({ state: 'shown' }).eq('id', now.id); } : null);
       }));
       if (now) acts.appendChild(button('Thank them, and clear the stage', next ? 'btn-secondary' : 'btn-primary', function () {
         db.from('live_queue').update({ state: 'shown' }).eq('id', now.id).then(function () { setPin(null); refreshLive(); });
       }));
+      acts.appendChild(said);
       box.appendChild(acts);
     }
   }
@@ -2289,7 +2291,11 @@
       acts.appendChild(open);
       // The first in line is brought up from the box above, so only those
       // further down need their own way onto the stage.
-      if (S.teaching && i > 0) acts.appendChild(stageToggle('item', item.id, 'Put it on the main stage', 'Take it off the main stage'));
+      if (S.teaching && i > 0) {
+        var qsaid = el('span', 'ui-inline-status'); qsaid.setAttribute('role', 'status');
+        acts.appendChild(button('Put it on the main stage', 'btn-secondary', function () { pinItem(item, qsaid); }));
+        acts.appendChild(qsaid);
+      }
       if (L.canManage(item, S.me.id, S.teaching)) {
         acts.appendChild(button(item.user_id === who() ? 'I have shown it' : 'They have shown it', 'btn-secondary', function () {
           if (S.onStage && S.onStage.id === item.id) setPin(null);
@@ -2315,7 +2321,10 @@
     var box = $('[data-ask-show]');
     if (!box) { box = el('div', 'live-ask-show'); box.setAttribute('data-ask-show', ''); $('[data-wings]').appendChild(box); }
     box.replaceChildren();
-    if (S.teaching) return;
+    // In the new panel a learner shows their work from one place, their app
+    // section (ADDON-DESIGN.md, Show your work); a second form here was the
+    // one pressed in Week 4.
+    if (S.teaching || S.newPanel) return;
     var mine = q.waiting.filter(function (x) { return x.user_id === who(); })[0];
     if (mine && S.onStage && S.onStage.kind === 'item' && S.onStage.id === mine.id) return;
     if (mine) {
@@ -2340,10 +2349,15 @@
       var c = L.classifyLink(url.value);
       if (!c) { said.textContent = 'A full link that starts with https://'; return; }
       go.disabled = true;
-      db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: c.kind, url: c.url, note: note.value.trim() || null }).then(function (r) {
-        go.disabled = false;
-        if (r.error) { said.textContent = 'Not added: ' + r.error.message; return; }
-        refreshLive();
+      said.textContent = A.needsSiteCheck(c.url) ? 'Checking the address…' : '';
+      siteVerdict(c.url).then(function (v) {
+        if (!v.ok) { go.disabled = false; said.textContent = A.siteWords(v); return; }
+        return db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: c.kind, url: c.url, note: note.value.trim() || null }).then(function (r) {
+          go.disabled = false;
+          if (r.error) { said.textContent = 'Not added: ' + r.error.message; return; }
+          said.textContent = '';
+          refreshLive();
+        });
       });
     });
     box.appendChild(f);
@@ -2449,12 +2463,23 @@
     drawClassApps(); drawBack();
     var app = S.myApp && !S.editApp ? L.classifyLink(S.myApp) : null;
     box.hidden = false;
-    // Share a screen onto the stage (Ben, November 18, 2026: the stage
-    // "simply converts from a slide to the app that is being demoed or the
-    // screen share that someone requests"): for an app that has no address
-    // yet, or one that will not open inside another page.
-    var screenWaiting = L.queue(S.items).waiting.filter(function (x) { return x.user_id === who() && x.kind === 'screen'; })[0];
-    if (!screenWaiting) box.appendChild(button('Share my screen on the stage', 'btn-secondary small p2-share-screen', openShare));
+    // Show your work, in one place, as two choices that each say what they
+    // do and when they work (Ben, December 3, 2026, after Week 4: "so that
+    // they understand one is a screen share and one is sharing a URL that
+    // opens up for everybody").
+    box.appendChild(el('h3', 'p2-label', 'Show your work'));
+    var queued = L.queue(S.items).waiting.filter(function (x) { return x.user_id === who(); })[0];
+    var isScreen = queued && queued.kind === 'screen';
+    if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : 'Everyone is seeing your app.')); return; }
+    if (queued) {
+      box.appendChild(el('p', 'p2-state', isScreen ? 'Your leader sees your screen is ready.' : 'Your leader sees you are ready.'));
+      box.appendChild(button('Take it back', 'btn-secondary small', function () { db.from('live_queue').delete().eq('id', queued.id).then(function () { refreshLive(); }); }));
+      return;
+    }
+    if (app && A.needsSiteCheck(app.url) && !(S.siteVerdicts && S.siteVerdicts[app.url])) siteVerdict(app.url).then(function () { drawMyApp(); });
+    var verdict = app ? knownVerdict(app.url) : null, refused = !!(verdict && !verdict.ok);
+    var page = el('div', 'p2-choice');
+    box.appendChild(page);
     if (!app) {
       // No address yet: add it here, without leaving the call.
       var f = el('form', 'p2-ask-form'), input = el('input'), said = el('span', 'small');
@@ -2463,8 +2488,8 @@
       var go = el('button', 'btn-primary small', 'Save'); go.type = 'submit';
       said.setAttribute('role', 'status');
       f.appendChild(input); f.appendChild(go);
-      box.appendChild(el('p', 'p2-label', 'Your app’s address'));
-      box.appendChild(f); box.appendChild(said);
+      page.appendChild(el('p', 'p2-label', 'Your app’s address'));
+      page.appendChild(f); page.appendChild(said);
       f.addEventListener('submit', function (ev) {
         ev.preventDefault();
         var c = L.classifyLink(input.value.trim());
@@ -2485,29 +2510,37 @@
           S.myApp = c.url; S.editApp = false;
           S.people.forEach(function (p) { if (p.user_id === who()) p.app_url = c.url; });
           input.blur(); drawMyApp();
-          checkSite(c.url).then(function (k) {
-            S.myAppWarn = k.ok ? null : { url: c.url, text: k.why === 'unreachable' ? 'That address says not found right now. Check that it opens in a new tab.' : 'Your app will not open inside another page, so share your screen when it is your turn.' };
-            drawMyApp();
+        });
+      });
+    } else {
+      var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
+      var show = button('Show my app to everyone', refused ? 'btn-secondary' : 'btn-primary', function () {
+        show.disabled = true;
+        psaid.textContent = A.needsSiteCheck(app.url) ? 'Checking your app…' : '';
+        siteVerdict(app.url).then(function (v) {
+          if (!v.ok) { drawMyApp(); return; }
+          db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: app.kind, url: app.url }).then(function (r) {
+            show.disabled = false;
+            if (r.error) { psaid.textContent = 'Not added: ' + r.error.message; return; }
+            refreshLive();
           });
         });
       });
-      return;
+      show.disabled = refused;
+      page.appendChild(show);
+      page.appendChild(el('p', 'small', 'Everyone gets their own copy to click in, when your site lets itself be shown inside another page.'));
+      var addr = el('p', 'small p2-my-address');
+      addr.appendChild(document.createTextNode(app.label + ' '));
+      addr.appendChild(button('Change it', 'link-button', function () { S.editApp = true; drawMyApp(); }));
+      page.appendChild(addr);
+      if (refused) psaid.textContent = A.siteWords(verdict);
+      page.appendChild(psaid);
     }
-    var mine = L.queue(S.items).waiting.filter(function (x) { return x.user_id === who(); })[0];
-    if (mine && S.onStage && S.onStage.kind === 'item' && S.onStage.id === mine.id) { box.appendChild(el('p', 'p2-state', 'Everyone is seeing your app.')); return; }
-    if (mine) {
-      box.appendChild(el('p', 'p2-state', 'Your leader sees you are ready.'));
-      box.appendChild(button('Take it back', 'btn-secondary small', function () { db.from('live_queue').delete().eq('id', mine.id).then(function () { refreshLive(); }); }));
-      return;
-    }
-    box.appendChild(button('Show my app to everyone', 'btn-primary', function () {
-      db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: app.kind, url: app.url }).then(function (r) { if (!r.error) refreshLive(); });
-    }));
-    var addr = el('p', 'small p2-my-address');
-    addr.appendChild(document.createTextNode(app.label + ' '));
-    addr.appendChild(button('Change it', 'link-button', function () { S.editApp = true; drawMyApp(); }));
-    box.appendChild(addr);
-    if (S.myAppWarn && S.myAppWarn.url === S.myApp) box.appendChild(el('p', 'small', S.myAppWarn.text));
+    var screen = el('div', 'p2-choice');
+    screen.appendChild(button('Share my screen', refused ? 'btn-primary' : 'btn-secondary', function () { openShare(); drawMyApp(); }));
+    screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click.'));
+    if (S.shareBlocked) screen.appendChild(shareBlockedNote());
+    box.appendChild(screen);
   }
   // Everyone in the call with an app: members, and guests who are not tied
   // to a member (a tied guest's app is that member's).
@@ -2552,18 +2585,31 @@
   // found" and the stage showed a blank white frame). Anything the check
   // cannot answer lets the app go up as before.
   function checkSite(url) {
-    if (!cfg.rooms || !window.fetch) return Promise.resolve({ ok: true });
+    if (!cfg.rooms || !window.fetch || !A.needsSiteCheck(url)) return Promise.resolve({ ok: true });
     return fetch(cfg.rooms + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
-      .then(function (c) { return c && c.why === 'address' ? { ok: true } : c || { ok: true }; }, function () { return { ok: true }; });
+      .then(A.siteVerdict, function () { return { ok: true }; });
   }
-  function siteProblem(c, who) {
-    if (c.ok) return '';
-    return c.why === 'unreachable' ? who + '’s address says not found. Ask them to check it opens, or to share their screen.'
-      : who + '’s app will not open inside another page. Use Open in a new tab, or ask them to share their screen.';
+  // Each address is asked once while the panel is open.
+  function siteVerdict(url) {
+    S.siteVerdicts = S.siteVerdicts || {};
+    if (!S.siteVerdicts[url]) S.siteVerdicts[url] = checkSite(url).then(function (v) { S.siteVerdicts[url] = v; return v; });
+    return Promise.resolve(S.siteVerdicts[url]);
   }
+  function knownVerdict(url) {
+    var v = S.siteVerdicts && S.siteVerdicts[url];
+    return v && typeof v.then !== 'function' ? v : null;
+  }
+  function siteProblem(c, who) { return A.siteWords(c, who); }
   function showChecked(url, who, said, go) {
-    said.textContent = 'Checking the address…';
+    said.textContent = A.needsSiteCheck(url) ? 'Checking the address…' : '';
     return checkSite(url).then(function (c) { said.textContent = siteProblem(c, who); if (c.ok) go(); });
+  }
+  // Every way a queued page reaches the stage checks it first; a screen has
+  // nothing to check (ADDON-DESIGN.md, Show your work).
+  function pinItem(item, said, first) {
+    function go() { Promise.resolve(first && first()).then(function () { setPin({ kind: 'item', id: item.id }); refreshLive(); }); }
+    if (item.kind === 'screen') return go();
+    showChecked(item.url, nameOf(item.user_id), said, go);
   }
   // A learner asking to show comes to the leader where the leader is looking.
   function drawAsks() {
@@ -2576,10 +2622,7 @@
       var isScreen = item.kind === 'screen';
       row.appendChild(el('span', null, nameOf(item.user_id) + (isScreen ? ' is ready to show their screen' : ' is ready to show')));
       var said = el('span', 'small'); said.setAttribute('role', 'status');
-      row.appendChild(button('Show it', 'btn-secondary small', function () {
-        if (isScreen) return setPin({ kind: 'item', id: item.id });
-        showChecked(item.url, nameOf(item.user_id), said, function () { setPin({ kind: 'item', id: item.id }); });
-      }));
+      row.appendChild(button('Show it', 'btn-secondary small', function () { pinItem(item, said); }));
       row.appendChild(said);
       box.appendChild(row);
     });
@@ -2789,15 +2832,44 @@
     box.appendChild(d);
   }
   // The /share/ window takes this panel's sign-in, as /record/ does.
+  function shareUrl() {
+    return '/share/?c=' + encodeURIComponent(S.cohort.slug) + '&s=' + S.session.number + (S.asMember ? '&m=' + encodeURIComponent(S.asMember) : '');
+  }
+  // A blocked window is said, never silent (Week 4: a learner's blocker
+  // stopped it without a word).
   function openShare() {
-    var url = '/share/?c=' + encodeURIComponent(S.cohort.slug) + '&s=' + S.session.number + (S.asMember ? '&m=' + encodeURIComponent(S.asMember) : '');
-    S.shareWin = window.open(url, 'hs-share', 'popup,width=520,height=720');
+    S.shareWin = window.open(shareUrl(), 'hs-share', 'popup,width=520,height=720');
+    S.shareBlocked = A.windowBlocked(S.shareWin);
+    if (S.shareBlocked) S.shareWin = null;
+    return !S.shareBlocked;
+  }
+  // A plain link opens where window.open was blocked; it keeps its opener so
+  // the window can still ask this panel for its sign-in.
+  function shareBlockedNote() {
+    var p = el('p', 'small p2-blocked');
+    p.setAttribute('role', 'status');
+    p.appendChild(document.createTextNode('Your browser blocked the sharing window. '));
+    var a = el('a', 'link-button', 'Open the sharing window');
+    a.href = shareUrl(); a.target = 'hs-share';
+    a.addEventListener('click', function () { S.shareByLink = true; S.shareBlocked = false; setTimeout(function () { drawMyApp(); drawShareSaid(); }, 0); });
+    p.appendChild(a);
+    return p;
+  }
+  function drawShareSaid() {
+    if (!S.shareSaid) return;
+    S.shareSaid.replaceChildren();
+    if (S.shareBlocked) S.shareSaid.appendChild(shareBlockedNote());
+  }
+  function shareAsker(event) {
+    if (S.shareWin && !S.shareWin.closed) return S.shareWin;
+    try { return S.shareByLink && event.source && event.source.name === 'hs-share' ? event.source : null; } catch (e) { return null; }
   }
   window.addEventListener('message', function (event) {
-    if (!S.shareWin || !window.GoogleSignInLib || !window.GoogleSignInLib.isWant(event, location.origin, S.shareWin)) return;
+    var from = shareAsker(event);
+    if (!from || !window.GoogleSignInLib || !window.GoogleSignInLib.isWant(event, location.origin, from)) return;
     db.auth.getSession().then(function (r) {
       var se = r.data && r.data.session;
-      if (se) S.shareWin.postMessage(A.handoff(se), location.origin);
+      if (se) from.postMessage(A.handoff(se), location.origin);
     });
   });
   // A leader puts in or changes a member's app address, checked first.

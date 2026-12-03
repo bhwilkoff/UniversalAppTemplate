@@ -58,7 +58,7 @@ Measured in a real call: each person's stage takes their own clicks and keys, Me
 
 | On the stage | Who | How |
 |---|---|---|
-| A live app | A learner sees Show my app to everyone in their app section; the leader presses Show it in Now, or shows anyone's from Tools | Everyone gets their own working copy, so a class can use it at once. A page that refuses framing keeps Open in a new tab |
+| A live app | A learner chooses Show my app to everyone under Show your work; the leader presses Show it in Now, or shows anyone's from Tools | Everyone gets their own working copy, so a class can use it at once. Every route checks the page first, and a page that refuses framing never goes up (Show your work, below) |
 | A question | Learners, on the stage | Choices are buttons, and words are typed there. The panel saves them |
 | Reactions | Everyone | A centered strip at the very foot of the stage, with a lane above it where sent reactions float; every view ends above both, so they never cover what is shown (Ben, November 11, 2026) |
 | A classmate's app, for one person | A learner, from their classmates' apps | Open it on my screen shows it on that learner's own stage only, never everyone's, until Back to the class; nothing is written to the shared show |
@@ -290,7 +290,7 @@ Ben: "The content should be responsive to screen size." Found running the demo s
 - **A view fits the stage it is on.** Type is sized to the stage with a readable floor; when a view still runs past the space above the strip, the whole view scales down until it fits, again on every resize. Slides end above the strip and scale whole.
 - **Choices follow the width they have.** Beside a document, or on a narrow stage, each choice stacks its label over its bar and count, and long choices take one column (a container query on the view, not the window).
 - **The strip follows the stage too.** It and its lane shrink on a small stage, so what is shown keeps most of the height.
-- **A Writing part keeps its slide beside its question,** so the prompt stems on it stay in view while people write; a part's document still takes that place when it has one.
+- **A Writing part keeps its slide beside its question,** so the prompt stems on it stay in view while people write; a part's document still takes that place when it has one. A kinetic slide moves beside the question as it does when it fills the stage. **Each half says what it is** (after Week 4, December 3, 2026, Ben "couldn't figure out what the two screens were"): the slide half is headed This part’s slide, and the question half The question, or, for a learner who can write, Write here or in your panel.
 - **A blank to fill in stays a blank.** Three or more underscores on a slide draw as a blank line, never as bold, so "helps ___ to ___" reads as written.
 - **Plan's Go is on every part,** finished ones included, so a leader can return to any part in one press.
 
@@ -353,8 +353,19 @@ something, react, go to a room and back, bookmark a moment.
 
 Ben, after Week 3: "We are actually trying to allow for the activity to continue and to flow from one person to another without having to leave a massive main stage slide on the screen," and "make it so that the stage itself simply converts from a slide to the app that is being demoed or the screen share that someone requests to do."
 
-1. **The stage becomes what is being shown.** An app at its address (Show it, checked first), or a screen: Share my screen on the stage opens /share/, which captures in its own window and streams peer to peer to every stage. Meet's stage frame has autoplay off, so a screen is drawn frame by frame on a canvas.
+1. **The stage becomes what is being shown.** An app at its address (Show it, checked first), or a screen: Share my screen (a leader's Share my screen on the stage) opens /share/, which captures in its own window and streams peer to peer to every stage. Meet's stage frame has autoplay off, so a screen is drawn frame by frame on a canvas.
 2. **The part's slide stays in a corner** while an app or a screen fills the stage, so the routine's lines stay in front of everyone; each person can hide it.
 3. **An activity can have no stage.** Open everyone's panel starts it with only the panel, and Meet's window stays the people's and any screen share's.
 4. **The stage lives in each panel** whenever no main stage is open: the same page, fed the same messages through the browser.
 5. **Close the main stage** ends the activity after saying so; everyone comes back with one Join activity. Meet refuses a second start while an activity runs, and has no call that closes only the stage (measured in a real call).
+
+## Show your work (December 3, 2026)
+
+Ben, after Week 4: "there's still some very weird things going on with the sharing a screen component ... I think she did the app instead of the button up top ... if there's a better way to draw the learner sidebar so that they understand one is a screen share and one is sharing a URL that opens up for everybody and that there are only some types of things where that works for."
+
+What happened: a learner pressed Ask to show my work, which queued her app's address without checking it. Her site refuses to be shown inside another page, so the leader's stage said it refused to connect, and her browser blocked the screen-sharing window without a word.
+
+1. **One place to show your work, with two choices that say what they do.** A learner's panel holds Show your work once, in their app section; the queue's Ask to show my work form is gone from it. Show my app to everyone puts a page on every stage that everyone can click in, and works only for a site that lets itself be shown inside another page. Share my screen shows anything on the learner's screen, and only they can click. Each choice carries that one line, because neither fact can be seen by looking.
+2. **Every route that puts a page on the stage checks it first** (the rooms worker's /frame): the learner's Show my app to everyone, and the leader's Show it, Bring up, and Put it on the main stage, in Now, the queue, and Tools. A learner's saved address is checked as soon as the panel has it. GitHub's links are drawn as words, so they are not checked, and a check that cannot answer lets the page go up, as before.
+3. **A site that refuses never reaches the stage.** The learner is told at once, before anything is queued, that their app will not open inside another page, so to share their screen instead, and Share my screen becomes the filled button. A leader who presses Show it on such a site reads why, and nothing goes up.
+4. **A blocked window is said, with a way through.** When the browser blocks the sharing window, the panel says so and offers Open the sharing window, a plain link most blockers let through.

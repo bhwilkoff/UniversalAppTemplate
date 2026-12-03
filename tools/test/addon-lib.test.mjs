@@ -454,3 +454,45 @@ test('a shared model keeps its shared state on the way to a cohort call\'s stage
   assert.equal(solo.page.together, false);
   assert.equal(solo.mstate, null);
 });
+
+test('show your work: only a page the stage would frame is checked', () => {
+  assert.equal(lib.needsSiteCheck('https://amira.github.io/app/'), true);
+  assert.equal(lib.needsSiteCheck('https://github.com/amira/app/pull/3'), false);
+  assert.equal(lib.needsSiteCheck('http://example.com/'), false);
+  assert.equal(lib.needsSiteCheck(''), false);
+});
+
+test('show your work: a refusing site is a no, an unclear check lets it up', () => {
+  assert.deepEqual(lib.siteVerdict({ ok: false, why: 'refuses' }), { ok: false, why: 'refuses' });
+  assert.deepEqual(lib.siteVerdict({ ok: false, why: 'unreachable' }), { ok: false, why: 'unreachable' });
+  assert.deepEqual(lib.siteVerdict({ ok: false }), { ok: false, why: 'refuses' });
+  assert.deepEqual(lib.siteVerdict({ ok: true, url: 'https://a.b/' }), { ok: true });
+  assert.deepEqual(lib.siteVerdict({ ok: false, why: 'address' }), { ok: true });
+  assert.deepEqual(lib.siteVerdict(null), { ok: true });
+});
+
+test('show your work: a refusal tells the learner to share their screen, and the leader why', () => {
+  assert.equal(lib.siteWords({ ok: true }), '');
+  assert.equal(lib.siteWords({ ok: false, why: 'refuses' }), 'Your app will not open inside another page, so share your screen instead.');
+  assert.match(lib.siteWords({ ok: false, why: 'unreachable' }), /not found.*share your screen/);
+  assert.match(lib.siteWords({ ok: false, why: 'refuses' }, 'Amira'), /^Amira’s app will not open inside another page/);
+});
+
+test('a blocked window is noticed', () => {
+  assert.equal(lib.windowBlocked(null), true);
+  assert.equal(lib.windowBlocked(undefined), true);
+  assert.equal(lib.windowBlocked({ closed: true }), true);
+  assert.equal(lib.windowBlocked({ closed: false }), false);
+});
+
+test('beside a slide, the question half says it is the question', () => {
+  const slide = { text: '# x', at: 0 };
+  assert.equal(lib.checkKicker({ kind: 'short', answerable: true, slide }), 'Write here or in your panel');
+  assert.equal(lib.checkKicker({ kind: 'words', answerable: true, slide }), 'Write here or in your panel');
+  assert.equal(lib.checkKicker({ kind: 'short', answerable: false, slide }), 'The question');
+  assert.equal(lib.checkKicker({ kind: 'choice', answerable: true, slide }), 'Choose your answer');
+  assert.equal(lib.checkKicker({ kind: 'multi', answerable: true }), 'Choose any that fit');
+  assert.equal(lib.checkKicker({ kind: 'short', answerable: true }), '');
+  assert.equal(lib.checkKicker({ kind: 'short', answerable: true, slide, doc: { url: 'https://a.b/' } }), '');
+  assert.equal(lib.checkKicker({ kind: 'choice', rerun: true, answerable: true }), 'Asked again: how have the answers moved?');
+});

@@ -135,9 +135,7 @@
       $('[data-shown-who]').hidden = !(view.shown && view.shown.who);
       $('[data-shown-who]').textContent = view.shown && view.shown.who ? '\u2014 ' + view.shown.who : '';
       // A learner who can answer reads what to do; everyone else, what it is.
-      var canPick = view.answerable && ['choice', 'scale', 'multi'].indexOf(view.kind) >= 0, canWrite = view.answerable && (view.kind === 'short' || view.kind === 'words');
-      $('[data-check-kicker]').textContent = view.rerun ? 'Asked again: how have the answers moved?'
-        : canPick ? (view.kind === 'multi' ? 'Choose any that fit' : 'Choose your answer') : '';
+      $('[data-check-kicker]').textContent = A.checkKicker(view);
       $('[data-check-kicker]').hidden = !$('[data-check-kicker]').textContent;
       // With the results shown, the bars come from them (an order is
       // sorted, first place at the top); before, the choices alone.
@@ -424,19 +422,24 @@
     side.hidden = !doc && !slide;
     root.classList.toggle('has-beside', !!(doc || slide));
     if (!doc && !slide) root.classList.remove('beside-big');
-    // The bar keeps Enlarge for a slide too; the name and the link are a document's.
-    $('[data-beside-name]').hidden = !doc;
+    // The bar keeps Enlarge for a slide too; the link is a document's.
+    $('[data-beside-name]').hidden = !doc && !slide;
     $('[data-beside-open]').hidden = !doc;
     side.classList.toggle('is-slide', !doc && !!slide);
     if (!doc && slide) {
+      $('[data-beside-name]').textContent = 'This part’s slide';
       var key = 'slide:' + slide.at + ':' + slide.shown + ':' + slide.text.length;
       if (key === besideSrc) return;
       besideSrc = key;
       var svg = '';
       try { svg = slide.shown ? kit().frame(slide.text, slide.at, slide.shown) : (window.SlidesLib.render(kit(), slide.text)[slide.at] || ''); } catch (e) {}
-      box.innerHTML = svg;
+      // A kinetic slide moves here as it does full size (Week 4: a pile
+      // drew as one still bullet beside the question).
+      var moving = !!window.KineticKit && window.KineticKit.show(box, slide.text, slide.at, slide.shown, svg);
+      if (!moving) box.innerHTML = svg;
       return;
     }
+    if (window.KineticKit && box.__kinetic) window.KineticKit.drop(box);
     if (!doc) { if (besideSrc) { besideSrc = null; box.replaceChildren(); } return; }
     $('[data-beside-name]').textContent = doc.name;
     $('[data-beside-open]').href = doc.url;

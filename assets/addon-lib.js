@@ -580,10 +580,38 @@
     }
   }
 
+  // Show your work (ADDON-DESIGN.md). Only a page the stage would frame is
+  // checked: GitHub's links are drawn as words. A check that could not answer
+  // lets the page go up.
+  function needsSiteCheck(url) { return !!frameable(url); }
+  function siteVerdict(c) {
+    if (!c || c.ok || c.why === 'address') return { ok: true };
+    return { ok: false, why: c.why === 'unreachable' ? 'unreachable' : 'refuses' };
+  }
+  // whose: a name, for the leader; none, for the learner's own app.
+  function siteWords(v, whose) {
+    if (!v || v.ok) return '';
+    if (!whose) return v.why === 'unreachable' ? 'Your app’s address says not found right now, so check that it opens in a new tab, or share your screen instead.'
+      : 'Your app will not open inside another page, so share your screen instead.';
+    return v.why === 'unreachable' ? whose + '’s address says not found. Ask them to check it opens, or to share their screen.'
+      : whose + '’s app will not open inside another page. Use Open in a new tab, or ask them to share their screen.';
+  }
+  function windowBlocked(w) { return !w || !!w.closed; }
+  // The line over a question on the stage. Beside a slide it says which half
+  // is the question (Week 4: nobody could tell what the two halves were).
+  function checkKicker(v) {
+    if (!v) return '';
+    if (v.rerun) return 'Asked again: how have the answers moved?';
+    if (v.answerable && ['choice', 'scale', 'multi'].indexOf(v.kind) >= 0) return v.kind === 'multi' ? 'Choose any that fit' : 'Choose your answer';
+    if (!v.slide || v.doc) return '';
+    return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Write here or in your panel' : 'The question';
+  }
+
   var lib = {
     meetingCode: meetingCode, findRoom: findRoom, panelPlan: panelPlan, timeLeft: timeLeft,
     stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
-    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks
+    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks,
+    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.AddonLib = lib;

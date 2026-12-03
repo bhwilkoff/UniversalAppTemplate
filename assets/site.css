@@ -3149,6 +3149,11 @@ html .excalidraw h2, html .excalidraw .ImageExportModal h3, html .excalidraw .Im
 .stage-rooms p { margin: 0; font-weight: 600; }
 .p2-myapp { margin-bottom: 0.75rem; }
 .p2-myapp[hidden], .p2-asks[hidden] { display: none; }
+/* Show your work: two choices, each a button over the one fact it needs. */
+.p2-choice { display: grid; justify-items: start; gap: 0.25rem; margin-bottom: 0.75rem; }
+.p2-choice > p { margin: 0; }
+.p2-choice > p:empty { display: none; }
+.p2-choice > .p2-ask-form { justify-self: stretch; }
 
 .board-stage .board-head { bottom: 3.4rem; }
 .prep-form { display: grid; gap: 1rem; margin-bottom: 1.25rem; }
@@ -3566,7 +3571,7 @@ a.person-name:hover { text-decoration: underline; }
 .has-strip .stage-react { font-size: clamp(1rem, 3.4vmin, 1.35rem); }
 
 /* A Writing part's slide beside its question, drawn whole in the space. */
-.stage-beside.is-slide .stage-app-frame { display: grid; place-items: center; background: #131916; }
+.stage-beside.is-slide .stage-app-frame { position: relative; display: grid; place-items: center; background: #131916; }
 .stage-beside.is-slide .stage-app-frame svg { display: block; width: 100%; height: 100%; }
 .beside-big .stage-beside:not([hidden]) { width: 100vw; z-index: 6; border-left: 0; }
 .stage-beside .stage-app-bar { display: flex; gap: 1rem; align-items: baseline; }
