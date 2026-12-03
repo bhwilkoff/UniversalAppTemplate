@@ -963,7 +963,7 @@
     return { x: x, y: y, w: w, h: h };
   }
   function openGuide(ways) {
-    clearInterval(guideTimer);
+    try { if (guideWin && !guideWin.closed) guideWin.clearInterval(guideTimer); } catch (e) {}
     var b = screenBox();
     var w = window.open('', 'hs-guide', 'popup,width=' + GUIDE_W + ',height=' + Math.min(b.h, 560) + ',left=' + (b.x + b.w - GUIDE_W) + ',top=' + b.y);
     if (runMenu && runMenu.hidePopover) runMenu.hidePopover();
@@ -974,7 +974,7 @@
     [location.origin + '/assets/site.css?v=20261203q', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
     var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
     d.body.className = 'hs-guide';
-    w.addEventListener('pagehide', function () { clearInterval(guideTimer); guideWin = null; });
+    w.addEventListener('pagehide', function () { guideWin = null; });
     try { w.focus(); } catch (e) {}
     ways(d, w);
     return w;
@@ -982,7 +982,9 @@
   // Meet in the rest of the screen, beside the guide.
   function openMeet(w, uri) {
     var b = screenBox();
-    return w.open(uri, 'hs-meet', 'popup,width=' + Math.max(640, b.w - GUIDE_W - 8) + ',height=' + b.h + ',left=' + b.x + ',top=' + b.y);
+    // Room at the foot for a Dock the browser does not always count (seen
+    // December 3: it covered Meet's own Activities button).
+    return w.open(uri, 'hs-meet', 'popup,width=' + Math.max(640, b.w - GUIDE_W - 8) + ',height=' + Math.max(520, b.h - 80) + ',left=' + b.x + ',top=' + b.y);
   }
   function gEl(d, tag, cls, text) { var n = d.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function guideHead(d) {
@@ -1002,7 +1004,8 @@
   function guideInCall(d, w, code) {
     guideHead(d);
     var ol = gEl(d, 'ol', 'hs-guide-steps');
-    var s1 = gEl(d, 'li'); s1.appendChild(d.createTextNode('In Meet, click Activities ')); var ic = gEl(d, 'span', 'hs-guide-icon'); ic.innerHTML = GRID; s1.appendChild(ic); s1.appendChild(d.createTextNode(' at the bottom right.'));
+    ol.appendChild(gEl(d, 'li', null, 'In Meet, press Join now.'));
+    var s1 = gEl(d, 'li'); s1.appendChild(d.createTextNode('Click Activities ')); var ic = gEl(d, 'span', 'hs-guide-icon'); ic.innerHTML = GRID; s1.appendChild(ic); s1.appendChild(d.createTextNode(' at the bottom right.'));
     var s2 = gEl(d, 'li', null, 'Choose Add-ons, then Human Shaped.');
     ol.appendChild(s1); ol.appendChild(s2);
     if (!code) ol.appendChild(gEl(d, 'li', null, 'Choose Show my Drive sessions, then ' + sessionTitle() + '.'));
@@ -1018,11 +1021,13 @@
     }
     status.textContent = 'Waiting for Human Shaped to open in the call…';
     var t0 = Date.now();
-    guideTimer = setInterval(function () {
-      if (Date.now() - t0 > 3 * 3600000) return clearInterval(guideTimer);
-      fetch(ROOMS + '/room/' + code + '/ready').then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+    // The guide's own timer: this editor sits hidden behind Meet, where the
+    // browser slows a page's timers to once a minute (seen December 3).
+    guideTimer = w.setInterval(function () {
+      if (Date.now() - t0 > 3 * 3600000) return w.clearInterval(guideTimer);
+      w.fetch(ROOMS + '/room/' + code + '/ready', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
         if (!st || !st.on) return;
-        clearInterval(guideTimer);
+        w.clearInterval(guideTimer);
         guideRunning(d, w);
       }, function () {});
     }, 2000);
@@ -1034,7 +1039,7 @@
     var c = gEl(d, 'button', 'btn-secondary hs-guide-go', 'Close'); c.type = 'button';
     c.addEventListener('click', function () { w.close(); });
     d.body.appendChild(c);
-    setTimeout(function () { try { w.close(); } catch (e) {} }, 15000);
+    w.setTimeout(function () { try { w.close(); } catch (e) {} }, 15000);
   }
   // The session waits in the call's room until Human Shaped opens there.
   function prepare(code) {
