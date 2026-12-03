@@ -335,9 +335,11 @@
     // Now
     // --------------------------------------------------------------
 
-    var nowKey = null;
+    var nowKey = null, videoKey = null;
     function drawNow() {
       if (!F || !room || !room.on) return;
+      var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
+      if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
       var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video]);
       if (key === nowKey) return;
@@ -937,7 +939,7 @@
     // Tools
     // --------------------------------------------------------------
 
-    var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Timer', 'clock'], ['message', 'Instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
+    var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['video', 'Show a video', 'play'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Timer', 'clock'], ['message', 'Instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
     function drawTools() {
       var pane = paneFor('kit');
       if (!pane) return;
@@ -968,10 +970,17 @@
       head.appendChild(el('h2', null, TOOLS.filter(function (t) { return t[0] === tool; })[0][1]));
       pane.appendChild(head);
       var line = el('p', 'small'); line.setAttribute('role', 'status');
-      ({ workbook: workbookTool, draw: drawTool, groups: groupsTool, work: workTool, question: questionTool, board: boardTool, site: siteTool, model: modelTool, clock: clockTool, message: messageTool })[tool](pane, line);
+      ({ workbook: workbookTool, draw: drawTool, groups: groupsTool, work: workTool, question: questionTool, board: boardTool, site: siteTool, model: modelTool, clock: clockTool, message: messageTool, video: videoTool })[tool](pane, line);
       pane.appendChild(line);
     }
     function done() { tool = null; drawTools(); F.show('now'); }
+    // Show a video: any link, played for everyone from the room's one clock
+    // (VideoPart; ADDON-DESIGN.md, "Video together").
+    function videoTool(pane) {
+      if (!window.VideoPart) return;
+      var vb = el('div'); pane.appendChild(vb);
+      window.VideoPart.panelActions(vb, { part: {}, leading: true, room: function () { return room; }, send: function (t, d) { send(Object.assign({ t: t }, d || {})); } });
+    }
     // Everyone gets a box for the address of something they made; the offers
     // come to the host's Now, by name, and the host puts one on the stage.
     // The host makes a Meet call for each room (meet.new) and pastes the

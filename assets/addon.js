@@ -1136,8 +1136,8 @@
       S.boardPin = el('div', 'actions'); S.boardTool.appendChild(S.boardPin);
       F.put('tools', S.boardTool);
       // Open rooms' tools, through the call's own room (CohortRoom).
-      S.svcSite = el('section', 'p2-group'); S.svcModel = el('section', 'p2-group'); S.svcClock = el('section', 'p2-group'); S.svcVote = el('section', 'p2-group');
-      [S.svcSite, S.svcModel, S.svcClock, S.svcVote].forEach(function (n) { n.hidden = true; F.put('tools', n); });
+      S.svcSite = el('section', 'p2-group'); S.svcModel = el('section', 'p2-group'); S.svcClock = el('section', 'p2-group'); S.svcVote = el('section', 'p2-group'); S.svcVideo = el('section', 'p2-group');
+      [S.svcSite, S.svcModel, S.svcClock, S.svcVote, S.svcVideo].forEach(function (n) { n.hidden = true; F.put('tools', n); });
       S.nowAsks = el('div', 'p2-asks'); S.nowAsks.hidden = true;
       if (S.pc) S.pc.room.insertBefore(S.nowAsks, S.pc.room.firstChild); else F.pane('now').insertBefore(S.nowAsks, F.pane('now').firstChild);
       F.put('tools', S.frameTools);
@@ -1627,7 +1627,9 @@
   function drawVideoBits() {
     if (!window.VideoPart) return;
     var a = document.activeElement;
-    if ((S.cardVideo && S.cardVideo.contains(a)) || (S.markVideo && S.markVideo.contains(a))) return;
+    if ([S.cardVideo, S.markVideo, S.svcVideo].some(function (n) { return n && n.contains(a); })) return;
+    // Show a video, an unplanned tool: any link, played for everyone.
+    if (S.teaching && S.svcVideo && S.svc) { S.svcVideo.hidden = false; window.VideoPart.panelActions(S.svcVideo, videoCtx({})); }
     if (S.teaching && S.cardVideoKey && S.cardVideo) window.VideoPart.panelActions(S.cardVideo, videoCtx(S.cardVideoPart));
     if (!S.teaching) {
       if (!S.markVideo) {
@@ -2959,7 +2961,7 @@
   function toolLabel(name) { return TOOL_LABELS[name] || name; }
   var TOOL_ICONS = { 'Main stage': 'app-window', 'Ask a question': 'chats-circle', 'Breakouts': 'users-three', 'Apps': 'laptop', 'A card for everyone': 'megaphone-simple',
     'Who is presenting': 'chalkboard-teacher', 'Waiting to show work': 'hand-tap', 'The board': 'palette', 'Questions': 'chat-circle-text', 'Recording': 'video-camera',
-    'Show a website': 'globe-simple', 'Give everyone a model': 'book-open-text', 'A clock': 'clock', 'Propose and vote': 'check-circle', 'Stances': 'hand-tap' };
+    'Show a website': 'globe-simple', 'Give everyone a model': 'book-open-text', 'A clock': 'clock', 'Propose and vote': 'check-circle', 'Stances': 'hand-tap', 'Show a video': 'play' };
   function toolList() {
     var pane = S.frame.pane('tools'), out = [];
     function add(name, node, more) { if (node && !node.hidden && name) out.push(Object.assign({ name: name, node: node }, more || {})); }
@@ -2977,6 +2979,7 @@
     add('Show a website', S.svcSite, { on: showing === 'page' && !modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
     add('Give everyone a model', S.svcModel, { on: !!modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
     add('A clock', S.svcClock, { on: !!(room.on && room.clock), off: function () { S.svc.send({ t: 'clock', seconds: 0 }); }, offLabel: 'Stop' });
+    add('Show a video', S.svcVideo, { on: showing === 'video', off: function () { S.svc.send({ t: 'video', off: true }); }, offLabel: 'Take down' });
     add('Propose and vote', S.svcVote, { on: showing === 'board', off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
     // Stances turn on and off from their tile, with nothing to open.
     if (S.svc && S.svc.stancesOpen) {
