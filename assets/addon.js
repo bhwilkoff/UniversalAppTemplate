@@ -2966,7 +2966,8 @@
     'Show a website': 'globe-simple', 'Give everyone a model': 'book-open-text', 'A clock': 'clock', 'Propose and vote': 'check-circle', 'Stances': 'hand-tap', 'Show a video': 'play' };
   function toolList() {
     var pane = S.frame.pane('tools'), out = [];
-    function add(name, node, more) { if (node && !node.hidden && name) out.push(Object.assign({ name: name, node: node }, more || {})); }
+    // One tile per label: the live panel showed Put up the board twice (December 3, 2026).
+    function add(name, node, more) { if (node && !node.hidden && name && !out.some(function (x) { return toolLabel(x.name) === toolLabel(name); })) out.push(Object.assign({ name: name, node: node }, more || {})); }
     var room = S.svc && S.svc.state ? S.svc.state() || {} : {}, showing = S.svc && S.svc.showing ? S.svc.showing() : null;
     var asked = (S.checks || []).some(function (k) { return k.state === 'open'; });
     // Whatever is on turns off from its own tile, without opening it (Ben,
