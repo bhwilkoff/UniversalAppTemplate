@@ -1627,7 +1627,9 @@
   function drawVideoBits() {
     if (!window.VideoPart) return;
     var a = document.activeElement;
-    if ([S.cardVideo, S.markVideo, S.svcVideo].some(function (n) { return n && n.contains(a); })) return;
+    // Only a half-typed link or word holds the redraw (found in the real call: focus
+    // left on Show kept the link box up after the video was on).
+    if (a && a.tagName === 'INPUT' && [S.cardVideo, S.markVideo, S.svcVideo].some(function (n) { return n && n.contains(a); })) return;
     // Show a video, an unplanned tool: any link, played for everyone.
     if (S.teaching && S.svcVideo && S.svc) { S.svcVideo.hidden = false; window.VideoPart.panelActions(S.svcVideo, videoCtx({})); }
     if (S.teaching && S.cardVideoKey && S.cardVideo) window.VideoPart.panelActions(S.cardVideo, videoCtx(S.cardVideoPart));
