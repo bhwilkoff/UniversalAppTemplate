@@ -1,0 +1,113 @@
+# Human Shaped Sessions: the three-track loop
+
+Started December 3, 2026. Ben asked for three large scopes of work, done in
+an autonomous loop until the research, building, and testing are complete:
+
+> 1. I'd like to continue building out both the capabilities and designs for
+> what can be accomplished in a Human Shaped Session (both on the Plan page and
+> in the Google Meet room itself). I'd like to make sure that all of the
+> capabilities we documented within Forum have an improved version inside of a
+> Human Shaped session. This includes watching synced videos together in a
+> Google Meet. In addition, we should also be able to collaboratively interact
+> with more of the main stage (i.e., learners and leaders can impact the content
+> on the stage, together). I'd also like for the capabilities of the Interactive
+> Models (i.e., locking the view for learners or allowing it to be used as an
+> individual artifact). Please research the full capabilities on ideasatplay.org
+> in order to figure out the best way to integrate them fully. Please also
+> research what other types of content and interaction are available in other
+> types of learning platforms and continuing to work until we have a strong
+> learner-centered version of those features within our add-on.
+> 2. We need to continue to design and simplify the leader and learner view of
+> the add-on (the sidebar). … Each element/button/interface design should be
+> intentional and it should be cohesive and intuitive for what the actions are
+> that a leader would take in their sidebar and what a learner would do within
+> theirs.
+> 3. We need to really work on what is possible within our breakouts system. We
+> need to both make it as robust as the APIs and other integrations will allow
+> for AND we need to fully test the functionality to prove that it works well
+> for both leaders and learners. Please research all of the things that typical
+> breakout systems are able to do and figure out if we can build each of them as
+> a functionality within our add-on.
+
+## Rules every tick follows
+
+- Read this file first; do the next unchecked item; record what was found,
+  built, and verified in the tick log at the bottom; commit and push.
+- Before any feature: `learning-orientation-design` (and the three questions).
+  Before any panel or stage UI: quote the rule in `ADDON-DESIGN.md` or
+  `PLAN-DESIGN.md`, or write the rule there first (`binding-design-doc-discipline`).
+- One panel everywhere: a change to the panel lands in the shared modules so
+  the cohort panel, the open room, and the Drive session all get it.
+- Verified means seen working in real Chrome and, for anything in Meet, a real
+  call with the test profiles (`meet-test-profiles` memory; the meet@ profile
+  for the host, benhstest1 for a learner). "Tests pass" is not verified.
+- Measured Meet limits are facts (`google-meet-addon` skill, memories): never
+  plan around a capability already measured as refused.
+- Big swings in the live product are welcome; no flags. Never protect the
+  current cohort at the cost of the design, but never leave it broken.
+- Decisions only Ben can make are written as questions under "Waiting on Ben"
+  with a recommendation, and the loop keeps working on everything else.
+- $0 ongoing cost. No new paid service.
+- Only my own windows; never record or capture the display.
+
+## Track 1: what a session can do
+
+Research (write each into `research/sessions-loop/` as its own file):
+
+- [ ] R1. Forum capabilities, from `~/.humanshaped/forum-study/` (private notes):
+      list each one and the Human Shaped version (built, partial, missing).
+- [ ] R2. ideasatplay.org in full: every model type, its controls, embed and
+      URL parameters, state, locking, sharing, how a model could be driven by
+      a leader or used alone by each learner.
+- [ ] R3. Other learning platforms' content and interaction types (Nearpod,
+      Pear Deck, Mentimeter, Kahoot, Padlet, Miro/FigJam education, Class,
+      Engageli, Minerva Forum, Desmos Classroom, Edpuzzle, Flip, Hypothesis,
+      Perusall): what each does, and the learner-centered version for us.
+- [ ] R4. Synced video in Meet: what Meet allows (Live Sharing / co-watching
+      APIs, main stage video playback), the measured limits, and the design.
+
+Build (each: design rule first, build, test in a real call, log):
+
+- [ ] B1. Synced video watching on the stage (play, pause, seek follow the
+      leader; learners can mark moments; works for YouTube and archive.org).
+- [ ] B2. Interactive models: leader-driven (locked view that follows the
+      leader) and individual (each learner's own copy, their state saved as
+      their work), chosen per part on the Plan page.
+- [ ] B3. A shared stage learners can act on with the leader (the next items
+      from R1 and R3: shared annotation, placing ideas, voting on the stage).
+- [ ] B4+. The remaining Forum and platform capabilities, in the order R1 and
+      R3 rank them.
+
+## Track 2: the panels, designed
+
+- [ ] D1. Audit the leader panel and the learner panel tab by tab: every
+      element, what action it serves, whether it belongs (write the audit).
+- [ ] D2. A layout rule set for both panels in `ADDON-DESIGN.md`: the leader's
+      verbs in order of a session (prepare, run the part, see the room, move
+      on), the learner's verbs (do this part, show work, ask), one place for
+      each, nothing listed for its own sake. Notes and slides get a designed
+      home, not an endless scroll.
+- [ ] D3. Rebuild the Session tab and the notes and slides to that rule.
+- [ ] D4. Real-call check at 320×500, leader and learner side by side.
+
+## Track 3: breakouts
+
+- [ ] K1. Research what breakout systems do (Zoom, Teams, Meet's own breakout
+      rooms, Gather, Remo, Engageli, Class, Forum): assign (manual, random,
+      by choice, by prior group), pre-assign, timers, broadcast, visiting,
+      help requests, recall, rejoin, moving people, reports, shared prompts,
+      per-room artifacts. Write which we can build within Meet's limits.
+- [ ] K2. Read our current breakouts code and its test record; list what is
+      untested (`breakouts-through-addon` memory).
+- [ ] K3. Build the missing capabilities in K1's order.
+- [ ] K4. Test every capability end to end in real calls as leader and as
+      learner, and write the evidence.
+
+## Waiting on Ben
+
+(none yet)
+
+## Tick log
+
+### 2026-12-03, tick 0
+- Wrote this plan. Next: R1, K2, D1 (the three reads that ground everything else).
