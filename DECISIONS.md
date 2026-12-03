@@ -1715,3 +1715,12 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** the leader's What learners see now was a second, hand-written account of the learner's panel, and it drifted: after Show your work became two choices it still said Show my app to everyone at the top, and it said learners had no stage when each panel held one. Ben, after Week 4, still could not tell what was on a learner's screen.
 
 **How to apply:** change what a learner sees in `addon-lib.js` and both panels follow; never write the learner's heading or section order again inside `addon.js` or `open-room.js` (the test fails if you do). Facts about people on the card come only from recorded state (presence, answers, the queue, an address, the /frame verdict), never from what was not recorded.
+
+## The cohort script lives outside the public app's project (December 3, 2026)
+
+**tools/meet-events runs on its own Apps Script default project in the Workspace organization; the Cloud project `human-shaped` holds only the public app's clients (site sign-in, and the two Workspace add-on clients).** tools/meet-events/README.md, "Where the script lives".
+
+**Why:** Google's OAuth verification of `human-shaped` asks that the demo video show every OAuth client in the project and that requested scopes match the app. The script's "Apps Script" client carried full Drive, Calendar, Sheets, and send-mail scopes for one internal account, which no public feature uses and no video could honestly show. Ben chose to move it out (December 3).
+
+**How to apply:** never attach an internal script or tool to `human-shaped`. The hub trusts the script by the exact client ID in `GOOGLE_ID_AUDIENCES`; when the script changes project or name, run `whoAmI`, read the audience, and update that secret, then run `processSetupRequests` and see it reach the hub. Deploy Edge Functions through the Management API (`POST /v1/projects/<ref>/functions/deploy`) if the Supabase CLI times out, as 3.5.0 did on December 3.
+

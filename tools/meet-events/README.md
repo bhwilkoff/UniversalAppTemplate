@@ -271,6 +271,29 @@ the setting's name if a path has changed.
    storage. A 90-minute session at the recorder's 1080p setting is about
    1.8 GB.
 
+## Where the script lives (December 3, 2026)
+
+The script runs on its own Apps Script default Cloud project, inside the
+Workspace organization, and has nothing to do with the public app's
+project `human-shaped` (1086485459450). Its client ID begins
+`429423413909-`, and the hub pins that exact ID as `GOOGLE_ID_AUDIENCES`
+(with `GOOGLE_ID_PROJECT_NUMBER` = `429423413909`). Script ID:
+`1RGSQGTnvTkPSgLzLPQh9XSMmsWCqtNrf86HAl-4fkkT7TQtKJkaueRZg`. Its triggers:
+`processSetupRequests` every 15 minutes, `sendNotices` daily 5 to 6 pm.
+
+Why: Google's verification of `human-shaped` requires the video to show
+every OAuth client in the project, and this script's client asked for full
+Drive, Calendar, Sheets, and mail scopes that the public app never uses.
+The earlier script (`17-Usqiof...`) stays bound to `human-shaped` with its
+triggers and client removed, so it cannot run.
+
+If `whoAmI` ever prints a different audience (renaming the script once
+changed it), update `GOOGLE_ID_AUDIENCES` in Supabase to match, or every
+hub call answers 401 (audience). The steps below that make a separate
+Cloud project are older; meet@ cannot open the Cloud console until it has
+2-step verification, and a script can only move to a project inside its
+owner's organization, so the default project is the route that works.
+
 ### Ben, once, signed in as meet@humanshaped.org
 
 1. **Make the Cloud project.** At console.cloud.google.com, create a
