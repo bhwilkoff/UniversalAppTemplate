@@ -84,7 +84,7 @@
     // This person's own stage is open, or Meet has just said it is opening.
     function stageUp() { return stageOn || (!!room && (room.stages || []).indexOf(you) >= 0); }
     function deck() { return SL.deck(SL.withoutNotes(talk)); }
-    function sendTalk(show) { send({ t: 'talk', text: deck(), title: R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
+    function sendTalk(show) { send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
 
     function openStage() {
       // The room's own page holds its stage already.
@@ -347,7 +347,7 @@
         talk = part.slides; put(TALK, talk); slidesKey = null;
         // A first slide that builds starts with its first point, as Start the slides does.
         var first = R.stops(SL.frames(talk))[0];
-        if (first && first.shown) send({ t: 'talk', text: deck(), title: R.titleOf(talk), show: true, at: first.slide, shown: first.shown });
+        if (first && first.shown) send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: true, at: first.slide, shown: first.shown });
         else sendTalk(true);
       }
       else P.messages(part).forEach(send);
