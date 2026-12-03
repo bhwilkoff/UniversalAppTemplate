@@ -645,3 +645,21 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   access is under review." For the video the test grant was revoked
   and granted again on camera, so benwilkoff@gmail.com holds the Meet
   scope again. When Google approves: set `HUB.meetCreate` true.
+- **December 2 (late), the in-call checks pass.** In meet.google.com/bsq-fnrk-nxh
+  (the call spaces.create made for the video), as benwilkoff@gmail.com,
+  camera and microphone off, alone: Run in Meet, Use a call I already
+  have, marked "Feedback that helps" as run; Human Shaped from Meet's
+  Add-ons; Show my Drive sessions opened Google's account chooser as its
+  own window (chosen on screen with cliclick, then it closed itself).
+  **Measured:** Your sessions lists "Feedback that helps, Ready to run"
+  first (then "Drive type test ...", "Untitled session", "Base Rates and
+  Regression"); running it shows the Now list as Slides, Website,
+  Question, Draw together with each part's title; the Draw together part
+  put on the stage opens the board with the "What we noticed" text set
+  up ahead in the editor. Activity stopped, call left, the stray Google
+  sign-in window from earlier closed. Seen, not chased: with the last
+  part on the stage the panel's main button read "Start the slides".
+  **What still waits on Ben:** Google's two reviews (listing; scope),
+  then `HUB.meetCreate` on; cleanup of test files (now also "Feedback
+  that helps", which the listing screenshot shows, so keep it until the
+  listing is approved).
