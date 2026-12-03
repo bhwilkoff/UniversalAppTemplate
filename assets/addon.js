@@ -1606,8 +1606,9 @@
     if (S.cardVideoKey !== vkey) {
       S.cardVideoKey = vkey;
       S.cardVideo.replaceChildren();
-      S.cardVideoPart = part;
-      if (vkey && !window.PartCard.video(S.cardVideo, videoCtx(part))) S.cardVideoKey = null;
+      // A cohort's video part keeps its link in config.video (show-lib.js).
+      S.cardVideoPart = part.url ? part : Object.assign({}, part, { url: (part.config || {}).video || null });
+      if (vkey && !window.PartCard.video(S.cardVideo, videoCtx(S.cardVideoPart))) S.cardVideoKey = null;
     }
   }
   // What VideoPart needs (assets/video-part.js): the call's room, through the

@@ -325,6 +325,8 @@
       });
       var rooms = el('textarea'); rooms.name = 'room_scenes'; rooms.rows = 5; rooms.value = S.roomScenesToText(c.room_scenes);
       var roomsL = field('The room’s own scenes', rooms, 'One per line, a title and its minutes, such as “Their question, 2”.');
+      var videoIn = el('input'); videoIn.name = 'video'; videoIn.inputMode = 'url'; videoIn.autocomplete = 'off'; videoIn.maxLength = 2000; videoIn.value = c.video || '';
+      var videoL = field('Video link', videoIn, 'YouTube, archive.org, or a video file. Everyone watches it together.');
       var note = el('textarea'); note.name = 'note'; note.rows = 2; note.maxLength = 4000; note.value = (s && notes[s.id]) || '';
       var noteL = field('Your note for the whole part', note);
       var promptLabel = promptL.firstChild;
@@ -423,6 +425,7 @@
         if (qf) qf.el.hidden = !asQuestion;
         templateL.hidden = uses.indexOf('template') === -1;
         roomsL.hidden = uses.indexOf('room_scenes') === -1;
+        videoL.hidden = uses.indexOf('video') === -1;
         promptLabel.textContent = { presenter: 'What each person shows', question: 'The question', rooms: 'What the rooms are for', reflection: 'The closing question' }[kindSel.value] || 'Prompt';
         prompt.placeholder = { presenter: 'Show the part you changed this week', rooms: 'Compare your answers and agree on one', reflection: 'What will you try before next time?' }[kindSel.value] || '';
         bodyL.hidden = kindSel.value === 'question';
@@ -489,7 +492,7 @@
       var waiting = null;
       function persist() {
         var k = kindSel.value;
-        var raw = { prompt: prompt.value, options: S.optionsFromText(options.value), template: template.value, room_scenes: S.roomScenesFromText(rooms.value) };
+        var raw = { prompt: prompt.value, options: S.optionsFromText(options.value), template: template.value, room_scenes: S.roomScenesFromText(rooms.value), video: videoIn.value };
         if (k === 'question' && qf) {
           var qr = qf.read(), parsed = LL.parseQuestion(qr);
           if (parsed.error) { saved(parsed.error); return; }

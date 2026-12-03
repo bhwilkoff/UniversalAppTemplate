@@ -16,7 +16,8 @@
     { key: 'design', name: 'On the board', what: 'The shared board on the main stage, where everyone draws together, blank or from a template.', keys: ['template'] },
     { key: 'rooms', name: 'In groups', what: 'Everyone goes to their group’s room for a set time, and the room runs its own parts.', keys: ['prompt', 'room_scenes'] },
     { key: 'break', name: 'Break', what: 'A pause, with the clock on the main stage.', keys: [] },
-    { key: 'reflection', name: 'Writing', what: 'One closing question, often what is still unclear.', keys: ['prompt'] }
+    { key: 'reflection', name: 'Writing', what: 'One closing question, often what is still unclear.', keys: ['prompt'] },
+    { key: 'video', name: 'Video', what: 'Everyone watches one video together, and you play and pause it for everyone.', keys: ['video'] }
   ];
   var BY_KEY = {};
   KINDS.forEach(function (k) { BY_KEY[k.key] = k; });
@@ -194,6 +195,8 @@
     for (var key in c) if (Object.prototype.hasOwnProperty.call(c, key) && k.keys.indexOf(key) === -1) return 'A ' + k.name.toLowerCase() + ' scene does not use ' + key + '.';
     if (c.prompt && String(c.prompt).length > 500) return 'Keep the prompt under 500 characters.';
     if (c.template && String(c.template).length > 60) return 'Keep the template’s name under 60 characters.';
+    if (k.key === 'video' && !c.video) return 'Paste the video’s link: YouTube, archive.org, or a video file.';
+    if (c.video != null && (typeof c.video !== 'string' || !/^https:\/\//.test(c.video) || c.video.length > 2000)) return 'Use the video’s whole https address.';
     if (c.options) {
       if (c.options.length < 2 || c.options.length > 8) return 'A question with choices needs two to eight of them.';
       for (var i = 0; i < c.options.length; i++) {

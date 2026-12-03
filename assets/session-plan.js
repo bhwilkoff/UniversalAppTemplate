@@ -140,6 +140,7 @@
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
       else if (['rooms', 'design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
       else if (s.kind === 'break') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
+      else if (s.kind === 'video' && c.video) out.push({ kind: 'video', title: s.title, url: c.video });
       (Array.isArray(c.workbooks) ? c.workbooks : []).forEach(function (id) { if (byId[id] && !used[id]) { used[id] = true; out.push(wbPart(byId[id])); } });
     });
     (workbooks || []).forEach(function (w) { if (w && w.id && !used[w.id] && w.kind !== 'group') out.push(wbPart(w)); });

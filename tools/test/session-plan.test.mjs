@@ -116,3 +116,8 @@ test('a Video part keeps a link the room can play and runs as one paused video m
   assert.deepEqual(P.messages(parts[0]), [{ t: 'video', src: { kind: 'archive', id: 'Popeye_forPresident', url: null }, name: 'Popeye', playing: false, pos: 0 }]);
   assert.deepEqual(P.messages(parts[1])[0].src, { kind: 'youtube', id: 'dQw4w9WgXcQ', url: null });
 });
+
+test('a cohort’s video part becomes a video part in the plan', () => {
+  const out = P.fromScenes([{ id: 'v1', kind: 'video', title: 'Duck and Cover', minutes: 10, config: { video: 'https://archive.org/details/DuckandC1951' } }], {}, []);
+  assert.ok(out.some((p) => p.kind === 'video' && p.url === 'https://archive.org/details/DuckandC1951' && p.title === 'Duck and Cover'));
+});

@@ -126,3 +126,12 @@ test('callProblem names a bad link in a sentence', () => {
   assert.equal(S.callProblem({ group_docs: [{ name: 'A', url: 'ftp://x' }] }), 'Each room document needs a name and a link that starts with https://.');
   assert.equal(S.callProblem({ show_url: '', group_docs: [{ name: '', url: '' }] }), null);
 });
+
+test('a video part needs its link, as https, and keeps only that link', () => {
+  const base = { kind: 'video', title: 'Watch together', minutes: 10 };
+  assert.equal(S.problem({ ...base, config: { video: 'https://archive.org/details/DuckandC1951' } }), null);
+  assert.match(S.problem({ ...base, config: {} }), /Paste the video/);
+  assert.match(S.problem({ ...base, config: { video: 'http://example.com/a.mp4' } }), /whole https address/);
+  assert.deepEqual(S.cleanConfig('video', { video: ' https://youtu.be/abc ', prompt: 'dropped' }), { video: 'https://youtu.be/abc' });
+  assert.match(S.problem({ kind: 'talk', title: 'Talk', minutes: 5, config: { video: 'https://x.org/v.mp4' } }), /does not use video/);
+});
