@@ -54,7 +54,7 @@ an autonomous loop until the research, building, and testing are complete:
 
 Research (write each into `research/sessions-loop/` as its own file):
 
-- [ ] R1. Forum capabilities, from `~/.humanshaped/forum-study/` (private notes):
+- [x] R1. Forum capabilities, from `~/.humanshaped/forum-study/` (private notes):
       list each one and the Human Shaped version (built, partial, missing).
 - [ ] R2. ideasatplay.org in full: every model type, its controls, embed and
       URL parameters, state, locking, sharing, how a model could be driven by
@@ -80,7 +80,7 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Track 2: the panels, designed
 
-- [ ] D1. Audit the leader panel and the learner panel tab by tab: every
+- [x] D1. Audit the leader panel and the learner panel tab by tab: every
       element, what action it serves, whether it belongs (write the audit).
 - [ ] D2. A layout rule set for both panels in `ADDON-DESIGN.md`: the leader's
       verbs in order of a session (prepare, run the part, see the room, move
@@ -111,3 +111,9 @@ Build (each: design rule first, build, test in a real call, log):
 
 ### 2026-12-03, tick 0
 - Wrote this plan. Next: R1, K2, D1 (the three reads that ground everything else).
+
+### 2026-12-03, tick 1
+- **R1 done** (`R1-forum-parity.md`): Human Shaped already covers most of Forum's classroom. Missing, by value: synced video, learners acting on the stage, a group's work brought to the stage after breakouts, a readiness check, feedback on a learner's moments. Forum's engagement scoring (talk time %, window focus) is left out on purpose.
+- **D1 done** (`D1-panel-audit.md`), seen in real Chrome at 320 by 700: the learner panel is close to right; the leader panel's Session tab is a 15-part scroll whose "Edit this part" opens the full authoring form (raw slide Markdown, eleven stacked slide buttons) mid-session, and Tools is eight ungrouped tiles. Proposed: the current part's card (notes, its own actions, the room) above a compact run of show; authoring stays on the Plan page.
+- **Found:** the demo session's notes still say "Open the main stage in Now"; "0 of 0 have Human Shaped open" shows before anyone arrives.
+- **Running in the background:** R2 (ideasatplay.org), R3 and R4 (platforms, synced video), K1 (breakout systems). Next tick: read their reports, then K2 and D2.
