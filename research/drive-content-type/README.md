@@ -600,3 +600,23 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   join link opens with noopener, outside the automation's tab group, so a
   preview tab may have been left in Ben's window. Ben can remove the test
   grant at myaccount.google.com/permissions.
+- **December 3, Beamer minutes, and where the loop stops.** A PDF's
+  minutes count a run of build steps once (a page whose words all appear
+  on the next). **Measured** on the public Beamer talk: 53 pages, 42
+  minutes (its footer says 37 slides; steps that change words count on
+  their own). **Loop stopped here: what is left waits on Ben.**
+  1. The New menu: publish the Marketplace listing with the Drive app
+     (on hold by Ben's choice until polishing is done).
+  2. Google's sensitive-scope verification for `meetings.space.created`
+     (text in `research-run-in-meet.md`), then turn `HUB.meetCreate` on.
+  3. Checks inside a real Meet call that need Google's sign-in popup
+     there: the add-on's Now list with the new names, a board set up
+     ahead starting that way, the run session listed first.
+  4. Cleanup in Ben's benwilkoff@gmail.com Drive: "Drive type test, two
+     editors (delete me)", "Untitled session", "(delete me) Import test,
+     public conference deck" (Google Slides), and the imported test
+     pictures in the Human Shaped sessions folder (Slide N ..., Page N of
+     ccl_talk ...); the test Meet grant at myaccount.google.com/permissions
+     if wanted.
+  Not built, noted: links on the slide itself, sub-points kept as
+  indents, EMF/WMF pictures.
