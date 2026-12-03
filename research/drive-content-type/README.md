@@ -620,3 +620,28 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
      if wanted.
   Not built, noted: links on the slide itself, sub-points kept as
   indents, EMF/WMF pictures.
+- **December 2 (late), the listing and the Meet scope submitted (Ben:
+  "I think you can move forward with all of that, with the possible
+  exception of the cleanup.").** Privacy page gained "Sessions in your
+  Google Drive" (drive.file, drive.install, the relay, pictures shared by
+  link, meetings.space.created) and the Meet paragraph no longer says the
+  add-on asks for no permissions. **Listing:** App Configuration draft
+  unchanged (Drive app ticked; scopes email, profile, drive.file,
+  drive.install; the Meet scope left out on purpose so the listing does
+  not wait on sensitive-scope review, since it is asked for only at Run
+  in Meet); store listing gained Ben's approved line ("In Google Drive™,
+  New, More, Human Shaped Session makes a session as a file ...") and a
+  sixth screenshot, `tools/meet-addon/listing/2026-12-02/6-session-in-drive.png`
+  (a new sample session "Feedback that helps" in benwilkoff@gmail.com's
+  Drive); **Submit for review** pressed, the console reads "The draft is
+  in review and can't be edited." **Meet scope:** added on Data Access
+  with its justification and the demo video https://youtu.be/ml2ApAz335A
+  (unlisted, 2:31; title cards, the editor, Run in Meet, Google's
+  unverified screen and consent, "Your call is ready", Meet's preview
+  with camera and microphone turned off; the account chooser cut and the
+  camera image blacked out; source and build in
+  `~/.humanshaped/meet-scope-video/`); Verification Center questionnaire
+  all No, both acknowledgements ticked, submitted: "Your app's data
+  access is under review." For the video the test grant was revoked
+  and granted again on camera, so benwilkoff@gmail.com holds the Meet
+  scope again. When Google approves: set `HUB.meetCreate` true.
