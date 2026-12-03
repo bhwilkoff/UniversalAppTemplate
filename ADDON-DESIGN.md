@@ -29,6 +29,13 @@ Leader                         Learner
 | Now (learner) | Where to go, then what is being asked. |
 | The class (learner, one view) | What the class is doing and the question to answer, your room when there is one, your app (show it to everyone, open a classmate's on your screen), then Ask your leader: one question, seen only by the leader. |
 
+## One panel everywhere (December 3, 2026)
+
+Ben: "I really don't want to have to update interfaces multiple times for different versions of the add-on/app. Can we make it so that updates to design and elements of the add-on and design for the sessions get applied across all surfaces that users will see?"
+
+1. **Every panel in Meet is drawn in the one PanelFrame** (`assets/panel-frame.js`): a cohort's, an open room's, and a session run from Drive alike, with its tabs (Session, Tools, People for whoever leads; one view for everyone else). No panel passes a tab list of its own. *Check: `tools/test/one-panel.test.mjs`.*
+2. **Next, one set of parts inside it.** The cohort panel (`addon.js`) and the open room (`open-room.js`) still draw what is inside each tab with their own code. The next step is one module per part (the part on now, the plan, the question, the slides, the people) used by both, so a change to a part reaches every panel the same day. Until then, a change to either is made in both in the same commit.
+
 ## Rules
 
 1. Design at 320 by 500. It stays fluid from 300 to 480, one column, nothing scrolling sideways.

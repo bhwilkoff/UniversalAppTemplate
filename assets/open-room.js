@@ -152,14 +152,26 @@
       box.replaceChildren();
       tool = null;
       if (role === 'lobby') return buildLobby();
-      F = window.PanelFrame.mount({ root: o.root, into: box, teaching: role === 'host', tabs: role === 'host' ? [['now', 'Now'], ['slides', 'Slides'], ['kit', 'Tools'], ['people', 'People']] : [['now', 'Now'], ['yours', 'Yours']] });
+      // The same frame as a cohort's panel (ADDON-DESIGN.md; Ben, December 3,
+      // 2026: "Why does this look so much different than when I'm running a
+      // cohort session?"): a host's Session (this part, then the plan, then the
+      // slides), Tools, and People; everyone else one view with no tabs.
+      F = window.PanelFrame.mount({ root: o.root, into: box, teaching: role === 'host' });
+      if (role !== 'host') { var one = F.pane('now'); guestBox = el('div', 'open-class'); moreBox = el('div', 'open-more'); one.appendChild(guestBox); one.appendChild(moreBox); }
       F.on(next, back);
       if (role === 'host') { drawSlides(); drawTools(); peopleTab(); }
       else { buildYours(); buildReactions(); }
     }
     function peopleTab() {
-      var t = F.el.querySelectorAll('.p2-tab')[3];
-      t.addEventListener('click', drawPeople);
+      var t = F.tab('people');
+      if (t) t.addEventListener('click', drawPeople);
+    }
+    // Where each part of the panel lives in the shared frame.
+    var guestBox = null, moreBox = null;
+    function pane(key) {
+      if (!F) return null;
+      if (frameRole !== 'host') return key === 'now' ? guestBox : key === 'yours' ? moreBox : null;
+      return F.pane(key === 'kit' ? 'tools' : key === 'slides' ? 'plan' : key);
     }
     function drawTop() {
       if (!F || !room || !room.on) return;
@@ -188,7 +200,7 @@
       if (step.act === 'part') return runPart(step.part);
       if (step.act === 'stage') return openStage();
       if (step.act === 'close') return send({ t: 'close' });
-      if (step.act === 'talk') return F.show('slides');
+      if (step.act === 'talk') return F.show('plan');
       if (step.act === 'slides') {
         // Starting fresh lands on the first stop, so a slide that builds starts
         // with its first point rather than whole (found with a kinetic slide).
@@ -329,7 +341,7 @@
       var host = isHost();
       var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp()]);
       if (key === nowKey) return;
-      var pane = F.pane('now');
+      var pane = pane('now');
       // A half-written note or answer stays while the room changes around it.
       var active = document.activeElement;
       if (active && pane.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.value) return;
@@ -742,7 +754,7 @@
     var slidesKey = null, slideLine = el('p', 'small');
     slideLine.setAttribute('role', 'status');
     function drawSlides() {
-      var pane = F && F.pane('slides');
+      var pane = pane('slides');
       if (!pane || !isHost()) return;
       var text = roomDeck != null ? roomDeck : deck();
       var key = JSON.stringify([text.length, text.slice(0, 200), room.show, room.at, editing(), stageUp(), repo && repo.name]);
@@ -864,7 +876,7 @@
 
     var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Timer', 'clock'], ['message', 'Instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
     function drawTools() {
-      var pane = F && F.pane('kit');
+      var pane = pane('kit');
       if (!pane) return;
       pane.replaceChildren();
       if (!tool) {
@@ -1131,7 +1143,7 @@
       pane.appendChild(f);
     }
     function drawPeople() {
-      var pane = F && F.pane('people');
+      var pane = pane('people');
       if (!pane || !room) return;
       var active = document.activeElement;
       if (active && pane.contains(active) && active.tagName === 'INPUT') return;
@@ -1174,7 +1186,7 @@
       pane.appendChild(links());
     }
     function buildYours() {
-      var pane = F.pane('yours');
+      var pane = pane('yours');
       nameField(pane);
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, 'Run your own'));
