@@ -128,3 +128,13 @@ test('several people, a room, and one answer go on the stage and come back', () 
   assert.deepEqual(S.pinOf(S.stageChange({ kind: 'answer', id: 'x', named: true })), { kind: 'answer', id: 'x', named: true });
   assert.deepEqual(S.pinOf(S.stageChange({ kind: 'work', id: 'w', named: false })), { kind: 'work', id: 'w', named: false });
 });
+
+test('every kind the Plan editor offers keeps its kind in the running show', () => {
+  // Found December 3, 2026: a video part ran as a talk part, because this
+  // table lacked the kind ShowLib had just gained.
+  const ShowLib = require('../../assets/show-lib.js');
+  for (const k of ShowLib.KINDS) {
+    const [s] = S.scenes(S.fromRows([{ id: 'x', position: 0, kind: k.key, title: 'A part', minutes: 5, config: {} }]));
+    assert.equal(s.kind, k.key, k.key + ' became ' + s.kind);
+  }
+});

@@ -30,7 +30,8 @@
     presenter: { name: 'Showing work', line: 'One person shows their work on the main stage, and the audience responds.' },
     design: { name: 'On the board', line: 'Everyone works on the same prompt together, drawing and writing in one shared space.' },
     reflection: { name: 'Writing', line: 'Everyone starts this week’s work before leaving, with help close by.' },
-    question: { name: 'Question', line: 'Everyone answers privately, and the leader may show the count.' }
+    question: { name: 'Question', line: 'Everyone answers privately, and the leader may show the count.' },
+    video: { name: 'Video', line: 'Everyone watches one video together, and the leader plays and pauses it for everyone.' }
   };
 
   // COURSE.md's six parts (and the break), as scenes.
