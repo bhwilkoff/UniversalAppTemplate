@@ -872,6 +872,8 @@
     $('[data-rw-kicker]').textContent = 'Welcome';
     $('[data-rw-title]').textContent = view.waiting ? 'This session has not started yet.' : (view.title || 'The session is about to begin.');
     $('[data-rw-host]').textContent = view.host ? 'With ' + view.host : '';
+    var goals = !view.waiting && Array.isArray(view.goals) ? view.goals : [], gl = $('[data-rw-goal-list]');
+    if (gl) { gl.replaceChildren(); goals.forEach(function (g) { var li = document.createElement('li'); li.textContent = g; gl.appendChild(li); }); $('[data-rw-goals]').hidden = !goals.length; }
     drawPhoneWay();
   }
   // Inside Meet, the welcome shows the way in for anyone whose Meet cannot

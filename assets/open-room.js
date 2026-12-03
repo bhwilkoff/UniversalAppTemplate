@@ -16,11 +16,14 @@
   // A session file made ready to run in this browser's open room: its slides,
   // its parts, and which Drive file it came from. start: the room starts it as
   // soon as the panel opens (the cohort panel hands a session over this way).
+  // What people will be able to do (the session's Before the session page),
+  // shown on everyone's welcome as they arrive.
+  function goalsOf(sess) { var a = sess && sess.about; return (a && Array.isArray(a.outcomes) ? a.outcomes : []).map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 8); }
   function keep(sess, file, start) {
     var P = window.SessionPlan, parts = P ? P.clean(sess.parts) : [], talk = window.MyDrive ? window.MyDrive.talkOf(sess) : '';
     if (talk) put(TALK, talk);
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
-    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', parts: parts, at: null } : null;
+    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
     if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
     return { plan: plan, talk: talk };
@@ -105,7 +108,7 @@
         var first = plan.parts.filter(function (p) { return p.kind === 'talk'; })[0];
         if (first) { talk = first.slides; put(TALK, talk); slidesKey = null; }
       }
-      send({ t: 'start', title: (plan && plan.title) || R.titleOf(talk) });
+      send({ t: 'start', title: (plan && plan.title) || R.titleOf(talk), goals: (plan && plan.goals) || [] });
       sendTalk(false);
       if (!stageUp() && !handed) openStage();
     }
@@ -798,8 +801,9 @@
             D.open(driveFiles.token, f.id).then(function (sess) {
               talk = D.talkOf(sess) || talk; put(TALK, talk); put(DRIVE, JSON.stringify({ id: f.id, name: sess.title || f.name }));
               var parts = window.SessionPlan ? window.SessionPlan.clean(sess.parts) : [];
-              plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', parts: parts, at: null } : null;
+              plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
               put(PLAN, plan ? JSON.stringify(plan) : ''); nowKey = null; drawNow();
+              if (room && room.on && isHost()) { send({ t: 'title', title: (plan && plan.title) || sess.title || '' }); send({ t: 'goals', goals: (plan && plan.goals) || [] }); }
               driveFiles = null; sendTalk(room && room.show === 'slides'); line.textContent = 'Opened.'; slidesKey = null; drawSlides();
             }, function (e) { line.textContent = e.message; });
           });

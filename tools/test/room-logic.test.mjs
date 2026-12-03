@@ -388,3 +388,13 @@ test('breakout rooms keep everyone’s name from when they were dealt, for after
   apply(r, { ...A, present: [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bo' }, { id: 'c', name: 'Cy' }] }, { t: 'groups', links: ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/klm-nopq-rst'] }, 2, { shuffle: (x) => x });
   assert.deepEqual(publicRoom(r).groups.map((g) => g.names), [['Bo'], ['Cy']]);
 });
+
+test('a planned session brings what people will be able to do to the welcome, and only the host changes it', () => {
+  const r = blank();
+  apply(r, A, { t: 'start', title: 'Base rates', goals: ['  Read a test result ', '', 'Spot regression', 7] }, 1);
+  assert.deepEqual(publicRoom(r).goals, ['Read a test result', 'Spot regression', '7']);
+  assert.match(apply(r, B, { t: 'goals', goals: ['x'] }, 2).error, /Only the host/);
+  apply(r, A, { t: 'goals', goals: Array.from({ length: 12 }, (_, i) => 'g' + i) }, 3);
+  assert.equal(publicRoom(r).goals.length, 8);
+  assert.deepEqual(publicRoom(blank()).goals, []);
+});

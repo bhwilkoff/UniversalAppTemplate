@@ -3793,6 +3793,14 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-mins { width: 3.6rem; padding: 0.25rem 0.4rem; text-align: right; font-variant-numeric: tabular-nums; }
 .plan-part-title-input { display: block; width: 100%; margin: 0.4rem 0 1.1rem -0.45rem; padding: 0.2rem 0.45rem; border: 1px solid transparent; border-radius: 0.45rem; background: transparent; color: var(--ink); font: inherit; font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 600; letter-spacing: -0.01em; }
 .plan-about-title { margin-top: 0; margin-left: 0; padding-left: 0; border: 0; }
+.plan-field-note { display: block; margin: -0.15rem 0 0.4rem; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.plan-invite { max-width: 40rem; margin: 1.75rem 0 0; }
+.plan-invite-card { margin: 0.4rem 0 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--edge, var(--rule)); border-radius: 0.75rem; background: var(--card); }
+.plan-invite-title { margin: 0 0 0.5rem; font-weight: 700; }
+.plan-invite-body { margin: 0; white-space: pre-line; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.plan-invite-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0; }
+.plan-invite-actions .btn-primary { display: inline-flex; align-items: center; gap: 0.45rem; }
+.plan-invite-actions .icon, .plan-invite-actions svg { width: 1.1em; height: 1.1em; margin: 0; }
 .plan-part-title-input:hover { border-color: var(--rule); }
 .plan-part-title-input:focus { border-color: var(--accent); background: var(--card); outline: none; }
 .plan-stage { container-type: inline-size; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 0.8rem; aspect-ratio: 16 / 10; margin: 0 0 1.75rem; padding: 2.4rem clamp(1.25rem, 5%, 3rem) clamp(1.25rem, 5%, 3rem); overflow: hidden; border-radius: 14px; background: var(--slide-paper); color: var(--slide-ink); box-shadow: 0 0 0 1px var(--edge), 0 18px 40px -24px rgba(0, 0, 0, 0.55); }
@@ -3964,6 +3972,11 @@ html.stage-in-panel .stage-corner { display: none !important; }
 /* Inside Meet, the welcome's way in for a phone. */
 .room-phone { display: flex; align-items: center; justify-content: center; gap: 2vmin; margin-top: 4vmin; }
 .room-phone[hidden] { display: none; }
+.rw-goals { margin-top: 3vmin; text-align: left; max-width: 46em; }
+.rw-goals[hidden] { display: none; }
+.rw-goals-head { margin: 0 0 1vmin; color: var(--muted); font-size: clamp(0.85rem, 2.2vmin, 1.25rem); }
+.rw-goals ul { margin: 0; padding-left: 1.2em; font-size: clamp(0.95rem, 2.6vmin, 1.5rem); line-height: 1.35; }
+.rw-goals li + li { margin-top: 0.6vmin; }
 .room-phone-qr { width: clamp(84px, 16vmin, 180px); flex: none; }
 .room-phone-qr svg { display: block; width: 100%; height: auto; border-radius: 6px; }
 .room-phone p { margin: 0; font-size: clamp(0.9rem, 2.2vmin, 1.4rem); color: var(--muted); text-align: left; max-width: 22ch; }

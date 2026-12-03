@@ -37,7 +37,7 @@ Desktop (1280)
 +-------------------------+----------------------------------------------------+
 | RUN OF SHOW   45 of 60 m |  Question                         4 min   ...     |
 | [=====|==|=======|====]  |  +----------------------------------------------+ |
-|  [i] About this session  |  |  the main stage, as everyone will see it     | |
+|  [i] Before the session |  |  the main stage, as everyone will see it     | |
 |  -------------------------|  |  (dark, 16:10)                               | |
 |  :: [deck] Opening    5m |  +----------------------------------------------+ |
 |  :: [?] What we noticed 4m|  What everyone answers  [____________________] |
@@ -59,15 +59,29 @@ back arrow (caret-left) to the run of show.
   in Meet, the one filled button.
 - **Run of show** (left). The session's minutes against its length (30,
   45, 60, or 90, chosen by pressing the total), as the same bar the cohort
-  plan uses; About this session first; then every part as a row: drag grip,
+  plan uses; Before the session first; then every part as a row: drag grip,
   the kind's icon, its title, its minutes, and the initials of anyone
   editing it. Add a part at the end opens the menu of kinds.
 - **The part** (center). Its kind and minutes in a header, the main stage
   drawn as everyone will see it, then the few fields that change it, then
   Your notes. Slides open the slide studio across the whole center.
-- **About this session.** What people will be able to do (a short list,
-  one line each), What to do before (a few lines for the people coming),
-  and Your notes for the whole session.
+- **Before the session** (Ben, December 3, 2026: "the first page ... I'm
+  not sure where that information will show up", and "What to do before
+  only works if they can see this information somewhere ahead of time").
+  What people will be able to do (a short list, one line each), shown on
+  every main stage's welcome as people arrive; What to do before; the
+  invitation as people will read it, with Create a calendar event (Google
+  Calendar's own new-event page, filled in with the title, the outcomes,
+  what to do before, and how to join, with Google Meet added; the host picks
+  the time and guests there; no permission asked and nothing kept here) and
+  Copy the invitation; and Your notes for the whole session.
+- **Opened from Drive's New** the editor goes straight into the new
+  session; the page with a button shows only when the trip to Google came
+  back with a problem.
+- **The first time** someone builds a session, five Coach callouts on the
+  real controls (run of show, Add a part, Before the session, Share, Run in
+  Meet); the compass in the header (Show me around) replays them. Seen
+  state is per browser, `hs-plan-tour-1`.
 
 ## The kinds of part
 

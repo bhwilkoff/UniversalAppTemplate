@@ -171,6 +171,7 @@
       try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
       said(''); saveState('saved'); draw();
       if (!plan.title) $('[data-plan-title]').focus();
+      setTimeout(function () { tour(false); }, 400);
       if (restored) autosave(true);
       goLive();
       // Which Google account holds the file, so Run in Meet opens the call in
@@ -321,6 +322,7 @@
     $('[data-plan-work]').hidden = !on;
     $('[data-plan-run]').hidden = !(on && fileId);
     $('[data-plan-share]').hidden = !(on && fileId);
+    $('[data-plan-tour]').hidden = !on;
     $('[data-plan-title]').hidden = !on;
     if (!on) { $('[data-plan-save]').hidden = true; return drawStart(); }
     var t = $('[data-plan-title]'); if (document.activeElement !== t) t.value = plan.title || '';
@@ -356,7 +358,7 @@
     rail.appendChild(bar);
 
     var list = el('ol', 'plan-rows');
-    list.appendChild(row('about', 'house', 'About this session', aboutLine(), '', 'say'));
+    list.appendChild(row('about', 'calendar-blank', 'Before the session', aboutLine(), '', 'say'));
     plan.parts.forEach(function (p, i) {
       // The second line names the kind only under a title of its own.
       var named = p.title && p.title !== K[p.kind].name;
@@ -383,7 +385,7 @@
   }
   function aboutLine() {
     var a = about(plan.about), n = a.outcomes.filter(function (x) { return x.trim(); }).length;
-    return n ? n + (n === 1 ? ' outcome' : ' outcomes') : 'Outcomes, before, notes';
+    return n ? n + (n === 1 ? ' outcome' : ' outcomes') + ', invitation' : 'Outcomes, invitation';
   }
   function row(id, icon, title, sub, mins, fam, warn) {
     var li = el('li', 'plan-row' + (sel === id ? ' is-on' : ''));
@@ -766,18 +768,60 @@
     }, function () { canvas.textContent = 'The drawing tools did not load. Check the connection and try again.'; });
   }
 
+  // Before the session (Ben, December 3, 2026): what people will be able to
+  // do shows on the main stage as they arrive, and with what to do before it
+  // goes into a calendar event the host makes in their own Google Calendar
+  // (its own event page, filled in; no permission asked, nothing kept here).
+  var me = null, invitePaint = null;
+  function invitation() {
+    var a = about(plan.about), outs = a.outcomes.map(function (o) { return o.trim(); }).filter(Boolean), out = [];
+    if (outs.length) { out.push('In this session, you will be able to:'); outs.forEach(function (o) { out.push('• ' + o); }); out.push(''); }
+    if (a.before.trim()) { out.push('Before the session:'); out.push(a.before.trim()); out.push(''); }
+    out.push('In the call, join the Human Shaped activity when it starts. On a phone, open humanshaped.org/room.');
+    return out.join('\n');
+  }
+  function calendarUrl() {
+    var q = new URLSearchParams({ action: 'TEMPLATE', text: (plan.title || '').trim() || 'Untitled session', details: invitation(), vcon: 'meet' });
+    if (me) q.set('authuser', me);
+    return 'https://calendar.google.com/calendar/render?' + q.toString();
+  }
   function drawAbout(v) {
     var a = plan.about = about(plan.about);
-    v.appendChild(el('h1', 'plan-part-title-input plan-about-title', 'About this session'));
+    v.appendChild(el('h1', 'plan-part-title-input plan-about-title', 'Before the session'));
     var box = el('div', 'plan-fields plan-about'); v.appendChild(box);
     var oh = el('div', 'plan-field');
     oh.appendChild(el('span', 'plan-label', 'What people will be able to do'));
+    oh.appendChild(el('span', 'plan-field-note', 'On the main stage as people arrive, and in the invitation.'));
     var mount = el('div', 'plan-outcomes'); oh.appendChild(mount); box.appendChild(oh);
     var rows = U.editRows(mount, { fields: [{ key: 'o', label: 'Outcome', max: 200 }], rows: (a.outcomes.length ? a.outcomes : ['']).map(function (o) { return { o: o }; }), add: 'Add an outcome', most: 12 });
-    function sync() { a.outcomes = rows.get().map(function (r) { return r.o || ''; }); keep(); drawRail(); }
+    function sync() { a.outcomes = rows.get().map(function (r) { return r.o || ''; }); keep(); drawRail(); paintInvite(); }
     mount.addEventListener('input', sync);
     mount.addEventListener('click', function () { setTimeout(sync); });
-    box.appendChild(field('What to do before', text(a.before, 2000, function (val) { a.before = val; }, { long: true, rows: 3, placeholder: 'Read this short piece and bring one question' })));
+    var bf = field('What to do before', text(a.before, 2000, function (val) { a.before = val; paintInvite(); }, { long: true, rows: 3, placeholder: 'Read this short piece and bring one question' }));
+    bf.insertBefore(el('span', 'plan-field-note', 'In the invitation.'), bf.children[1]);
+    box.appendChild(bf);
+
+    // The invitation, as the people coming will read it in their calendar.
+    var inv = el('section', 'plan-invite'); inv.setAttribute('aria-label', 'Invitation');
+    inv.appendChild(el('h2', 'plan-label', 'Invitation'));
+    var card = el('div', 'plan-invite-card');
+    var ct = el('p', 'plan-invite-title'), cd = el('p', 'plan-invite-body');
+    card.appendChild(ct); card.appendChild(cd); inv.appendChild(card);
+    var acts = el('p', 'actions plan-invite-actions');
+    var cal = el('a', 'btn-primary'); cal.target = '_blank'; cal.rel = 'noopener';
+    cal.appendChild(U.icon('calendar-blank')); cal.appendChild(el('span', null, 'Create a calendar event'));
+    var copy = U.button('Copy the invitation', 'btn-secondary', function () {
+      var t = ((plan.title || '').trim() || 'Untitled session') + '\n\n' + invitation();
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { said('Invitation copied.'); }, function () { said('The invitation could not be copied here.', 'problem'); });
+    });
+    acts.appendChild(cal); acts.appendChild(copy); inv.appendChild(acts);
+    v.appendChild(inv);
+    function paintInvite() { ct.textContent = (plan.title || '').trim() || 'Untitled session'; cd.textContent = invitation(); cal.href = calendarUrl(); }
+    paintInvite();
+    invitePaint = paintInvite;
+    // The calendar opens on the same Google account as this Drive session.
+    if (!me) token({}).then(function (t) { return fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + t } }); })
+      .then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) { if (j && j.user && j.user.emailAddress) { me = j.user.emailAddress; paintInvite(); } }, function () {});
     v.appendChild(notes(function () { return a.notes; }, function (val) { a.notes = val; }));
   }
 
@@ -942,6 +986,32 @@
     runIn(m[1].toLowerCase());
   });
 
+  // The first time someone builds a session, a short walk around the real
+  // controls shows what a session can hold and where things are (the add-on's
+  // own Coach callouts; Ben, December 3, 2026). Show me around replays it.
+  var TOUR = 'hs-plan-tour-1';
+  function tour(force) {
+    if (!window.Coach) return;
+    if (!force) { try { if (localStorage.getItem(TOUR)) return; } catch (e) { return; } }
+    var steps = [
+      ['.plan-rows', 'Your run of show: every part of the session in order, with its minutes against the length of the call.'],
+      ['.plan-add', 'Add slides, a question for everyone, a vote, an Ideas at Play model, a website, a shared board, a timer, or a workbook.'],
+      ['.plan-row', 'Before the session: what people will be able to do, shown as they arrive, and the calendar invitation made from it.'],
+      ['[data-plan-share]', 'Share the file to plan it together, and everyone who can edit it works with you at the same time.'],
+      ['[data-plan-run]', 'Run it in any Google Meet call, where everyone joins from the call with no account.']
+    ];
+    var i = 0;
+    function done() { window.Coach.hide(); try { localStorage.setItem(TOUR, '1'); } catch (e) {} }
+    function go() {
+      if (i >= steps.length) return done();
+      var x = steps[i];
+      window.Coach.show({ target: document.querySelector(x[0]), text: x[1], n: i + 1, of: steps.length, label: i === steps.length - 1 ? 'Start building' : 'Next', onNext: function () { i++; go(); }, onClose: done });
+    }
+    go();
+  }
+  $('[data-plan-tour]').addEventListener('click', function () { tour(true); });
+  $('[data-plan-title]').addEventListener('input', function () { if (invitePaint) invitePaint(); });
+
   // A file from Drive (or a reload of one) goes straight to Google and back
   // when this tab has no access yet; the return carries on where it was.
   $('[data-plan-drive-go]').addEventListener('click', function () { need({ go: 'drive', drive: drive }, { install: true }, function () { $('[data-plan-drive]').hidden = true; fromDrive(); }); });
@@ -952,10 +1022,13 @@
   if (go.then === 'call') callAfterOpen = true;
   if (go.addon) fromAddon = true;
   if (drive) {
-    $('[data-plan-start]').hidden = true; $('[data-plan-drive]').hidden = false;
+    // Straight into the session: the page with a button shows only when the
+    // trip to Google came back with a problem (Ben, December 3, 2026).
+    $('[data-plan-start]').hidden = true;
     $('[data-plan-drive-go]').textContent = drive.action === 'create' ? 'Make the session in your Drive' : 'Open the session';
-    if (D.connected({ hint: drive.user, install: true })) { $('[data-plan-drive]').hidden = true; fromDrive(); }
+    if (D.connected({ hint: drive.user, install: true })) fromDrive();
     else if (!(land && land.error)) { said('Going to Google…'); D.redirect({ hint: drive.user, install: true }, { go: 'drive', drive: drive }); }
+    else $('[data-plan-drive]').hidden = false;
   } else {
     draw();
     if (go.go === 'create') create();

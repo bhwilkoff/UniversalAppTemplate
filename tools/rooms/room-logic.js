@@ -17,7 +17,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function int(v, lo, hi) { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; }
 
 export function blank() {
-  return { on: false, host: null, hostName: '', hostLeft: null, title: '', talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, workbook: null, wbAnswers: {}, seq: 0 };
+  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, workbook: null, wbAnswers: {}, seq: 0 };
 }
 
 // A website a host shows by its address: https only, and never this site or the
@@ -125,12 +125,14 @@ export function stanceCounts(room) {
   return out;
 }
 
+function goalsOf(v) { return (Array.isArray(v) ? v : []).map((g) => line(g, 200)).filter(Boolean).slice(0, 8); }
+
 export function publicRoom(room, here) {
   here = here || { people: [], count: 0, hostHere: false, stages: [] };
   const q = room.question;
   const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true } : null;
   return {
-    on: room.on, host: room.host, hostName: room.hostName, title: room.title, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
+    on: room.on, host: room.host, hostName: room.hostName, title: room.title, goals: room.goals || [], talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
     question: q ? { id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open } : null,
     summary: summary(room),
     notes: room.notes, board: room.board, page, mstate: room.page && room.page.together && room.mstate ? room.mstate : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
@@ -179,7 +181,7 @@ function cleanAnswer(q, m) {
   return body ? { body } : null;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -195,6 +197,7 @@ export function apply(room, who, m, now, opts) {
       if (room.on) return isHost ? {} : { error: 'Someone has already started this room.' };
       room.on = true; room.host = who.pid; room.hostName = who.name || ''; room.hostLeft = null;
       room.title = line(m.title, LIMITS.title);
+      room.goals = goalsOf(m.goals);
       return { room: true };
     }
     case 'claim': {
@@ -210,6 +213,8 @@ export function apply(room, who, m, now, opts) {
       return { room: true };
     }
     case 'title': room.title = line(m.title, LIMITS.title); return { room: true };
+    // What people will be able to do, from a planned session: on the welcome.
+    case 'goals': room.goals = goalsOf(m.goals); return { room: true };
     case 'talk': {
       room.talk = text(m.text, LIMITS.talk); room.talkV += 1;
       if (m.title != null) room.title = line(m.title, LIMITS.title);
