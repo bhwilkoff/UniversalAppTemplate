@@ -146,3 +146,23 @@ Build (each: design rule first, build, test in a real call, log):
 ### 2026-12-03, tick 5
 - **K4 setup:** test cohort "(delete me) Calendar test" (a66a271a…, Ben leads it). Enrolled @benhstest1. "acr reviewer" cannot enroll: enrollment needs a linked GitHub account (`private.enrollment_needs_github`), so that account and reviewerarc@gmail.com join as guests, which tests the guest path too. Session 1's call is meet.google.com/gzg-fwhb-qtz; the breakout pool has 8 of 8 rooms free.
 - **Plan for the call:** leader in Browser 7 (benwilkoff); room A: @benhstest1 (Browser 3) and acr reviewer (Browser 5, guest); room B: reviewerarc (Browser 4, guest). Steps: everyone opens Human Shaped; leader launches two rooms by hand; each learner sees Join your room and arrives; the rooms' clock and the two-minute warning; a help request from room A; a message to all rooms; Bring everyone back; then Place (a late joiner) and Move once D3 merges. Evidence: screenshots of my windows only, plus the `groups`, `group_members`, and signal rows.
+
+### 2026-12-03, tick 6: the first real breakout call (K4, step 0)
+Call meet.google.com/gzg-fwhb-qtz, test cohort a66a271a…, leader Browser 7 (benwilkoff), learners @benhstest1 (Browser 3, enrolled) and acr reviewer (Browser 5, guest). reviewerarc (Browser 4) stopped at "Install and join activity" (installing grants the add-on email and profile: needs Ben's yes, so skipped).
+**Worked, seen in the windows and the database:**
+- Launch: two rooms (Room 1 cit-vxty-ywa: benhstest1; Room 2 cuz-cwwb-fon: acr reviewer), `groups` and `group_members` rows correct, pool leases taken.
+- The learner's stage banner "Your breakout room is open. Open your panel"; the panel's "Go to your room", the rooms' clock, and "Join your room" (opens the room in a new tab).
+- In the room: "You are in your room", the clock, "Ask your leader to come"; the leader's list showed "1 of 1 there" and "benhstest1 asks you to come"; Done cleared it.
+- At zero the room's panel said "Come back to the main room. The time in the rooms is up" with "Back to the main room" (opens the main call).
+- End breakouts set `ended_at`, dropped the room links, and freed all 8 pool rooms.
+**Bugs and gaps found:**
+1. **Early panels sit outside the activity.** Learners who open Human Shaped before the leader opens the stage are not in the activity; Meet replaces their panel with "Only a single instance of an activity can be in use at a time / Join activity". Until they press it the leader's counts are wrong.
+2. **"Learners see" presence is wrong all call:** "0 of 1 have Human Shaped open / Not open yet: benhstest1" stayed after benhstest1 joined the activity, went to a room, and came back.
+3. **The leader is not told who is back** in the main room after the clock ends (K1 gap 3).
+4. **A help request outlives the room:** "asks you to come" stayed after the learner left, until Done.
+5. **The leader's breakout controls are below the fold** in Session (Call everyone back, Add 5 minutes, Message every room, End breakouts sit under the room list), and Tools shows an empty "Send to breakouts" view while rooms run. D3's card puts them in This part.
+6. **After End breakouts the panel kept the "In breakouts" chip and the stale "Learners see" card** although the database had ended the rooms.
+7. **The header clock showed the part's time** (3:51) while the rooms ran on their own 3 minutes; two clocks, no label.
+8. **Guests can only get in with "Install and join activity"**, a permissions grant, which a first-time guest may not expect.
+**Not yet tested:** Call everyone back early, Add 5 minutes, Message every room, Visit, two people in one room, Place and Move.
+**Testing lesson:** a tab the add-on opens (room, main call) leaves my tab group when its opener tab closes; leave calls with Meet's own Leave button, never by closing the opener.
