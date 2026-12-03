@@ -100,6 +100,7 @@ newcomer cannot see by looking, so it earns its sentence).
 | Instructions | A few words stay on everyone's screen while they work. | Card |
 | Timer | A countdown on the main stage while people work. | Clock |
 | Workbook | Questions and tables each person fills in, and you can read everyone's. | Workbook |
+| Video | Everyone watches one video together, and you play and pause it for everyone. | (new, December 3, 2026) |
 
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach

@@ -3,11 +3,11 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
-const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook'];
+const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook', 'video'];
 const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank'];
 export const TAKE_OVER_MS = 60000;
 
@@ -17,7 +17,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function int(v, lo, hi) { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; }
 
 export function blank() {
-  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, workbook: null, wbAnswers: {}, seq: 0 };
+  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0 };
 }
 
 // A website a host shows by its address: https only, and never this site or the
@@ -90,6 +90,51 @@ export function workbookAnswers(room) {
   return { id: w.id, title: w.title, blocks: w.blocks, people: Object.keys(all).map((id) => ({ name: all[id].name, a: all[id].a, at: all[id].at })).sort((x, y) => x.at - y.at) };
 }
 
+// Video together (ADDON-DESIGN.md): a video file at its https address, an
+// archive.org item (and the file in it, by its download address), or a
+// YouTube video by its id. assets/video-sync-lib.js sourceOk makes the same
+// check for the panel (tools/test/video-sync.test.mjs keeps them the same).
+const VIDEO_FILE = /\.(mp4|webm|m4v|mov)$/i, ARCHIVE_ID = /^[A-Za-z0-9._-]{1,100}$/, YT_ID = /^[A-Za-z0-9_-]{11}$/;
+export function videoSrc(src) {
+  if (!src || typeof src !== 'object') return null;
+  if (src.kind === 'youtube') return YT_ID.test(src.id || '') ? { kind: 'youtube', id: src.id, url: null } : null;
+  if (src.kind === 'archive') {
+    if (!ARCHIVE_ID.test(src.id || '')) return null;
+    const url = src.url ? String(src.url) : null;
+    if (url && (!url.startsWith('https://archive.org/download/' + src.id + '/') || url.length > LIMITS.url)) return null;
+    const out = { kind: 'archive', id: src.id, url };
+    const file = url ? decodeURIComponent(url.slice(('https://archive.org/download/' + src.id + '/').length)) : '';
+    if (file && VIDEO_FILE.test(file)) out.file = file;
+    return out;
+  }
+  if (src.kind === 'file') {
+    let x;
+    try { x = new URL(String(src.url || '')); } catch (e) { return null; }
+    if (x.protocol !== 'https:' || x.username || x.password || !VIDEO_FILE.test(x.pathname) || x.href.length > LIMITS.url) return null;
+    return { kind: 'file', id: null, url: x.href };
+  }
+  return null;
+}
+function sameSrc(a, b) { return !!a && !!b && a.kind === b.kind && a.id === b.id && a.url === b.url; }
+// Where the room's video is at `now`, by the room's own clock.
+export function videoAt(v, now) {
+  if (!v) return 0;
+  return v.playing ? Math.max(0, v.pos + (now - v.at) / 1000 * v.rate) : v.pos;
+}
+const WATCH = ['press', 'buffer', 'own', 'sync', 'catching'];
+// The leader's line, counted from each stage's last report: fresh ones only,
+// from stages still connected, with no names.
+export function watchCounts(room, now, live) {
+  const out = { sync: 0, catching: 0, own: 0, press: 0, buffer: 0, total: 0 };
+  const all = room.vreports || {};
+  Object.keys(all).forEach((pid) => {
+    const r = all[pid];
+    if (!r || now - r.at > LIMITS.reportMs || (live && !live.has(pid))) return;
+    out[r.s] += 1; out.total += 1;
+  });
+  return out;
+}
+
 export function repoOk(owner, repo) { return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner || '') && /^[A-Za-z0-9._-]{1,100}$/.test(repo || '') && !/^\.+$/.test(repo); }
 
 // What everyone may see. Who answered what never leaves the room.
@@ -140,7 +185,8 @@ export function publicRoom(room, here) {
     canTakeOver: room.on && !here.hostHere && room.hostLeft != null, worksOpen: room.worksOpen === true,
     workbook: room.workbook ? { id: room.workbook.id, title: room.workbook.title, blocks: room.workbook.blocks, open: room.workbook.open } : null,
     wbCount: room.workbook ? Object.keys(room.wbAnswers || {}).length : 0,
-    groups: room.groups ? room.groups.map((g) => ({ link: g.link, members: g.members.slice(), names: (g.names || []).slice() })) : null
+    groups: room.groups ? room.groups.map((g) => ({ link: g.link, members: g.members.slice(), names: (g.names || []).slice() })) : null,
+    video: room.video ? Object.assign({}, room.video, { src: Object.assign({}, room.video.src), watch: room.watch || null }) : null
   };
 }
 
@@ -181,7 +227,7 @@ function cleanAnswer(q, m) {
   return body ? { body } : null;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -230,6 +276,7 @@ export function apply(room, who, m, now, opts) {
       if (m.show === 'question' && !room.question) return { error: 'Ask a question first.' };
       if (m.show === 'page' && !room.page) return { error: 'Choose a page first.' };
       if (m.show === 'board' && !room.board) return { error: 'Say what everyone should add first.' };
+      if (m.show === 'video' && !room.video) return { error: 'Put a video up first.' };
       room.show = m.show;
       return { room: true };
     }
@@ -445,6 +492,55 @@ export function apply(room, who, m, now, opts) {
       if (JSON.stringify(next.a).length > LIMITS.wbPerson) return { error: 'That is more than a workbook can hold.' };
       room.wbAnswers[who.pid] = next;
       return { room: true, wbMine: { id: w.id, a: next.a } };
+    }
+    // Video together: the leader's panel says play, pause, a jump, or a new
+    // video; the room stamps when, by its own clock, so no device's clock
+    // matters, and every stage steers its own copy toward it.
+    case 'video': {
+      if (m.off === true) {
+        room.video = null; room.vreports = {}; room.watch = null;
+        if (room.show === 'video') room.show = room.talk ? 'slides' : 'welcome';
+        return { room: true };
+      }
+      const v = room.video;
+      const fin = (x) => x != null && x !== '' && Number.isFinite(Number(x));
+      const clampAt = (x) => Math.max(0, Math.min(LIMITS.videoAt, Math.round(Number(x) * 100) / 100));
+      const rate = fin(m.rate) ? Math.max(0.25, Math.min(2, Number(m.rate))) : null;
+      if (m.src != null) {
+        const src = videoSrc(m.src);
+        if (!src) return { error: 'That video cannot be played here.' };
+        if (!v || !sameSrc(v.src, src)) {
+          room.vreports = {}; room.watch = null;
+          room.video = { src, name: line(m.name, LIMITS.title), playing: m.playing === true, pos: fin(m.pos) ? clampAt(m.pos) : 0, rate: rate || 1, at: now, seq: ((v && v.seq) || 0) + 1 };
+          room.show = 'video';
+          return { room: true };
+        }
+      }
+      if (!v) return { error: 'Put a video up first.' };
+      let pos = videoAt(v, now);
+      if (fin(m.pos)) pos = Number(m.pos);
+      if (fin(m.by)) pos += Number(m.by);
+      v.pos = clampAt(pos);
+      if (typeof m.playing === 'boolean') v.playing = m.playing;
+      if (rate) v.rate = rate;
+      if (m.name != null) v.name = line(m.name, LIMITS.title);
+      v.at = now; v.seq += 1;
+      if (m.src != null || m.show === true) room.show = 'video';
+      return { room: true };
+    }
+    // Each stage's state and how far off it is, every few seconds: kept in
+    // memory for the leader's counts, never saved, never named.
+    case 'vreport': {
+      if (!room.video || !WATCH.includes(m.s) || m.lead === true) return {};
+      const off = Number(m.off);
+      room.vreports = room.vreports || {};
+      room.vreports[who.pid] = { s: m.s, off: Number.isFinite(off) ? Math.max(-LIMITS.videoAt, Math.min(LIMITS.videoAt, Math.round(off * 100) / 100)) : 0, at: now };
+      return { watch: true };
+    }
+    // A timed ping: the room's clock, for each stage to estimate it.
+    case 'time': {
+      const c = Number(m.c);
+      return { reply: { t: 'time', c: Number.isFinite(c) ? c : null, s: now } };
     }
     case 'wbCollect': {
       const all = workbookAnswers(room);

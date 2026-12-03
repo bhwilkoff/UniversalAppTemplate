@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, blank, publicRoom, summary, hostWords, hostWorks, meetOk, workbookBlocks, repoOk, siteOk, stanceCounts, TAKE_OVER_MS, LIMITS } from '../rooms/room-logic.js';
+import { apply, blank, publicRoom, summary, hostWords, hostWorks, meetOk, workbookBlocks, repoOk, siteOk, stanceCounts, videoSrc, videoAt, watchCounts, TAKE_OVER_MS, LIMITS } from '../rooms/room-logic.js';
 
 const A = { pid: 'a', name: 'Ana', isHere: () => true }, B = { pid: 'b', name: 'Bo', isHere: () => true };
 function started() { const r = blank(); apply(r, A, { t: 'start', title: 'Hello' }, 1); return r; }
@@ -14,7 +14,7 @@ test('the first to start is the host, and nobody else can start over them', () =
 
 test('only the host runs the room', () => {
   const r = started();
-  ['talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect'].forEach((t) => {
+  ['talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video'].forEach((t) => {
     assert.match(apply(r, B, { t }, 2).error, /Only the host/, t);
   });
 });
@@ -397,4 +397,113 @@ test('a planned session brings what people will be able to do to the welcome, an
   apply(r, A, { t: 'goals', goals: Array.from({ length: 12 }, (_, i) => 'g' + i) }, 3);
   assert.equal(publicRoom(r).goals.length, 8);
   assert.deepEqual(publicRoom(blank()).goals, []);
+});
+
+// Video together (ADDON-DESIGN.md): the room keeps one state, stamped by its
+// own clock, and every stage steers toward it.
+const FILM = { kind: 'archive', id: 'Popeye_forPresident', url: 'https://archive.org/download/Popeye_forPresident/Popeye_forPresident_512kb.mp4' };
+
+test('a host puts a video up, and the room stamps it with its own clock', () => {
+  const r = started();
+  assert.equal(apply(r, A, { t: 'video', src: FILM, name: 'Popeye', at: 5, seq: 99 }, 1000).room, true);
+  assert.equal(r.show, 'video');
+  assert.deepEqual(r.video, { src: { ...FILM, file: 'Popeye_forPresident_512kb.mp4' }, name: 'Popeye', playing: false, pos: 0, rate: 1, at: 1000, seq: 1 });
+});
+
+test('play, pause, and a jump are worked out on the room clock', () => {
+  const r = started();
+  apply(r, A, { t: 'video', src: FILM }, 1000);
+  apply(r, A, { t: 'video', playing: true }, 2000);
+  assert.equal(r.video.pos, 0); assert.equal(r.video.at, 2000); assert.equal(r.video.playing, true);
+  assert.equal(videoAt(r.video, 12000), 10);
+  apply(r, A, { t: 'video', playing: false }, 12500);
+  assert.equal(r.video.pos, 10.5); assert.equal(videoAt(r.video, 99999), 10.5);
+  apply(r, A, { t: 'video', by: -10 }, 13000);
+  assert.equal(r.video.pos, 0.5);
+  apply(r, A, { t: 'video', by: -10 }, 13001);
+  assert.equal(r.video.pos, 0, 'never before the start');
+  apply(r, A, { t: 'video', pos: 90, playing: true, rate: 9 }, 14000);
+  assert.equal(r.video.pos, 90); assert.equal(r.video.rate, 2, 'rate is held to 0.25 to 2');
+  assert.equal(r.video.seq, 6);
+});
+
+test('a video message that is not a video is refused, and nothing changes', () => {
+  const r = started();
+  assert.match(apply(r, A, { t: 'video', playing: true }, 1).error, /video up first/);
+  for (const src of [
+    { kind: 'file', url: 'http://example.com/a.mp4' },
+    { kind: 'file', url: 'https://example.com/page.html' },
+    { kind: 'file', url: 'https://example.com/' + 'a'.repeat(LIMITS.url) + '.mp4' },
+    { kind: 'archive', id: 'bad id' },
+    { kind: 'archive', id: 'item', url: 'https://elsewhere.example/download/item/a.mp4' },
+    { kind: 'youtube', id: 'short' },
+    { kind: 'site', url: 'https://example.com/a.mp4' },
+    'https://example.com/a.mp4'
+  ]) assert.match(apply(r, A, { t: 'video', src }, 1).error, /cannot be played/, JSON.stringify(src).slice(0, 80));
+  assert.equal(r.video, null);
+  assert.notEqual(r.show, 'video');
+});
+
+test('a new video starts its own counts; the same one keeps its place', () => {
+  const r = started();
+  apply(r, A, { t: 'video', src: FILM }, 1000);
+  apply(r, A, { t: 'video', playing: true }, 1000);
+  apply(r, B, { t: 'vreport', s: 'sync', off: 0.1 }, 2000);
+  apply(r, A, { t: 'video', src: FILM }, 3000);
+  assert.equal(r.video.pos, 2, 'the same video keeps going');
+  assert.equal(Object.keys(r.vreports).length, 1);
+  apply(r, A, { t: 'video', src: { kind: 'youtube', id: 'dQw4w9WgXcQ' } }, 4000);
+  assert.equal(r.video.pos, 0); assert.equal(r.video.playing, false);
+  assert.deepEqual(r.vreports, {});
+});
+
+test('a late joiner gets the video with the room, with its counts and no names', () => {
+  const r = started();
+  apply(r, A, { t: 'video', src: FILM }, 1000);
+  apply(r, B, { t: 'vreport', s: 'press' }, 1100);
+  r.watch = watchCounts(r, 1200, new Set(['b']));
+  const pub = publicRoom(r);
+  assert.equal(pub.video.src.id, FILM.id);
+  assert.deepEqual(pub.video.watch, { sync: 0, catching: 0, own: 0, press: 1, buffer: 0, total: 1 });
+  assert.ok(!JSON.stringify(pub).includes('vreports'));
+  pub.video.src.id = 'changed';
+  assert.equal(r.video.src.id, FILM.id, 'what goes out is a copy');
+});
+
+test('stage reports count only while fresh, connected, and not the leader\'s own', () => {
+  const r = started();
+  assert.deepEqual(apply(r, B, { t: 'vreport', s: 'sync' }, 1), {}, 'no video, nothing kept');
+  apply(r, A, { t: 'video', src: FILM }, 1000);
+  apply(r, B, { t: 'vreport', s: 'sync', off: 0.1 }, 1000);
+  apply(r, { pid: 'c' }, { t: 'vreport', s: 'catching', off: 1.4 }, 1000);
+  apply(r, { pid: 'd' }, { t: 'vreport', s: 'own' }, 1000);
+  apply(r, { pid: 'e' }, { t: 'vreport', s: 'sync', lead: true }, 1000);
+  assert.deepEqual(apply(r, { pid: 'f' }, { t: 'vreport', s: 'asleep' }, 1000), {});
+  assert.deepEqual(watchCounts(r, 2000), { sync: 1, catching: 1, own: 1, press: 0, buffer: 0, total: 3 });
+  assert.equal(watchCounts(r, 2000, new Set(['b', 'c'])).total, 2, 'a stage that left is not counted');
+  assert.equal(watchCounts(r, 1000 + LIMITS.reportMs + 1).total, 0, 'an old report is not counted');
+});
+
+test('taking the video down clears it and its counts, and it cannot be shown again', () => {
+  const r = started();
+  apply(r, A, { t: 'talk', text: '# Hi' }, 1);
+  apply(r, A, { t: 'video', src: FILM }, 2);
+  apply(r, B, { t: 'vreport', s: 'sync' }, 3);
+  apply(r, A, { t: 'video', off: true }, 4);
+  assert.equal(r.video, null); assert.deepEqual(r.vreports, {}); assert.equal(r.show, 'slides');
+  assert.ok(apply(r, A, { t: 'show', show: 'video' }, 5).error);
+});
+
+test('a timed ping is answered with the room clock', () => {
+  const r = blank();
+  assert.deepEqual(apply(r, B, { t: 'time', c: 123.5 }, 777).reply, { t: 'time', c: 123.5, s: 777 });
+  assert.deepEqual(apply(r, B, { t: 'time', c: 'x' }, 778).reply, { t: 'time', c: null, s: 778 });
+});
+
+test('videoSrc keeps the file of an archive.org item and refuses everything else (negative control)', () => {
+  assert.equal(videoSrc(FILM).file, 'Popeye_forPresident_512kb.mp4');
+  assert.equal(videoSrc({ kind: 'archive', id: 'x' }).url, null);
+  assert.equal(videoSrc({ kind: 'youtube', id: 'dQw4w9WgXcQ', url: 'https://elsewhere' }).url, null);
+  assert.equal(videoSrc(null), null);
+  assert.equal(videoSrc({ kind: 'file', url: 'https://user:pw@example.com/a.mp4' }), null);
 });

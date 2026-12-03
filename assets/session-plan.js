@@ -13,6 +13,8 @@
 //   { kind: 'vote', title, prompt }                      Propose and vote: ideas, then votes
 //   { kind: 'draw', title, elements? }                   Draw together: the shared whiteboard,
 //                                                        set up ahead with Excalidraw elements
+//   { kind: 'video', title, url }                        Video together: a YouTube, archive.org,
+//                                                        or video file link (VideoSyncLib.parseSource)
 //   Any part may also keep minutes (how long it should take) and notes (for
 //   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
@@ -60,6 +62,12 @@
     return out;
   }
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
+  // The video a part's link names (assets/video-sync-lib.js), looked up when
+  // asked, so this file loads in any order.
+  function videoOf(url) {
+    var VS = root.VideoSyncLib || (typeof require === 'function' ? require('./video-sync-lib.js') : null);
+    return VS && typeof url === 'string' && url.length <= 2000 ? VS.parseSource(url) : null;
+  }
   function https(u) { return /^https:\/\/\S+$/.test(String(u || '')) && String(u).length <= 2000; }
 
   // The parts that can run, cut to size; anything else is dropped.
@@ -82,6 +90,7 @@
       if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
       if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
       if (p.kind === 'draw') { var d = { kind: 'draw', title: title || 'Draw together' }, els = drawing(p.elements); if (els.length) d.elements = els; return d; }
+      if (p.kind === 'video') return videoOf(p.url) ? { kind: 'video', title: title || 'Video', url: String(p.url).trim() } : null;
       return null;
     }).filter(Boolean);
   }
@@ -99,6 +108,8 @@
     if (p.kind === 'clock') return [{ t: 'clock', seconds: p.minutes * 60, label: p.title }];
     if (p.kind === 'workbook') return [{ t: 'workbook', title: p.title, blocks: p.blocks }];
     if (p.kind === 'vote') return [{ t: 'board', prompt: p.prompt }];
+    // Paused at the start: the leader presses Play once everyone has joined it.
+    if (p.kind === 'video') { var src = videoOf(p.url); return src ? [{ t: 'video', src: src, name: p.title, playing: false, pos: 0 }] : []; }
     if (p.kind === 'draw') {
       var m = [{ t: 'draw', clear: true }], els = p.elements || [];
       for (var i = 0; i < els.length; i += 150) m.push({ t: 'strokes', elements: els.slice(i, i + 150) });

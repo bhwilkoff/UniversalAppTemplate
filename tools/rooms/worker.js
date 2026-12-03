@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostWords, hostWorks, siteOk, REACTIONS, LIMITS } from './room-logic.js';
+import { apply, blank, publicRoom, hostWords, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -131,7 +131,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.room = blank();
     this.timer = null; this.saveTimer = null; this.floats = []; this.floatTimer = null; this.dirty = false; this.alarmAt = 0;
-    this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false;
+    this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.watchTimer = null;
     // A room lasts one call, so storage only carries it across a restart. When
     // storage refuses (seen November 23, 2026: every room with saved state threw
     // 1101 on waking, and the whole call lost its room), the room goes on from
@@ -191,10 +191,11 @@ export class Room extends DurableObject {
 
   here() {
     const all = this.sockets(), people = {}, host = this.room.host;
-    all.forEach((s) => { if (s.who.role !== 'stage' || !people[s.who.pid]) people[s.who.pid] = { id: s.who.pid, name: s.who.name || (people[s.who.pid] || {}).name || '' }; });
+    // A cohort stage's own connection for a video (role 'watch') is not a person.
+    all.forEach((s) => { if (s.who.role === 'watch') return; if (s.who.role !== 'stage' || !people[s.who.pid]) people[s.who.pid] = { id: s.who.pid, name: s.who.name || (people[s.who.pid] || {}).name || '' }; });
     return {
       people: Object.values(people), count: Object.keys(people).length,
-      hostHere: !!host && all.some((s) => s.who.pid === host),
+      hostHere: !!host && all.some((s) => s.who.pid === host && s.who.role !== 'watch'),
       stages: [...new Set(all.filter((s) => s.who.role === 'stage').map((s) => s.who.pid))]
     };
   }
@@ -223,7 +224,7 @@ export class Room extends DurableObject {
   }
   save() {
     if (!this.room.on) return;
-    const { html, drawing, ...kept } = this.room;
+    const { html, drawing, vreports, watch, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
@@ -265,7 +266,7 @@ export class Room extends DurableObject {
       if (typeof m.secret !== 'string' || m.secret.length < 16 || m.secret.length > 128) return this.send(ws, { t: 'error', text: 'This device could not be recognized.' });
       me.pid = await pidOf(m.secret);
       me.name = String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.name);
-      me.role = m.role === 'stage' ? 'stage' : 'panel';
+      me.role = m.role === 'stage' ? 'stage' : m.role === 'watch' ? 'watch' : 'panel';
       ws.serializeAttachment(me);
       if (me.pid === this.room.host) this.room.hostLeft = null;
       const a = this.room.answers[me.pid], q = this.room.question;
@@ -346,7 +347,22 @@ export class Room extends DurableObject {
     if (did.drawing) { this.toStages({ t: 'drawing', elements: [] }); this.drawingSoon(); }
     if (did.myWork !== undefined) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'myWork', url: did.myWork }); });
     if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'mine', mine: did.mine }); });
+    if (did.watch) this.watchSoon();
     if (did.room) this.soon();
+  }
+
+  // The leader's Watching line: counted from the stages' reports at most every
+  // two seconds, and sent only when a count changed.
+  watchSoon() {
+    if (this.watchTimer) return;
+    this.watchTimer = setTimeout(() => {
+      this.watchTimer = null;
+      const live = new Set(this.sockets().map((s) => s.who.pid));
+      const c = watchCounts(this.room, Date.now(), live);
+      if (JSON.stringify(c) === JSON.stringify(this.room.watch)) return;
+      this.room.watch = c;
+      this.soonQuiet();
+    }, 2000);
   }
 
   // Who is here changed, and the room did not.

@@ -1,0 +1,34 @@
+/* Video together (ADDON-DESIGN.md): the stage's player and the panel's video
+   card. Colors come from site.css's tokens, light and dark. */
+
+/* The stage: the player fills the stage; a bar under it holds the stage's own
+   controls, never over the picture (YouTube's player may not be covered). */
+.stage-app[data-view="video"]:not([hidden]) { grid-template-rows: minmax(0, 1fr); }
+.vt-frame { background: #000; display: grid; }
+.vt { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; height: 100%; }
+.vt-player { position: relative; min-height: 0; overflow: hidden; background: #000; }
+.vt-video, .vt-yt { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
+.vt-yt iframe { display: block; width: 100%; height: 100%; border: 0; }
+.vt-yt { min-width: 200px; min-height: 200px; }
+.vt-press { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); }
+.vt-press[hidden] { display: none; }
+.vt-join { font-size: clamp(1rem, 3vmin, 1.5rem); min-height: 56px; padding: 0 28px; }
+.vt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; background: var(--paper); color: var(--ink); font-size: clamp(0.85rem, 1.8vmin, 1.05rem); }
+.vt-name { font-weight: 600; }
+.vt-line { color: var(--muted); }
+.vt-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.vt-bar [hidden] { display: none; }
+.vt-diag { flex-basis: 100%; font: 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+
+/* The panel's video card (video-part.js). */
+.vp { display: grid; gap: 8px; }
+.vp-now { display: flex; align-items: baseline; gap: 10px; }
+.vp-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
+.vp-state { color: var(--muted); }
+.vp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.vp-row .btn-primary, .vp-row .btn-secondary { min-height: 40px; }
+.vp-watch { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.vp-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.vp-line { margin: 0; font-size: 0.85rem; }
+.vp-mark { display: grid; gap: 6px; }
+.vp-mark-word { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

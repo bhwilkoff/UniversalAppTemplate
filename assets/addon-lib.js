@@ -458,6 +458,12 @@
       var ms = together && v.mstate && typeof v.mstate.state === 'string' && v.mstate.state.length <= 20000 ? { state: v.mstate.state, seq: Math.max(0, Math.floor(num(v.mstate.seq) || 0)) } : null;
       return pu ? { mode: 'page', part: part, page: { url: pu, v: Math.max(0, Math.floor(num(v.page.v) || 0)), name: cut(v.page.name || '', 80), together: together }, mstate: ms, html: null } : null;
     }
+    // Video together (ADDON-DESIGN.md): the room's video state, and the call's
+    // code so the stage can reach the room for its clock and to report.
+    if (v.mode === 'video' && v.video) {
+      var vs = videoOf(v.video);
+      return vs ? { mode: 'video', part: part, video: vs, room: /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v.room || '') ? v.room : null, lead: v.lead === true } : null;
+    }
     if (v.mode === 'roomboard' && Array.isArray(v.notes)) {
       return { mode: 'roomboard', part: part, prompt: cut(v.prompt || '', 500), host: v.host === true, cohort: true,
         notes: v.notes.slice(0, 200).map(function (n) { return { id: cut(n.id || '', 20), text: cut(n.text || '', 280), name: cut(n.name || '', 60), votes: Math.max(0, Math.floor(num(n.votes) || 0)), mine: n.mine === true, by: n.by === true }; }) };
@@ -469,6 +475,20 @@
     if (v.mode === 'slides') { var sl = slidesOf(v.slides); return sl ? { mode: 'slides', part: part, slides: sl } : null; }
     if (v.mode === 'scene') { var sc = sceneOf(v.scene); return sc ? { mode: 'scene', part: part, scene: sc } : null; }
     return null;
+  }
+  // A video's state as the room keeps it (tools/rooms/room-logic.js videoSrc).
+  function videoOf(x) {
+    var s = x && x.src;
+    if (!s || ['file', 'archive', 'youtube'].indexOf(s.kind) < 0) return null;
+    if (s.kind === 'youtube' && !/^[A-Za-z0-9_-]{11}$/.test(s.id || '')) return null;
+    if (s.kind === 'archive' && !/^[A-Za-z0-9._-]{1,100}$/.test(s.id || '')) return null;
+    var url = typeof s.url === 'string' && /^https:\/\/\S+$/.test(s.url) && s.url.length <= 2000 ? s.url : null;
+    if (s.kind === 'file' && !url) return null;
+    var src = { kind: s.kind, id: s.kind === 'file' ? null : s.id, url: s.kind === 'youtube' ? null : url };
+    if (s.kind === 'archive' && typeof s.file === 'string') src.file = cut(s.file, 300);
+    var w = x.watch && typeof x.watch === 'object' ? x.watch : null;
+    return { src: src, name: cut(x.name || '', 120), playing: x.playing === true, pos: Math.max(0, num(x.pos) || 0), rate: Math.max(0.25, Math.min(2, num(x.rate) || 1)), at: num(x.at) || 0, seq: Math.max(0, Math.floor(num(x.seq) || 0)),
+      watch: w ? { sync: num(w.sync) || 0, catching: num(w.catching) || 0, own: num(w.own) || 0, press: num(w.press) || 0, buffer: num(w.buffer) || 0, total: num(w.total) || 0 } : null };
   }
   // The path view's rows (RosterLib.pathView): a label, a count, and a
   // share of the longest bar, for each stage, and how many are sharing.
@@ -577,6 +597,7 @@
       case 'roomboard': return 'Propose and vote';
       case 'roomwelcome': return 'The welcome';
       case 'roomdraw': return 'Drawing together';
+      case 'video': return 'A video' + (v.video && v.video.name ? ': ' + q(v.video.name) : '');
       case 'part': return v.roomClock ? 'A clock' + (v.part && v.part.name ? ': ' + q(v.part.name) : '') : v.part && v.part.name ? 'This part’s title' : 'Nothing yet';
       default: return v.part && v.part.name ? 'This part\u2019s title' : 'Nothing yet';
     }
@@ -619,6 +640,7 @@
     if (s.waiting) return s.reflection ? '' : 'Answer the question';
     if (s.showing === 'board') return 'Propose an idea, and vote';
     if (s.showing === 'page') return 'Try the website on your screen';
+    if (s.showing === 'video') return 'Watch the video together';
     return '';
   }
   function learnerWhat(part, first) {

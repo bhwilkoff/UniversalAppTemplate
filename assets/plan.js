@@ -24,7 +24,8 @@
     { key: 'model', name: 'Interactive model', icon: 'cube', fam: 'do', what: 'Everyone explores an Ideas at Play model, each on their own or all together.' },
     { key: 'card', name: 'Instructions', icon: 'megaphone-simple', fam: 'say', what: 'A few words stay on everyone’s screen while they work.' },
     { key: 'clock', name: 'Timer', icon: 'clock', fam: 'rest', what: 'A countdown on the main stage while people work.' },
-    { key: 'workbook', name: 'Workbook', icon: 'book-open-text', fam: 'do', what: 'Questions and tables each person fills in, and you can read everyone’s.' }
+    { key: 'workbook', name: 'Workbook', icon: 'book-open-text', fam: 'do', what: 'Questions and tables each person fills in, and you can read everyone’s.' },
+    { key: 'video', name: 'Video', icon: 'play', fam: 'say', what: 'Everyone watches one video together, and you play and pause it for everyone.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
   var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order']];
@@ -37,7 +38,7 @@
     fetch(ROOMS + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
       .then(function (c) { framing[url] = c; then(c); }, function () { then(null); });
   }
-  var DEFAULT_MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10 };
+  var DEFAULT_MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10, video: 5 };
 
   var plan = null, sel = 'about', studio = null, fileId = null, files = null;
   var drive = null, timer = null, saving = null, again = false, quiet = false, last = null;
@@ -309,6 +310,7 @@
     if (p.kind === 'card') return 'Needs words';
     if (p.kind === 'clock') return 'Needs minutes';
     if (p.kind === 'workbook') return 'Needs a block';
+    if (p.kind === 'video') return 'Needs a video';
     if (p.kind === 'talk') return 'Needs a slide';
     return 'Not finished';
   }
@@ -567,7 +569,7 @@
     side.appendChild(body);
     function paint() { stage.replaceChildren(); stagePicture(stage, p); }
     var repaint = null;
-    partFields(p, body, function () { drawRail(); clearTimeout(repaint); repaint = setTimeout(paint, p.kind === 'site' ? 700 : 0); });
+    partFields(p, body, function () { drawRail(); clearTimeout(repaint); repaint = setTimeout(paint, p.kind === 'site' || p.kind === 'video' ? 700 : 0); });
     paint();
     // A kind with nothing to fill in (Draw together) shows only its notes.
     if (!body.children.length) { body.remove(); side.classList.add('is-notes-only'); }
@@ -619,7 +621,26 @@
       if (p.title) box.appendChild(el('p', 'plan-stage-line', p.title));
     } else if (p.kind === 'workbook') {
       panelPreview(box, p);
+    } else if (p.kind === 'video') {
+      videoPreview(box, p, big);
     }
+  }
+
+  // A video on the stage: its own picture where its home gives one (YouTube's
+  // thumbnail, archive.org's item image), or the file's first frame.
+  function videoPreview(box, p, big) {
+    var VS = window.VideoSyncLib, src = VS && p.url ? VS.parseSource(p.url) : null;
+    if (!src) return big('', 'The video appears here');
+    var shot = el('div', 'plan-stage-video'); box.appendChild(shot);
+    if (src.kind === 'file') {
+      var v = el('video'); v.src = src.url + '#t=1'; v.preload = 'metadata'; v.muted = true; v.setAttribute('aria-label', 'The video’s first frame');
+      shot.appendChild(v);
+    } else {
+      var img = el('img'); img.alt = ''; img.loading = 'lazy'; img.setAttribute('referrerpolicy', 'no-referrer');
+      img.src = src.kind === 'youtube' ? 'https://i.ytimg.com/vi/' + src.id + '/hqdefault.jpg' : 'https://archive.org/services/img/' + src.id;
+      shot.appendChild(img);
+    }
+    box.appendChild(el('p', 'plan-stage-line', src.kind === 'youtube' ? 'YouTube, in its own player' : src.kind === 'archive' ? 'archive.org' : 'A video file'));
   }
 
   // A workbook as each person meets it in their own panel, drawn with the
@@ -709,6 +730,14 @@
       if (window.ModelPicker) window.ModelPicker.mount(pick, { together: p.together === true, current: p.url, how: function (t) { p.together = t; keep(); changed(); draw(); }, send: function (mm) { p.url = mm.url; if (!p.title || p.title === K.model.name) p.title = mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
     } else if (p.kind === 'workbook') {
       workbookFields(p, box, changed);
+    } else if (p.kind === 'video') {
+      t('Video', 'url', 2000, { type: 'url', placeholder: 'A YouTube, archive.org, or video file link' });
+      var vwarn = el('p', 'plan-warn'); vwarn.setAttribute('role', 'status');
+      box.appendChild(vwarn);
+      box.addEventListener('input', function () {
+        var u = String(p.url || '').trim();
+        vwarn.textContent = u && window.VideoSyncLib && !window.VideoSyncLib.parseSource(u) ? 'Use a YouTube, archive.org, or video file link.' : '';
+      });
     }
   }
 

@@ -104,3 +104,15 @@ test('a board set up ahead keeps its drawn elements, leaves out pictures and del
   assert.equal(m[1].elements.length, 150);
   assert.deepEqual(P.messages(P.clean([{ kind: 'draw' }])[0]), [{ t: 'draw', clear: true }]);
 });
+
+test('a Video part keeps a link the room can play and runs as one paused video message', () => {
+  const parts = P.clean([
+    { kind: 'video', title: 'Popeye', url: 'https://archive.org/details/Popeye_forPresident' },
+    { kind: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' },
+    { kind: 'video', url: 'https://example.com/not-a-video' },
+    { kind: 'video' }
+  ]);
+  assert.deepEqual(parts.map((p) => p.title), ['Popeye', 'Video']);
+  assert.deepEqual(P.messages(parts[0]), [{ t: 'video', src: { kind: 'archive', id: 'Popeye_forPresident', url: null }, name: 'Popeye', playing: false, pos: 0 }]);
+  assert.deepEqual(P.messages(parts[1])[0].src, { kind: 'youtube', id: 'dQw4w9WgXcQ', url: null });
+});

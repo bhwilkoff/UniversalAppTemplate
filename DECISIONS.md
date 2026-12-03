@@ -1732,3 +1732,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** the Google OAuth video took five versions on December 3, each unusable for a reason a plan would have prevented: the agent's overlay on screen, frozen stretches, a collapsed "see the 5 services" consent screen, scenes stitched from several takes that repeated and backtracked, and no frame-by-frame check before it reached Ben.
 
 **How to apply:** fill in the storyboard template before filming, build with `tools/build_video.py`, and pass the review gate before uploading. The accepted video (youtu.be/310tH5Y6HUk) was rebuilt from a storyboard file with that tool to prove it.
+
+## A video plays in step through the call's own room (December 3, 2026)
+
+**The call's room keeps one video state (source, playing, position, rate, and when, stamped by the room's own clock), changed only by whoever leads, from the panel; every stage plays its own copy and steers toward it: under 0.15 s it is left alone, up to 2 s a file or archive.org video plays 5 or 10 percent faster or slower until within 0.1 s, YouTube jumps over 0.75 s, and anything over 2 s jumps.** ADDON-DESIGN.md, "Video together"; research/sessions-loop/R4-synced-video.md.
+
+**Why:** Ben: "This includes watching synced videos together in a Google Meet." Meet gives add-ons no co-watching (co-doing is refused to us), and its stage cannot start a video on its own, so each person presses once and the room is the only clock everyone shares. A device's own clock can be minutes off, so each stage estimates the room's from timed pings, keeping the one with the shortest round trip.
+
+**How to apply:** the rules are in `assets/video-sync-lib.js` and the room's `video`, `vreport`, and `time` cases in `tools/rooms/room-logic.js`; a source the room accepts must also pass `VideoSyncLib.sourceOk` (the test keeps them the same). A cohort's stage opens its own connection with role `watch`, which is never counted as a person. The panel's controls are `VideoPart.panelActions(box, ctx)`; never add a play control to the stage, which has no sign-in. Marks with the video's time need migration 20261203020000 applied first.

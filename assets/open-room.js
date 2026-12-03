@@ -339,7 +339,7 @@
     function drawNow() {
       if (!F || !room || !room.on) return;
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -650,6 +650,13 @@
       } else if (started) {
         roomBox.appendChild(el('p', 'small', room.show === 'blank' ? 'The stage is clear.' : !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
       }
+      // Video together: the host's controls (VideoPart), for a planned video
+      // part or a video already up.
+      var vpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'video' ? plan.parts[plan.at] : null;
+      if (window.VideoPart && (room.video || vpart)) {
+        var vb = el('div'); part.appendChild(vb);
+        window.VideoPart.panelActions(vb, { part: vpart || {}, leading: true, room: function () { return room; }, send: function (t, d) { send(Object.assign({ t: t }, d || {})); } });
+      }
       if (room.workbook) workbookHost(part);
       if (room.groups) groupsNow(part, true);
       if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
@@ -697,6 +704,10 @@
       if (has('workbook')) workbookGuest(pane);
       else if (room.workbook && wbMine && wbMine.id === room.workbook.id) closedWorkbook(pane, room.workbook, wbMine.a);
       if (has('works')) offerWork(pane);
+      if (window.VideoPart && room.video && room.show === 'video') {
+        var mb = el('div');
+        if (window.VideoPart.learnerActions(mb, { room: function () { return room; } })) pane.appendChild(mb);
+      }
       if (has('question')) return answer(pane);
       if (has('board')) {
         pane.appendChild(el('h2', null, room.board));

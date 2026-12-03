@@ -1,6 +1,6 @@
 // One connection to an open room, shared in shape by the panel and the stage.
 // RoomClient.connect({ code, role, name, on: { room, talk, html, mine, words,
-// floats, ended, error, status } }). It reconnects by itself, with a pause that
+// floats, ended, error, status, time } }). It reconnects by itself, with a pause that
 // grows, because the first connections to a sleeping room can fail (measured
 // November 7, 2026: 41 of the first 100).
 (function () {
@@ -51,6 +51,7 @@
         else if (m.t === 'myWork' && on.myWork) on.myWork(m.url);
         else if (m.t === 'floats' && on.floats) on.floats(m.floats);
         else if (m.t === 'ready' && on.ready) on.ready(m.session, m.file);
+        else if (m.t === 'time' && on.time) on.time(m);
         else if (m.t === 'ended' && on.ended) on.ended();
         else if (m.t === 'error' && on.error) on.error(m.text);
       };

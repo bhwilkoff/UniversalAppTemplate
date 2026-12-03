@@ -58,10 +58,11 @@
     size.textContent = big ? 'Smaller stage' : 'Larger stage';
     scale();
   }
-  // Drawing together or a website on the stage is used with one's hands, so
+  // Drawing together or a website on the stage is used with one's hands, and a
+  // video is watched (Video together), so
   // the stage grows for it on its own; a person's own choice wins until the
   // stage shows something else.
-  var HANDS = ['roomdraw', 'page'], mode = '', grew = false, chose = false;
+  var HANDS = ['roomdraw', 'page', 'video'], mode = '', grew = false, chose = false;
   size.addEventListener('click', function () { chose = true; grew = false; setBig(!page.classList.contains('is-big')); });
   window.addEventListener('message', function (e) {
     var d = e.data;

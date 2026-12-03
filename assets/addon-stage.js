@@ -96,7 +96,7 @@
     // live app or website covers the part line (found after Week 2).
     var leaderClock = !!(part && part.key === 'clock' && part.endsAt) && view.mode !== 'studio' && view.mode !== 'part';
     $('[data-leader-clock]').hidden = !leaderClock;
-    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || !part);
+    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || !part);
     if (view.mode === 'slides') drawSlide(view.slides);
     drawLinks(view.mode === 'slides' ? view.slides.links : null);
     drawAsk();
@@ -276,6 +276,7 @@
       $('[data-person-audience]').textContent = view.audience || '';
     }
     drawPage(view.mode === 'page' ? view : null);
+    drawVideo(view.mode === 'video' ? view : null);
     drawTogether(view.mode === 'roomdraw');
     if (view.mode === 'roomboard') drawRoomBoard();
     if (view.mode === 'roomwelcome') drawRoomWelcome();
@@ -816,7 +817,8 @@
       room: function (r) { if (r.on) roomEnded = false; roomState = r; roomDraw(); },
       talk: function (t) { roomTalk = t; roomDraw(); },
       html: function (h) { roomHtml = h; roomDraw(); },
-      welcome: function (m) { roomMine = m.mine; },
+      welcome: function (m) { roomMine = m.mine; if (videoApi) videoApi.reconnected(); },
+      time: function (m) { if (videoApi) videoApi.time(m); },
       mine: function (m) { roomMine = m; roomDraw(); },
       floats: function (f) { var st = roomState && roomState.stance; drawReactions({ floats: f, stance: st && st.total ? st : null }); },
       strokes: function (list) { keepDrawn(list); toDraw({ t: 'strokes', elements: list }); },
@@ -995,6 +997,37 @@
     }).then(function (h) { f.srcdoc = RL.withBase(h, RL.assetBase(p, p.sha, file)); }, function () {
       box.replaceChildren(el('p', 'stage-quiet', 'This page could not be loaded from its repository.'));
     });
+  }
+
+  // Video together (ADDON-DESIGN.md): this stage plays its own copy of the
+  // room's video and steers it toward the room (video-stage.js). An open
+  // room's stage already has the room; a cohort's stage, whose views come
+  // from its panel, opens its own connection to the call's room ('watch',
+  // never counted as a person) for the room's clock, its newest state, and to
+  // say how it is following.
+  var videoApi = null, videoLink = null, videoCode = null, linkHeard = false;
+  function videoSend(m) { if (room) room.send(m); else if (videoLink) videoLink.send(m); }
+  function closeVideoLink() { if (videoLink) { videoLink.close(); videoLink = null; } videoCode = null; linkHeard = false; }
+  function drawVideo(v) {
+    var box = $('[data-video-frame]');
+    if (!box) return;
+    if (!v || !window.VideoStage || !window.VideoSyncLib) {
+      if (videoApi) { videoApi.destroy(); videoApi = null; }
+      closeVideoLink();
+      return;
+    }
+    if (!videoApi) videoApi = window.VideoStage.mount(box, { send: videoSend, lead: !!v.lead });
+    if (!room && v.room && v.room !== videoCode && window.RoomClient) {
+      closeVideoLink();
+      videoCode = v.room;
+      videoLink = window.RoomClient.connect({ code: v.room, role: 'watch', on: {
+        welcome: function () { if (videoApi) videoApi.reconnected(); },
+        room: function (r) { if (r && r.video && videoApi) { linkHeard = true; videoApi.update(r.video); } },
+        time: function (m) { if (videoApi) videoApi.time(m); }
+      } });
+    }
+    // The room's own word is newer than the panel's, once it has come.
+    if (!linkHeard) videoApi.update(v.video, !!v.lead);
   }
 
   var lastStance = null; var stageStance = null;

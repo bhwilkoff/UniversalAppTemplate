@@ -28,7 +28,7 @@
       if (o.teaching && (!room || !room.on)) { started = true; client.send({ t: 'start', title: o.title || '' }); }
       client.send(m);
     }
-    function showing() { return room && room.on && (room.show === 'page' || room.show === 'board') ? room.show : null; }
+    function showing() { return room && room.on && (room.show === 'page' || room.show === 'board' || (room.show === 'video' && room.video)) ? room.show : null; }
     function takeDown() { client.send({ t: 'show', show: 'welcome' }); }
 
     // A model from Ideas at Play on every stage, a copy for each person.
@@ -187,6 +187,9 @@
       if (!room || !room.on) return null;
       var clockPart = room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null;
       if (room.show === 'page' && room.page && room.page.url) return { mode: 'page', part: clockPart || part, page: { url: room.page.url, v: room.page.v || 0, name: room.page.name || '', together: room.page.together === true }, mstate: room.page.together && room.mstate ? room.mstate : null, html: null };
+      // Video together: the stage reaches the call's room itself, for the
+      // room's clock and to report how it is following (video-stage.js).
+      if (room.show === 'video' && room.video) return { mode: 'video', part: clockPart || part, video: room.video, room: o.code, lead: isHost() };
       if (room.show === 'board') return { mode: 'roomboard', part: clockPart || part, prompt: room.board || '', notes: (room.notes || []).map(function (n) { return { id: n.id, text: n.text, name: n.name || '', votes: n.votes.length, mine: n.votes.indexOf(you) >= 0, by: n.by === you }; }), host: isHost() };
       return null;
     }

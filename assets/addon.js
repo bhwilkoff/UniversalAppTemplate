@@ -1290,6 +1290,7 @@
   }
   function drawCohortRoom() {
     if (!S.svc) return;
+    drawVideoBits();
     var typing = document.activeElement && document.activeElement.tagName === 'INPUT';
     if (S.teaching && S.svcSite) {
       [[S.svcSite, 'siteTool'], [S.svcModel, 'modelTool'], [S.svcClock, 'clockTool'], [S.svcVote, 'voteTool']].forEach(function (x) {
@@ -1605,7 +1606,37 @@
     if (S.cardVideoKey !== vkey) {
       S.cardVideoKey = vkey;
       S.cardVideo.replaceChildren();
-      if (vkey && !window.PartCard.video(S.cardVideo, { part: part, cohort: S.cohort, session: S.session, db: db, teaching: true, send: stageSend, setPin: setPin })) S.cardVideoKey = null;
+      S.cardVideoPart = part;
+      if (vkey && !window.PartCard.video(S.cardVideo, videoCtx(part))) S.cardVideoKey = null;
+    }
+  }
+  // What VideoPart needs (assets/video-part.js): the call's room, through the
+  // cohort's relay connection, and a learner's marks saved to session_marks.
+  function videoCtx(part) {
+    return {
+      part: part, leading: !!S.teaching,
+      room: function () { return S.svc ? S.svc.state() : null; },
+      send: function (t, d) { if (S.svc) S.svc.send(Object.assign({ t: t }, d || {})); },
+      saveMark: S.cohort && S.session && S.me ? function (m) {
+        return db.from('session_marks').insert({ cohort_id: S.cohort.id, session_id: S.session.id, video_src: m.video_src, video_at: m.video_at, word: m.word }).then(function (r) { if (r.error) throw r.error; });
+      } : null
+    };
+  }
+  // The room changed: the leader's video controls and a learner's Mark this
+  // moment follow it.
+  function drawVideoBits() {
+    if (!window.VideoPart) return;
+    var a = document.activeElement;
+    if ((S.cardVideo && S.cardVideo.contains(a)) || (S.markVideo && S.markVideo.contains(a))) return;
+    if (S.teaching && S.cardVideoKey && S.cardVideo) window.VideoPart.panelActions(S.cardVideo, videoCtx(S.cardVideoPart));
+    if (!S.teaching) {
+      if (!S.markVideo) {
+        var w = $('[data-sig-where]');
+        if (!w || !w.parentNode) return;
+        S.markVideo = el('div', 'vp-mark-box');
+        w.parentNode.insertBefore(S.markVideo, w.nextSibling);
+      }
+      S.markVideo.hidden = !window.VideoPart.learnerActions(S.markVideo, videoCtx(null));
     }
   }
   function cardAct(id, part) {
