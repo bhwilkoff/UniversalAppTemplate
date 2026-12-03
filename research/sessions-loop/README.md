@@ -166,3 +166,18 @@ Call meet.google.com/gzg-fwhb-qtz, test cohort a66a271a…, leader Browser 7 (be
 8. **Guests can only get in with "Install and join activity"**, a permissions grant, which a first-time guest may not expect.
 **Not yet tested:** Call everyone back early, Add 5 minutes, Message every room, Visit, two people in one room, Place and Move.
 **Testing lesson:** a tab the add-on opens (room, main call) leaves my tab group when its opener tab closes; leave calls with Meet's own Leave button, never by closing the opener.
+
+### 2026-12-03, tick 7: D3 and B1 merged; video together in a real call
+**Merged:** D3 (the leader's Session tab is the part on now, afea3a26) and B1 (video together, f389d1d5), from the agents' worktrees into the real checkout (their commit hook could not find `../UniversalAppTemplate` from inside a worktree). The only conflicts were cache stamps and script tags. I wired `VideoPart` into the cohort panel (`videoCtx`: the call's room through `S.svc`, marks into `session_marks`) and into the open room's host card and guest panel. The `session_marks.video_src/video_at` migration is applied and the rooms Worker deployed. New: **Show a video**, an unplanned tool in both panels (c9f61785). Tests 866/866.
+**Real call** (gzg-fwhb-qtz; leader Browser 7, learner @benhstest1 Browser 3; `tools/diag.sh` on):
+- Show a video with an archive.org link put it on every stage. Each stage asked for one press ("Join the video"), as R4 test 1 predicted, then said "Paused by the leader".
+- **Play worked for both stages after that one press (R4 test 2, first part).** The stage logged `[video] jumped -9.90 s to 157.59` when the leader pressed Back 10 s, so the film was playing at the room's clock. The stage reported `sync`, 0.10 to 0.11 s off, steady across snapshots.
+- Pause reached the stages ("Paused by the leader").
+- **The video outlived an End activity and restart**: the room kept it, the new panel's tile read "Show a video, On", and its line read "6:12 Playing for everyone", matching the room's clock.
+- A learner's **Mark this moment** with a word saved `session_marks` row 4: `archive:DuckandC1951`, 379 s, "test mark", benhstest1 only.
+**Bugs and gaps:**
+1. **Fixed (d58bc0d2):** the leader's video controls stayed stale after Show, Play, and Pause, because focus on a button counted as typing and the redraw was dropped. Only a focused text box holds the redraw now. Not yet seen live: Meet served the cached `/addon/` (Pages caches HTML 10 minutes) and **keeps an add-on's frame alive across closing and reopening the panel**, so a new panel build needs End activity and a restart after the cache expires.
+2. Screenshots of the stage show the video as black while it plays (the extension's capture misses the video layer), so **the picture itself is unverified**; the stage's clock and logs are the evidence.
+3. "Watching: 1 in step" with two stages joined: check whether the leader's own stage is left out of the count on purpose (lead stages do not report).
+4. Cohort sessions cannot hold a **video part** yet: `scenes.kind` allows seven kinds and `scene_config_ok` has no video config, so only Drive-file plans (the open room) and Show a video reach it. Next build (B1b): the kind, its config `{url, name}`, the Plan page editor, and the panel's mapping.
+5. D3's card in the live panel: **This part is empty** for a talk part (only Adjust); **The room still lists "Each room's work"** from breakouts that ended; **Put up the board appears twice** in Tools.
