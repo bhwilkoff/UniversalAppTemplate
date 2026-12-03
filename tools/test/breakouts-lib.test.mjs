@@ -46,3 +46,21 @@ test('standing groups from the cohort page become groups breakouts can launch', 
   ];
   assert.deepEqual(lib.standingGroups(rows), [{ name: 'Roots', members: ['a', 'b'] }]);
 });
+
+test('unplaced lists people here who are in no open room, once each', () => {
+  const groups = [{ id: 'g1', group_members: [{ user_id: 'a' }, { user_id: 'b' }] }, { id: 'g2', group_members: [{ user_id: 'c' }] }];
+  assert.deepEqual(lib.unplaced(groups, ['a', 'd', 'c', 'e', 'd']), ['d', 'e']);
+  assert.deepEqual(lib.unplaced([], ['x']), ['x']);
+  assert.deepEqual(lib.unplaced(groups, []), []);
+});
+
+test('suggestRoom picks the smallest room, then the emptiest one, then the first', () => {
+  const g = (id, ids) => ({ id, group_members: ids.map((user_id) => ({ user_id })) });
+  const groups = [g('g1', ['a', 'b', 'c']), g('g2', ['d', 'e']), g('g3', ['f', 'h'])];
+  const presence = { d: [{ room: 'g2' }], e: [{ room: 'g2' }], f: [{ room: 'g3' }] };
+  assert.equal(lib.suggestRoom(groups, presence), 'g3', 'same size, fewer arrived');
+  assert.equal(lib.suggestRoom([g('g1', ['a']), g('g2', [])], {}), 'g2', 'smallest wins');
+  assert.equal(lib.suggestRoom([], {}), null);
+  // Negative control: a rule that ignored size would pick g2 or g3 by arrival alone.
+  assert.notEqual(lib.suggestRoom([g('g1', []), g('g2', ['x'])], { x: [] }), 'g2');
+});

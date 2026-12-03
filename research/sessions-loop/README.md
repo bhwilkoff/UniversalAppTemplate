@@ -136,3 +136,9 @@ Build (each: design rule first, build, test in a real call, log):
 - **K4 blocked on profiles:** only the benwilkoff@gmail.com Chrome profile is connected; added Waiting on Ben 4.
 - **Waiting:** R2, D3, B1. Next: review and merge each branch, verify in a real call where profiles allow.
 - **R2 in** (`R2-ideasatplay.md`): all 79 copies expose `window.artifact.getState()`/`setState()`; state is small JSON with the random seed inside, so mirroring state mirrors draws; prediction messages already reach our stage; lock, scroll-follow, and save talk only to ideasatplay.org, so we rebuild the lock in our bridge. Waiting on Ben 5–7. **To fix after B1 merges** (B1 owns `addon-stage.js`): link "CC BY 4.0" to the license and say a copy was changed when our bridge is in it; drop the leftover copy `assets/ideas-at-play/catch-the-mean-confidence-intervals-for-a-mean-in-r-44afde.html`; restore a usage signal for Alexis once he names one.
+
+### 2026-12-03, tick 4
+- **R2 committed** (see above); Track 1 research is complete.
+- **K3 started (data and logic, no UI yet):** `place_in_breakout(room, member)` puts one person in one breakout room and out of any other open room of that cohort: one function for both a late joiner and moving someone. Leader-only (`private.teaches`), refuses anyone not enrolled and not already in one of the cohort's rooms. **Applied** to the database; called with no leader signed in it raised "Only a leader of this cohort can do this."; `anon` cannot execute it. `BreakoutsLib.unplaced` (who is here in no room) and `suggestRoom` (fewest people, then fewest arrived, then first), 2 new tests, seen to fail with a rule that ignores room size. Tests 833/833.
+- **Known limit:** a guest who arrives after launch is not enrolled and in no room, so they cannot be placed yet.
+- **Next:** wire Place and Move into the rooms view once D3 merges (it owns `addon.js`); then the real-call loop (K4), which waits on Waiting on Ben 4.

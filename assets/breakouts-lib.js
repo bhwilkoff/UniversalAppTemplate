@@ -71,7 +71,27 @@
     }).filter(function (g) { return g.members.length; });
   }
 
-  var lib = { standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups };
+  // People here who are in no open room: late joiners, or someone whose
+  // room ended. groups are breakout rows with group_members.
+  function unplaced(groups, hereIds) {
+    var placed = {};
+    (groups || []).forEach(function (g) { (g.group_members || []).forEach(function (m) { placed[m.user_id] = true; }); });
+    return (hereIds || []).filter(function (id, i, a) { return id && !placed[id] && a.indexOf(id) === i; });
+  }
+
+  // Where a late joiner goes: the room with the fewest people, and of
+  // those, the one where the fewest have arrived (it needs company most);
+  // the first room breaks a tie. Returns the group id, or null.
+  function suggestRoom(groups, presence) {
+    var best = null, bestKey = null;
+    (groups || []).forEach(function (g) {
+      var a = arrived(g, presence), key = [a.total, a.here.length];
+      if (!best || key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { best = g; bestKey = key; }
+    });
+    return best ? best.id : null;
+  }
+
+  var lib = { unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
