@@ -945,9 +945,8 @@
   }
   // ---- the guide: Run in Meet as one path that tells you what is next ------
   // Nothing outside Meet can open a call with Human Shaped already running
-  // (research-meet-launch.md), so a small window of our own stays on top of
-  // every other one (Chrome's Document Picture-in-Picture; a plain small window
-  // elsewhere) and walks the one step only a person in the call can take
+  // (research-meet-launch.md), so a small window of our own sits beside the
+  // call and walks the one step only a person in the call can take
   // (Ben, December 3, 2026: "it has to just work"). When the call's code is
   // known, the session waits in that call's room, starts by itself the moment
   // Human Shaped opens, and the guide says so.
@@ -955,28 +954,35 @@
   // Meet's Activities button: nine dots.
   var GRID = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor">' + [5, 12, 19].map(function (y) { return [5, 12, 19].map(function (x) { return '<circle cx="' + x + '" cy="' + y + '" r="2"/>'; }).join(''); }).join('') + '</g></svg>';
   function sessionTitle() { return (plan && plan.title || '').trim() || 'Your session'; }
+  // The screen split in two: Meet on the left, the guide in a strip on the
+  // right, so neither covers the other (a window that floats on top sat over
+  // Meet's own Activities button, measured December 3, and cannot be moved).
+  var GUIDE_W = 360;
+  function screenBox() {
+    var sc = window.screen || {}, x = sc.availLeft || 0, y = sc.availTop || 0, w = sc.availWidth || 1280, h = sc.availHeight || 800;
+    return { x: x, y: y, w: w, h: h };
+  }
   function openGuide(ways) {
     clearInterval(guideTimer);
-    var w = null;
-    var pip = window.documentPictureInPicture;
-    var made = pip && pip.requestWindow ? pip.requestWindow({ width: 360, height: 400 }).then(function (x) { return x; }, function () { return null; }) : Promise.resolve(null);
-    // Without a window that stays on top, a small window of its own.
-    if (!pip || !pip.requestWindow) w = window.open('', 'hs-guide', 'popup,width=380,height=460,left=' + Math.max(0, (screen.availWidth || 1200) - 400) + ',top=60');
+    var b = screenBox();
+    var w = window.open('', 'hs-guide', 'popup,width=' + GUIDE_W + ',height=' + Math.min(b.h, 560) + ',left=' + (b.x + b.w - GUIDE_W) + ',top=' + b.y);
     if (runMenu && runMenu.hidePopover) runMenu.hidePopover();
-    return made.then(function (x) {
-      w = x || w;
-      if (!w) { said('Your browser blocked the guide window. Allow pop-ups for humanshaped.org and press Run in Meet again.', 'problem'); return null; }
-      guideWin = w;
-      var d = w.document;
-      d.title = 'Run in Google Meet';
-      d.head.innerHTML = '';
-      [location.origin + '/assets/site.css?v=' + Date.now().toString(36).slice(0, 5), 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
-      var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
-      d.body.className = 'hs-guide';
-      w.addEventListener('pagehide', function () { clearInterval(guideTimer); guideWin = null; });
-      ways(d, w);
-      return w;
-    });
+    if (!w) { said('Your browser blocked the guide window. Allow pop-ups for humanshaped.org and press Run in Meet again.', 'problem'); return null; }
+    guideWin = w;
+    var d = w.document;
+    d.open(); d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Run in Google Meet</title></head><body></body></html>'); d.close();
+    [location.origin + '/assets/site.css?v=20261203q', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
+    var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
+    d.body.className = 'hs-guide';
+    w.addEventListener('pagehide', function () { clearInterval(guideTimer); guideWin = null; });
+    try { w.focus(); } catch (e) {}
+    ways(d, w);
+    return w;
+  }
+  // Meet in the rest of the screen, beside the guide.
+  function openMeet(w, uri) {
+    var b = screenBox();
+    return w.open(uri, 'hs-meet', 'popup,width=' + Math.max(640, b.w - GUIDE_W - 8) + ',height=' + b.h + ',left=' + b.x + ',top=' + b.y);
   }
   function gEl(d, tag, cls, text) { var n = d.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function guideHead(d) {
@@ -1043,7 +1049,7 @@
     var code = codeOf(uri);
     line.textContent = 'Getting your session ready…';
     return prepare(code).then(function () {
-      var m = w.open(uri + who(), '_blank');
+      var m = openMeet(w, uri + who());
       if (!m) { line.textContent = 'The call was blocked. Allow pop-ups for humanshaped.org, then press again.'; again(); return; }
       afterRun(true);
       guideInCall(w.document, w, code);
@@ -1078,7 +1084,7 @@
         if (!makeCalls) {
           // Until Google verifies the permission that makes calls, Meet's own new
           // call: its code is not ours to know, so the panel lists this session first.
-          var m = w.open('https://meet.google.com/new' + who(), '_blank');
+          var m = openMeet(w, 'https://meet.google.com/new' + who());
           if (!m) { line.textContent = 'The call was blocked. Allow pop-ups for humanshaped.org, then press again.'; again(); return; }
           afterRun(false);
           guideInCall(d, w, null);
