@@ -528,3 +528,18 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   non-keeper (about 15 seconds to "Saved to Drive"); still unexplained.
   Left: the add-on's Now list with the new names, and a board set up
   ahead starting in a real call (both need a Meet call).
+- **December 3, the second "BW", and who saves.** The other presence is a
+  live connection named Ben Wilkoff (both of Ben's accounts carry that
+  name) parked on "Round 3 title from B"; most likely the two-editor test's
+  ben@learningischange.com tab, still open in another window and checking
+  in. Not a ghost. It showed a real fault: that background tab was the
+  keeper, Chrome slows background timers, so this tab's change waited for
+  the 10-second backstop (about 15 seconds to Saved). Also found reading
+  the code: a keeper's save notice cleared this tab's pending save even
+  when it held a newer change. Now whoever makes a change saves it after
+  3 seconds; the keeper's save of others' changes is a 10-second backstop;
+  a save notice clears only the changes it covered (an edit counter).
+  DECISIONS.md "Whoever changes a session saves it". **Measured** with the
+  other tab still present: "Saved to Drive" 6.3 seconds from the start of
+  typing (typing about 2 s, wait 3 s, save), and the text read back from
+  the Drive file.
