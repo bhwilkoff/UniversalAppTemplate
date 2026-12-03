@@ -1,5 +1,7 @@
 # Marketplace review screencast, shot by shot (2026-10-29)
 
+> For any new review or demo video, follow the `review-demo-video` skill (`.claude/skills/review-demo-video/`, from the template): checklist and storyboard first, fresh grants so every scope shows, one take per part, the agent overlay removed, reading-hold pacing, and a frame-by-frame check before upload. It came out of the December 3, 2026 OAuth video, which took five versions.
+
 *Written by Claude, awaiting Ben's review.*
 
 The GWM Reviews Team wrote to benwilkoff@gmail.com on October 29, 2026

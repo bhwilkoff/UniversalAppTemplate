@@ -1724,3 +1724,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 
 **How to apply:** never attach an internal script or tool to `human-shaped`. The hub trusts the script by the exact client ID in `GOOGLE_ID_AUDIENCES`; when the script changes project or name, run `whoAmI`, read the audience, and update that secret, then run `processSetupRequests` and see it reach the hub. Deploy Edge Functions through the Management API (`POST /v1/projects/<ref>/functions/deploy`) if the Supabase CLI times out, as 3.5.0 did on December 3.
 
+
+## Review videos follow one process (December 3, 2026)
+
+**Every review or demo video is made with the `review-demo-video` skill (`.claude/skills/review-demo-video/`): the reviewer's checklist and a captioned storyboard first, the test account's grants revoked so every scope shows, one continuous take per part, the agent's overlay removed, reading-hold pacing, and a frame-by-frame check before upload.**
+
+**Why:** the Google OAuth video took five versions on December 3, each unusable for a reason a plan would have prevented: the agent's overlay on screen, frozen stretches, a collapsed "see the 5 services" consent screen, scenes stitched from several takes that repeated and backtracked, and no frame-by-frame check before it reached Ben.
+
+**How to apply:** fill in the storyboard template before filming, build with `tools/build_video.py`, and pass the review gate before uploading. The accepted video (youtu.be/310tH5Y6HUk) was rebuilt from a storyboard file with that tool to prove it.
