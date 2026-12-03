@@ -571,3 +571,16 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   the new names and a board set up ahead in a real call are still not
   checked. Also seen: a tl;dv badge in the call, so Ben's tl;dv may have
   recorded those seconds.
+- **December 3, Run in Meet, two ways in (Ben's decision).** Run in Meet
+  is now a menu: Start a new call (says the camera and microphone come
+  on) or Use a call I already have (paste a link or code; the call's own
+  address shows Meet's preview). **Measured**: the menu drawn under the
+  button; a pasted `https://meet.google.com/ABC-defg-hij?pli=1` opened
+  `https://meet.google.com/abc-defg-hij?authuser=…` and closed the menu;
+  "not a link" got "Paste a Meet link, like meet.google.com/abc-defg-hij".
+  The right way (Ben: "solve for it the right way (sensitive
+  permission)"): create the meeting with the Meet API (`spaces.create`,
+  Sensitive scope `meetings.space.created`; Meet API already enabled),
+  then open its address. Plan and the verification text are in
+  `research-run-in-meet.md`. Next: build that path behind `HUB.meetCreate`
+  (off) and test it with Ben's account.
