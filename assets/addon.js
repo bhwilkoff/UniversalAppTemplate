@@ -1607,7 +1607,7 @@
       S.cardVideoKey = vkey;
       S.cardVideo.replaceChildren();
       // A cohort's video part keeps its link in config.video (show-lib.js).
-      S.cardVideoPart = part.url ? part : Object.assign({}, part, { url: (part.config || {}).video || null });
+      S.cardVideoPart = !vkey ? null : part.url ? part : Object.assign({}, part, { url: (part.config || {}).video || null });
       if (vkey && !window.PartCard.video(S.cardVideo, videoCtx(S.cardVideoPart))) S.cardVideoKey = null;
     }
   }
