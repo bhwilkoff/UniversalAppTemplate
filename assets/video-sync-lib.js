@@ -156,7 +156,7 @@
 
   // The leader's line, from the room's counts: facts with no names.
   function watchLine(c) {
-    if (!c || !c.total) return 'Nobody has the video open yet.';
+    if (!c || !c.total) return 'No one else has the video open yet.';
     var out = [];
     if (c.sync) out.push(c.sync + ' in step');
     if (c.catching) out.push(c.catching + ' catching up');

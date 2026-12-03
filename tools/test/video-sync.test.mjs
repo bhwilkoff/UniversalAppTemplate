@@ -118,7 +118,7 @@ test('a stage reports one word, and the leader reads counts with no names', () =
   assert.equal(V.statusOf({ off: -0.8 }), 'catching');
   assert.equal(V.watchLine({ sync: 11, catching: 2, own: 1, press: 3, buffer: 0, total: 17 }), 'Watching: 11 in step, 2 catching up, 1 on their own, 3 have not pressed play');
   assert.equal(V.watchLine({ press: 1, total: 1 }), 'Watching: 1 has not pressed play');
-  assert.equal(V.watchLine(null), 'Nobody has the video open yet.');
+  assert.equal(V.watchLine(null), 'No one else has the video open yet.');
 });
 
 test('a video opens on its own page at the moment', () => {

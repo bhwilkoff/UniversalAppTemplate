@@ -187,3 +187,19 @@ Call meet.google.com/gzg-fwhb-qtz, test cohort a66a271a…, leader Browser 7 (be
 - **Corrections to finding 5:** "Each room's work" after the rooms end is deliberate (kept for the debrief, `drawRoomsWork`), and This part for a one-slide talk part holds Adjust, which is right. Neither is a bug.
 - New wording gap: with only the leader's stage joined, the line says "Nobody has the video open yet". Lead stages don't report, so the line counts learners only; it should say so ("No learner has the video open yet"), or count the leader.
 **Next:** B1b, video parts in cohort sessions (finding 4); the watch-count wording; R4 tests 3 (YouTube in the stage), 4 (ten-minute drift), and 8 (the stage in the panel); then K4's untested breakout steps (Call everyone back early, Add 5 minutes, Message every room, Visit, two in one room, Place and Move).
+
+### 2026-12-03, tick 8: video parts in cohort sessions (B1b)
+**Built:**
+- Cohort scenes take kind `video`, with `config.video` (an https link). Migration `20261203030000_video_scenes.sql` is applied and probed: an https link passes, while `http` and a video key on another kind are refused.
+- The Plan editor offers Video with a Video link field, and the card reads `config.video`.
+- A cohort's plan exported to a Drive file keeps the video part (b309f537).
+**Seen on the real Plan page:** Add a part, then Video, then the title and link; the editor said "Saved", and the row reads `{video: "https://archive.org/details/DuckandC1951"}`.
+**Seen in the real call:**
+- This part offers **Put the video up**. Pressing it switched the stage to the film with Join the video.
+- The card then held "0:00 Paused for everyone", Play, Back 10 s, and Take it down. Take it down returned the stage to the part's slide.
+**Two bugs, found in the call and fixed:**
+1. **My b309f537 stopped leader panels before a session's start** ("Cannot read properties of null (reading 'url')"): it read `part.url` with no part on. Fixed in a381efd2, about 14 minutes after it went live (16:31 to 16:45). No cohort had a session within three hours of that window. The panel's start failure now logs its stack (844b78d7).
+2. **A video part ran as a talk part**, because `ShowViewLib` keeps its own kind table. Fixed in be1c15d1, with a guard test that runs every Plan editor kind through the running show; it was seen failing ("video became talk").
+**Small:** the empty watch line now says "No one else has the video open yet." (the leader's own stage never reports).
+**Lesson for the ratchet:** a kind added in one table must be added in every table that maps kinds. The guard test now holds that for ShowLib and ShowViewLib. And never read a property off `part` in a branch that runs with no part on: the card runs before the start.
+**Next:** R4 test 3 (YouTube in the stage) and test 8 (the stage in the panel, with no main stage); then K4's untested breakout steps.
