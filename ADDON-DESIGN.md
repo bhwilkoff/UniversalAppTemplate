@@ -36,6 +36,41 @@ Ben: "I really don't want to have to update interfaces multiple times for differ
 1. **Every panel in Meet is drawn in the one PanelFrame** (`assets/panel-frame.js`): a cohort's, an open room's, and a session run from Drive alike, with its tabs (Session, Tools, People for whoever leads; one view for everyone else). No panel passes a tab list of its own. *Check: `tools/test/one-panel.test.mjs`.*
 2. **Next, one set of parts inside it.** The cohort panel (`addon.js`) and the open room (`open-room.js`) still draw what is inside each tab with their own code. The next step is one module per part (the part on now, the plan, the question, the slides, the people) used by both, so a change to a part reaches every panel the same day. The first is Learners see (`assets/learner-glance.js`, below). Until the rest follow, a change to either is made in both in the same commit.
 
+## The leader's Session tab is the part on now (December 3, 2026)
+
+Ben, December 3, 2026: "We still have a whole bunch of different features that are just thrown into the sidebar without design or an idea for how to best lay them out that is intuitive for the leader ... Each element/button/interface design should be intentional and it should be cohesive and intuitive for what the actions are that a leader would take in their sidebar and what a learner would do within theirs." The audit behind this: `research/sessions-loop/D1-panel-audit.md`.
+
+```
+Leader, Session tab
++------------------------+
+| Part 3 of 15    4:32   |   the frame: part, its clock
+| Who would you build for|
+|------------------------|
+| SAY                    |   the part's notes, as speaker notes:
+|  short lines, scrolls  |   their own box, the box scrolls, not the tab
+|  inside its box        |
+| THIS PART              |   the part's own actions, by its kind:
+|  [Open the question]   |   a question opens and reveals; slides step;
+|  [Reveal answers]      |   the board opens; rooms launch and recall
+| THE ROOM               |   what the part needs to see:
+|  9 of 12 answered      |   answers, who is ready to show, help asked;
+|  Ready to show: 2  [>] |   Feature is here, next to who it features
+| RUN OF SHOW            |   one line per part, the current one marked;
+|  2 ✓  3 ●  4  5  6 ... |   press a part to go to it (asks before it
+|                        |   leaves a part with answers still coming)
+| [Back]  [Next: Talk  ] |   the bar: one filled button, the next part
++------------------------+
+```
+
+1. **The Session tab is the part on now.** From the top: what to say (the notes, in a box that scrolls on its own), this part's own actions, the room as this part needs it, then the run of show. Nothing else.
+2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and Bring everyone back. A leader never looks in Tools for what the plan already says this part does.
+3. **The run of show is compact:** one line per part (number, kind, title, minutes), the current one marked, done ones checked. Pressing one asks before going there when the current part still has answers coming.
+4. **No authoring in the panel.** Writing slides, questions, and parts happens on the Plan page. In a session the panel offers only **Adjust**: the part's minutes, and what the stage shows right now (this part's slide, the board, a person's work). "Edit this part" with the slide Markdown and the slide-type buttons leaves the panel; a link opens the part on the Plan page in a new tab.
+5. **Before the session**, the card is "Before you start": the stage (on or off), recording (on or off), and the bar's one button, Start the session. No count of who has the panel open until someone does.
+6. **Tools holds only what belongs to no part**, grouped, in this order: *Stage* (open or close the main stage, put up instructions), *Unplanned* (ask a question now, put up the board now, feature someone), *Session* (record). Its tiles are not all the same weight: the group heading says what kind of thing it is.
+7. **People** is who is here, guests and who they are, and recognition, unchanged.
+8. **The learner panel keeps its one column** (below, "The learner's panel says what a learner does"): the one thing to do now first, Ask your leader last.
+
 ## Rules
 
 1. Design at 320 by 500. It stays fluid from 300 to 480, one column, nothing scrolling sideways.

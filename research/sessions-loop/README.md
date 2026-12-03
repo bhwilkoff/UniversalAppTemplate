@@ -82,7 +82,7 @@ Build (each: design rule first, build, test in a real call, log):
 
 - [x] D1. Audit the leader panel and the learner panel tab by tab: every
       element, what action it serves, whether it belongs (write the audit).
-- [ ] D2. A layout rule set for both panels in `ADDON-DESIGN.md`: the leader's
+- [x] D2. A layout rule set for both panels in `ADDON-DESIGN.md`: the leader's
       verbs in order of a session (prepare, run the part, see the room, move
       on), the learner's verbs (do this part, show work, ask), one place for
       each, nothing listed for its own sake. Notes and slides get a designed
@@ -97,7 +97,7 @@ Build (each: design rule first, build, test in a real call, log):
       by choice, by prior group), pre-assign, timers, broadcast, visiting,
       help requests, recall, rejoin, moving people, reports, shared prompts,
       per-room artifacts. Write which we can build within Meet's limits.
-- [ ] K2. Read our current breakouts code and its test record; list what is
+- [x] K2. Read our current breakouts code and its test record; list what is
       untested (`breakouts-through-addon` memory).
 - [ ] K3. Build the missing capabilities in K1's order.
 - [ ] K4. Test every capability end to end in real calls as leader and as
@@ -119,3 +119,10 @@ Build (each: design rule first, build, test in a real call, log):
 - **D1 done** (`D1-panel-audit.md`), seen in real Chrome at 320 by 700: the learner panel is close to right; the leader panel's Session tab is a 15-part scroll whose "Edit this part" opens the full authoring form (raw slide Markdown, eleven stacked slide buttons) mid-session, and Tools is eight ungrouped tiles. Proposed: the current part's card (notes, its own actions, the room) above a compact run of show; authoring stays on the Plan page.
 - **Found:** the demo session's notes still say "Open the main stage in Now"; "0 of 0 have Human Shaped open" shows before anyone arrives.
 - **Running in the background:** R2 (ideasatplay.org), R3 and R4 (platforms, synced video), K1 (breakout systems). Next tick: read their reports, then K2 and D2.
+
+### 2026-12-03, tick 2
+- **K1, R3, R4 in** (research agents): breakouts table of 27 capabilities and build order; 17 interaction types ranked by the four questions; synced video designed on our own relay (Meet offers add-ons no co-watching; every learner presses play once).
+- **D2 done:** `ADDON-DESIGN.md` gains "The leader's Session tab is the part on now": what to say, the part's own actions by its kind, the room, a compact run of show, one filled Next button; no authoring in the panel (only Adjust; the full part opens on the Plan page); Tools grouped as Stage, Unplanned, Session.
+- **K2 done** from K1's record: most breakout features ran once with one guest in one room; two rooms, several people per room, and the return trip never ran in a call.
+- **Fixed:** the stage's page frame sent no referrer, which YouTube refuses (error 153); now `strict-origin-when-cross-origin` (only `https://humanshaped.org` is sent). Tests 831/831. **Not yet verified in a call** (B1's test).
+- **Waiting:** R2 (ideasatplay.org). Next: D3 (rebuild the Session tab to D2), B1 (synced video, archive.org and files first).

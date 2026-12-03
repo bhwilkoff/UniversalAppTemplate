@@ -489,7 +489,7 @@
     f.src = url;
     f.title = doc.name;
     f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads');
-    f.setAttribute('referrerpolicy', 'no-referrer');
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     return f;
   }
 
