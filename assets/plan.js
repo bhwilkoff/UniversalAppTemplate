@@ -902,6 +902,7 @@
   }
   if (makeCalls) {
     $('[data-plan-run-new] .plan-run-sub').textContent = 'Meet lets you choose camera and microphone before you join.';
+    var haveSub = $('[data-plan-run-have] .plan-run-sub'); if (haveSub) haveSub.hidden = true;
   }
   // Back from granting the permission: the call is made, then opened by a
   // click (a window opened without one would be blocked).
