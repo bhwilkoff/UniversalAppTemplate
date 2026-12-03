@@ -420,13 +420,20 @@
       box.appendChild(btn('Stop asking', 'link-button', function () { send({ t: 'works', open: false }); }));
       pane.appendChild(box);
     }
+    // Show your work as two choices that say what they do, the same as a
+    // cohort's panel (ADDON-DESIGN.md "Show your work", December 3, 2026). An
+    // open room has no screen sharing of its own, so the second is Meet's.
+    var workRefused = false;
     function offerWork(pane) {
       var box = el('section', 'p2-group open-works');
       box.appendChild(el('h2', null, 'Show your work'));
+      var page = el('div', 'open-work-choice');
+      page.appendChild(el('h3', null, 'Show my app to everyone'));
+      page.appendChild(el('p', 'small', 'Everyone gets their own copy to click in, when your site lets itself be shown inside another page.'));
       var f = el('form', 'open-add'), i = field('input', 'Its address', myWork || '');
       i.type = 'url'; i.placeholder = 'https://'; i.maxLength = 2000;
       f.appendChild(i);
-      var s = el('button', 'btn-secondary', myWork ? 'Change it' : 'Offer it'); s.type = 'submit'; f.appendChild(s);
+      var s = el('button', workRefused ? 'btn-secondary' : 'btn-primary', myWork ? 'Change it' : 'Offer it'); s.type = 'submit'; f.appendChild(s);
       var said = el('p', 'small'); said.setAttribute('role', 'status');
       f.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -434,16 +441,27 @@
         if (!href) return;
         said.textContent = 'Checking that it can be shown…';
         canFrame(href).then(function (c) {
-          if (!c.ok) return (said.textContent = c.text);
+          if (!c.ok) {
+            workRefused = c.text.indexOf('does not allow') >= 0;
+            said.textContent = workRefused ? 'Your app will not open inside another page, so share your screen instead.' : c.text;
+            screen.classList.toggle('is-next', workRefused);
+            return;
+          }
+          workRefused = false; screen.classList.remove('is-next');
           said.textContent = ''; send({ t: 'work', url: c.url || href }); i.blur();
         });
       });
-      box.appendChild(f);
-      box.appendChild(said);
+      page.appendChild(f);
+      page.appendChild(said);
       if (myWork) {
-        box.appendChild(el('p', 'small', 'Offered. The host chooses what goes on the stage.'));
-        box.appendChild(btn('Take it back', 'link-button', function () { send({ t: 'work', url: '' }); }));
+        page.appendChild(el('p', 'small', 'Offered. The host chooses what goes on the stage.'));
+        page.appendChild(btn('Take it back', 'link-button', function () { send({ t: 'work', url: '' }); }));
       }
+      box.appendChild(page);
+      var screen = el('div', 'open-work-choice' + (workRefused ? ' is-next' : ''));
+      screen.appendChild(el('h3', null, 'Share my screen'));
+      screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click. Use Share screen at the foot of the Meet window.'));
+      box.appendChild(screen);
       pane.appendChild(box);
     }
     // Breakout rooms (room-logic.js 'groups'): who is in which Meet call.

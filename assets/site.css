@@ -4240,3 +4240,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .hs-guide-small { margin: 0 0 10px; color: var(--muted); font-size: 0.85rem; }
 .hs-guide-status { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
 .hs-guide-done { margin: 0 0 8px; font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+
+/* Show your work in an open room: two choices, the one to use next marked. */
+.open-work-choice { padding: 0.6rem 0 0.2rem; }
+.open-work-choice + .open-work-choice { border-top: 1px solid var(--rule); margin-top: 0.4rem; }
+.open-work-choice h3 { margin: 0 0 0.15rem; font-size: 0.95rem; }
+.open-work-choice.is-next h3 { color: var(--accent); }
