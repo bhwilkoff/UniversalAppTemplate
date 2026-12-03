@@ -59,11 +59,11 @@ Research (write each into `research/sessions-loop/` as its own file):
 - [ ] R2. ideasatplay.org in full: every model type, its controls, embed and
       URL parameters, state, locking, sharing, how a model could be driven by
       a leader or used alone by each learner.
-- [ ] R3. Other learning platforms' content and interaction types (Nearpod,
+- [x] R3. Other learning platforms' content and interaction types (Nearpod,
       Pear Deck, Mentimeter, Kahoot, Padlet, Miro/FigJam education, Class,
       Engageli, Minerva Forum, Desmos Classroom, Edpuzzle, Flip, Hypothesis,
       Perusall): what each does, and the learner-centered version for us.
-- [ ] R4. Synced video in Meet: what Meet allows (Live Sharing / co-watching
+- [x] R4. Synced video in Meet: what Meet allows (Live Sharing / co-watching
       APIs, main stage video playback), the measured limits, and the design.
 
 Build (each: design rule first, build, test in a real call, log):
