@@ -718,3 +718,21 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   results, the workbook in everyone's panel, the closing slides. Found
   and fixed in that run: the panel heading kept a deck's first slide
   title through later parts (318a49eb; fixed, not yet seen in a call).
+- **December 3, straight into the session, Before the session, and a
+  first-time tour** (Ben: "go directly into the session"; "I'm not sure
+  where that information will show up"; "You should be able to create a
+  calendar event with the info inside of it"; "an onboarding ... only on
+  the first time you build a Human Shaped session"). 9df50639, d0f7488b;
+  rooms Worker deployed. **Seen in real Chrome:** Drive New opened the
+  editor on the new session with no button page; the five tour callouts
+  (run of show, Add a part, Before the session, Share, Run in Meet), then
+  never again (`hs-plan-tour-1`), the compass replays them; Before the
+  session's invitation updates as you type, and Create a calendar event
+  opened Google Calendar's own event page on the Ben Gmail calendar with
+  the title, outcomes, what to do before, how to join, and Google Meet
+  added by itself (closed without saving). **In a real call**
+  (nff-bssx-cag): the welcome showed "In this session, you will be able
+  to" with the outcome. Found and fixed there: a session whose parts were
+  all dropped started with the previous session's slides (kept in the
+  browser); choosing a session now clears them and names the room for it.
+  Test files: "(delete me) Invitation test" and "(delete me) New menu test".
