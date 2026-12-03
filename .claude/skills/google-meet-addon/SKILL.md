@@ -309,6 +309,9 @@ Meet allows one add-on activity at a time, and asking for a second shows the hos
 - Reviewers ask for an **end-to-end screencast** showing how each OAuth scope
   is used, and access for their test account. Give the reviewer a path that
   needs no real data (a sample space with "Not now" on optional steps).
+  Make the video with `review-demo-video`: storyboard and checklist first,
+  every scope expanded on the consent screen, a frame-by-frame check
+  before upload.
 - A Marketplace app must stand alone: an add-on whose only purpose is to
   launch another app is refused.
 - Re-review is triggered by listing details, new integrations, or new scopes,

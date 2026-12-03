@@ -11,6 +11,10 @@ App Store (iOS + tvOS + macOS approved), Play (internal track +
 production prep), plus web (no gate — which is exactly why the web
 build ships first and continuously).
 
+
+A reviewer's demo video (Google OAuth, Workspace Marketplace, an app
+review that asks for one) is made with `review-demo-video`.
+
 ## The DEFAULT pathway is the cloud, and the whole ship is CLI
 
 **Build, upload AND submit from a hosted CI runner, not the dev Mac.** See `cloud-appstore-submission` (Apple build, sign, upload), `apple-app-store-cli-submission` (version, attach, review) and `play-cli-submission` (Play). The manual/Xcode-Organizer steps below are the FALLBACK.

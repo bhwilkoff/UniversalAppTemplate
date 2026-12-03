@@ -131,6 +131,7 @@ them. "From" names the app where the lesson was learned.
 | Skill | What it is for | From |
 |---|---|---|
 | `store-submission-playbook` | Every store (App Store, Mac App Store, Play, Amazon, Roku, Microsoft), with the expensive mistakes already paid for. | all four apps |
+| `review-demo-video` | A screencast or demo video a reviewer judges (Google OAuth, Workspace Marketplace, app review): checklist first, a storyboard with one caption per scene, fresh grants so every scope shows, one continuous take per part, the agent's browser overlay removed, reading-hold pacing, and a frame-by-frame gate before upload. Tools build the video from a storyboard file. | A Google OAuth verification video that took five versions |
 | `cloud-appstore-submission` | Building, signing and uploading every Apple platform from a GitHub runner, so a beta OS on your own Mac never blocks a release. | Archive Watch, Tidbits Trivia |
 | `apple-app-store-cli-submission` | Creating the version, attaching the build and submitting for review from the command line. | Archive Watch |
 | `play-cli-submission` | Publishing to Google Play from the command line and from CI. | Archive Watch |

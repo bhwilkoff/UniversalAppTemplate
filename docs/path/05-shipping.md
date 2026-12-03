@@ -164,7 +164,9 @@ otherwise:
   Play wanted a foreground-service declaration for Archive Watch, its
   form rendered as an empty grey box, and the only working way in was a
   link that appeared partway through a manual release.
-- Recording a demo video when a reviewer asks for one.
+- Approving the test account a reviewer's demo video is filmed with,
+  and watching the finished video before it goes out. The agent
+  records and builds it with the `review-demo-video` skill.
 
 Everything else is the agent's. The rule in `AGENTS.md` is plain: the
 full ship is the command line, and nobody is asked to press Submit.
