@@ -107,6 +107,7 @@ Build (each: design rule first, build, test in a real call, log):
 
 1. **Recording inside breakout rooms.** Recommendation: off by default; a room records only if its own members turn it on. (K1)
 2. **A Chrome extension that moves people between calls automatically.** Recommendation: not now; the panel's one-press links do the job without asking learners to install anything. (K1)
+4. **Chrome profiles for the breakout test (K4).** Only the benwilkoff@gmail.com profile is connected now. The full loop needs a leader, a host, and learners in at least two rooms: reopen the meet@ profile and the benhstest1 learner profile, and, for two rooms of two, two more learner profiles (each a Google account that can join Meet; the site accounts can be test GitHub accounts). Recommendation: reopen the two existing profiles now; two rooms of one learner each proves the loop, and two more profiles can follow for the several-people case.
 3. **Fresh Meet calls per room instead of the pool of eight links.** No longer a scope question: `meetings.space.created` is already in the verification request, and it covers join and leave events for calls the app created. Recommendation: build it behind the existing pool, test in a real call, and switch once it passes. (K1, corrected)
 
 ## Tick log
@@ -126,3 +127,8 @@ Build (each: design rule first, build, test in a real call, log):
 - **K2 done** from K1's record: most breakout features ran once with one guest in one room; two rooms, several people per room, and the return trip never ran in a call.
 - **Fixed:** the stage's page frame sent no referrer, which YouTube refuses (error 153); now `strict-origin-when-cross-origin` (only `https://humanshaped.org` is sent). Tests 831/831. **Not yet verified in a call** (B1's test).
 - **Waiting:** R2 (ideasatplay.org). Next: D3 (rebuild the Session tab to D2), B1 (synced video, archive.org and files first).
+
+### 2026-12-03, tick 3
+- **Started in parallel, each in its own worktree:** D3 (the leader's Session tab rebuilt to D2's rule; open room too) and B1 (synced video: a pure sync library with tests, relay messages, the stage player for files and archive.org, a YouTube adapter, the leader's controls as `VideoPart.panelActions` so the two never edit the same file).
+- **K4 blocked on profiles:** only the benwilkoff@gmail.com Chrome profile is connected; added Waiting on Ben 4.
+- **Waiting:** R2, D3, B1. Next: review and merge each branch, verify in a real call where profiles allow.
