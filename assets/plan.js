@@ -931,6 +931,11 @@
   // a switch until Google verifies it: HUB.meetCreate, or this browser's
   // 'hs-meet-create' set to 1 for testing.
   var makeCalls = !!(window.HUB && window.HUB.meetCreate);
+  // The hidden test route Google's reviewers use while the permission is in
+  // review (their checklist: "trigger new scopes only in a staging
+  // environment within your production app"): /plan/?review=meet turns it on
+  // in that browser.
+  try { if (/[?&]review=meet\b/.test(location.search)) localStorage.setItem('hs-meet-create', '1'); } catch (e) {}
   try { makeCalls = makeCalls || localStorage.getItem('hs-meet-create') === '1'; } catch (e) {}
   var callAfterOpen = false;
   function who() { return drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''; }
