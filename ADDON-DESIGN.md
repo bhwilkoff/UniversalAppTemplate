@@ -34,7 +34,7 @@ Leader                         Learner
 Ben: "I really don't want to have to update interfaces multiple times for different versions of the add-on/app. Can we make it so that updates to design and elements of the add-on and design for the sessions get applied across all surfaces that users will see?"
 
 1. **Every panel in Meet is drawn in the one PanelFrame** (`assets/panel-frame.js`): a cohort's, an open room's, and a session run from Drive alike, with its tabs (Session, Tools, People for whoever leads; one view for everyone else). No panel passes a tab list of its own. *Check: `tools/test/one-panel.test.mjs`.*
-2. **Next, one set of parts inside it.** The cohort panel (`addon.js`) and the open room (`open-room.js`) still draw what is inside each tab with their own code. The next step is one module per part (the part on now, the plan, the question, the slides, the people) used by both, so a change to a part reaches every panel the same day. Until then, a change to either is made in both in the same commit.
+2. **Next, one set of parts inside it.** The cohort panel (`addon.js`) and the open room (`open-room.js`) still draw what is inside each tab with their own code. The next step is one module per part (the part on now, the plan, the question, the slides, the people) used by both, so a change to a part reaches every panel the same day. The first is Learners see (`assets/learner-glance.js`, below). Until the rest follow, a change to either is made in both in the same commit.
 
 ## Rules
 
@@ -254,7 +254,7 @@ Tested in a real Meet call with a leader and a learner profile, running Week 3 s
 | 8 | An open question's answers stay in the leader's Now | Seen in the call |
 | 9 | Stances: a tile, closed on each new part, hidden until a learner has answered an open question, bar above the strip, chosen stance pressed | Seen in the call; the pressed color was unreadable in Meet's dark theme, fixed and checked offline |
 | 10 | People says who has Human Shaped open | Seen in the call |
-| 11 | What learners see now, in the leader's Now | Seen in the call |
+| 11 | What learners see now, in the leader's Now; since December 3, 2026 the Learners see card (below) | Seen in the call (the card is not yet) |
 | 12 | No part clock on the stage | Seen in the call |
 | 13 | The recording control says Take the recording notice down | Built |
 | 14 | The last part reads as a fact | Built |
@@ -369,3 +369,12 @@ What happened: a learner pressed Ask to show my work, which queued her app's add
 2. **Every route that puts a page on the stage checks it first** (the rooms worker's /frame): the learner's Show my app to everyone, and the leader's Show it, Bring up, and Put it on the main stage, in Now, the queue, and Tools. A learner's saved address is checked as soon as the panel has it. GitHub's links are drawn as words, so they are not checked, and a check that cannot answer lets the page go up, as before.
 3. **A site that refuses never reaches the stage.** The learner is told at once, before anything is queued, that their app will not open inside another page, so to share their screen instead, and Share my screen becomes the filled button. A leader who presses Show it on such a site reads why, and nothing goes up.
 4. **A blocked window is said, with a way through.** When the browser blocks the sharing window, the panel says so and offers Open the sharing window, a plain link most blockers let through.
+
+## Learners see (December 3, 2026)
+
+Ben, debrief after Week 4: "it's a little bit harder to know what's on somebody else's screen, right? What's on the learner screen instead of the leader screen." After Week 2: "I should never have to ask the learners what is on their screen." What learners see now had become a closed list of sentences that had fallen behind the learner's panel (it still promised Show my app to everyone at the top after Show your work became two choices).
+
+1. **Whoever leads sees, without opening anything, a miniature of everyone else's panel at this moment.** It sits in the leader's Session view just above Coming next, always open: the part's title, the learner's heading, the section that leads their panel drawn small with its own words and buttons (the open question and its choices, or a box to write in; Show your work with Show my app to everyone and Share my screen; Go to your room; Propose an idea), and the sections under it named in one line. Its buttons are pictures of buttons and do nothing. An open room's host sees the same card, headed Everyone else sees.
+2. **Where their stage is, in words.** With a main stage open, a line under the card says what it shows and what a learner can do on it (buttons to answer, a box to write in). With none open, the card draws the stage at the top of the miniature, where each learner's panel holds it. A leader editing slides is never what learners see: they keep the part's slide.
+3. **The card and the learner's own panel are drawn from one decision** (`AddonLib.learnerHead`, `learnerWhat`, `learnerSees`; for an open room `guestParts`, `guestSees`, and the stage's own `RoomLib.toView`), so a change to what learners see changes the card the same day. *Check: `tools/test/learner-glance.test.mjs`, which also fails if either panel decides it again in its own code.*
+4. **Facts about people, by name, only from what is recorded, never ranked or scored:** how many have Human Shaped open and how many answered, who has not opened it, and, on a part where people show their work, who has Share my screen first because their site will not open inside another page (the same /frame check their panel runs, asked once per address) and who is asked for their app's address. Someone already waiting to show is listed with Show it, not here. An open room names who has no stage open; its answers stay without names.

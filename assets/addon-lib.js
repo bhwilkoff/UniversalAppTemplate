@@ -576,6 +576,8 @@
       case 'page': return 'A website';
       case 'roomboard': return 'Propose and vote';
       case 'roomwelcome': return 'The welcome';
+      case 'roomdraw': return 'Drawing together';
+      case 'part': return v.roomClock ? 'A clock' + (v.part && v.part.name ? ': ' + q(v.part.name) : '') : v.part && v.part.name ? 'This part’s title' : 'Nothing yet';
       default: return v.part && v.part.name ? 'This part\u2019s title' : 'Nothing yet';
     }
   }
@@ -607,11 +609,117 @@
     return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Write here or in your panel' : 'The question';
   }
 
+  // What a learner sees (ADDON-DESIGN.md, "Learners see", December 3, 2026).
+  // The learner's own panel takes its heading and first words from these, and
+  // the leader's Learners see card draws its miniature from the same answers,
+  // so the two cannot drift apart. The leader is shown what a learner who has
+  // not answered yet sees.
+  function learnerHead(s) {
+    s = s || {};
+    if (s.waiting) return s.reflection ? '' : 'Answer the question';
+    if (s.showing === 'board') return 'Propose an idea, and vote';
+    if (s.showing === 'page') return 'Try the website on your screen';
+    return '';
+  }
+  function learnerWhat(part, first) {
+    if (!part) return first && first.name ? 'First: ' + first.name : '';
+    return part.slides ? '' : String(part.what || '').split(/\n{2,}/)[0];
+  }
+  function writes(kind) { return kind === 'short' || kind === 'words'; }
+  function questionSection(q) {
+    var w = writes(q.kind);
+    return { kind: 'question', title: String(q.prompt || ''), choices: w ? null : (q.labels || q.choices || []).map(String), writes: w, full: true };
+  }
+  function workSection(full, refused) {
+    return { kind: 'work', title: 'Show your work', full: full, choices: [{ label: 'Show my app to everyone', filled: !refused }, { label: 'Share my screen', filled: !!refused }] };
+  }
+  // A leader editing slides sees them on their own stage only; everyone else
+  // keeps the part's slide.
+  function learnerStageSays(v) {
+    if (v && v.mode === 'studio') v = { mode: 'scene', part: v.part, scene: {} };
+    var t = stageSays(v);
+    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : ', with buttons to answer';
+    return t;
+  }
+  // s: title, what, question { prompt, kind, labels }, reflection, showing
+  // ('board' | 'page'), rooms (breakouts running), presenter, custom (no app
+  // section), stage { on, view }.
+  function learnerSees(s) {
+    s = s || {};
+    var q = s.question, sections = [];
+    if (s.rooms) sections.push({ kind: 'room', title: 'Go to your room', button: 'Join your room', full: true });
+    if (q) sections.push(questionSection(q));
+    if (s.showing === 'board') sections.push({ kind: 'board', title: 'Propose an idea', button: 'Propose', full: true });
+    if (s.presenter) sections.push(workSection(true));
+    else if (!s.custom) sections.push(workSection(false));
+    sections.push({ kind: 'ask', title: 'Ask your leader', full: false });
+    if (!sections.some(function (x) { return x.full; })) sections[0].full = true;
+    var st = s.stage || {};
+    return {
+      title: s.title || '', head: learnerHead({ waiting: !!q, reflection: s.reflection, showing: s.showing }), what: s.what || '',
+      stage: { where: st.on ? 'main' : 'panel', says: learnerStageSays(st.view || null) }, sections: sections
+    };
+  }
+  // Which version of Show your work each person here has, by name, from what
+  // is recorded: a page that will not open inside another page puts Share my
+  // screen first, and no address yet puts the address field first. Someone
+  // already waiting to show is listed with the leader's Show it, not here.
+  // people: [{ id, name, app }]; verdict(url): the check's answer, or null.
+  function workVariants(people, queued, verdict) {
+    var share = [], address = [];
+    (people || []).forEach(function (p) {
+      if (queued && queued[p.id]) return;
+      if (!p.app) return address.push(p.name);
+      var v = verdict ? verdict(p.app) : null;
+      if (v && !v.ok) share.push(p.name);
+    });
+    var out = [];
+    if (share.length) out.push({ label: 'Told to share their screen', names: share });
+    if (address.length) out.push({ label: 'Asked for their app’s address', names: address });
+    return out;
+  }
+  // An open room's one view for everyone but the host, in the order guestNow
+  // draws it. A question or Propose and vote ends the view.
+  function guestParts(room) {
+    var r = room || {}, out = [];
+    if (r.groups) out.push('groups');
+    if (r.workbook && r.workbook.open) out.push('workbook');
+    if (r.worksOpen) out.push('works');
+    if (r.show === 'question' && r.question && r.question.open) out.push('question');
+    else if (r.show === 'board') out.push('board');
+    else out.push('follow');
+    return out;
+  }
+  function followLine(room) { return room && room.hostName ? 'With ' + room.hostName + ', on the main stage.' : 'Follow along on the main stage.'; }
+  // o: view (what a guest's stage draws, RoomLib.toView), stageOn,
+  // labels (the open question's choices as words).
+  function guestSees(room, o) {
+    var r = room || {}; o = o || {};
+    var sections = guestParts(r).map(function (k) {
+      if (k === 'groups') return { kind: 'room', title: 'Your room', button: 'Join your room', full: true };
+      if (k === 'workbook') return { kind: 'workbook', title: r.workbook.title || 'The workbook', full: true };
+      if (k === 'works') return workSection(true);
+      if (k === 'question') return questionSection({ prompt: r.question.prompt, kind: r.question.kind, labels: o.labels || r.question.choices });
+      if (k === 'board') return { kind: 'board', title: r.board || 'Propose an idea', button: 'Propose', full: true };
+      return { kind: 'follow', title: followLine(r), full: true };
+    });
+    return {
+      title: r.title || 'Your session', head: '', what: '',
+      stage: { where: o.stageOn ? 'main' : 'none', says: o.stageOn ? learnerStageSays(o.view || null) : 'No main stage is open' }, sections: sections
+    };
+  }
+  // Everyone in the room but the host whose own stage is not open.
+  function stagesNotOpen(room) {
+    var r = room || {}, open = r.stages || [];
+    return (r.people || []).filter(function (p) { return p.id !== r.host && open.indexOf(p.id) < 0; }).map(function (p) { return p.name || 'A guest'; });
+  }
+
   var lib = {
     meetingCode: meetingCode, findRoom: findRoom, panelPlan: panelPlan, timeLeft: timeLeft,
     stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks,
-    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker
+    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
+    learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.AddonLib = lib;

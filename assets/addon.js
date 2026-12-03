@@ -1288,7 +1288,7 @@
     if (!S.nowHead) { S.nowHead = el('h2', 'p2-now-head'); now.insertBefore(S.nowHead, now.firstChild); }
     var showing = !!(part && part.kind === 'presenter');
     var room = S.svc && S.svc.showing ? S.svc.showing() : null;
-    var head = questionWaiting() ? (part && part.kind === 'reflection' ? '' : 'Answer the question') : room === 'board' ? 'Propose an idea, and vote' : room === 'page' ? 'Try the website on your screen' : '';
+    var head = A.learnerHead({ waiting: questionWaiting(), reflection: !!(part && part.kind === 'reflection'), showing: room });
     if (S.nowHead.textContent !== head) S.nowHead.textContent = head;
     S.nowHead.hidden = !head;
     if (now.firstChild !== S.nowHead) now.insertBefore(S.nowHead, now.firstChild);
@@ -1312,7 +1312,7 @@
       lines.push((nx.kindName || 'Part') + (nx.minutes ? ', ' + nx.minutes + ' min' : ''));
       var q = nx.own ? plannedAsk(nx) : null;
       if (q) lines.push('Asks everyone \u201c' + q.prompt + '\u201d when you get there');
-      if (nx.kind === 'presenter') lines.push('Each learner gets Show my app to everyone at the top of their panel');
+      if (nx.kind === 'presenter') lines.push('Show your work leads each learner’s panel');
       if (nx.kind === 'design') lines.push('Puts the board on the stage');
       else if (!q) lines.push(nx.slides ? 'Puts its slides on the stage' : 'Puts its title and words on the stage');
       if (nx.goal) lines.push(nx.goal);
@@ -1328,32 +1328,41 @@
     lines.forEach(function (t) { ul.appendChild(el('li', null, t)); });
     S.nextBox.appendChild(ul);
   }
-  // For a leader: what a learner's panel and stage show at this moment, so
-  // nobody has to ask what is on their screen (Week 2).
-  function drawLearnerPeek(part) {
-    if (!S.frame || standalone) return;
+  // For a leader: a miniature of a learner's panel and where their stage is,
+  // drawn from the same answers their own panel is drawn from (ADDON-DESIGN.md,
+  // "Learners see"; Ben, Week 2: "I should never have to ask the learners what
+  // is on their screen").
+  function drawLearnerGlance(part) {
+    if (!S.frame || standalone || !window.LearnerGlance) return;
     var now = S.frame.pane('now');
-    if (!S.peek) {
-      S.peek = el('details', 'p2-peek');
-      S.peek.appendChild(el('summary', null, 'What learners see now'));
-      S.peekList = el('ul', 'p2-peek-list'); S.peek.appendChild(S.peekList);
-      now.appendChild(S.peek);
+    if (!S.glance) { S.glance = el('section', 'p2-glance'); S.glance.setAttribute('aria-label', 'What learners see now'); }
+    if (S.nextBox && S.nextBox.parentNode === now) { if (S.glance.nextSibling !== S.nextBox) now.insertBefore(S.glance, S.nextBox); }
+    else if (S.glance.parentNode !== now) now.appendChild(S.glance);
+    var k = (S.checks || []).filter(function (x) { return x.state === 'open'; })[0], kind = k ? L.kindOf(k) : null;
+    var st = S.signals && S.signals.state ? S.signals.state() || {} : {};
+    var presenter = !!(part && part.kind === 'presenter');
+    var g = A.learnerSees({
+      title: part ? part.name : lib.sessionTitle(S.session, S.cohort),
+      what: A.learnerWhat(part, (S.list || [])[0]),
+      question: k ? { prompt: k.prompt, kind: kind, labels: kind === 'scale' ? L.scaleLabels(k) : k.choices } : null,
+      reflection: !!(part && part.kind === 'reflection'),
+      showing: S.svc && S.svc.showing ? S.svc.showing() : null,
+      rooms: !!st.rooms, presenter: presenter, custom: !!(S.cohort && S.cohort.schedule === 'custom'),
+      stage: { on: !!S.stageOn, view: S.session ? currentView() : null }
+    });
+    var who = [], RL = window.RosterLib, r = rosterNow();
+    if (r) {
+      who.push({ text: RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '') });
+      if (r.missing.length) who.push({ label: 'Not open yet', names: r.missing.map(function (x) { return x.name; }) });
+      if (presenter) {
+        var queued = {};
+        L.queue(S.items || []).waiting.forEach(function (x) { queued[x.user_id] = true; });
+        var people = r.here.map(function (x) { return { id: x.id, name: x.name, app: (S.people.filter(function (p) { return p.user_id === x.id; })[0] || {}).app_url || null }; });
+        people.forEach(function (p) { if (p.app && !queued[p.id] && !(S.siteVerdicts && S.siteVerdicts[p.app])) siteVerdict(p.app); });
+        who = who.concat(A.workVariants(people, queued, knownVerdict));
+      }
     }
-    var open = (S.checks || []).filter(function (k) { return k.state === 'open'; });
-    var lines = [];
-    if (open.length) lines.push('Their panel: the question, \u201c' + open[0].prompt + '\u201d, at the top');
-    else if (part && part.kind === 'presenter') lines.push('Their panel: Show my app to everyone, at the top');
-    else lines.push('Their panel: Ask your leader');
-    var v = S.session ? currentView() : null;
-    var writes = v && (v.kind === 'short' || v.kind === 'words');
-    if (v && v.mode === 'check' && S.stageOn) lines.push('Their stage: ' + A.stageSays(v) + ', with ' + (v.count ? 'the counts and ' : '') + (writes ? 'a box to write in' : 'buttons to answer'));
-    else lines.push('Their stage: ' + (S.stageOn ? A.stageSays(v) : 'none until you open the main stage, and then only after they press Join activity'));
-    if (S.svc && S.svc.stancesOpen && S.svc.stancesOpen()) lines.push('Agree, Not sure, and Disagree' + (open.length ? ', once they have answered' : ''));
-    var key = lines.join('|');
-    if (S.peekKey === key) return;
-    S.peekKey = key;
-    S.peekList.replaceChildren();
-    lines.forEach(function (t) { S.peekList.appendChild(el('li', null, t)); });
+    window.LearnerGlance.draw(S.glance, g, who);
   }
   function questionWaiting() {
     return (S.checks || []).some(function (k) { return k.state === 'open' && !myAnswer(k); });
@@ -1470,10 +1479,10 @@
       nudge: !!(S.teaching && left), chips: chips, next: nextStep() || undefined, canBack: !!part
     });
     var first = (S.list || [])[0];
-    var what = !part && first && !S.teaching ? 'First: ' + first.name : !S.teaching && part && !part.slides ? String(part.what || '').split(/\n{2,}/)[0] : '';
+    var what = S.teaching ? '' : A.learnerWhat(part, first);
     if (S.nowWhat.textContent !== what) S.nowWhat.textContent = what;
     S.nowWhat.hidden = !what;
-    if (!S.teaching) drawLearnerHead(part); else { drawLearnerPeek(part); drawNextPreview(part); }
+    if (!S.teaching) drawLearnerHead(part); else { drawNextPreview(part); drawLearnerGlance(part); }
     if (S.teaching) {
       var noteOf = part || first;
       var slideNote = part ? (info ? info.note : '') : first && window.SlidesLib && (S.decks || {})[first.key] ? window.SlidesLib.notes(S.decks[first.key])[0] : '';

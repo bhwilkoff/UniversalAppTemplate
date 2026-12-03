@@ -1707,3 +1707,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** in Week 4 a learner pressed Ask to show my work, which queued her app's address unchecked; her site sends X-Frame-Options DENY, so the leader's stage said it refused to connect, and her pop-up blocker stopped the sharing window without a word. Only one of four routes (Show it in Now) checked.
 
 **How to apply:** queue or pin a page through `pinItem` or `siteVerdict` in `addon.js`, never with a bare insert or `setPin`; a screen needs no check, and GitHub's links are drawn as words so they skip it. Test every `window.open` result with `AddonLib.windowBlocked`.
+
+## What learners see is decided once, and the leader sees it drawn (December 3, 2026)
+
+**A learner's panel heading, first words, and leading section come from `AddonLib` (`learnerHead`, `learnerWhat`, `learnerSees`; an open room's from `guestParts` and `guestSees`), and the leader's Learners see card draws a miniature from those same answers.** ADDON-DESIGN.md, "Learners see".
+
+**Why:** the leader's What learners see now was a second, hand-written account of the learner's panel, and it drifted: after Show your work became two choices it still said Show my app to everyone at the top, and it said learners had no stage when each panel held one. Ben, after Week 4, still could not tell what was on a learner's screen.
+
+**How to apply:** change what a learner sees in `addon-lib.js` and both panels follow; never write the learner's heading or section order again inside `addon.js` or `open-room.js` (the test fails if you do). Facts about people on the card come only from recorded state (presence, answers, the queue, an address, the /frame verdict), never from what was not recorded.

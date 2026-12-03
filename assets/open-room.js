@@ -339,7 +339,7 @@
     function drawNow() {
       if (!F || !room || !room.on) return;
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp()]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -642,6 +642,18 @@
         pane.appendChild(el('p', 'small', !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
       }
       if (room.clock) pane.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
+      everyoneSees(pane);
+    }
+    // What everyone else's panel and stage show now, from the same answers
+    // their panel and stage are drawn from (ADDON-DESIGN.md, "Learners see").
+    function everyoneSees(pane) {
+      if (!window.LearnerGlance) return;
+      var q = room.question, on = stageUp() || (room.stages || []).some(function (id) { return id !== room.host; });
+      var g = A.guestSees(room, { stageOn: on, view: R.toView(room, { addon: A, talk: shown(), you: null, mine: null }), labels: q && q.kind === 'scale' ? L.scaleLabels(q) : null });
+      var closed = on ? A.stagesNotOpen(room) : [];
+      var who = closed.length ? [{ label: 'Stage not open', names: closed }] : [];
+      var box = el('section', 'p2-glance'); box.setAttribute('aria-label', 'What everyone else sees now');
+      pane.appendChild(window.LearnerGlance.draw(box, g, who, 'Everyone else sees'));
     }
     function editRow() {
       var row = el('div', 'p2-ask');
@@ -659,12 +671,15 @@
         pane.appendChild(who);
       }
       if (room.canTakeOver) pane.appendChild(btn('Take over as host', 'btn-secondary', function () { send({ t: 'claim' }); }));
-      if (room.groups) groupsNow(pane, false);
-      if (room.workbook && room.workbook.open) workbookGuest(pane);
+      // The host's Everyone else sees card is drawn from the same list.
+      var parts = A.guestParts(room);
+      function has(k) { return parts.indexOf(k) >= 0; }
+      if (has('groups')) groupsNow(pane, false);
+      if (has('workbook')) workbookGuest(pane);
       else if (room.workbook && wbMine && wbMine.id === room.workbook.id) closedWorkbook(pane, room.workbook, wbMine.a);
-      if (room.worksOpen) offerWork(pane);
-      if (room.show === 'question' && room.question && room.question.open) return answer(pane);
-      if (room.show === 'board') {
+      if (has('works')) offerWork(pane);
+      if (has('question')) return answer(pane);
+      if (has('board')) {
         pane.appendChild(el('h2', null, room.board));
         var f = el('form', 'open-add'), i = field('input', 'Propose an idea'); i.maxLength = 280;
         f.appendChild(i); f.appendChild(btn('Propose', 'btn-secondary', function () { f.requestSubmit(); }));
@@ -673,7 +688,7 @@
         pane.appendChild(f);
         return noteList(pane, false);
       }
-      pane.appendChild(el('p', 'small', room.hostName ? 'With ' + room.hostName + ', on the main stage.' : 'Follow along on the main stage.'));
+      pane.appendChild(el('p', 'small', A.followLine(room)));
     }
     function answer(pane) {
       var q = room.question, a = mine && mine.id === q.id ? mine.answer : null;
