@@ -6,6 +6,7 @@
   var L = window.CalendarLib;
   var SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
   var gis = null;
+  var review = /[?&]review=calendar\b/.test(location.search);
 
   function loadGoogle() {
     if (window.google && window.google.accounts && window.google.accounts.oauth2) return Promise.resolve(window.google.accounts.oauth2);
@@ -25,6 +26,8 @@
       return new Promise(function (resolve, reject) {
         oauth.initTokenClient({
           client_id: window.HUB.googleClientId, scope: SCOPE,
+          // Reviewers' route (/cohort/?review=calendar): Google's permission screen every time.
+          prompt: review ? 'consent' : '',
           callback: function (r) { r && r.access_token ? resolve(r.access_token) : reject(new Error(r && r.error ? 'Google said ' + r.error.replace(/_/g, ' ') : 'Google did not answer')); },
           error_callback: function (e) { reject(new Error(e && e.type === 'popup_closed' ? 'the Google window was closed first' : 'Google could not be reached')); }
         }).requestAccessToken();

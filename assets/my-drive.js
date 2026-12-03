@@ -71,6 +71,9 @@
       state: nonce + '.' + btoa(unescape(encodeURIComponent(JSON.stringify(state || {}))))
     });
     if (opt.hint) q.set('login_hint', opt.hint);
+    // On the reviewers' route (/plan/?review=meet) Google shows its permission
+    // screen every time, as their checklist asks the demo to show it.
+    try { if (opt.meet && root.localStorage.getItem('hs-meet-create') === '1' && !(root.HUB && root.HUB.meetCreate)) q.set('prompt', 'consent'); } catch (e) {}
     root.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
   }
   // Back from Google's page: the token from the address (then removed from
