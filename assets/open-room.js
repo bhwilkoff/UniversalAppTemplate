@@ -168,7 +168,7 @@
     }
     // Where each part of the panel lives in the shared frame.
     var guestBox = null, moreBox = null;
-    function pane(key) {
+    function paneFor(key) {
       if (!F) return null;
       if (frameRole !== 'host') return key === 'now' ? guestBox : key === 'yours' ? moreBox : null;
       return F.pane(key === 'kit' ? 'tools' : key === 'slides' ? 'plan' : key);
@@ -341,7 +341,7 @@
       var host = isHost();
       var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp()]);
       if (key === nowKey) return;
-      var pane = pane('now');
+      var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
       var active = document.activeElement;
       if (active && pane.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.value) return;
@@ -754,7 +754,7 @@
     var slidesKey = null, slideLine = el('p', 'small');
     slideLine.setAttribute('role', 'status');
     function drawSlides() {
-      var pane = pane('slides');
+      var pane = paneFor('slides');
       if (!pane || !isHost()) return;
       var text = roomDeck != null ? roomDeck : deck();
       var key = JSON.stringify([text.length, text.slice(0, 200), room.show, room.at, editing(), stageUp(), repo && repo.name]);
@@ -876,7 +876,7 @@
 
     var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Timer', 'clock'], ['message', 'Instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
     function drawTools() {
-      var pane = pane('kit');
+      var pane = paneFor('kit');
       if (!pane) return;
       pane.replaceChildren();
       if (!tool) {
@@ -1143,7 +1143,7 @@
       pane.appendChild(f);
     }
     function drawPeople() {
-      var pane = pane('people');
+      var pane = paneFor('people');
       if (!pane || !room) return;
       var active = document.activeElement;
       if (active && pane.contains(active) && active.tagName === 'INPUT') return;
@@ -1186,7 +1186,7 @@
       pane.appendChild(links());
     }
     function buildYours() {
-      var pane = pane('yours');
+      var pane = paneFor('yours');
       nameField(pane);
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, 'Run your own'));
