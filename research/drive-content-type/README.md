@@ -687,5 +687,14 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   Google's tokeninfo first and forgets a revoked token (checked live with
   a bad token). **Next, when the Dec 2 draft is approved:** apps.get
   should show `supportsCreate: true`; if it does not within an hour,
-  disconnect and connect again (an install made before the change keeps
-  the old record), then look at New > More.
+  ask for drive.install again with `prompt=consent` (never Disconnect:
+  see below), then look at New > More.
+  **Lesson, measured the hard way:** Disconnect from Drive in Manage apps
+  also takes away every per-file grant drive.file had (files the app made
+  or was given). Afterwards Human Shaped saw none of Ben's sessions ("No
+  sessions in your Drive yet"), nor its "Human Shaped sessions" folder,
+  which would have made a second folder on the next save. Restored by
+  choosing the four sessions and the folder in Google's picker
+  (multi-select); `files.list` then returned them all again. Any Drive
+  user who disconnects loses the app's view of their sessions the same
+  way; choosing them in the picker brings them back.

@@ -55,7 +55,7 @@ Labels used: **[DOC]** = stated in a Google primary source; **[REPORT]** = a dev
 
 ## 5. Other prerequisites people hit
 
-- **[REPORT] Disconnect, revoke, wait, then re-grant** after any config change, because old installs keep old config (dev.to).
+- **[REPORT] Disconnect, revoke, wait, then re-grant** after any config change, because old installs keep old config (dev.to). **Measured 2026-12-03: don't, for an app on drive.file.** Disconnecting removes every per-file grant, so the app loses sight of everything it made; the files come back only by choosing them in the Picker.
 - **[REPORT] Registry stuck on an old project:** the dev.to author found that disabling and re-enabling the Drive API was "not guaranteed". A new project "actually fixed it". That project is not an option here, because the Marketplace listing is tied to it.
 - **[DOC] Only the Drive API needs enabling.** There is no separate "Drive SDK" API today: "you must enable the Drive API. This gives you access to the API and the UI integration features." — enable-sdk.
 - **[DOC] Import and shortcuts are optional.** "(Optional) If you want your app to open Google Workspace-supported files, check the Importing box."
