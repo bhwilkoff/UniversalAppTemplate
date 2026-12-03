@@ -21,6 +21,10 @@
 //   MyDrive.session(title, talk)      -> a session in the file's own shape
 (function (root) {
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  // Making a Meet call for Run in Meet (research-run-in-meet.md): asked for
+  // only when that is used, and kept with the Drive grant (include_granted_scopes).
+  var MEET = 'https://www.googleapis.com/auth/meetings.space.created';
+  function scopes(opt) { return [SCOPE].concat(opt.install ? [INSTALL] : [], opt.meet ? [MEET] : []).join(' '); }
   var API = 'https://www.googleapis.com/drive/v3';
   var UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   var INSTALL = 'https://www.googleapis.com/auth/drive.install';
@@ -50,7 +54,7 @@
     try { var t = JSON.parse(root.sessionStorage.getItem(STORE) || 'null'); if (t && t.token && t.expires > Date.now() + 60000) held = t; } catch (e) {}
     return held;
   }
-  function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install)); }
+  function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install) && (!(opt && opt.meet) || t.meet)); }
 
   // Signing in by going to Google's page in this same tab and coming back
   // (/plan/; PLAN-DESIGN.md), rather than in a pop-up window: a file opened
@@ -63,7 +67,7 @@
     try { root.sessionStorage.setItem(NONCE, nonce); } catch (e) {}
     var q = new URLSearchParams({
       client_id: root.HUB.googleClientId, redirect_uri: root.location.origin + root.location.pathname,
-      response_type: 'token', scope: opt.install ? SCOPE + ' ' + INSTALL : SCOPE, include_granted_scopes: 'true',
+      response_type: 'token', scope: scopes(opt), include_granted_scopes: 'true',
       state: nonce + '.' + btoa(unescape(encodeURIComponent(JSON.stringify(state || {}))))
     });
     if (opt.hint) q.set('login_hint', opt.hint);
@@ -80,7 +84,7 @@
     if (!want || dot < 0 || st.slice(0, dot) !== want) return { error: 'The return from Google could not be checked. Try again.' };
     try { state = JSON.parse(decodeURIComponent(escape(atob(st.slice(dot + 1))))); } catch (e) { state = null; }
     if (h.get('error')) return { state: state, error: h.get('error') === 'access_denied' ? 'Google Drive was not connected.' : 'Google said ' + h.get('error').replace(/_/g, ' ') };
-    remember({ token: h.get('access_token'), expires: Date.now() + (+h.get('expires_in') || 3600) * 1000, install: String(h.get('scope') || '').indexOf(INSTALL) >= 0 });
+    remember({ token: h.get('access_token'), expires: Date.now() + (+h.get('expires_in') || 3600) * 1000, install: String(h.get('scope') || '').indexOf(INSTALL) >= 0, meet: String(h.get('scope') || '').indexOf(MEET) >= 0 });
     return { state: state };
   }
 
@@ -92,10 +96,10 @@
     return loadGoogle().then(function (oauth) {
       return new Promise(function (resolve, reject) {
         oauth.initTokenClient({
-          client_id: root.HUB.googleClientId, scope: opt.install ? SCOPE + ' ' + INSTALL : SCOPE, login_hint: email || undefined,
+          client_id: root.HUB.googleClientId, scope: scopes(opt), login_hint: email || undefined,
           callback: function (r) {
             if (!r || r.error || !r.access_token) return reject(new Error(r && r.error ? 'Google said ' + r.error.replace(/_/g, ' ') : 'Google did not connect Drive'));
-            remember({ token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000, install: String(r.scope || '').indexOf(INSTALL) >= 0 });
+            remember({ token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000, install: String(r.scope || '').indexOf(INSTALL) >= 0, meet: String(r.scope || '').indexOf(MEET) >= 0 });
             resolve(r.access_token);
           },
           error_callback: function (e) {
@@ -312,6 +316,14 @@
       return new File([b], String(f.name || 'Slides').replace(/\.pptx$/i, '') + '.pptx', { type: PPTX });
     });
   }
+  // A new Meet call that belongs to the person, opened at its own address so
+  // Meet shows its preview before anyone joins.
+  function newCall(token) {
+    return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces', '{}').then(function (sp) {
+      if (!sp || !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(sp.meetingUri || '')) throw new Error('Google Meet did not make a call.');
+      return sp.meetingUri;
+    });
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 
   function open(token, id) {
@@ -353,5 +365,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

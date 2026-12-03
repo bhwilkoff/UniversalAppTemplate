@@ -178,7 +178,7 @@
       // browser's first one, whose Drive does not have this session).
       token().then(function (token) {
         return fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + token } }).then(function (x) { return x.json(); });
-      }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {});
+      }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {}).then(function () { if (callAfterOpen) { callAfterOpen = false; readyCall(); } });
     }, function (e) { if (e && e.reconnect) return D.redirect({ hint: drive.user, install: true }, { go: 'drive', drive: drive }); said(e.message, 'problem'); });
   }
   function openFile(id) { drive = { action: 'open', id: id }; fromDrive(); }
@@ -884,14 +884,56 @@
     runMenu.style.right = Math.max(16, Math.round(window.innerWidth - r.right)) + 'px';
   });
   function runIn(address) {
-    var who = drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : '';
-    window.open('https://meet.google.com/' + address + who, '_blank');
+    window.open('https://meet.google.com/' + address + who(), '_blank');
     if (runMenu && runMenu.hidePopover) runMenu.hidePopover();
+    afterRun();
+  }
+  // Making the call first (the Meet API's Sensitive permission) stays behind
+  // a switch until Google verifies it: HUB.meetCreate, or this browser's
+  // 'hs-meet-create' set to 1 for testing.
+  var makeCalls = !!(window.HUB && window.HUB.meetCreate);
+  try { makeCalls = makeCalls || localStorage.getItem('hs-meet-create') === '1'; } catch (e) {}
+  var callAfterOpen = false;
+  function who() { return drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''; }
+  function afterRun() {
     clearTimeout(timer); saveNow();
     token().then(function (t) { return D.markRun(t, fileId); })
       .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
   }
-  $('[data-plan-run-new]').addEventListener('click', function () { runIn('new'); });
+  if (makeCalls) {
+    $('[data-plan-run-new] .plan-run-sub').textContent = 'Meet lets you choose camera and microphone before you join.';
+  }
+  // Back from granting the permission: the call is made, then opened by a
+  // click (a window opened without one would be blocked).
+  function readyCall() {
+    said('Making your call\u2026');
+    D.connect({ hint: drive && drive.user, meet: true }).then(D.newCall).then(function (uri) {
+      var a = $('[data-plan-run-new]'), link = document.createElement('a');
+      link.className = 'plan-run-new'; link.href = uri + who(); link.target = '_blank'; link.rel = 'noopener';
+      link.innerHTML = '<span class="plan-run-title"></span><span class="plan-run-sub"></span>';
+      link.firstChild.textContent = 'Join your new call'; link.lastChild.textContent = uri.replace('https://', '');
+      link.addEventListener('click', function () { if (runMenu.hidePopover) runMenu.hidePopover(); afterRun(); });
+      a.replaceWith(link);
+      if (runMenu.showPopover) runMenu.showPopover();
+      said('Your call is ready.');
+    }, function (e) { said(e.message, 'problem'); });
+  }
+  $('[data-plan-run-new]').addEventListener('click', function () {
+    if (!makeCalls) return runIn('new');
+    var opt = { hint: drive && drive.user, meet: true };
+    if (!D.connected(opt)) {
+      try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
+      said('Going to Google\u2026');
+      return D.redirect(Object.assign({ install: true }, opt), { go: 'drive', drive: { action: 'open', id: fileId, user: drive && drive.user }, then: 'call' });
+    }
+    var w = window.open('about:blank', '_blank');
+    if (runMenu.hidePopover) runMenu.hidePopover();
+    said('Making your call\u2026');
+    D.connect(opt).then(D.newCall).then(function (uri) {
+      if (w) w.location.href = uri + who(); else said('Your call: ' + uri.replace('https://', ''));
+      afterRun();
+    }, function (e) { if (w) w.close(); said(e.message, 'problem'); });
+  });
   $('[data-plan-run-have]').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var m = /([a-z]{3}-[a-z]{4}-[a-z]{3})/i.exec($('[data-plan-run-code]').value || '');
@@ -906,6 +948,7 @@
   if (land && land.error) said(land.error, 'problem');
   var go = land && !land.error && land.state || {};
   if (go.go === 'drive' && go.drive) drive = go.drive;
+  if (go.then === 'call') callAfterOpen = true;
   if (go.addon) fromAddon = true;
   if (drive) {
     $('[data-plan-start]').hidden = true; $('[data-plan-drive]').hidden = false;
