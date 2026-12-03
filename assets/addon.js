@@ -268,7 +268,7 @@
       var code = A.meetingCode(m && m.meetingCode);
       if (!code) return fail('Meet did not say which call this is. Close the panel and open it again.');
       return findCohort(code);
-    }).catch(function (err) { fail('Something went wrong: ' + (err && err.message ? err.message : 'no details') + '.'); });
+    }).catch(function (err) { console.error('panel start failed', err && err.stack ? err.stack : err); fail('Something went wrong: ' + (err && err.message ? err.message : 'no details') + '.'); });
   }
 
   // Only rows this person may read come back (the database's own rules),
