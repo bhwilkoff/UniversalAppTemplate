@@ -76,12 +76,23 @@
   function mount(box, o) {
     var line = el('p', 'small'); line.setAttribute('role', 'status');
     // A copy for each person, or one model the whole call changes together.
-    var together = false;
+    // A part that already has a model (the session editor) opens on its own
+    // choice, and changing who uses it applies at once (o.how).
+    var together = o.together === true, current = PLAY.exec(String(o.current || ''));
     var how = el('div', 'model-how'); how.setAttribute('role', 'radiogroup'); how.setAttribute('aria-label', 'Who uses it');
     var group = 'model-how-' + Math.random().toString(36).slice(2, 7);
     [[false, 'A copy for each person'], [true, 'One model everyone shares']].forEach(function (x) {
       var lab = el('label', 'check'), r = el('input'); r.type = 'radio'; r.name = group; r.checked = x[0] === together;
-      r.addEventListener('change', function () { if (r.checked) together = x[0]; });
+      r.addEventListener('change', function () {
+        if (!r.checked) return;
+        together = x[0];
+        if (!current || !o.how) return;
+        find(o.current).then(function (m) {
+          var can = !!(m && m.copy);
+          o.how(together && can);
+          line.textContent = together && !can ? 'This model cannot be shared, so each person has their own copy.' : '';
+        });
+      });
       lab.appendChild(r); lab.appendChild(document.createTextNode(' ' + x[1])); how.appendChild(lab);
     });
     box.appendChild(how);
@@ -99,10 +110,15 @@
       function draw() {
         list.replaceChildren();
         var shown = models.filter(function (m) { return matches(m, search.value.trim()); });
+        // The part's own model first, marked, so it is clear which one it uses.
+        if (current) shown.sort(function (a, b) { return (b.slug === current[1]) - (a.slug === current[1]); });
         if (!shown.length) list.appendChild(el('li', 'small', 'No model matches that.'));
         shown.forEach(function (m) {
           var li = el('li'), b = el('button', 'model-pick'); b.type = 'button';
+          var mine = current && m.slug === current[1];
+          if (mine) { b.classList.add('is-current'); b.setAttribute('aria-current', 'true'); }
           b.appendChild(el('span', 'model-title', m.title));
+          if (mine) b.appendChild(el('span', 'model-by', 'In this part' + (+current[2] < m.v ? ', version ' + current[2] + ' (newest is ' + m.v + ')' : '')));
           if (m.author) b.appendChild(el('span', 'model-by', m.author));
           if (m.about) b.title = m.about;
           b.addEventListener('click', function () {

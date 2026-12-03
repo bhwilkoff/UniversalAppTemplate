@@ -3685,6 +3685,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .model-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; max-height: 60vh; overflow-y: auto; }
 .model-pick { display: grid; width: 100%; text-align: left; gap: 0.1rem; padding: 0.55rem 0.7rem; border: 1px solid var(--rule); border-radius: 0.5rem; background: var(--card); color: var(--ink); cursor: pointer; font: inherit; }
 .model-pick:hover, .model-pick:focus-visible { border-color: var(--accent); }
+.model-pick.is-current { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .model-title { font-weight: 600; }
 .model-by { color: var(--muted); font-size: 0.85rem; }
 .model-source { margin-top: 0.5rem; color: var(--muted); }
