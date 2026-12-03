@@ -75,7 +75,8 @@
     noteBox.appendChild(noteHead); noteBox.appendChild(note);
     var source = el('textarea', 'slide-source studio-source'); source.hidden = true; source.rows = 18; source.setAttribute('aria-label', 'The slides as text');
     var side = el('div', 'studio-side');
-    main.appendChild(adder); main.appendChild(canvas); main.appendChild(scrub); main.appendChild(source); main.appendChild(said);
+    var lookLine = el('p', 'studio-look-line'); lookLine.hidden = true;
+    main.appendChild(adder); main.appendChild(lookLine); main.appendChild(canvas); main.appendChild(scrub); main.appendChild(source); main.appendChild(said);
     if (!readOnly) main.appendChild(noteBox);
     body.appendChild(film); body.appendChild(main);
     if (!readOnly) body.appendChild(side);
@@ -218,6 +219,7 @@
         b.appendChild(el('span', 'studio-num', String(i + 1)));
         var t = el('span', 'studio-thumb'); t.innerHTML = svgs[i] || ''; b.appendChild(t);
         if (window.KineticKit) window.KineticKit.thumb(t, L.deck(L.withoutNotes(text())), i);
+        markLook(li, b, i);
         b.addEventListener('click', function () { finish(); at = i; step = 0; jump.hidden = true; redraw(); });
         li.appendChild(b); g.appendChild(li);
       });
@@ -227,6 +229,12 @@
     side.addEventListener('scroll', function () { side.querySelectorAll('.kp-more[open]').forEach(function (d) { d.open = false; }); });
     document.addEventListener('pointerdown', function (ev) { if (!jump.hidden && !jump.contains(ev.target) && !(ev.target.closest && ev.target.closest('.studio-where'))) { jump.hidden = true; drawBar(); } });
 
+    function markLook(li, b, i) {
+      if (!look[i]) return;
+      li.classList.add('is-look'); b.title = look[i];
+      b.setAttribute('aria-label', 'Slide ' + (i + 1) + ', to look at: ' + look[i]);
+      b.appendChild(el('span', 'studio-look'));
+    }
     function drawFilm() {
       film.replaceChildren();
       list.forEach(function (s, i) {
@@ -236,7 +244,7 @@
         if (i === at) pick.setAttribute('aria-current', 'true');
         pick.appendChild(el('span', 'studio-num', String(i + 1)));
         pick.appendChild(el('span', 'studio-thumb'));
-        if (look[i]) { li.classList.add('is-look'); pick.title = look[i]; pick.setAttribute('aria-label', 'Slide ' + (i + 1) + ', to look at: ' + look[i]); pick.appendChild(el('span', 'studio-look')); }
+        markLook(li, pick, i);
         pick.addEventListener('click', function () { finish(); at = i; step = 0; redraw(); });
         li.appendChild(pick);
         if (!readOnly) {
@@ -265,6 +273,8 @@
       var place = el('button', 'studio-where'); place.type = 'button';
       place.textContent = list.length ? (at + 1) + ' of ' + list.length : 'No slides';
       place.title = 'All the slides'; place.setAttribute('aria-expanded', String(!jump.hidden)); place.disabled = !list.length;
+      var marked = Object.keys(look).length;
+      if (marked) { place.appendChild(el('span', 'studio-look')); place.classList.add('is-look'); place.title = marked + (marked === 1 ? ' slide' : ' slides') + ' to look at'; place.setAttribute('aria-label', place.textContent + ', ' + place.title); }
       place.addEventListener('click', function () { finish(); jump.hidden = !jump.hidden; if (!jump.hidden) drawJump(); place.setAttribute('aria-expanded', String(!jump.hidden)); });
       var next = tool('caret-right', 'Next slide', function () { go(1); }); next.disabled = at >= list.length - 1;
       where.appendChild(prev); where.appendChild(place); where.appendChild(next);
@@ -1050,6 +1060,8 @@
       if (list.length !== lookCount) { if (Object.keys(look).length && o.onLooked) o.onLooked(null); look = {}; }
       else if (lastAt !== null && lastAt !== at && look[lastAt]) { delete look[lastAt]; if (o.onLooked) o.onLooked(lastAt); }
       lastAt = at; lookCount = list.length;
+      lookLine.hidden = !look[at]; lookLine.replaceChildren();
+      if (look[at]) { lookLine.appendChild(el('span', 'studio-look')); lookLine.appendChild(document.createTextNode(look[at])); }
       canvas.hidden = asText || !list.length;
       source.hidden = !asText;
       noteBox.hidden = asText || !list.length;

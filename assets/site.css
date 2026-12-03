@@ -4024,7 +4024,12 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .studio-pick:hover .studio-thumb { outline-color: var(--edge); }
 .studio-pick[aria-current="true"] .studio-thumb { outline: 2px solid var(--accent); }
 .studio-pick[aria-current="true"] .studio-num { color: var(--ink); font-weight: 600; }
-.studio-film li.is-look .studio-pick { position: relative; }
+.studio-film li.is-look .studio-pick, .studio-jump-grid li.is-look .studio-pick { position: relative; }
+.studio-where.is-look { position: relative; padding-right: 18px; }
+.studio-where.is-look .studio-look { top: 50%; right: 4px; margin-top: -4px; width: 8px; height: 8px; box-shadow: none; }
+.studio-look-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted); }
+.studio-look-line[hidden] { display: none; }
+.studio-look-line .studio-look { position: static; flex: none; box-shadow: none; }
 .studio-look { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--warning, #F2C879); box-shadow: 0 0 0 2px var(--slide-paper, #131916); pointer-events: none; }
 .studio-main { display: grid; gap: 10px; min-width: 0; }
 .studio-canvas { position: relative; aspect-ratio: 8 / 5; width: 100%; border-radius: 10px; overflow: hidden; background: var(--slide-paper); box-shadow: 0 0 0 1px var(--rule); }
