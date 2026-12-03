@@ -182,7 +182,21 @@
     return '![' + t + '](' + url + ')';
   }
 
-  var lib = { slide: slide, deck: deck, pageSlide: pageSlide, clean: clean, alt: alt, tidy: tidy, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };
+  // How many slides a PDF's pages make once build steps are counted once: a
+  // page whose words all appear again on the next page is a step of it
+  // (LaTeX Beamer prints one page per step).
+  function pdfSlides(texts) {
+    var words = function (t) { return clean(t).toLowerCase().split(' ').filter(Boolean); };
+    return (texts || []).filter(function (t, i, all) {
+      if (i === all.length - 1) return true;
+      var here = words(t), next = words(all[i + 1]);
+      if (!here.length || next.length <= here.length) return true;
+      var have = {}; next.forEach(function (w) { have[w] = (have[w] || 0) + 1; });
+      return !here.every(function (w) { return have[w]-- > 0; });
+    }).length;
+  }
+
+  var lib = { slide: slide, deck: deck, pageSlide: pageSlide, pdfSlides: pdfSlides, clean: clean, alt: alt, tidy: tidy, MOST_POINTS: MOST_POINTS, MOST_KINETIC: MOST_KINETIC };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.PptxImportLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

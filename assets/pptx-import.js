@@ -177,7 +177,7 @@
       return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; });
     }).then(function (doc) {
       // Pages render one after another; up to four go to Drive at once.
-      var n = Math.min(doc.numPages, MOST_PAGES), out = [], i = 1, flying = [], done = 0;
+      var n = Math.min(doc.numPages, MOST_PAGES), out = [], texts = [], i = 1, flying = [], done = 0;
       function next() {
         if (i > n) return Promise.all(flying);
         return doc.getPage(i).then(function (page) {
@@ -188,7 +188,7 @@
             page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () { return new Promise(function (y) { c.toBlob(y, 'image/jpeg', 0.85); }); }),
             page.getTextContent().then(function (t) { return t.items.map(function (x) { return x.str; }).join(' '); }, function () { return ''; })
           ]).then(function (got) {
-            var at = i - 1;
+            var at = i - 1; texts[at] = got[1];
             var up = o.upload(got[0], 'Page ' + i + ' of ' + String(file.name || 'slides').replace(/\.pdf$/i, '') + '.jpg', true).then(function (url) {
               out[at] = root.PptxImportLib.pageSlide(got[1], url);
               done += 1; if (o.progress) o.progress(done, n);
@@ -200,7 +200,7 @@
       }
       return next().then(function () {
         var looks = doc.numPages > n ? [{ n: n, why: ['pages'] }] : [];
-        return { text: out.join('\n\n---\n\n'), slides: out.length, hidden: 0, looks: looks, pages: doc.numPages > n ? doc.numPages - n : 0 };
+        return { text: out.join('\n\n---\n\n'), slides: out.length, minutes: root.PptxImportLib.pdfSlides(texts), hidden: 0, looks: looks, pages: doc.numPages > n ? doc.numPages - n : 0 };
       });
     });
   }

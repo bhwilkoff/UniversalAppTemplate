@@ -165,3 +165,8 @@ test('a PDF page is a picture slide described by its own words, cut near 300 let
   const long = L.pageSlide(Array.from({ length: 100 }, () => 'word').join(' '), 'https://x/p.jpg');
   assert.ok(long.length < 330 && long.includes('…'));
 });
+
+test('a PDF counts a run of build steps as one slide for its minutes', () => {
+  assert.equal(L.pdfSlides(['Motivation', 'Motivation one', 'Motivation one two', 'Results', 'Thanks']), 3);
+  assert.equal(L.pdfSlides(['A b', 'C d', 'E f']), 3);
+});

@@ -479,7 +479,7 @@
         return token().then(function (t) { return D.picture(t, blob, name); });
       } }).then(function (r) {
         if (!r.slides) return said('That file has no slides with words or pictures.', 'problem');
-        var p = { kind: 'talk', title: f.name.replace(/\.[^.]+$/, '').slice(0, 120), slides: r.text, mins: Math.min(120, Math.max(5, r.slides)) };
+        var p = { kind: 'talk', title: f.name.replace(/\.[^.]+$/, '').slice(0, 120), slides: r.text, mins: Math.min(120, Math.max(5, r.minutes || r.slides)) };
         if (r.looks.length) { p.look = {}; r.looks.forEach(function (x) { p.look[x.n - 1] = x.why.map(function (w) { return LOOK[w]; }).filter(Boolean).join(' '); }); }
         plan.parts.push(p); ensureIds(); keep(); select(p.id);
         var bits = [r.slides + (r.slides === 1 ? ' slide' : ' slides') + ' imported'];
