@@ -975,11 +975,8 @@
     if (p.url && p.together && window.ModelPicker) {
       f.setAttribute('sandbox', 'allow-scripts');
       modelFrame = f; modelSeq = -1; modelView = v;
-      window.ModelPicker.copyOf(p.url).then(function (path) {
-        if (pageKey !== key) return;
-        if (!path) throw new Error('no copy');
-        return fetch(path).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); }).then(function (h) { if (pageKey === key) f.srcdoc = window.ModelPicker.withBridge(h); });
-      }).catch(function () { if (pageKey === key) { modelFrame = null; own(); } });
+      window.ModelPicker.copyHtml(p.url).then(function (h) { if (pageKey === key) f.srcdoc = window.ModelPicker.withBridge(h); })
+        .catch(function () { if (pageKey === key) { modelFrame = null; own(); } });
       credit(true);
       return;
     }

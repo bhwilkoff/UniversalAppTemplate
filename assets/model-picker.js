@@ -8,14 +8,24 @@
 // ModelPicker.mount(box, { send(message), done() })
 // ModelPicker.credit(url) -> Promise of { title, author, url } or null
 (function (root) {
+  // The list as Ideas at Play has it today, read daily by a Worker
+  // (tools/ideas-at-play/worker; Ben, December 3, 2026), and this site's own
+  // copy of it if the Worker does not answer within a few seconds.
+  var LIVE = 'https://humanshaped-ideas.benwilkoff.workers.dev';
   var SRC = '/assets/ideas-at-play.json?v=20261203a';
   var PLAY = /^https:\/\/ideasatplay\.org\/play\/([a-z0-9-]{1,140})\?v=(\d{1,4})$/;
   var catalog = null;
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function load() {
-    if (!catalog) catalog = fetch(SRC).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (d) { return d.models || []; });
+    if (!catalog) catalog = within(LIVE + '/catalog', 5000).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (d) { if (!d || !Array.isArray(d.models) || d.models.length < 10) throw new Error('short'); return d.models; })
+      .catch(function () { return fetch(SRC).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then(function (d) { return d.models || []; }); });
     return catalog;
+  }
+  function within(url, ms) {
+    var c = typeof AbortController === 'function' ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, ms);
+    return fetch(url, c ? { signal: c.signal } : {}).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
   }
   function playUrl(m) { return 'https://ideasatplay.org/play/' + m.slug + '?v=' + m.v; }
   function pageUrl(m) { return 'https://ideasatplay.org/artifacts/' + m.slug; }
@@ -27,6 +37,17 @@
   // The copy of a model's own file kept on this site (catalog.py), which a
   // shared model runs so its state can travel through the call's room.
   function copyOf(url) { return find(url).then(function (m) { return m && m.copy ? m.copy : null; }); }
+  // A shared model's own file, at the version the session names, so every
+  // stage in the call runs the same one: from the Worker, else this site's copy.
+  function copyHtml(url) {
+    var x = PLAY.exec(String(url || ''));
+    return find(url).then(function (m) {
+      if (!x || !m || !m.copy) throw new Error('no copy');
+      function text(r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); }
+      return within(LIVE + '/copy/' + x[1] + '?v=' + x[2], 8000).then(text)
+        .catch(function () { return fetch('/assets/ideas-at-play/' + x[1] + '.html').then(text); });
+    });
+  }
   // The one change a shared model gets: a bridge that hands its state
   // (window.artifact, the model's own interface for shared sessions) to the
   // stage and takes the call's state back.
@@ -98,5 +119,5 @@
     }, function () { line.textContent = 'The models could not be loaded. Try again in a minute.'; });
   }
 
-  root.ModelPicker = { mount: mount, credit: credit, copyOf: copyOf, withBridge: withBridge, playUrl: playUrl, isModel: function (url) { return PLAY.test(String(url || '')); } };
+  root.ModelPicker = { mount: mount, credit: credit, copyOf: copyOf, copyHtml: copyHtml, withBridge: withBridge, playUrl: playUrl, isModel: function (url) { return PLAY.test(String(url || '')); } };
 })(typeof window !== 'undefined' ? window : this);

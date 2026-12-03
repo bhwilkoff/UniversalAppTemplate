@@ -1,0 +1,14 @@
+name = "humanshaped-ideas"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+# Ten runs a day, fifteen models each: every model is read again daily
+# (Ben, December 3, 2026: "Daily is probably fine, but I don't want to have
+# to keep asking about updating the database").
+[triggers]
+crons = ["*/10 8-9 * * *"]
+
+[[kv_namespaces]]
+binding = "IDEAS"
+id = "7add65233ad8423da7c9f6baba282b0f"
