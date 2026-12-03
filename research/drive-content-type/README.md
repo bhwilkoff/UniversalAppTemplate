@@ -543,3 +543,16 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   other tab still present: "Saved to Drive" 6.3 seconds from the start of
   typing (typing about 2 s, wait 3 s, save), and the text read back from
   the Drive file.
+- **December 3, slides to look at, marked where they are.** An import no
+  longer ends with "look at slides 2, 3, 4, 5, 9 ..." in a passing message:
+  the Slides part keeps the list (`look`, slide index to plain words of
+  why, saved in the file), the editor opens on the first, a dot marks each
+  in the slide strip and in the slide grid (the strip is hidden below 1040
+  px, which is the editor at most window sizes, so the grid matters), the
+  slide counter carries a dot while any are left ("2 of 10, 5 slides to
+  look at"), and a line above the slide says why ("Its smaller points are
+  now spoken words."). A mark clears once its slide is opened and left;
+  adding or removing slides clears them all. **Measured** with Apache
+  POI's public layouts deck: "10 slides imported; 5 are marked to look
+  at"; after a reload the marks were back, the grid showed dots on 2, 4,
+  5, 7, 8; stepping off slide 2 left "4 slides to look at".
