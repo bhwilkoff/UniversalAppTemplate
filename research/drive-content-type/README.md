@@ -736,3 +736,37 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   all dropped started with the previous session's slides (kept in the
   browser); choosing a session now clears them and names the room for it.
   Test files: "(delete me) Invitation test" and "(delete me) New menu test".
+- **December 3, Run in Meet that just works** (Ben: "We need to figure out
+  an actual pathway to launch the activity directly ... it has to 'just
+  work'"). Research again (and Meet's own client code read): no link, API,
+  Calendar field, or SDK call opens a call with an add-on running; one
+  action in the call is Google's. Built around it (b1f20bd2, aef456cb,
+  bf0240e5): Run in Meet opens a small guide window at the right of the
+  screen; its button opens Meet in the rest of the screen (each click may
+  open one window; a floating Picture-in-Picture guide was tried and sat
+  over Meet's own Activities button, and a page cannot move it). With the
+  call's code known (pasted, or made through the Meet API once Google
+  verifies it), the session waits in that call's room (rooms Worker
+  `/room/<code>/ready`, kept until started, at most six hours) and the
+  first panel to open there starts it with nothing to choose. The guide
+  says Join now, Activities, Add-ons then Human Shaped, and switches to
+  "It is running on everyone's main stage." **Seen in real calls
+  (syc-ychq-zhw, xra-biob-rwf, xae-zzgz-azf):** Base Rates and Regression
+  started by itself the moment Human Shaped opened, welcome on the stage,
+  no Drive sign-in in Meet, and the guide said it was running. Until the
+  Meet permission is verified, Start a new call uses Meet's own new call,
+  whose code we cannot know, so its guide adds Show my Drive sessions.
+- **December 3, one panel everywhere** (Ben: "Why does this look so much
+  different than when I'm running a cohort session?" and "updates ...
+  applied across all surfaces"). The open room (Drive sessions, calls
+  without a cohort) now uses PanelFrame's own tabs: Session (this part,
+  the plan, the slides), Tools, People; attendees one view. A test fails
+  if any panel brings its own tabs (`tools/test/one-panel.test.mjs`,
+  negative control run). Found in a call and fixed (035128b8): Session
+  drew empty (a helper hidden by each view's own `pane`). Next step, in
+  ADDON-DESIGN.md: one set of parts for both panels.
+- **December 3, Drive document icon** (Ben: "make sure that the Human
+  Shaped logo shows up when you are looking at a human shaped session file
+  in Google Drive"). Drive UI Integration's Document Icon set from
+  `tools/drive-app/icons` (16 to 256): "Submit success", preview shows it.
+  Google: icons can take up to 24 hours to appear.
