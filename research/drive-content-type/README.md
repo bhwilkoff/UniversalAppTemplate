@@ -584,3 +584,19 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   then open its address. Plan and the verification text are in
   `research-run-in-meet.md`. Next: build that path behind `HUB.meetCreate`
   (off) and test it with Ben's account.
+- **December 3, the Meet API path works (behind its switch).** Run in
+  Meet, Start a new call, with `hs-meet-create` on in the test Chrome:
+  to Google for the one Meet permission (kept with the Drive grant),
+  Google's "hasn't verified this app" screen (Ben approved going past it
+  for testing on benwilkoff@gmail.com), a consent screen naming only "Create,
+  edit, and see information about your Google Meet conferences created by
+  the app", back to the file, "Your call is ready." with Join your new
+  call (meet.google.com/oho-vvac-fib, made by `spaces.create`). **Measured**:
+  that call's address opened Meet's "Ready to join?" preview with
+  camera and microphone controls, not a joined call. Not joined; tab
+  closed. Notes: the switch stays off for everyone until Google verifies
+  the scope (text in `research-run-in-meet.md`); Back to safety on Google's
+  warning lands on a Google help page, not back here (testers only); the
+  join link opens with noopener, outside the automation's tab group, so a
+  preview tab may have been left in Ben's window. Ben can remove the test
+  grant at myaccount.google.com/permissions.
