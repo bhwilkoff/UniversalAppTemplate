@@ -556,3 +556,18 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   POI's public layouts deck: "10 slides imported; 5 are marked to look
   at"; after a reload the marks were back, the grid showed dots on 2, 4,
   5, 7, 8; stepping off slide 2 left "4 slides to look at".
+- **December 3, a real call from Run in Meet: two problems.** Run in Meet
+  opened meet.google.com/new as benwilkoff@gmail.com and **joined at once
+  with the camera and microphone on** (Ben's own room on camera for about
+  15 seconds, alone in the call; both turned off, call left). /new skips
+  Meet's green room, so the person never chooses camera and microphone
+  before joining. Next: research a way into a call that shows the green
+  room (a meeting made first, then its own address, which does show it):
+  Meet REST spaces.create (check its scope's classification) or a
+  Calendar event's Meet link. Second: in the add-on, the session just run
+  was not listed first, because that list needs Drive, and Show my Drive
+  sessions opens Google's sign-in as a popup that lands outside the
+  automation's tabs (possibly left on Ben's screen). The Now list with
+  the new names and a board set up ahead in a real call are still not
+  checked. Also seen: a tl;dv badge in the call, so Ben's tl;dv may have
+  recorded those seconds.
