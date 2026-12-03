@@ -56,7 +56,7 @@ Research (write each into `research/sessions-loop/` as its own file):
 
 - [x] R1. Forum capabilities, from `~/.humanshaped/forum-study/` (private notes):
       list each one and the Human Shaped version (built, partial, missing).
-- [ ] R2. ideasatplay.org in full: every model type, its controls, embed and
+- [x] R2. ideasatplay.org in full: every model type, its controls, embed and
       URL parameters, state, locking, sharing, how a model could be driven by
       a leader or used alone by each learner.
 - [x] R3. Other learning platforms' content and interaction types (Nearpod,
@@ -108,6 +108,9 @@ Build (each: design rule first, build, test in a real call, log):
 1. **Recording inside breakout rooms.** Recommendation: off by default; a room records only if its own members turn it on. (K1)
 2. **A Chrome extension that moves people between calls automatically.** Recommendation: not now; the panel's one-press links do the job without asking learners to install anything. (K1)
 4. **Chrome profiles for the breakout test (K4).** Only the benwilkoff@gmail.com profile is connected now. The full loop needs a leader, a host, and learners in at least two rooms: reopen the meet@ profile and the benhstest1 learner profile, and, for two rooms of two, two more learner profiles (each a Google account that can join Meet; the site accounts can be test GitHub accounts). Recommendation: reopen the two existing profiles now; two rooms of one learner each proves the loop, and two more profiles can follow for the several-people case.
+5. **Ideas at Play's own Meet add-on, before building B2.** The site's code contains the words of an Ideas at Play Google Meet add-on (not confirmed published), and its own site already has presenter links, a locked view, and "Save my progress". Recommendation: talk with Alexis before building B2: ask for a small supported interface for partner pages (lock, scroll, save), a `via=humanshaped` value so his usage counts include ours, notice before breaking changes, and whether the 11 unlisted models may be offered. (R2)
+6. **Names for a part's model choices.** Proposed: "The leader shows it" (new, locked for learners), "One model everyone shares" (built), "A copy for each person" (each learner's own, saved as their work). (R2)
+7. **Whether leaders can read a learner's own model work.** Recommendation: yes, shown with the privacy component like workbook answers. (R2)
 3. **Fresh Meet calls per room instead of the pool of eight links.** No longer a scope question: `meetings.space.created` is already in the verification request, and it covers join and leave events for calls the app created. Recommendation: build it behind the existing pool, test in a real call, and switch once it passes. (K1, corrected)
 
 ## Tick log
@@ -132,3 +135,4 @@ Build (each: design rule first, build, test in a real call, log):
 - **Started in parallel, each in its own worktree:** D3 (the leader's Session tab rebuilt to D2's rule; open room too) and B1 (synced video: a pure sync library with tests, relay messages, the stage player for files and archive.org, a YouTube adapter, the leader's controls as `VideoPart.panelActions` so the two never edit the same file).
 - **K4 blocked on profiles:** only the benwilkoff@gmail.com Chrome profile is connected; added Waiting on Ben 4.
 - **Waiting:** R2, D3, B1. Next: review and merge each branch, verify in a real call where profiles allow.
+- **R2 in** (`R2-ideasatplay.md`): all 79 copies expose `window.artifact.getState()`/`setState()`; state is small JSON with the random seed inside, so mirroring state mirrors draws; prediction messages already reach our stage; lock, scroll-follow, and save talk only to ideasatplay.org, so we rebuild the lock in our bridge. Waiting on Ben 5–7. **To fix after B1 merges** (B1 owns `addon-stage.js`): link "CC BY 4.0" to the license and say a copy was changed when our bridge is in it; drop the leftover copy `assets/ideas-at-play/catch-the-mean-confidence-intervals-for-a-mean-in-r-44afde.html`; restore a usage signal for Alexis once he names one.
