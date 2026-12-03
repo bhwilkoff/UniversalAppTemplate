@@ -663,3 +663,29 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   then `HUB.meetCreate` on; cleanup of test files (now also "Feedback
   that helps", which the listing screenshot shows, so keep it until the
   listing is approved).
+- **December 3, "the add-on got re-reviewed and approved" checked (Ben:
+  "Can you see about getting the New Session document working inside of
+  Google Drive?").** The 14:22 UTC email from gwm-review ("Re-Review ...
+  completed successfully") is the same wording as Dec 1's, and is about
+  the version already published: the public listing still reads
+  "Listing updated: November 30, 2026" without the Drive line, and the
+  Store Listing tab still says "The draft is in review and can't be
+  edited." So the Drive app version (Dec 2) is still with Google.
+  **Measured anyway:** New > More in benwilkoff@gmail.com's Drive has no
+  Human Shaped Session; Drive UI Integration settings intact (Open and
+  New URL `https://humanshaped.org/plan/`, MIME
+  `application/vnd.humanshaped.session+json`, extension `humanshaped`,
+  Creating files on, document name "Human Shaped Session", automatic
+  consent screen off); `apps.get` still `supportsCreate: false`, no
+  create or open address. Disconnected Human Shaped in Drive's Manage
+  apps (hidden app data kept) and granted drive.file + drive.install
+  again on a fresh consent screen: `apps.get` unchanged, as expected
+  while the listing waits. The disconnect also removed the test grant of
+  meetings.space.created (Run in Meet asks again when needed).
+  **Fixed (dccad729):** after that disconnect, Connect to Google Drive
+  still said "connected" from the token kept for the tab; it now asks
+  Google's tokeninfo first and forgets a revoked token (checked live with
+  a bad token). **Next, when the Dec 2 draft is approved:** apps.get
+  should show `supportsCreate: true`; if it does not within an hour,
+  disconnect and connect again (an install made before the change keeps
+  the old record), then look at New > More.
