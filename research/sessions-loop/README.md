@@ -92,7 +92,7 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Track 3: breakouts
 
-- [ ] K1. Research what breakout systems do (Zoom, Teams, Meet's own breakout
+- [x] K1. Research what breakout systems do (Zoom, Teams, Meet's own breakout
       rooms, Gather, Remo, Engageli, Class, Forum): assign (manual, random,
       by choice, by prior group), pre-assign, timers, broadcast, visiting,
       help requests, recall, rejoin, moving people, reports, shared prompts,
@@ -105,7 +105,9 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
-(none yet)
+1. **Recording inside breakout rooms.** Recommendation: off by default; a room records only if its own members turn it on. (K1)
+2. **A Chrome extension that moves people between calls automatically.** Recommendation: not now; the panel's one-press links do the job without asking learners to install anything. (K1)
+3. **Fresh Meet calls per room instead of the pool of eight links.** No longer a scope question: `meetings.space.created` is already in the verification request, and it covers join and leave events for calls the app created. Recommendation: build it behind the existing pool, test in a real call, and switch once it passes. (K1, corrected)
 
 ## Tick log
 
