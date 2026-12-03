@@ -1,0 +1,142 @@
+// The leader's Session tab is the part on now (ADDON-DESIGN.md, December 3,
+// 2026). What the card holds is decided here, once, for every panel: a
+// cohort's (addon.js) and an open room's (open-room.js) both ask these
+// functions, and PartCard (assets/part-card.js) draws the answers.
+// Tested in tools/test/part-card-lib.test.mjs.
+(function (root) {
+  // A part's kind, as the card treats it. A cohort's scenes and an open
+  // room's session parts name their kinds differently; the card has one word
+  // for each kind of action.
+  var CARD_KIND = {
+    talk: 'slides', reflection: 'writing', question: 'question', design: 'board', draw: 'board',
+    rooms: 'rooms', groups: 'rooms', presenter: 'show', 'break': 'break', video: 'video',
+    vote: 'vote', site: 'page', model: 'page', card: 'card', clock: 'clock', workbook: 'workbook'
+  };
+  function cardKind(part) {
+    if (!part) return null;
+    var k = CARD_KIND[part.kind] || 'other';
+    // A part of another kind that carries slides still steps through them.
+    if (k === 'other' && part.slides) return 'slides';
+    return k;
+  }
+
+  // The kind's word in the run of show: short, one per kind.
+  var KIND_WORD = {
+    slides: 'Slides', writing: 'Writing', question: 'Question', board: 'Board', rooms: 'Rooms', show: 'Showing',
+    'break': 'Break', video: 'Video', vote: 'Vote', page: 'Website', card: 'Card', clock: 'Timer', workbook: 'Workbook', other: 'Part'
+  };
+  function kindWord(part) { return KIND_WORD[cardKind(part)] || 'Part'; }
+
+  // A part's own actions, by its kind and where it stands now.
+  // st: { asked, open, revealed, short, boardUp, slide: { at, count } }.
+  // Each action: { id, label }. Ids the panel does not know are skipped there.
+  function actions(kind, st) {
+    st = st || {};
+    if (kind === 'question' || kind === 'writing') {
+      if (!st.asked) return [{ id: 'open', label: 'Open the question' }];
+      if (!st.open) return [{ id: 'reopen', label: 'Open it again' }];
+      var out = [];
+      if (!st.short && kind === 'question') out.push({ id: 'reveal', label: st.revealed ? 'Hide answers' : 'Reveal answers' });
+      out.push({ id: 'close', label: 'Close' });
+      return out;
+    }
+    if (kind === 'slides') {
+      var sl = st.slide;
+      if (!sl || sl.count < 2) return [];
+      return [{ id: 'back', label: 'Back', disabled: sl.at <= 0 }, { id: 'forward', label: 'Forward', disabled: !!sl.last }];
+    }
+    if (kind === 'board') return [st.boardUp ? { id: 'board-down', label: 'Take the board down' } : { id: 'board-up', label: 'Open the board' }];
+    // Rooms, a video, and the rest bring their own controls: the breakout
+    // tool, VideoPart, the open room's own.
+    return [];
+  }
+
+  // The run of show, compact: one line per part. at: the current part's index,
+  // or -1 before the session. done: keys finished (or, with none given, every
+  // part before the current one).
+  function runOfShow(parts, at, done) {
+    var list = parts || [];
+    var finished = done || null;
+    return list.map(function (p, i) {
+      var state = i === at ? 'now' : (finished ? finished.indexOf(p.key) >= 0 : at >= 0 && i < at) ? 'done' : i === at + 1 ? 'next' : 'later';
+      return { key: p.key, n: i + 1, kind: kindWord(p), title: p.name || p.title || 'Part ' + (i + 1), minutes: typeof p.minutes === 'number' && p.minutes > 0 ? p.minutes + ' min' : '', state: state };
+    });
+  }
+
+  // Whether to ask before leaving the part: its question is open and not
+  // everyone who has the panel open has answered.
+  function answersComing(st) {
+    st = st || {};
+    return !!(st.open && st.here > 0 && (st.answered || 0) < st.here);
+  }
+  function leaveWords(st, title) {
+    return (st.answered || 0) + ' of ' + st.here + ' answered. Go to ' + (title || 'that part') + '?';
+  }
+
+  // How many have Human Shaped open, said only once someone does (D1: "0 of
+  // 0 have Human Shaped open" before anyone arrived read as broken).
+  function openLine(counts, asking) {
+    var c = counts || {};
+    if (!c.here) return '';
+    var line = c.here + ' of ' + c.total + ' have Human Shaped open';
+    if (asking) line += ', ' + (c.answered || 0) + ' answered';
+    return line;
+  }
+
+  // The room as this part needs it, in short lines.
+  // r: { asking, answered, here, ready, help }.
+  function roomLines(r) {
+    r = r || {};
+    var out = [];
+    if (r.asking && r.here) out.push({ key: 'answers', text: (r.answered || 0) + ' of ' + r.here + ' answered' });
+    if (r.ready) out.push({ key: 'ready', text: 'Ready to show: ' + r.ready });
+    if (r.help) out.push({ key: 'help', text: 'Asking for help: ' + r.help });
+    return out;
+  }
+
+  // Before the session: the stage, and recording, each on or off.
+  // b: { stageOn, canStage, recording, canRecord }.
+  function beforeRows(b) {
+    b = b || {};
+    var rows = [];
+    if (b.canStage !== false) rows.push({ id: 'stage', label: 'Main stage', on: !!b.stageOn, act: b.stageOn ? null : 'Open' });
+    if (b.canRecord) rows.push({ id: 'record', label: 'Recording', on: !!b.recording, act: b.recording ? 'Stop' : 'Start' });
+    return rows;
+  }
+
+  // The part on the Plan page, in a new tab: its own address when the part is
+  // one of the session's own scenes, or else the session's plan.
+  function planHref(slug, number, part) {
+    var u = '/session/?c=' + encodeURIComponent(slug || '') + '&s=' + encodeURIComponent(number) + '&t=plan';
+    return part && part.own && part.id ? u + '&part=' + encodeURIComponent(part.id) : u;
+  }
+
+  // Tools holds only what belongs to no part, grouped: Stage, Unplanned,
+  // Session (ADDON-DESIGN.md, rule 6).
+  var TOOL_GROUP = {
+    'Main stage': 'stage', 'A card for everyone': 'stage', 'Put up instructions': 'stage', 'Instructions': 'stage', 'Clear stage': 'stage',
+    'Recording': 'session', 'Record the session': 'session'
+  };
+  var GROUPS = [{ key: 'stage', title: 'Stage' }, { key: 'unplanned', title: 'Unplanned' }, { key: 'session', title: 'Session' }];
+  function toolGroup(name) { return TOOL_GROUP[name] || 'unplanned'; }
+  // items: [{ name, ... }] in the order they come; the groups keep that order
+  // inside them, and a group with nothing in it is left out.
+  function groupTools(items) {
+    return GROUPS.map(function (g) {
+      return { key: g.key, title: g.title, items: (items || []).filter(function (x) { return toolGroup(x.name) === g.key; }) };
+    }).filter(function (g) { return g.items.length; });
+  }
+
+  // The speaker notes, as paragraphs.
+  function sayParagraphs(text) {
+    return String(text || '').split(/\n{2,}/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  var lib = {
+    cardKind: cardKind, kindWord: kindWord, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
+    openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
+    sayParagraphs: sayParagraphs, GROUPS: GROUPS
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = lib;
+  else root.PartCardLib = lib;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

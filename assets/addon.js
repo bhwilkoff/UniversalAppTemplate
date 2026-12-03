@@ -507,7 +507,7 @@
     if (S.newPanel) { startFrame(); startCohortRoom(); coachBegin(); }
     S.show = window.ShowView.mount({
       mount: $('[data-show]'), parts: S.list, teaching: S.teaching,
-      nowBox: S.newPanel ? S.frame.pane('now') : null,
+      nowBox: S.newPanel ? (S.pc ? S.roomSlots : S.frame.pane('now')) : null,
       anyBox: S.newPanel ? S.frameTools : null,
       notes: function (key) { return S.newPanel ? null : (S.notes || {})[key] || null; },
       deck: function (key) { return (S.decks || {})[key] || null; },
@@ -536,29 +536,12 @@
         // The database runs a clock only on a current part, so a clock
         // started before the show has begun begins it on the part shown
         // (found in a real Meet call: Start the clock did nothing).
-        onClock: function (on) {
-          if (!shared()) { $('[data-timer]').click(); return; }
-          if (on && !S.run.current()) {
-            var p = partNow() || (S.list || S.parts || [])[0];
-            if (p) S.run.go(p.key).then(function () { return S.run.clock(true); });
-            return;
-          }
-          // Stop, then Start, carries on from where it stopped (found in
-          // the live Meet test: Start went back to the full time).
-          var part = partNow();
-          if (!on) {
-            var left = A.timeLeft(endsNow(), Date.now());
-            if (part && left) S.paused[part.key] = left;
-            S.run.clock(false);
-            return;
-          }
-          var kept = part && S.paused[part.key];
-          if (part) delete S.paused[part.key];
-          S.run.clock(true, kept ? new Date(Date.now() - (part.minutes * 60 - kept) * 1000) : null);
-        },
+        onClock: runClock,
         onNudge: nudgeClock,
         onFollow: function () { setPin(null); },
-        canEdit: function (key) {
+        // No authoring in the new panel (ADDON-DESIGN.md, rule 4): parts are
+        // written on the Plan page; Adjust keeps the minutes and the stage.
+        canEdit: S.newPanel ? null : function (key) {
           if (!S.run) return null;
           var s = sceneOf(key);
           if (s && s.own) return 'own';
@@ -875,7 +858,10 @@
     box.replaceChildren();
     var d = el('details'); d.open = !!open || !!S.newPanel;
     var guests = (S.guests || []).filter(function (g) { return !g.member_id && (S.presence || {})[g.user_id]; }).length;
-    d.appendChild(el('summary', null, RL.summary(r, asking).replace(/\.$/, '') + (guests ? ', ' + guests + (guests === 1 ? ' guest' : ' guests') : '') + '.'));
+    // No count of who has the panel open until someone does (D1).
+    var openNow = PK ? PK.openLine(r.counts, asking) : RL.summary(r, asking).replace(/\.$/, '');
+    var guestWords = guests ? guests + (guests === 1 ? ' guest' : ' guests') : '';
+    d.appendChild(el('summary', null, openNow ? openNow + (guestWords ? ', ' + guestWords : '') + '.' : guestWords ? guestWords + ' here.' : 'Who is here'));
     function list(title, rows, missing) {
       if (!rows.length) return;
       d.appendChild(el('p', 'kicker', title));
@@ -1103,15 +1089,33 @@
     S.nowNotes.setAttribute('aria-label', 'Your notes');
     S.nowWhat = el('p', 'p2-what');
     var now = F.pane('now');
-    ['[data-sig-recording]', '[data-sig-where]', '[data-sig-card]', '[data-sig-stage]'].forEach(function (s) { now.appendChild($(s)); });
-    now.appendChild(S.nowWhat);
-    if (S.teaching) now.appendChild(S.nowNotes);
-    if (S.teaching) drawTalkMirror(now);
     S.partTools = el('section', 'p2-group p2-part-tools'); S.partTools.hidden = true;
     S.partTools.setAttribute('aria-label', 'For this part');
-    now.appendChild(S.partTools);
-    // Plan: the parts, one line each.
-    if (S.teaching) F.put('plan', $('[data-show]')); else $('[data-show]').hidden = true;
+    if (S.teaching && window.PartCard) {
+      // The leader's Session tab is the part on now (ADDON-DESIGN.md, December
+      // 3, 2026): Before you start, or Say, This part, and The room, then the
+      // run of show. The same card draws an open room's host panel.
+      S.pc = window.PartCard.mount(now);
+      ['[data-sig-recording]', '[data-sig-where]', '[data-sig-card]', '[data-sig-stage]'].forEach(function (s) { S.pc.room.appendChild($(s)); });
+      S.cardPart = el('div', 'p2-group'); S.pc.part.appendChild(S.cardPart);
+      S.cardVideo = el('div', 'p2-group'); S.pc.part.appendChild(S.cardVideo);
+      S.cardSaid = el('p', 'small'); S.cardSaid.setAttribute('role', 'status'); S.pc.part.appendChild(S.cardSaid);
+      S.partToolsPart = el('div', 'p2-group'); S.pc.part.appendChild(S.partToolsPart);
+      S.pc.room.appendChild(S.partTools);
+      S.roomSlots = el('div', 'pc-slots'); S.pc.room.appendChild(S.roomSlots);
+      drawTalkMirror(S.pc.before);
+      F.put('plan', S.pc.run);
+      F.put('plan', $('[data-show]'));
+      $('[data-show]').hidden = true;
+    } else {
+      ['[data-sig-recording]', '[data-sig-where]', '[data-sig-card]', '[data-sig-stage]'].forEach(function (s) { now.appendChild($(s)); });
+      now.appendChild(S.nowWhat);
+      if (S.teaching) now.appendChild(S.nowNotes);
+      if (S.teaching) drawTalkMirror(now);
+      now.appendChild(S.partTools);
+      // Plan: the parts, one line each.
+      if (S.teaching) F.put('plan', $('[data-show]')); else $('[data-show]').hidden = true;
+    }
     if (S.teaching && !standalone && S.room && S.room.code) F.pane('plan').insertBefore(runPick(), F.pane('plan').firstChild);
     // Tools and People, for a leader; Mine, for a learner.
     if (S.teaching) {
@@ -1134,7 +1138,8 @@
       // Open rooms' tools, through the call's own room (CohortRoom).
       S.svcSite = el('section', 'p2-group'); S.svcModel = el('section', 'p2-group'); S.svcClock = el('section', 'p2-group'); S.svcVote = el('section', 'p2-group');
       [S.svcSite, S.svcModel, S.svcClock, S.svcVote].forEach(function (n) { n.hidden = true; F.put('tools', n); });
-      S.nowAsks = el('div', 'p2-asks'); S.nowAsks.hidden = true; F.pane('now').insertBefore(S.nowAsks, F.pane('now').firstChild);
+      S.nowAsks = el('div', 'p2-asks'); S.nowAsks.hidden = true;
+      if (S.pc) S.pc.room.insertBefore(S.nowAsks, S.pc.room.firstChild); else F.pane('now').insertBefore(S.nowAsks, F.pane('now').firstChild);
       F.put('tools', S.frameTools);
       S.stageTools = stage; S.askTool = $('[data-ask-wrap]'); S.breakTool = $('[data-breakouts]');
       S.breakTool.hidden = !!(standalone || S.room.groupId);
@@ -1177,6 +1182,27 @@
     drawMark(F.low);
     F.on(function () { nextMove(); }, function () { if (S.studioKey) studioDone(); if (S.run) S.run.step(-1).then(afterMove); });
     if (S.teaching && F.onNudge) F.onNudge(nudgeClock);
+  }
+  // A part's clock, started and stopped by the leader.
+  function runClock(on) {
+    if (!shared()) { $('[data-timer]').click(); return; }
+    if (on && !S.run.current()) {
+      var p = partNow() || (S.list || S.parts || [])[0];
+      if (p) S.run.go(p.key).then(function () { return S.run.clock(true); });
+      return;
+    }
+    // Stop, then Start, carries on from where it stopped (found in
+    // the live Meet test: Start went back to the full time).
+    var part = partNow();
+    if (!on) {
+      var left = A.timeLeft(endsNow(), Date.now());
+      if (part && left) S.paused[part.key] = left;
+      S.run.clock(false);
+      return;
+    }
+    var kept = part && S.paused[part.key];
+    if (part) delete S.paused[part.key];
+    S.run.clock(true, kept ? new Date(Date.now() - (part.minutes * 60 - kept) * 1000) : null);
   }
   // A running part clock moves by half a minute either way.
   function nudgeClock(delta) {
@@ -1336,7 +1362,8 @@
     if (!S.frame || standalone || !window.LearnerGlance) return;
     var now = S.frame.pane('now');
     if (!S.glance) { S.glance = el('section', 'p2-glance'); S.glance.setAttribute('aria-label', 'What learners see now'); }
-    if (S.nextBox && S.nextBox.parentNode === now) { if (S.glance.nextSibling !== S.nextBox) now.insertBefore(S.glance, S.nextBox); }
+    if (S.pc) { if (S.pc.room.lastChild !== S.glance) S.pc.room.appendChild(S.glance); }
+    else if (S.nextBox && S.nextBox.parentNode === now) { if (S.glance.nextSibling !== S.nextBox) now.insertBefore(S.glance, S.nextBox); }
     else if (S.glance.parentNode !== now) now.appendChild(S.glance);
     var k = (S.checks || []).filter(function (x) { return x.state === 'open'; })[0], kind = k ? L.kindOf(k) : null;
     var st = S.signals && S.signals.state ? S.signals.state() || {} : {};
@@ -1352,7 +1379,9 @@
     });
     var who = [], RL = window.RosterLib, r = rosterNow();
     if (r) {
-      who.push({ text: RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '') });
+      // Said only once someone has it open (D1: "0 of 0" before anyone came).
+      var openNow = PK ? PK.openLine(r.counts, RL.askingNow(S.checks, S.onStage)) : RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '');
+      if (openNow) who.push({ text: openNow });
       if (r.missing.length) who.push({ label: 'Not open yet', names: r.missing.map(function (x) { return x.name; }) });
       if (presenter) {
         var queued = {};
@@ -1376,6 +1405,9 @@
     // first slide step must not reopen a question the leader closed.
     if (part && S.askedFor === undefined) S.askedFor = part.key;
     if (!S.teaching) return null;
+    // Before the session the bar's one button is Start the session; the stage
+    // is switched on in Before you start (ADDON-DESIGN.md, rule 5).
+    if (!part && S.pc) return { label: 'Start the session', go: 'start' };
     if (!S.stageOn && !S.panelsOnly && !standalone) return { label: 'Open the main stage', go: 'stage' };
     if (!part) return { label: 'Start the session', go: 'start' };
     // The welcome pinned over a part hides it: the first press takes the
@@ -1482,27 +1514,201 @@
     var what = S.teaching ? '' : A.learnerWhat(part, first);
     if (S.nowWhat.textContent !== what) S.nowWhat.textContent = what;
     S.nowWhat.hidden = !what;
-    if (!S.teaching) drawLearnerHead(part); else { drawNextPreview(part); drawLearnerGlance(part); }
+    if (!S.teaching) drawLearnerHead(part); else if (!S.pc) { drawNextPreview(part); drawLearnerGlance(part); }
     if (S.teaching) {
       var noteOf = part || first;
       var slideNote = part ? (info ? info.note : '') : first && window.SlidesLib && (S.decks || {})[first.key] ? window.SlidesLib.notes(S.decks[first.key])[0] : '';
       var said = [slideNote, noteOf && (S.notes || {})[noteOf.key]].filter(Boolean).join('\n\n');
-      if (S.nowNotes.getAttribute('data-said') !== said) {
-        S.nowNotes.setAttribute('data-said', said);
-        S.nowNotes.replaceChildren();
-        said.split(/\n{2,}/).forEach(function (t) { if (t.trim()) S.nowNotes.appendChild(el('p', null, t.trim())); });
+      if (S.pc) S.pc.say(said);
+      else {
+        if (S.nowNotes.getAttribute('data-said') !== said) {
+          S.nowNotes.setAttribute('data-said', said);
+          S.nowNotes.replaceChildren();
+          said.split(/\n{2,}/).forEach(function (t) { if (t.trim()) S.nowNotes.appendChild(el('p', null, t.trim())); });
+        }
+        S.nowNotes.hidden = !said;
       }
-      S.nowNotes.hidden = !said;
       drawSlideJump(part, info);
+      if (S.pc) drawCard(part);
     }
-    // Breakouts belong to Now while they run.
-    var b = $('[data-breakouts]'), running = !!(st.rooms || st.together), pane = S.frame.pane('now');
-    if (b && running && b.parentNode !== pane) { pane.insertBefore(b, pane.firstChild); S.frame.show('now'); }
-    if (b && !running && b.parentNode === pane) S.frame.pane('tools').insertBefore(b, S.frameTools);
+    // Breakouts belong to Now while they run; on the card, to a breakout part
+    // too, since launching, the clock, and Bring everyone back are its actions.
+    var b = $('[data-breakouts]'), running = !!(st.rooms || st.together), pane = S.pc ? S.pc.part : S.frame.pane('now');
+    var here = running || !!(S.pc && part && part.kind === 'rooms');
+    if (b && here && b.parentNode !== pane) {
+      pane.insertBefore(b, S.pc ? S.cardPart.nextSibling : pane.firstChild);
+      // On the card the rooms tool opens ready to launch, never as one more closed heading.
+      if (running) S.frame.show('now');
+    }
+    // On the card the rooms tool opens ready to launch, once a part, never as
+    // one more closed heading (it is drawn once the call's signals arrive).
+    if (b && here && S.pc && part && S.roomsOpenedFor !== part.key) {
+      var setup = b.querySelector('details.breakouts-setup');
+      if (setup) { setup.open = true; S.roomsOpenedFor = part.key; }
+    }
+    if (b && !here && b.parentNode === pane) S.frame.pane('tools').insertBefore(b, S.frameTools);
+    if (S.pc) S.pc.sync();
     // A learner's room, and the call back, come before the question (found in
     // the breakout test, 2026-11-18: Join your room sat below the question).
     var w = $('[data-sig-where]');
     if (w && !S.teaching && running && w.parentNode && w.parentNode.firstChild !== w) w.parentNode.insertBefore(w, w.parentNode.firstChild);
+  }
+
+  // ------------------------------------------------------------------
+  // The leader's card (ADDON-DESIGN.md, "The leader's Session tab is the part
+  // on now"): what it holds is PartCardLib's to decide, the same for an open
+  // room; what each action does is this panel's.
+  // ------------------------------------------------------------------
+  var PK = window.PartCardLib;
+  function begun(part) { return shared() ? !!S.run.current() : !!part; }
+  // The question this part asks, and its row once asked.
+  function ownCheck(part) {
+    var q = part && part.own ? plannedAsk(part) : null;
+    if (!q) return null;
+    var pair = rerunPair(part);
+    if (pair && pair.first) return pair.again || null;
+    return (S.checks || []).filter(function (k) { return k.prompt === q.prompt && !k.rerun_of; })[0] || null;
+  }
+  function drawCard(part) {
+    var C = S.pc;
+    var started = begun(part);
+    C.phase(started ? 'part' : 'before');
+    if (!started) {
+      C.beforeRows(PK.beforeRows({ stageOn: !!(S.stageOn || S.panelsOnly), canStage: !standalone, recording: !!S.recording, canRecord: !!root.querySelector('[data-sig-rec-open]') }), function (id) {
+        if (id === 'stage') return $('[data-open-stage]').click();
+        if (id === 'record') { var b = root.querySelector(S.recording ? '[data-sig-rec-off]' : '[data-sig-rec-open]'); if (b) b.click(); }
+      });
+    }
+    C.goal(started && part ? part.goal : '');
+    drawCardActions(started ? part : null);
+    drawAdjust(started ? part : null);
+    drawCardRoom();
+    drawRunOfShow(started ? part : null);
+    C.sync();
+  }
+  function drawCardActions(part) {
+    var C = S.pc, kind = PK.cardKind(part), st = {};
+    if (kind === 'question' || kind === 'writing') {
+      var q = part.own ? plannedAsk(part) : null, k = ownCheck(part);
+      if (!q) kind = null;
+      else st = { asked: !!k, open: !!(k && k.state === 'open'), revealed: !!(k && k.show_tally), short: k ? L.kindOf(k) === 'short' : q.kind === 'short' };
+    }
+    if (kind === 'slides') {
+      var stops = window.SlidesLib && part ? window.SlidesLib.frames(part.slides) : [];
+      var at = Math.min(slideNow(), Math.max(0, stops.length - 1));
+      st.slide = stops.length && shared() ? { at: at, count: stops.length, last: at >= stops.length - 1 } : null;
+    }
+    if (kind === 'board') st.boardUp = !S.onStage || S.onStage.kind === 'board';
+    C.actions(PK.actions(kind, st), function (id) { cardAct(id, part); });
+    // A video part brings its own controls (VideoPart, when it is here).
+    var vkey = kind === 'video' ? part.key : '';
+    if (S.cardVideoKey !== vkey) {
+      S.cardVideoKey = vkey;
+      S.cardVideo.replaceChildren();
+      if (vkey && !window.PartCard.video(S.cardVideo, { part: part, cohort: S.cohort, session: S.session, db: db, teaching: true, send: stageSend, setPin: setPin })) S.cardVideoKey = null;
+    }
+  }
+  function cardAct(id, part) {
+    var said = S.cardSaid;
+    said.textContent = '';
+    if (id === 'back' || id === 'forward') { if (S.run) S.run.step(id === 'back' ? -1 : 1).then(afterMove); return; }
+    if (id === 'board-up') return withStage(function () { setPin(null); });
+    if (id === 'board-down') return setPin({ kind: 'blank' });
+    var q = plannedAsk(part), k = ownCheck(part);
+    if (id === 'open' && q) {
+      var pair = rerunPair(part);
+      var tally = part.config && typeof part.config.show_tally === 'boolean' ? part.config.show_tally : $('[data-ask-tally]').checked;
+      S.autoAsked[part.key] = true;
+      return ask([Object.assign({ show_tally: tally }, pair && pair.first ? { rerun_of: pair.first.id } : {}, q)], said);
+    }
+    if (!k) return;
+    if (id === 'reopen') {
+      said.textContent = 'Opening…';
+      return db.from('live_checks').update({ state: 'open' }).eq('id', k.id).then(function (r) {
+        said.textContent = r.error ? 'Not opened: ' + r.error.message : '';
+        if (!r.error) Promise.resolve(refreshLive()).then(function () { setPin({ kind: 'check', id: k.id }); });
+      });
+    }
+    if (id === 'reveal') return changeCheck(k, { show_tally: !k.show_tally });
+    if (id === 'close') { if (S.onStage && S.onStage.id === k.id) setPin(null); return changeCheck(k, { state: 'closed' }); }
+  }
+  // Adjust: the part's minutes, its clock, and what the stage shows now. The
+  // part itself is written on the Plan page, opened in a new tab.
+  function drawAdjust(part) {
+    var box = S.pc.adjust, on = S.onStage ? S.onStage.kind : null;
+    var left = A.timeLeft(endsNow(), Date.now());
+    var key = part ? [part.key, part.minutes, part.own, on, left != null].join('|') : '';
+    if (S.adjustKey === key) return;
+    var active = document.activeElement;
+    if (active && box.contains(active) && active.tagName === 'INPUT') return;
+    S.adjustKey = key;
+    box.replaceChildren();
+    S.pc.adjustBox.hidden = !part;
+    if (!part) return;
+    if (part.own && shared()) {
+      var f = el('form', 'pc-minutes');
+      var lab = el('label', null, 'Minutes');
+      var n = el('input'); n.type = 'number'; n.min = '1'; n.max = '240'; n.inputMode = 'numeric'; n.value = String(part.minutes || '');
+      lab.appendChild(n); f.appendChild(lab);
+      var save = el('button', 'btn-secondary small', 'Save'); save.type = 'submit'; f.appendChild(save);
+      var msg = el('span', 'small'); msg.setAttribute('role', 'status'); f.appendChild(msg);
+      f.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        msg.textContent = 'Saving…';
+        S.run.save(part.key, Object.assign(V.editFields(part), { minutes: n.value })).then(function (err) { msg.textContent = err ? 'Not saved: ' + err : 'Saved'; });
+      });
+      box.appendChild(f);
+    }
+    if (shared()) {
+      var clock = el('div', 'pc-adjust-row');
+      clock.appendChild(el('span', 'pc-adjust-label', 'Clock'));
+      clock.appendChild(button(left != null ? 'Stop' : 'Start', 'btn-secondary small', function () { runClock(left == null); S.adjustKey = null; }));
+      box.appendChild(clock);
+    }
+    var stage = el('div', 'pc-adjust-row');
+    stage.appendChild(el('span', 'pc-adjust-label', 'Stage'));
+    var row = el('span', 'pc-seg');
+    function seg(label, pressed, go) { var b = button(label, 'btn-secondary small', go); b.setAttribute('aria-pressed', String(!!pressed)); row.appendChild(b); }
+    seg('This part', !on, function () { setPin(null); });
+    seg('Board', on === 'board', function () { withStage(function () { setPin({ kind: 'board' }); }); });
+    seg('Someone’s work', on === 'item' || on === 'people' || on === 'person', function () { openTool(S.appsBox && S.appsBox.childElementCount ? 'Apps' : 'Waiting to show work'); });
+    stage.appendChild(row);
+    box.appendChild(stage);
+    var plan = newTab(el('a', 'link-button', 'Open on the Plan page'));
+    plan.href = PK.planHref(S.cohort.slug, S.session.number, part);
+    box.appendChild(plan);
+  }
+  // The room as this part needs it: answers, who is ready to show, help asked.
+  function drawCardRoom() {
+    var r = rosterNow(), RL = window.RosterLib, asking = RL ? RL.askingNow(S.checks, S.onStage) : null;
+    var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
+    S.pc.lines(PK.roomLines({
+      asking: !!asking, answered: r ? r.counts.answered : 0, here: r ? r.counts.here : 0,
+      ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
+      help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length
+    }));
+    drawLearnerGlance(partNow());
+  }
+  // One line per part; the next one says what it will need.
+  function drawRunOfShow(part) {
+    var list = S.list || [], at = part ? list.indexOf(part) : -1;
+    var rows = PK.runOfShow(list, at);
+    var nx = list[at + 1];
+    if (nx && rows[at + 1]) {
+      var q = nx.own ? plannedAsk(nx) : null;
+      rows[at + 1].peek = q ? 'Asks “' + q.prompt + '”' : nx.kind === 'presenter' ? 'Show your work leads learners’ panels' : nx.kind === 'design' ? 'Puts the board on the stage' : '';
+    }
+    S.pc.runOfShow(rows, {
+      onPick: function (key) {
+        if (shared()) { S.run.go(key).then(afterMove); return; }
+        S.chosenPart = key; S.timerEnds = null; drawPart(true);
+      },
+      ask: function (row) {
+        var k = ownCheck(partNow()), r = rosterNow();
+        var st = { open: !!(k && k.state === 'open'), here: r ? r.counts.here : 0, answered: k ? (S.answers || []).filter(function (a) { return a.check_id === k.id; }).length : 0 };
+        return PK.answersComing(st) ? PK.leaveWords(st, row.title) : '';
+      }
+    });
   }
 
   // Every slide of the part as a picture, to go straight to any one, its
@@ -1512,7 +1718,8 @@
     var SD = window.SlidesLib, K = SD && window.DeckKit ? SD.kit(window.DeckKit) : null;
     if (!S.nowSlides) {
       S.nowSlides = el('section', 'p2-group p2-slide-jump'); S.nowSlides.setAttribute('aria-label', 'Go to a slide');
-      S.nowNotes.parentNode.insertBefore(S.nowSlides, S.nowNotes.nextSibling);
+      if (S.pc) S.pc.part.insertBefore(S.nowSlides, S.cardPart.nextSibling);
+      else S.nowNotes.parentNode.insertBefore(S.nowSlides, S.nowNotes.nextSibling);
     }
     var box = S.nowSlides, text = part && part.slides;
     if (!text || !K || !shared() || SD.count(text) < 2) { box.hidden = true; return; }
@@ -1667,7 +1874,8 @@
     // has no box at all.
     var running = shared() && !!part;
     $('[data-part-kicker]').hidden = running;
-    $('[data-part-clock]').hidden = running;
+    // On the card, starting is the bar's button and the clock is the frame's.
+    $('[data-part-clock]').hidden = running || !!(S.pc && shared());
   }
 
   function tick() {
@@ -1981,17 +2189,21 @@
     var box = S.partTools;
     if (!box) return;
     box.replaceChildren();
+    // On the leader's card, what the part does goes in This part, and what the
+    // room is doing in The room; the purpose heads the card.
+    var partBox = S.partToolsPart || box;
+    if (S.partToolsPart) S.partToolsPart.replaceChildren();
     var part = partNow(), c = part && part.own ? part.config || {} : {};
     S.partToolsKey = part ? part.key : null;
     // What the part is for (scenes.goal), for everyone in the call.
-    if (part && part.goal) box.appendChild(el('p', 'p2-goal', part.goal));
+    if (part && part.goal && !S.pc) box.appendChild(el('p', 'p2-goal', part.goal));
     if (S.teaching && c.show && c.show.url) {
       var row = el('div', 'actions');
       var up = S.onStage && S.onStage.kind === 'doc';
       if (part.slides && !isPdf(c.show.url)) row.appendChild(button(up ? 'Back to the slides' : 'Show the document', 'btn-secondary small', function () { setPin(up ? null : { kind: 'doc' }); }));
       var a = el('a', 'link-button', c.show.name || 'The document'); a.href = c.show.url; a.target = '_blank'; a.rel = 'noopener';
       row.appendChild(a);
-      box.appendChild(row);
+      partBox.appendChild(row);
     }
     if (S.teaching && part && ((c.feature && c.feature !== 'teacher') || part.kind === 'presenter')) drawFeature(box, part, c.feature);
     if (S.teaching) drawRoomsWork(box);
@@ -2007,18 +2219,19 @@
       }
       var list = S.teaching ? docs : mine ? [mine] : [];
       if (list.length) {
-        box.appendChild(el('p', 'small', S.teaching ? (docs.length > 1 ? 'The groups’ documents, dealt out in turn' : 'The groups’ document') : 'Your group’s document'));
+        partBox.appendChild(el('p', 'small', S.teaching ? (docs.length > 1 ? 'The groups’ documents, dealt out in turn' : 'The groups’ document') : 'Your group’s document'));
         var ul = el('ul', 'p2-run-list');
         list.forEach(function (d, i) {
           var li = el('li'), l = el('a', 'p2-run-row', d.name);
           l.href = d.url; l.target = '_blank'; l.rel = 'noopener';
           li.appendChild(l); ul.appendChild(li);
         });
-        box.appendChild(ul);
+        partBox.appendChild(ul);
       }
     }
-    if (part && part.kind === 'rooms' && Array.isArray(c.workbooks) && c.workbooks.length) drawRoomWorkbook(box, c.workbooks);
+    if (part && part.kind === 'rooms' && Array.isArray(c.workbooks) && c.workbooks.length) drawRoomWorkbook(partBox, c.workbooks);
     box.hidden = !box.children.length;
+    if (S.pc) S.pc.sync();
   }
   // Pre-class work (Course Builder's "Feature pre-class work"): for a leader,
   // how many answered each of the session's own workbooks, and any written
@@ -2726,7 +2939,8 @@
     var newest = (S.checks || []).filter(function (k) { return k.state === 'open'; })[0];
     function unpin() { setPin(null); }
     add('Main stage', S.stageTools, { on: !!S.stageOn }); add('Ask a question', S.askTool, { on: asked, off: newest ? function () { if (S.onStage && S.onStage.id === newest.id) setPin(null); changeCheck(newest, { state: 'closed' }); } : null, offLabel: 'Close it' });
-    add('Breakouts', S.breakTool); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take down' });
+    // While a breakout part's card carries the rooms tool, every use of it is there.
+    add('Breakouts', S.breakTool && S.breakTool.parentNode === pane ? S.breakTool : null); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take down' });
     if (S.appsBox && S.appsBox.childElementCount && S.cohort.schedule !== 'custom') add('Apps', S.appsBox, { on: !!(S.onStage && S.onStage.kind === 'item'), off: unpin, offLabel: 'Take down' });
     var modelUp = showing === 'page' && window.ModelPicker && room.page && window.ModelPicker.isModel(room.page.url);
     add('Show a website', S.svcSite, { on: showing === 'page' && !modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
@@ -2758,7 +2972,13 @@
     if (key === S.tilesKey && grid.childElementCount) { if (open && !t.list.some(function (x) { return x.name === open; })) closeTool(); return; }
     S.tilesKey = key;
     grid.replaceChildren();
-    t.list.forEach(function (x) {
+    // Grouped, with a heading that says what kind of thing each is (rule 6).
+    var groups = PK ? PK.groupTools(t.list) : [{ title: '', items: t.list }];
+    groups.forEach(function (g) {
+      if (g.title) grid.appendChild(el('h3', 'p2-tools-head', g.title));
+      g.items.forEach(tile);
+    });
+    function tile(x) {
       var b = el('button', 'p2-tile' + (x.on ? ' is-on' : '')); b.type = 'button';
       if (TOOL_ICONS[x.name]) b.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261022j#' + TOOL_ICONS[x.name] + '"/></svg>';
       b.appendChild(el('span', null, toolLabel(x.name)));
@@ -2779,7 +2999,7 @@
         return;
       }
       grid.appendChild(b);
-    });
+    }
     if (open && !t.list.some(function (x) { return x.name === open; })) closeTool();
   }
   function openTool(name) {
@@ -3029,8 +3249,10 @@
         refreshLive();
       });
     }));
-    if (!short) acts.appendChild(button(k.show_tally ? 'Hide the results' : 'Show everyone the results', 'btn-secondary', function () { changeCheck(k, { show_tally: !k.show_tally }); }));
-    acts.appendChild(button('Close it', 'btn-secondary', function () { if (S.onStage && S.onStage.id === k.id) setPin(null); changeCheck(k, { state: 'closed' }); }));
+    // The part's own question is revealed and closed from its card (rule 2).
+    var onCard = !!(S.pc && ownCheck(partNow()) === k);
+    if (!short && !onCard) acts.appendChild(button(k.show_tally ? 'Hide the results' : 'Show everyone the results', 'btn-secondary', function () { changeCheck(k, { show_tally: !k.show_tally }); }));
+    if (!onCard) acts.appendChild(button('Close it', 'btn-secondary', function () { if (S.onStage && S.onStage.id === k.id) setPin(null); changeCheck(k, { state: 'closed' }); }));
     card.appendChild(acts);
     card.appendChild(againStatus);
     if (!mine.length && S.kinds) card.appendChild(editCheck(k));
@@ -3208,7 +3430,7 @@
   function drawSceneQuestion() {
     var box = $('[data-scene-question]');
     var part = partNow();
-    var q = S.teaching && part && part.own && part.kind === 'question' ? L.fromScene(part.config) : null;
+    var q = S.teaching && !S.pc && part && part.own && part.kind === 'question' ? L.fromScene(part.config) : null;
     box.hidden = !q;
     box.replaceChildren();
     if (!q) return;
@@ -3618,7 +3840,10 @@
       f.setAttribute('allow', 'clipboard-read; clipboard-write');
       box.appendChild(f);
       var pane = S.frame.pane('now');
-      if (pane) pane.insertBefore(box, pane.firstChild);
+      // A leader's card comes first (what to say, this part, the room); their
+      // own stage, when no main stage is open, sits under it.
+      if (S.pc) S.pc.el.appendChild(box);
+      else if (pane) pane.insertBefore(box, pane.firstChild);
       S.mini = { box: box, frame: f, ready: false };
     }
     if (S.mini) S.mini.box.hidden = !want;

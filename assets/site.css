@@ -3185,6 +3185,56 @@ html .excalidraw h2, html .excalidraw .ImageExportModal h3, html .excalidraw .Im
 
 /* Tools as tiles, one tool at a time, and asking from the panel or the stage. */
 .p2-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+/* Tools, grouped (ADDON-DESIGN.md, the Session tab rule 6): a heading says what kind of thing each tile is. */
+.addon-panel .p2-pane .p2-tools-head { grid-column: 1 / -1; margin: 8px 0 0; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.addon-panel .p2-pane .p2-tools-head:first-child { margin-top: 0; }
+/* The leader's Session tab is the part on now (PartCard, assets/part-card.js). */
+.pc { display: grid; gap: 16px; min-width: 0; }
+.pc-sec { display: grid; gap: 8px; min-width: 0; }
+.pc-sec[hidden], .pc-goal[hidden], .pc-adjust[hidden], .pc-confirm[hidden] { display: none; }
+.addon-panel .p2-pane .pc-head { margin: 0; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.addon-panel .pc-goal { margin: 0; color: var(--muted); }
+.pc-extra { display: grid; gap: 8px; min-width: 0; }
+.pc-extra:empty, .pc-slots:empty, .pc-acts:empty, .pc-lines:empty, .pc-extra > .p2-group:empty, .pc-extra > p:empty { display: none; }
+.pc-slots { display: grid; gap: 8px; min-width: 0; }
+.pc-say-box { display: grid; gap: 8px; max-height: 168px; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; background: var(--card); border-radius: var(--radius); white-space: pre-line; }
+.pc-say-box p { margin: 0; }
+.pc-say-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-toggles, .pc-lines, .pc-run-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.pc-toggles { gap: 6px; }
+.pc-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px 4px 12px; border: 1px solid var(--rule); border-radius: var(--radius); }
+.pc-toggle-name { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+.pc-state { flex: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pc-state.is-on { color: var(--accent); }
+.pc-toggle .btn-secondary.small { min-height: 32px; }
+.pc-lines { gap: 2px; font-weight: 500; }
+.pc-row-btn { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 40px; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pc-row:last-child .pc-row-btn { border-bottom: 0; }
+.pc-row-btn:hover .pc-row-title { text-decoration: underline; }
+.pc-row.is-now .pc-row-btn { cursor: default; }
+.pc-row.is-now .pc-row-btn:hover .pc-row-title { text-decoration: none; }
+.pc-row-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 2px; border: 1px solid var(--rule); border-radius: 50%; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pc-row.is-now .pc-row-n { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.pc-row.is-done .pc-row-n { border-color: transparent; color: var(--accent); }
+.pc-row-text { display: grid; min-width: 0; }
+.pc-row-top { display: flex; gap: 6px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.pc-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-row.is-done .pc-row-title { color: var(--muted); }
+.pc-row.is-now .pc-row-title { color: var(--accent); font-weight: 500; }
+.pc-row-peek { font-size: 12px; line-height: 16px; color: var(--muted); }
+.pc-confirm { display: grid; gap: 6px; margin: 4px 0 8px; padding: 8px 12px; background: var(--card); border-radius: var(--radius); font-size: 13px; }
+.pc-confirm .actions { display: flex; gap: 8px; margin: 0; }
+.pc-adjust > summary { min-height: 32px; display: flex; align-items: center; font-weight: 500; color: var(--accent); cursor: pointer; }
+.pc-adjust-body { display: grid; gap: 8px; padding-top: 6px; }
+.pc-adjust-row, .pc-minutes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0; }
+.pc-adjust-label, .pc-minutes label { color: var(--muted); font-size: 12px; }
+.pc-adjust-label { flex: none; width: 48px; }
+.pc-minutes label { display: flex; align-items: center; gap: 8px; width: auto; }
+.pc-minutes input { width: 4.5em; min-height: 32px; }
+.pc-seg { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.p2-panel .pc-adjust .btn-secondary.small { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.p2-panel .pc-seg [aria-pressed="true"] { background: var(--card); border-color: var(--accent); color: var(--accent); }
 .p2-tile { position: relative; display: grid; justify-items: start; gap: 6px; min-height: 76px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 500; text-align: left; line-height: 1.2; cursor: pointer; }
 .p2-tile:hover { border-color: var(--edge); }
 .p2-tile.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -4265,3 +4315,11 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .open-work-choice + .open-work-choice { border-top: 1px solid var(--rule); margin-top: 0.4rem; }
 .open-work-choice h3 { margin: 0 0 0.15rem; font-size: 0.95rem; }
 .open-work-choice.is-next h3 { color: var(--accent); }
+.addon-panel .open-q { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.addon-panel .pc .p2-slide-jump-head { margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.pc .p2-glance { margin-top: 0; }
+.addon-panel .pc-minutes label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+.addon-panel .pc-minutes input { width: 4.5em; min-height: 32px; margin: 0; }
+.pc-run { margin-top: 12px; }
+/* One filled button per view: on the card, only the bar's Next is filled. */
+.p2-panel .pc .btn-primary { background: transparent; color: var(--accent); border: 1px solid var(--accent); box-shadow: none; }

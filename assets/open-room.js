@@ -364,7 +364,6 @@
       pane.appendChild(el('p', 'small', L.counted(r.total, 'answer', 'answers') + ', with no names.'));
     }
     // A session from the host's Drive, run part by part (SessionPlan).
-    var KIND_WORD = { talk: 'Slides', question: 'Question', model: 'Interactive model', site: 'Website', card: 'Instructions', clock: 'Timer', vote: 'Propose and vote', draw: 'Draw together', workbook: 'Workbook' };
     function runPart(i) {
       var P = window.SessionPlan, part = plan && plan.parts[i];
       if (!P || !part) return;
@@ -379,23 +378,19 @@
       else P.messages(part).forEach(send);
       nowKey = null; drawNow(); drawTop();
     }
-    function planNow(pane) {
-      var box = el('section', 'p2-group open-plan');
-      box.appendChild(el('h2', null, plan.title || 'Your session'));
-      var ol = el('ol', 'open-plan-parts');
-      plan.parts.forEach(function (p, i) {
-        var li = el('li'), b = el('button', 'open-plan-part'); b.type = 'button';
-        if (i === plan.at) b.setAttribute('aria-current', 'step');
-        b.appendChild(el('span', 'open-plan-kind', KIND_WORD[p.kind] || p.kind));
-        b.appendChild(el('span', 'open-plan-title', p.title));
-        b.addEventListener('click', function () { runPart(i); });
-        li.appendChild(b); ol.appendChild(li);
+    // The session from the host's Drive, as the card's run of show: one line
+    // a part, the current one marked; the bar's Next names the next part.
+    function planNow(C, total, here) {
+      var K = window.PartCardLib;
+      var rows = K.runOfShow(plan.parts.map(function (p, i) { return { key: String(i), name: p.title, kind: p.kind, minutes: p.minutes }; }), plan.at == null ? -1 : plan.at);
+      C.runOfShow(rows, {
+        onPick: function (key) { runPart(Number(key)); },
+        ask: function (row) {
+          var st = { open: room.show === 'question', here: here, answered: total };
+          return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
+        }
       });
-      box.appendChild(ol);
-      var next = plan.at == null ? 0 : plan.at + 1;
-      if (next < plan.parts.length) box.appendChild(btn('Next: ' + plan.parts[next].title, 'btn-primary', function () { runPart(next); }));
-      box.appendChild(btn('Put the session away', 'link-button', function () { plan = null; put(PLAN, ''); nowKey = null; drawNow(); }));
-      pane.appendChild(box);
+      C.run.appendChild(btn('Put the session away', 'link-button', function () { plan = null; put(PLAN, ''); nowKey = null; drawNow(); }));
     }
     // Show your work: the offers, by name, each one a button that puts it on
     // the stage (room-logic.js 'works', 'work', 'feature').
@@ -593,56 +588,80 @@
       box.appendChild(btn('Keep a copy', 'btn-secondary', function () { keepCopy(w, a); }));
       pane.appendChild(box);
     }
+    // The host's Session tab is the part on now, drawn by the same card as a
+    // cohort's leader (PartCard; ADDON-DESIGN.md, "The leader's Session tab is
+    // the part on now"): Before you start, or Say, This part, and The room,
+    // then the run of show. What the room shows now decides This part.
+    var SHOWN = ['slides', 'question', 'board', 'page', 'workbook', 'draw', 'card', 'blank'];
+    var SHOW_KIND = { slides: 'slides', question: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
     function hostNow(pane) {
       sessionBar(pane);
       if (picking) return;
-      if (plan) planNow(pane);
-      if (room.workbook) workbookHost(pane);
-      if (room.groups) groupsNow(pane, true);
-      if (room.worksOpen) worksNow(pane);
-      var list = stops();
-      if (editing()) pane.appendChild(editRow());
-      if (room.show === 'slides') {
-        var notes = mineOnStage() ? SL.notes(talk) : [];
-        pane.appendChild(el('p', 'small', 'Slide ' + (room.at + 1) + ' of ' + SL.count(shown())));
-        if (notes[room.at]) pane.appendChild(el('div', 'p2-notes', notes[room.at]));
-      } else if (room.show === 'question' && room.question) {
-        var q = room.question;
-        pane.appendChild(el('h2', null, q.prompt));
-        bars(pane);
+      var K = window.PartCardLib, C = window.PartCard.mount(pane), list = stops();
+      var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0;
+      C.phase(started ? 'part' : 'before');
+      C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side, canRecord: false }), function (id) { if (id === 'stage') openStage(); });
+      var kind = SHOW_KIND[room.show] || null, q = room.question;
+      var here = Math.max(0, (room.here || 1) - 1), total = 0;
+      if (room.show === 'question' && q) total = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {}).total;
+      // Say: this slide's notes, which never leave the panel.
+      var notes = room.show === 'slides' && mineOnStage() ? SL.notes(talk) : [];
+      C.say(notes[room.at] || '');
+      // This part: its own actions, by what it is.
+      var at = R.stopAt(list, room.at, room.shown), st = {};
+      if (kind === 'slides') st.slide = { at: at, count: list.length, last: at >= list.length - 1 };
+      if (kind === 'question') st = { asked: true, open: true, revealed: !!(q && q.reveal), short: !!(q && q.kind === 'short') };
+      if (kind === 'board') st.boardUp = true;
+      C.actions(K.actions(kind, st), function (id) {
+        if (id === 'back') return back();
+        if (id === 'forward' && list[at + 1]) return send({ t: 'go', at: list[at + 1].slide, shown: list[at + 1].shown });
+        if (id === 'reveal') return send({ t: 'reveal', on: !q.reveal });
+        if (id === 'close') return send({ t: 'close' });
+        if (id === 'board-down') return send({ t: 'show', show: 'blank' });
+      });
+      var part = C.part, roomBox = C.room;
+      if (editing()) part.appendChild(editRow());
+      if (room.show === 'slides') part.appendChild(el('p', 'small', 'Slide ' + (room.at + 1) + ' of ' + SL.count(shown())));
+      else if (room.show === 'question' && q) {
+        roomBox.appendChild(el('h3', 'open-q', q.prompt));
+        bars(roomBox);
         if (words && words.id === q.id && words.words.length) {
           var ul = el('ul', 'open-words');
           words.words.slice(-50).reverse().forEach(function (w) { ul.appendChild(el('li', null, w)); });
-          pane.appendChild(ul);
+          roomBox.appendChild(ul);
         }
-        if (q.kind !== 'short') pane.appendChild(btn(q.reveal ? 'Hide results from the stage' : 'Show results on the stage', 'btn-secondary', function () { send({ t: 'reveal', on: !q.reveal }); }));
       } else if (room.show === 'board') {
-        pane.appendChild(el('h2', null, room.board));
-        pane.appendChild(el('p', 'small', L.counted(room.notes.length, 'idea', 'ideas')));
-        noteList(pane, true);
-        if (room.notes.length) pane.appendChild(btn('Remove every idea', 'btn-secondary', function () { send({ t: 'clear' }); }));
+        part.appendChild(el('p', 'open-q', room.board));
+        if (room.notes.length) part.appendChild(btn('Remove every idea', 'btn-secondary', function () { send({ t: 'clear' }); }));
+        roomBox.appendChild(el('p', 'small', L.counted(room.notes.length, 'idea', 'ideas')));
+        noteList(roomBox, true);
       } else if (room.show === 'page' && room.page) {
-        pane.appendChild(el('h2', null, room.page.name || 'A page you pasted'));
+        part.appendChild(el('p', 'open-q', room.page.name || 'A page you pasted'));
         if (room.page.url) {
-          pane.appendChild(btn('Reload it for everyone', 'btn-secondary', function () { send({ t: 'site', url: room.page.url, name: room.page.name }); }));
-          pane.appendChild(out('Open it in a new tab', room.page.url));
+          part.appendChild(btn('Reload it for everyone', 'btn-secondary', function () { send({ t: 'site', url: room.page.url, name: room.page.name }); }));
+          part.appendChild(out('Open it in a new tab', room.page.url));
         }
-        if (newSha) pane.appendChild(btn('Show the new version', 'btn-secondary', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
-      } else if (room.show === 'workbook' && room.workbook) {
-        pane.appendChild(el('p', 'small', 'The workbook is in everyone’s panel.'));
+        if (newSha) part.appendChild(btn('Show the new version', 'btn-secondary', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
       } else if (room.show === 'draw') {
-        pane.appendChild(el('h2', null, 'Drawing together'));
-        pane.appendChild(btn('Start a new drawing', 'btn-secondary', function () { send({ t: 'draw', clear: true }); }));
+        part.appendChild(btn('Start a new drawing', 'btn-secondary', function () { send({ t: 'draw', clear: true }); }));
       } else if (room.show === 'card') {
-        pane.appendChild(el('div', 'p2-notes', room.card));
-        pane.appendChild(btn('Take it down', 'btn-secondary', function () { send({ t: 'card', body: '' }); }));
-      } else if (room.show === 'blank') {
-        pane.appendChild(el('p', 'small', 'The stage is clear.'));
-      } else {
-        pane.appendChild(el('p', 'small', !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
+        part.appendChild(el('div', 'p2-notes', room.card));
+        part.appendChild(btn('Take it down', 'btn-secondary', function () { send({ t: 'card', body: '' }); }));
+      } else if (started) {
+        roomBox.appendChild(el('p', 'small', room.show === 'blank' ? 'The stage is clear.' : !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
       }
-      if (room.clock) pane.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
-      everyoneSees(pane);
+      if (room.workbook) workbookHost(part);
+      if (room.groups) groupsNow(part, true);
+      if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
+      // The room: answers, who is ready to show (Show is beside each), and
+      // what everyone else sees.
+      C.lines(K.roomLines({ asking: room.show === 'question', answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
+      if (room.worksOpen) worksNow(roomBox);
+      everyoneSees(roomBox);
+      C.adjustBox.hidden = true;
+      if (plan) planNow(C, total, here);
+      pane.appendChild(C.run);
+      C.sync();
     }
     // What everyone else's panel and stage show now, from the same answers
     // their panel and stage are drawn from (ADDON-DESIGN.md, "Learners see").
@@ -914,7 +933,13 @@
       pane.replaceChildren();
       if (!tool) {
         var grid = el('div', 'p2-tiles');
-        TOOLS.forEach(function (t) {
+        // Grouped as a cohort's Tools are (PartCardLib.groupTools).
+        var items = TOOLS.map(function (t) { return { name: t[1], t: t }; });
+        window.PartCardLib.groupTools(items).forEach(function (g) {
+          grid.appendChild(el('h3', 'p2-tools-head', g.title));
+          g.items.forEach(function (x) { tile(x.t); });
+        });
+        function tile(t) {
           var b = el('button', 'p2-tile'); b.type = 'button';
           b.innerHTML = icon(t[2]);
           b.appendChild(el('span', null, t[1]));
@@ -923,7 +948,7 @@
             tool = t[0]; drawTools();
           });
           grid.appendChild(b);
-        });
+        }
         pane.appendChild(grid);
         return;
       }
