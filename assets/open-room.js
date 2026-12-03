@@ -21,7 +21,9 @@
   function goalsOf(sess) { var a = sess && sess.about; return (a && Array.isArray(a.outcomes) ? a.outcomes : []).map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 8); }
   function keep(sess, file, start) {
     var P = window.SessionPlan, parts = P ? P.clean(sess.parts) : [], talk = window.MyDrive ? window.MyDrive.talkOf(sess) : '';
-    if (talk) put(TALK, talk);
+    // A session without slides of its own clears the last session's, so it
+    // never shows someone else's slides (seen in a real call, December 3).
+    put(TALK, talk || '');
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
     var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
@@ -108,7 +110,8 @@
         var first = plan.parts.filter(function (p) { return p.kind === 'talk'; })[0];
         if (first) { talk = first.slides; put(TALK, talk); slidesKey = null; }
       }
-      send({ t: 'start', title: (plan && plan.title) || R.titleOf(talk), goals: (plan && plan.goals) || [] });
+      var chosen = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
+      send({ t: 'start', title: (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk), goals: (plan && plan.goals) || [] });
       sendTalk(false);
       if (!stageUp() && !handed) openStage();
     }
@@ -243,7 +246,7 @@
           said.textContent = 'Opening ' + title + '…';
           window.MyDrive.open(drive.token, f.id).then(function (sess) {
             var k = keep(sess, f, false);
-            plan = k.plan; if (k.talk) { talk = k.talk; slidesKey = null; }
+            plan = k.plan; talk = k.talk || R.STARTER; slidesKey = null;
             said.textContent = '';
             begin();
           }, function (e) { said.textContent = e.message; });
@@ -799,7 +802,7 @@
           b.addEventListener('click', function () {
             line.textContent = 'Opening…';
             D.open(driveFiles.token, f.id).then(function (sess) {
-              talk = D.talkOf(sess) || talk; put(TALK, talk); put(DRIVE, JSON.stringify({ id: f.id, name: sess.title || f.name }));
+              talk = D.talkOf(sess) || R.STARTER; put(TALK, D.talkOf(sess) || ''); put(DRIVE, JSON.stringify({ id: f.id, name: sess.title || f.name }));
               var parts = window.SessionPlan ? window.SessionPlan.clean(sess.parts) : [];
               plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
               put(PLAN, plan ? JSON.stringify(plan) : ''); nowKey = null; drawNow();
