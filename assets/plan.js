@@ -868,7 +868,7 @@
   $('[data-plan-pick]').addEventListener('click', function () { need({ go: 'pick', addon: fromAddon }, {}, function () { pickShared(); }); });
   // drive.install puts Human Shaped in Drive's New and Open with menus for
   // this Google account.
-  $('[data-plan-install]').addEventListener('click', function () { need({ go: 'install' }, { install: true }, function () { said('Human Shaped is connected to your Google Drive.'); }); });
+  $('[data-plan-install]').addEventListener('click', function () { D.check().then(function () { need({ go: 'install' }, { install: true }, function () { said('Human Shaped is connected to your Google Drive.'); }); }); });
   // No link opens Meet with an add-on already running, so the file carries
   // a mark the add-on reads to list this session first. The call opens from
   // this click, before any wait.

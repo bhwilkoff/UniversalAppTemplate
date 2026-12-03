@@ -113,6 +113,15 @@
   // Whether Drive is connected right now, so a page can ask for the click
   // that connects it before an action that cannot open Google's window.
   function connected(opt) { return usable(opt); }
+  // Asks Google whether the kept token still works (a disconnect in Drive's
+  // Manage apps revokes it within its hour) and forgets it if not.
+  function check() {
+    var t = recall();
+    if (!t) return Promise.resolve(false);
+    return fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(t.token))
+      .then(function (r) { return r.ok; }, function () { return true; })
+      .then(function (ok) { if (!ok) { held = null; try { root.sessionStorage.removeItem(STORE); } catch (e) {} } return ok; });
+  }
 
   function call(token, method, url, body, type) {
     return fetch(url, { method: method, headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': type || 'application/json' } : {}), body: body })
@@ -365,5 +374,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);
