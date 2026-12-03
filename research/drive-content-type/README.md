@@ -698,3 +698,23 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   (multi-select); `files.list` then returned them all again. Any Drive
   user who disconnects loses the app's view of their sessions the same
   way; choosing them in the picker brings them back.
+- **December 3, the New menu works.** Correction to the entry above: the
+  Dec 3 email WAS the Drive app version; the public listing reads
+  "Listing updated: December 2, 2026" with Drive and Meet under Works
+  with (the first look hit an older page). The earlier Disconnect had
+  also uninstalled Human Shaped for benwilkoff@gmail.com (Meet's Add-ons
+  listed only ACR Helper; the listing said Install), so it was installed
+  again from the Marketplace ("added to your Drive and Meet sidebar").
+  **Seen:** Drive, New, More lists "Human Shaped" with its icon (Drive
+  shows the app's name; the Document name field is no longer used);
+  choosing it opened `/plan/` on a new, saved session with no extra
+  sign-in ("(delete me) New menu test", in Ben's Drive). Then a real call
+  (sut-zacf-kue, camera and microphone off, diagnostics on, no errors):
+  the add-on listed the Drive sessions, Base Rates and Regression ran
+  start to finish with an attendee on humanshaped.org/room (no account):
+  The Positive Test as each person's own copy, the question, Praise or
+  Yell? shared (attendee's step 2 and Luck's share 90% appeared on the
+  host's stage, now at v4 through the new Worker copy), One word with
+  results, the workbook in everyone's panel, the closing slides. Found
+  and fixed in that run: the panel heading kept a deck's first slide
+  title through later parts (318a49eb; fixed, not yet seen in a call).
