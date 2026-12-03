@@ -1,12 +1,12 @@
 {
  "source": "https://ideasatplay.org",
  "license": "CC BY 4.0",
- "read": "2026-11-28",
+ "read": "2026-12-03",
  "models": [
   {
    "slug": "a-line-that-predicts-earnings-673b65",
    "title": "A Line That Predicts Earnings",
-   "v": 9,
+   "v": 10,
    "copy": "/assets/ideas-at-play/a-line-that-predicts-earnings-673b65.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -24,7 +24,7 @@
   {
    "slug": "angry-or-weary-sensitivity-analysis-in-darfur-9571b0",
    "title": "Angry or weary? Sensitivity analysis in Darfur",
-   "v": 14,
+   "v": 15,
    "copy": "/assets/ideas-at-play/angry-or-weary-sensitivity-analysis-in-darfur-9571b0.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -85,13 +85,13 @@
    "about": "Sixteen admitted students who each accept with probability 0.7: n, p and k sliders build the binomial, shade P(X ≤ k), and show when the shape is lopsided; one run of the trials shows the Bernoullis…"
   },
   {
-   "slug": "catch-the-mean-confidence-intervals-for-a-mean-in-r-44afde",
-   "title": "Catch the Mean: confidence intervals for a mean in R",
-   "v": 7,
-   "copy": "/assets/ideas-at-play/catch-the-mean-confidence-intervals-for-a-mean-in-r-44afde.html",
+   "slug": "catch-the-mean-pre-class-confidence-intervals-for-a-mean-in-faf01c",
+   "title": "Catch the Mean (pre-class): confidence intervals for a mean in R",
+   "v": 3,
+   "copy": "/assets/ideas-at-play/catch-the-mean-pre-class-confidence-intervals-for-a-mean-in-faf01c.html",
    "author": "Alexis Diamond",
    "year": 2026,
-   "about": "An interactive model with coding exercises on Confidence Interval for a Mean (Statistics, Confidence Intervals) for undergraduate courses, free on Ideas at Play."
+   "about": "Pre-class version of Catch the Mean: where sample means land, a 95% confidence interval for a mean wait time, and a prediction and R calculation of the 99% interval. Three short R edits with hints."
   },
   {
    "slug": "checking-balance-then-searching-for-it-you-are-the-genetic-a-69216d",
@@ -114,7 +114,7 @@
   {
    "slug": "did-the-queenpin-reduce-violence-3fd643",
    "title": "Did the Queenpin Reduce Violence?",
-   "v": 6,
+   "v": 7,
    "copy": "/assets/ideas-at-play/did-the-queenpin-reduce-violence-3fd643.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -213,7 +213,7 @@
   {
    "slug": "how-surprising-is-496-grams-pre-class-what-a-p-value-means-c0afe1",
    "title": "How Surprising Is 496 Grams? (pre-class): what a p-value means",
-   "v": 2,
+   "v": 3,
    "copy": "/assets/ideas-at-play/how-surprising-is-496-grams-pre-class-what-a-p-value-means-c0afe1.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -222,7 +222,7 @@
   {
    "slug": "how-surprising-is-496-grams-hypothesis-tests-and-p-values-in-2e8c52",
    "title": "How Surprising Is 496 Grams? Hypothesis tests and p-values in R",
-   "v": 5,
+   "v": 6,
    "copy": "/assets/ideas-at-play/how-surprising-is-496-grams-hypothesis-tests-and-p-values-in-2e8c52.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -231,7 +231,7 @@
   {
    "slug": "how-tight-is-the-bunch-4aba5f",
    "title": "How Tight Is the Bunch?",
-   "v": 1,
+   "v": 2,
    "copy": "/assets/ideas-at-play/how-tight-is-the-bunch-4aba5f.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -276,7 +276,7 @@
   {
    "slug": "measured-in-standard-errors-z-scores-and-t-statistics-870ae5",
    "title": "Measured in Standard Errors: z-scores and t-statistics",
-   "v": 4,
+   "v": 5,
    "copy": "/assets/ideas-at-play/measured-in-standard-errors-z-scores-and-t-statistics-870ae5.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -312,7 +312,7 @@
   {
    "slug": "praise-or-yell-5ad08e",
    "title": "Praise or Yell?",
-   "v": 3,
+   "v": 4,
    "copy": "/assets/ideas-at-play/praise-or-yell-5ad08e.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -348,7 +348,7 @@
   {
    "slug": "racquetball-one-rally-at-a-time-8fa617",
    "title": "Racquetball, One Rally at a Time",
-   "v": 8,
+   "v": 9,
    "copy": "/assets/ideas-at-play/racquetball-one-rally-at-a-time-8fa617.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -393,7 +393,7 @@
   {
    "slug": "real-or-big-a-difference-of-means-and-its-effect-size-in-r-e81853",
    "title": "Real, or Big? A difference of means and its effect size in R",
-   "v": 3,
+   "v": 4,
    "copy": "/assets/ideas-at-play/real-or-big-a-difference-of-means-and-its-effect-size-in-r-e81853.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -501,7 +501,7 @@
   {
    "slug": "the-balance-point-08ff61",
    "title": "The Balance Point",
-   "v": 7,
+   "v": 8,
    "copy": "/assets/ideas-at-play/the-balance-point-08ff61.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -526,9 +526,18 @@
    "about": "A formal-logic companion on negating sentences precisely: connectives, a truth-table builder, De Morgan's laws and the meaning of"
   },
   {
+   "slug": "the-draft-lottery-as-an-encouragement-3db068",
+   "title": "The draft lottery as an encouragement",
+   "v": 16,
+   "copy": "/assets/ideas-at-play/the-draft-lottery-as-an-encouragement-3db068.html",
+   "author": "Alexis Diamond",
+   "year": 2026,
+   "about": "Students use a simulated cohort of men born in 1950 and the 1969 draft lottery to see why the veteran-versus-non-veteran gap misleads. They then compute an instrumental-variables estimate and…"
+  },
+  {
    "slug": "the-internship-sprint-lotteries-with-unequal-odds-a2f90d",
    "title": "The Internship Sprint: random assignment with unequal probabilities",
-   "v": 7,
+   "v": 12,
    "copy": "/assets/ideas-at-play/the-internship-sprint-lotteries-with-unequal-odds-a2f90d.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -564,7 +573,7 @@
   {
    "slug": "the-net-and-the-interval-hypothesis-tests-confidence-interva-ddab50",
    "title": "The Net and the Interval: hypothesis tests, confidence intervals and multiple comparisons in R",
-   "v": 1,
+   "v": 2,
    "copy": "/assets/ideas-at-play/the-net-and-the-interval-hypothesis-tests-confidence-interva-ddab50.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -618,7 +627,7 @@
   {
    "slug": "turn-the-v-dial-predictor-weights-in-synthetic-control-a8b0c3",
    "title": "Turn the V dial: predictor weights in synthetic control",
-   "v": 9,
+   "v": 10,
    "copy": "/assets/ideas-at-play/turn-the-v-dial-predictor-weights-in-synthetic-control-a8b0c3.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -645,7 +654,7 @@
   {
    "slug": "what-settles-and-what-doesnt-a34813",
    "title": "What Settles and What Doesn't",
-   "v": 6,
+   "v": 7,
    "copy": "/assets/ideas-at-play/what-settles-and-what-doesnt-a34813.html",
    "author": "Alexis Diamond",
    "year": 2026,
@@ -704,6 +713,15 @@
    "author": "Cheryl Moy",
    "year": 2026,
    "about": "Groups predict how much vaccination stops measles, then run a seeded 400-person outbreak model to see why the threshold depends on how many people one case infects. They compare measles with a…"
+  },
+  {
+   "slug": "why-no-defiers-the-wald-ratio-and-the-draft-lottery-3251f5",
+   "title": "Why no defiers? The Wald ratio and the draft lottery",
+   "v": 7,
+   "copy": "/assets/ideas-at-play/why-no-defiers-the-wald-ratio-and-the-draft-lottery-3251f5.html",
+   "author": "Alexis Diamond",
+   "year": 2026,
+   "about": "An interactive model on Monotonicity in LATE (Statistics, Causal inference) for undergraduate courses, free on Ideas at Play."
   }
  ]
 }

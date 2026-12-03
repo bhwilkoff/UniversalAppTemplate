@@ -8,7 +8,7 @@
 // ModelPicker.mount(box, { send(message), done() })
 // ModelPicker.credit(url) -> Promise of { title, author, url } or null
 (function (root) {
-  var SRC = '/assets/ideas-at-play.json?v=20261128c';
+  var SRC = '/assets/ideas-at-play.json?v=20261203a';
   var PLAY = /^https:\/\/ideasatplay\.org\/play\/([a-z0-9-]{1,140})\?v=(\d{1,4})$/;
   var catalog = null;
 
