@@ -457,6 +457,16 @@
     menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu.remove(); anchor.focus(); } });
   }
 
+  // Why a slide is marked to look at after an import, in plain words.
+  var LOOK = {
+    kinetic: 'Its points now show one at a time.',
+    long: 'Some of its words are now spoken words.',
+    sub: 'Its smaller points are now spoken words.',
+    picture: 'Its picture is on the slide before it.',
+    table: 'Its table was left out; the chart shows the same numbers.',
+    tables: 'It had more than one table; the first is here.',
+    chart: 'It had more than one chart, or more lines than a chart shows; the first is here.'
+  };
   var importInput = $('[data-plan-import]');
   function importSlides() { importInput.value = ''; importInput.click(); }
   if (importInput) importInput.addEventListener('change', function () { importFile(importInput.files && importInput.files[0]); });
@@ -470,10 +480,11 @@
       } }).then(function (r) {
         if (!r.slides) return said('That file has no slides with words or pictures.', 'problem');
         var p = { kind: 'talk', title: f.name.replace(/\.[^.]+$/, '').slice(0, 120), slides: r.text, mins: Math.min(120, Math.max(5, r.slides)) };
+        if (r.looks.length) { p.look = {}; r.looks.forEach(function (x) { p.look[x.n - 1] = x.why.map(function (w) { return LOOK[w]; }).filter(Boolean).join(' '); }); }
         plan.parts.push(p); ensureIds(); keep(); select(p.id);
         var bits = [r.slides + (r.slides === 1 ? ' slide' : ' slides') + ' imported'];
         if (r.pages) bits.push('the last ' + r.pages + (r.pages === 1 ? ' page was' : ' pages were') + ' left out (60 at most)');
-        else if (r.looks.length) bits.push('look at ' + (r.looks.length === 1 ? 'slide ' : 'slides ') + r.looks.map(function (x) { return x.n; }).join(', ') + ' (their words were moved or set to show one at a time)');
+        else if (r.looks.length) bits.push(r.looks.length + (r.looks.length === 1 ? ' is' : ' are') + ' marked to look at');
         if (r.hidden) bits.push(r.hidden + ' hidden ' + (r.hidden === 1 ? 'slide' : 'slides') + ' left out');
         said(bits.join('; ') + '.');
       }, function (e) { said(e.message, 'problem'); });
@@ -703,8 +714,13 @@
     var deck = el('div', 'plan-deck'); v.appendChild(deck);
     if (window.SlideStudio) {
       if (!p.slides) p.slides = '# A title\n\n- What you will say';
+      var look = {}, first = null;
+      Object.keys(p.look && typeof p.look === 'object' ? p.look : {}).forEach(function (k) { if (!/^\d{1,3}$/.test(k)) return; look[k] = String(p.look[k]).slice(0, 200); if (first === null || +k < first) first = +k; });
       studio = window.SlideStudio.mount(deck, {
         text: p.slides,
+        look: look,
+        at: first !== null ? { slide: first } : undefined,
+        onLooked: function (i) { if (!p.look) return; if (i === null) delete p.look; else { delete p.look[i]; if (!Object.keys(p.look).length) delete p.look; } keep(); },
         onChange: function (t) { p.slides = t; keep(); },
         upload: function (file) { return token().then(function (t) { return D.picture(t, file, file.name); }); }
       });

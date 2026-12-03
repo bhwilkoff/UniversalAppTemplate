@@ -46,6 +46,9 @@
   function mount(box, o) {
     var readOnly = !!o.readOnly;
     var list = M.slides(o.text || ''), at = 0, K = null;
+    // Slides to look at after an import, each with why (o.look: { index: words });
+    // a mark clears once its slide has been opened and left.
+    var look = Object.assign({}, o.look || {}), lastAt = null, lookCount = list.length;
     var past = [], ahead = [], typing = null, svgs = [], timer = null, asText = false, filmTimer = null;
 
     var root = el('div', 'studio' + (readOnly ? ' is-reading' : ''));
@@ -233,6 +236,7 @@
         if (i === at) pick.setAttribute('aria-current', 'true');
         pick.appendChild(el('span', 'studio-num', String(i + 1)));
         pick.appendChild(el('span', 'studio-thumb'));
+        if (look[i]) { li.classList.add('is-look'); pick.title = look[i]; pick.setAttribute('aria-label', 'Slide ' + (i + 1) + ', to look at: ' + look[i]); pick.appendChild(el('span', 'studio-look')); }
         pick.addEventListener('click', function () { finish(); at = i; step = 0; redraw(); });
         li.appendChild(pick);
         if (!readOnly) {
@@ -1043,6 +1047,9 @@
 
     function redraw() {
       if (!K) return;
+      if (list.length !== lookCount) { if (Object.keys(look).length && o.onLooked) o.onLooked(null); look = {}; }
+      else if (lastAt !== null && lastAt !== at && look[lastAt]) { delete look[lastAt]; if (o.onLooked) o.onLooked(lastAt); }
+      lastAt = at; lookCount = list.length;
       canvas.hidden = asText || !list.length;
       source.hidden = !asText;
       noteBox.hidden = asText || !list.length;
