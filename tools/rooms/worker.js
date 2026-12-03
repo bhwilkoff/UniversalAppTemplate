@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { apply, blank, publicRoom, hostWords, hostWorks, siteOk, REACTIONS, LIMITS } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
-const DAY = 86400000, MAX_SOCKETS = 600;
+const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
 
 export default {
   async fetch(req, env) {
@@ -15,6 +15,8 @@ export default {
     if (url.pathname === '/frame') return frameCheck(req, env, url);
     const dg = /^\/diag\/([a-z-]+)$/.exec(url.pathname);
     if (dg) return diag(req, env, url, dg[1]);
+    const rd = /^\/room\/([a-z-]+)\/ready$/.exec(url.pathname);
+    if (rd) return ready(req, env, rd[1]);
     const m = /^\/room\/([a-z-]+)$/.exec(url.pathname);
     if (!m || !CODE.test(m[1])) return new Response('Not found', { status: 404 });
     if (req.headers.get('upgrade') !== 'websocket') return new Response('A room is a WebSocket', { status: 426 });
@@ -23,6 +25,22 @@ export default {
     return env.ROOM.get(env.ROOM.idFromName(m[1])).fetch(req);
   }
 };
+
+// A session made ready for a call before anyone opens Human Shaped in it
+// (Ben, December 3, 2026: Run in Meet "has to just work"). The session editor
+// hands the call's room the session it is about to run (POST), and asks
+// whether it has started (GET). The first panel to open in that call takes it
+// and starts it. The room keeps it only until then, and at most six hours.
+async function ready(req, env, code) {
+  if (!CODE.test(code)) return new Response('Not found', { status: 404 });
+  const origin = req.headers.get('origin') || '';
+  const ok = String(env.ORIGINS || '').split(' ').includes(origin);
+  const head = { 'content-type': 'application/json', 'access-control-allow-origin': ok ? origin : 'null', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', vary: 'origin' };
+  if (req.method === 'OPTIONS') return new Response(null, { status: ok ? 204 : 403, headers: head });
+  if (!ok || !['GET', 'POST'].includes(req.method)) return new Response('{"ok":false}', { status: 403, headers: head });
+  const res = await env.ROOM.get(env.ROOM.idFromName(code)).fetch(new Request('https://room/ready', { method: req.method, body: req.method === 'POST' ? await req.text() : undefined }));
+  return new Response(res.body, { status: res.status, headers: head });
+}
 
 // Whether a website lets itself be shown inside another page, asked before the
 // host puts it on everyone's stage. A browser cannot read these headers across
@@ -134,12 +152,39 @@ export class Room extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  fetch() {
+  async fetch(req) {
+    if (new URL(req.url).pathname === '/ready') return this.readyCall(req);
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('This room is full', { status: 503 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment({ pid: null, name: '', role: 'panel' });
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  async readyCall(req) {
+    const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200 });
+    const st = this.ctx.storage;
+    if (req.method === 'GET') {
+      const r = await st.get('ready');
+      return json({ on: this.room.on, title: this.room.on ? this.room.title : '', here: this.here().count, ready: !!(r && Date.now() - r.at < READY_MS) });
+    }
+    if (this.room.on) return json({ ok: false, why: 'running' }, 409);
+    const raw = await req.text();
+    if (raw.length > READY_BYTES) return json({ ok: false, why: 'large' }, 413);
+    let b; try { b = JSON.parse(raw); } catch (e) { return json({ ok: false }, 400); }
+    if (!b || typeof b.session !== 'object' || !b.session || !Array.isArray(b.session.parts)) return json({ ok: false }, 400);
+    const file = b.file && typeof b.file === 'object' ? { id: String(b.file.id || '').slice(0, 200), name: String(b.file.name || '').slice(0, LIMITS.title) } : { id: '', name: '' };
+    await st.put('ready', { session: b.session, file, at: Date.now() });
+    const now = Date.now();
+    if (!this.alarmAt || this.alarmAt > now + READY_MS) { this.alarmAt = now + READY_MS; await st.setAlarm(this.alarmAt); }
+    return json({ ok: true });
+  }
+  // The session made ready for this call, to the first panel that opens in it.
+  async handReady(ws, me) {
+    if (this.room.on || me.role !== 'panel') return;
+    const r = await this.ctx.storage.get('ready');
+    if (!r || Date.now() - r.at > READY_MS) return;
+    this.send(ws, { t: 'ready', session: r.session, file: r.file });
   }
 
   sockets() { return this.ctx.getWebSockets().map((ws) => ({ ws, who: ws.deserializeAttachment() || {} })).filter((s) => s.who.pid); }
@@ -237,6 +282,7 @@ export class Room extends DurableObject {
       if (wa) this.send(ws, { t: 'wbMine', mine: { id: this.room.workbook.id, a: wa.a } });
       const mw = this.room.worksOpen && this.room.works && this.room.works[me.pid];
       if (mw) this.send(ws, { t: 'myWork', url: mw.url });
+      await this.handReady(ws, me);
       this.soonQuiet();
       return;
     }
@@ -287,6 +333,7 @@ export class Room extends DurableObject {
     const pids = new Set(here.people.map((p) => p.id));
     const did = apply(this.room, { pid: me.pid, name: me.name, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean) });
     if (did.error) return this.send(ws, { t: 'error', text: did.error });
+    if (m.t === 'start') { try { await this.ctx.storage.delete('ready'); } catch (e) { /* storage refused */ } }
     if (did.talk) { const out = JSON.stringify({ t: 'talk', v: this.room.talkV, text: this.room.talk }); this.sockets().forEach((s) => { try { s.ws.send(out); } catch (e) { /* gone */ } }); }
     if (did.html) {
       try { await this.ctx.storage.put('html', this.room.html); } catch (e) { console.log('[room] storage refused the page: ' + (e && e.message)); }

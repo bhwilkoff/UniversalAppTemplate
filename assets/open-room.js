@@ -54,6 +54,14 @@
         // running already, and its stage comes over by itself (RoomLib 'go').
         if (auto && you) { auto = null; handed = true; if (!r.on) startRoom(); else if (r.host === you) begin(); }
       },
+      // A session made ready for this call by Run in Meet (the rooms Worker's
+      // /ready): the first panel to open here starts it, with nothing to choose.
+      ready: function (sess, file) {
+        if (!sess || (room && room.on)) return;
+        var k = keep(sess, file || { id: '', name: sess.title || '' }, false);
+        plan = k.plan; talk = k.talk || R.STARTER; slidesKey = null; nowKey = null;
+        if (you) startRoom(); else auto = { t: Date.now() };
+      },
       words: function (w) { words = w; drawNow(); },
       works: function (w) { works = w; drawNow(); },
       myWork: function (u) { myWork = u; drawNow(); },

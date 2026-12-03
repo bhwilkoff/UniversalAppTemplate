@@ -4223,3 +4223,15 @@ html.stage-in-panel .stage-corner { display: none !important; }
 
 /* A bigger target than it looks: the ring stays small so it never covers the idea's words. */
 .studio-pin::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+
+/* The Run in Meet guide: a small window that stays on top of Meet (plan.js). */
+.hs-guide { margin: 0; padding: 18px 20px 20px; background: var(--paper); color: var(--ink); font-family: Commissioner, system-ui, sans-serif; font-size: 15px; line-height: 1.45; }
+.hs-guide-kicker { margin: 0 0 2px; color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; }
+.hs-guide-title { margin: 0 0 14px; font-size: 1.25rem; line-height: 1.25; }
+.hs-guide-go { display: block; width: 100%; margin: 4px 0 10px; padding: 0.7rem 1rem; font-size: 1rem; }
+.hs-guide-steps { margin: 0 0 12px; padding-left: 1.3em; display: grid; gap: 10px; font-size: 1.02rem; font-weight: 600; }
+.hs-guide-icon { display: inline-flex; vertical-align: middle; padding: 4px; border-radius: 50%; background: var(--card); border: 1px solid var(--rule); }
+.hs-guide-line { margin: 0 0 10px; color: var(--ink); }
+.hs-guide-small { margin: 0 0 10px; color: var(--muted); font-size: 0.85rem; }
+.hs-guide-status { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
+.hs-guide-done { margin: 0 0 8px; font-size: 1.1rem; font-weight: 700; color: var(--accent); }

@@ -927,11 +927,6 @@
     runMenu.style.top = Math.round(r.bottom + 8) + 'px';
     runMenu.style.right = Math.max(16, Math.round(window.innerWidth - r.right)) + 'px';
   });
-  function runIn(address) {
-    window.open('https://meet.google.com/' + address + who(), '_blank');
-    if (runMenu && runMenu.hidePopover) runMenu.hidePopover();
-    afterRun();
-  }
   // Making the call first (the Meet API's Sensitive permission) stays behind
   // a switch until Google verifies it: HUB.meetCreate, or this browser's
   // 'hs-meet-create' set to 1 for testing.
@@ -939,51 +934,168 @@
   try { makeCalls = makeCalls || localStorage.getItem('hs-meet-create') === '1'; } catch (e) {}
   var callAfterOpen = false;
   function who() { return drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''; }
-  function afterRun() {
+  function afterRun(ready) {
     clearTimeout(timer); saveNow();
     token().then(function (t) { return D.markRun(t, fileId); })
-      .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
+      .then(function () { said(ready ? 'Your session is waiting in the call.' : 'In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
   }
   if (makeCalls) {
     $('[data-plan-run-new] .plan-run-sub').textContent = 'Meet lets you choose camera and microphone before you join.';
     var haveSub = $('[data-plan-run-have] .plan-run-sub'); if (haveSub) haveSub.hidden = true;
   }
-  // Back from granting the permission: the call is made, then opened by a
-  // click (a window opened without one would be blocked).
+  // ---- the guide: Run in Meet as one path that tells you what is next ------
+  // Nothing outside Meet can open a call with Human Shaped already running
+  // (research-meet-launch.md), so a small window of our own stays on top of
+  // every other one (Chrome's Document Picture-in-Picture; a plain small window
+  // elsewhere) and walks the one step only a person in the call can take
+  // (Ben, December 3, 2026: "it has to just work"). When the call's code is
+  // known, the session waits in that call's room, starts by itself the moment
+  // Human Shaped opens, and the guide says so.
+  var guideWin = null, guideTimer = null;
+  // Meet's Activities button: nine dots.
+  var GRID = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor">' + [5, 12, 19].map(function (y) { return [5, 12, 19].map(function (x) { return '<circle cx="' + x + '" cy="' + y + '" r="2"/>'; }).join(''); }).join('') + '</g></svg>';
+  function sessionTitle() { return (plan && plan.title || '').trim() || 'Your session'; }
+  function openGuide(ways) {
+    clearInterval(guideTimer);
+    var w = null;
+    var pip = window.documentPictureInPicture;
+    var made = pip && pip.requestWindow ? pip.requestWindow({ width: 360, height: 400 }).then(function (x) { return x; }, function () { return null; }) : Promise.resolve(null);
+    // Without a window that stays on top, a small window of its own.
+    if (!pip || !pip.requestWindow) w = window.open('', 'hs-guide', 'popup,width=380,height=460,left=' + Math.max(0, (screen.availWidth || 1200) - 400) + ',top=60');
+    if (runMenu && runMenu.hidePopover) runMenu.hidePopover();
+    return made.then(function (x) {
+      w = x || w;
+      if (!w) { said('Your browser blocked the guide window. Allow pop-ups for humanshaped.org and press Run in Meet again.', 'problem'); return null; }
+      guideWin = w;
+      var d = w.document;
+      d.title = 'Run in Google Meet';
+      d.head.innerHTML = '';
+      [location.origin + '/assets/site.css?v=' + Date.now().toString(36).slice(0, 5), 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
+      var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
+      d.body.className = 'hs-guide';
+      w.addEventListener('pagehide', function () { clearInterval(guideTimer); guideWin = null; });
+      ways(d, w);
+      return w;
+    });
+  }
+  function gEl(d, tag, cls, text) { var n = d.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function guideHead(d) {
+    d.body.replaceChildren();
+    d.body.appendChild(gEl(d, 'p', 'hs-guide-kicker', 'Run in Google Meet'));
+    d.body.appendChild(gEl(d, 'h1', 'hs-guide-title', sessionTitle()));
+  }
+  // Step one: the call, from a button in the guide (each click may open one window).
+  function guideStart(d, w, label, go) {
+    guideHead(d);
+    var b = gEl(d, 'button', 'btn-primary hs-guide-go', label); b.type = 'button';
+    var line = gEl(d, 'p', 'hs-guide-line'); line.setAttribute('role', 'status');
+    b.addEventListener('click', function () { b.disabled = true; go(line, function () { b.disabled = false; }); });
+    d.body.appendChild(b); d.body.appendChild(line);
+  }
+  // Step two, in the call: the one thing only a person there can do.
+  function guideInCall(d, w, code) {
+    guideHead(d);
+    var ol = gEl(d, 'ol', 'hs-guide-steps');
+    var s1 = gEl(d, 'li'); s1.appendChild(d.createTextNode('In Meet, click Activities ')); var ic = gEl(d, 'span', 'hs-guide-icon'); ic.innerHTML = GRID; s1.appendChild(ic); s1.appendChild(d.createTextNode(' at the bottom right.'));
+    var s2 = gEl(d, 'li', null, 'Choose Add-ons, then Human Shaped.');
+    ol.appendChild(s1); ol.appendChild(s2);
+    if (!code) ol.appendChild(gEl(d, 'li', null, 'Choose Show my Drive sessions, then ' + sessionTitle() + '.'));
+    d.body.appendChild(ol);
+    if (code) d.body.appendChild(gEl(d, 'p', 'hs-guide-line', 'Your session starts by itself as soon as Human Shaped opens.'));
+    d.body.appendChild(gEl(d, 'p', 'hs-guide-small', 'Human Shaped not in the list? Choose Browse the Marketplace there, find Human Shaped, and install it.'));
+    var status = gEl(d, 'p', 'hs-guide-status'); status.setAttribute('role', 'status'); d.body.appendChild(status);
+    if (!code) {
+      var done = gEl(d, 'button', 'btn-secondary hs-guide-go', 'Done'); done.type = 'button';
+      done.addEventListener('click', function () { w.close(); });
+      d.body.appendChild(done);
+      return;
+    }
+    status.textContent = 'Waiting for Human Shaped to open in the call…';
+    var t0 = Date.now();
+    guideTimer = setInterval(function () {
+      if (Date.now() - t0 > 3 * 3600000) return clearInterval(guideTimer);
+      fetch(ROOMS + '/room/' + code + '/ready').then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+        if (!st || !st.on) return;
+        clearInterval(guideTimer);
+        guideRunning(d, w);
+      }, function () {});
+    }, 2000);
+  }
+  function guideRunning(d, w) {
+    guideHead(d);
+    d.body.appendChild(gEl(d, 'p', 'hs-guide-done', 'It is running on everyone’s main stage.'));
+    d.body.appendChild(gEl(d, 'p', 'hs-guide-line', 'Everyone else joins from the prompt at the top of Meet, and the Human Shaped panel walks you through each part.'));
+    var c = gEl(d, 'button', 'btn-secondary hs-guide-go', 'Close'); c.type = 'button';
+    c.addEventListener('click', function () { w.close(); });
+    d.body.appendChild(c);
+    setTimeout(function () { try { w.close(); } catch (e) {} }, 15000);
+  }
+  // The session waits in the call's room until Human Shaped opens there.
+  function prepare(code) {
+    clearTimeout(timer); saveNow();
+    var body = JSON.stringify({ session: whole(), file: { id: fileId || '', name: sessionTitle() } });
+    return fetch(ROOMS + '/room/' + code + '/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) { if (!r.ok) throw new Error(r.status === 409 ? 'A session is already running in that call.' : 'The call could not be made ready. Try again.'); });
+  }
+  function codeOf(uri) { var m = /([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(String(uri || '')); return m ? m[1] : null; }
+  // A call we know the code of (made here, or pasted): ready, opened, watched.
+  function runKnown(w, line, uri, again) {
+    var code = codeOf(uri);
+    line.textContent = 'Getting your session ready…';
+    return prepare(code).then(function () {
+      var m = w.open(uri + who(), '_blank');
+      if (!m) { line.textContent = 'The call was blocked. Allow pop-ups for humanshaped.org, then press again.'; again(); return; }
+      afterRun(true);
+      guideInCall(w.document, w, code);
+    }, function (e) { line.textContent = e.message; again(); });
+  }
+
+  // Back from granting the permission: the call is made, then the guide opens
+  // from a click (a window opened without one would be blocked).
   function readyCall() {
-    said('Making your call\u2026');
+    said('Making your call…');
     D.connect({ hint: drive && drive.user, meet: true }).then(D.newCall).then(function (uri) {
-      var a = $('[data-plan-run-new]'), link = document.createElement('a');
-      link.className = 'plan-run-new'; link.href = uri + who(); link.target = '_blank'; link.rel = 'noopener';
-      link.innerHTML = '<span class="plan-run-title"></span><span class="plan-run-sub"></span>';
-      link.firstChild.textContent = 'Join your new call'; link.lastChild.textContent = uri.replace('https://', '');
-      link.addEventListener('click', function () { if (runMenu.hidePopover) runMenu.hidePopover(); afterRun(); });
-      a.replaceWith(link);
+      var a = $('[data-plan-run-new]'), b = document.createElement('button');
+      b.className = 'plan-run-new'; b.type = 'button';
+      b.innerHTML = '<span class="plan-run-title"></span><span class="plan-run-sub"></span>';
+      b.firstChild.textContent = 'Join your new call'; b.lastChild.textContent = uri.replace('https://', '');
+      b.addEventListener('click', function () { openGuide(function (d, w) { guideStart(d, w, 'Join the call', function (line, again) { runKnown(w, line, uri, again); }); }); });
+      a.replaceWith(b);
       if (runMenu.showPopover) runMenu.showPopover();
       said('Your call is ready.');
     }, function (e) { said(e.message, 'problem'); });
   }
   $('[data-plan-run-new]').addEventListener('click', function () {
-    if (!makeCalls) return runIn('new');
     var opt = { hint: drive && drive.user, meet: true };
-    if (!D.connected(opt)) {
+    if (makeCalls && !D.connected(opt)) {
       try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
-      said('Going to Google\u2026');
+      said('Going to Google…');
       return D.redirect(Object.assign({ install: true }, opt), { go: 'drive', drive: { action: 'open', id: fileId, user: drive && drive.user }, then: 'call' });
     }
-    var w = window.open('about:blank', '_blank');
-    if (runMenu.hidePopover) runMenu.hidePopover();
-    said('Making your call\u2026');
-    D.connect(opt).then(D.newCall).then(function (uri) {
-      if (w) w.location.href = uri + who(); else said('Your call: ' + uri.replace('https://', ''));
-      afterRun();
-    }, function (e) { if (w) w.close(); said(e.message, 'problem'); });
+    var made = null;
+    openGuide(function (d, w) {
+      guideStart(d, w, 'Start the call', function (line, again) {
+        if (!makeCalls) {
+          // Until Google verifies the permission that makes calls, Meet's own new
+          // call: its code is not ours to know, so the panel lists this session first.
+          var m = w.open('https://meet.google.com/new' + who(), '_blank');
+          if (!m) { line.textContent = 'The call was blocked. Allow pop-ups for humanshaped.org, then press again.'; again(); return; }
+          afterRun(false);
+          guideInCall(d, w, null);
+          return;
+        }
+        // A second press after a blocked window reuses the call already made.
+        if (made) return runKnown(w, line, made, again);
+        line.textContent = 'Making your call…';
+        D.connect(opt).then(D.newCall).then(function (uri) { made = uri; return runKnown(w, line, uri, again); }, function (e) { line.textContent = e.message; again(); });
+      });
+    });
   });
   $('[data-plan-run-have]').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var m = /([a-z]{3}-[a-z]{4}-[a-z]{3})/i.exec($('[data-plan-run-code]').value || '');
-    if (!m) return said('Paste a Meet link, like meet.google.com/abc-defg-hij', 'problem');
-    runIn(m[1].toLowerCase());
+    var code = codeOf(($('[data-plan-run-code]').value || '').toLowerCase());
+    if (!code) return said('Paste a Meet link, like meet.google.com/abc-defg-hij', 'problem');
+    openGuide(function (d, w) { guideStart(d, w, 'Join the call', function (line, again) { runKnown(w, line, 'https://meet.google.com/' + code, again); }); });
   });
 
   // The first time someone builds a session, a short walk around the real

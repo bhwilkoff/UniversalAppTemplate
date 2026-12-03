@@ -50,6 +50,7 @@
         else if (m.t === 'drawing' && on.drawing) on.drawing(m.elements);
         else if (m.t === 'myWork' && on.myWork) on.myWork(m.url);
         else if (m.t === 'floats' && on.floats) on.floats(m.floats);
+        else if (m.t === 'ready' && on.ready) on.ready(m.session, m.file);
         else if (m.t === 'ended' && on.ended) on.ended();
         else if (m.t === 'error' && on.error) on.error(m.text);
       };
