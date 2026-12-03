@@ -1691,3 +1691,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** in testing, a test frame closed without a goodbye stayed listed as the keeper, so no one saved, while the page said Saved to Drive; seven new parts were lost on reload. A keeper is a convenience that saves Drive writes, never the only path to Drive.
 
 **How to apply:** any "one client writes for everyone" design needs a backstop writer and an expiry for clients that vanish (a check-in, not an alarm); a save status shows what is confirmed, not what is hoped.
+
+## Whoever changes a session saves it (December 3, 2026)
+
+**The person who makes a change saves it a few seconds later, keeper or not; the keeper saves changes that came from others only ten seconds on, as a backstop; another editor's save notice never marks a newer change made here as saved.** This refines "Every editor of a session file saves, the keeper first".
+
+**Why:** with a second tab of the same person open in another window, that tab was the keeper, and Chrome slows timers in background tabs, so a change typed in the front tab took about fifteen seconds to reach Drive. Reading the code also showed a save notice from the keeper cleared this tab's pending save even when it held a change the keeper had not seen, which could lose that change.
+
+**How to apply:** when picking who writes, prefer the client where the change happened (it is in front of the person); count local changes and clear "unsaved" only for the changes a save actually covered.

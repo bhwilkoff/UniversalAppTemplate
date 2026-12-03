@@ -93,7 +93,7 @@
   function minutes(p) { var m = Math.round(Number(p.kind === 'clock' ? p.minutes : p.mins)); return m > 0 ? m : 0; }
 
   // ---- the file -------------------------------------------------------------
-  function keep() { if (!quiet && drive && plan && fileId) { saveState('saving'); broadcast(); autosave(); } }
+  function keep() { if (!quiet && drive && plan && fileId) { edits += 1; saveState('saving'); broadcast(); autosave(true); } }
   function whole() {
     quiet = true; try { if (studio && studio.flush) studio.flush(); } finally { quiet = false; }
     ensureIds();
@@ -110,16 +110,21 @@
   // no save of these changes has come from the keeper ten seconds later (a
   // keeper that is gone cannot lose anyone's work). A save of what Drive
   // already has is skipped, and two saves of different work merge.
-  function autosave() {
+  // Whoever makes a change saves it a few seconds later: their tab is the
+  // one in front of them (a keeper in a background tab has its timers slowed
+  // by the browser, seen December 3). The keeper also saves changes that
+  // came from others, ten seconds on, in case that person's tab has closed.
+  var edits = 0, savedEdits = 0;
+  function autosave(local) {
     if (!plan || !fileId) return;
     clearTimeout(timer);
-    timer = setTimeout(saveNow, live && live.up() && !keeper ? 10000 : 3000);
+    timer = setTimeout(saveNow, local || !live || !live.up() ? 3000 : 10000);
   }
   function saveState(state) { var b = $('[data-plan-save]'); b.replaceChildren(U.status('file', state)); b.hidden = false; }
   function saveNow() {
     if (saving) { again = true; return; }
-    var s = whole(), json = JSON.stringify(s), note = '';
-    if (json === last) { saveState('saved'); return; }
+    var s = whole(), json = JSON.stringify(s), note = '', at = edits;
+    if (json === last) { savedEdits = at; saveState('saved'); return; }
     saveState('saving');
     saving = token().then(function (token) {
       return D.meta(token, fileId).then(function (m) {
@@ -137,7 +142,7 @@
         });
       }).then(function (token) { return D.save(token, s, fileId).then(function () { return D.meta(token, fileId); }); });
     })
-      .then(function (m) { known = m.headRevisionId; base = s; last = json; saveState('saved'); if (note) said(note); if (live) live.saved(known); },
+      .then(function (m) { known = m.headRevisionId; base = s; last = json; savedEdits = Math.max(savedEdits, at); saveState(edits > savedEdits ? 'saving' : 'saved'); if (note) said(note); if (live) live.saved(known); },
         function (e) { if (e && e.reconnect) return showReconnect(); saveState('unsaved'); said(e.message, 'problem'); })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
@@ -166,7 +171,7 @@
       try { history.replaceState(null, '', location.pathname + '?file=' + encodeURIComponent(r.id)); } catch (e) {}
       said(''); saveState('saved'); draw();
       if (!plan.title) $('[data-plan-title]').focus();
-      if (restored) autosave();
+      if (restored) autosave(true);
       goLive();
       // Which Google account holds the file, so Run in Meet opens the call in
       // that account (someone with several would otherwise land in their
@@ -200,7 +205,13 @@
           onWant: function (from) { if (keeper) live.state(whole(), from); },
           onState: function (st) { if (!st || !Array.isArray(st.parts)) return; var f = fromFile(st); plan.title = f.title; plan.parts = f.parts; plan.about = f.about; plan.length = f.length; sent = whole(); refresh(null); },
           onEdit: apply,
-          onSaved: function (rev) { known = rev; base = whole(); last = JSON.stringify(base); clearTimeout(timer); saveState('saved'); }
+          // Someone else's save holds everything that had reached them; a
+          // change made here since then still needs this tab's own save.
+          onSaved: function (rev) {
+            known = rev;
+            if (edits > savedEdits) return;
+            base = whole(); last = JSON.stringify(base); clearTimeout(timer); saveState('saved');
+          }
         });
       });
     }).catch(function () { live = null; });
