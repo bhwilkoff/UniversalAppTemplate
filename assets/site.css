@@ -3765,6 +3765,16 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-add .icon { width: 1rem; height: 1rem; margin: 0 0.5rem; flex: none; }
 .plan-menu { display: grid; gap: 2px; margin-top: 0.5rem; padding: 0.35rem; border: 1px solid var(--rule); border-radius: 0.8rem; background: var(--paper); box-shadow: 0 16px 36px -20px rgba(0, 0, 0, 0.5); }
 .plan-menu-item { grid-template-columns: 2rem minmax(0, 1fr); align-items: start; }
+.plan-run-menu { position: fixed; inset: auto; margin: 0; width: min(22rem, calc(100vw - 32px)); padding: 0.35rem; border: 1px solid var(--rule); border-radius: 0.8rem; background: var(--paper); color: var(--ink); box-shadow: 0 16px 36px -20px rgba(0, 0, 0, 0.6); }
+.plan-run-menu:popover-open { display: grid; gap: 2px; }
+.plan-run-new, .plan-run-have { display: grid; gap: 2px; padding: 0.7rem 0.8rem; border-radius: 0.6rem; text-align: left; }
+.plan-run-new { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.plan-run-new:hover, .plan-run-new:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.plan-run-have { margin: 0; border-top: 1px solid var(--rule); border-radius: 0 0 0.6rem 0.6rem; }
+.plan-run-title { font-weight: 600; font-size: 0.95rem; }
+.plan-run-sub { font-size: 0.82rem; color: var(--muted); }
+.plan-run-row { display: flex; gap: 0.5rem; margin-top: 0.45rem; }
+.plan-run-row input { flex: 1; min-width: 0; }
 .plan-menu-item .plan-row-sub { white-space: normal; line-height: 1.35; }
 
 .plan-view { padding: 1.5rem clamp(1rem, 4vw, 3.5rem) 5rem; min-width: 0; }

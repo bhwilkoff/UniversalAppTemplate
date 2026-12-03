@@ -872,11 +872,31 @@
   // No link opens Meet with an add-on already running, so the file carries
   // a mark the add-on reads to list this session first. The call opens from
   // this click, before any wait.
-  $('[data-plan-run]').addEventListener('click', function () {
-    window.open('https://meet.google.com/new' + (drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''), '_blank');
+  // Two ways in (Ben, December 3, 2026): a new call is Meet's instant meeting,
+  // which joins with the camera and microphone on; a call's own address
+  // opens Meet's preview first. Creating the meeting through the Meet API
+  // (a Sensitive permission) waits on Google's verification.
+  var runMenu = $('#plan-run-menu');
+  if (runMenu) runMenu.addEventListener('toggle', function (ev) {
+    if (ev.newState !== 'open') return;
+    var r = $('[data-plan-run]').getBoundingClientRect();
+    runMenu.style.top = Math.round(r.bottom + 8) + 'px';
+    runMenu.style.right = Math.max(16, Math.round(window.innerWidth - r.right)) + 'px';
+  });
+  function runIn(address) {
+    var who = drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : '';
+    window.open('https://meet.google.com/' + address + who, '_blank');
+    if (runMenu && runMenu.hidePopover) runMenu.hidePopover();
     clearTimeout(timer); saveNow();
     token().then(function (t) { return D.markRun(t, fileId); })
       .then(function () { said('In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
+  }
+  $('[data-plan-run-new]').addEventListener('click', function () { runIn('new'); });
+  $('[data-plan-run-have]').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var m = /([a-z]{3}-[a-z]{4}-[a-z]{3})/i.exec($('[data-plan-run-code]').value || '');
+    if (!m) return said('Paste a Meet link, like meet.google.com/abc-defg-hij', 'problem');
+    runIn(m[1].toLowerCase());
   });
 
   // A file from Drive (or a reload of one) goes straight to Google and back
