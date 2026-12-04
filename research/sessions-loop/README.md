@@ -359,3 +359,16 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 2. "On the stage …" and its Open it or Clear button share the title row when they fit.
 3. "Each room's work" shows on the part right after the rooms, and on demand later, rather than on every part.
 None of these change what a leader can do, only where it sits.
+
+### 2026-12-03, tick 20: Mark it up (B3, R3's fourth item), merged and seen working in a real call; D4 measured at a small window
+**Merged:** the agent's worktree build (762a002d), applied cleanly. Migration `20261203050000_mark_questions.sql` applied, after checking the live functions differ from it only in mark lines. Probed: 1 to 3 marks pass, 4 refused, dot and video unchanged. Rooms Worker deployed; `mcp` version 35. Open rooms also stop offering live results for dots. Tests 891/891; the agent saw each of 17 rules fail when broken (and 4 SQL rules).
+**Real call** (leader Browser 2 in a 1044 × 653 window, @benhstest1):
+- Ask a question offers **Mark it up**, with "Each person draws: One mark" and no live-results box.
+- The learner's stage reads "Draw your mark on it"; the panel offers Send my answer and Clear my marks.
+- **A stroke drawn on the learner's own stage reached the panel through Meet and saved**: `live_answers.value` holds one stroke for benhstest1, from [0.157, 0.232] to [0.785, 0.689]. The automated drag gives three points; a hand gives more. The panel read "You answered: A mark drawn".
+- The leader's card read "1 person marked". **Show everyone the results** drew the stroke on the main stage in the class color, in the same place, with "1 person marked so far, with no names."
+**D4 at a real small window (1044 × 653):**
+- The leader's scrolling area was about **190 px**: Put the video up, Adjust, and one line of The room. Tools showed **two tiles** before the fold.
+- Screenshot kept: `/var/folders/4z/0bjq0cqx0sb16nly1gpvhyb40000gn/T/claude-chrome-screenshots-u5qzeB/screenshot-1796355646458-0.png`.
+- This makes the tick 19 proposals (Bookmark into the header, the stage line on the title row, Each room's work only after rooms) the next Track 2 build.
+**Not yet seen:** marks from several people, touch drawing on a phone, and a part with a real picture under the marks.
