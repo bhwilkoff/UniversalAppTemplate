@@ -379,3 +379,13 @@ Ticks 13 to 20 went almost entirely to Track 1's shared-stage question kinds. Fr
 - **Track 2: the small-window panel** (D4's three placements), then a learner-panel pass.
 - **Track 3: breakouts, round 2** (K1 rows 5, 7, 15, 16, 21): room names; Back to the main room always available, with early returns marked; a prompt per room and a message to one room; Same rooms as before from any device; each room's last activity, with a quiet room flagged.
 - **Then Track 1, B4:** a readiness check before Session 1, and feedback a leader writes on a learner's moment.
+
+### 2026-12-03, tick 21: rotation begins; Track 2's small-window panel built; Track 1 (B2 models) and Track 3 (breakouts round 2) with agents
+**Track 2, built (18a51405):** ADDON-DESIGN.md "A small window keeps its room for the part" first, then:
+- Bookmark this moment is an icon (bookmark-simple, newly added to icons.svg) in the title row beside "?". What it says back and the word box appear under the header only after a press, then fold away. *Check: one-panel.test.mjs; seen failing with the slot removed.*
+- "Part 3 of 6" and "On the stage …" with its button share one line. The stage words get at least 12rem, so the line wraps only when they can't fit (seen with "Not started yet, 1 part").
+- Each room's work shows while rooms are open, on the rooms part, and on the part right after it. Later it folds to one line, and the panel remembers if a leader opens it.
+- Harness renders at 320 × 653 (pc/out-d4): with the clock's ±30 showing, the title keeps two lines ("Talk it through in…"), and the two icons line up.
+- Tests 892/892.
+**Noticed, not changed:** the "In breakouts" chip under the stage line repeats the part's kind, which This part already names. That's one more row; a candidate for the learner and leader pass.
+**Next:** see it in a real call at a small window once Pages and Meet's cache turn over, then merge the two agents as they report.
