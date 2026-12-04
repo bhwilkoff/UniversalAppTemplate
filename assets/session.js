@@ -148,6 +148,7 @@
     if (leading && K.started) drawAfter(cohort, session);
     $('[data-after-leading]').hidden = !leading;
     if (K.started) drawStory(cohort, session, leading);
+    if (leading && K.started) drawRoomsReport(cohort, session);
     if (leading) drawEdits(session, cohort);
     // Feedback on a learner's moment, one store for After and Recording.
     K.feedback = window.MomentFeedback && (K.started || play) ? window.MomentFeedback.store({ db: db, cohort: cohort, session: session, me: K.me, leading: leading }) : null;
@@ -208,6 +209,7 @@
         var rows = r.error ? [] : (r.data || []).filter(function (x) { return R.driveId(x.drive_url); });
         rows.forEach(function (x) {
           var li = el('li', 'session-room-recording');
+          li.id = 'room-recording-' + x.id;
           var name = (x.groups && x.groups.name) || 'A room';
           li.appendChild(el('h3', null, name));
           var started = Date.parse(x.started_at), stopped = Date.parse(x.stopped_at);
@@ -228,6 +230,108 @@
         sec.hidden = !rows.length;
         return rows.length;
       }, function () { return 0; });
+  }
+
+  // The Rooms report (SESSION-DESIGN.md, "The rooms afterward"; K1 row 19),
+  // for leaders: each launch's rooms, their people with the minutes their
+  // Human Shaped was open there, calls for a leader, what each marked to
+  // show, its recording, and what it made. Only what was kept: never talk
+  // time, and nobody is called absent for having no minutes.
+  function drawRoomsReport(cohort, session) {
+    var box = $('[data-rooms-report]'), RR = window.RoomsReportLib;
+    if (!box || !RR) return;
+    box.replaceChildren(); box.hidden = true;
+    db.from('groups').select('id, name, prompt, breakout, ended_at, show_pick, record_asked, group_members(user_id)').eq('session_id', session.id).eq('breakout', true).then(function (g) {
+      var groups = g.error ? [] : (g.data || []);
+      if (!groups.length) return;
+      var ids = groups.map(function (x) { return x.id; });
+      return Promise.all([
+        db.from('live_signals').select('kind, created_at').eq('session_id', session.id).eq('kind', 'rooms'),
+        db.from('session_events').select('user_id, kind, detail, at').eq('session_id', session.id).eq('kind', 'here').like('detail', 'room:%').limit(20000),
+        db.from('live_requests').select('id, user_id, kind, body, state, created_at, going_by').eq('session_id', session.id).eq('kind', 'help'),
+        db.from('room_recordings').select('id, group_id, started_at, drive_url').eq('session_id', session.id),
+        db.from('room_recording_declines').select('group_id').in('group_id', ids),
+        db.from('workbook_answers').select('group_id, workbook_id, block, value').in('group_id', ids),
+        db.from('boards').select('group_id').in('group_id', ids),
+        db.from('workbooks').select('id, title, blocks').eq('session_id', session.id),
+        db.from('enrollments').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id),
+        db.from('cohort_teachers').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id),
+        db.from('call_guests').select('user_id, name, member_id').eq('cohort_id', cohort.id)
+      ]).then(function (res) {
+        if (res[1].error || res[2].error) { box.appendChild(el('p', 'small', 'The rooms could not be read.')); box.hidden = false; return; }
+        var names = {}, leaders = [], questions = {}, titles = {};
+        function nm(e) { return e.profiles ? (e.profiles.display_name || e.profiles.github_login) : 'Someone'; }
+        (res[8].data || []).forEach(function (e) { names[e.user_id] = nm(e); });
+        (res[9].data || []).forEach(function (e) { names[e.user_id] = nm(e); leaders.push(e.user_id); });
+        (res[10].data || []).forEach(function (k) { if (!names[k.user_id]) names[k.user_id] = k.member_id && names[k.member_id] ? names[k.member_id] : (k.name || 'A guest'); });
+        (res[7].data || []).forEach(function (w) { titles[w.id] = w.title; (w.blocks || []).forEach(function (b) { if (b && b.key) questions[w.id + ':' + b.key] = b.text; }); });
+        function nameOf(id) { return names[id] || 'Someone'; }
+        var launches = RR.report({ groups: groups, signals: res[0].data, events: res[1].data, requests: res[2].data, recordings: res[3].data, declined: res[4].data,
+          answers: res[5].data, boards: res[6].data, leaders: leaders, nameOf: nameOf });
+        drawRoomsLaunches(box, launches, { cohort: cohort, session: session, nameOf: nameOf, questions: questions, titles: titles });
+      });
+    }, function () {});
+  }
+  function drawRoomsLaunches(box, launches, o) {
+    function clock(t) { return new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+    // A link that opens another view of this page at one thing on it.
+    function viewLink(text, view, anchor, cls) {
+      var u = new URL(location.href);
+      u.searchParams.delete('part'); u.searchParams.set('t', view);
+      var a = link(text, u.pathname + u.search + '#' + anchor, cls);
+      a.addEventListener('click', function (e) {
+        if (!K.tabs || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        e.preventDefault(); K.tabs.go(view);
+        var t = document.getElementById(anchor); if (t) t.scrollIntoView({ block: 'start' });
+      });
+      return a;
+    }
+    var head = el('div', 'session-rooms-report-head');
+    var h = el('h2', null, 'Rooms'); h.id = 'rooms-report-head';
+    head.appendChild(h);
+    if (U.visibility) head.appendChild(U.visibility('staff'));
+    box.appendChild(head);
+    launches.forEach(function (l) {
+      if (launches.length > 1 || l.startedAt) box.appendChild(el('h3', 'session-rooms-launch', l.startedAt ? 'Launched at ' + clock(l.startedAt) : 'Rooms'));
+      var grid = el('div', 'session-rooms-grid');
+      l.rooms.forEach(function (r) {
+        var card = el('article', 'session-room-report');
+        var top = el('div', 'session-room-report-top');
+        top.appendChild(el('h4', null, r.name));
+        var rec = r.recording;
+        if (rec && rec.kind === 'recorded' && rec.ids.length) top.appendChild(viewLink('Recorded', 'recording', 'room-recording-' + rec.ids[0], 'session-room-rec'));
+        else if (rec) top.appendChild(el('span', 'small session-room-rec', { recorded: 'Recorded', declined: 'Recording declined', asked: 'Not recorded' }[rec.kind]));
+        card.appendChild(top);
+        if (r.prompt) card.appendChild(el('p', 'small session-room-prompt', r.prompt));
+        var ul = el('ul', 'session-room-people');
+        var lab = el('li', 'session-room-people-head');
+        lab.appendChild(el('span')); lab.appendChild(el('span', null, 'Add-on open'));
+        ul.appendChild(lab);
+        r.people.forEach(function (p) {
+          var li = el('li');
+          li.appendChild(el('span', null, o.nameOf(p.id)));
+          li.appendChild(el('span', 'session-room-minutes', p.minutes ? p.minutes + ' min' : ''));
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+        if (r.visits.length) card.appendChild(el('p', 'small', 'Visited: ' + r.visits.map(function (v) { return o.nameOf(v.id) + ' ' + v.minutes + ' min'; }).join(', ')));
+        r.help.forEach(function (x) { card.appendChild(el('p', 'small session-room-help', window.RoomsReportLib.helpLine(x, o.nameOf, clock))); });
+        var shown = window.RoomsReportLib.pickWords(r.pick, o.questions, o.nameOf);
+        if (shown) {
+          var sp = el('p', 'small session-room-shown');
+          sp.appendChild(el('span', 'session-room-label', 'Marked to show'));
+          sp.appendChild(document.createTextNode(' ' + shown));
+          card.appendChild(sp);
+        }
+        var work = el('p', 'session-room-work');
+        r.workbooks.forEach(function (id) { work.appendChild(viewLink(o.titles[id] || 'Workbook', 'before', 'workbook-' + id, 'btn-secondary small')); });
+        if (r.board && window.BoardLib) work.appendChild(link('Board', window.BoardLib.link(o.cohort.slug, o.session, r.id), 'btn-secondary small'));
+        if (work.children.length) card.appendChild(work);
+        grid.appendChild(card);
+      });
+      box.appendChild(grid);
+    });
+    box.hidden = false;
   }
 
   // A leader starts a workbook here and makes it on its own page.
@@ -312,6 +416,7 @@
         (res[2].data || []).forEach(function (g) { rooms[g.id] = g.name; });
         list.forEach(function (w) {
           var sec = el('section', 'session-workbook');
+          sec.id = 'workbook-' + w.id;
           var head = el('h2', null, w.title);
           sec.appendChild(head);
           if (leading) { sec.appendChild(link('Change', '/teach/workbook/?w=' + w.id, 'btn-secondary small')); }

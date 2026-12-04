@@ -2946,6 +2946,12 @@
   function decide(r, state) {
     return db.from('live_requests').update({ state: state }).eq('id', r.id).then(function () { refreshLive(); });
   }
+  // The first leader to press Go to the room is the one going; a second
+  // press, or one a moment too late, changes nothing and shows who is.
+  function goToHelp(r) {
+    return db.from('live_requests').update({ going_by: S.me.id }).eq('id', r.id).is('going_by', null).eq('state', 'waiting')
+      .then(function (q) { if (q.error) console.log('[addon] going: ' + q.error.message); refreshLive(); });
+  }
   function doRequest(r) {
     if (r.kind === 'question') {
       var q = L.parseQuestion({ kind: 'short', prompt: r.body });
@@ -3241,9 +3247,14 @@
       // meant nothing for a question (Ben, November 12, 2026).
       var helpRoom = r.kind === 'help' ? helpGroup(r) : null;
       if (r.kind === 'help') {
-        if (helpRoom && /^https:/.test(helpRoom.meet_url || '')) {
+        // With two leaders in the call, Go to the room says this one is going,
+        // and the other's panel shows who is (ADDON-DESIGN.md, breakouts rule 17).
+        var BL = window.BreakoutsLib, going = BL ? BL.going(r, S.me.id) : { kind: 'open' };
+        var gw = BL ? BL.goingWords(going, nameOf) : null;
+        if (gw) row.appendChild(el('span', 'small p2-going' + (going.kind === 'other' ? ' is-other' : ''), gw));
+        if (going.kind !== 'other' && helpRoom && /^https:/.test(helpRoom.meet_url || '')) {
           var go = newTab(el('a', 'btn-secondary small', 'Go to the room')); go.href = helpRoom.meet_url;
-          go.addEventListener('click', function () { decide(r, 'done'); });
+          if (going.kind === 'open') go.addEventListener('click', function () { goToHelp(r); });
           acts.appendChild(go);
         }
         acts.appendChild(button('Done', 'btn-secondary small', function () { decide(r, 'done'); }));

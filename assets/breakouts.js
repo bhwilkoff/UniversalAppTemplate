@@ -46,6 +46,55 @@
 
     function status(text) { said = text || ''; var s = box.querySelector('[data-breakout-status]'); if (s) s.textContent = said; }
 
+    // What is being set up for the next launch lives with the session, not
+    // in this browser (rule 17): every leader's panel reads the same row of
+    // breakout_setups and writes it as they change it, so a second leader
+    // sees the same rooms, names, prompts, and checkboxes, and can launch.
+    var kept = '', keepTimer = null, waitingSetup = null, setupChannel = null;
+    function setupNow() { return { count: count, minutes: minutesSet ? minutes : null, placed: placed, names: roomNames, prompts: roomPrompts, back: backOnOwn, record: recordRooms }; }
+    function applySetup(raw) {
+      var s = L.setupOf(raw);
+      count = s.count; minutesSet = s.minutes != null; if (s.minutes != null) minutes = s.minutes;
+      placed = s.placed; roomNames = s.names; roomPrompts = s.prompts; backOnOwn = s.back; recordRooms = s.record;
+      kept = JSON.stringify(L.setupOf(setupNow()));
+    }
+    // Another leader's change waits while this one is typing in the setup,
+    // then lands when they leave it.
+    function setupArrived(raw) {
+      if (JSON.stringify(L.setupOf(raw)) === kept) return;
+      if (box.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) { waitingSetup = raw; return; }
+      applySetup(raw);
+      if (!o.signals.state().rooms && !practice) draw(!!box.querySelector('details.breakouts-setup[open]'));
+    }
+    box.addEventListener('focusout', function () {
+      setTimeout(function () {
+        if (!waitingSetup || box.contains(document.activeElement)) return;
+        var raw = waitingSetup; waitingSetup = null; setupArrived(raw);
+      }, 0);
+    });
+    function keepSetup(soon) {
+      clearTimeout(keepTimer);
+      keepTimer = setTimeout(function () {
+        var now = JSON.stringify(L.setupOf(setupNow()));
+        if (now === kept) return;
+        kept = now;
+        o.db.from('breakout_setups').upsert({ session_id: o.session.id, cohort_id: o.cohort.id, setup: JSON.parse(now) }, { onConflict: 'session_id' })
+          .then(function (r) { if (r.error) console.log('[breakouts] setup not kept: ' + r.error.message); });
+      }, soon ? 0 : 600);
+    }
+    function readSetup() {
+      return o.db.from('breakout_setups').select('setup').eq('session_id', o.session.id).maybeSingle()
+        .then(function (r) { if (!r.error && r.data) setupArrived(r.data.setup); }, function () {});
+    }
+    function listenSetup() {
+      if (setupChannel || !o.db.channel) return;
+      setupChannel = o.db.channel('breakout-setup:' + o.session.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'breakout_setups', filter: 'session_id=eq.' + o.session.id }, function (p) {
+          if (p && p.new && p.new.setup) setupArrived(p.new.setup);
+        });
+      setupChannel.subscribe();
+    }
+
     // Rooms launched before, read from the kept, ended rooms (not this
     // browser), so any leader on any device can launch them again: the last
     // launch in this session, and the latest earlier session's. Only people
@@ -83,7 +132,7 @@
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
         return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; }).then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return o.reload(); }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
-        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
+        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; keepSetup(true); status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
       });
     }
     // One Meet call per room in the leader's own Google account (rule 15),
@@ -203,21 +252,21 @@
       if (!fixed.length) {
         var nl = el('label', null, 'Rooms');
         var n = el('input'); n.type = 'number'; n.min = '1'; n.max = '40'; n.value = String(rooms.length);
-        n.addEventListener('change', function () { count = Math.max(1, Math.min(40, Number(n.value) || 1)); placed = {}; d.open = true; draw(true); });
+        n.addEventListener('change', function () { count = Math.max(1, Math.min(40, Number(n.value) || 1)); placed = {}; keepSetup(true); d.open = true; draw(true); });
         nl.appendChild(n); row.appendChild(nl);
       }
       var ml = el('label', null, 'Minutes');
       var m = el('input'); m.type = 'number'; m.min = '1'; m.max = '120'; m.value = String(minutesSet ? minutes : preset().minutes || minutes);
-      m.addEventListener('change', function () { minutesSet = true; minutes = Math.max(1, Math.min(120, Number(m.value) || 10)); });
+      m.addEventListener('change', function () { minutesSet = true; minutes = Math.max(1, Math.min(120, Number(m.value) || 10)); keepSetup(true); });
       ml.appendChild(m); row.appendChild(ml);
       d.appendChild(row);
       var bl = el('label', 'check breakouts-back-own'), bc = el('input'); bc.type = 'checkbox'; bc.checked = backOnOwn;
-      bc.addEventListener('change', function () { backOnOwn = bc.checked; });
+      bc.addEventListener('change', function () { backOnOwn = bc.checked; keepSetup(true); });
       bl.appendChild(bc); bl.appendChild(document.createTextNode(' Learners can come back early'));
       d.appendChild(bl);
       if (!fixed.length) {
         var rl = el('label', 'check breakouts-record'), rc = el('input'); rc.type = 'checkbox'; rc.checked = recordRooms;
-        rc.addEventListener('change', function () { recordRooms = rc.checked; });
+        rc.addEventListener('change', function () { recordRooms = rc.checked; keepSetup(true); });
         rl.appendChild(rc); rl.appendChild(document.createTextNode(' Record the rooms'));
         d.appendChild(rl);
         // Google's window must open from the Launch press itself.
@@ -234,11 +283,11 @@
           var nm = el('input', 'breakouts-room-input'); nm.type = 'text'; nm.maxLength = 60;
           nm.value = roomNames[i] != null ? roomNames[i] : 'Room ' + (i + 1);
           nm.setAttribute('aria-label', 'Name of room ' + (i + 1));
-          nm.addEventListener('input', function () { roomNames[i] = nm.value; });
+          nm.addEventListener('input', function () { roomNames[i] = nm.value; keepSetup(); });
           var pr = el('input', 'breakouts-room-prompt'); pr.type = 'text'; pr.maxLength = 300;
           pr.value = roomPrompts[i] || ''; pr.placeholder = 'Prompt for this room';
           pr.setAttribute('aria-label', 'Prompt for room ' + (i + 1));
-          pr.addEventListener('input', function () { roomPrompts[i] = pr.value; });
+          pr.addEventListener('input', function () { roomPrompts[i] = pr.value; keepSetup(); });
           r.appendChild(nm); r.appendChild(pr);
           var ul = el('ul', 'breakouts-people');
           room.forEach(function (id) {
@@ -249,7 +298,7 @@
             sel.setAttribute('aria-label', 'Room for ' + (who ? who.name : 'this person'));
             rooms.forEach(function (_, k) { sel.appendChild(new Option(String(roomNames[k] || '').trim() || 'Room ' + (k + 1), String(k))); });
             sel.value = String(i);
-            sel.addEventListener('change', function () { placed[id] = Number(sel.value); d.open = true; draw(true); });
+            sel.addEventListener('change', function () { placed[id] = Number(sel.value); keepSetup(true); d.open = true; draw(true); });
             li.appendChild(sel);
             ul.appendChild(li);
           });
@@ -335,9 +384,24 @@
     var been = {}, beenFor = null;
     function track(st, presence) {
       var key = 'hs-breakout-been:' + st.rooms.id;
-      if (beenFor !== key) { beenFor = key; been = {}; try { been = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {} }
+      if (beenFor !== key) { beenFor = key; been = {}; try { been = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {} readArrivals(st, key); }
       var next = L.noteArrivals(o.groups().filter(function (g) { return g.breakout; }), presence, been, Date.now());
       if (JSON.stringify(next) !== JSON.stringify(been)) { been = next; try { sessionStorage.setItem(key, JSON.stringify(been)); } catch (e) {} }
+    }
+    // Who has been in which room this launch, from the minutes every panel
+    // keeps (session_events), so a leader who opened late, or a second
+    // leader, still knows who came back and who never went (rule 17).
+    function readArrivals(st, key) {
+      var ids = o.groups().filter(function (g) { return g.breakout; }).map(function (g) { return g.id; });
+      if (!ids.length || !st.rooms.created_at) return;
+      o.db.from('session_events').select('user_id, detail, at').eq('session_id', o.session.id).eq('kind', 'here').like('detail', 'room:%').gte('at', st.rooms.created_at).limit(5000)
+        .then(function (r) {
+          if (r.error || beenFor !== key) return;
+          var next = L.mergeArrivals(been, L.arrivalsFrom(r.data, ids));
+          if (JSON.stringify(next) === JSON.stringify(been)) return;
+          been = next; try { sessionStorage.setItem(key, JSON.stringify(been)); } catch (e) {}
+          if (!box.querySelector('select:focus, input:focus')) draw();
+        }, function () {});
     }
     // What a room has done, from what this panel already reads: its saved
     // work, its help requests, its turns on the room board, and arrivals.
@@ -384,7 +448,11 @@
           if (act.quiet) { li.classList.add('is-quiet'); li.appendChild(el('strong', 'small breakouts-quiet', act.quietText)); }
         }
         var h = helpFor(g);
-        if (h) { li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', (h.request ? o.nameOf(h.request.user_id) : 'The room') + ' asks you to come')); }
+        if (h) {
+          li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', (h.request ? o.nameOf(h.request.user_id) : 'The room') + ' asks you to come'));
+          var gw = h.request ? L.goingWords(L.going(h.request, o.meId), o.nameOf) : null;
+          if (gw) li.appendChild(el('span', 'small breakouts-going', gw));
+        }
         if (/^https:/.test(g.meet_url || '')) { var v = el('a', 'btn-secondary small', 'Visit'); v.href = g.meet_url; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
         ul.appendChild(li);
       });
@@ -559,6 +627,7 @@
       }
     }
     draw();
+    readSetup(); listenSetup();
     return { draw: function () { if (!box.querySelector('select:focus, input:focus')) draw(!!box.querySelector('details[open]')); } };
   }
   window.Breakouts = { start: start };

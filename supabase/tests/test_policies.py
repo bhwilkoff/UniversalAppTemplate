@@ -3558,6 +3558,56 @@ def main():
     su.execute("reset role")
     su.execute("delete from auth.identities where provider = 'google' and provider_id in ('g-bea-1', 'g-dee-1', 'g-gus-1')")
 
+    # Two leaders running the same rooms (migration 20261204070000; K1 row
+    # 17): one says they are going to a room that asked, and the setup for
+    # the next launch is kept with the session, for leaders only.
+    ana = str(uuid.uuid4())
+    su.execute("reset role")
+    su.execute("insert into auth.users (id, raw_user_meta_data) values (%s, '{\"user_name\": \"ana\", \"provider_id\": \"515151\"}')", (ana,))
+    people["ana"] = ana
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s)", (cc, ana))
+    ask = "insert into public.live_requests (cohort_id, session_id, user_id, kind, body, going_by, going_at) values (%s, %s, %s, 'help', 'Pricing', %s, now()) returning id, going_by, going_at"
+    ok = attempt(as_user("bea"), ask, (cc, ss, people["bea"], people["ben"]))
+    hr = last_rows[0][0] if ok else None
+    check("a room's call for help starts with nobody going, whatever it says", ok and last_rows[0][1] is None and last_rows[0][2] is None)
+    go = "update public.live_requests set going_by = %s where id = %s returning going_by::text, going_at is not null"
+    check("a learner cannot say a leader is going", attempt(as_user("bea"), go, (people["ben"], hr)) and last_rows == [])
+    check("a leader's agent cannot say they are going", attempt(as_agent("ana"), go, (ana, hr)) and last_rows == [])
+    check("a leader cannot say another leader is going", not attempt(as_user("ben"), go, (ana, hr)) and "Only you" in last_reason[0])
+    check("a leader says they are going, on the database's clock", attempt(as_user("ana"), go, (ana, hr)) and last_rows == [(ana, True)])
+    seen = {}
+    for who in ["ben", "bea"]:
+        x = as_user(who); x.execute("select going_by::text from public.live_requests where id = %s", (hr,)); seen[who] = x.fetchall()
+    check("the other leader reads who is going", seen["ben"] == [(ana,)])
+    check("and so does the room that asked", seen["bea"] == [(ana,)])
+    check("the first press wins", not attempt(as_user("ben"), go, (people["ben"], hr)) and "already going" in last_reason[0])
+    check("nobody moves when it was said",
+          attempt(as_user("ana"), "update public.live_requests set going_at = now() - interval '1 hour' where id = %s returning going_at > now() - interval '1 minute'", (hr,)) and last_rows == [(True,)])
+    check("either leader marks it done, and who went stays",
+          attempt(as_user("ben"), "update public.live_requests set state = 'done' where id = %s returning going_by::text", (hr,)) and last_rows == [(ana,)])
+    su.execute("reset role")
+    su.execute("select id from public.sessions where cohort_id <> %s limit 1", (cc,))
+    elsewhere = su.fetchone()[0]
+    keep = "insert into public.breakout_setups (session_id, cohort_id, setup) values (%s, %s, %s::jsonb) on conflict (session_id) do update set setup = excluded.setup returning updated_by::text"
+    setup = json.dumps({"count": 2, "names": ["Pricing", "Onboarding"], "prompts": ["Agree on one price"], "placed": {people["bea"]: 1}, "back": False, "record": True})
+    check("a learner cannot keep a breakout setup", not attempt(as_user("bea"), keep, (ss, cc, setup)))
+    check("nor a leader of another cohort", not attempt(as_user("dee"), keep, (ss, cc, setup)))
+    check("nor a leader's agent", not attempt(as_agent("ben"), keep, (ss, cc, setup)))
+    check("a leader keeps the setup with the session, named as who changed it", attempt(as_user("ben"), keep, (ss, cc, setup)) and last_rows == [(people["ben"],)])
+    a = as_user("ana"); a.execute("select setup -> 'names', setup -> 'placed' from public.breakout_setups where session_id = %s", (ss,))
+    check("the other leader reads the same setup", a.fetchall() == [(["Pricing", "Onboarding"], {people["bea"]: 1})])
+    check("and changes it", attempt(as_user("ana"), keep, (ss, cc, json.dumps({"count": 3}))) and last_rows == [(ana,)])
+    b = as_user("bea"); b.execute("select count(*) from public.breakout_setups where session_id = %s", (ss,))
+    check("a learner never reads a setup", b.fetchall() == [(0,)])
+    check("a setup cannot be filed under another cohort's session", not attempt(as_user("ben"), keep, (elsewhere, cc, setup)))
+    check("a setup is an object", not attempt(as_user("ben"), keep, (ss, cc, "[]")))
+    check("nobody writes who changed it",
+          attempt(as_user("ana"), "update public.breakout_setups set updated_by = %s where session_id = %s returning updated_by::text", (people["ben"], ss)) and last_rows == [(ana,)])
+    check("a leader who went to a room and changed the setup can still delete their account", attempt(as_user("ana"), "select public.delete_my_account()"))
+    su.execute("reset role")
+    su.execute("select (select updated_by from public.breakout_setups where session_id = %s), (select going_by from public.live_requests where id = %s), (select going_at is not null from public.live_requests where id = %s)", (ss, hr, hr))
+    check("the setup and the call stay, with no name", su.fetchall() == [(None, None, True)])
+
     # A learner's saved model copy, read by leaders like workbook answers
     # (migrations 20261203060000 and 20261203080000; Ben: "Yes, like workbooks").
     su.execute("reset role")

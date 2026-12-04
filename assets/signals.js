@@ -49,11 +49,13 @@
       if (C) reads.push(db.from('card_presets').select('*').order('created_at'));
       // Inside a breakout room, where its recording stands (breakouts rule 14).
       var here = opts.roomGroup ? opts.roomGroup() : null;
+      // And whether a leader is on the way to a call for help (rule 17).
       var roomReads = here ? Promise.all([
         db.from('room_recordings').select('id, group_id, created_by, started_at, stopped_at').eq('group_id', here.id),
-        db.from('room_recording_declines').select('group_id').eq('group_id', here.id)
-      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [] }; }, function () { return { recs: [], declined: [] }; })
-        : Promise.resolve({ recs: [], declined: [] });
+        db.from('room_recording_declines').select('group_id').eq('group_id', here.id),
+        opts.teaching ? Promise.resolve({ data: [] }) : db.from('live_requests').select('id, user_id, going_by').eq('session_id', opts.session.id).eq('kind', 'help').eq('state', 'waiting').eq('body', String(here.name || 'A room').slice(0, 200))
+      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [], help: r[2].error ? [] : r[2].data || [] }; }, function () { return { recs: [], declined: [], help: [] }; })
+        : Promise.resolve({ recs: [], declined: [], help: [] });
       return Promise.all([Promise.all(reads), roomReads]).then(function (both) {
         var res = both[0];
         if (res[0].error) return;
@@ -133,10 +135,16 @@
       var wrap = el('div', 'actions signal-help');
       var group = opts.roomGroup ? opts.roomGroup() : null;
       if (!group) return wrap;
-      if (asked && asked.groupId === group.id) {
-        wrap.appendChild(el('p', 'small', 'Your leader has been asked to come to your room.'));
-        wrap.appendChild(button('Take it back', 'btn-secondary small', function () {
-          db.from('live_requests').delete().eq('id', asked.id).then(function () { asked = null; draw(true); });
+      // The room's call, whoever in it asked; only the one who asked takes it back.
+      var who0 = opts.memberId ? opts.memberId() : opts.meId;
+      var open = (roomRec.help || [])[0] || null;
+      var mine = asked && asked.groupId === group.id ? (roomRec.help || []).filter(function (x) { return x.id === asked.id; })[0] || { id: asked.id, user_id: who0 } : null;
+      var call = mine || open;
+      if (call) {
+        var BL = window.BreakoutsLib, gw = BL ? BL.goingWords(BL.going(call, opts.meId), opts.nameOf, true) : null;
+        wrap.appendChild(el('p', 'small' + (gw ? ' signal-going' : ''), gw ? gw + '.' : 'Your leader has been asked to come to your room.'));
+        if (call.user_id === who0) wrap.appendChild(button('Take it back', 'btn-secondary small', function () {
+          db.from('live_requests').delete().eq('id', call.id).then(function () { asked = null; refresh(); });
         }));
         return wrap;
       }
@@ -580,6 +588,7 @@
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'session_notes', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recordings', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recording_declines', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
+      if (!opts.teaching) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'live_requests', filter: 'cohort_id=eq.' + opts.cohort.id }, function () { if (opts.roomGroup && opts.roomGroup()) nudge(); });
       poll(true);
       channel.subscribe(function (s) {
         if (s === 'SUBSCRIBED') { poll(false); refresh(); }

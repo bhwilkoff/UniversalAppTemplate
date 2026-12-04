@@ -210,6 +210,65 @@
     return out;
   }
 
+  // Two leaders in one call (ADDON-DESIGN.md, breakouts rule 17). Who is
+  // going to a room that asked, from live_requests.going_by: nobody yet, this
+  // leader, or another. -> { kind: 'open' | 'mine' | 'other', by, at }
+  function going(request, meId) {
+    var by = request && request.going_by;
+    if (!by) return { kind: 'open', by: null, at: null };
+    return { kind: meId && by === meId ? 'mine' : 'other', by: by, at: request.going_at || null };
+  }
+  // The words for it: a leader's panel says who is going; the room's own
+  // panel says who is on the way. Nothing when nobody is going.
+  function goingWords(g, nameOf, inRoom) {
+    if (!g || g.kind === 'open') return null;
+    var name = nameOf ? nameOf(g.by) : null;
+    if (inRoom) return (name || 'Your leader') + ' is on the way';
+    return g.kind === 'mine' ? 'You are going' : (name || 'Another leader') + ' is going';
+  }
+
+  // The setup for the next launch, as breakout_setups keeps it for every
+  // leader of the session: anything missing or out of range falls back to
+  // what a fresh setup shows, so one leader's odd value never breaks
+  // another's panel.
+  var ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function setupOf(raw) {
+    var s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    function whole(v, lo, hi) { var n = Number(v); return isFinite(n) && Math.floor(n) === n && n >= lo && n <= hi ? n : null; }
+    function texts(v, most) {
+      return (Array.isArray(v) ? v : []).slice(0, 40).map(function (t) { return typeof t === 'string' ? t.slice(0, most) : null; });
+    }
+    var placed = {};
+    if (s.placed && typeof s.placed === 'object' && !Array.isArray(s.placed)) {
+      Object.keys(s.placed).slice(0, 300).forEach(function (id) { var at = whole(s.placed[id], 0, 39); if (ID.test(id) && at != null) placed[id] = at; });
+    }
+    return { count: whole(s.count, 1, 40), minutes: whole(s.minutes, 1, 120), placed: placed,
+      names: texts(s.names, 60), prompts: texts(s.prompts, 300), back: s.back !== false, record: s.record === true };
+  }
+
+  // When each person was first seen in each room this launch, from the 'here'
+  // rows every panel keeps a minute apart ('room:<group id>'), so a leader who
+  // opened the panel late, or another leader, knows who went.
+  // -> { 'groupId:userId': ms }
+  function arrivalsFrom(events, groupIds) {
+    var out = {}, ok = {};
+    (groupIds || []).forEach(function (id) { ok[id] = true; });
+    (events || []).forEach(function (e) {
+      if (!e || e.kind && e.kind !== 'here' || !e.user_id) return;
+      var m = /^room:(.+)$/.exec(e.detail || ''), at = Date.parse(e.at);
+      if (!m || !ok[m[1]] || !isFinite(at)) return;
+      var k = m[1] + ':' + e.user_id;
+      if (!out[k] || at < out[k]) out[k] = at;
+    });
+    return out;
+  }
+  // Two maps of first arrivals as one, keeping the earlier time.
+  function mergeArrivals(a, b) {
+    var out = Object.assign({}, a || {});
+    Object.keys(b || {}).forEach(function (k) { if (!out[k] || b[k] < out[k]) out[k] = b[k]; });
+    return out;
+  }
+
   // Fresh Meet calls for every room (ADDON-DESIGN.md, breakouts rule 15;
   // open rooms rule 11). A cohort's old details.fresh_rooms is ignored.
   var MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
@@ -271,7 +330,8 @@
 
   var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
-    labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText };
+    labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
+    going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

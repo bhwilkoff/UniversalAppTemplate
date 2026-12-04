@@ -804,3 +804,18 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Cadence:** 5-minute ticks (memory `loop-cadence-5-minutes`). Agents must stop their servers and headless Chrome before reporting.
 - **Open, small:** "Next" at the debrief with two rooms (needs a second learner in a second room); a real room recording (Chrome's screen picker needs a person).
 - **Ben, clarified:** "I still want you to keep building and designing as you go through the loop. I just want you to make sure that you are actually documenting the capabilities visually so that we can share them with others without requiring them to hop on or host a call of our own." So: keep building; record each capability's real-call test as it passes, and keep one shareable cut current.
+
+### 2026-12-04, tick 34: Rooms report and two leaders merged (K3 rows 19 and 17)
+- **Rooms report, row 19:** the session page's After view now has a Rooms section for leaders.
+  - For each launch, each room shows its people with minutes, counted from 'here' rows. A leader who came by shows as a visit.
+  - It also shows help, with who went and Answered, what the room marked, and the recording state with its link, plus links to the workbook and board.
+  - It never reads talk, words, or captions; a test fails if it does.
+- **Two leaders, row 17:**
+  - The launch setup now lives in `breakout_setups`, shared over realtime. It waits while the other leader is typing.
+  - Who was in which room is read from 'here' rows, not one tab.
+  - "Go to the room" claims a help request: the other leader sees "Ana is going", and the room sees "Ana is on the way".
+- **Database:** migration `20261204070000` applied before the push. It changes no existing function. It adds two triggers (the first press wins; a stamp that starts with `only_forgets`), and RLS through `private.teaches`.
+- **Tests:** 1006/1006. The policy suite has 22 new checks, all passing. Its 8 failures were already failing before this change (stage and answer checks); they need a look.
+- **Decided by an existing rule:** someone placed in a room with no minutes shows by **name alone, no number**. Ben's standing rule is "say only what the site knows": Human Shaped may simply have been closed, so nothing says absent or "0 min".
+- **Needs a real call:** two leader profiles in one call (shared setup, claim, late panel), then the report checked against that call.
+- **Demo video:** the storyboard is written (`breakout-video/STORYBOARD.md`). Filming Part 1 is next. The Rooms report and the two-leader scenes get added to it after their real-call test.

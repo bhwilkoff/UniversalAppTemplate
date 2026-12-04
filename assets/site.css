@@ -3050,6 +3050,24 @@ html:has(.p2-panel), body:has(.p2-panel) { background: #fff; overflow: hidden; }
 .session-room-recording h3 { margin: 0; font-size: 1.05rem; }
 .session-room-recording p { margin: 0.15rem 0 0.4rem; }
 .session-room-recording video { display: block; width: 100%; border-radius: 0.75rem; background: #000; }
+/* The Rooms report on After (2026-12-04, SESSION-DESIGN.md "The rooms afterward"). */
+.session-rooms-report-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 0.75rem; }
+.session-rooms-report-head h2 { margin: 0; }
+.session-rooms-launch { margin: 1rem 0 0.5rem; font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.session-rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem; }
+.session-room-report { padding: 0.85rem 1rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); min-width: 0; }
+.session-room-report-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.session-room-report h4 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.session-room-rec { font-size: 0.85rem; white-space: nowrap; }
+.session-room-prompt { margin: 0.2rem 0 0; font-style: italic; color: var(--muted); }
+.session-room-people { list-style: none; margin: 0.5rem 0; padding: 0; }
+.session-room-people li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+.session-room-people li:last-child { border-bottom: 0; }
+.session-room-people .session-room-people-head { padding: 0 0 0.15rem; font-size: 0.8rem; color: var(--muted); }
+.session-room-minutes { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-room-report p.small { margin: 0.3rem 0 0; }
+.session-room-label { font-weight: 600; }
+.session-room-work { display: flex; flex-wrap: wrap; gap: 6px; margin: 0.6rem 0 0; }
 .session-after h4 { margin: 0 0 0.25rem; }
 .session-who { margin-top: 0.75rem; max-width: 18rem; }
 .session-said { margin-top: 1.5rem; }
@@ -3773,6 +3791,8 @@ a.person-name:hover { text-decoration: underline; }
 .breakouts-back { color: var(--accent); }
 .breakouts-rooms li.is-quiet { border: 1px dashed var(--muted); border-radius: 8px; padding: 0.4rem 0.5rem; }
 .breakouts-quiet { font-weight: 600; }
+/* Two leaders in one call (2026-12-04): who is going to a room that asked. */
+.breakouts-going, .p2-going, .signal-going { font-weight: 600; color: var(--accent); }
 .breakouts-note-send { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .breakouts-note-send select { min-height: 32px; font: inherit; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink); max-width: 60%; }
 /* Recording a breakout room (2026-12-04): the room's card and the leader's list. */

@@ -28,7 +28,7 @@ Before 0 of 4   Plan   Recording   After
 | Plan | The hour as a bar, then every part as a picture of its main stage, in order. |
 | A part | Its own address. Slides fill the page; any other kind shows its stage and its few fields. |
 | Recording | The recording. Appears once there is one. |
-| After | What the session asks of people afterward (sessions.after), which its leaders write here and everyone reads. What happened: how the session moved and what was kept, by person, which is never a list of who attended (a learner sees only what was kept about them). A leader also finds answers, what they heard, and the recording's link. |
+| After | What the session asks of people afterward (sessions.after), which its leaders write here and everyone reads. What happened: how the session moved and what was kept, by person, which is never a list of who attended (a learner sees only what was kept about them). A leader also finds answers, what they heard, the recording's link, and Rooms (The rooms afterward). |
 
 There is no Details view (Ben, November 6, 2026: "It seems like all of that is left over from previous iterations"). A leader renames a session on its title, and writes what comes before the next session under the plan. Before also shows the session's individual workbooks, each person answering their own as they go and a leader reading everyone's (group workbooks are answered by each breakout room in the add-on), and the session's own words before it and its readings and materials, for everyone, when it has them (sessions.before and sessions.readings, which a course brought from Course Builder fills). In a cohort with sessions you set (cohorts.schedule = custom), the title's Change also sets the session's date and time, in the cohort's time zone, and holds Remove this session, which the database refuses once anyone's answers, posts, or recording are in it.
 
@@ -94,6 +94,36 @@ Saved model  Praise or Yell
 - Ben, December 4, 2026: "A learner's reply reaches the leader beside the note, on What waits for you, and through GitHub." Beside the note on After and Recording; on the home of the leader who wrote the note, one row per reply (their name, what the note is on, and Read it, which opens After at that note) until that leader opens it there; and in that leader's own private reminders repository, as a line that names the session and links to the note, never the reply's words, the way feedback reaches learners. A reply the leader has already opened sends no notice.
 - The learner can reply once, in their own words, or not at all. A reply is not changed or taken back, like the feedback it answers (Ben, December 4, 2026: "One reply, fixed once sent"), so the exchange stays a short conversation about the moment and the next step, and longer talk goes to the call or the cohort's conversation.
 - Nothing counts notes or replies, ranks people by them, or shows who has none.
+
+## The rooms afterward
+
+K1 row 19 (research/sessions-loop/K1-breakouts.md): Teams gives a per-room attendance report and Forum counts breakout minutes and talk time; ours keeps only what the rooms already left behind. December 4, 2026.
+
+```
+Rooms                                  Only leaders
+Launched at 1:14 PM
++---------------------------------+ +---------------------------+
+| Pricing                Recorded | | Onboarding  Not recorded  |
+| Agree on one price for a seat   | |                Add-on open|
+|                     Add-on open | | Mei                 9 min |
+| Ana                      12 min | | Sam                 8 min |
+| Kofi                      9 min | +---------------------------+
+| Lee                             |
+| Visited: Ben 3 min              |
+| Kofi asked at 1:20 PM · Ben went · Answered |
+| Marked to show  Their board     |
+| [Pricing work] [Board]          |
++---------------------------------+
+```
+
+- On After, for leaders, once a session has had breakout rooms: each launch by when it started, and a card for each of its rooms.
+- A room's people are everyone put in it, and anyone moved out of it after time there; beside each, the minutes their Human Shaped was open in the room's call (a `session_events` row each minute names the room). Someone with no minutes kept shows their name alone, never marked absent, since Human Shaped may simply have been closed (say only what the site knows). A leader who came by is a visit, apart from the room's people. Meet's own list of who was in the call is read live and never kept, so it is not here. This is who was put where, not a list of who attended.
+- Never talk time, words, captions, or anything from a recording: rooms have no talk time, by decision (ADDON-DESIGN.md, breakouts rule 14), even a room that was recorded.
+- Each call for a leader, as one line: who asked and when, which leader went, and Answered once a leader marked it done.
+- What the room marked to show at the debrief (`groups.show_pick`), in the debrief's words.
+- When the leader asked for the rooms to be recorded: Recorded, which opens the room's recording on Recording (only the cohort's leaders and that room's members can watch it), Recording declined, or Not recorded.
+- What the room made, as links: each workbook it answered (on Before) and its board.
+- A learner's own room, and a CSV, are not here yet.
 
 ## Rules
 
