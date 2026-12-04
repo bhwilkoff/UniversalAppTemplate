@@ -28,7 +28,7 @@
       if (o.teaching && (!room || !room.on)) { started = true; client.send({ t: 'start', title: o.title || '' }); }
       client.send(m);
     }
-    function showing() { return room && room.on && (room.show === 'page' || room.show === 'board' || (room.show === 'video' && room.video)) ? room.show : null; }
+    function showing() { return room && room.on && (room.show === 'page' || room.show === 'board' || (room.show === 'video' && room.video) || (room.show === 'card' && room.card)) ? room.show : null; }
     function takeDown() { client.send({ t: 'show', show: 'welcome' }); }
 
     // A model from Ideas at Play on every stage, a copy for each person.
@@ -130,8 +130,9 @@
       box.appendChild(ul);
     }
     function proposeForm(box) {
-      var f = el('form', 'open-add'), i = field('input', 'Propose an idea'); i.maxLength = 280;
-      var s = el('button', 'btn-secondary', 'Propose'); s.type = 'submit';
+      var q = room && R.isQuestions(room.board);
+      var f = el('form', 'open-add'), i = field('input', q ? 'Ask a question' : 'Propose an idea'); i.maxLength = 280;
+      var s = el('button', 'btn-secondary', q ? 'Ask' : 'Propose'); s.type = 'submit';
       f.appendChild(i); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) send({ t: 'note', text: i.value }); i.value = ''; });
       box.appendChild(f);
@@ -146,7 +147,7 @@
       f.appendChild(p); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (p.value.trim()) send({ t: 'board', prompt: p.value }); });
       box.appendChild(f);
-      if (!open) box.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: 'What would you like to ask?' }); }));
+      if (!open) box.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
       if (room && room.board && !open) box.appendChild(btn('Show it again', 'btn-secondary small', function () { send({ t: 'show', show: 'board' }); }));
       // While a question from the list is answered on the stage, the list stays.
       var answering = !!(room && room.on && room.show === 'card' && (room.notes || []).some(function (n) { return n.text === room.card; }));
@@ -204,7 +205,10 @@
       // Video together: the stage reaches the call's room itself, for the
       // room's clock and to report how it is following (video-stage.js).
       if (room.show === 'video' && room.video) return { mode: 'video', part: clockPart || part, video: room.video, room: o.code, lead: isHost() };
-      if (room.show === 'board') return { mode: 'roomboard', part: clockPart || part, prompt: room.board || '', notes: (room.notes || []).map(function (n) { return { id: n.id, text: n.text, name: n.name || '', votes: n.votes.length, mine: n.votes.indexOf(you) >= 0, by: n.by === you }; }), host: isHost() };
+      var asking = R.isQuestions(room.board);
+      if (room.show === 'board') return { mode: 'roomboard', part: clockPart || part, prompt: room.board || '', questions: asking, notes: (room.notes || []).map(function (n) { return { id: n.id, text: n.text, name: asking ? '' : n.name || '', votes: n.votes.length, mine: n.votes.indexOf(you) >= 0, by: n.by === you }; }), host: isHost() };
+      // A question answered now (Questions for everyone), or any card the room puts up.
+      if (room.show === 'card' && room.card) return { mode: 'card', part: clockPart || part, card: { body: room.card } };
       return null;
     }
     function clockPart() { return room && room.on && room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null; }

@@ -480,7 +480,7 @@
       return vs ? { mode: 'video', part: part, video: vs, room: /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v.room || '') ? v.room : null, lead: v.lead === true } : null;
     }
     if (v.mode === 'roomboard' && Array.isArray(v.notes)) {
-      return { mode: 'roomboard', part: part, prompt: cut(v.prompt || '', 500), host: v.host === true, cohort: true,
+      return { mode: 'roomboard', part: part, prompt: cut(v.prompt || '', 500), host: v.host === true, cohort: true, questions: v.questions === true,
         notes: v.notes.slice(0, 200).map(function (n) { return { id: cut(n.id || '', 20), text: cut(n.text || '', 280), name: cut(n.name || '', 60), votes: Math.max(0, Math.floor(num(n.votes) || 0)), mine: n.mine === true, by: n.by === true }; }) };
     }
     if (v.mode === 'part') return { mode: 'part', part: part };

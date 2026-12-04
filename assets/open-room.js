@@ -738,7 +738,7 @@
       if (has('question')) return answer(pane);
       if (has('board')) {
         pane.appendChild(el('h2', null, room.board));
-        var f = el('form', 'open-add'), i = field('input', 'Propose an idea'); i.maxLength = 280;
+        var f = el('form', 'open-add'), i = field('input', R.isQuestions(room.board) ? 'Ask a question' : 'Propose an idea'); i.maxLength = 280;
         f.appendChild(i); f.appendChild(btn('Propose', 'btn-secondary', function () { f.requestSubmit(); }));
         f.lastChild.type = 'submit';
         f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) send({ t: 'note', text: i.value }); i.value = ''; });
@@ -1142,7 +1142,7 @@
         if (!p.value.trim()) return (line.textContent = 'Say what everyone should propose first.');
         send({ t: 'board', prompt: p.value }); done();
       }));
-      pane.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: 'What would you like to ask?' }); done(); }));
+      pane.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
     }
     // Show a website: the host's own sites to choose from, or any link pasted
     // whole. A link is read the way it was meant (RoomLib.siteOf): a GitHub

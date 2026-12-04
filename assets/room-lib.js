@@ -158,7 +158,7 @@
     if (room.show === 'draw') return { mode: 'roomdraw', part: part };
     // A workbook is answered in each person's own panel; the stage says so.
     if (room.show === 'workbook' && room.workbook) return { mode: 'card', part: null, card: { body: 'Answer “' + room.workbook.title + '” in ' + (c.here ? 'the panel.' : 'the Human Shaped panel beside the call.'), endsAt: part ? part.endsAt : null } };
-    if (room.show === 'board') return { mode: 'roomboard', part: part, prompt: room.board || '', notes: room.notes || [], you: c.you, host: room.host === c.you };
+    if (room.show === 'board') return { mode: 'roomboard', part: part, prompt: room.board || '', notes: isQuestions(room.board) ? (room.notes || []).map(function (n) { return Object.assign({}, n, { name: '' }); }) : room.notes || [], you: c.you, host: room.host === c.you, questions: isQuestions(room.board) };
     // Video together: every stage plays its own copy, steered toward the room's.
     if (room.show === 'video' && room.video) return { mode: 'video', part: part, video: room.video, lead: room.host === c.you };
     if (room.show === 'page' && room.page) return { mode: 'page', part: part, page: room.page, mstate: room.mstate || null, html: room.page.owner || room.page.url ? null : (c.html || '') };
@@ -203,7 +203,11 @@
     return tries >= 5 && local.test(pageHost || '') && !local.test(new URL(rooms).hostname);
   }
 
-  var lib = { retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame };
+  // Questions for everyone (ADDON-DESIGN.md) is Propose and vote opened with
+  // this prompt; with it, nobody's name shows and the words say question.
+  var QUESTIONS = 'What would you like to ask?';
+  function isQuestions(prompt) { return String(prompt || '').trim() === QUESTIONS; }
+  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

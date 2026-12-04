@@ -934,7 +934,11 @@
     $('[data-rb-prompt]').textContent = view.prompt;
     var list = $('[data-rb-notes]'); list.replaceChildren();
     list.classList.toggle('is-empty', !view.notes.length);
-    if (!view.notes.length) list.appendChild(el('li', 'stage-quiet', 'No ideas yet. Propose the first one.'));
+    if (!view.notes.length) list.appendChild(el('li', 'stage-quiet', view.questions ? 'No questions yet. Ask the first one.' : 'No ideas yet. Propose the first one.'));
+    // Questions for everyone: the stage's own box asks for a question.
+    var form = $('[data-rb-form]'), box = form && form.querySelector('input'), go = form && form.querySelector('button');
+    if (box) { box.placeholder = view.questions ? 'Ask a question' : 'Propose an idea'; box.setAttribute('aria-label', box.placeholder); }
+    if (go) go.textContent = view.questions ? 'Ask' : 'Propose';
     // A cohort's call sends its votes through each person's own panel
     // (CohortRoom), which already counts each person once.
     var viaPanel = !!view.cohort;

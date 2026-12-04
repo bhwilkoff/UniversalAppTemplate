@@ -215,3 +215,14 @@ test('a dot question is answered on the room’s slide, and its dots reach the s
   const odd = Object.assign({}, shown, { count: Object.assign({}, shown.count, { dots: [{ x: 2, y: 0 }, { x: 0.5, y: 0.5, who: 'Ana' }] }) });
   assert.deepEqual(A.readStageMessage(A.stageMessage(odd)).count.dots, [{ x: 0.5, y: 0.5 }]);
 });
+
+test('Questions for everyone: no names on the stage, and the stage knows it is questions', () => {
+  const room = { on: true, show: 'board', board: R.QUESTIONS, notes: [{ id: 'n1', text: 'Why a desk?', name: 'Ada', by: 'p1', votes: [] }], host: 'h' };
+  const v = R.toView(room, { you: 'p2' });
+  assert.equal(v.questions, true);
+  assert.equal(v.notes[0].name, '');
+  assert.equal(room.notes[0].name, 'Ada', 'the room itself is not changed');
+  const ideas = R.toView(Object.assign({}, room, { board: 'What should we try next?' }), { you: 'p2' });
+  assert.equal(ideas.questions, false);
+  assert.equal(ideas.notes[0].name, 'Ada', 'Propose and vote keeps names');
+});
