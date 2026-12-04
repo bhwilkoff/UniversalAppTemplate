@@ -259,3 +259,11 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 - The real Drive path (a file made in the editor, Run in Meet) needs the Drive grant on a test account (Waiting on Ben item 9).
 - The room page shows a guest two "Your name" boxes.
 - In the open room, "Bring everyone back" reaches panels only; as in cohort rooms, people change calls themselves.
+
+### 2026-12-03, tick 12: the small breakout fixes from tick 10
+- **"Call everyone back now" at thirty seconds (c5cba0e2).** The rooms view now draws again when thirty seconds are left. Seen in the panel harness (a `roomslabel` state with rooms ending 33 s after load): the label reads "Call everyone back now"; with the timer switched off, it stays "Call everyone back" (the negative check).
+- **One launch's rooms in Each room's work (c5cba0e2).** Open rooms while they run; after they end, only the latest launch, since a launch's rooms share their `ended_at` (`groups` has no `created_at`). Not yet seen with real repeated launches.
+- **One name box on the room page (c5cba0e2, 82148988).** Seen live on `/room/?hsg-name-tst` with @benhstest1 as a guest: one box while unnamed (it was two); after saving, the top prompt goes and the box under Yours shows the saved name.
+- **Not fixable from the panel:** after an End activity, learners' panels spin until the leader opens the main stage again (Meet starts the activity from the stage). Leaders should know to reopen the stage after a restart; worth a line in the leader's guide.
+- **Place (a late joiner) is still not exercised live.** The only third test profile (reviewerarc) can't join the activity without installing the add-on (Waiting on Ben item 8).
+- Pages deploys queued up to seven minutes this evening (GitHub's queue), so allow for that before reloading.
