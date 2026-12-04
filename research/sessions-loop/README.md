@@ -496,3 +496,10 @@ Leader Browser 2 at 1044 × 653, @benhstest1, call gzg-fwhb-qtz, 10:20 to 10:27 
 - **Wording:** the privacy page and /meet/before/ now say the first and latest open are kept.
 - **Tests:** 924/924.
 **Still to check by eye:** the cohort page as a leader and as a learner, in real Chrome.
+
+### 2026-12-04, tick 24: Ready for Session 1 seen in real Chrome
+**Leader** (site Ben, `/cohort/?c=delete-me-calendar-test`, first session Dec 14): under the Next card, **"Ready for Week 1 · 0 of 1 ready"**, with benhstest1 and the chip "No app address". There's no add-on chip, since the backfill found their earlier opens.
+**Learner** (@benhstest1): **Getting ready · 2 of 4 done**. "Add Human Shaped to Google Meet" and "Open it in a Meet call" are ticked; "Get set up" and "Add your app" are open; "Connect your agent" is optional.
+- Both open steps hang on the app address, so the leader's single chip matches the learner's two steps. Consistent, not a bug.
+**Noticed:** the leader's own "Before the first session" list shows "Add Human Shaped to Google Meet · Optional" unticked for a leader who has opened the add-on many times. Their opens predate `note_addon_opened` (leaders write no `here` events for the backfill), so it ticks on their next open. To confirm next call.
+**Agent running:** recording breakout rooms (K5, route a).
