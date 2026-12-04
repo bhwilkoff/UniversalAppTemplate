@@ -297,3 +297,8 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 **Notes:**
 - "Show everyone the results as answers come in" is offered for dot questions too. Checking it would show dots before the reveal, which undercuts "nobody sees anyone else's until you reveal". Hide it for dots? A small call for Ben, or a design-doc fix: I recommend hiding it.
 - The agent's design choices are in its report: no remove (press to move), the open-room host sees dots early, sorting drops answer order, and rerun and Course Builder import don't take dot questions.
+
+### 2026-12-03, tick 15: dot questions have no live results; the MCP deploy script fixed
+- **Put a dot on it: no live results (654f0203).** The ask form hides "Show everyone the results as answers come in" while the dot kind is chosen, and every dot question is saved with `show_tally` off whatever the box says (in `ask()`, where every question is inserted). The rule is now in ADDON-DESIGN.md, under the dot section's rule 3. Seen in the real call: with "In their own words" the box shows; with "Put a dot on it" it's gone. No test questions are left open.
+- **`tools/deploy-mcp.sh` (06d57ee4)** now posts to the Management API's deploy endpoint itself, because the Supabase CLI's deploy failed twice today. Ran it: `mcp` version 34 is active.
+**Next on Track 1 (R3's order):** 2, **Pick for discussion / Show in order** (extends the stage pin); 3, **Questions for everyone** (Propose and vote, preset and ordered); 4, **Mark it up** on slides and pictures.
