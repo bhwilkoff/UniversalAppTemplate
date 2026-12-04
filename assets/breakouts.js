@@ -91,7 +91,19 @@
     function freshCalls(n) {
       if (!window.MyDrive) return Promise.resolve(null);
       status('Making a call for each room…');
-      return L.makeCalls(window.MyDrive, n);
+      // Google may never answer (a blocked window calls nothing back), so the
+      // leader can stop waiting and launch from the saved links at once.
+      var skip, stop = new Promise(function (r) { skip = r; });
+      var line = box.querySelector('[data-breakout-status]'), now = null;
+      if (line) {
+        now = button('Use the saved links now', 'link-button', function () { skip(null); });
+        now.setAttribute('data-breakout-skip', '');
+        line.insertAdjacentElement('afterend', now);
+      }
+      return Promise.race([L.makeCalls(window.MyDrive, n), stop]).then(function (links) {
+        if (now && now.parentNode) now.parentNode.removeChild(now);
+        return links;
+      });
     }
     // Whether learners see Back to the main room before a call back (rule
     // 11), kept on each launched room before the rooms signal goes, so a

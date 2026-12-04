@@ -134,3 +134,13 @@ test('a slow first answer from Google still makes the calls', async () => {
   assert.equal(await lib.makeCalls(fakeDrive({ connect: () => later('tok', 300) }), 2, 50, 100), null);
   assert.ok(lib.TOKEN_MS > lib.CALLS_MS);
 });
+
+// Real call, December 4, 2026: no Google window ever opened (a blocked
+// window calls nothing back), and the leader waited the whole limit. While
+// the calls are being made, the leader can launch from the saved links.
+test('the leader can stop waiting for Google and use the saved links', () => {
+  const src = read('assets/breakouts.js');
+  const fn = src.slice(src.indexOf('function freshCalls'), src.indexOf('function setBack'));
+  assert.match(fn, /Use the saved links now/);
+  assert.match(fn, /Promise\.race\(\[L\.makeCalls/);
+});
