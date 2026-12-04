@@ -647,7 +647,7 @@
         }
       } else if (room.show === 'board') {
         part.appendChild(el('p', 'open-q', room.board));
-        if (room.notes.length) part.appendChild(btn('Remove every idea', 'btn-secondary', function () { send({ t: 'clear' }); }));
+        if (room.notes.length) part.appendChild(btn(R.isQuestions(room.board) ? 'Remove every question' : 'Remove every idea', 'btn-secondary', function () { send({ t: 'clear' }); }));
         roomBox.appendChild(el('p', 'small', L.counted(room.notes.length, 'idea', 'ideas')));
         noteList(roomBox, true);
       } else if (room.show === 'page' && room.page) {

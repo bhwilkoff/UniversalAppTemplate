@@ -21,7 +21,7 @@
     }
     else if (s.kind === 'work') s.choices.forEach(function (c) { row.appendChild(mock(c.label, c.filled)); });
     else if (s.kind === 'room') row.appendChild(mock(s.button, true));
-    else if (s.kind === 'board') row.appendChild(el('span', 'p2-glance-field', 'Propose an idea'));
+    else if (s.kind === 'board') row.appendChild(el('span', 'p2-glance-field', s.title || 'Propose an idea'));
     else if (s.kind === 'ask') row.appendChild(el('span', 'p2-glance-field', 'Your question'));
     else if (s.kind === 'workbook') row.appendChild(el('span', 'p2-glance-field', 'Their answers'));
     if (row.children.length) box.appendChild(row);

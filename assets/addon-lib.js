@@ -654,7 +654,7 @@
   function learnerHead(s) {
     s = s || {};
     if (s.waiting) return s.reflection ? '' : 'Answer the question';
-    if (s.showing === 'board') return 'Propose an idea, and vote';
+    if (s.showing === 'board') return s.questions ? 'Ask a question, and vote' : 'Propose an idea, and vote';
     if (s.showing === 'page') return 'Try the website on your screen';
     if (s.showing === 'video') return 'Watch the video together';
     return '';
@@ -687,7 +687,7 @@
     var q = s.question, sections = [];
     if (s.rooms) sections.push({ kind: 'room', title: 'Go to your room', button: 'Join your room', full: true });
     if (q) sections.push(questionSection(q));
-    if (s.showing === 'board') sections.push({ kind: 'board', title: 'Propose an idea', button: 'Propose', full: true });
+    if (s.showing === 'board') sections.push({ kind: 'board', title: s.questions ? 'Ask a question' : 'Propose an idea', button: s.questions ? 'Ask' : 'Propose', full: true });
     if (s.presenter) sections.push(workSection(true));
     else if (!s.custom) sections.push(workSection(false));
     sections.push({ kind: 'ask', title: 'Ask your leader', full: false });

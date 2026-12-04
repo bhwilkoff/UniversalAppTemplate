@@ -134,3 +134,10 @@ test('both panels draw what learners see from AddonLib, never from their own cop
     assert.ok(html.indexOf('/assets/learner-glance.js') > 0 && html.indexOf('/assets/learner-glance.js') < html.indexOf('/assets/open-room.js'), page);
   }
 });
+
+test('Questions for everyone: the learner is asked for a question, not an idea', () => {
+  assert.equal(lib.learnerHead({ showing: 'board', questions: true }), 'Ask a question, and vote');
+  assert.equal(lib.learnerHead({ showing: 'board' }), 'Propose an idea, and vote');
+  const board = lib.learnerSees({ showing: 'board', questions: true, custom: true }).sections.filter((x) => x.kind === 'board')[0];
+  assert.deepEqual([board.title, board.button], ['Ask a question', 'Ask']);
+});

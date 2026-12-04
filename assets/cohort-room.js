@@ -157,7 +157,7 @@
         noteList(box, true);
         var row = el('div', 'actions');
         row.appendChild(btn('Take it off the stage', 'btn-secondary small', takeDown));
-        row.appendChild(btn('Clear the ideas', 'link-button', function () { send({ t: 'clear' }); }));
+        row.appendChild(btn(R.isQuestions(room.board) ? 'Clear the questions' : 'Clear the ideas', 'link-button', function () { send({ t: 'clear' }); }));
         box.appendChild(row);
       }
     }

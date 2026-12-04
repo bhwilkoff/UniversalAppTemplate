@@ -1315,7 +1315,7 @@
     if (!S.nowHead) { S.nowHead = el('h2', 'p2-now-head'); now.insertBefore(S.nowHead, now.firstChild); }
     var showing = !!(part && part.kind === 'presenter');
     var room = S.svc && S.svc.showing ? S.svc.showing() : null;
-    var head = A.learnerHead({ waiting: questionWaiting(), reflection: !!(part && part.kind === 'reflection'), showing: room });
+    var head = A.learnerHead({ waiting: questionWaiting(), reflection: !!(part && part.kind === 'reflection'), showing: room, questions: svcQuestions() });
     if (S.nowHead.textContent !== head) S.nowHead.textContent = head;
     S.nowHead.hidden = !head;
     if (now.firstChild !== S.nowHead) now.insertBefore(S.nowHead, now.firstChild);
@@ -1374,7 +1374,7 @@
       what: A.learnerWhat(part, (S.list || [])[0]),
       question: k ? { prompt: k.prompt, kind: kind, labels: kind === 'scale' ? L.scaleLabels(k) : k.choices } : null,
       reflection: !!(part && part.kind === 'reflection'),
-      showing: S.svc && S.svc.showing ? S.svc.showing() : null,
+      showing: S.svc && S.svc.showing ? S.svc.showing() : null, questions: svcQuestions(),
       rooms: !!st.rooms, presenter: presenter, custom: !!(S.cohort && S.cohort.schedule === 'custom'),
       stage: { on: !!S.stageOn, view: S.session ? currentView() : null }
     });
@@ -3248,8 +3248,13 @@
   }
 
   function changeCheck(check, change) {
+    // A closed question takes its answer off the stage too (found in the call:
+    // a closed question's answer was still up in the next part).
+    if (change.state === 'closed' && S.onStage && S.onStage.kind === 'answer' && (S.answers || []).some(function (a) { return a.id === S.onStage.id && a.check_id === check.id; })) setPin(null);
     return db.from('live_checks').update(change).eq('id', check.id).then(function (r) { if (!r.error) refreshLive(); });
   }
+  // Questions for everyone is on (RoomLib.isQuestions): the learner's words say question.
+  function svcQuestions() { var r = S.svc && S.svc.state ? S.svc.state() : null; return !!(r && window.RoomLib && window.RoomLib.isQuestions(r.board)); }
 
   function hidingNames() { try { return localStorage.getItem('hs-hide-names') === '1'; } catch (e) { return false; } }
   function teacherCheck(k) {
