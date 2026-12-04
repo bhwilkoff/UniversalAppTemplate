@@ -892,3 +892,20 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Deploy order:** rooms Worker deployed before the site push. Tests 1035/1035. A probe against wrangler dev passed 20/20.
 - **Needs a real call:** host plus learner, following the agent's 10-step plan, including a planned In groups part in a Drive session.
 - **Choice for Ben, recommendation built:** what an open room marks for the debrief. Built: one box for a few words or a link, and a link is framed for everyone.
+
+### 2026-12-04, tick 38: Google's OAuth request; reply drafted, video storyboarded
+- **Google's request (Dec 4):**
+  - Show the "full operational functionality" of meetings.space.created and calendar.events.owned.
+  - Answer AI/ML questions. Its claims of AI use are not accurate.
+- **Checked in the code:**
+  - Calendar: create, then read, update (PATCH), and cancel (DELETE). The cancel comes from a cohort ending with sessions still to come, not from removing a session.
+  - Meet: Start a new call, a call per breakout room, and reading conference records and participants for calls the app made.
+  - No AI or ML model and no AI provider anywhere. The only AI-adjacent part is the member's own read-only MCP connector, which can return their session's Meet link.
+- **Done:**
+  - Privacy policy corrected: breakout calls and reading who is in them, nothing kept.
+  - Reply drafted (`~/.humanshaped/oauth-verification/reply-2026-12-04.md`, private).
+  - Video v2 storyboard written (`STORYBOARD-v2.md`).
+- **Next:**
+  - Film parts 1 and 2 with grants revoked.
+  - Update the Data Access justification and video link.
+  - Put the reply in Gmail as a draft with real links (Ben sends).
