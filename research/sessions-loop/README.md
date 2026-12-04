@@ -453,3 +453,10 @@ Leader Browser 2 at 1044 × 653 and @benhstest1, call gzg-fwhb-qtz, 9:31 to 9:42
 3. The learner's panel said "Try the website on your screen" while the model was locked.
 4. The leader's row never showed "1 has their own copy saved", though the copy saved.
 **Cleanup:** rooms called back, stage cleared, activity ended, both left; my own tabs closed. The test copy row (benhstest1, cohort a66a271a) stays as test data, to go with the test cohort.
+**Merged 1b87d9a6 (agent):**
+- **Leaders open a learner's saved model copy.** "Everyone's copies" carries the leaders-only marker; a copy opens locked, on the leader's own stage only. The learner's credit ends "Your copy:" with the You and your leaders marker, and the session page gets a Saved models list.
+- **Learners can come back early** is a checkbox at launch, checked by default, written to `groups.back_on_own`.
+- **The four model bugs are fixed.** For bug 4, the agent couldn't reproduce the missing count against the live relay. The count is now retold every 20 seconds, and diagnostics lines (`[model] …`) wait for the next real call.
+- **Migration** `20261203080000_leaders_read_model_copies.sql` applied after the code shipped, so the marker goes out with the switch: the switch is true and back_on_own defaults to true.
+- **Tests:** 918/918, and the policy suite +16 checks.
+**Next real call:** the copy count (with diagnostics), opening a learner's copy, Back to yours, the unchecked "come back early" box, and the learner's marker in Meet's stage frame.
