@@ -1627,6 +1627,10 @@
   // moment follow it.
   function drawVideoBits() {
     if (!window.VideoPart) return;
+    // A video in the panel's own stage needs room: at 16:10 the player was
+    // about 308 by 70 (found in the real call; YouTube needs 200 by 200).
+    var rs = S.svc ? S.svc.state() : null;
+    if (S.mini) S.mini.box.classList.toggle('is-video', !!(rs && rs.show === 'video' && rs.video));
     var a = document.activeElement;
     // Only a half-typed link or word holds the redraw (found in the real call: focus
     // left on Show kept the link box up after the video was on).
@@ -3875,7 +3879,7 @@
       box.setAttribute('aria-label', 'What is on the stage');
       f.title = 'What is on the stage';
       f.src = location.origin + '/addon/stage/?inpanel=1';
-      f.setAttribute('allow', 'clipboard-read; clipboard-write');
+      f.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; encrypted-media; picture-in-picture');
       box.appendChild(f);
       var pane = S.frame.pane('now');
       // A leader's card comes first (what to say, this part, the room); their
@@ -3883,6 +3887,7 @@
       if (S.pc) S.pc.el.appendChild(box);
       else if (pane) pane.insertBefore(box, pane.firstChild);
       S.mini = { box: box, frame: f, ready: false };
+      drawVideoBits();
     }
     if (S.mini) S.mini.box.hidden = !want;
   }
