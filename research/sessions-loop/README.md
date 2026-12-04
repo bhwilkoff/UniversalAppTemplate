@@ -561,3 +561,18 @@ Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 5:26 to 5:32 AM, site at e0
 - the learner panel's fold;
 - the header bookmark on the video part, with the row carrying `video_at`;
 - the room call showing only Ask your leader to come.
+
+### 2026-12-04, tick 26: the learner panel and the one bookmark pass in a real call
+Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 6:14 to 6:19 AM, site at 5bfd8c3e (stamps `b3`).
+- **One bookmark, leader on a video part:** after Play, the header icon said **"Bookmarked at 0:10 in the video."**. The `session_marks` row has `video_src = archive:DuckandC1951` and `video_at = 10`. The video card shows only Play or Pause, Back 10 s, and the watch line, with no Mark this moment.
+- **Learner panel, in order:**
+  - "Watch the video together"
+  - **▸ Show your work**, folded
+  - Ask your leader, with an outlined Send
+  - "The class sees you as benhstest1. Add your name" (no name is set)
+  - the footer, last
+
+  The stale "You asked your leader to come to Room 1 / Answered" from earlier calls is gone.
+- **The fold opens on one press and stays open** through ten seconds of redraws while the video plays.
+- **Deferred:** the room call showing only Ask your leader to come waits for the fresh-calls build (K6), which changes the launch.
+- **Cleanup:** paused, stage cleared, activity ended, both left, my tabs closed.
