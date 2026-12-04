@@ -1838,6 +1838,7 @@
       asking: !!asking, answered: r ? r.counts.answered : 0, here: r ? r.counts.here : 0,
       dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
       marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),
+      sorts: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'sort'; }),
       ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
       help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length + roomFlags().length
     }));
@@ -2262,7 +2263,14 @@
       }
       if (S.breakouts) S.breakouts.draw();
       if (S.isGuest) loadGuests();
-      var visible = S.checks.filter(function (k) { return L.kindOf(k) !== 'short' && (S.teaching || k.show_tally); });
+      // A learner reads a question's results once they are shown, or, for a
+      // question that lets each person see the answers after answering, once
+      // their own answer is in (ADDON-DESIGN.md, "See the answers after answering").
+      var visible = S.checks.filter(function (k) { return L.kindOf(k) !== 'short' && (S.teaching || L.seesResults(k, myAnswer(k))); });
+      // Other people's answers reach a learner's panel by no change it can
+      // hear, so while such a question is open the results are read again.
+      clearTimeout(S.afterTimer);
+      if (!S.teaching && S.checks.some(function (k) { return k.state === 'open' && k.see_after && !k.show_tally && myAnswer(k); })) S.afterTimer = setTimeout(refreshLive, POLL);
       // A question asked again (R17) needs its first results too, even closed.
       S.checks.forEach(function (k) {
         if (!k.rerun_of || visible.indexOf(k) < 0) return;
@@ -3792,7 +3800,7 @@
     if (a.a !== 'answer' || S.teaching) return;
     var k = S.checks.filter(function (x) { return x.id === a.id && x.state === 'open'; })[0];
     if (!k) { var at = partNow(); S.heldAnswer = at ? { key: at.key, act: a, at: Date.now() } : null; return sendHeld(); }
-    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.picks ? { picks: a.picks } : { choice: a.choice });
+    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.sorted ? { sorted: a.sorted } : a.picks ? { picks: a.picks } : { choice: a.choice });
     if (row.error) return;
     if (row.value == null) delete row.value;
     sendAnswer(k, row);
@@ -3805,7 +3813,9 @@
     var said = L.answerText(k, answer);
     if (said) card.appendChild(el('p', 'small', 'You answered: ' + said));
     // A dot or mark question's results are its own field, with everyone's dots or marks on it.
-    var dotted = onPicture(k), shownDots = dotted && k.show_tally ? L.results(k, S.results[k.id]) : null;
+    // With See the answers after answering, they show once this person's answer is in.
+    var sees = L.seesResults(k, answer);
+    var dotted = onPicture(k), shownDots = dotted && sees ? L.results(k, S.results[k.id]) : null;
     card.appendChild(Q.answer(k, answer, {
       draft: drafts[k.id],
       field: dotted ? dotPicture(k) : null,
@@ -3814,7 +3824,7 @@
       onSend: function (row) { return sendAnswer(k, row); }
     }));
     if (shownDots) card.appendChild(el('p', 'small', L.counted(shownDots.total, 'person', 'people') + (shownDots.kind === 'mark' ? ' marked, with no names' : ' placed dots, with no names')));
-    else if (k.show_tally && L.kindOf(k) !== 'short') card.appendChild(resultsOf(k));
+    else if (sees) card.appendChild(resultsOf(k));
     return card;
   }
 
@@ -3857,7 +3867,7 @@
     var f = askFields.read();
     var parsed = L.parseQuestion(f);
     if (parsed.error) { $('[data-ask-status]').textContent = parsed.error; return; }
-    ask([Object.assign({ question_id: f.question_id, show_tally: $('[data-ask-tally]').checked }, parsed)]).then(function (ok) {
+    ask([Object.assign({ question_id: f.question_id, show_tally: $('[data-ask-tally]').checked, see_after: $('[data-ask-after]').checked }, parsed)]).then(function (ok) {
       if (ok) { askFields.reset(); if (S.fitTally) S.fitTally(); }
     });
   });
@@ -3881,7 +3891,12 @@
       // A dot or mark question shows no one's dots or marks until it is revealed
       // (ADDON-DESIGN.md, "Put a dot on it", "Mark it up"), so it has no live results to offer.
       var tallyLabel = $('[data-ask-tally]') && $('[data-ask-tally]').closest('label'), kindSel = askFields.el.querySelector('select[name="kind"]');
-      function fitTally() { if (tallyLabel && kindSel) tallyLabel.hidden = kindSel.value === 'dot' || kindSel.value === 'mark'; }
+      // Words in their own words have no results to see after answering.
+      var afterLabel = $('[data-ask-after]') && $('[data-ask-after]').closest('label');
+      function fitTally() {
+        if (tallyLabel && kindSel) tallyLabel.hidden = kindSel.value === 'dot' || kindSel.value === 'mark';
+        if (afterLabel && kindSel) afterLabel.hidden = kindSel.value === 'short';
+      }
       if (kindSel) { kindSel.addEventListener('change', fitTally); fitTally(); S.fitTally = fitTally; }
     });
   }
@@ -3916,7 +3931,7 @@
       });
     }));
     else acts.appendChild(button('Ask it now', 'btn-primary', function () {
-      ask([Object.assign({ show_tally: $('[data-ask-tally]').checked }, q)], status);
+      ask([Object.assign({ show_tally: $('[data-ask-tally]').checked, see_after: $('[data-ask-after]').checked || !!q.see_after }, q)], status);
     }));
     acts.appendChild(status);
     box.appendChild(acts);
@@ -3929,7 +3944,12 @@
   // A Writing part asks in words too: its stage says to write, and the
   // panel has to give the place to do it (found in a real call: it gave none).
   function plannedAsk(part) {
-    if (part.kind === 'question') return L.fromScene(part.config);
+    if (part.kind === 'question') {
+      var q = L.fromScene(part.config);
+      // A part can let each person see the answers once they answer (scenes.config.see_after).
+      if (q && part.config.see_after === true) q.see_after = true;
+      return q;
+    }
     if (part.kind === 'reflection') return L.fromScene(Object.assign({}, part.config, { kind: 'short' }));
     return null;
   }
@@ -4136,7 +4156,7 @@
       answerable: !S.teaching,
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate()) || {}).stage,
-      mineOf: function (k) { var x = myAnswer(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) ? x.value : undefined, dots: L.kindOf(k) === 'dot' ? x.value : undefined, marks: L.kindOf(k) === 'mark' ? x.value : undefined, body: x.body } : null; },
+      mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),
       doc: partDoc(part),

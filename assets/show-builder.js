@@ -363,6 +363,10 @@
       tally.type = 'checkbox'; tally.name = 'show_tally'; tally.checked = !!c.show_tally;
       tallyL.appendChild(tally); tallyL.appendChild(document.createTextNode(' Everyone sees the counts'));
       call.appendChild(tallyL);
+      var afterL = el('label', 'check'), after = el('input');
+      after.type = 'checkbox'; after.name = 'see_after'; after.checked = !!c.see_after;
+      afterL.appendChild(after); afterL.appendChild(document.createTextNode(' Each person sees the answers after answering'));
+      call.appendChild(afterL);
       var rerun = pick('rerun_of', asks, c.rerun_of);
       var rerunL = callField('Ask an earlier question again', rerun);
       var roomBox = el('div', 'part-call-rooms');
@@ -398,7 +402,7 @@
       function callValues() {
         return {
           show_url: showUrl.value, show_name: showName.value, feature: feature.value, feature_count: fcount.value, results_of: resultsOf.value,
-          show_tally: tally.checked, rerun_of: rerun.value, count: rcount.value, by: (call.querySelector('[name=by]:checked') || {}).value,
+          show_tally: tally.checked, see_after: after.checked, rerun_of: rerun.value, count: rcount.value, by: (call.querySelector('[name=by]:checked') || {}).value,
           sorting: sorting.value, group_docs: docs ? docs.get() : (c.group_docs || []),
           workbooks: Array.prototype.map.call(wbBox.querySelectorAll('input:checked'), function (b) { return b.value; })
         };
@@ -409,12 +413,13 @@
         fcountL.hidden = !feature.value || feature.value === 'group';
         resultsL.hidden = !earlier.length;
         tallyL.hidden = k !== 'question';
+        afterL.hidden = k !== 'question';
         rerunL.hidden = k !== 'question' || !earlier.length;
         roomBox.hidden = k !== 'rooms';
       }
       call.addEventListener('input', fitCall);
       call.addEventListener('change', fitCall);
-      call.open = !!(c.show || c.feature || c.results_of || c.rerun_of || c.groups || c.group_size || (c.group_docs || []).length || (c.workbooks || []).length);
+      call.open = !!(c.show || c.feature || c.results_of || c.rerun_of || c.see_after || c.groups || c.group_size || (c.group_docs || []).length || (c.workbooks || []).length);
 
       function fitKind() {
         var k = S.kind(kindSel.value);

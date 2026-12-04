@@ -145,9 +145,11 @@
       // order, with the counts beside them once shown (Week 2: a question
       // planned with its results showing drew only bars, and nobody could answer).
       var pickable = view.answerable && ['choice', 'scale', 'multi'].indexOf(view.kind) >= 0 && (view.choices || []).length;
+      // A sort's cards are drawn by drawSort, never as a list of choices.
+      var sorting = view.kind === 'sort';
       var byLabel = {};
       if (count) count.rows.forEach(function (r) { byLabel[r.label] = r; });
-      var rows = pickable ? view.choices.map(function (c) { return Object.assign({}, byLabel[c] || {}, { label: c }); })
+      var rows = sorting ? [] : pickable ? view.choices.map(function (c) { return Object.assign({}, byLabel[c] || {}, { label: c }); })
         : count && count.rows.length ? count.rows : (view.choices || []).map(function (c) { return { label: c }; });
       var ul = $('[data-choices]'); ul.replaceChildren();
       ul.hidden = !rows.length;
@@ -191,15 +193,16 @@
       });
       ul.classList.toggle('counted', !!(count && count.rows.length));
       drawDots(view);
+      drawSort(view);
       drawWriting();
       // Once a learner's answer is saved, their stage says so (Week 2: nobody
       // could tell whether pressing had answered).
-      var ap = $('[data-answer-panel]'), saved = view.mine && (view.mine.choice || (view.mine.picks || []).length || (view.mine.dots || []).length || (view.mine.marks || []).length || view.mine.body);
+      var ap = $('[data-answer-panel]'), saved = L.hasAnswer(view.mine);
       if (!ap.dataset.base) ap.dataset.base = ap.textContent;
       // Only a learner who can answer reads a line here: that their answer is
       // in, or, for an order (answered in the panel), where to answer.
       var inPanel = view.answerable && view.kind === 'rank' && !saved;
-      ap.textContent = view.answerable && saved ? 'Your answer is in. You can change it until the question closes.' : ap.dataset.base;
+      ap.textContent = view.answerable && saved ? (count && count.early ? 'Your answer is in. Here is how everyone has answered so far.' : 'Your answer is in. You can change it until the question closes.') : ap.dataset.base;
       ap.classList.toggle('is-in', !!(view.answerable && saved));
       ap.hidden = !((view.answerable && saved) || inPanel);
       var words = $('[data-words]'); words.replaceChildren();
@@ -211,8 +214,9 @@
       $('[data-rerun-key]').hidden = !(count && count.rows.some(function (r) { return r.before != null; }));
       $('[data-count-total]').textContent = count ? (view.kind === 'dot' ? L.counted(count.total, 'person', 'people') + ' placed dots so far, with no names.'
         : view.kind === 'mark' ? L.counted(count.total, 'person', 'people') + ' marked so far, with no names.' + (count.more ? ' Showing ' + count.marks.length + ' of ' + (count.marks.length + count.more) + ' marks.' : '')
+        : view.kind === 'sort' ? L.counted(count.total, 'person', 'people') + ' sorted so far, with no names.'
         : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
-    } else drawDots(null);
+    } else { drawDots(null); drawSort(null); }
     if (view.mode === 'rooms') drawRooms(view.rooms);
     if (view.mode === 'path') {
       var pr = $('[data-path-rows]'); pr.replaceChildren();
@@ -523,6 +527,49 @@
   // field. A learner places their own dots, or draws their own marks, on it
   // here and their panel saves them; once the leader shows the results,
   // everyone's appear on it, with no names.
+  // Sort into groups: before the results, a learner sorts the cards into the
+  // piles here, by tapping or dragging, and their panel saves the sort once
+  // every card is in a pile; with the results shown, how many put each card
+  // in each pile.
+  var sortKey = null, sortApi = null, sortPending = null;
+  function drawSort(v) {
+    var box = $('[data-sort]'), QV = window.QuestionView;
+    if (!box) return;
+    if (!v || v.kind !== 'sort' || !QV || !QV.sortField || !v.piles) {
+      box.hidden = true;
+      if (sortKey) { box.replaceChildren(); sortKey = null; sortApi = null; sortPending = null; }
+      return;
+    }
+    box.hidden = false;
+    var cards = v.count && v.count.cards ? v.count.cards : null;
+    if (cards) {
+      // The results replace the cards; a learner who has answered keeps no
+      // field to sort in, since their panel can change the answer.
+      var rkey = 'r|' + v.id + '|' + JSON.stringify(cards);
+      if (rkey === sortKey) return;
+      sortKey = rkey; sortApi = null; sortPending = null;
+      box.replaceChildren(QV.sortResults({ piles: v.piles, cards: cards }));
+      box.classList.toggle('many', cards.length > 6);
+      return;
+    }
+    var mine = v.mine && v.mine.sorted ? v.mine.sorted : [];
+    // What this person is sorting stays while it is incomplete or being saved.
+    if (sortPending && sortPending.id === v.id && (sortPending.left || Date.now() - sortPending.at < 4000) && JSON.stringify(mine) !== JSON.stringify(sortPending.sorted)) mine = sortPending.sorted;
+    else sortPending = null;
+    var key = [v.id, v.answerable, v.piles.join('/'), (v.choices || []).join('/')].join('|');
+    if (key === sortKey && sortApi) { sortApi.set(mine); return; }
+    sortKey = key;
+    box.classList.toggle('many', (v.choices || []).length > 6);
+    sortApi = QV.sortField({
+      piles: v.piles, cards: v.choices || [], mine: mine, layout: 'columns',
+      onChange: v.answerable ? function (s) {
+        var left = s.filter(function (x) { return !x; }).length;
+        sortPending = { id: v.id, sorted: s, at: Date.now(), left: left };
+        if (!left) act({ a: 'answer', id: v.id, sorted: s });
+      } : null
+    });
+    box.replaceChildren(sortApi.el);
+  }
   var dotKey = null, dotApi = null, dotPending = null;
   function drawDots(v) {
     var box = $('[data-dots]'), QV = window.QuestionView;
@@ -901,7 +948,7 @@
     drawReactions({ floats: [], stance: st && st.total ? st : null });
   }
   function roomAct(a) {
-    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks });
+    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted });
     else if (a.a === 'deck') {
       editText = String(a.text || ''); store(TALK, editText);
       clearTimeout(deckTimer);
@@ -1291,7 +1338,7 @@
         // Stances only while the leader has them open, and never while a
         // question waits for this person's answer (Week 2: a learner pressed
         // Agree believing it answered).
-        var mineIn = v.mine && (v.mine.choice || (v.mine.picks || []).length || (v.mine.dots || []).length || (v.mine.marks || []).length || v.mine.body);
+        var mineIn = L.hasAnswer(v.mine);
         var stanceOn = !!v.stances && !(v.mode === 'check' && v.answerable && !mineIn);
         if (!v.stances) stageStance = null;
         root.querySelectorAll('.stage-stance').forEach(function (b) { b.hidden = !stanceOn; b.setAttribute('aria-pressed', String(!!stageStance && b.getAttribute('data-stance-id') === stageStance)); });

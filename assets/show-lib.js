@@ -129,7 +129,7 @@
   // What a part keeps that its form does not edit, for the kind it is now:
   // any part's document, featuring, and earlier question; a breakout's
   // groups and workbooks; a question's count setting and rerun.
-  var CARRIED = { any: ['show', 'results_of', 'feature', 'feature_count'], rooms: ['groups', 'group_size', 'sorting', 'group_docs', 'workbooks'], question: ['show_tally', 'rerun_of'] };
+  var CARRIED = { any: ['show', 'results_of', 'feature', 'feature_count'], rooms: ['groups', 'group_size', 'sorting', 'group_docs', 'workbooks'], question: ['show_tally', 'see_after', 'rerun_of'] };
   function carriedConfig(k, config) {
     var out = {};
     config = config || {};
@@ -157,6 +157,7 @@
     if (/^[0-9a-f-]{36}$/.test(v.results_of || '')) out.results_of = v.results_of;
     if (k === 'question') {
       if (v.show_tally) out.show_tally = true;
+      if (v.see_after) out.see_after = true;
       if (/^[0-9a-f-]{36}$/.test(v.rerun_of || '')) out.rerun_of = v.rerun_of;
     }
     if (k === 'rooms') {
@@ -197,7 +198,17 @@
     if (c.template && String(c.template).length > 60) return 'Keep the template’s name under 60 characters.';
     if (k.key === 'video' && !c.video) return 'Paste the video’s link: YouTube, archive.org, or a video file.';
     if (c.video != null && (typeof c.video !== 'string' || !/^https:\/\//.test(c.video) || c.video.length > 2000)) return 'Use the video’s whole https address.';
-    if (c.options) {
+    // Sort into groups keeps its piles, then its cards, as its options, and
+    // points says how many are piles (LiveLib.sortPiles).
+    if (c.kind === 'sort') {
+      if (!(Number.isInteger(c.points) && c.points >= 2 && c.points <= 4)) return 'Give two to four piles.';
+      var all = c.options || [];
+      if (all.length < c.points + 2 || all.length > c.points + 12) return 'Give two to twelve cards.';
+      for (var s = 0; s < all.length; s++) {
+        var w = String(all[s] || '');
+        if (!w || w.length > (s < c.points ? 60 : 120)) return s < c.points ? 'Keep each pile’s name under 60 characters.' : 'Keep each card to one line, under 120 characters.';
+      }
+    } else if (c.options) {
       if (c.options.length < 2 || c.options.length > 8) return 'A question with choices needs two to eight of them.';
       for (var i = 0; i < c.options.length; i++) {
         var o = String(c.options[i] || '');
@@ -207,7 +218,7 @@
     // A question's kind (R4): the ones with choices need them, a scale
     // needs its points, and its two ends are the only options it takes.
     if (c.kind != null) {
-      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
+      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
       if (['multi', 'rank'].indexOf(c.kind) >= 0 && !c.options) return 'A question with choices needs two to eight of them.';
       if (c.kind === 'scale' && !(Number.isInteger(c.points) && c.points >= 3 && c.points <= 10)) return 'A scale has from three to ten points.';
       if (c.kind === 'scale' && c.options && c.options.length !== 2) return 'A scale takes words for its two ends, or none.';
@@ -217,7 +228,7 @@
       if (c.kind === 'mark' && c.options) return 'A Mark it up question has no choices.';
       if (c.kind === 'mark' && c.points != null && !(Number.isInteger(c.points) && c.points >= 1 && c.points <= 3)) return 'Each person draws one, two, or three marks.';
     }
-    if (c.points != null && c.kind !== 'scale' && c.kind !== 'dot' && c.kind !== 'mark') return 'Only a scale has points.';
+    if (c.points != null && c.kind !== 'scale' && c.kind !== 'dot' && c.kind !== 'mark' && c.kind !== 'sort') return 'Only a scale has points.';
     if (c.room_scenes) {
       if (c.room_scenes.length > 12) return 'A room can run at most twelve scenes.';
       for (var j = 0; j < c.room_scenes.length; j++) {
@@ -251,9 +262,13 @@
       if (qk === 'scale') {
         var n = Number(c.points) || 0, ends = c.options || [];
         for (var i = 1; i <= n && i <= 10; i++) p.items.push(i === 1 && ends[0] ? '1 (' + ends[0] + ')' : i === n && ends[1] ? i + ' (' + ends[1] + ')' : String(i));
+      } else if (qk === 'sort') {
+        // A sort's options are its piles and then its cards (LiveLib.sortPiles).
+        var np = Number(c.points) || 0;
+        p.items = (c.options || []).slice(np, np + 12);
       } else if (qk !== 'words' && qk !== 'short') p.items = (c.options || []).slice(0, 8);
       // The room reads this on the main stage, so it speaks to learners.
-      p.note = qk === 'short' ? 'Only your leaders read the answers.' : 'No names are shown.';
+      p.note = qk === 'short' ? 'Only your leaders read the answers.' : qk === 'sort' ? 'Piles: ' + (c.options || []).slice(0, Number(c.points) || 0).join(', ') + '. No names are shown.' : 'No names are shown.';
     } else if (k.key === 'presenter') {
       p.note = c.prompt || 'The work being shown fills the stage.';
     } else if (k.key === 'design') {

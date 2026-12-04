@@ -144,7 +144,7 @@ Measured in a real call: each person's stage takes their own clicks and keys, Me
 | On the stage | Who | How |
 |---|---|---|
 | A live app | A learner chooses Show my app to everyone under Show your work; the leader presses Show it in Now, or shows anyone's from Tools | Everyone gets their own working copy, so a class can use it at once. Every route checks the page first, and a page that refuses framing never goes up (Show your work, below) |
-| A question | Learners, on the stage | Choices are buttons, words are typed there, a dot is pressed onto the picture, and a mark is drawn on it. The panel saves them |
+| A question | Learners, on the stage | Choices are buttons, words are typed there, a dot is pressed onto the picture, a mark is drawn on it, and cards are sorted into piles. The panel saves them |
 | Reactions | Everyone | A centered strip at the very foot of the stage, with a lane above it where sent reactions float; every view ends above both, so they never cover what is shown (Ben, November 11, 2026) |
 | A classmate's app, for one person | A learner, from their classmates' apps | Open it on my screen shows it on that learner's own stage only, never everyone's, until Back to the class; nothing is written to the shared show |
 | The board | Everyone | It fills the stage, with every Excalidraw tool but its AI (DECISIONS.md, November 24, 2026). Write a note at the foot; a note is one card that resizes from any side, with its writer and its votes under it and Vote on the card. Anyone can follow a person; a leader can bring everyone to one place, lock it, or clear it. Saving and copying open a small window, because Meet blocks both. A name leaves its notes when that account is deleted |
@@ -192,6 +192,24 @@ Some questions are answered by marking the source itself: circle what you would 
 2. **Each person draws their own marks on their own copy.** One mark, or up to three when the leader allows it, each a short freehand stroke. A learner draws on their own stage, and each new mark past the limit replaces their oldest; their panel holds the same picture, smaller, with Send my answer and Clear my marks, since someone who wants to redo should not have to draw over themselves. A stroke is kept as points across and down the picture, close points dropped as it is drawn, so it lands in the same place on a phone and on a wide stage and stays small.
 3. **Nobody sees anyone else's marks until the leader reveals them.** Then every mark appears at once on every stage, overlaid, with no names and in no order: the strokes are sorted by where each starts, so even the order they came in is gone. A stage shows at most two hundred marks and says how many more there are. Only the leader sees the marks in their panel before then, and like a dot question it has no live results.
 4. **The leader reads counts, not marks by name.** The part's card says how many have marked ("2 of 3 marked"), and Read the answers says who drew how many, never what.
+
+## Sort into groups (December 4, 2026)
+
+Some questions are answered by sorting: which of these features would you keep, cut, or not decide yet; which user needs are about trust and which about speed (research/sessions-loop/R3-platforms.md, item 7, Desmos's card sort). The interesting part is never the right answer. It is the cards the class splits on, so the disagreements are the discussion.
+
+1. **The leader gives the piles and the cards.** Two to four piles, each a short name, and two to twelve cards, each a line. A question keeps its piles first and then its cards as its choices, with how many piles there are, so every place that carries a question carries a sort too.
+2. **Each person sorts on their own copy.** On their own stage, the cards still to sort sit in a row at the top and each pile is a column under it: a learner taps a card and then a pile, or drags the card there, and taps a sorted card to move it again. Their panel holds the same cards as rows, each with a button for every pile, which is how a phone at 320 pixels sorts. An answer is in only once every card is in a pile; the stage sends it then, and the panel's Send my answer says what is missing until then.
+3. **Nobody sees anyone else's sort until the results are shown.** The results are a grid with no names: a row for each card and a column for each pile, each count shaded by its share of that card. The cards people split on most come first, marked at the edge, and the cards everyone agreed on fall to the bottom. A sort can have live results, like a choice, since a count says nothing about a person.
+4. **The leader reads counts and, in Read the answers, each person's sort,** as they read each person's choice for a choice question. The part's card says how many have sorted ("2 of 3 sorted").
+
+## See the answers after answering (December 4, 2026)
+
+A learner commits to their own answer first, then compares (research/sessions-loop/R3-platforms.md, item 6, Desmos's "classmates' answers appear after you answer"). It is a setting on a question, not a kind: any question but In their own words can have it.
+
+1. **The setting is "Each person sees the answers after answering",** beside "Show everyone the results as answers come in" when a leader asks a question, on the part in the Plan page and the Drive editor, and in an open room's Ask a question.
+2. **Once a person's answer is in, their own panel and their own stage show the results,** exactly as the leader's reveal shows them, with no names: the bars, the words, every dot or mark, or the sort grid. Before they answer they see nothing of anyone's. Their stage says "Your answer is in. Here is how everyone has answered so far." They can still change their answer until the question closes.
+3. **It never shows anyone more than a reveal would.** The leader still reveals to everyone when they choose, and a leader who never reveals still has a class that compared. The database gives the results only to someone in the cohort whose own answer is in; taking the answer back takes the results away.
+4. **A learner's panel reads the results again every fifteen seconds while such a question is open,** since other people's answers reach it by no change it can hear. In an open room the relay sends the counts with the room, and each guest's page shows them only once that guest has answered; for a dot or mark question that means the dots and marks travel before the reveal, which only a person reading the page's code could see.
 
 ## A tied guest is that member
 

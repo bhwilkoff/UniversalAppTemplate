@@ -132,6 +132,20 @@ question it has no choices, and Each person draws says one mark, up to two,
 or up to three; the picture is found the same way, and the count goes with
 it into a file.
 
+**Sort into groups (December 4, 2026).** How they answer also offers Sort
+into groups, for a question answered by putting cards into piles: keep, cut,
+or not sure; trust or speed. It keeps two to four Piles and two to twelve
+Cards, each a line, and the stage drawing shows the piles over the cards.
+Both go with it into a file, and the piles come first in a cohort part's
+choices (ADDON-DESIGN.md, "Sort into groups").
+
+**See the answers after answering (December 4, 2026).** Any question but In
+their own words can say "Each person sees the answers after answering": each
+learner sees the results, with no names, once their own answer is in, before
+the leader reveals them or without that. A cohort part keeps it with the
+part's other settings for the call, beside "Everyone sees the counts", and a
+file keeps it on the question.
+
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach
 the stage). Slides keep theirs as each slide's spoken words in the slide studio, so a slides part has no second notes field. Words on screens follow session-content-rules: a title that
@@ -141,7 +155,7 @@ states the one point, a few short lines at most.
 
 - Field labels are what the field holds, three words at most: Title, What
   everyone sees, What everyone answers, How they answer, Choices, Each
-  person places, Each person draws, Website, Minutes, Your notes.
+  person places, Each person draws, Piles, Cards, Website, Minutes, Your notes.
 - Gone: Its name, Its name in the plan, Put it away, Card, Clock, Words on
   every stage, Chosen: (a model), Connect your Drive to add pictures (a
   file opened from Drive is already connected).

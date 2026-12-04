@@ -3,12 +3,12 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
 const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook', 'video'];
-const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark'];
+const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort'];
 export const TAKE_OVER_MS = 60000;
 
 function text(v, n) { return String(v == null ? '' : v).replace(/\u0000/g, '').slice(0, n); }
@@ -202,6 +202,24 @@ function allMarks(answers) {
   return every.length > marks.length ? { marks, more: every.length - marks.length } : { marks };
 }
 
+// A Sort into groups answer (assets/live-lib.js cleanSort keeps the same
+// rule): the pile (from one) each card went in, every card sorted, or null.
+export function cleanSort(list, piles, cards) {
+  if (!Array.isArray(list) || list.length !== cards || !(piles >= 2)) return null;
+  return list.every((v) => Number.isInteger(v) && v >= 1 && v <= piles) ? list.slice() : null;
+}
+// A sort's question from what the host typed: the piles, then the cards, as
+// its choices, with points saying how many are piles; null when it is not one.
+function sortQuestion(m) {
+  const piles = int(m.points, 0, LIMITS.piles);
+  const all = Array.isArray(m.choices) ? m.choices : [];
+  if (piles < 2 || all.length < piles + 2) return null;
+  const names = all.slice(0, piles).map((c) => line(c, LIMITS.pile));
+  const cards = all.slice(piles, piles + LIMITS.cards).map((c) => line(c, LIMITS.choice));
+  if (names.some((n) => !n) || new Set(names).size !== names.length || cards.some((c) => !c)) return null;
+  return { choices: names.concat(cards), points: piles };
+}
+
 export function repoOk(owner, repo) { return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner || '') && /^[A-Za-z0-9._-]{1,100}$/.test(repo || '') && !/^\.+$/.test(repo); }
 
 // What everyone may see. Who answered what never leaves the room.
@@ -223,10 +241,18 @@ export function summary(room) {
     all.forEach((a) => { if (Array.isArray(a.order) && a.order.length === n) { count += 1; a.order.forEach((c, at) => { sum[c - 1] += at + 1; }); } });
     out.places = sum.map((s) => (count ? Math.round((s / count) * 100) / 100 : null));
   }
-  // The dots go to everyone only once the host reveals them; before, the count alone.
-  if (q.kind === 'dot' && q.reveal) out.dots = allDots(all);
+  // Sort into groups: for each card, how many put it in each pile.
+  if (q.kind === 'sort') {
+    const piles = q.points, cards = q.choices.length - piles;
+    out.piles = Array.from({ length: cards }, () => new Array(piles).fill(0));
+    all.forEach((a) => { if (Array.isArray(a.sorted) && a.sorted.length === cards) a.sorted.forEach((p, i) => { if (p >= 1 && p <= piles) out.piles[i][p - 1] += 1; }); });
+  }
+  // The dots go to everyone only once the host reveals them, or, when each
+  // person sees the answers after answering, from the start (their own page
+  // shows them only once they have answered); before, the count alone.
+  if (q.kind === 'dot' && (q.reveal || q.seeAfter)) out.dots = allDots(all);
   // The same for marks.
-  if (q.kind === 'mark' && q.reveal) Object.assign(out, allMarks(all));
+  if (q.kind === 'mark' && (q.reveal || q.seeAfter)) Object.assign(out, allMarks(all));
   if (q.kind === 'words') {
     const by = {};
     all.forEach((a) => { const w = line(a.body, 60).toLowerCase(); if (w) by[w] = (by[w] || 0) + 1; });
@@ -250,7 +276,7 @@ export function publicRoom(room, here) {
   const use = room.page && room.page.use;
   return {
     on: room.on, host: room.host, hostName: room.hostName, title: room.title, goals: room.goals || [], talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
-    question: q ? { id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open } : null,
+    question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}) : null,
     summary: summary(room),
     notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead') && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
     people: here.people.slice(0, LIMITS.people), here: here.count, hostHere: here.hostHere, stages: here.stages,
@@ -300,6 +326,10 @@ function cleanAnswer(q, m) {
   if (q.kind === 'mark') {
     const marks = cleanMarks(m.marks, q.points || 1);
     return marks ? { marks } : null;
+  }
+  if (q.kind === 'sort') {
+    const sorted = cleanSort(m.sorted, q.points, q.choices.length - q.points);
+    return sorted ? { sorted } : null;
   }
   if (q.kind === 'multi') {
     if (!Array.isArray(m.picks)) return null;
@@ -369,8 +399,12 @@ export function apply(room, who, m, now, opts) {
       if (!kind || !prompt) return { error: 'Write the question first.' };
       const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
       if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
+      const sort = kind === 'sort' ? sortQuestion(m) : null;
+      if (kind === 'sort' && !sort) return { error: 'Give two to four piles and at least two cards.' };
       room.seq += 1;
-      room.question = { id: 'q' + room.seq, kind, prompt, choices: kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices, points: kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' || kind === 'mark' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
+      room.question = { id: 'q' + room.seq, kind, prompt, choices: sort ? sort.choices : kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices, points: sort ? sort.points : kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' || kind === 'mark' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
+      // See the answers after answering: each person's page shows the results once they have answered.
+      if (m.seeAfter === true && kind !== 'short') room.question.seeAfter = true;
       room.answers = {}; room.show = 'question';
       return { room: true };
     }

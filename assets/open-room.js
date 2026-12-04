@@ -34,7 +34,7 @@
   function mount(o) {
     var box = o.root.querySelector('[data-state="open"]');
     var room = null, you = null, F = null, frameRole = null, online = true, ended = false, stageOn = false;
-    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, rankDraft = null, markDraft = null, lastWb = null, mine = null, tool = null, newSha = null, confirmEnd = false, watching = false;
+    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     var talk = get(TALK) || R.STARTER, repo = R.repoOf(get(REPO) || ''), lobby = null, person = { name: o.name, member: o.member, github: o.github || '' };
     var status = el('p', 'small'); status.setAttribute('role', 'status');
@@ -365,6 +365,7 @@
         li.appendChild(b); list.appendChild(li);
       });
       if (r.rows.length) pane.appendChild(list);
+      if (q.kind === 'sort' && window.QuestionView && window.QuestionView.sortResults && r.cards.length) pane.appendChild(window.QuestionView.sortResults(r));
       // The host sees the dots before revealing them (the relay's words
       // message); everyone else, once they are revealed.
       if (q.kind === 'dot' && window.QuestionView) {
@@ -376,7 +377,8 @@
         pane.appendChild(window.QuestionView.markField({ svg: roomSlide(), all: marked.marks, max: L.MARKS }).el);
         if (marked.more) pane.appendChild(el('p', 'small', 'Showing ' + marked.marks.length + ' of ' + (marked.marks.length + marked.more) + ' marks.'));
       }
-      pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : q.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
+      pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : q.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked, with no names.' : q.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
+      if (q.kind === 'sort' && r.note) pane.appendChild(el('p', 'small', r.note));
     }
     // The slide the room is on, as the picture a dot or mark question is answered on.
     function roomSlide() { return window.QuestionView ? window.QuestionView.slideSvg({ text: shown(), at: room.at, shown: room.shown }) : ''; }
@@ -692,7 +694,7 @@
       if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
       // The room: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
-      C.lines(K.roomLines({ asking: room.show === 'question', dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
+      C.lines(K.roomLines({ asking: room.show === 'question', dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
       everyoneSees(roomBox);
       C.adjustBox.hidden = true;
@@ -755,14 +757,17 @@
       var q = room.question, a = mine && mine.id === q.id ? mine.answer : null;
       pane.appendChild(el('h2', null, q.prompt));
       var kind = q.kind;
+      // The results, once revealed, or once this person has answered a
+      // question that lets each person see the answers after answering.
+      var sees = !!a && (q.reveal || q.seeAfter === true);
       if (kind === 'dot' && window.QuestionView) {
         var most = L.dotCount(q.points);
         pane.appendChild(el('p', 'small', most > 1 ? 'Press the slide to place up to ' + most + ' dots. Press again to move the nearest.' : 'Press the slide to place your dot. Press again to move it.'));
-        pane.appendChild(window.QuestionView.dotField({ svg: roomSlide(), mine: a && a.dots, all: a && q.reveal ? L.results(q, room.summary || {}).dots : [], max: most, onChange: function (d) { send({ t: 'answer', id: q.id, dots: d }); } }).el);
-        if (a && q.reveal) pane.appendChild(el('p', 'small', L.counted(L.results(q, room.summary || {}).total, 'person', 'people') + ' placed dots, with no names.'));
+        pane.appendChild(window.QuestionView.dotField({ svg: roomSlide(), mine: a && a.dots, all: sees ? L.results(q, room.summary || {}).dots : [], max: most, onChange: function (d) { send({ t: 'answer', id: q.id, dots: d }); } }).el);
+        if (sees) pane.appendChild(el('p', 'small', L.counted(L.results(q, room.summary || {}).total, 'person', 'people') + ' placed dots, with no names.'));
         return;
       } else if (kind === 'mark' && window.QuestionView) {
-        var allowed = L.markCount(q.points), shownMarks = a && q.reveal ? L.results(q, room.summary || {}) : null;
+        var allowed = L.markCount(q.points), shownMarks = sees ? L.results(q, room.summary || {}) : null;
         if (!markDraft || markDraft.id !== q.id) markDraft = { id: q.id, marks: a && a.marks ? a.marks : [] };
         pane.appendChild(el('p', 'small', allowed > 1 ? 'Draw on the slide, up to ' + allowed + ' marks. Another replaces your oldest.' : 'Draw your mark on the slide. Drawing again replaces it.'));
         var mf = window.QuestionView.markField({ svg: roomSlide(), mine: markDraft.marks, all: shownMarks ? shownMarks.marks : [], max: allowed, onChange: function (m) { markDraft = { id: q.id, marks: m }; send({ t: 'answer', id: q.id, marks: m }); } });
@@ -771,6 +776,20 @@
         pane.appendChild(clear);
         if (shownMarks) pane.appendChild(el('p', 'small', L.counted(shownMarks.total, 'person', 'people') + ' marked, with no names.'));
         return;
+      } else if (kind === 'sort' && window.QuestionView && window.QuestionView.sortField) {
+        // The sort being made survives the room redrawing as others answer.
+        var cardsN = L.sortCards(q).length;
+        if (!sortDraft || sortDraft.id !== q.id) sortDraft = { id: q.id, sorted: a && a.sorted ? a.sorted.slice() : [] };
+        pane.appendChild(el('p', 'small', 'Choose a pile for each card.'));
+        pane.appendChild(window.QuestionView.sortField({ piles: L.sortPiles(q), cards: L.sortCards(q), mine: sortDraft.sorted, layout: 'rows', onChange: function (s) { sortDraft.sorted = s; } }).el);
+        var sortLine = el('p', 'small'); sortLine.setAttribute('role', 'status');
+        pane.appendChild(btn(a ? 'Change my answer' : 'Send my answer', 'btn-secondary', function () {
+          var s = L.cleanSort(sortDraft.sorted, L.sortSize(q), cardsN);
+          if (!s) { sortLine.textContent = 'Put every card in a pile.'; return; }
+          sortLine.textContent = '';
+          send({ t: 'answer', id: q.id, sorted: s });
+        }));
+        pane.appendChild(sortLine);
       } else if (kind === 'rank' && window.QuestionView && window.QuestionView.rankList) {
         // The order being made survives the room redrawing as others answer.
         var n = q.choices.length;
@@ -799,7 +818,7 @@
         });
         pane.appendChild(wrap);
       }
-      if (a && q.reveal) bars(pane);
+      if (sees) bars(pane);
     }
     function noteList(pane, host) {
       var ul = el('ul', 'open-notes');
@@ -1141,30 +1160,36 @@
     }
 
     function questionTool(pane, line) {
-      var kinds = [['choice', 'One choice'], ['multi', 'Any choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'Sentences'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up']], kind = 'choice';
+      var kinds = [['choice', 'One choice'], ['multi', 'Any choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'Sentences'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups']], kind = 'choice';
       var prompt = field('textarea', 'Your question'); prompt.rows = 2; prompt.maxLength = 500;
       var choices = field('textarea', 'Choices, one on each line'); choices.rows = 3;
       var low = field('input', 'Low end, optional'), high = field('input', 'High end, optional');
       var ends = el('div', 'open-ends'); ends.appendChild(low); ends.appendChild(high);
       var dots = 1, dotRow = choose([[1, 'One dot'], [2, 'Up to two'], [3, 'Up to three']], dots, function (d) { dots = d; });
       var marks = 1, markRow = choose([[1, 'One mark'], [2, 'Up to two'], [3, 'Up to three']], marks, function (d) { marks = d; });
+      var piles = field('textarea', 'Piles, two to four, one on each line'); piles.rows = 3;
+      var cards = field('textarea', 'Cards, up to twelve, one on each line'); cards.rows = 4;
       var reveal = el('input'); reveal.type = 'checkbox';
       var lab = el('label', 'check open-check'); lab.appendChild(reveal); lab.appendChild(document.createTextNode(' Show results as answers come in'));
+      var after = el('input'); after.type = 'checkbox';
+      var afterLab = el('label', 'check open-check'); afterLab.appendChild(after); afterLab.appendChild(document.createTextNode(' Each person sees the answers after answering'));
       function fit(k) {
         kind = k;
         choices.hidden = !(k === 'choice' || k === 'multi' || k === 'rank'); ends.hidden = k !== 'scale'; lab.hidden = k === 'short' || k === 'mark' || k === 'dot';
         dotRow.hidden = k !== 'dot';
         markRow.hidden = k !== 'mark';
+        piles.hidden = cards.hidden = k !== 'sort';
+        afterLab.hidden = k === 'short';
       }
       var g = el('div', 'p2-group');
       g.appendChild(el('h3', 'open-label', 'People answer with'));
       g.appendChild(choose(kinds, kind, fit));
       fit(kind);
-      [prompt, g, choices, ends, dotRow, markRow, lab].forEach(function (n) { pane.appendChild(n); });
+      [prompt, g, choices, ends, dotRow, markRow, piles, cards, lab, afterLab].forEach(function (n) { pane.appendChild(n); });
       pane.appendChild(btn('Ask everyone', 'btn-secondary', function () {
-        var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: kind === 'dot' ? dots : kind === 'mark' ? marks : 5, low: low.value, high: high.value });
+        var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: kind === 'dot' ? dots : kind === 'mark' ? marks : 5, low: low.value, high: high.value, piles: piles.value, cards: cards.value });
         if (q.error) return (line.textContent = q.error);
-        send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked && q.kind !== 'mark' && q.kind !== 'dot' });
+        send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked && q.kind !== 'mark' && q.kind !== 'dot', seeAfter: after.checked && q.kind !== 'short' });
         done();
       }));
     }

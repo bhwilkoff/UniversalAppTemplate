@@ -29,7 +29,7 @@
     { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
-  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up']];
+  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups']];
   var LENGTHS = [30, 45, 60, 90];
   // Whether a website lets itself be shown inside another page, asked of the
   // rooms Worker (the add-on asks the same before it puts a site on the stage).
@@ -591,6 +591,15 @@
         (cs.length ? cs : ['A choice', 'Another choice']).forEach(function (c) { ul.appendChild(el('li', cs.length ? null : 'is-empty', c)); });
         box.appendChild(ul);
       }
+      else if (p.ask === 'sort') {
+        var piles = (p.piles || []).filter(Boolean), cards = (p.choices || []).filter(Boolean);
+        var cols = el('div', 'plan-stage-piles');
+        (piles.length ? piles : ['A pile', 'Another pile']).forEach(function (n) { cols.appendChild(el('span', piles.length ? null : 'is-empty', n)); });
+        box.appendChild(cols);
+        var deal = el('ul', 'plan-stage-choices');
+        (cards.length ? cards : ['A card', 'Another card']).forEach(function (c) { deal.appendChild(el('li', cards.length ? null : 'is-empty', c)); });
+        box.appendChild(deal);
+      }
       else box.appendChild(el('p', 'plan-stage-line', p.ask === 'dot' ? 'Everyone puts a dot on the slide before this, and the dots appear when you show them' : p.ask === 'mark' ? 'Everyone draws on the slide before this, and the marks appear when you show them' : 'Answers appear here when you show them'));
     } else if (p.kind === 'vote') {
       big(p.prompt, 'What you ask people to propose appears here');
@@ -712,8 +721,23 @@
       var how = el('select'); ASKS.forEach(function (a) { var o = el('option', null, a[1]); o.value = a[0]; how.appendChild(o); });
       how.value = p.ask || 'short';
       box.appendChild(field('How they answer', how));
+      // Sort into groups keeps its piles, and its cards as the choices; the
+      // list is drawn again for the kind, since a sort holds up to twelve.
+      var pileMount = el('div', 'plan-choices'); box.appendChild(pileMount);
+      var piles = U.editRows(pileMount, { fields: [{ key: 'c', label: 'Pile', max: 60 }], rows: (p.piles || []).map(function (c) { return { c: c }; }), add: 'Add a pile', most: 4 });
+      function syncPiles() { p.piles = piles.get().map(function (r) { return r.c || ''; }); keep(); changed(); }
+      pileMount.addEventListener('input', syncPiles);
+      pileMount.addEventListener('click', function () { setTimeout(syncPiles); });
       var mount = el('div', 'plan-choices'); box.appendChild(mount);
-      var rows = U.editRows(mount, { fields: [{ key: 'c', label: 'Choice', max: 120 }], rows: (p.choices || []).map(function (c) { return { c: c }; }), add: 'Add a choice', most: 8 });
+      var rows = null, rowsFor = null;
+      function choiceRows() {
+        var sorting = how.value === 'sort';
+        if (rowsFor === sorting) return;
+        rowsFor = sorting;
+        var label = sorting ? 'Card' : 'Choice', most = sorting ? 12 : 8;
+        var start = (p.choices || []).slice(0, most).map(function (c) { return { c: c }; });
+        rows = U.editRows(mount, { fields: [{ key: 'c', label: label, max: 120 }], rows: start, add: 'Add a ' + label.toLowerCase(), most: most });
+      }
       function sync() { p.choices = rows.get().map(function (r) { return r.c || ''; }); keep(); changed(); }
       mount.addEventListener('input', sync);
       mount.addEventListener('click', function () { setTimeout(sync); });
@@ -727,7 +751,16 @@
       marks.value = String(p.marks === 2 || p.marks === 3 ? p.marks : 1);
       var marksField = field('Each person draws', marks, 'plan-field-short'); box.appendChild(marksField);
       marks.addEventListener('change', function () { p.marks = Number(marks.value); keep(); changed(); });
-      function fit() { mount.hidden = ['choice', 'multi', 'rank'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark'; }
+      var after = el('input'); after.type = 'checkbox'; after.checked = p.seeAfter === true;
+      var afterField = el('label', 'check'); afterField.appendChild(after); afterField.appendChild(document.createTextNode(' Each person sees the answers after answering'));
+      box.appendChild(afterField);
+      after.addEventListener('change', function () { if (after.checked) p.seeAfter = true; else delete p.seeAfter; keep(); changed(); });
+      function fit() {
+        choiceRows();
+        mount.hidden = ['choice', 'multi', 'rank', 'sort'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
+        pileMount.hidden = how.value !== 'sort';
+        afterField.hidden = how.value === 'short';
+      }
       how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; fit(); keep(); changed(); });
       fit();
     } else if (p.kind === 'vote') {
@@ -1035,7 +1068,7 @@
     guideWin = w;
     var d = w.document;
     d.open(); d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Run in Google Meet</title></head><body></body></html>'); d.close();
-    [location.origin + '/assets/site.css?v=20261203mk', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
+    [location.origin + '/assets/site.css?v=20261204sg', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
     var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
     d.body.className = 'hs-guide';
     w.addEventListener('pagehide', function () { guideWin = null; });

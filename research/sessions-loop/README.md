@@ -843,3 +843,24 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - "The rooms" on the stage.
 
   It runs through the relay with nothing kept after the call. Parity is moved up the K3 list.
+
+### 2026-12-04, tick 36: two new question features merged; record size measured; filming waits
+- **Merged (B4+ a and b):**
+  - **"Each person sees the answers after answering":** a setting on any question except In their own words, on all four of the leader's surfaces. A learner sees the unnamed results only once their own answer is in.
+  - **Sort into groups:** the ninth question kind, with 2 to 4 piles and 2 to 12 cards, sorted by tapping or dragging. The reveal is a card × pile grid, with the cards people split on most listed first.
+- **Database:**
+  - Migration `20261204060000` was applied before the push.
+  - The four replaced functions (`question_shape_ok`, `answer_fits`, `check_results`, `scene_config_ok`) were each checked first: the live body matched its source in `20261203050000`, and no newer migration touched them.
+  - The rooms Worker (version 964e39a7) and MCP (version 36) were redeployed.
+- **Tests:** 1019/1019. Policy suite 1375/1375.
+- **Known gap:** in open rooms, dots and marks reach every guest's page before the reveal. Each page still shows them only after that guest answers.
+- **Needs a real call:**
+  - dragging on a real stage in Meet;
+  - the 15-second refresh;
+  - the open-room path.
+- **Drive record size, step 1, measured from the busiest real sessions:**
+  - The densest test session wrote 378 events in about 120 KB of raw row JSON. Events are 80% of it; answers, signals, groups, marks, and boards are a few KB each, and boards are 3 KB on average, 9 KB at most.
+  - The database holds no large real class yet (the most people on one question is 4). Projected for 30 people over 60 minutes: about 1,800 presence rows, roughly 0.5 MB as raw rows.
+  - A compact record would hold under 100 KB per run. Presence would be one line per person (minute ranges), and names stored once instead of IDs on every row.
+  - Conclusion: dozens of runs fit in one `.humanshaped` file at a few MB, well within what the panel can read and write.
+- **Ben:** "You should probably wait to film until you have all of the features built, right?" Yes. The breakout video is filmed once open-room breakouts, the Rooms report, and two leaders pass their real-call tests. The storyboard stays current until then.

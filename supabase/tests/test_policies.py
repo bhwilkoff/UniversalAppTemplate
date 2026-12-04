@@ -2539,6 +2539,53 @@ def main():
     check("a student sees no one's marks until the teacher shows them", outcome(as_user("bea"), k_mark) is None)
     as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_mark,))
     check("and then every mark, the same as the teacher", len(outcome(as_user("bea"), k_mark)["marks"]) == 3)
+    # Sort into groups (migration 20261204060000): two to four piles, then
+    # two to twelve cards, as the choices, with points the number of piles.
+    check("a sort has two to four named piles, then two to twelve cards",
+          attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["Keep", "Cut", "Intro", "Demo"], 2, people["ben"]))
+          and attempt(as_user("ben"), addq, (None, "sort", "Where?", ["A", "B", "C", "D", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12"], 4, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["Keep", "Cut", "Intro"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["Keep", "Intro", "Demo"], 1, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["A", "B", "C", "D", "E", "x1", "x2"], 5, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Where?", ["A", "B", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["Keep", "Keep", "Intro", "Demo"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["K" * 61, "Cut", "Intro", "Demo"], 2, people["ben"]))
+          and attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", ["Keep", "Cut", "I" * 120, "Demo"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "sort", "Keep or cut?", None, 2, people["ben"])))
+    attempt(as_user("ben"), ask, (bc, b1, people["ben"], "sort", "Keep, cut, or not sure?", ["Keep", "Cut", "Not sure", "The intro", "The demo", "The quiz"], 3, None)); k_sort = last_rows[0][0]
+    check("a student puts every card in a pile",
+          attempt(as_user("bea"), answer, (k_sort, bc, people["bea"], None, None, '[1, 2, 2]')))
+    check("and only every card, each in a pile that exists, as whole numbers",
+          not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2, 2, 1]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2, 4]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2, 0]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2, 1.5]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2, \"2\"]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1, 2, null]' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '{\"a\": 1}' where check_id = %s returning id", (k_sort,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = null, choice = 1 where check_id = %s returning id", (k_sort,))
+          and attempt(as_user("bea"), "update public.live_answers set value = '[1, 1, 3]' where check_id = %s returning id", (k_sort,)))
+    attempt(as_user("hana"), answer, (k_sort, bc, people["hana"], None, None, '[1, 2, 3]'))
+    check("the teacher sees, for each card, how many put it in each pile, with no names",
+          outcome(as_user("ben"), k_sort) == {"kind": "sort", "total": 2, "piles": [[2, 0, 0], [1, 1, 0], [0, 0, 2]]})
+    check("a student sees no sort until the teacher shows it", outcome(as_user("bea"), k_sort) is None)
+    # See the answers after answering: each person, once their answer is in.
+    as_user("ben").execute("update public.live_checks set see_after = true where id = %s", (k_sort,))
+    check("with See the answers after answering, a student who has answered sees the results, the same as the teacher",
+          outcome(as_user("bea"), k_sort) == outcome(as_user("ben"), k_sort))
+    check("but never someone outside the cohort", outcome(as_user("dee"), k_sort) is None)
+    attempt(as_user("ben"), ask, (bc, b1, people["ben"], "choice", "Which first?", ["A", "B"], None, None)); k_after = last_rows[0][0]
+    as_user("ben").execute("update public.live_checks set see_after = true where id = %s", (k_after,))
+    check("a student who has not answered a See after question sees nothing yet", outcome(as_user("bea"), k_after) is None)
+    attempt(as_user("bea"), answer, (k_after, bc, people["bea"], 2, None, None))
+    check("and the counts once they answer, with no names", outcome(as_user("bea"), k_after) == {"kind": "choice", "total": 1, "counts": [0, 1]})
+    attempt(as_user("bea"), "delete from public.live_answers where check_id = %s returning id", (k_after,))
+    check("and nothing again once they take their answer back", outcome(as_user("bea"), k_after) is None)
+    check("still no one else's answers in the table itself",
+          rows_as("bea", "select count(*) from public.live_answers where check_id = %s", (k_sort,)) == [(1,)])
+    check("only a teacher turns See after on",
+          not attempt(as_user("bea"), "update public.live_checks set see_after = false where id = %s returning id", (k_sort,)) or last_rows == [])
     scene = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, %s, 'question', 'Check', 5, %s::jsonb) returning id"
     check("a question scene carries its kind, its scale, and the bank question it came from",
           attempt(as_user("ben"), scene, (bc, b1, 0, json.dumps({"prompt": "How sure?", "kind": "scale", "points": 5, "options": ["Not at all", "Completely"], "question_id": str(own_q)}))))
@@ -2556,6 +2603,16 @@ def main():
           and attempt(as_user("ben"), scene, (bc, b1, 6, json.dumps({"prompt": "Circle it", "kind": "mark"})))
           and not attempt(as_user("ben"), scene, (bc, b1, 7, json.dumps({"prompt": "Circle it", "kind": "mark", "points": 4})))
           and not attempt(as_user("ben"), scene, (bc, b1, 7, json.dumps({"prompt": "Circle it", "kind": "mark", "points": 0}))))
+    check("a sort scene carries its piles and then its cards, and any question scene See after",
+          attempt(as_user("ben"), scene, (bc, b1, 8, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "points": 2, "options": ["Keep", "Cut"] + ["card %d" % i for i in range(12)], "see_after": True})))
+          and attempt(as_user("ben"), scene, (bc, b1, 9, json.dumps({"prompt": "Which?", "kind": "multi", "options": ["A", "B"], "see_after": False})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "points": 2, "options": ["Keep", "Cut"] + ["card %d" % i for i in range(13)]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "points": 2, "options": ["Keep", "Cut", "One card"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "points": 5, "options": ["A", "B", "C", "D", "E", "x", "y"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "options": ["Keep", "Cut", "x", "y"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "points": 2, "options": ["K" * 61, "Cut", "x", "y"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Which?", "kind": "multi", "options": ["A", "B"] + ["c%d" % i for i in range(7)]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Which?", "kind": "multi", "options": ["A", "B"], "see_after": "yes"}))))
     as_user("ben").execute("delete from public.questions where id = %s", (cohort_q,))
     check("deleting a bank question leaves what was asked from it",
           rows_as("ben", "select question_id, prompt from public.live_checks where id = %s", (k_rank,)) == [(None, "Order these")])

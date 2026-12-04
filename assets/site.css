@@ -957,6 +957,45 @@ label.check { display: flex; gap: 0.5rem; align-items: center; font-weight: 400;
 .mark-layer .mark-edge.is-mine { stroke: #FFFFFF; stroke-width: 8px; }
 .mark-layer .mark.is-mine { stroke: var(--forest); stroke-width: 4.5px; }
 .mark-field.is-placing .dot-pic { touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Sort into groups. In a panel, each card with a button for each pile; on a
+   stage, the cards still to sort in a row and a column for each pile, a card
+   chosen by a tap ringed until a pile takes it. The results are a grid: a row
+   for each card, a column for each pile, each count shaded by its share. */
+.sort-field { margin: 0.5rem 0; }
+.sort-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.sort-rows li { display: grid; gap: 0.35rem; padding: 0.5rem 0.6rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); }
+.sort-row-card { font-weight: 600; overflow-wrap: anywhere; }
+.sort-row-piles { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.sort-chip { min-height: 32px; padding: 0.2rem 0.7rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 0.9rem; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+.sort-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-ink); font-weight: 600; }
+.sort-chip:disabled { cursor: default; }
+.sort-field.is-columns { display: grid; gap: 1.2vmin; }
+.sort-tray { display: flex; flex-wrap: wrap; gap: 1vmin; justify-content: center; min-height: 2.4em; }
+.sort-piles { display: grid; grid-template-columns: repeat(var(--piles), minmax(0, 1fr)); gap: 1.2vmin; }
+.sort-pile { display: flex; flex-direction: column; gap: 0.8vmin; min-height: 18vh; padding: 1vmin; border: 2px dashed var(--rule); border-radius: var(--radius); background: var(--surface); }
+.sort-pile.is-over, .has-chosen .sort-pile { border-color: var(--forest); }
+.sort-pile-name { margin: 0; padding: 0.6vmin 0.8vmin; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-weight: 650; text-align: center; overflow-wrap: anywhere; }
+button.sort-pile-name { cursor: pointer; }
+.has-chosen button.sort-pile-name { background: var(--forest); color: #FFFFFF; }
+.sort-unsort { border: 1px dashed var(--rule); font-weight: 500; }
+.sort-card { padding: 0.8vmin 1.4vmin; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.85em; text-align: left; overflow-wrap: anywhere; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.sort-card:disabled { cursor: default; opacity: 1; }
+.sort-card.is-chosen { border-color: var(--forest); box-shadow: 0 0 0 3px var(--thistle); }
+.is-dragging .sort-card { cursor: grabbing; }
+.sort-ghost { position: fixed; z-index: 1000; transform: translate(-50%, -60%); padding: 0.5em 0.9em; border: 2px solid var(--forest); border-radius: 8px; background: var(--card); color: var(--ink); font-weight: 600; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
+.sort-results { display: grid; gap: 2px; margin: 0.5rem 0; font-size: 0.95rem; }
+.sort-results-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--piles), minmax(2.2em, 3.2em)); gap: 2px; align-items: stretch; }
+.sort-results-card { padding: 0.25rem 0.4rem; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.sort-results-pile { padding: 0.25rem 0.3rem; font-size: 0.85em; font-weight: 650; text-align: center; color: var(--muted); overflow-wrap: anywhere; }
+.sort-results-count { position: relative; display: grid; place-items: center; padding: 0.25rem; border-radius: 6px; background: var(--card); font-variant-numeric: tabular-nums; overflow: hidden; isolation: isolate; }
+.sort-results-count::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--accent); opacity: calc(var(--share, 0%) / 100% * 0.45); }
+.sort-results-count.is-top { font-weight: 700; }
+.sort-results-row.is-split .sort-results-card { box-shadow: inset 3px 0 0 var(--accent); }
+.stage-sort:not([hidden]) { display: block; width: 100%; font-size: clamp(0.95rem, 3.2vmin, 1.8rem); }
+.stage-sort.many { font-size: clamp(0.85rem, 2.5vmin, 1.45rem); }
+.stage-sort .sort-results { font-size: inherit; margin: 0; max-width: 40em; }
+.stage-sort .sort-results-row { grid-template-columns: minmax(8em, 1.6fr) repeat(var(--piles), minmax(3em, 1fr)); }
+.stage-sort .sort-results-card, .stage-sort .sort-results-count { padding: 0.5vmin 1vmin; }
 .stage-dots:not([hidden]) { display: grid; justify-items: center; }
 .stage-dots .dot-field { width: 100%; margin: 0; }
 .stage-dots .dot-pic { width: min(100%, calc(58vh * var(--ar))); border-radius: var(--radius); }
@@ -4004,6 +4043,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-stage-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .plan-stage-choices li { padding: 0.35rem 0.85rem; border: 1px solid rgba(232, 237, 234, 0.28); border-radius: 999px; font-size: 0.95rem; }
 .plan-stage-choices li.is-empty { color: rgba(232, 237, 234, 0.36); border-style: dashed; }
+.plan-stage-piles { display: flex; gap: 0.5rem; margin: 0 0 0.6rem; }
+.plan-stage-piles span { flex: 1 1 0; min-width: 0; padding: 0.35rem 0.6rem; border: 1px dashed rgba(232, 237, 234, 0.4); border-radius: 8px; font-weight: 650; font-size: 0.95rem; text-align: center; overflow-wrap: anywhere; }
+.plan-stage-piles span.is-empty { color: rgba(232, 237, 234, 0.36); }
 .plan-stage-blocks { display: grid; gap: 0.4rem; margin: 0; padding-left: 1.2rem; color: #C1CAC5; font-size: 0.95rem; }
 .plan-stage-blocks .is-more { list-style: none; margin-left: -1.2rem; opacity: 0.7; }
 .plan-inline-add { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: start; }

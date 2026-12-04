@@ -156,7 +156,25 @@
     if (dots.length) out.dots = dots;
     var marks = marksOf(m.marks, 3).marks;
     if (marks.length) out.marks = marks;
+    if (Array.isArray(m.sorted)) {
+      var sorted = m.sorted.slice(0, 12).map(function (x) { return Number.isInteger(x) && x >= 0 && x <= 4 ? x : 0; });
+      if (sorted.some(Boolean)) out.sorted = sorted;
+    }
     return out;
+  }
+  // A sort's results as a stage draws them: the piles' names and, for each
+  // card, how many put it in each pile, with nothing else in them.
+  function sortRowsOf(list, piles) {
+    return (Array.isArray(list) ? list : []).slice(0, 12).filter(function (c) { return c && typeof c.label === 'string' && Array.isArray(c.counts); }).map(function (c) {
+      var counts = c.counts.slice(0, piles).map(function (n) { return Math.max(0, Math.floor(Number(n) || 0)); });
+      while (counts.length < piles) counts.push(0);
+      var total = counts.reduce(function (a, b) { return a + b; }, 0);
+      return { label: cut(c.label, 120), counts: counts, total: total, split: c.split === true };
+    });
+  }
+  function pilesOf(list) {
+    var p = (Array.isArray(list) ? list : []).slice(0, 4).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 60); });
+    return p.length >= 2 ? p : null;
   }
   // Dots as a stage draws them: each { x, y } from 0 to 1, any other left out.
   function dotsOf(list, most) {
@@ -217,7 +235,12 @@
         var view = { mode: 'check', id: k.id, answerable: !!state.answerable && !showing && k.state === 'open', mine: state.mineOf ? state.mineOf(k) : null, part: part, kind: kind, prompt: cut(k.prompt, 500), choices: labels ? labels.map(function (c) { return cut(c, 120); }) : null, count: null };
         if (kind === 'dot') { view.points = L ? L.dotCount(k.points) : 1; view.choices = null; }
         if (kind === 'mark') { view.points = L ? L.markCount(k.points) : 1; view.choices = null; }
-        if ((k.show_tally || showing) && kind !== 'short' && L) {
+        if (kind === 'sort' && L) { view.piles = L.sortPiles(k).map(function (p) { return cut(p, 60); }); view.choices = L.sortCards(k).map(function (c) { return cut(c, 120); }); }
+        // See the answers after answering: each person's own stage shows the
+        // results once their answer is in, before the leader shows everyone.
+        if (k.see_after) view.seeAfter = true;
+        var sees = L ? L.seesResults(k, view.mine, showing) : (k.show_tally || showing) && kind !== 'short';
+        if (sees && kind !== 'short' && L) {
           var summary = (state.results || {})[k.id];
           if (!summary && state.tallies) {
             var t = L.tally(k, state.tallies[k.id] || []);
@@ -250,6 +273,9 @@
             var moreMarks = shownMarks.more + (r.more || 0);
             if (moreMarks) view.count.more = moreMarks;
           }
+          if (kind === 'sort') view.count.cards = sortRowsOf(r.cards, r.piles.length);
+          // Shown to this person alone, because they have answered.
+          if (!k.show_tally && !showing) view.count.early = true;
         }
         // The part's own material goes up beside its question.
         var beside = state.doc ? docOf(state.doc) : null;
@@ -448,8 +474,9 @@
     var v = m.view;
     var part = v.part && typeof v.part.name === 'string' ? { key: String(v.part.key || ''), name: cut(v.part.name, 80), endsAt: num(v.part.endsAt) } : null;
     if (v.mode === 'check' && typeof v.prompt === 'string') {
-      var choices = Array.isArray(v.choices) ? v.choices.slice(0, 10).map(function (c) { return cut(c, 120); }) : null;
-      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark'];
+      var choices = Array.isArray(v.choices) ? v.choices.slice(0, v.kind === 'sort' ? 12 : 10).map(function (c) { return cut(c, 120); }) : null;
+      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort'];
+      var sortPiles = v.kind === 'sort' ? pilesOf(v.piles) : null;
       var count = null;
       if (v.count && num(v.count.total) != null && Array.isArray(v.count.rows)) {
         count = {
@@ -470,10 +497,14 @@
           count.marks = rm.marks;
           if (more) count.more = more;
         }
+        if (v.kind === 'sort' && sortPiles) count.cards = sortRowsOf(v.count.cards, sortPiles.length);
+        if (v.count.early === true) count.early = true;
       }
       var cv = { mode: 'check', id: typeof v.id === 'string' ? cut(v.id, 40) : null, answerable: v.answerable === true, mine: mineOf(v.mine), part: part, kind: kinds.indexOf(v.kind) >= 0 ? v.kind : 'choice', prompt: cut(v.prompt, 500), choices: choices, count: count };
       if (v.rerun === true) cv.rerun = true;
       if (cv.kind === 'dot' || cv.kind === 'mark') cv.points = Math.max(1, Math.min(3, Math.floor(num(v.points) || 1)));
+      if (cv.kind === 'sort') { if (!sortPiles || !choices || choices.length < 2) return null; cv.piles = sortPiles; }
+      if (v.seeAfter === true) cv.seeAfter = true;
       if (v.shown && typeof v.shown.text === 'string') cv.shown = answerOf(v.shown);
       if (v.doc) { var cd = docOf(v.doc); if (cd) cv.doc = cd; }
       else if (v.slide) { var cs = slidesOf(v.slide); if (cs) cv.slide = cs; }
@@ -704,6 +735,7 @@
     if (v.answerable && ['choice', 'scale', 'multi'].indexOf(v.kind) >= 0) return v.kind === 'multi' ? 'Choose any that fit' : 'Choose your answer';
     if (v.kind === 'dot') return v.answerable ? (v.points > 1 ? 'Put up to ' + v.points + ' dots on it' : 'Put your dot on it') : '';
     if (v.kind === 'mark') return v.answerable ? (v.points > 1 ? 'Draw up to ' + v.points + ' marks on it' : 'Draw your mark on it') : '';
+    if (v.kind === 'sort') return v.answerable && !v.count ? 'Sort each card into a pile' : '';
     if (!v.slide || v.doc) return '';
     return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Write here or in your panel' : 'The question';
   }
@@ -741,7 +773,7 @@
   function learnerStageSays(v) {
     if (v && v.mode === 'studio') v = { mode: 'scene', part: v.part, scene: {} };
     var t = stageSays(v);
-    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : ', with buttons to answer';
+    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : ', with buttons to answer';
     return t;
   }
   // s: title, what, question { prompt, kind, labels }, reflection, showing

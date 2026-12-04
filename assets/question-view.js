@@ -20,6 +20,9 @@
 // QuestionView.dotField(o) draws a part's picture with dots on it, for Put a
 // dot on it, markField(o) the same picture with strokes drawn on it, for
 // Mark it up, and slideSvg(slide) a part's slide as the picture.
+// QuestionView.sortField(o) is Sort into groups: the cards and the piles,
+// sorted by tapping or dragging, and sortResults(r) how many put each card
+// in each pile.
 // Words by Claude, awaiting Ben's review.
 (function () {
   var L = window.LiveLib;
@@ -80,13 +83,19 @@
     var marks = el('select'); marks.name = 'marks';
     [1, 2, 3].forEach(function (d) { var o = el('option', null, d === 1 ? 'One mark' : d === 2 ? 'Up to two marks' : 'Up to three marks'); o.value = String(d); marks.appendChild(o); });
     var marksL = labelled('Each person draws', marks);
+    var piles = el('textarea'); piles.name = 'piles'; piles.rows = 3;
+    var cards = el('textarea'); cards.name = 'cards'; cards.rows = 5;
+    var sortL = el('div', 'question-sort-fields');
+    sortL.appendChild(labelled('Piles', piles, 'One on each line, two to four.'));
+    sortL.appendChild(labelled('Cards', cards, 'One on each line, two to twelve.'));
     box.appendChild(kindL);
     box.appendChild(labelled('The question', prompt));
     box.appendChild(choicesL);
     box.appendChild(scale);
     box.appendChild(dotsL);
     box.appendChild(marksL);
-    [kind, prompt, choices, points, low, high, dots, marks].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
+    box.appendChild(sortL);
+    [kind, prompt, choices, points, low, high, dots, marks, piles, cards].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
 
     function fit() {
       var k = L.questionKind(kind.value) || L.QUESTION_KINDS[0];
@@ -95,17 +104,19 @@
       scale.hidden = !k.points;
       dotsL.hidden = !k.dots;
       marksL.hidden = !k.marks;
+      sortL.hidden = !k.sort;
     }
     function fill(f) {
       kind.value = f.kind; prompt.value = f.prompt; choices.value = f.choices;
       points.value = f.kind === 'dot' || f.kind === 'mark' ? '5' : f.points; low.value = f.low; high.value = f.high;
       dots.value = f.kind === 'dot' ? String(L.dotCount(f.points)) : '1';
       marks.value = f.kind === 'mark' ? String(L.markCount(f.points)) : '1';
+      piles.value = f.piles || ''; cards.value = f.cards || '';
       if (pick) pick.value = f.question_id && opts.bank.some(function (q) { return q.id === f.question_id; }) ? f.question_id : '';
       fit();
     }
     function read() {
-      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, question_id: pick && pick.value ? pick.value : null };
+      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, piles: piles.value, cards: cards.value, question_id: pick && pick.value ? pick.value : null };
     }
     function reset() { fill(L.questionFields(null)); }
     kind.addEventListener('change', fit);
@@ -200,6 +211,12 @@
       var mfield = markField({ svg: mpic.svg, url: mpic.url, alt: mpic.alt, mine: drawn, all: opts.all || [], max: most, onChange: function (m) { drawn = m; keep({ marks: m }); } });
       form.appendChild(mfield.el);
       read = function () { return { marks: drawn.slice() }; };
+    } else if (kind === 'sort') {
+      var sorted = draft && draft.sorted ? draft.sorted : given && Array.isArray(given.value) ? given.value : [];
+      form.appendChild(el('p', 'small', 'Choose a pile for each card.'));
+      var sf = sortField({ piles: L.sortPiles(check), cards: L.sortCards(check), mine: sorted, layout: 'rows', onChange: function (v) { sorted = v; keep({ sorted: v }); } });
+      form.appendChild(sf.el);
+      read = function () { return { sorted: sorted.slice() }; };
     } else {
       var words = kind === 'words';
       var input = words ? el('input') : el('textarea');
@@ -243,7 +260,7 @@
     var r = L.results(check, summary);
     var wrap = el('div', 'live-tally question-results');
     var who = opts.teaching ? '' : ', with no names';
-    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : L.counted(r.total, 'answer', 'answers')) + who));
+    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : L.counted(r.total, 'answer', 'answers')) + who));
     if (r.rows.length) {
       var ul = el('ul');
       r.rows.forEach(function (row) {
@@ -274,8 +291,164 @@
       wrap.appendChild(markField({ svg: mp.svg, url: mp.url, alt: mp.alt, all: r.marks, max: L.MARKS }).el);
       if (r.more) wrap.appendChild(el('p', 'small', 'Showing ' + r.marks.length + ' of ' + (r.marks.length + r.more) + ' marks.'));
     }
+    if (r.kind === 'sort' && r.cards.length) wrap.appendChild(sortResults(r));
     if (r.note) wrap.appendChild(el('p', 'small', r.note));
     return wrap;
+  }
+
+  // ------------------------------------------------------------------
+  // Sort into groups: the cards, the piles, and how the class sorted them
+  // ------------------------------------------------------------------
+
+  // o: { piles: [names], cards: [labels], mine: [pile number per card, 0 or
+  //      missing for one not sorted yet], layout: 'rows' | 'columns',
+  //      onChange(sorted) to let this person sort }
+  // rows (a panel): each card with a button for each pile, tapped.
+  // columns (a stage): the cards not sorted yet in a row at the top and a
+  // column for each pile; tap a card and then a pile, or drag it there.
+  // onChange gets every card's pile, 0 where a card is not sorted yet.
+  // Returns { el, set(mine) }.
+  function sortField(o) {
+    o = o || {};
+    var piles = (o.piles || []).slice(0, L.PILES_MAX), cards = (o.cards || []).slice(0, L.CARDS_MAX);
+    var columns = o.layout === 'columns', canSort = !!o.onChange;
+    var box = el('div', 'sort-field ' + (columns ? 'is-columns' : 'is-rows') + (canSort ? ' is-sorting' : ''));
+    box.style.setProperty('--piles', String(piles.length || 1));
+    var mine = fit(o.mine), chosen = -1, drag = null;
+    function fit(list) { return cards.map(function (c, i) { var v = Array.isArray(list) ? Number(list[i]) : 0; return Number.isInteger(v) && v >= 1 && v <= piles.length ? v : 0; }); }
+    function place(card, pile) {
+      if (!canSort || card < 0 || card >= cards.length) return;
+      mine = mine.slice(); mine[card] = pile; chosen = -1;
+      draw();
+      o.onChange(mine.slice());
+    }
+    function cardButton(i) {
+      var b = el('button', 'sort-card' + (chosen === i ? ' is-chosen' : '')); b.type = 'button';
+      b.textContent = cards[i];
+      b.setAttribute('data-card', String(i));
+      b.setAttribute('aria-pressed', String(chosen === i));
+      if (!canSort) { b.disabled = true; return b; }
+      b.addEventListener('click', function () {
+        if (drag && drag.moved) return;
+        chosen = chosen === i ? -1 : i; draw();
+      });
+      b.addEventListener('pointerdown', function (ev) {
+        if (ev.button > 0) return;
+        drag = { card: i, x: ev.clientX, y: ev.clientY, moved: false, ghost: null, id: ev.pointerId };
+      });
+      return b;
+    }
+    if (columns && canSort) {
+      // A field drawn again replaces this one, and its listeners go with it.
+      var off = function () { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', drop); document.removeEventListener('pointercancel', drop); };
+      var move = function (ev) {
+        if (!box.isConnected) return off();
+        if (!drag || ev.pointerId !== drag.id) return;
+        if (!drag.moved && Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) < 8) return;
+        if (!drag.moved) {
+          drag.moved = true;
+          drag.ghost = el('span', 'sort-ghost', cards[drag.card]);
+          document.body.appendChild(drag.ghost);
+          box.classList.add('is-dragging');
+        }
+        drag.ghost.style.left = ev.clientX + 'px'; drag.ghost.style.top = ev.clientY + 'px';
+        var over = document.elementFromPoint(ev.clientX, ev.clientY);
+        box.querySelectorAll('[data-pile]').forEach(function (p) { p.classList.toggle('is-over', !!over && p.contains(over)); });
+      };
+      var drop = function (ev) {
+        if (!box.isConnected) return off();
+        if (!drag || ev.pointerId !== drag.id) return;
+        var d = drag;
+        if (d.ghost) d.ghost.remove();
+        box.classList.remove('is-dragging');
+        box.querySelectorAll('.is-over').forEach(function (p) { p.classList.remove('is-over'); });
+        if (d.moved) {
+          var over = document.elementFromPoint(ev.clientX, ev.clientY), target = over && over.closest ? over.closest('[data-pile]') : null;
+          if (target && box.contains(target)) place(d.card, Number(target.getAttribute('data-pile')));
+          // The click that follows a drag is not a tap.
+          setTimeout(function () { drag = null; }, 0);
+        } else drag = null;
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', drop);
+      document.addEventListener('pointercancel', drop);
+    }
+    function draw() {
+      box.replaceChildren();
+      if (columns) {
+        var tray = el('div', 'sort-tray');
+        tray.setAttribute('data-pile', '0');
+        var waiting = cards.map(function (c, i) { return i; }).filter(function (i) { return !mine[i]; });
+        waiting.forEach(function (i) { tray.appendChild(cardButton(i)); });
+        var undo = canSort && chosen >= 0 && mine[chosen];
+        if (undo) tray.appendChild(btn('Not sorted', 'sort-pile-name sort-unsort', function () { place(chosen, 0); }));
+        tray.hidden = !waiting.length && !undo;
+        box.appendChild(tray);
+        var cols = el('div', 'sort-piles');
+        piles.forEach(function (name, j) {
+          var col = el('div', 'sort-pile');
+          col.setAttribute('data-pile', String(j + 1));
+          var head = canSort ? btn(name, 'sort-pile-name', function () { if (chosen >= 0) place(chosen, j + 1); }) : el('p', 'sort-pile-name', name);
+          col.appendChild(head);
+          cards.forEach(function (c, i) { if (mine[i] === j + 1) col.appendChild(cardButton(i)); });
+          if (canSort) col.addEventListener('click', function (ev) { if (chosen >= 0 && !ev.target.closest('.sort-card, .sort-pile-name')) place(chosen, j + 1); });
+          cols.appendChild(col);
+        });
+        box.appendChild(cols);
+        box.classList.toggle('has-chosen', chosen >= 0);
+      } else {
+        var ol = el('ol', 'sort-rows');
+        cards.forEach(function (c, i) {
+          var li = el('li');
+          li.appendChild(el('span', 'sort-row-card', c));
+          var row = el('span', 'sort-row-piles');
+          row.setAttribute('role', 'group'); row.setAttribute('aria-label', c);
+          piles.forEach(function (name, j) {
+            var b = el('button', 'sort-chip', name); b.type = 'button';
+            b.setAttribute('aria-pressed', String(mine[i] === j + 1));
+            b.disabled = !canSort;
+            b.addEventListener('click', function () { place(i, mine[i] === j + 1 ? 0 : j + 1); });
+            row.appendChild(b);
+          });
+          li.appendChild(row);
+          ol.appendChild(li);
+        });
+        box.appendChild(ol);
+      }
+      var left = mine.filter(function (v) { return !v; }).length;
+      box.setAttribute('aria-label', left ? left + ' of ' + cards.length + ' cards still to sort' : 'Every card is sorted');
+    }
+    draw();
+    return { el: box, set: function (m) { if (drag && drag.moved) return; mine = fit(m); chosen = -1; draw(); } };
+  }
+
+  // How many put each card in each pile, with no names: a row for each card
+  // (those people split on first, as LiveLib.results orders them) and a
+  // column for each pile, its count shaded by its share of the card's sorts.
+  //   r: LiveLib.results for a sort question.
+  function sortResults(r) {
+    var grid = el('div', 'sort-results');
+    grid.style.setProperty('--piles', String(r.piles.length || 1));
+    grid.setAttribute('role', 'table');
+    grid.setAttribute('aria-label', 'How many put each card in each pile');
+    var head = el('div', 'sort-results-row is-head'); head.setAttribute('role', 'row');
+    head.appendChild(el('span', 'sort-results-card', ''));
+    r.piles.forEach(function (p) { var h = el('span', 'sort-results-pile', p); h.setAttribute('role', 'columnheader'); head.appendChild(h); });
+    grid.appendChild(head);
+    r.cards.forEach(function (c) {
+      var row = el('div', 'sort-results-row' + (c.split ? ' is-split' : '')); row.setAttribute('role', 'row');
+      var name = el('span', 'sort-results-card', c.label); name.setAttribute('role', 'rowheader'); row.appendChild(name);
+      var top = Math.max.apply(null, c.counts.concat([0]));
+      c.counts.forEach(function (n, j) {
+        var cell = el('span', 'sort-results-count' + (n && n === top ? ' is-top' : ''), String(n));
+        cell.setAttribute('role', 'cell');
+        cell.setAttribute('aria-label', n + ' put it in ' + r.piles[j]);
+        cell.style.setProperty('--share', (c.total ? Math.round((n / c.total) * 100) : 0) + '%');
+        row.appendChild(cell);
+      });
+      grid.appendChild(row);
+    });
+    return grid;
   }
 
   // ------------------------------------------------------------------
@@ -477,8 +650,10 @@
   function askRow(row, q, isReady) {
     var out = Object.assign({}, row, { prompt: q.prompt, choices: q.choices || null });
     if (isReady) { out.kind = q.kind || (q.choices ? 'choice' : 'short'); out.points = q.points || null; out.question_id = q.question_id || null; }
+    // Only when on, so asking still works on a database without the column (migration 20261204060000).
+    if (isReady && q.see_after === true && L.kindOf(out) !== 'short') out.see_after = true;
     return out;
   }
 
-  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, slideSvg: slideSvg };
+  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, sortField: sortField, sortResults: sortResults, slideSvg: slideSvg };
 })();

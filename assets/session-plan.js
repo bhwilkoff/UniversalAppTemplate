@@ -4,10 +4,14 @@
 //
 // A part is one of:
 //   { kind: 'talk', title, slides }                      slides in the deck syntax
-//   { kind: 'question', title, prompt, ask, choices }    ask: choice|multi|scale|words|short|rank|dot|mark
+//   { kind: 'question', title, prompt, ask, choices }    ask: choice|multi|scale|words|short|rank|dot|mark|sort
 //                                                        (dot also keeps dots: 1 to 3, each person's
 //                                                        dots on the slide the room is on; mark keeps
-//                                                        marks: 1 to 3, each person's strokes on it)
+//                                                        marks: 1 to 3, each person's strokes on it;
+//                                                        sort keeps piles: 2 to 4 names, and its
+//                                                        choices are the 2 to 12 cards; any but short
+//                                                        may keep seeAfter: true, each person sees
+//                                                        the answers once they have answered)
 //   { kind: 'model', title, url, use, together }         an Ideas at Play model, used
 //                                                        'lead', 'together', or 'own'
 //   { kind: 'site', title, url }                         a website
@@ -30,7 +34,7 @@
 //     (a cohort workbook's own block shape, without files)
 (function (root) {
   var KIND = 'human-shaped-session';
-  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark'];
+  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort'];
   var MODEL = /^https:\/\/ideasatplay\.org\/play\/[a-z0-9-]{1,140}\?v=\d{1,4}$/;
   var USES = ['lead', 'together', 'own'];
   function useOf(p) { return USES.indexOf(p.use) >= 0 ? p.use : p.together === true ? 'together' : 'own'; }
@@ -90,12 +94,18 @@
       if (p.kind === 'talk') return typeof p.slides === 'string' && p.slides.trim() ? { kind: 'talk', title: title || 'Slides', slides: p.slides.slice(0, 42000) } : null;
       if (p.kind === 'question') {
         var ask = ASKS.indexOf(p.ask) >= 0 ? p.ask : 'short', prompt = str(p.prompt, 500);
-        var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, 8);
-        var listed = ask === 'choice' || ask === 'multi' || ask === 'rank';
+        var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, ask === 'sort' ? 12 : 8);
+        var listed = ask === 'choice' || ask === 'multi' || ask === 'rank' || ask === 'sort';
         if (!prompt || (listed && choices.length < 2)) return null;
         var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
         if (ask === 'dot') q.dots = dotsOf(p.dots);
         if (ask === 'mark') q.marks = dotsOf(p.marks);
+        if (ask === 'sort') {
+          var piles = (Array.isArray(p.piles) ? p.piles : []).map(function (c) { return str(c, 60); }).filter(Boolean).slice(0, 4);
+          if (piles.length < 2 || piles.some(function (x, i) { return piles.indexOf(x) !== i; })) return null;
+          q.piles = piles;
+        }
+        if (p.seeAfter === true && ask !== 'short') q.seeAfter = true;
         return q;
       }
       // How the model is used (ModelModes): use, read from an older file's together.
@@ -141,9 +151,12 @@
     if (!p) return [];
     if (p.kind === 'talk') return [{ t: 'talk', text: p.slides, title: p.title, show: true, at: 0, shown: 0 }];
     if (p.kind === 'question') {
-      if (p.ask === 'dot') return [{ t: 'ask', kind: 'dot', prompt: p.prompt, choices: [], points: dotsOf(p.dots) }];
-      if (p.ask === 'mark') return [{ t: 'ask', kind: 'mark', prompt: p.prompt, choices: [], points: dotsOf(p.marks) }];
-      return [{ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }];
+      var after = p.seeAfter === true ? { seeAfter: true } : {};
+      if (p.ask === 'dot') return [Object.assign({ t: 'ask', kind: 'dot', prompt: p.prompt, choices: [], points: dotsOf(p.dots) }, after)];
+      if (p.ask === 'mark') return [Object.assign({ t: 'ask', kind: 'mark', prompt: p.prompt, choices: [], points: dotsOf(p.marks) }, after)];
+      // A sort's piles go first in its choices, and points says how many there are (LiveLib.sortPiles).
+      if (p.ask === 'sort') return [Object.assign({ t: 'ask', kind: 'sort', prompt: p.prompt, choices: (p.piles || []).concat(p.choices || []), points: (p.piles || []).length }, after)];
+      return [Object.assign({ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }, after)];
     }
     if (p.kind === 'model') { var use = useOf(p); return [{ t: 'site', url: p.url, name: p.title, use: use, together: use === 'together' }]; }
     if (p.kind === 'site') return [{ t: 'site', url: p.url, name: p.title }];
@@ -186,6 +199,8 @@
         var q = { kind: 'question', title: s.title, prompt: c.prompt, ask: c.kind || (c.options && c.options.length ? 'choice' : 'short'), choices: c.options || [] };
         if (q.ask === 'dot') q.dots = dotsOf(c.points);
         if (q.ask === 'mark') q.marks = dotsOf(c.points);
+        if (q.ask === 'sort') { var n = Number(c.points) || 0; q.piles = (c.options || []).slice(0, n); q.choices = (c.options || []).slice(n); }
+        if (c.see_after === true && q.ask !== 'short') q.seeAfter = true;
         out.push(q);
       }
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });

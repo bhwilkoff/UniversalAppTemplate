@@ -1,5 +1,5 @@
 // Pure helpers for the live session page (/live/): the "show your work"
-// queue and checks for understanding, with the question bank's eight kinds. Tested in tools/test/live-lib.test.mjs.
+// queue and checks for understanding, with the question bank's nine kinds. Tested in tools/test/live-lib.test.mjs.
 (function (root) {
   // What a link is, read from its address alone, so a person can paste
   // anything from GitHub and the queue says what it is.
@@ -90,6 +90,7 @@
     { key: 'rank', name: 'Put in order', line: 'Everyone puts the choices in their own order, first to last.', choices: true },
     { key: 'dot', name: 'Put a dot on it', line: 'Everyone places a dot on the part’s slide or picture, and the dots show together, with no names.', dots: true },
     { key: 'mark', name: 'Mark it up', line: 'Everyone draws on the part’s slide or picture, and the marks show together, with no names.', marks: true },
+    { key: 'sort', name: 'Sort into groups', line: 'Everyone sorts the cards into the piles, and the results show how many put each card in each pile, with no names.', sort: true },
     { key: 'short', name: 'In their own words', line: 'Everyone answers in a sentence or a few. Leaders read every answer and may show one, unnamed.' }
   ];
   var KIND_BY = {};
@@ -162,6 +163,37 @@
   // starts, so even the order they came in is gone.
   function markOrder(a, b) { return a.pts[0][0] - b.pts[0][0] || a.pts[0][1] - b.pts[0][1]; }
 
+  // Sort into groups: two to four named piles and two to twelve cards, kept
+  // as the question's choices, piles first, with points saying how many of
+  // them are piles, so every place that carries a question's choices and
+  // points carries a sort too. An answer is the pile each card went in.
+  var PILES_MIN = 2, PILES_MAX = 4, CARDS_MIN = 2, CARDS_MAX = 12, PILE_LEN = 60, CARD_LEN = 120;
+  function sortSize(q) {
+    var n = Number(q && q.points), all = (q && (q.choices || q.options)) || [];
+    return Number.isInteger(n) && n >= PILES_MIN && n <= PILES_MAX && all.length >= n + CARDS_MIN ? n : 0;
+  }
+  function sortPiles(q) { var n = sortSize(q); return n ? (q.choices || q.options).slice(0, n) : []; }
+  function sortCards(q) { var n = sortSize(q); return n ? (q.choices || q.options).slice(n) : []; }
+  // A sort answer as the database keeps it: one pile number (from one) for
+  // every card, in the cards' order, or null when any card is left out.
+  function cleanSort(list, piles, cards) {
+    if (!Array.isArray(list) || list.length !== cards || !(piles >= PILES_MIN)) return null;
+    for (var i = 0; i < list.length; i++) if (!Number.isInteger(list[i]) || list[i] < 1 || list[i] > piles) return null;
+    return list.slice();
+  }
+
+  // See the answers after answering: a question can let each person see the
+  // results, as a reveal shows them, once they have answered it, before the
+  // leader shows them to everyone or without that. mine: their answer, or null.
+  function hasAnswer(mine) {
+    if (!mine) return false;
+    return !!(mine.choice || (mine.body && String(mine.body).trim()) || ['value', 'picks', 'order', 'dots', 'marks', 'sorted'].some(function (k) { return Array.isArray(mine[k]) && mine[k].length; }));
+  }
+  function seesResults(check, mine, showing) {
+    if (!check || kindOf(check) === 'short') return false;
+    return !!(check.show_tally || showing || (check.see_after && hasAnswer(mine)));
+  }
+
   // A question's kind, for one asked before there were kinds too.
   function kindOf(q) {
     if (q && KIND_BY[q.kind]) return q.kind;
@@ -205,6 +237,16 @@
       if (!/^[1-3]$/.test(m)) return { error: 'Each person draws one, two, or three marks.' };
       return { kind: kind, prompt: p, choices: null, points: Number(m) };
     }
+    if (k.sort) {
+      var lines = function (v) { return (Array.isArray(v) ? v : String(v || '').split('\n')).map(function (x) { return String(x).trim(); }).filter(Boolean); };
+      var piles = lines(f.piles), cards = lines(f.cards);
+      if (piles.length < PILES_MIN || piles.length > PILES_MAX) return { error: 'Give two to four piles, one on each line.' };
+      if (piles.some(function (x) { return x.length > PILE_LEN; })) return { error: 'Keep each pile’s name under 60 characters.' };
+      if (piles.some(function (x, i) { return piles.indexOf(x) !== i; })) return { error: 'Give each pile its own name.' };
+      if (cards.length < CARDS_MIN || cards.length > CARDS_MAX) return { error: 'Give two to twelve cards, one on each line.' };
+      if (cards.some(function (x) { return x.length > CARD_LEN; })) return { error: 'Keep each card under 120 characters.' };
+      return { kind: kind, prompt: p, choices: piles.concat(cards), points: piles.length };
+    }
     return { kind: kind, prompt: p, choices: null, points: null };
   }
 
@@ -216,6 +258,10 @@
     var kind = q.kind && KIND_BY[q.kind] ? q.kind : (q.choices || q.options ? 'choice' : 'short');
     var choices = q.choices || q.options || [];
     var scale = kind === 'scale';
+    if (kind === 'sort') {
+      var sq = { choices: choices, points: q.points };
+      return { kind: kind, prompt: q.prompt || '', choices: '', points: '5', low: '', high: '', piles: sortPiles(sq).join('\n'), cards: sortCards(sq).join('\n'), question_id: q.question_id || null };
+    }
     return {
       kind: kind, prompt: q.prompt || '',
       choices: scale || kind === 'dot' || kind === 'mark' ? '' : choices.join('\n'),
@@ -279,6 +325,11 @@
       if (!marks) return { error: Array.isArray(input.marks) && input.marks.length > most ? (most === 1 ? 'Draw one mark.' : 'Draw up to ' + most + ' marks.') : 'Draw your mark on the picture.' };
       return { choice: null, body: null, value: marks };
     }
+    if (kind === 'sort') {
+      var cardsN = sortCards(q).length, sorted = cleanSort(input.sorted, sortSize(q), cardsN);
+      if (!sorted) return { error: 'Put every card in a pile.' };
+      return { choice: null, body: null, value: sorted };
+    }
     if (kind === 'choice' || kind === 'scale') {
       var max = kind === 'scale' ? Number(q.points) : n;
       var c = Number(input.choice);
@@ -314,6 +365,14 @@
       var drawn = Array.isArray(answer.value) ? answer.value.length : 0;
       return drawn ? (drawn === 1 ? 'A mark drawn' : drawn + ' marks drawn') : null;
     }
+    if (kind === 'sort') {
+      var sp = sortPiles(check), sc = sortCards(check), sv = cleanSort(answer.value, sp.length, sc.length);
+      if (!sv) return null;
+      return sp.map(function (pile, i) {
+        var in_ = sc.filter(function (c, j) { return sv[j] === i + 1; });
+        return in_.length ? pile + ': ' + in_.join(', ') : null;
+      }).filter(Boolean).join('; ');
+    }
     if (kind === 'choice') return ch[answer.choice - 1] || null;
     if (kind === 'scale') {
       if (answer.choice == null) return null;
@@ -338,7 +397,7 @@
     var kind = kindOf(check), ch = check.choices || [];
     summary = summary || {};
     var total = Number(summary.total) || 0;
-    var out = { kind: kind, total: total, rows: [], words: [], dots: [], marks: [], note: '' };
+    var out = { kind: kind, total: total, rows: [], words: [], dots: [], marks: [], piles: [], cards: [], note: '' };
     if (kind === 'choice' || kind === 'multi' || kind === 'scale') {
       var labels = kind === 'scale' ? scaleLabels(check) : ch;
       var counts = summary.counts || [];
@@ -368,6 +427,18 @@
       out.marks = (Array.isArray(summary.marks) ? summary.marks : []).map(function (m) { return cleanMarks([m && typeof m === 'object' ? { pts: m.pts } : m], 1); }).filter(Boolean).map(function (m) { return m[0]; }).sort(markOrder);
       if (Number(summary.more) > 0) out.more = Math.floor(Number(summary.more));
       if (markCount(check.points) > 1) out.note = 'Each person could draw up to ' + markCount(check.points) + ' marks.';
+    } else if (kind === 'sort') {
+      // For each card, how many put it in each pile; the cards people split
+      // on most come first, since the disagreements are the discussion.
+      out.piles = sortPiles(check);
+      var given = Array.isArray(summary.piles) ? summary.piles : [];
+      out.cards = sortCards(check).map(function (label, i) {
+        var row = Array.isArray(given[i]) ? given[i] : [];
+        var counts = out.piles.map(function (p, j) { var c = Number(row[j]); return Number.isInteger(c) && c > 0 ? c : 0; });
+        var sum = counts.reduce(function (a, b) { return a + b; }, 0), top = Math.max.apply(null, counts);
+        return { label: label, counts: counts, total: sum, split: sum ? 1 - top / sum : 0, at: i };
+      }).sort(function (a, b) { return b.split - a.split || a.at - b.at; }).map(function (c) { return { label: c.label, counts: c.counts, total: c.total, split: c.split > 0 }; });
+      if (total) out.note = 'The cards people split on come first.';
     } else if (kind === 'words') {
       var ws = (summary.words || []).filter(function (w) { return w && typeof w.word === 'string'; });
       var top = ws.reduce(function (m, w) { return Math.max(m, Number(w.count) || 0); }, 0);
@@ -458,6 +529,7 @@
     QUESTION_KINDS: QUESTION_KINDS, questionKind: questionKind, kindOf: kindOf, parseQuestion: parseQuestion, questionFields: questionFields,
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,
+    PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort, hasAnswer: hasAnswer, seesResults: seesResults,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
