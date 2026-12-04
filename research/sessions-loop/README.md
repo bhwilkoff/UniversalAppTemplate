@@ -866,3 +866,10 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - A compact record would hold under 100 KB per run. Presence would be one line per person (minute ranges), and names stored once instead of IDs on every row.
   - Conclusion: dozens of runs fit in one `.humanshaped` file at a few MB, well within what the panel can read and write.
 - **Ben:** "You should probably wait to film until you have all of the features built, right?" Yes. The breakout video is filmed once open-room breakouts, the Rooms report, and two leaders pass their real-call tests. The storyboard stays current until then.
+- **Tick 36, continued: a learner's own sort beside the class's (Ben's choice), merged.**
+  - After sending, the stage shows "Yours", still movable, beside "Everyone". Moving a card re-sends; only the grid redraws.
+  - Two consequences, written into ADDON-DESIGN Sort rule 5:
+    - a leader's reveal on an open question keeps "Yours" beside the grid;
+    - once the question closes, the grid shows alone, as everyone's reveal does.
+  - Tests 1020/1020; the render was checked at 765×430.
+  - Untested: a 12-card sort side by side, which gets scaled down further.

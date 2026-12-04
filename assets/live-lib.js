@@ -189,6 +189,15 @@
     if (!mine) return false;
     return !!(mine.choice || (mine.body && String(mine.body).trim()) || ['value', 'picks', 'order', 'dots', 'marks', 'sorted'].some(function (k) { return Array.isArray(mine[k]) && mine[k].length; }));
   }
+  // What a stage draws for a sort question view: the field to sort in, the
+  // class's results, or, once a learner's sort is in while the results show
+  // and the question is open, both: their sort beside the class's (Ben,
+  // December 4, 2026). Null for any other kind.
+  function sortStage(v) {
+    if (!v || v.kind !== 'sort') return null;
+    var results = !!(v.count && Array.isArray(v.count.cards) && v.count.cards.length);
+    return { field: !results || !!(v.answerable && hasAnswer(v.mine)), results: results };
+  }
   function seesResults(check, mine, showing) {
     if (!check || kindOf(check) === 'short') return false;
     return !!(check.show_tally || showing || (check.see_after && hasAnswer(mine)));
@@ -529,7 +538,7 @@
     QUESTION_KINDS: QUESTION_KINDS, questionKind: questionKind, kindOf: kindOf, parseQuestion: parseQuestion, questionFields: questionFields,
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,
-    PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort, hasAnswer: hasAnswer, seesResults: seesResults,
+    PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort, hasAnswer: hasAnswer, seesResults: seesResults, sortStage: sortStage,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

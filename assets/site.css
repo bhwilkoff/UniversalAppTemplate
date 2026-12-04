@@ -996,6 +996,13 @@ button.sort-pile-name { cursor: pointer; }
 .stage-sort .sort-results { font-size: inherit; margin: 0; max-width: 40em; }
 .stage-sort .sort-results-row { grid-template-columns: minmax(8em, 1.6fr) repeat(var(--piles), minmax(3em, 1fr)); }
 .stage-sort .sort-results-card, .stage-sort .sort-results-count { padding: 0.5vmin 1vmin; }
+.stage-sort.is-compare { font-size: clamp(0.8rem, 2.5vmin, 1.45rem); }
+.sort-compare { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 3vmin; align-items: start; }
+.sort-side { min-width: 0; }
+.sort-side-name { margin: 0 0 0.8vmin; font-size: 0.95em; font-weight: 650; color: var(--muted); }
+.sort-compare .sort-field { margin: 0; }
+.sort-compare .sort-pile { min-height: 10vh; }
+.stage-sort .sort-compare .sort-results-row { grid-template-columns: minmax(0, 1.6fr) repeat(var(--piles), minmax(2.2em, 1fr)); }
 .stage-dots:not([hidden]) { display: grid; justify-items: center; }
 .stage-dots .dot-field { width: 100%; margin: 0; }
 .stage-dots .dot-pic { width: min(100%, calc(58vh * var(--ar))); border-radius: var(--radius); }

@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { apply, blank, publicRoom, summary, cleanSort } from '../rooms/room-logic.js';
 import { thisSessionText } from '../../supabase/functions/mcp/shape.js';
 const require = createRequire(import.meta.url);
@@ -231,4 +232,25 @@ test('a learner’s agent reads a sort’s piles and cards, their own sort, and 
   assert.match(t, /Sort each card into a pile\. Piles: Keep; Cut\. Cards: The intro; The demo\./);
   assert.match(t, /You answered: Keep: The demo; Cut: The intro/);
   assert.match(t, /The intro \(Keep 1, Cut 2\); The demo \(Keep 3, Cut 0\)/);
+});
+
+test('their sort beside the class’s: once a learner’s sort is in, their stage keeps their piles, movable, beside the results', () => {
+  const k = { id: 'k2', kind: 'sort', prompt: 'Keep or cut?', choices: ['Keep', 'Cut', 'Not sure', 'The intro', 'The demo', 'The quiz'], points: 3, state: 'open', show_tally: false, see_after: true };
+  const results = { k2: { kind: 'sort', total: 3, piles: [[2, 1, 0], [1, 1, 1], [0, 0, 3]] } };
+  const view = (over) => A.readStageMessage(A.stageMessage(A.stageView(Object.assign({ part: null, answerable: true, onStage: { kind: 'check', id: 'k2' }, checks: [k], results }, over)), false, true));
+  const after = view({ mineOf: () => ({ sorted: [1, 2, 3] }) });
+  assert.equal(after.count.early, true);
+  assert.deepEqual(after.mine.sorted, [1, 2, 3], 'the stage still has their own sort');
+  assert.deepEqual(L.sortStage(after), { field: true, results: true }, 'their sort beside the class’s');
+  // Before they answer: their field alone, and nothing of anyone else's.
+  assert.deepEqual(L.sortStage(view({ mineOf: () => null })), { field: true, results: false });
+  // A reveal while the question is open keeps their sort beside it too.
+  const revealed = view({ checks: [Object.assign({}, k, { show_tally: true })], mineOf: () => ({ sorted: [1, 2, 3] }) });
+  assert.deepEqual(L.sortStage(revealed), { field: true, results: true });
+  // The leader, or a closed question: the class's grid alone.
+  const leader = A.stageView({ part: null, answerable: false, onStage: { kind: 'check', id: 'k2' }, checks: [Object.assign({}, k, { show_tally: true })], results });
+  assert.deepEqual(L.sortStage(A.readStageMessage(A.stageMessage(leader))), { field: false, results: true });
+  assert.equal(L.sortStage({ kind: 'choice' }), null);
+  // And the stage draws what this says.
+  assert.match(readFileSync(new URL('../../assets/addon-stage.js', import.meta.url), 'utf8'), /L\.sortStage\(v\)/);
 });

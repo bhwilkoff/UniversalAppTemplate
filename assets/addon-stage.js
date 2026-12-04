@@ -530,45 +530,62 @@
   // Sort into groups: before the results, a learner sorts the cards into the
   // piles here, by tapping or dragging, and their panel saves the sort once
   // every card is in a pile; with the results shown, how many put each card
-  // in each pile.
-  var sortKey = null, sortApi = null, sortPending = null;
+  // in each pile. A learner whose sort is in keeps their piles, still
+  // movable, beside the class's grid (Ben, December 4, 2026: "Their sort
+  // beside the class's"); moving a card sends the sort again.
+  var sortKey = null, sortApi = null, sortPending = null, sortGridKey = null, sortGrid = null, sortShape = null;
   function drawSort(v) {
-    var box = $('[data-sort]'), QV = window.QuestionView;
+    var box = $('[data-sort]'), QV = window.QuestionView, what = L.sortStage(v);
     if (!box) return;
-    if (!v || v.kind !== 'sort' || !QV || !QV.sortField || !v.piles) {
+    if (!what || !QV || !QV.sortField || !v.piles) {
       box.hidden = true;
-      if (sortKey) { box.replaceChildren(); sortKey = null; sortApi = null; sortPending = null; }
+      if (sortShape) { box.replaceChildren(); sortKey = null; sortApi = null; sortPending = null; sortGridKey = null; sortGrid = null; sortShape = null; }
       return;
     }
     box.hidden = false;
-    var cards = v.count && v.count.cards ? v.count.cards : null;
+    var cards = what.results ? v.count.cards : null;
     if (cards) {
-      // The results replace the cards; a learner who has answered keeps no
-      // field to sort in, since their panel can change the answer.
-      var rkey = 'r|' + v.id + '|' + JSON.stringify(cards);
-      if (rkey === sortKey) return;
-      sortKey = rkey; sortApi = null; sortPending = null;
-      box.replaceChildren(QV.sortResults({ piles: v.piles, cards: cards }));
-      box.classList.toggle('many', cards.length > 6);
-      return;
-    }
-    var mine = v.mine && v.mine.sorted ? v.mine.sorted : [];
-    // What this person is sorting stays while it is incomplete or being saved.
-    if (sortPending && sortPending.id === v.id && (sortPending.left || Date.now() - sortPending.at < 4000) && JSON.stringify(mine) !== JSON.stringify(sortPending.sorted)) mine = sortPending.sorted;
-    else sortPending = null;
-    var key = [v.id, v.answerable, v.piles.join('/'), (v.choices || []).join('/')].join('|');
-    if (key === sortKey && sortApi) { sortApi.set(mine); return; }
-    sortKey = key;
+      var rkey = v.id + '|' + JSON.stringify(cards);
+      if (rkey !== sortGridKey || !sortGrid) { sortGridKey = rkey; sortGrid = QV.sortResults({ piles: v.piles, cards: cards }); }
+    } else { sortGridKey = null; sortGrid = null; }
+    if (what.field) {
+      var mine = v.mine && v.mine.sorted ? v.mine.sorted : [];
+      // What this person is sorting stays while it is incomplete or being saved.
+      if (sortPending && sortPending.id === v.id && (sortPending.left || Date.now() - sortPending.at < 4000) && JSON.stringify(mine) !== JSON.stringify(sortPending.sorted)) mine = sortPending.sorted;
+      else sortPending = null;
+      var key = [v.id, v.answerable, v.piles.join('/'), (v.choices || []).join('/')].join('|');
+      if (key === sortKey && sortApi) sortApi.set(mine);
+      else {
+        sortKey = key;
+        sortApi = QV.sortField({
+          piles: v.piles, cards: v.choices || [], mine: mine, layout: 'columns',
+          onChange: v.answerable ? function (s) {
+            var left = s.filter(function (x) { return !x; }).length;
+            sortPending = { id: v.id, sorted: s, at: Date.now(), left: left };
+            if (!left) act({ a: 'answer', id: v.id, sorted: s });
+          } : null
+        });
+      }
+    } else { sortKey = null; sortApi = null; sortPending = null; }
+    var shape = (what.field ? 'f' : '') + (what.results ? 'r' : '');
     box.classList.toggle('many', (v.choices || []).length > 6);
-    sortApi = QV.sortField({
-      piles: v.piles, cards: v.choices || [], mine: mine, layout: 'columns',
-      onChange: v.answerable ? function (s) {
-        var left = s.filter(function (x) { return !x; }).length;
-        sortPending = { id: v.id, sorted: s, at: Date.now(), left: left };
-        if (!left) act({ a: 'answer', id: v.id, sorted: s });
-      } : null
-    });
-    box.replaceChildren(sortApi.el);
+    box.classList.toggle('is-compare', shape === 'fr');
+    var want = shape === 'fr' ? [sortApi.el, sortGrid] : [shape === 'r' ? sortGrid : sortApi.el];
+    var have = Array.prototype.map.call(box.querySelectorAll('.sort-side-body'), function (b) { return b.firstChild; });
+    if (shape === sortShape && (shape === 'fr' ? have[0] === want[0] && have[1] === want[1] : box.firstChild === want[0])) return;
+    // New counts replace the grid alone, so a card being moved stays put.
+    if (shape === sortShape && shape === 'fr' && have[0] === want[0] && have.length === 2) { box.querySelectorAll('.sort-side-body')[1].replaceChildren(want[1]); return; }
+    sortShape = shape;
+    if (shape !== 'fr') { box.replaceChildren(want[0]); return; }
+    var side = function (name, body) {
+      var s = document.createElement('section'); s.className = 'sort-side';
+      var h = document.createElement('h3'); h.className = 'sort-side-name'; h.textContent = name;
+      var b = document.createElement('div'); b.className = 'sort-side-body'; b.appendChild(body);
+      s.append(h, b); return s;
+    };
+    var wrap = document.createElement('div'); wrap.className = 'sort-compare';
+    wrap.append(side('Yours', want[0]), side('Everyone', want[1]));
+    box.replaceChildren(wrap);
   }
   var dotKey = null, dotApi = null, dotPending = null;
   function drawDots(v) {
