@@ -1132,3 +1132,13 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - A guest chip reads "Someone".
   - "Nothing saved yet" despite a board note.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-roomstage2/`, 13 screenshots.
+
+### 2026-12-04, tick 49: recheck fixes merged; migration 20261204100000 applied
+- **End breakouts after time-up:** it now clears every rooms, together, and note signal (`BreakoutsLib.clearOnEnd`).
+- **One phase for everyone:** `BreakoutsLib.phase` and `phaseKey`, so learners' stages never say "back together" while rooms run.
+- **Each room's work redraws on every rooms change:** "nothing marked", with no "yet", once the rooms end.
+- **Presence after a relaunch:** it follows the new room at once.
+- **Guest chip names:** read from `on_stage()`.
+- **Board work counts as the room's work:** "Work on their board" and "Worked on their board". The new `board_at` in `on_stage` was applied after the live body matched `20261204050000`.
+- **Tests:** 1100/1100. The policy suite in the agent's run was 1390/1390; 10 new JS tests fail on the old code.
+- **Next:** a real-call recheck of these six, then the breakout demo video.

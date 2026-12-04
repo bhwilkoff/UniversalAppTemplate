@@ -339,7 +339,8 @@
         answers.forEach(function (x) { if (x.q && !named) dl.appendChild(el('dt', null, x.q)); dl.appendChild(el('dd', null, x.a)); });
         li.appendChild(dl);
         if (r.more && !debrief) li.appendChild(el('p', 'rv-more', '+' + r.more + (r.more === 1 ? ' more answer' : ' more answers')));
-      } else if (!debrief) li.appendChild(el('p', 'rv-none', 'Nothing saved yet'));
+      } else if (!debrief && r.drawn) li.appendChild(el('p', 'rv-drawn', 'Work on their board'));
+      else if (!debrief) li.appendChild(el('p', 'rv-none', 'Nothing saved yet'));
       if (r.board) li.appendChild(el('p', 'rv-board', 'Board: ' + r.board));
       grid.appendChild(li);
     });

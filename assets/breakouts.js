@@ -295,10 +295,10 @@
       o.db.from('live_signals').update({ ends_at: new Date(from + 5 * 60000).toISOString() }).eq('id', st.rooms.id).then(function () { return o.signals.refresh(); }).then(draw);
     }
     function finish() {
-      var st = o.signals.state();
-      var clearing = st.together ? o.db.from('live_signals').update({ cleared_at: new Date().toISOString() }).eq('id', st.together.id) : Promise.resolve();
-      Promise.resolve(clearing).then(function () { return o.db.rpc('end_breakouts', { c: o.cohort.id }); })
-        .then(function (r) { if (r && r.error) status('Not ended: ' + r.error.message); return o.reload(); })
+      var missed = '';
+      Promise.resolve(L.clearOnEnd(o.db, o.session.id)).then(function (r) { if (r && r.error) missed = 'The rooms may still show as running: ' + r.error.message; }, function () {})
+        .then(function () { return o.db.rpc('end_breakouts', { c: o.cohort.id }); })
+        .then(function (r) { status([r && r.error ? 'Not ended: ' + r.error.message : '', missed].filter(Boolean).join(' ')); return o.reload(); })
         .then(function () { return o.signals.refresh(); }).then(draw);
     }
 
@@ -456,6 +456,8 @@
       var place = o.roomPlaces ? (o.roomPlaces() || {})[g.id] : null;
       if (place && place.stepAt) ev.push({ what: 'Took a turn on the room board', at: Date.parse(place.stepAt) });
       if (place && place.helpAt) ev.push({ what: 'Asked for help', at: Date.parse(place.helpAt) });
+      var drawn = o.boardWork ? (o.boardWork() || {})[g.id] : null;
+      if (drawn) ev.push({ what: 'Worked on their board', at: Date.parse(drawn) });
       Object.keys(been).forEach(function (k) {
         if (k.indexOf(g.id + ':') === 0) ev.push({ what: o.nameOf(k.slice(g.id.length + 1)) + ' arrived', at: been[k] });
       });

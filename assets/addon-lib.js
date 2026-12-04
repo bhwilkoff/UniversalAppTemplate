@@ -616,7 +616,7 @@
         people: (Array.isArray(r.people) ? r.people : []).slice(0, 14).filter(function (p) { return p && typeof p.name === 'string'; }).map(function (p) { return { name: cut(p.name, 40), state: PEOPLE_STATES.indexOf(p.state) >= 0 ? p.state : null }; }),
         answers: (Array.isArray(r.answers) ? r.answers : []).slice(0, 3).filter(function (a) { return a && typeof a.a === 'string' && a.a; }).map(function (a) { return { q: cut(a.q || '', 90), a: cut(a.a, 220) }; }),
         more: Math.max(0, Math.min(99, Math.floor(num(r.more) || 0))), board: r.board ? cut(r.board, 80) : null, asking: r.asking === true,
-        pick: typeof r.pick === 'string' && r.pick ? cut(r.pick, 120) : null, shown: r.shown === true };
+        pick: typeof r.pick === 'string' && r.pick ? cut(r.pick, 120) : null, shown: r.shown === true, drawn: r.drawn === true };
     });
     return { phase: x.phase === 'debrief' ? 'debrief' : 'running', endsAt: num(x.endsAt), rooms: rooms,
       questions: (Array.isArray(x.questions) ? x.questions : []).slice(0, 8).filter(function (q) { return q && typeof q.label === 'string'; }).map(function (q) {

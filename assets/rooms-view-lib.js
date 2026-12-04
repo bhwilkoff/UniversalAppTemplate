@@ -219,6 +219,8 @@
       var place = o.places ? o.places[r.id] : null;
       var card = { id: r.id, name: cut(r.name || 'A room', 60), prompt: cut(r.prompt || '', 160), people: people.slice(0, 14), answers: items.slice(0, 3).map(function (x) { return { q: cut(x.q || '', 90), a: cut(x.a, 220) }; }), more: Math.max(0, items.length - 3) };
       if (place && place.text && !debrief) card.board = cut(place.text, 80);
+      // Something drawn or written on the room's own board is saved work too.
+      if (!debrief && r.boardAt) card.drawn = true;
       if (!debrief && o.help && o.help[r.id]) card.asking = true;
       if (debrief) { card.pick = pickLabel(r.pick, items, nameOf); card.shown = !!(o.shown && o.shown[r.id]); }
       return card;

@@ -934,7 +934,11 @@
       onChange: function (st) {
         breakoutsChanged(st);
         if (S.room.groupId) { drawRoomStage(); sendStage(); }
-        if (!S.teaching && !!(st && st.rooms) !== !!S.roomsSent) { S.roomsSent = !!(st && st.rooms); sendStage(); }
+        // A learner's stage of the rooms follows each launch, call back, and
+        // clock running out, not only rooms appearing (real call, December 4,
+        // 2026: a relaunch left a learner's stage on the last launch's debrief).
+        var BL = window.BreakoutsLib, pk = BL ? BL.phaseKey(st, Date.now()) : '';
+        if (pk !== (S.roomsSent || '')) { S.roomsSent = pk; sendStage(); roomsWorkChanged(); readRoomsDetail(); }
         var c = st && st.card ? { id: st.card.id, body: st.card.body, endsAt: st.card.ends_at ? Date.parse(st.card.ends_at) : null } : null;
         var rec = !!(st && st.recording);
         if (JSON.stringify(c) === JSON.stringify(S.card || null) && rec === !!S.recording) return;
@@ -2188,8 +2192,12 @@
       if (now !== S.room.groupId) {
         console.log('[addon] this call is now room ' + now + ' (was ' + S.room.groupId + ')');
         S.room.groupId = now; S.roomStageKey = null; S.roomItemsFor = null; S.roomItems = null;
+        // The leader's list counts who is here by the room each panel says it
+        // is in, so this panel says the new room at once (The rooms, rule 15).
+        if (S.classChannel) S.classChannel.setPresence({ room: now || null });
         drawRoomStage(); sendStage();
       }
+      roomsWorkChanged();
       if (S.signals) S.signals.redraw();
       if (S.breakouts) S.breakouts.draw();
       if (S.meetPresence) S.meetPresence.wake();
@@ -2230,6 +2238,7 @@
       groups: function () { return S.groups; }, presence: function () { return S.presence || {}; }, reload: reloadGroups,
       allGroups: function () { return S.allGroups || []; }, roomPlaces: function () { return S.roomPlaces || {}; },
       meet: function () { return S.meetPresence ? { readings: S.meetPresence.readings(), google: S.meetPresence.google() } : null; },
+      boardWork: function () { var out = {}; (S.roomsDetail || []).forEach(function (x) { if (x.boardAt) out[x.id] = x.boardAt; }); return out; },
       // The main call's stage becomes The rooms the moment rooms launch.
       onLaunched: function () { S.roomsShown = {}; S.roomsDetail = null; setPin({ kind: 'rooms' }); makeRoomBoards(); },
       sessionName: function (id) {
@@ -2458,8 +2467,11 @@
   function readRoomsDetail() {
     clearTimeout(S.roomsDetailTimer);
     if (!S.session || !S.onStage || S.onStage.kind !== 'rooms') return;
-    // A panel inside a room draws the room's own stage, not the main call's.
-    if (!S.teaching && S.room && S.room.groupId) return;
+    // A panel inside a room draws the room's own stage, not the main call's,
+    // until the rooms end; then its stage is the main call's rooms, with the
+    // names only on_stage() can give (a learner cannot read a guest's name;
+    // real call, December 4, 2026: a guest's chip read Someone).
+    if (!S.teaching && S.room && S.room.groupId && roomView()) { S.roomsDetailTimer = setTimeout(readRoomsDetail, 15000); return; }
     // One read at a time; the one in flight sets the next.
     if (S.roomsDetailBusy) return;
     S.roomsDetailBusy = true;
@@ -2471,7 +2483,7 @@
       var ids = [];
       (list || []).forEach(function (x) { (x.answers || []).forEach(function (a) { ids.push(a.workbook); }); });
       return needWorkbooks(ids.concat(roomsWorkbooks())).then(function () {
-        var next = list ? list.map(function (x) { return { id: x.id, name: x.name, prompt: x.prompt, pick: x.pick, people: x.people || [], items: answerItems(x.answers) }; }) : null;
+        var next = list ? list.map(function (x) { return { id: x.id, name: x.name, prompt: x.prompt, pick: x.pick, people: x.people || [], items: answerItems(x.answers), boardAt: x.board_at || null }; }) : null;
         var changed = JSON.stringify(next) !== JSON.stringify(S.roomsDetail || null);
         S.roomsDetail = next;
         // A leader's stage also carries who is where, which changes without
@@ -2495,14 +2507,24 @@
     var p = roomsPart(), c = p && p.own ? p.config || {} : {};
     return Array.isArray(c.workbooks) ? c.workbooks : [];
   }
-  function roomsRunning() {
-    var st = S.signals ? S.signals.state() : null;
-    return !!(st && st.rooms && !(Date.parse(st.rooms.ends_at) <= Date.now()));
-  }
-  // 'running' while rooms are open, 'back' while everyone is called back, or null.
+  // Every panel reads where the rooms are from the same signals, the same way
+  // (BreakoutsLib.phase; The rooms, rule 13): 'running', 'back', or null.
   function roomsPhase() {
-    var st = S.signals && S.signals.state ? S.signals.state() || {} : {};
-    return st.rooms ? 'running' : st.together ? 'back' : null;
+    var BL = window.BreakoutsLib, st = S.signals && S.signals.state ? S.signals.state() : null;
+    return BL ? BL.phase(st, Date.now()) : null;
+  }
+  function roomsRunning() { return roomsPhase() === 'running'; }
+  // A leader's Each room's work is drawn again whenever the rooms change under
+  // it: a launch, the clock running out, a call back, or End breakouts (The
+  // rooms, rule 14; real call, December 4, 2026: after End breakouts its line
+  // kept "nothing marked yet" and its heading never folded).
+  function roomsWorkKey() {
+    var g = (S.allGroups || S.groups || []).filter(function (x) { return x.breakout; }).map(function (x) { return x.id + (x.ended_at ? ':ended' : ''); });
+    return roomsPhase() + '|' + g.join(',');
+  }
+  function roomsWorkChanged() {
+    if (!S.teaching || !S.partTools || roomsWorkKey() === S.roomsWorkKey) return;
+    drawPartTools();
   }
   // The cards the stage draws (RoomsViewLib.cards). Who is where, a call for
   // the leader, and Meet's list come only from a leader's own panel, so they
@@ -2524,7 +2546,7 @@
       .map(function (x) {
         (x.people || []).forEach(function (p) { if (p.name) names[p.id] = p.name; });
         var g = byId[x.id];
-        return { id: x.id, name: x.name, prompt: x.prompt, pick: (detail ? x.pick : g && g.show_pick) || null, members: (x.people || []).map(function (p) { return p.id; }), items: x.items || [], workbook: dealt(x.name) };
+        return { id: x.id, name: x.name, prompt: x.prompt, pick: (detail ? x.pick : g && g.show_pick) || null, members: (x.people || []).map(function (p) { return p.id; }), items: x.items || [], workbook: dealt(x.name), boardAt: x.boardAt || null };
       });
     var running = roomsRunning(), st = S.signals ? S.signals.state() : null, who = null, help = null;
     if (S.teaching && running) {
@@ -2545,7 +2567,7 @@
         questions.push({ workbook: id, block: b.key, q: said ? said.text.replace(/[*_#]/g, '').split('\n')[0] : '', title: w.title });
       });
     });
-    return RV.cards({ phase: running ? 'running' : 'debrief', endsAt: running ? Date.parse(st.rooms.ends_at) : null, rooms: rooms, who: who, help: help,
+    return RV.cards({ phase: running ? 'running' : 'debrief', endsAt: running && st && st.rooms ? Date.parse(st.rooms.ends_at) : null, rooms: rooms, who: who, help: help,
       nameOf: function (id) { return S.names[id] || names[id] || 'Someone'; }, places: boardSteps(), shown: S.roomsShown || {}, questions: questions });
   }
   // The room board's step, only for a room that has taken a turn, so a room
@@ -2589,6 +2611,7 @@
   function drawPartTools() {
     var box = S.partTools;
     if (!box) return;
+    S.roomsWorkKey = roomsWorkKey();
     box.replaceChildren();
     // On the leader's card, what the part does goes in This part, and what the
     // room is doing in The room; the purpose heads the card.

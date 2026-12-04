@@ -262,7 +262,7 @@ test('an older panel’s rehearsal rooms become the rooms’ cards', () => {
   const rooms = [{ name: 'Group 1', text: 'Bea is presenting. Step 2 of 4.', endsAt: 1700000000000, asking: true, done: false, secret: 'x' }, { nope: 1 }];
   const v = lib.stageView({ onStage: { kind: 'rooms' }, rooms });
   assert.equal(v.mode, 'rooms');
-  assert.deepEqual(v.rooms.rooms, [{ id: '', name: 'Group 1', prompt: '', people: [], answers: [], more: 0, board: 'Bea is presenting. Step 2 of 4.', asking: true, pick: null, shown: false }]);
+  assert.deepEqual(v.rooms.rooms, [{ id: '', name: 'Group 1', prompt: '', people: [], answers: [], more: 0, board: 'Bea is presenting. Step 2 of 4.', asking: true, pick: null, shown: false, drawn: false }]);
   assert.deepEqual(lib.readStageMessage(lib.stageMessage(v)).rooms, v.rooms);
 });
 
@@ -272,7 +272,7 @@ test('the rooms go on the stage in a checked shape: people’s states, answers, 
       answers: [{ q: 'Price?', a: 'Per seat' }, { q: 'Empty', a: '' }], more: 2, pick: 'Their board', shown: true, mic: 'loud' }] };
   const v = lib.stageView({ onStage: { kind: 'rooms' }, rooms });
   assert.deepEqual(v.rooms, { phase: 'debrief', endsAt: 1700000000000, questions: [{ label: 'Q1', q: 'Price?', n: 2, of: 3 }],
-    rooms: [{ id: 'r1', name: 'Room 1', prompt: 'Price it', people: [{ name: 'Ana', state: 'notopen' }, { name: 'Kofi', state: null }], answers: [{ q: 'Price?', a: 'Per seat' }], more: 2, board: null, asking: false, pick: 'Their board', shown: true }] });
+    rooms: [{ id: 'r1', name: 'Room 1', prompt: 'Price it', people: [{ name: 'Ana', state: 'notopen' }, { name: 'Kofi', state: null }], answers: [{ q: 'Price?', a: 'Per seat' }], more: 2, board: null, asking: false, pick: 'Their board', shown: true, drawn: false }] });
   assert.deepEqual(lib.readStageMessage(lib.stageMessage(v)).rooms, v.rooms);
   assert.equal(lib.stageView({ onStage: { kind: 'rooms' }, rooms: { rooms: Array.from({ length: 50 }, (_, i) => ({ name: 'G' + i })) } }).rooms.rooms.length, 40);
   assert.equal(lib.stageSays(v), 'The rooms');

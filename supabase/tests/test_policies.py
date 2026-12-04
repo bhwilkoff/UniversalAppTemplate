@@ -3601,6 +3601,22 @@ def main():
     d = as_user("dee"); d.execute("select public.on_stage(%s)", (ss,))
     check("someone outside the cohort reads nothing", d.fetchall() == [(None,)])
     su.execute("reset role")
+    # A room's own board counts as saved work (migration 20261204100000; The
+    # rooms, rule 2): only something of the room's, never the part's template
+    # or what was erased.
+    def board_at_of(room):
+        b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+        rr = [r for r in b.fetchall()[0][0]["rooms"] if r["id"] == str(room)][0]
+        su.execute("reset role")
+        return rr.get("board_at", "missing")
+    check("a room with no board has no board work", board_at_of(rv_p) is None)
+    su.execute("insert into public.boards (cohort_id, session_id, group_id, scene) values (%s, %s, %s, %s::jsonb) on conflict (session_id, group_id) do update set scene = excluded.scene",
+               (cc, ss, rv_p, json.dumps({"elements": [{"id": "tpl-columns-1", "type": "text", "isDeleted": False}]})))
+    check("the part's template alone is not the room's work", board_at_of(rv_p) is None)
+    su.execute("update public.boards set scene = %s::jsonb where group_id = %s", (json.dumps({"elements": [{"id": "tpl-columns-1", "type": "text"}, {"id": "n1", "type": "rectangle", "isDeleted": True}]}), rv_p))
+    check("nor is something erased", board_at_of(rv_p) is None)
+    su.execute("update public.boards set scene = %s::jsonb where group_id = %s", (json.dumps({"elements": [{"id": "tpl-columns-1", "type": "text"}, {"id": "n2", "type": "rectangle", "customData": {"note": True}}]}), rv_p))
+    check("a note the room wrote on its board is its work, for everyone's stage", board_at_of(rv_p) is not None)
     su.execute("update public.live_signals set cleared_at = now() where cohort_id = %s and kind = 'rooms' and cleared_at is null", (cc,))
     check("after the call back the mark is set", not attempt(as_user("bea"), pick_sql, (rv_p, board)) and "called back" in last_reason[0])
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))

@@ -328,10 +328,36 @@
     return Math.max(2, Math.min(20, n, h));
   }
 
+  // Where the rooms are, read the same way by every panel and every stage
+  // (ADDON-DESIGN.md, The rooms, rule 13): 'running' while the rooms signal
+  // stands and its clock has not run out, 'back' once the clock runs out or
+  // everyone is called back, null when no rooms run. st: SignalsLib.state.
+  function phase(st, now) {
+    if (st && st.rooms) { var e = Date.parse(st.rooms.ends_at); return isFinite(e) && e <= now ? 'back' : 'running'; }
+    return st && st.together ? 'back' : null;
+  }
+  // Changes whenever what a stage of the rooms says changes: a new launch, a
+  // call back, or the clock running out.
+  function phaseKey(st, now) {
+    var s = st && (st.rooms || st.together);
+    return s ? s.id + ':' + phase(st, now) : '';
+  }
+  // End breakouts clears every breakouts signal of the session, whatever the
+  // clock did (The rooms, rule 12): a rooms signal whose clock ran out stays
+  // up for ten minutes on its own, and kept the leader in breakouts after the
+  // rooms had ended (real call, December 4, 2026). A cleared signal stays
+  // cleared, so only those still up are touched.
+  var END_CLEARS = ['rooms', 'together', 'note'];
+  function clearOnEnd(db, sessionId) {
+    return db.from('live_signals').update({ cleared_at: new Date().toISOString() })
+      .eq('session_id', sessionId).in('kind', END_CLEARS).is('cleared_at', null);
+  }
+
   var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
-    going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals };
+    going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,
+    phase: phase, phaseKey: phaseKey, END_CLEARS: END_CLEARS, clearOnEnd: clearOnEnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

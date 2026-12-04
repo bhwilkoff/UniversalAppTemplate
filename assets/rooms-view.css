@@ -50,6 +50,7 @@
 .rv-more, .rv-none, .rv-board { margin: 0; font-size: 0.85em; color: var(--muted); flex: none; }
 .rv-board { order: 1; }
 .rv-none { flex: 1 1 auto; }
+.rv-drawn { margin: 0; font-size: 0.85em; flex: 1 1 auto; }
 
 /* A small card keeps the room's words and drops what the footer and the
    prompt already say: the questions, which the footer counts. */
