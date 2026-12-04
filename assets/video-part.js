@@ -94,8 +94,11 @@
     function tick() {
       if (box.isConnected) box.__vpDrawn = true;
       else if (box.__vpDrawn) { clearInterval(box.__vpTimer); return; }
-      pos.textContent = V.clockText(posNow(v));
-      st.textContent = v.playing ? 'Playing for everyone' : 'Paused for everyone';
+      // Every stage that reports is at the video's end: the room's clock runs
+      // on, but there is nothing left to play (stages stop there).
+      var w = v.watch, done = !!(w && w.total && w.ended === w.total);
+      pos.textContent = done ? '' : V.clockText(posNow(v));
+      st.textContent = done ? 'The video has ended' : v.playing ? 'Playing for everyone' : 'Paused for everyone';
     }
     tick();
     box.__vpTimer = setInterval(tick, 1000);
