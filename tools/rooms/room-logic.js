@@ -269,7 +269,7 @@ export function stanceCounts(room) {
 
 function goalsOf(v) { return (Array.isArray(v) ? v : []).map((g) => line(g, 200)).filter(Boolean).slice(0, 8); }
 
-export function publicRoom(room, here) {
+export function publicRoom(room, here, now) {
   here = here || { people: [], count: 0, hostHere: false, stages: [] };
   const q = room.question;
   const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true, use: room.page.use || null } : null;
@@ -284,7 +284,8 @@ export function publicRoom(room, here) {
     workbook: room.workbook ? { id: room.workbook.id, title: room.workbook.title, blocks: room.workbook.blocks, open: room.workbook.open } : null,
     wbCount: room.workbook ? Object.keys(room.wbAnswers || {}).length : 0,
     groups: room.groups ? room.groups.map((g) => ({ link: g.link, members: g.members.slice(), names: (g.names || []).slice() })) : null,
-    video: room.video ? Object.assign({}, room.video, { src: Object.assign({}, room.video.src), watch: room.watch || null }) : null
+    video: room.video ? Object.assign({}, room.video, { src: Object.assign({}, room.video.src), watch: room.watch || null }) : null,
+    breakout: publicBreakout(room, now == null ? Date.now() : now)
   };
 }
 
@@ -565,7 +566,7 @@ export function apply(room, who, m, now, opts) {
     // and everyone here but the host is dealt into them in a shuffled order.
     // Who is in which room is shown to everyone, as Meet's own breakouts do.
     case 'groups': {
-      if (m.open === false) { room.groups = null; return { room: true }; }
+      if (m.open === false) { room.groups = null; endBreakout(room, now); return { room: true }; }
       const links = [...new Set((Array.isArray(m.links) ? m.links : []).map(meetOk).filter(Boolean))].slice(0, 20);
       if (links.length < 2) return { error: 'Add at least two Meet links.' };
       // Names are kept from this moment: once people leave for their rooms
@@ -575,6 +576,7 @@ export function apply(room, who, m, now, opts) {
       const order = (opts.shuffle || shuffle)(present.map((p) => p.id));
       room.groups = links.map((link) => ({ link, members: [], names: [] }));
       order.forEach((id, i) => { const g = room.groups[i % links.length]; g.members.push(id); g.names.push(named[id] || ''); });
+      startBreakout(room, m, now);
       return { room: true };
     }
     // Drawing together: a drawing on every stage that anyone in the call can
@@ -686,7 +688,197 @@ export function apply(room, who, m, now, opts) {
       const all = workbookAnswers(room);
       return all ? { reply: Object.assign({ t: 'wbAll' }, all) } : { error: 'There is no workbook to collect.' };
     }
+    case 'roomsBack': case 'roomsMore': case 'roomsNote': case 'roomsGoing': case 'roomsDone': case 'roomsUp': case 'roomsHelp': case 'roomsMark':
+      return applyBreakout(room, who, m, now, isHost);
     default:
       return { error: 'That message was not understood.' };
   }
 }
+
+// ----------------------------------------------------------------------
+// An open room's breakouts (ADDON-DESIGN.md, Open rooms, rule 11 and after).
+// Every room is its own Meet call with its own room here; the main call's
+// room keeps what the rooms share (their clock, the host's messages, calls
+// for the host, and what each room marks to show) and hands each room's
+// panels their part. The link from a room's call back to the main call is
+// worker.js's: each panel in a room's call joins the main call's room as
+// role 'breakout', naming its own call, and gets breakoutView() alone.
+// ----------------------------------------------------------------------
+
+export const BREAKOUT = { minutes: 120, note: 200, mark: 400, callBackMs: 30000, nowMs: 31000, moreS: 300, name: 60, prompt: 300 };
+const CODE_OF = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})$/;
+
+// A launch: the rooms as dealt (room.groups), each with its name and prompt,
+// the rooms' clock, and whether people may come back early. The main stage
+// shows the rooms (ADDON-DESIGN.md, The rooms, rule 1).
+export function startBreakout(room, m, now) {
+  const names = Array.isArray(m.names) ? m.names : [], prompts = Array.isArray(m.prompts) ? m.prompts : [];
+  const min = int(m.minutes, 0, BREAKOUT.minutes);
+  room.breakout = {
+    at: now, endsAt: min ? now + min * 60000 : null, called: null, ended: null, back: m.back !== false,
+    rooms: (room.groups || []).map((g, i) => ({ code: CODE_OF.exec(g.link)[1], link: g.link, name: line(names[i], BREAKOUT.name) || 'Room ' + (i + 1), prompt: line(prompts[i], BREAKOUT.prompt), members: g.members.slice(), names: (g.names || []).slice() })),
+    notes: { all: null, each: {} }, help: {}, marks: {}, seen: {}, up: null, shown: {}
+  };
+  room.show = 'rooms';
+}
+// End breakouts: the rooms' calls are let go, and what the rooms marked stays
+// for the debrief until the next launch or the end of the call.
+export function endBreakout(room, now) {
+  const b = room.breakout;
+  if (!b || b.ended) return;
+  b.ended = now; b.help = {};
+}
+// Where the rooms are: running, coming back (the clock reached zero, or the
+// host called everyone back with thirty seconds or less left), or ended.
+export function breakoutPhase(b, now) {
+  if (!b) return null;
+  if (b.ended) return { phase: 'ended', because: null };
+  if (b.called) return { phase: 'back', because: 'called' };
+  if (b.endsAt != null && b.endsAt <= now) return { phase: 'back', because: 'time' };
+  return { phase: 'running', because: null };
+}
+// Which room a call is, by its Meet code, while the rooms have not ended.
+export function roomOfCode(room, code) {
+  const b = room.breakout;
+  if (!b || b.ended || typeof code !== 'string') return -1;
+  return b.rooms.findIndex((r) => r.code === code);
+}
+// The calls a launch made, for linking each call's own room to this one.
+export function breakoutCodes(room) {
+  const b = room && room.breakout;
+  return b && !b.ended ? b.rooms.map((r) => r.code) : [];
+}
+// A panel in a room's call was seen there: kept until the rooms end, so the
+// host can tell someone who came back from someone who never went.
+export function noteSeen(room, at, pid, now) {
+  const b = room.breakout;
+  if (!b || at < 0 || !pid) return false;
+  const k = at + ':' + pid;
+  if (b.seen[k]) return false;
+  if (Object.keys(b.seen).length >= LIMITS.people * 2) return false;
+  b.seen[k] = now;
+  return true;
+}
+
+function noteOut(n) { return n ? { body: n.body, at: n.at } : null; }
+function markOut(k) { return k ? { text: k.text, at: k.at } : null; }
+
+// What everyone in the main call reads: the rooms, their clock, the
+// messages, what each room marked, and which room is up. Who asked for help
+// and who is where are the host's alone (hostRooms).
+export function publicBreakout(room, now) {
+  const b = room.breakout;
+  if (!b) return null;
+  const p = breakoutPhase(b, now);
+  return {
+    at: b.at, endsAt: b.endsAt, called: b.called, ended: b.ended, back: b.back, phase: p.phase, because: p.because, up: b.up, shown: Object.assign({}, b.shown),
+    notes: { all: noteOut(b.notes.all), each: Object.fromEntries(Object.keys(b.notes.each).map((k) => [k, noteOut(b.notes.each[k])])) },
+    rooms: b.rooms.map((r, i) => ({ name: r.name, prompt: r.prompt, link: r.link, members: r.members.slice(), names: r.names.slice(), mark: markOut(b.marks[i]) }))
+  };
+}
+
+// One room's panels' view, from the main call's room: the room's card
+// (ADDON-DESIGN.md, breakouts rules 10 to 12), the call for the host, the
+// way back, and what the room marked. who: { pid }; host: the host's pid and
+// name, so a room can say the host is on the way.
+export function breakoutView(room, code, pid, now) {
+  const b = room.breakout, at = roomOfCode(room, code);
+  if (!b || at < 0) return { on: false };
+  const r = b.rooms[at], p = breakoutPhase(b, now), h = b.help[at] || null;
+  const notes = [b.notes.each[at] ? { to: 'room', body: b.notes.each[at].body, at: b.notes.each[at].at } : null, b.notes.all ? { to: 'all', body: b.notes.all.body, at: b.notes.all.at } : null]
+    .filter(Boolean).sort((x, y) => y.at - x.at);
+  const i = r.members.indexOf(pid);
+  return {
+    on: true, at, name: r.name, prompt: r.prompt, endsAt: b.endsAt, phase: p.phase, because: p.because, back: b.back,
+    with: r.names.filter((n, k) => r.members[k] !== pid && n), mine: i >= 0, host: room.hostName || '', title: room.title || '',
+    notes, help: h ? { mine: h.by === pid, going: h.going ? h.going.name || 'Your leader' : null } : null,
+    mark: markOut(b.marks[at]), canMark: p.phase === 'running'
+  };
+}
+
+// The host's running list: who has Human Shaped open in each room's call,
+// who came back to the main call after being in a room, and the calls for
+// the host, oldest first. presence: { rooms: { index: [pid] }, main: [pid] }.
+export function hostRooms(room, presence) {
+  const b = room.breakout;
+  if (!b) return null;
+  const inRooms = (presence && presence.rooms) || {}, main = new Set((presence && presence.main) || []);
+  const here = b.rooms.map((r, i) => [...new Set(inRooms[i] || [])]);
+  const back = b.ended ? b.rooms.map(() => []) : b.rooms.map((r, i) => r.members.filter((id) => b.seen[i + ':' + id] && here[i].indexOf(id) < 0 && main.has(id)));
+  const help = Object.keys(b.help).map(Number).filter((i) => b.rooms[i]).map((i) => ({ room: i, by: b.help[i].by, name: b.help[i].name, at: b.help[i].at, going: b.help[i].going ? b.help[i].going.name : null }))
+    .sort((x, y) => x.at - y.at);
+  return { here, back, help, seen: Object.assign({}, b.seen) };
+}
+
+function applyBreakout(room, who, m, now, isHost) {
+  const b = room.breakout, t = m.t, p = breakoutPhase(b, now);
+  const hostOnly = ['roomsBack', 'roomsMore', 'roomsNote', 'roomsGoing', 'roomsDone', 'roomsUp'];
+  if (hostOnly.includes(t) && !isHost) return { error: 'Only the host can do that.' };
+  if (!b) return { error: 'There are no breakout rooms.' };
+  const at = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n < b.rooms.length ? n : -1; };
+  switch (t) {
+    // Call everyone back gives the rooms thirty seconds to finish, as Meet's
+    // own breakouts do; with thirty seconds or less left, it is at once.
+    case 'roomsBack': {
+      if (p.phase !== 'running') return {};
+      if (b.endsAt == null || b.endsAt - now > BREAKOUT.nowMs) b.endsAt = now + BREAKOUT.callBackMs;
+      else b.called = now;
+      return { room: true };
+    }
+    case 'roomsMore': {
+      if (p.phase !== 'running') return { error: 'The rooms are coming back.' };
+      b.endsAt = Math.max(b.endsAt || 0, now) + BREAKOUT.moreS * 1000;
+      return { room: true };
+    }
+    // A message to every room, or to one room; the newest of each stays.
+    case 'roomsNote': {
+      if (p.phase !== 'running') return { error: 'The rooms are coming back.' };
+      const body = line(m.body, BREAKOUT.note);
+      if (!body) return { error: 'Write the message first.' };
+      if (m.to == null || m.to === '') b.notes.all = { body, at: now };
+      else { const i = at(m.to); if (i < 0) return { error: 'That room has closed.' }; b.notes.each[i] = { body, at: now }; }
+      return { room: true };
+    }
+    // Ask your leader to come: one call per room; only who asked takes it back.
+    case 'roomsHelp': {
+      const i = who.room == null ? -1 : at(who.room);
+      if (i < 0 || p.phase !== 'running') return { error: 'Your room is not open.' };
+      const h = b.help[i];
+      if (m.on === false) { if (h && h.by === who.pid) delete b.help[i]; return { room: true }; }
+      if (!h) b.help[i] = { by: who.pid, name: line(who.name, LIMITS.name), at: now, going: null };
+      return { room: true };
+    }
+    // Go to the room says the host is going; the first press wins.
+    case 'roomsGoing': {
+      const i = at(m.room), h = i >= 0 ? b.help[i] : null;
+      if (!h) return { error: 'That room is no longer asking.' };
+      if (!h.going) h.going = { by: who.pid, name: line(room.hostName || who.name, LIMITS.name), at: now };
+      return { room: true };
+    }
+    case 'roomsDone': {
+      const i = at(m.room);
+      if (i >= 0) delete b.help[i];
+      return { room: true };
+    }
+    // What a room shows when everyone is back: anyone in the room can change
+    // it until the call back, and empty takes it back.
+    case 'roomsMark': {
+      const i = who.room == null ? -1 : at(who.room);
+      if (i < 0) return { error: 'Your room is not open.' };
+      if (p.phase !== 'running') return { error: 'The rooms have been called back.' };
+      const text = text_(m.text);
+      if (!text) delete b.marks[i]; else b.marks[i] = { text, by: who.pid, at: now };
+      return { room: true };
+    }
+    // The main stage: every room's card (room null), or one room's at the debrief.
+    case 'roomsUp': {
+      if (m.room == null) { b.up = null; room.show = 'rooms'; return { room: true }; }
+      const i = at(m.room);
+      if (i < 0) return { error: 'That room has closed.' };
+      b.up = i; b.shown[i] = true; room.show = 'rooms';
+      return { room: true };
+    }
+  }
+  return {};
+}
+function text_(v) { return text(v, BREAKOUT.mark * 2).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, BREAKOUT.mark); }

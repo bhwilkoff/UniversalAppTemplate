@@ -880,3 +880,15 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Quotas are far within the free tier. Still to do: confirm the Cloud project is on the Standard Tier.
   - **Open, for the build:** keeping one revision forever per run gives a restore point but costs the owner storage (about 125 MB for 50 runs). Decide when building; leaning toward keeping only the latest few.
   - **Order:** the key-keeping fix in `plan.js` lands after the open-room breakouts agent merges, since it also touches `open-room.js`.
+
+### 2026-12-04, tick 37: breakouts work in Drive sessions (open rooms), K1 row 22
+- **Ben:** "I'd like breakouts to work for both." Built to parity, with the same views and words as cohort sessions.
+- **How it works:**
+  - The main call's relay room links each room call to it, for up to 6 hours, released at End breakouts.
+  - A learner's panel in a room call gets that room's card: name, prompt, and clock; the two-minute and thirty-second words; messages to all rooms or to one; Ask your leader to come, with "Ben is on the way"; mark what the room shows; Back to the main room; and the call back.
+  - The host gets the running list: "1 of 2 there", Meet's own list, came back early, marks, the quiet flag, Visit, help with Go to the room, Call everyone back, Add 5 minutes, and messages.
+  - The debrief: "The rooms" and "The rooms, back together" on the stage, Put up X, then Next.
+- **Shared code:** the room card was pulled out of `signals.js` and the row and message form out of `breakouts.js`, so cohort and open-room sessions draw the same thing.
+- **Deploy order:** rooms Worker deployed before the site push. Tests 1035/1035. A probe against wrangler dev passed 20/20.
+- **Needs a real call:** host plus learner, following the agent's 10-step plan, including a planned In groups part in a Drive session.
+- **Choice for Ben, recommendation built:** what an open room marks for the debrief. Built: one box for a few words or a link, and a link is framed for everyone.

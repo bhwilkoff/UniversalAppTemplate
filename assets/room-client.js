@@ -1,6 +1,7 @@
 // One connection to an open room, shared in shape by the panel and the stage.
-// RoomClient.connect({ code, role, name, on: { room, talk, html, mine, words,
-// floats, ended, error, status, time } }). It reconnects by itself, with a pause that
+// RoomClient.connect({ code, role, name, from, on: { room, talk, html, mine, words,
+// floats, ended, error, status, time, breakout, rooms } }). role 'breakout' with
+// from (this call's code) joins the main call's room from a breakout room's call. It reconnects by itself, with a pause that
 // grows, because the first connections to a sleeping room can fail (measured
 // November 7, 2026: 41 of the first 100).
 (function () {
@@ -27,7 +28,7 @@
     }
     function open() {
       ws = new WebSocket(window.RoomLib.socket(window.MEET_ADDON.rooms, o.code));
-      ws.onopen = function () { openedAt = Date.now(); ws.send(JSON.stringify({ t: 'hello', secret: mySecret, name: name, role: o.role })); };
+      ws.onopen = function () { openedAt = Date.now(); ws.send(JSON.stringify({ t: 'hello', secret: mySecret, name: name, role: o.role, from: o.from || undefined })); };
       ws.onmessage = function (e) {
         if (e.data === 'pong') return;
         var m;
@@ -52,6 +53,8 @@
         else if (m.t === 'floats' && on.floats) on.floats(m.floats);
         else if (m.t === 'ready' && on.ready) on.ready(m.session, m.file);
         else if (m.t === 'time' && on.time) on.time(m);
+        else if (m.t === 'breakout' && on.breakout) on.breakout(m.b);
+        else if (m.t === 'rooms' && on.rooms) on.rooms(m.rooms);
         else if (m.t === 'ended' && on.ended) on.ended();
         else if (m.t === 'error' && on.error) on.error(m.text);
       };

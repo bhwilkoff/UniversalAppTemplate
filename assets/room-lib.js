@@ -132,6 +132,128 @@
   }
 
   function people(room) { return (room && room.people) || []; }
+
+  // ------------------------------------------------------------------
+  // Breakout rooms (ADDON-DESIGN.md, Open rooms, rule 11 and after). The
+  // main call's room keeps room.breakout (tools/rooms/room-logic.js
+  // publicBreakout); the host also gets who is where (hostRooms). These turn
+  // them into what the cohort's own views draw: Breakouts.roomRow for the
+  // host's running list, RoomsViewLib.cards for The rooms on the stage.
+  // ------------------------------------------------------------------
+
+  // Where the rooms are, by this device's clock: running, coming back (the
+  // clock reached zero, or the host called everyone back), or ended.
+  function roomsPhase(b, now) {
+    if (!b) return null;
+    if (b.ended) return { phase: 'ended', because: null };
+    if (b.called) return { phase: 'back', because: 'called' };
+    if (b.endsAt != null && b.endsAt <= now) return { phase: 'back', because: 'time' };
+    return { phase: 'running', because: null };
+  }
+  // A mark that is a web address is shown as that page; anything else as words.
+  function markLink(text) { var t = String(text || '').trim(); return /^https:\/\/\S+$/.test(t) && t.length <= 2000 ? t : null; }
+  function markWords(mark) {
+    if (!mark || !mark.text) return null;
+    var u = markLink(mark.text);
+    if (!u) return mark.text;
+    try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; }
+  }
+  // Each room's people by name, as dealt.
+  function roomNames(r) { return (r.members || []).map(function (id, k) { return (r.names && r.names[k]) || 'Someone'; }); }
+  function nameIn(b, id) {
+    var n = null;
+    (b && b.rooms || []).some(function (r) { var k = (r.members || []).indexOf(id); if (k >= 0) n = (r.names && r.names[k]) || null; return k >= 0; });
+    return n || 'Someone';
+  }
+  // Who has Human Shaped open in each room's call, in the shape the cohort's
+  // presence takes ({ id: [{ room }] }), keyed by the room's place.
+  function roomsPresence(h) {
+    var out = {};
+    ((h && h.here) || []).forEach(function (ids, i) { (ids || []).forEach(function (id) { (out[id] = out[id] || []).push({ room: String(i) }); }); });
+    return out;
+  }
+  // The rooms as the cohort's groups, for the shared views and Meet's reading.
+  function roomsAsGroups(b) {
+    return ((b && b.rooms) || []).map(function (r, i) { return { id: String(i), name: r.name, prompt: r.prompt, breakout: true, meet_url: r.link, group_members: (r.members || []).map(function (id) { return { user_id: id }; }) }; });
+  }
+  // Meet's list ties a name to someone here only by the name they typed:
+  // open rooms have no accounts. The whole name, or else a first name that
+  // only one person in the room has. -> { readings, google } in the shape
+  // RoomsViewLib.presenceOf takes.
+  function meetTies(readings, b) {
+    function norm(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+    function first(t) { return norm(t).split(' ')[0] || ''; }
+    var out = {}, google = {};
+    Object.keys(readings || {}).forEach(function (k) {
+      var r = b && b.rooms ? b.rooms[Number(k)] : null;
+      var people = r ? (r.members || []).map(function (id, i) { return { id: id, name: (r.names && r.names[i]) || '' }; }).filter(function (p) { return p.name; }) : [];
+      out[k] = (readings[k] || []).map(function (p) {
+        var whole = people.filter(function (x) { return norm(x.name) === norm(p.name); });
+        var firsts = whole.length ? whole : people.filter(function (x) { return first(x.name) && first(x.name) === first(p.name); });
+        if (firsts.length !== 1) return { googleId: null, name: p.name, kind: p.kind };
+        var key = 'room:' + firsts[0].id;
+        google[key] = firsts[0].id;
+        return { googleId: key, name: p.name, kind: p.kind };
+      });
+    });
+    return { readings: out, google: google };
+  }
+  // The host's running list, a row a room, for Breakouts.roomRow. meet: {
+  // readings, google } from Meet's own list, or null.
+  function runRows(b, h, meet, now, libs) {
+    var RV = libs && libs.view, BL = libs && libs.breakouts, quietMs = 5 * 60000;
+    var presence = roomsPresence(h), groups = roomsAsGroups(b);
+    var nameOf = function (id) { return nameIn(b, id); };
+    return groups.map(function (g, i) {
+      var r = b.rooms[i], ask = ((h && h.help) || []).filter(function (x) { return x.room === i; })[0] || null;
+      var pw = RV ? RV.presenceWords(RV.presenceOf(g, presence, meet && meet.readings ? meet.readings[g.id] : null, meet ? meet.google : null), nameOf)
+        : { line: ((h && h.here && h.here[i]) || []).length + ' of ' + r.members.length + ' there', notes: [] };
+      var ev = [];
+      Object.keys((h && h.seen) || {}).forEach(function (k) { if (k.indexOf(i + ':') === 0) ev.push({ what: nameOf(k.slice(String(i).length + 1)) + ' arrived', at: h.seen[k] }); });
+      if (ask) ev.push({ what: 'Asked for help', at: ask.at });
+      if (r.mark) ev.push({ what: 'Marked what to show', at: r.mark.at });
+      var phase = roomsPhase(b, now).phase;
+      return {
+        name: r.name, prompt: r.prompt, line: pw.line, names: roomNames(r).join(', '), notes: pw.notes,
+        back: ((h && h.back && h.back[i]) || []).map(nameOf),
+        work: r.mark ? 'Marked to show: ' + (function (t) { return t.length > 80 ? t.slice(0, 79) + '…' : t; })(markWords(r.mark)) : null,
+        activity: BL && phase === 'running' ? BL.roomActivity(ev, b.at, now, quietMs) : null,
+        help: ask ? { who: ask.name || 'Someone', going: ask.going ? (ask.going === (libs && libs.hostName) ? 'You are going' : ask.going + ' is going') : null } : null,
+        visit: phase !== 'ended' ? r.link : null
+      };
+    });
+  }
+  // The rooms on the main stage (ADDON-DESIGN.md, The rooms): every room's
+  // card while they run and at the debrief, or one room put up. h is the
+  // host's own reading (who is where, and calls for the host); every other
+  // stage draws the rooms' work alone.
+  function roomsStage(b, h, now, RV) {
+    var p = roomsPhase(b, now), debrief = p.phase !== 'running';
+    if (b.up != null && b.rooms[b.up]) {
+      var r = b.rooms[b.up];
+      return { mode: 'room', part: null, room: { name: r.name, people: roomNames(r), shows: r.mark ? null : 'Nothing marked to show', items: r.mark ? [{ q: '', a: r.mark.text }] : [] } };
+    }
+    if (!RV) return { mode: 'blank', part: null };
+    var help = {};
+    ((h && h.help) || []).forEach(function (x) { help[String(x.room)] = true; });
+    var who = null;
+    if (h && !debrief) {
+      var presence = roomsPresence(h);
+      who = {};
+      roomsAsGroups(b).forEach(function (g) { who[g.id] = RV.presenceOf(g, presence, null, null); });
+    }
+    var v = RV.cards({
+      phase: debrief ? 'debrief' : 'running', endsAt: b.endsAt, who: who, help: help, shown: b.shown || {},
+      nameOf: function (id) { return nameIn(b, id); },
+      rooms: b.rooms.map(function (r, i) {
+        var it = r.mark ? [{ workbook: 'mark', block: 'mark', q: '', a: markWords(r.mark) }] : [];
+        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: it, pick: r.mark ? { kind: 'answer', workbook: 'mark', block: 'mark' } : null };
+      })
+    });
+    // An open room marks words or a link, not a saved answer.
+    v.rooms.forEach(function (c) { var r = b.rooms[Number(c.id)]; if (debrief && r && r.mark) c.pick = markLink(r.mark.text) ? 'Their link' : 'Their words'; });
+    return { mode: 'rooms', part: null, rooms: v };
+  }
   function here(n) { return n + ' here'; }
 
   // What a stage draws for a room. A person who has not answered sees no count
@@ -140,6 +262,7 @@
     c = c || {};
     var A = c.addon, part = room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null;
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
+    if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null);
     if (room.show === 'slides' && c.talk) return { mode: 'slides', part: part, slides: { text: c.talk, at: room.at, shown: room.shown } };
     if (room.show === 'question' && room.question && room.question.open && A) {
       var q = room.question, isHost = room.host === c.you;
@@ -209,7 +332,8 @@
   // this prompt; with it, nobody's name shows and the words say question.
   var QUESTIONS = 'What would you like to ask?';
   function isQuestions(prompt) { return String(prompt || '').trim() === QUESTIONS; }
-  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame };
+  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame,
+    roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -23,6 +23,56 @@
   function reduced() { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   // A clock that updates every second is not read aloud each time.
   function clockSpan(c) { var s = el('span', 'signal-clock', c ? c.text : ''); s.setAttribute('aria-live', 'off'); s.setAttribute('role', 'timer'); return s; }
+  function clockFor(endsAt, now, coarse, prefix) {
+    var c = K.countdown(endsAt, now, coarse);
+    var s = clockSpan(c);
+    if (c) { s.setAttribute('data-ends', endsAt); if (prefix) { s.setAttribute('data-prefix', prefix); s.textContent = prefix + c.text; } }
+    return s;
+  }
+  // Every clock in a box, moved on without drawing it again.
+  function tick(box, now, coarse) {
+    if (!box) return;
+    box.querySelectorAll('[data-ends]').forEach(function (s) {
+      var c = K.countdown(s.getAttribute('data-ends'), now, coarse);
+      if (c) s.textContent = (s.getAttribute('data-prefix') || '') + c.text;
+    });
+  }
+
+  // A breakout room's card, in the room's own call (ADDON-DESIGN.md,
+  // breakouts rules 10 to 12, and Open rooms): its name, its prompt, its
+  // clock with the two-minute and thirty-second words, the leader's notes,
+  // what the panel adds (recording, help, what the room shows), and the way
+  // back. A cohort's panel and an open room's panel both draw it here.
+  // v: { name, prompt, endsAt (ISO), notes: [{ label, body }], extra: [node],
+  // wayBack: url or null }
+  function roomCard(box, v) {
+    var now = Date.now(), coarse = reduced(), c = v.endsAt ? K.countdown(v.endsAt, now, coarse) : null;
+    if (v.name) box.appendChild(el('p', 'p2-label', 'Your room'));
+    box.appendChild(el('p', 'signal-title', v.name || 'You are in your room'));
+    if (v.prompt) box.appendChild(el('p', 'signal-prompt', v.prompt));
+    if (v.endsAt) box.appendChild(el('p', 'signal-time')).appendChild(clockFor(v.endsAt, now, coarse, ''));
+    if (c && c.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main room when the clock reaches zero.'));
+    else if (c && c.warn) box.appendChild(el('p', null, 'Two minutes left: finish the thought you are on, and save what your room made.'));
+    (v.notes || []).forEach(function (note) {
+      var n = el('div', 'signal-note');
+      n.appendChild(el('p', 'p2-label', note.label));
+      n.appendChild(el('p', null, note.body));
+      box.appendChild(n);
+    });
+    (v.extra || []).forEach(function (x) { if (x) box.appendChild(x); });
+    if (v.wayBack) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', v.wayBack)); box.appendChild(way); }
+  }
+  // Everyone called back: the time is up, or the leader called. v: { because:
+  // 'time' | 'called', mainUrl, inRoom }
+  function backCard(box, v) {
+    box.appendChild(el('p', 'signal-title', 'Come back to the main room'));
+    box.appendChild(el('p', null, v.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
+    var acts = el('div', 'actions');
+    if (v.mainUrl) acts.appendChild(link('Back to the main room', 'btn-primary', v.mainUrl));
+    else acts.appendChild(el('p', 'small', 'The main room is the session’s own Meet call.'));
+    box.appendChild(acts);
+    if (v.inRoom) box.appendChild(el('p', 'small', 'Then leave this room.'));
+  }
 
   // opts: db, cohort, session, meId, teaching, groups, nameOf(id),
   // people [{ id, name }] (for choosing the stage), roomMinutes, and
@@ -100,19 +150,7 @@
     }
 
     function updateClocks(now, coarse) {
-      [m.where, m.card, m.screen, m.controls].forEach(function (box) {
-        if (!box) return;
-        box.querySelectorAll('[data-ends]').forEach(function (s) {
-          var c = K.countdown(s.getAttribute('data-ends'), now, coarse);
-          if (c) s.textContent = (s.getAttribute('data-prefix') || '') + c.text;
-        });
-      });
-    }
-    function clockFor(endsAt, now, coarse, prefix) {
-      var c = K.countdown(endsAt, now, coarse);
-      var s = clockSpan(c);
-      if (c) { s.setAttribute('data-ends', endsAt); if (prefix) { s.setAttribute('data-prefix', prefix); s.textContent = prefix + c.text; } }
-      return s;
+      [m.where, m.card, m.screen, m.controls].forEach(function (box) { tick(box, now, coarse); });
     }
 
     function drawRecording() {
@@ -233,38 +271,22 @@
       var now = Date.now(), coarse = reduced();
       if (w.kind === 'back') {
         stopRoomRecorder();
-        box.appendChild(el('p', 'signal-title', 'Come back to the main room'));
-        box.appendChild(el('p', null, w.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
-        var acts = el('div', 'actions');
-        if (mainUrl) acts.appendChild(link('Back to the main room', 'btn-primary', mainUrl));
-        else acts.appendChild(el('p', 'small', 'The main room is the session’s own Meet call.'));
-        box.appendChild(acts);
-        if (opts.inRoom && opts.inRoom()) box.appendChild(el('p', 'small', 'Then leave this room.'));
+        backCard(box, { because: w.because, mainUrl: mainUrl, inRoom: !!(opts.inRoom && opts.inRoom()) });
         return;
       }
       // In a room's own call its name, its prompt, and its time are what
       // matter, and the way back is always there (K1 row 15), as in Meet's own.
       if (opts.inRoom && opts.inRoom()) {
         var here = opts.roomGroup ? opts.roomGroup() : null;
-        if (here && here.name) box.appendChild(el('p', 'p2-label', 'Your room'));
-        box.appendChild(el('p', 'signal-title', here && here.name ? here.name : 'You are in your room'));
-        if (here && here.prompt) box.appendChild(el('p', 'signal-prompt', here.prompt));
-        if (w.signal.ends_at) box.appendChild(el('p', 'signal-time')).appendChild(clockFor(w.signal.ends_at, now, coarse, ''));
-        if (w.clock && w.clock.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main room when the clock reaches zero.'));
-        else if (w.warn) box.appendChild(el('p', null, 'Two minutes left: finish the thought you are on, and save what your room made.'));
-        K.notesFor(st, here && here.id).forEach(function (note) {
-          var n = el('div', 'signal-note');
-          n.appendChild(el('p', 'p2-label', note.group_id ? 'From your leader, to your room' : 'From your leader, to every room'));
-          n.appendChild(el('p', null, note.body));
-          box.appendChild(n);
-        });
-        if (here) box.appendChild(roomRecordControl(here));
-        box.appendChild(helpControl());
         // What the room will show at the debrief (ADDON-DESIGN.md, The rooms):
         // the panel that mounted this view draws it and keeps it current.
         var shows = here && opts.roomShows ? opts.roomShows(here) : null;
-        if (shows) box.appendChild(shows);
-        if (mainUrl && K.wayBack(here)) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', mainUrl)); box.appendChild(way); }
+        roomCard(box, {
+          name: here && here.name, prompt: here && here.prompt, endsAt: w.signal.ends_at,
+          notes: K.notesFor(st, here && here.id).map(function (note) { return { label: note.group_id ? 'From your leader, to your room' : 'From your leader, to every room', body: note.body }; }),
+          extra: [here ? roomRecordControl(here) : null, helpControl(), shows],
+          wayBack: mainUrl && K.wayBack(here) ? mainUrl : null
+        });
         return;
       }
       var who = opts.memberId ? opts.memberId() : opts.meId;
@@ -607,5 +629,5 @@
       clearKind: function (kind) { return st[kind] ? clear(st[kind], { textContent: '' }) : Promise.resolve(); } };
   }
 
-  root.LiveSignals = { start: start };
+  root.LiveSignals = { start: start, roomCard: roomCard, backCard: backCard, tick: tick };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

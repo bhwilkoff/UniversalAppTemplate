@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostWords, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS } from './room-logic.js';
+import { apply, blank, publicRoom, hostWords, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -144,6 +144,7 @@ export class Room extends DurableObject {
         this.room.drawing = (await ctx.storage.get('drawing')) || {};
         this.room.drawingBytes = Object.values(this.room.drawing).reduce((n, d) => n + (d.n || 0), 0);
         this.alarmAt = (await ctx.storage.getAlarm()) || 0;
+        this.link = (await ctx.storage.get('link')) || null;
       } catch (e) {
         console.log('[room] storage unreadable, starting from memory: ' + (e && e.message));
         this.room = blank();
@@ -153,11 +154,16 @@ export class Room extends DurableObject {
   }
 
   async fetch(req) {
-    if (new URL(req.url).pathname === '/ready') return this.readyCall(req);
+    const path = new URL(req.url).pathname;
+    if (path === '/ready') return this.readyCall(req);
+    if (path === '/link') return this.linkCall(req);
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('This room is full', { status: 503 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    pair[1].serializeAttachment({ pid: null, name: '', role: 'panel' });
+    // Each socket carries the call's code, since a room cannot read its own
+    // name and a woken room has only its sockets.
+    const code = (/^\/room\/([a-z-]+)$/.exec(path) || [])[1] || '';
+    pair[1].serializeAttachment({ pid: null, name: '', role: 'panel', code: CODE.test(code) ? code : '' });
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -187,15 +193,58 @@ export class Room extends DurableObject {
     this.send(ws, { t: 'ready', session: r.session, file: r.file });
   }
 
+  // A breakout room's call learns which call it came from (ADDON-DESIGN.md,
+  // Open rooms, rule 12): the main call's room tells each room's own room when
+  // the host sends everyone, and lets it go when the rooms end. Only another
+  // room reaches this, never the Worker's own address. A link lasts at most
+  // six hours.
+  async linkCall(req) {
+    let b; try { b = JSON.parse(await req.text()); } catch (e) { return new Response('{"ok":false}', { status: 400 }); }
+    const parent = b && CODE.test(b.parent || '') ? b.parent : null;
+    if (!parent) return new Response('{"ok":false}', { status: 400 });
+    const st = this.ctx.storage;
+    if (req.method === 'DELETE') {
+      if (this.link && this.link.parent === parent) { this.link = null; try { await st.delete('link'); } catch (e) { /* storage refused */ } }
+    } else {
+      this.link = { parent, at: Date.now() };
+      try {
+        await st.put('link', this.link);
+        if (!this.alarmAt) { this.alarmAt = Date.now() + READY_MS; await st.setAlarm(this.alarmAt); }
+      } catch (e) { /* storage refused; the link lives in memory */ }
+    }
+    this.soonQuiet();
+    return new Response('{"ok":true}');
+  }
+  liveLink() { return this.link && Date.now() - this.link.at < READY_MS ? { parent: this.link.parent, url: 'https://meet.google.com/' + this.link.parent } : null; }
+  myCode() { const s = this.ctx.getWebSockets().map((ws) => ws.deserializeAttachment() || {}).find((a) => a.code); return s ? s.code : ''; }
+  // Tells each room's call it belongs to this one, or no longer does.
+  async relink(before, after) {
+    const me = this.myCode();
+    if (!me) return;
+    const gone = before.filter((c) => !after.includes(c)), added = after.filter((c) => !before.includes(c) && c !== me);
+    const call = (code, method) => this.env.ROOM.get(this.env.ROOM.idFromName(code)).fetch(new Request('https://room/link', { method, body: JSON.stringify({ parent: me }) })).catch((e) => console.log('[room] link failed: ' + (e && e.message)));
+    await Promise.all(gone.map((c) => call(c, 'DELETE')).concat(added.map((c) => call(c, 'POST'))));
+  }
+  pub(here) { return Object.assign(publicRoom(this.room, here || this.here()), { link: this.liveLink() }); }
+  // Who has Human Shaped open in each room's call, and in this one.
+  presence() {
+    const rooms = {}, main = [];
+    this.sockets().forEach((s) => {
+      if (s.who.role === 'breakout') { const i = roomOfCode(this.room, s.who.from); if (i >= 0) (rooms[i] = rooms[i] || []).push(s.who.pid); }
+      else if (s.who.role !== 'watch') main.push(s.who.pid);
+    });
+    return { rooms, main };
+  }
+
   sockets() { return this.ctx.getWebSockets().map((ws) => ({ ws, who: ws.deserializeAttachment() || {} })).filter((s) => s.who.pid); }
 
   here() {
     const all = this.sockets(), people = {}, host = this.room.host;
     // A cohort stage's own connection for a video (role 'watch') is not a person.
-    all.forEach((s) => { if (s.who.role === 'watch') return; if (s.who.role !== 'stage' || !people[s.who.pid]) people[s.who.pid] = { id: s.who.pid, name: s.who.name || (people[s.who.pid] || {}).name || '' }; });
+    all.forEach((s) => { if (s.who.role === 'watch' || s.who.role === 'breakout') return; if (s.who.role !== 'stage' || !people[s.who.pid]) people[s.who.pid] = { id: s.who.pid, name: s.who.name || (people[s.who.pid] || {}).name || '' }; });
     return {
       people: Object.values(people), count: Object.keys(people).length,
-      hostHere: !!host && all.some((s) => s.who.pid === host && s.who.role !== 'watch'),
+      hostHere: !!host && all.some((s) => s.who.pid === host && s.who.role !== 'watch' && s.who.role !== 'breakout'),
       stages: [...new Set(all.filter((s) => s.who.role === 'stage').map((s) => s.who.pid))]
     };
   }
@@ -209,10 +258,14 @@ export class Room extends DurableObject {
     this.timer = setTimeout(() => { this.timer = null; this.flush(); }, 150);
   }
   flush() {
-    const out = JSON.stringify({ t: 'room', room: publicRoom(this.room, this.here()) });
-    const words = hostWords(this.room), works = hostWorks(this.room);
+    const out = JSON.stringify({ t: 'room', room: this.pub() });
+    const words = hostWords(this.room), works = hostWorks(this.room), now = Date.now();
+    const rooms = this.room.breakout ? hostRooms(this.room, this.presence()) : null;
     this.sockets().forEach((s) => {
+      // A panel in a breakout room's call gets its room's part alone.
+      if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
       try { s.ws.send(out); } catch (e) { /* it has gone */ }
+      if (rooms && s.who.pid === this.room.host) this.send(s.ws, { t: 'rooms', rooms });
       if (words && s.who.pid === this.room.host) this.send(s.ws, Object.assign({ t: 'words' }, words));
       if (works && s.who.pid === this.room.host) this.send(s.ws, Object.assign({ t: 'works' }, works));
     });
@@ -233,8 +286,9 @@ export class Room extends DurableObject {
   }
   async alarm() {
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+    await this.relink(breakoutCodes(this.room), []);
     for (const s of this.sockets()) this.send(s.ws, { t: 'ended' });
-    this.room = blank();
+    this.room = blank(); this.link = null;
     try { await this.ctx.storage.deleteAll(); } catch (e) { /* storage refused; the room is blank in memory */ }
   }
 
@@ -266,18 +320,30 @@ export class Room extends DurableObject {
       if (typeof m.secret !== 'string' || m.secret.length < 16 || m.secret.length > 128) return this.send(ws, { t: 'error', text: 'This device could not be recognized.' });
       me.pid = await pidOf(m.secret);
       me.name = String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.name);
-      me.role = m.role === 'stage' ? 'stage' : m.role === 'watch' ? 'watch' : 'panel';
+      me.role = m.role === 'stage' ? 'stage' : m.role === 'watch' ? 'watch' : m.role === 'breakout' ? 'breakout' : 'panel';
+      // A panel in a breakout room's call, naming its own call: it is not in
+      // this call, and gets only its room's part (breakoutView).
+      if (me.role === 'breakout') {
+        me.from = CODE.test(m.from || '') ? m.from : '';
+        ws.serializeAttachment(me);
+        this.send(ws, { t: 'welcome', you: me.pid, mine: null });
+        this.send(ws, { t: 'breakout', b: breakoutView(this.room, me.from, me.pid, Date.now()) });
+        noteSeen(this.room, roomOfCode(this.room, me.from), me.pid, Date.now());
+        this.soonQuiet();
+        return;
+      }
       ws.serializeAttachment(me);
       if (me.pid === this.room.host) this.room.hostLeft = null;
       const a = this.room.answers[me.pid], q = this.room.question;
       this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null });
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
-      this.send(ws, { t: 'room', room: publicRoom(this.room, this.here()) });
+      this.send(ws, { t: 'room', room: this.pub() });
       const words = hostWords(this.room);
       if (words && me.pid === this.room.host) this.send(ws, Object.assign({ t: 'words' }, words));
       const works = hostWorks(this.room);
       if (works && me.pid === this.room.host) this.send(ws, Object.assign({ t: 'works' }, works));
+      if (this.room.breakout && me.pid === this.room.host) this.send(ws, { t: 'rooms', rooms: hostRooms(this.room, this.presence()) });
       if (me.role === 'stage' && this.room.drawing && Object.keys(this.room.drawing).length) this.send(ws, { t: 'drawing', elements: Object.values(this.room.drawing).map((d) => d.e) });
       const wa = this.room.workbook && this.room.wbAnswers && this.room.wbAnswers[me.pid];
       if (wa) this.send(ws, { t: 'wbMine', mine: { id: this.room.workbook.id, a: wa.a } });
@@ -288,6 +354,7 @@ export class Room extends DurableObject {
       return;
     }
     if (!me.pid) return;
+    if (me.role === 'breakout' && m.t !== 'roomsHelp' && m.t !== 'roomsMark' && m.t !== 'name') return;
     if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer')) return;
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.
@@ -320,6 +387,7 @@ export class Room extends DurableObject {
     }
     if (m.t === 'end') {
       if (me.pid !== this.room.host) return;
+      await this.relink(breakoutCodes(this.room), []);
       const out = this.sockets();
       if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
       this.room = blank();
@@ -332,8 +400,11 @@ export class Room extends DurableObject {
 
     const here = this.here();
     const pids = new Set(here.people.map((p) => p.id));
-    const did = apply(this.room, { pid: me.pid, name: me.name, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean) });
+    const codes = breakoutCodes(this.room);
+    const room = me.role === 'breakout' ? roomOfCode(this.room, me.from) : null;
+    const did = apply(this.room, { pid: me.pid, name: me.name, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean) });
     if (did.error) return this.send(ws, { t: 'error', text: did.error });
+    if (m.t === 'groups') await this.relink(codes, breakoutCodes(this.room));
     if (m.t === 'start') { try { await this.ctx.storage.delete('ready'); } catch (e) { /* storage refused */ } }
     if (did.talk) { const out = JSON.stringify({ t: 'talk', v: this.room.talkV, text: this.room.talk }); this.sockets().forEach((s) => { try { s.ws.send(out); } catch (e) { /* gone */ } }); }
     if (did.html) {
@@ -379,7 +450,7 @@ export class Room extends DurableObject {
   left(ws) {
     const me = ws.deserializeAttachment() || {};
     if (!me.pid) return;
-    if (me.pid === this.room.host && !this.sockets().some((s) => s.ws !== ws && s.who.pid === me.pid)) { this.room.hostLeft = Date.now(); this.soon(); return; }
+    if (me.pid === this.room.host && me.role !== 'breakout' && !this.sockets().some((s) => s.ws !== ws && s.who.pid === me.pid && s.who.role !== 'breakout')) { this.room.hostLeft = Date.now(); this.soon(); return; }
     this.soonQuiet();
   }
 }

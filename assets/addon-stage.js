@@ -907,7 +907,7 @@
   // An open room
   // ------------------------------------------------------------------
 
-  var room = null, roomState = null, roomEnded = false, roomTalk = '', roomHtml = '', roomMine = null, pageKey = null;
+  var roomsTimer = null, room = null, roomState = null, roomEnded = false, roomTalk = '', roomHtml = '', roomMine = null, pageKey = null, roomHost = null;
   // The host edits their slides on their own stage. Inside Meet the stage and
   // the panel do not share storage, so the panel says when through Meet's
   // frame messages and the stage sends each change back. Outside Meet (a test
@@ -954,8 +954,12 @@
   function roomDraw() {
     if (!roomState) return;
     var mine = roomMine && roomState.question && roomMine.id === roomState.question.id ? roomMine.answer : null;
-    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.STARTER } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded });
+    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.STARTER } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost });
     show('ready'); draw();
+    // The rooms become the debrief when their clock reaches zero, with no message.
+    clearTimeout(roomsTimer);
+    var bk = roomState.breakout, left = bk && roomState.show === 'rooms' && !bk.ended && !bk.called && bk.endsAt ? bk.endsAt - Date.now() : -1;
+    if (left > 0) roomsTimer = setTimeout(roomDraw, Math.min(left + 500, 2147483000));
     // The room's own page enlarges this stage for what people use with their
     // hands (drawing, a website or model) and lets it go after.
     if (embedded) try { window.parent.postMessage({ hsRoomPage: 'mode', mode: view.mode }, location.origin); } catch (e) {}
@@ -996,6 +1000,8 @@
       welcome: function (m) { roomMine = m.mine; if (videoApi) videoApi.reconnected(); },
       time: function (m) { if (videoApi) videoApi.time(m); },
       mine: function (m) { roomMine = m; roomDraw(); },
+      // The host's own stage alone hears who is in which breakout room.
+      rooms: function (h) { var was = JSON.stringify(roomHost); roomHost = h; if (JSON.stringify(h) !== was && roomState && roomState.show === 'rooms') roomDraw(); },
       floats: function (f) { var st = roomState && roomState.stance; drawReactions({ floats: f, stance: st && st.total ? st : null }); },
       strokes: function (list) { keepDrawn(list); toDraw({ t: 'strokes', elements: list }); },
       pointer: function (p) { toDraw({ t: 'pointer', elements: [], p: { id: p.id, name: p.name, x: p.x, y: p.y, down: p.down } }); },

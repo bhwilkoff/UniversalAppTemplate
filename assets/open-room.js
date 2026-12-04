@@ -43,13 +43,17 @@
     var auto = (function () { try { var a = JSON.parse(get(AUTO) || 'null'); return a && Date.now() - a.t < 120000 ? a : null; } catch (e) { return null; } })(), switching = false;
     put(AUTO, '');
     var handed = false;
+    // Breakout rooms (ADDON-DESIGN.md, Open rooms, rule 12): the host's reading
+    // of who is where (hostRooms), and, in a breakout room's own call, the
+    // main call's room joined as role 'breakout' and this room's part of it.
+    var hostR = null, parent = null, parentFor = null, bview = null, meetP = null, bTick = '';
 
     var wait = el('p', 'small open-wait', 'Opening the room…');
     box.replaceChildren(wait);
     var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, on: {
       welcome: function (m) { you = m.you; mine = m.mine; },
       room: function (r) {
-        room = r; if (r.on) ended = false; draw();
+        room = r; if (r.on) ended = false; linkUp(r.link); draw();
         // A session handed over from a cohort's run: Meet's activity is
         // running already, and its stage comes over by itself (RoomLib 'go').
         if (auto && you) { auto = null; handed = true; if (!r.on) startRoom(); else if (r.host === you) begin(); }
@@ -63,6 +67,7 @@
         if (you) startRoom(); else auto = { t: Date.now() };
       },
       words: function (w) { words = w; drawNow(); },
+      rooms: function (h) { hostR = h; drawNow(); },
       works: function (w) { works = w; drawNow(); },
       myWork: function (u) { myWork = u; drawNow(); },
       wbMine: function (m) { wbMine = m; if (room && room.workbook && room.workbook.id === m.id) lastWb = { w: room.workbook, a: m.a }; drawNow(); },
@@ -138,9 +143,10 @@
 
     function draw() {
       if (!room) return;
-      var role = !room.on ? 'lobby' : isHost() ? 'host' : 'guest';
+      var role = !room.on ? (inBreakout() ? 'breakout' : 'lobby') : isHost() ? 'host' : 'guest';
       if (role !== frameRole) build(role);
       if (role === 'lobby') return;
+      if (role === 'breakout') return drawBreakout();
       drawTop(); drawNow();
       if (role === 'host') drawSlides();
       if (F.current() === 'people') drawPeople();
@@ -159,6 +165,7 @@
       F = window.PanelFrame.mount({ root: o.root, into: box, teaching: role === 'host' });
       if (role !== 'host') { var one = F.pane('now'); guestBox = el('div', 'open-class'); moreBox = el('div', 'open-more'); one.appendChild(guestBox); one.appendChild(moreBox); }
       F.on(next, back);
+      if (role === 'breakout') return;
       if (role === 'host') { drawSlides(); drawTools(); peopleTab(); }
       else { buildYours(); buildReactions(); }
     }
@@ -175,7 +182,8 @@
     }
     function drawTop() {
       if (!F || !room || !room.on) return;
-      var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : null;
+      var bk = room.breakout, bEnds = bk && R.roomsPhase(bk, Date.now()).phase === 'running' ? bk.endsAt : null;
+      var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
       var on = stageUp(), step = host ? R.nextStep(room, { stageOn: on, stops: stops(), planNext: planNext() }) : null;
       var chips = [];
       if (host) chips.push({ text: on ? 'Stage on' : 'Stage off', on: on });
@@ -187,7 +195,11 @@
         canBack: host && room.show === 'slides' && R.stopAt(stops(), room.at, room.shown) > 0
       });
     }
-    setInterval(function () { if (room && room.clock) drawTop(); }, 1000);
+    setInterval(function () {
+      if (room && (room.clock || room.breakout)) drawTop();
+      if (frameRole === 'breakout' && bview) drawBreakout();
+      breakoutBeat();
+    }, 1000);
 
     // A planned session's next part, for the button at the foot.
     function planNext() {
@@ -341,7 +353,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings()]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -351,6 +363,7 @@
       if (pane.querySelector('.mark-field.is-drawing')) { window.addEventListener('pointerup', function () { setTimeout(drawNow, 0); }, { once: true }); return; }
       nowKey = key;
       pane.replaceChildren();
+      if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else guestNow(pane);
       pane.appendChild(status);
     }
@@ -481,19 +494,31 @@
     // Breakout rooms (room-logic.js 'groups'): who is in which Meet call.
     function personName(id) { var p = (room.people || []).filter(function (x) { return x.id === id; })[0]; return (p && p.name) || 'Someone'; }
     function groupsNow(pane, host) {
+      var bk = room.breakout, ph = bk ? R.roomsPhase(bk, Date.now()) : null;
+      // Called back: everyone in this call is where they should be.
+      if (!host && ph && ph.phase !== 'running') return;
       var box = el('section', 'p2-group open-groups');
       var mineAt = -1;
       room.groups.forEach(function (g, i) { if (g.members.indexOf(you) >= 0) mineAt = i; });
-      box.appendChild(el('h2', null, host ? 'Breakout rooms' : mineAt >= 0 ? 'Your room' : 'Choose a room'));
-      if (!host) box.appendChild(el('p', 'small', 'Leave this call, then join your room.'));
+      var mineRoom = bk && mineAt >= 0 ? bk.rooms[mineAt] : null;
+      box.appendChild(el('h2', null, host ? 'Breakout rooms' : mineAt >= 0 ? 'Go to your room' : 'Choose a room'));
+      if (mineRoom && !host) {
+        var named = el('p', 'signal-room');
+        named.appendChild(document.createTextNode('Your room: '));
+        named.appendChild(el('strong', null, mineRoom.name));
+        box.appendChild(named);
+        if (mineRoom.prompt) box.appendChild(el('p', 'signal-prompt', mineRoom.prompt));
+      }
+      if (!host && bk && bk.endsAt) { var tl = A.timeLeft(bk.endsAt, Date.now()); box.appendChild(el('p', 'signal-time', L.clock(tl) + ' left')); }
+      if (!host) box.appendChild(el('p', 'small', 'Then leave this call, and open Human Shaped in your room.'));
       var ol = el('ol', 'open-group-list');
       room.groups.forEach(function (g, i) {
         if (!host && mineAt >= 0 && i !== mineAt) return;
         var li = el('li');
-        li.appendChild(el('strong', null, 'Room ' + (i + 1)));
+        li.appendChild(el('strong', null, bk && bk.rooms[i] ? bk.rooms[i].name : 'Room ' + (i + 1)));
         var names = g.members.map(function (id, k) { return id === you ? null : (g.names && g.names[k]) || personName(id); }).filter(function (x) { return x !== null; });
         li.appendChild(el('span', 'small', names.length ? (host ? '' : 'With ') + names.join(', ') : !host && i === mineAt ? 'Just you' : 'No one yet'));
-        li.appendChild(out(host ? 'Visit' : 'Join room ' + (i + 1), g.link, host ? 'btn-secondary small' : 'btn-primary'));
+        li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'btn-secondary small' : 'btn-primary'));
         ol.appendChild(li);
       });
       box.appendChild(ol);
@@ -505,6 +530,224 @@
       }));
       pane.appendChild(box);
     }
+    // ------------------------------------------------------------------
+    // Breakout rooms reach the rooms (ADDON-DESIGN.md, Open rooms, rules 12
+    // to 15). The main call's room links each room's call to it; a panel in
+    // a room's call joins the main call's room as role 'breakout' and draws
+    // the cohort's own room card (LiveSignals.roomCard). The host's running
+    // list is the cohort's (Breakouts.roomRow), and the stage's The rooms is
+    // RoomsViewLib.cards (RoomLib.roomsStage).
+    // ------------------------------------------------------------------
+    function linkUp(link) {
+      var code = link && link.parent && link.parent !== o.code ? link.parent : null;
+      if (code === parentFor) return;
+      if (parent) { parent.close(); parent = null; }
+      parentFor = code; bview = null;
+      if (!code) return;
+      parent = window.RoomClient.connect({ code: code, role: 'breakout', from: o.code, name: client.name(), on: {
+        breakout: function (b) { bview = b; draw(); },
+        error: function (t) { say(t); }
+      } });
+    }
+    function inBreakout() { return !!(bview && bview.on); }
+    function bPhase(now) {
+      var b = bview;
+      if (b.phase !== 'running') return { phase: b.phase, because: b.because };
+      return b.endsAt != null && b.endsAt <= now ? { phase: 'back', because: 'time' } : { phase: 'running', because: null };
+    }
+    function iso(t) { return t ? new Date(t).toISOString() : null; }
+    function sendUp(m) { if (parent) parent.send(m); }
+    // In a breakout room's call with no session of its own: the room card is the panel.
+    function drawBreakout() {
+      var b = bview, now = Date.now(), ph = bPhase(now), left = ph.phase === 'running' && b.endsAt ? A.timeLeft(b.endsAt, now) : null;
+      F.draw({ title: b.name || 'Your room', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: online ? [] : [{ text: 'Reconnecting', on: false }], next: null, canBack: false });
+      var key = JSON.stringify([b, ph, client.name()]);
+      if (key === nowKey) return;
+      var active = document.activeElement;
+      if (active && guestBox.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.value) return;
+      nowKey = key;
+      guestBox.replaceChildren();
+      if (o.stageHere && !client.name()) {
+        var who = el('div', 'p2-group');
+        who.appendChild(el('h2', null, 'Your name'));
+        nameField(who, function () { if (parent) parent.setName(client.name()); });
+        guestBox.appendChild(who);
+      }
+      breakoutCard(guestBox);
+      guestBox.appendChild(status);
+    }
+    function breakoutCard(pane) {
+      var b = bview, S = window.LiveSignals, now = Date.now(), ph = bPhase(now), mainUrl = 'https://meet.google.com/' + parentFor;
+      var box = el('section', 'signal-where open-breakout'); box.setAttribute('aria-label', 'Your breakout room');
+      if (!S) return;
+      if (ph.phase !== 'running') {
+        box.classList.add('is-back');
+        S.backCard(box, { because: ph.because, mainUrl: mainUrl, inRoom: true });
+        pane.appendChild(box);
+        return;
+      }
+      var c = b.endsAt && window.SignalsLib ? window.SignalsLib.countdown(iso(b.endsAt), now, false) : null;
+      box.classList.toggle('is-warn', !!(c && c.warn));
+      S.roomCard(box, {
+        name: b.name, prompt: b.prompt, endsAt: iso(b.endsAt),
+        notes: (b.notes || []).map(function (n) { return { label: n.to === 'room' ? 'From your leader, to your room' : 'From your leader, to every room', body: n.body }; }),
+        extra: [helpBox(b), markBox(b)], wayBack: b.back ? mainUrl : null
+      });
+      pane.appendChild(box);
+    }
+    // Ask your leader to come: one call a room, taken back only by who asked.
+    function helpBox(b) {
+      var wrap = el('div', 'actions signal-help');
+      if (b.help) {
+        wrap.appendChild(el('p', 'small' + (b.help.going ? ' signal-going' : ''), b.help.going ? b.help.going + ' is on the way.' : 'Your leader has been asked to come to your room.'));
+        if (b.help.mine) wrap.appendChild(btn('Take it back', 'btn-secondary small', function () { sendUp({ t: 'roomsHelp', on: false }); }));
+        return wrap;
+      }
+      wrap.appendChild(btn('Ask your leader to come', 'btn-secondary small', function () { sendUp({ t: 'roomsHelp', on: true }); }));
+      return wrap;
+    }
+    // What the room shows when everyone is back (The rooms, rule 5): a few
+    // words or a link to what it made. The marked one is outlined, and a
+    // second press unmarks it. It can change until the call back.
+    function markBox(b) {
+      var box = el('div', 'room-shows');
+      box.appendChild(el('p', 'p2-label', 'What your room shows when everyone is back'));
+      if (b.mark) {
+        var ul = el('ul', 'room-shows-list'), m = btn(b.mark.text, 'btn-secondary small', function () { if (b.canMark) sendUp({ t: 'roomsMark', text: '' }); });
+        m.setAttribute('aria-pressed', 'true'); m.disabled = !b.canMark;
+        ul.appendChild(el('li')).appendChild(m);
+        box.appendChild(ul);
+        return box;
+      }
+      if (!b.canMark) { box.appendChild(el('p', 'small', 'Nothing marked.')); return box; }
+      var f = el('form', 'open-add is-stack'), t = field('textarea', 'Your room’s answer, or a link to what you made'); t.rows = 2; t.maxLength = 400;
+      var go = el('button', 'btn-secondary small', 'Mark it to show'); go.type = 'submit';
+      f.appendChild(t); f.appendChild(go);
+      f.addEventListener('submit', function (e) { e.preventDefault(); if (t.value.trim()) { sendUp({ t: 'roomsMark', text: t.value }); t.value = ''; t.blur(); } });
+      box.appendChild(f);
+      return box;
+    }
+    // Once a second: clocks move, and the card or list is drawn again when the
+    // two-minute or thirty-second words, the call back, or Call everyone back
+    // now are due, and every fifteen seconds so how long ago stays true.
+    function breakoutBeat() {
+      var now = Date.now(), k = '';
+      if (inBreakout()) { var ph = bPhase(now), left = bview.endsAt ? bview.endsAt - now : Infinity; k = ph.phase + (left <= 30000 ? 't' : left <= 120000 ? 'w' : ''); }
+      var bk = room && room.breakout;
+      if (bk && isHost()) { var l2 = bk.endsAt ? bk.endsAt - now : Infinity; k += '|' + R.roomsPhase(bk, now).phase + (l2 <= 31000 ? 'n' : '') + Math.floor(now / 15000); }
+      if (k !== bTick) { bTick = k; nowKey = null; draw(); return; }
+      if (window.LiveSignals && F) window.LiveSignals.tick(F.el, now, false);
+    }
+    function roomRowsNow() {
+      var bk = room.breakout, readings = meetP ? meetP.readings() : null;
+      return R.runRows(bk, hostR, readings ? R.meetTies(readings, bk) : null, Date.now(), { view: window.RoomsViewLib, breakouts: window.BreakoutsLib, hostName: room.hostName });
+    }
+    // Meet's own list of who is in each room's call, read with the token
+    // that made the calls (breakouts rule 16), while the rooms run.
+    function watchMeet() {
+      var bk = room && room.breakout;
+      if (!isHost() || !bk || !window.MeetPresence || !window.MyDrive || !window.MyDrive.held) return;
+      if (!meetP) meetP = window.MeetPresence.start({
+        groups: function () { return room && room.breakout && !room.breakout.ended ? R.roomsAsGroups(room.breakout) : []; },
+        running: function () { return !!(room && room.breakout && R.roomsPhase(room.breakout, Date.now()).phase === 'running'); },
+        token: function () { return window.MyDrive.held({ meet: true }); },
+        onChange: function () { drawNow(); }
+      });
+      meetP.wake(bk.at);
+    }
+    // The host's list (breakouts rules 10 to 13), and the debrief (The rooms).
+    function breakoutHost(pane) {
+      var bk = room.breakout, BR = window.Breakouts, now = Date.now(), ph = R.roomsPhase(bk, now);
+      var box = el('section', 'p2-group open-breakouts');
+      if (ph.phase === 'running' && BR) {
+        watchMeet();
+        box.appendChild(el('h3', null, 'In breakouts'));
+        helpRows(box);
+        var ul = el('ul', 'breakouts-rooms');
+        roomRowsNow().forEach(function (r) { ul.appendChild(BR.roomRow(r)); });
+        box.appendChild(ul);
+        var leftMs = bk.endsAt ? bk.endsAt - now : Infinity;
+        if (leftMs <= 31000) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
+        var acts = el('div', 'actions');
+        acts.appendChild(btn(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'btn-primary', function () { send({ t: 'roomsBack' }); }));
+        acts.appendChild(btn('Add 5 minutes', 'btn-secondary', function () { send({ t: 'roomsMore' }); }));
+        box.appendChild(acts);
+        var each = {};
+        Object.keys(bk.notes.each || {}).forEach(function (k) { if (bk.notes.each[k]) each[k] = bk.notes.each[k].body; });
+        box.appendChild(BR.noteForm({ rooms: bk.rooms.map(function (r, i) { return { id: String(i), name: r.name }; }), all: bk.notes.all ? bk.notes.all.body : null, each: each,
+          send: function (body, to) { send({ t: 'roomsNote', body: body, to: to == null ? null : Number(to) }); return Promise.resolve(true); } }));
+      } else if (ph.phase === 'back' && BR) {
+        box.appendChild(el('h3', null, 'Coming back'));
+        var ul2 = el('ul', 'breakouts-rooms');
+        roomRowsNow().forEach(function (r) { ul2.appendChild(BR.roomRow(Object.assign({}, r, { activity: null, help: null }))); });
+        box.appendChild(ul2);
+        var still = ((hostR && hostR.here) || []).reduce(function (n, ids) { return n + ids.length; }, 0);
+        box.appendChild(el('p', 'small', still ? still + ' still in a room' : 'No one is in a room'));
+        var a2 = el('div', 'actions');
+        a2.appendChild(btn('End breakouts', 'btn-secondary', function () { send({ t: 'groups', open: false }); }));
+        box.appendChild(a2);
+      }
+      if (ph.phase !== 'running') debriefList(box, ph.phase === 'ended' && room.show !== 'rooms');
+      if (box.childElementCount) pane.appendChild(box);
+    }
+    // Calls for the host, oldest first: Go to the room says the host is going,
+    // and the room's card says so.
+    function helpRows(box) {
+      var bk = room.breakout;
+      ((hostR && hostR.help) || []).forEach(function (h) {
+        var r = bk.rooms[h.room];
+        if (!r) return;
+        var row = el('div', 'p2-ask is-request'), words = el('span'), acts = el('span', 'p2-ask-acts');
+        words.appendChild(el('strong', null, h.name || 'Someone'));
+        words.appendChild(document.createTextNode(' asks you to come to ' + r.name));
+        row.appendChild(words);
+        if (h.going) row.appendChild(el('span', 'small p2-going', 'You are going'));
+        var go = out('Go to the room', r.link, 'btn-secondary small');
+        if (!h.going) go.addEventListener('click', function () { send({ t: 'roomsGoing', room: h.room }); });
+        acts.appendChild(go);
+        acts.appendChild(btn('Done', 'btn-secondary small', function () { send({ t: 'roomsDone', room: h.room }); }));
+        row.appendChild(acts);
+        box.appendChild(row);
+      });
+    }
+    // Each room's work, at the debrief: rooms that marked something first,
+    // Put on stage beside each, and one button for the next room not shown.
+    function debriefList(box, folded) {
+      var bk = room.breakout, RV = window.RoomsViewLib;
+      if (!RV) return;
+      var rooms = bk.rooms.map(function (r, i) { return { id: String(i), name: r.name, pick: r.mark ? true : null, r: r }; });
+      var order = RV.debriefOrder(rooms);
+      function linkOf(r) { return r.mark ? R.markLink(r.mark.text) : null; }
+      function isUp(i) {
+        var r = bk.rooms[i], u = linkOf(r);
+        if (u && room.show === 'page' && room.page && room.page.url === u) return true;
+        return room.show === 'rooms' && bk.up === i;
+      }
+      function putUp(i) {
+        var r = bk.rooms[i], u = linkOf(r);
+        send({ t: 'roomsUp', room: i });
+        if (u) canFrame(u).then(function (c) { if (c.ok) send({ t: 'site', url: c.url, name: r.name + '’s work' }); else say(c.text); });
+      }
+      var upNow = null;
+      bk.rooms.forEach(function (r, i) { if (isUp(i)) upNow = String(i); });
+      var wrap = box, list = el('ul', 'p2-run-list');
+      if (folded) { var fold = el('details', 'p2-rooms-fold'); fold.appendChild(el('summary', 'small', 'Each room’s work')); box.appendChild(fold); wrap = fold; }
+      else box.appendChild(el('p', 'small', 'Each room’s work'));
+      var nav = el('div', 'actions'), nx = RV.nextRoom(order, bk.shown || {}, upNow);
+      if (!(room.show === 'rooms' && bk.up == null)) nav.appendChild(btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'btn-secondary small', function () { send({ t: 'roomsUp', room: null }); }));
+      if (nx != null) nav.appendChild(btn((upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'btn-secondary small', function () { putUp(Number(nx)); }));
+      if (nav.childElementCount) wrap.appendChild(nav);
+      order.forEach(function (id) {
+        var i = Number(id), r = bk.rooms[i], up = isUp(i);
+        var li = el('li', 'p2-room-row');
+        li.appendChild(el('span', null, r.name + ' (' + r.members.length + ')'));
+        li.appendChild(el('span', 'small p2-room-shows', r.mark ? (linkOf(r) ? 'Their link: ' : 'Their words: ') + (function (t) { return t.length > 60 ? t.slice(0, 59) + '…' : t; })(R.markWords(r.mark)) : 'Nothing marked'));
+        li.appendChild(btn(up ? 'Take it down' : 'Put on stage', 'link-button', function () { if (up) send({ t: 'roomsUp', room: null }); else putUp(i); }));
+        list.appendChild(li);
+      });
+      wrap.appendChild(list);
+    }
+
     // A workbook (room-logic.js 'workbook'): each person answers in their own
     // panel; the host sees how many have, and keeps everyone's answers in
     // their own Drive as a CSV.
@@ -622,7 +865,7 @@
       sessionBar(pane);
       if (picking) return;
       var K = window.PartCardLib, C = window.PartCard.mount(pane), list = stops();
-      var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0;
+      var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0 || !!room.breakout;
       C.phase(started ? 'part' : 'before');
       C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side, canRecord: false }), function (id) { if (id === 'stage') openStage(); });
       var kind = SHOW_KIND[room.show] || null, q = room.question;
@@ -676,7 +919,7 @@
         // A question from Questions for everyone, answered now: the list stays.
         if (room.notes.some(function (n) { return n.text === room.card; })) noteList(roomBox, true);
       } else if (started) {
-        roomBox.appendChild(el('p', 'small', room.show === 'blank' ? 'The stage is clear.' : !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
+        if (room.show !== 'rooms') roomBox.appendChild(el('p', 'small', room.show === 'blank' ? 'The stage is clear.' : !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
       }
       // Video together: the host's controls (VideoPart), for a planned video
       // part or a video already up.
@@ -690,7 +933,8 @@
       var gpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups' ? plan.parts[plan.at] : null;
       if (gpart && !room.groups) part.appendChild(groupsLaunch(gpart));
       if (room.workbook) workbookHost(part);
-      if (room.groups) groupsNow(part, true);
+      if (room.breakout) breakoutHost(part);
+      else if (room.groups) groupsNow(part, true);
       if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
       // The room: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
@@ -707,7 +951,9 @@
     function everyoneSees(pane) {
       if (!window.LearnerGlance) return;
       var q = room.question, on = stageUp() || (room.stages || []).some(function (id) { return id !== room.host; });
-      var g = A.guestSees(room, { stageOn: on, view: R.toView(room, { addon: A, talk: shown(), you: null, mine: null }), labels: q && q.kind === 'scale' ? L.scaleLabels(q) : null });
+      // Called back, nobody is sent to a room any more.
+      var seen = room.breakout && R.roomsPhase(room.breakout, Date.now()).phase !== 'running' ? Object.assign({}, room, { groups: null }) : room;
+      var g = A.guestSees(seen, { stageOn: on, view: R.toView(room, { addon: A, talk: shown(), you: null, mine: null }), labels: q && q.kind === 'scale' ? L.scaleLabels(q) : null });
       var closed = on ? A.stagesNotOpen(room) : [];
       var who = closed.length ? [{ label: 'Stage not open', names: closed }] : [];
       var box = el('section', 'p2-glance'); box.setAttribute('aria-label', 'What everyone else sees now');
@@ -1122,17 +1368,49 @@
     function groupsLaunch(gp) {
       var box = el('div', 'p2-group open-groups-launch');
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
-      box.appendChild(roomsSender({ links: gp.links, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
-        send({ t: 'groups', links: links });
-        send({ t: 'clock', seconds: gp.minutes * 60, label: gp.title });
+      var back = backCheck();
+      box.appendChild(roomsSender({ links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
+        send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked });
       } }));
       return box;
     }
+    // Learners can come back early (breakouts rule 11), checked for every launch.
+    function backCheck() {
+      var c = el('input'); c.type = 'checkbox'; c.checked = true;
+      var lab = el('label', 'check open-check'); lab.appendChild(c); lab.appendChild(document.createTextNode(' Learners can come back early'));
+      return { input: c, label: lab };
+    }
+    // The setup (breakouts rule 10): how many rooms, for how long, each room's
+    // name and optional prompt, and whether learners can come back early.
+    var setupNames = [], setupPrompts = [];
     function groupsTool(pane) {
-      if (room && room.groups) return pane.appendChild(btn('Bring everyone back', 'btn-secondary', function () { send({ t: 'groups', open: false }); done(); }));
+      var bk = room && room.breakout;
+      if (bk && R.roomsPhase(bk, Date.now()).phase !== 'ended') { breakoutHost(pane); return; }
+      var form = el('div', 'open-groups-setup');
       var n = el('input'); n.type = 'number'; n.min = 2; n.max = 20; n.value = roomsFor(null); n.setAttribute('aria-label', 'Rooms');
       var count = el('label', 'open-groups-count', 'Rooms '); count.appendChild(n);
-      pane.appendChild(roomsSender({ count: count, rooms: function () { return roomsFor(n.value); }, sent: function (links) { send({ t: 'groups', links: links }); done(); } }));
+      var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = 10; m.setAttribute('aria-label', 'Minutes');
+      var mins = el('label', 'open-groups-count', 'Minutes '); mins.appendChild(m);
+      var back = backCheck(), boxes = el('ol', 'open-room-boxes');
+      function drawBoxes() {
+        boxes.replaceChildren();
+        for (var i = 0; i < roomsFor(n.value); i++) (function (i) {
+          var li = el('li');
+          var nm = field('input', 'Room ' + (i + 1), setupNames[i] || ''); nm.maxLength = 60;
+          nm.addEventListener('input', function () { setupNames[i] = nm.value; });
+          var pr = field('input', 'Its prompt, if it has one', setupPrompts[i] || ''); pr.maxLength = 300;
+          pr.addEventListener('input', function () { setupPrompts[i] = pr.value; });
+          li.appendChild(nm); li.appendChild(pr); boxes.appendChild(li);
+        })(i);
+      }
+      n.addEventListener('change', drawBoxes); drawBoxes();
+      [count, mins, boxes, back.label].forEach(function (x) { form.appendChild(x); });
+      pane.appendChild(roomsSender({ count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
+        var c = links.length;
+        send({ t: 'groups', links: links, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c) });
+        setupPrompts = [];
+        done();
+      } }));
     }
     function workTool(pane) {
       if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'btn-secondary', function () { send({ t: 'works', open: false }); done(); }));
