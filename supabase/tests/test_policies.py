@@ -3761,6 +3761,9 @@ def main():
     check("refused: workbooks on a part that is not a breakout",
           not attempt(as_user("ben"), "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, 57, 'talk', 'No', 3, jsonb_build_object('workbooks', jsonb_build_array(%s::text)))", (cc, ss, wbg)))
     # Featuring several, a room, and one answer on the stage (migration 20261111070000).
+    # Running the session in a call (run_in_call, above) clears its stage row on purpose; these checks need one.
+    su.execute("reset role")
+    su.execute("insert into public.show_state (session_id, cohort_id, stage) values (%s, %s, 'scene') on conflict (session_id) do nothing", (ss, cc))
     check("a leader features two people at once",
           attempt(as_user("ben"), "update public.show_state set stage = 'people', stage_ref = null, featured = array[%s, %s]::uuid[] where session_id = %s", (people["bea"], gid, ss)))
     su.execute("reset role")
