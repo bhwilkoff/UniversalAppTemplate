@@ -127,7 +127,9 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
-(none open)
+- **Board templates: when a later On the board part has a different template, what happens to the earlier part's work on the session's one board?**
+  - **Recommended, and built:** the board keeps it, and the leader presses Clear the board to start the next template.
+  - The alternatives: lay the next template beside the earlier work, or give each part its own board.
 
 ## Decided by Ben, December 3, 2026 (multiple choice)
 - **Leaders may open a learner's saved model copy, like workbook answers,** with the same privacy marker. To build: leader view plus the learner's "your leader can see this" marker, shipped together with the switch (`private.leaders_read_model_copies()` to true).
@@ -913,3 +915,13 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Remove all of Human Shaped's access on benwilkoff@gmail.com for a fresh consent screen, then film.
   - Then reinstall the add-on and re-pick the 7 session files and the folder.
   - The filming agent lists what to restore before removing, and moves the throwaway cohort's guest to the acr-reviewer test address, so no real inbox shows on event pages.
+
+### 2026-12-04, tick 39: board templates merged (B4+ c); push held for filming
+- **What it does:** a part can start its board as Blank, Two columns, Timeline, Map (2×2), or Four parts. The template is locked background with the part's heading.
+  - It is laid only on a board that has never had anything on it.
+  - Each breakout room's board takes its In groups part's template.
+  - It is chosen in both editors ("Board starts as"), and open rooms carry it.
+- **Database:** migration `20261204080000` applied, after checking the live `scene_config_ok` matched its source.
+- **Tests:** 1053/1053. Policy suite 1377/1377 in the agent's run. A real-page check passed 29/29.
+- **Push held:** committed locally, pushed after the OAuth filming finishes, so the live site doesn't change mid-take.
+- **Noted:** in an open room, running a Draw together part a second time still clears what the room drew (`clear: true`). That's existing behavior; it needs a look.

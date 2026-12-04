@@ -212,6 +212,18 @@ A learner commits to their own answer first, then compares (research/sessions-lo
 3. **It never shows anyone more than a reveal would.** The leader still reveals to everyone when they choose, and a leader who never reveals still has a class that compared. The database gives the results only to someone in the cohort whose own answer is in; taking the answer back takes the results away.
 4. **A learner's panel reads the results again every fifteen seconds while such a question is open,** since other people's answers reach it by no change it can hear. In an open room the relay sends the counts with the room, and each guest's page shows them only once that guest has answered; for a dot or mark question that means the dots and marks travel before the reveal, which only a person reading the page's code could see.
 
+## Board templates (December 4, 2026)
+
+A board starts with the part's prompt and a structure, not an empty field (research/sessions-loop/R3-platforms.md, item 5; the setting is in PLAN-DESIGN.md, "Board templates"). The board itself is unchanged: every tool, notes, votes, follow, lock, and clear.
+
+1. **A small fixed set, each named for the shape it draws:** Blank (the default), Two columns, Timeline, Map (2×2), and Four parts. An On the board part can still start from one of the course's own templates (Read one real prompt, and the others). Nothing else is offered: a structure a leader wants beyond these, they draw on the board.
+2. **A template is locked background:** the part's prompt as the heading, then the shape with the words the leader typed (two column labels, a timeline's two ends and its marks, a map's four axis ends, four headings). Notes and drawing go on top and never move it; a leader can unlock a piece from its menu. A note starts in the first column or part, under its label.
+3. **It is laid only on a board nothing was ever on.** If the board has anything, even something since erased, it opens as it is; work is never drawn over. A session has one board, so a later part's template does not replace an earlier part's work: Clear the board, then open it again, to start the next one.
+4. **Whoever first opens the empty board and may draw lays it, once, for everyone.** Its pieces have fixed names, so two people opening it at the same moment make one copy, and it is saved with the board like anything drawn.
+5. **The session's board takes an On the board part's template; each room's own board takes its breakout part's** (In groups), headed by what the rooms are for unless the part names its own heading. The board's link carries the part, so a board opened from the panel, the stage, or another board of the session finds it.
+6. **It fits Meet's stage beside a tile whole** (about 765 by 430, at 60 percent), so its words and a note's words stay readable, and fills a larger stage up to full size.
+7. **In an open room, Draw together lays the same template,** under whatever the host drew ahead in the Drive editor.
+
 ## A tied guest is that member
 
 Ben, November 6, 2026: "If I have tied that new google account to their account within Human Shaped, it should registar as that user." Once tied, someone is that member here: their name, their app, their place in the queue, their answers, their reactions, and their board notes (`who()` in the panel, `private.claimed_member` in the database).

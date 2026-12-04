@@ -310,19 +310,28 @@
       }
       // The design stage's templates (R5, BoardLib.TEMPLATES), laid on the
       // board the first time the scene opens it.
-      var BL = window.BoardLib, template;
-      if (BL) {
+      var BL = window.BoardLib, BT = window.BoardTemplates, template, board = null;
+      if (BT) {
+        board = boardFields(c, s);
+        template = board.template;
+      } else if (BL) {
         template = el('select'); template.name = 'template';
         BL.TEMPLATES.forEach(function (t) { var o = el('option', null, t.name); o.value = t.key === 'blank' ? '' : t.key; template.appendChild(o); });
         template.value = BL.template(c.template) ? (c.template === 'blank' ? '' : c.template) : '';
       } else {
         template = el('input'); template.name = 'template'; template.maxLength = 60; template.value = c.template || '';
       }
-      var templateHint = BL ? (BL.template(template.value || 'blank') || {}).line : 'Its name, or empty for a blank board.';
-      var templateL = field('Design stage template', template, templateHint);
-      if (BL) template.addEventListener('change', function () {
-        templateL.querySelector('.hint').textContent = (BL.template(template.value || 'blank') || {}).line || '';
-      });
+      var templateL;
+      if (board) {
+        templateL = field('Board starts as', board.start);
+        f.appendChild(board.box);
+      } else {
+        var templateHint = BL ? (BL.template(template.value || 'blank') || {}).line : 'Its name, or empty for a blank board.';
+        templateL = field('Design stage template', template, templateHint);
+        if (BL) template.addEventListener('change', function () {
+          templateL.querySelector('.hint').textContent = (BL.template(template.value || 'blank') || {}).line || '';
+        });
+      }
       var rooms = el('textarea'); rooms.name = 'room_scenes'; rooms.rows = 5; rooms.value = S.roomScenesToText(c.room_scenes);
       var roomsL = field('The room’s own scenes', rooms, 'One per line, a title and its minutes, such as “Their question, 2”.');
       var videoIn = el('input'); videoIn.name = 'video'; videoIn.inputMode = 'url'; videoIn.autocomplete = 'off'; videoIn.maxLength = 2000; videoIn.value = c.video || '';
@@ -428,7 +437,8 @@
         promptL.hidden = uses.indexOf('prompt') === -1 || asQuestion;
         optionsL.hidden = uses.indexOf('options') === -1 || asQuestion;
         if (qf) qf.el.hidden = !asQuestion;
-        templateL.hidden = uses.indexOf('template') === -1;
+        templateL.hidden = uses.indexOf('template') === -1 && uses.indexOf('board') === -1;
+        if (board) board.fit(kindSel.value, templateL.hidden);
         roomsL.hidden = uses.indexOf('room_scenes') === -1;
         videoL.hidden = uses.indexOf('video') === -1;
         promptLabel.textContent = { presenter: 'What each person shows', question: 'The question', rooms: 'What the rooms are for', reflection: 'The closing question' }[kindSel.value] || 'Prompt';
@@ -438,6 +448,76 @@
       }
       kindSel.addEventListener('change', fitKind);
       fitKind();
+
+      // How the part's board starts (BoardTemplates; PLAN-DESIGN.md, "Board
+      // templates"): Blank, a structure with the labels the leader types, or,
+      // on an On the board part, one of the course's templates (R5). A picture
+      // shows the board as it opens; a board with anything on it keeps it.
+      function boardFields(conf, scene) {
+        var start = el('select'); start.name = 'board_start';
+        BT.SHAPES.forEach(function (sh) { var o = el('option', null, sh.name); o.value = 'shape:' + sh.key; start.appendChild(o); });
+        var course = null;
+        if (BL) {
+          course = el('optgroup'); course.label = 'From the course';
+          BL.TEMPLATES.forEach(function (t) { if (t.key === 'blank') return; var o = el('option', null, t.name); o.value = 'tpl:' + t.key; course.appendChild(o); });
+          start.appendChild(course);
+        }
+        var had = BT.clean(conf.board);
+        start.value = had ? 'shape:' + had.shape : BL && BL.template(conf.template) && conf.template !== 'blank' ? 'tpl:' + conf.template : 'shape:blank';
+        var box = el('div', 'board-start');
+        var inputs = [0, 1, 2, 3].map(function (i) {
+          var input = el('input'); input.name = 'board_label_' + i; input.maxLength = 60; input.autocomplete = 'off';
+          input.value = had && had.labels ? had.labels[i] || '' : '';
+          var l = el('label'); l.appendChild(el('span')); l.appendChild(input); box.appendChild(l);
+          return { input: input, label: l };
+        });
+        var marks = el('input'); marks.type = 'number'; marks.name = 'board_marks'; marks.min = BT.MARKS.least; marks.max = BT.MARKS.most;
+        marks.value = had && had.marks ? had.marks : BT.MARKS.start;
+        var marksL = el('label', null, 'Marks'); marksL.appendChild(marks); box.appendChild(marksL);
+        var said = el('input'); said.name = 'board_prompt'; said.maxLength = 300; said.autocomplete = 'off'; said.value = had && had.prompt ? had.prompt : '';
+        var saidL = el('label', null, 'Heading'); saidL.appendChild(said); box.appendChild(saidL);
+        var picture = el('div', 'board-start-picture'); box.appendChild(picture);
+        var kindNow = scene ? scene.kind : 'talk';
+        function shapeKey() { return start.value.indexOf('shape:') === 0 ? start.value.slice(6) : null; }
+        function read(k) {
+          var key = shapeKey();
+          if (!key || key === 'blank') return null;
+          return BT.clean({ shape: key, labels: inputs.map(function (x) { return x.input.value; }), marks: marks.value, prompt: k === 'design' ? said.value : '' });
+        }
+        function draw() {
+          var b = read(kindNow);
+          if (b && kindNow === 'rooms' && !b.prompt && prompt.value.trim()) b.prompt = prompt.value.trim().slice(0, 300);
+          var els = b ? BT.elements(b) : [];
+          picture.hidden = !els.length;
+          picture.innerHTML = els.length ? BT.svg(els, 'The board as it opens') : '';
+        }
+        function fit(k, off) {
+          kindNow = k;
+          if (course) {
+            if (k === 'design' && !course.parentNode) start.appendChild(course);
+            if (k !== 'design' && course.parentNode) { if (start.value.indexOf('tpl:') === 0) start.value = 'shape:blank'; course.remove(); }
+          }
+          var key = shapeKey(), sh = key ? BT.shape(key) : null, names = sh ? sh.labels : [];
+          box.hidden = off || !sh || key === 'blank';
+          inputs.forEach(function (x, i) { x.label.hidden = i >= names.length; x.label.firstChild.textContent = names[i] || ''; });
+          marksL.hidden = !(sh && sh.marks);
+          saidL.hidden = k !== 'design';
+          draw();
+        }
+        start.addEventListener('change', function () {
+          // Four parts start with the plan's own four parts, or the routine's.
+          if (shapeKey() === 'parts' && inputs.every(function (x) { return !x.input.value.trim(); })) {
+            var titles = scenes.filter(function (x) { return (!scene || x.id !== scene.id) && x.kind !== 'break'; }).map(function (x) { return x.title; });
+            BT.routineHeadings(titles).forEach(function (h, i) { inputs[i].input.value = h; });
+          }
+          fit(kindNow, false);
+        });
+        box.addEventListener('input', draw);
+        prompt.addEventListener('input', function () { if (kindNow === 'rooms') draw(); });
+        // The course's templates keep their old key; a structure keeps board.
+        var template = { get value() { return start.value.indexOf('tpl:') === 0 ? start.value.slice(4) : ''; } };
+        return { start: start, box: box, template: template, read: read, fit: fit };
+      }
 
       var msg = el('span', 'part-saved'); msg.setAttribute('role', 'status');
       f.appendChild(msg);
@@ -497,7 +577,7 @@
       var waiting = null;
       function persist() {
         var k = kindSel.value;
-        var raw = { prompt: prompt.value, options: S.optionsFromText(options.value), template: template.value, room_scenes: S.roomScenesFromText(rooms.value), video: videoIn.value };
+        var raw = { prompt: prompt.value, options: S.optionsFromText(options.value), template: template.value, room_scenes: S.roomScenesFromText(rooms.value), video: videoIn.value, board: board ? board.read(k) : null };
         if (k === 'question' && qf) {
           var qr = qf.read(), parsed = LL.parseQuestion(qr);
           if (parsed.error) { saved(parsed.error); return; }

@@ -228,6 +228,18 @@ test('a design scene puts its own board on the main stage, and nothing else gets
   }
 });
 
+test('a part’s board setting rides along as the part’s id, and reaches the stage', () => {
+  const cohort = { slug: 'fall-2026' }, session = { number: 2 }, part = '3F2B8C1E-0A4D-4E9B-8F6A-1C2D3E4F5A6B', g = '11111111-2222-4333-8444-555555555555';
+  const links = lib.boardLinks(cohort, session, g, null, part);
+  assert.equal(links.board, `/board/?c=fall-2026&s=week-2&g=${g}&p=${part.toLowerCase()}`);
+  assert.equal(links.stage, `/board/?c=fall-2026&s=week-2&g=${g}&view=stage&p=${part.toLowerCase()}`);
+  assert.equal(lib.boardLinks(cohort, session, null, 'moves', 'not-an-id').stage, '/board/?c=fall-2026&s=week-2&view=stage&t=moves');
+  const v = lib.readStageMessage(JSON.stringify({ type: 'hs-stage', v: 1, view: { mode: 'scene', scene: { title: 'x', board: links.stage } } }));
+  assert.equal(v.scene.board, links.stage);
+  const bad = lib.readStageMessage(JSON.stringify({ type: 'hs-stage', v: 1, view: { mode: 'scene', scene: { title: 'x', board: links.stage + '&x=1' } } }));
+  assert.equal(bad.scene.board, undefined);
+});
+
 test('a presenter on the main stage carries the audience’s part (R7)', () => {
   const items = [{ id: 'i1', user_id: 'u1', kind: 'app', url: 'https://bea.github.io/swap', note: null }];
   const v = lib.stageView({ onStage: { kind: 'item', id: 'i1' }, items, names: { u1: 'Bea' }, audience: 'Listen for the value at work.' });

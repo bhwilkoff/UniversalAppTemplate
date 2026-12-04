@@ -13,8 +13,8 @@
     { key: 'talk', name: 'Talk', what: 'You explain. The main stage shows a title and a few lines.', keys: [] },
     { key: 'presenter', name: 'Showing work', what: 'Each person in turn shows their work, as the prompt asks.', keys: ['prompt'] },
     { key: 'question', name: 'Question', what: 'Everyone answers, and the answers go on the main stage when you show them.', keys: ['prompt', 'options', 'kind', 'points', 'question_id'] },
-    { key: 'design', name: 'On the board', what: 'The shared board on the main stage, where everyone draws together, blank or from a template.', keys: ['template'] },
-    { key: 'rooms', name: 'In groups', what: 'Everyone goes to their group’s room for a set time, and the room runs its own parts.', keys: ['prompt', 'room_scenes'] },
+    { key: 'design', name: 'On the board', what: 'The shared board on the main stage, where everyone draws together, blank or from a template.', keys: ['template', 'board'] },
+    { key: 'rooms', name: 'In groups', what: 'Everyone goes to their group’s room for a set time, and the room runs its own parts.', keys: ['prompt', 'room_scenes', 'board'] },
     { key: 'break', name: 'Break', what: 'A pause, with the clock on the main stage.', keys: [] },
     { key: 'reflection', name: 'Writing', what: 'One closing question, often what is still unclear.', keys: ['prompt'] },
     { key: 'video', name: 'Video', what: 'Everyone watches one video together, and you play and pause it for everyone.', keys: ['video'] }
@@ -196,6 +196,12 @@
     for (var key in c) if (Object.prototype.hasOwnProperty.call(c, key) && k.keys.indexOf(key) === -1) return 'A ' + k.name.toLowerCase() + ' scene does not use ' + key + '.';
     if (c.prompt && String(c.prompt).length > 500) return 'Keep the prompt under 500 characters.';
     if (c.template && String(c.template).length > 60) return 'Keep the template’s name under 60 characters.';
+    // How the part's board starts (BoardTemplates): one shape, its labels,
+    // and a timeline's marks.
+    if (c.board != null) {
+      var BT = boardTemplates(), bp = BT ? BT.problem(c.board) : null;
+      if (bp) return bp;
+    }
     if (k.key === 'video' && !c.video) return 'Paste the video’s link: YouTube, archive.org, or a video file.';
     if (c.video != null && (typeof c.video !== 'string' || !/^https:\/\//.test(c.video) || c.video.length > 2000)) return 'Use the video’s whole https address.';
     // Sort into groups keeps its piles, then its cards, as its options, and
@@ -272,9 +278,10 @@
     } else if (k.key === 'presenter') {
       p.note = c.prompt || 'The work being shown fills the stage.';
     } else if (k.key === 'design') {
-      var BL = root.BoardLib, t = c.template && BL ? BL.template(c.template) : null;
-      p.note = c.template ? 'The board, from the ' + (t ? t.name : c.template) + ' template, live on the main stage.' : 'The board, blank, live on the main stage.';
-      if (t) p.items = t.frames.map(function (f) { return f.title; });
+      var BL = root.BoardLib, t = c.template && BL ? BL.template(c.template) : null, BT = boardTemplates(), says = BT && c.board ? BT.says(c.board) : null;
+      p.note = says ? 'The board, starting as ' + says + ', live on the main stage.' : c.template ? 'The board, from the ' + (t ? t.name : c.template) + ' template, live on the main stage.' : 'The board, blank, live on the main stage.';
+      if (says && c.board.prompt) p.lines = [c.board.prompt];
+      else if (t) p.items = t.frames.map(function (f) { return f.title; });
     } else if (k.key === 'rooms') {
       p.note = 'Everyone is in their room for ' + p.minutes + ' minutes.';
       p.items = (c.room_scenes || []).map(function (r) { return r.title + ', ' + r.minutes + ' min'; });
@@ -288,6 +295,11 @@
       p.note = 'Back in ' + p.minutes + ' minutes.';
     }
     return p;
+  }
+
+  // Board templates, from the page or, under Node, beside this file.
+  function boardTemplates() {
+    return root.BoardTemplates || (typeof require === 'function' ? require('./board-templates-lib.js') : null);
   }
 
   var lib = {

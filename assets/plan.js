@@ -246,10 +246,11 @@
     else if (m.k === 'part' && m.v && m.v.id && K[m.v.kind]) {
       var i = partIndex(m.v.id);
       if (i < 0) { plan.parts.push(m.v); refresh(null); }
-      else if (m.v.kind === 'draw' && board && board.id === m.v.id && board.api) {
-        // The open board takes the change in place, keeping its view.
+      else if (m.v.kind === 'draw' && board && board.id === m.v.id && board.api && JSON.stringify(m.v.board || null) === JSON.stringify(plan.parts[i].board || null)) {
+        // The open board takes the change in place, keeping its view, with
+        // its template under it (a changed template draws the part again).
         plan.parts[i].elements = m.v.elements; plan.parts[i].title = m.v.title; plan.parts[i].notes = m.v.notes;
-        board.api.updateScene({ elements: m.v.elements || [] });
+        board.api.updateScene({ elements: laidFor(m.v).concat(m.v.elements || []) });
         drawRail();
       }
       else {
@@ -826,9 +827,66 @@
   // Excalidraw the call uses (no pictures, as on the room's board). What is
   // drawn here is on the board when the part runs (SessionPlan.messages).
   var EXCALIDRAW = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261124f', board = null;
-  function plainElements(list) { return P.drawing(JSON.parse(JSON.stringify(list || []))); }
+  // What the host drew ahead, without the template's own elements, which its
+  // setting draws (BoardTemplates).
+  function plainElements(list) { return P.drawing(JSON.parse(JSON.stringify(list || []))).filter(function (e) { return !/^tpl-/.test(e.id); }); }
+  function laidFor(p) { var BT = window.BoardTemplates; return BT && p.board ? BT.elements(p.board) : []; }
+  // How the board starts (PLAN-DESIGN.md, "Board templates"): Blank, or a
+  // structure with the labels the host types, locked under what anyone draws.
+  function boardStart(p, changed) {
+    var BT = window.BoardTemplates;
+    var box = el('div', 'plan-board-start');
+    var sel = el('select');
+    BT.SHAPES.forEach(function (sh) { var o = el('option', null, sh.name); o.value = sh.key; sel.appendChild(o); });
+    sel.value = p.board && BT.shape(p.board.shape) ? p.board.shape : 'blank';
+    box.appendChild(field('Board starts as', sel, 'plan-board-shape'));
+    var had = BT.clean(p.board) || {};
+    var labels = [0, 1, 2, 3].map(function (i) {
+      var t = el('input'); t.maxLength = 60; t.autocomplete = 'off'; t.value = (had.labels || [])[i] || '';
+      var f = field('', t); box.appendChild(f);
+      return { t: t, f: f };
+    });
+    var marks = el('input'); marks.type = 'number'; marks.min = BT.MARKS.least; marks.max = BT.MARKS.most; marks.value = had.marks || BT.MARKS.start;
+    var marksF = field('Marks', marks, 'plan-field-short'); box.appendChild(marksF);
+    var head = el('input'); head.maxLength = 300; head.autocomplete = 'off'; head.value = had.prompt || ''; head.placeholder = 'Where does each idea belong?';
+    var headF = field('Heading', head, 'plan-board-heading'); box.appendChild(headF);
+    function read() {
+      var b = sel.value === 'blank' ? null : BT.clean({ shape: sel.value, labels: labels.map(function (x) { return x.t.value; }), marks: marks.value, prompt: head.value });
+      if (b) p.board = b; else delete p.board;
+    }
+    function fit() {
+      var sh = BT.shape(sel.value), names = sh ? sh.labels : [];
+      labels.forEach(function (x, i) { x.f.hidden = i >= names.length; x.f.firstChild.textContent = names[i] || ''; });
+      marksF.hidden = !(sh && sh.marks);
+      headF.hidden = sel.value === 'blank';
+    }
+    sel.addEventListener('change', function () {
+      // Four parts start with the plan's own four parts, or the routine's.
+      if (sel.value === 'parts' && labels.every(function (x) { return !x.t.value.trim(); })) {
+        var titles = plan.parts.filter(function (x) { return x.id !== p.id && x.kind !== 'clock'; }).map(function (x) { return x.title; });
+        BT.routineHeadings(titles).forEach(function (h, i) { labels[i].t.value = h; });
+      }
+      fit(); read(); keep(); changed();
+    });
+    box.addEventListener('input', function (ev) { if (ev.target !== sel) { read(); keep(); changed(); } });
+    fit();
+    return box;
+  }
+  // The whole board in view, as everyone's stage shows it when the part starts.
+  function fitBoard(api) {
+    var shown = api.getSceneElements();
+    if (shown.length && api.scrollToContent) api.scrollToContent(shown, { fitToViewport: true, maxZoom: 1, viewportZoomFactor: 0.9, canvasOffsets: { top: 70, right: 20, bottom: 70, left: 20 } });
+  }
   function drawBoard(v, p) {
     window.EXCALIDRAW_ASSET_PATH = 'https://cdn.jsdelivr.net/npm/@excalidraw/excalidraw@0.18.1/dist/prod/';
+    if (window.BoardTemplates) v.appendChild(boardStart(p, function () {
+      drawRail();
+      if (board && board.id === p.id && board.api) {
+        var api = board.api;
+        api.updateScene({ elements: laidFor(p).concat(api.getSceneElementsIncludingDeleted().filter(function (e) { return !/^tpl-/.test(e.id); })) });
+        fitBoard(api);
+      }
+    }));
     var wrap = el('div', 'plan-board'); wrap.setAttribute('aria-label', 'The board, as everyone will see it when this part starts');
     var canvas = el('div', 'plan-board-canvas'); wrap.appendChild(canvas);
     v.appendChild(wrap);
@@ -842,7 +900,7 @@
       if (!canvas.isConnected) return;
       var root = X.createRoot(canvas), mine = board;
       root.render(X.createElement(X.Excalidraw, {
-        excalidrawAPI: function (a) { if (a && mine) mine.api = a; },
+        excalidrawAPI: function (a) { if (a && mine) { mine.api = a; setTimeout(function () { fitBoard(a); }, 60); } },
         onChange: function (elements) {
           clearTimeout(timer2);
           timer2 = setTimeout(function () {
@@ -853,7 +911,7 @@
         },
         aiEnabled: false, langCode: 'en',
         theme: document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.getAttribute('data-theme') && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
-        initialData: { elements: p.elements || [], appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true },
+        initialData: { elements: laidFor(p).concat(p.elements || []), appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true },
         UIOptions: { tools: { image: false }, canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false, export: false, saveAsImage: true } }
       }));
       board.unmount = function () { try { root.unmount(); } catch (e) {} };

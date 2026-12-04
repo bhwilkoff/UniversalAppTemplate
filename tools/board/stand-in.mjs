@@ -45,7 +45,7 @@ export const people = {
 };
 export const hub = {
   cohort: { id: randomUUID(), slug: 'stand-in', title: 'Stand-in cohort (delete me)', session_minutes: 75, status: 'running' },
-  sessions: [], libraries: {}, files: new Map(), uploadFails: 0, saveDelay: 0, groups: [{ id: GROUP, name: 'Trio A', group_members: [{ user_id: BEA }] }], boards: []
+  sessions: [], libraries: {}, files: new Map(), uploadFails: 0, saveDelay: 0, groups: [{ id: GROUP, name: 'Trio A', group_members: [{ user_id: BEA }] }], boards: [], scenes: []
 };
 hub.sessions.push({ id: randomUUID(), cohort_id: hub.cohort.id, number: 1, starts_at: new Date(Date.now() - 600000).toISOString(), title: 'Week 1' });
 hub.sessions.push({ id: randomUUID(), cohort_id: hub.cohort.id, number: 2, starts_at: new Date(Date.now() + 6 * 86400000).toISOString(), title: 'Week 2' });
@@ -80,6 +80,7 @@ export function answer(uid, q) {
     case 'sessions': return one(hub.sessions);
     case 'cohort_teachers': return one([{ user_id: BEN }]);
     case 'groups': return one(hub.groups);
+    case 'scenes': return one(hub.scenes.filter(x => (!f.id || x.id === f.id) && (!f.session_id || x.session_id === f.session_id)));
     case 'board_libraries': {
       if (q.op === 'upsert') { hub.libraries[uid] = copy(q.values.items); return { data: null, error: null }; }
       return one(hub.libraries[uid] ? [{ items: hub.libraries[uid] }] : []);

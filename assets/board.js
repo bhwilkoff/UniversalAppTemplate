@@ -135,7 +135,8 @@
       drawHead();
       show('ready');
       status('Loading the drawing tools…');
-      return import(VENDOR).then(function (X) {
+      return Promise.all([import(VENDOR), partLayout()]).then(function (got) {
+        var X = got[0];
         S.X = X;
         mount();
         listen();
@@ -196,7 +197,7 @@
       r.data.forEach(function (b) {
         if (!b.group_id || (S.group && b.group_id === S.group.id)) return;
         var g = S.groups.filter(function (x) { return x.id === b.group_id; })[0];
-        if (g) links.push({ text: 'The board for ' + g.name, href: B.link(S.cohort.slug, S.session, g.id, P.stage, P.template) });
+        if (g) links.push({ text: 'The board for ' + g.name, href: B.link(S.cohort.slug, S.session, g.id, P.stage, P.template, P.part) });
       });
       if (!links.length) { line.hidden = true; return; }
       line.append('Also this session: ');
@@ -215,6 +216,20 @@
   // ------------------------------------------------------------------
 
   function canDraw() { return B.canDraw(S.board, S.teaching); }
+
+  // The part this link names (&p=), and how its board starts (BoardTemplates):
+  // read only when the board is empty and this person may draw on it, since
+  // only then is anything laid. A part not found, or not in this session,
+  // lays nothing.
+  function partLayout() {
+    var BT = window.BoardTemplates;
+    S.layout = null;
+    if (!P.part || !BT || sceneOf(S.board).length || !canDraw()) return Promise.resolve();
+    return db.from('scenes').select('id, kind, config').eq('id', P.part).eq('session_id', S.session.id).maybeSingle().then(function (r) {
+      var b = r && !r.error && r.data ? BT.fromScene(r.data) : null;
+      if (b) S.layout = BT.elements(b, Date.now());
+    }, function () {});
+  }
 
   function props() {
     var X = S.X, T = S.tools ? S.tools.props : {};
@@ -447,11 +462,13 @@
     // Notes from before they were one card become one, by anyone who may draw.
     var up = canDraw() ? B.upgradeNotes(existing, Date.now()) : { changed: false };
     if (up.changed) { S.upgraded = true; existing = settled(ready(up.elements)); }
-    // A design scene's template (R5), laid only on a board that has never
-    // had anything on it, by anyone who may draw. Its ids are fixed, so
-    // two people opening the same empty board make one copy.
-    S.seeded = canDraw() && B.needsTemplate(sceneOf(S.board), P.template);
-    var elements = S.seeded ? existing.concat(X.restoreElements(B.templateElements(P.template, Date.now()), null)) : existing;
+    // A design scene's template (R5), or the part's board template
+    // (BoardTemplates), laid only on a board that has never had anything on
+    // it, by anyone who may draw. Their ids are fixed, so two people opening
+    // the same empty board make one copy.
+    var laid = B.needsTemplate([], P.template) ? B.templateElements(P.template, Date.now()) : (S.layout || []);
+    S.seeded = canDraw() && laid.length > 0 && !sceneOf(S.board).length;
+    var elements = S.seeded ? existing.concat(X.restoreElements(laid, null)) : existing;
     S.initial = { elements: elements, appState: { viewBackgroundColor: '#ffffff' }, scrollToContent: true };
     S.reactRoot = X.createRoot($('[data-canvas]'));
     render();
@@ -869,7 +886,7 @@
     if (!g) return;
     db.rpc('open_board', { c: S.cohort.id, s: S.session.id, g: g }).then(function (r) {
       if (r.error || !(r.data || []).length) return status('That group’s board could not be made: ' + (r.error ? r.error.message : 'no board came back') + '.');
-      location.href = B.link(S.cohort.slug, S.session, g, P.stage, P.template);
+      location.href = B.link(S.cohort.slug, S.session, g, P.stage, P.template, P.part);
     });
   });
 

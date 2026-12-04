@@ -19,8 +19,11 @@
 //   { kind: 'clock', title, minutes }                    a clock for the part
 //   { kind: 'workbook', title, blocks }                  each person answers in their panel
 //   { kind: 'vote', title, prompt }                      Propose and vote: ideas, then votes
-//   { kind: 'draw', title, elements? }                   Draw together: the shared whiteboard,
-//                                                        set up ahead with Excalidraw elements
+//   { kind: 'draw', title, elements?, board? }           Draw together: the shared whiteboard,
+//                                                        set up ahead with Excalidraw elements,
+//                                                        starting from a template (board:
+//                                                        BoardTemplates' { shape, labels,
+//                                                        marks, prompt }), laid under them
 //   { kind: 'video', title, url }                        Video together: a YouTube, archive.org,
 //                                                        or video file link (VideoSyncLib.parseSource)
 //   { kind: 'groups', title, minutes, prompt?, rooms?, links? }  In groups: everyone goes to a Meet
@@ -84,6 +87,10 @@
     var VS = root.VideoSyncLib || (typeof require === 'function' ? require('./video-sync-lib.js') : null);
     return VS && typeof url === 'string' && url.length <= 2000 ? VS.parseSource(url) : null;
   }
+  // Board templates (assets/board-templates-lib.js), looked up when asked.
+  function boardTemplates() {
+    return root.BoardTemplates || (typeof require === 'function' ? require('./board-templates-lib.js') : null);
+  }
   function https(u) { return /^https:\/\/\S+$/.test(String(u || '')) && String(u).length <= 2000; }
 
   // The parts that can run, cut to size; anything else is dropped.
@@ -115,7 +122,14 @@
       if (p.kind === 'workbook') { var bl = blocks(p.blocks); return bl.length ? { kind: 'workbook', title: title || 'A workbook', blocks: bl } : null; }
       if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
       if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
-      if (p.kind === 'draw') { var d = { kind: 'draw', title: title || 'Draw together' }, els = drawing(p.elements); if (els.length) d.elements = els; return d; }
+      if (p.kind === 'draw') {
+        var d = { kind: 'draw', title: title || 'Draw together' }, BT = boardTemplates(), bd = BT ? BT.clean(p.board) : null;
+        // The template's own elements come from its setting, never from the file.
+        var els = drawing(p.elements).filter(function (e) { return !/^tpl-/.test(e.id); });
+        if (bd) d.board = bd;
+        if (els.length) d.elements = els;
+        return d;
+      }
       if (p.kind === 'groups') {
         var gm = Math.round(Number(p.minutes));
         if (!(gm >= 1 && gm <= 120)) return null;
@@ -170,7 +184,8 @@
     if (p.kind === 'groups') return p.prompt ? [{ t: 'card', body: p.prompt }] : [];
     if (p.kind === 'video') { var src = videoOf(p.url); return src ? [{ t: 'video', src: src, name: p.title, playing: false, pos: 0 }] : []; }
     if (p.kind === 'draw') {
-      var m = [{ t: 'draw', clear: true }], els = p.elements || [];
+      var BT = boardTemplates(), laid = BT && p.board ? BT.elements(p.board) : [];
+      var m = [{ t: 'draw', clear: true }], els = laid.concat(p.elements || []);
       for (var i = 0; i < els.length; i += 150) m.push({ t: 'strokes', elements: els.slice(i, i + 150) });
       return m;
     }
@@ -205,6 +220,7 @@
       }
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
       else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '', rooms: c.groups });
+      else if (s.kind === 'design' && c.board) out.push({ kind: 'draw', title: s.title, board: c.board });
       else if (['design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
       else if (s.kind === 'break') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
       else if (s.kind === 'video' && c.video) out.push({ kind: 'video', title: s.title, url: c.video });

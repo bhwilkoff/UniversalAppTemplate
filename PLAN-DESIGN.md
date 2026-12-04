@@ -146,6 +146,22 @@ the leader reveals them or without that. A cohort part keeps it with the
 part's other settings for the call, beside "Everyone sees the counts", and a
 file keeps it on the question.
 
+**Board templates (December 4, 2026).** Draw together here, and On the
+board and In groups on a cohort's Plan page, have **Board starts as**:
+Blank, Two columns, Timeline, Map (2×2), or Four parts (On the board also
+lists the course's own templates). Choosing a shape shows only the fields it
+needs, each named for what it holds: Left column and Right column; Start, End,
+and Marks (two to twelve); Left, Right, Bottom, and Top; or First part through
+Fourth part, which start filled with the plan's own four parts when it has
+exactly four besides breaks, or else the routine's (Your plans from last week,
+Try each app, Write your next round, Your questions), for the leader to
+change. **Heading** is the board's prompt; a breakout part uses what the rooms
+are for. The board in the Drive editor, and a small picture on the Plan page,
+show it as it will open; what a host draws ahead goes on top of it. The part
+keeps it as `board` ({ shape, labels, marks, prompt }), and a cohort's On the
+board part with one becomes Draw together when it goes into a file. How the
+board behaves in the call is ADDON-DESIGN.md, "Board templates".
+
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach
 the stage). Slides keep theirs as each slide's spoken words in the slide studio, so a slides part has no second notes field. Words on screens follow session-content-rules: a title that
@@ -155,7 +171,7 @@ states the one point, a few short lines at most.
 
 - Field labels are what the field holds, three words at most: Title, What
   everyone sees, What everyone answers, How they answer, Choices, Each
-  person places, Each person draws, Piles, Cards, Website, Minutes, Your notes.
+  person places, Each person draws, Piles, Cards, Board starts as, Heading, Marks, Website, Minutes, Your notes.
 - Gone: Its name, Its name in the plan, Put it away, Card, Clock, Words on
   every stage, Chosen: (a model), Connect your Drive to add pictures (a
   file opened from Drive is already connected).

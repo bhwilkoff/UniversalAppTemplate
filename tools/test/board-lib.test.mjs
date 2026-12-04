@@ -7,12 +7,20 @@ const el = (id, version, versionNonce, index = 'a0', extra = {}) => ({ id, versi
 
 test('a board link names its cohort, its week or session, its group, and the stage view', () => {
   const id = '3f2b8c1e-0a4d-4e9b-8f6a-1c2d3e4f5a6b';
-  assert.deepEqual(lib.params('?c=Fall-2026&s=week-3'), { slug: 'fall-2026', week: 3, sessionId: null, group: null, stage: false, template: null });
-  assert.deepEqual(lib.params(`?c=fall&s=${id}&g=${id.toUpperCase()}&view=stage`), { slug: 'fall', week: null, sessionId: id, group: id, stage: true, template: null });
+  assert.deepEqual(lib.params('?c=Fall-2026&s=week-3'), { slug: 'fall-2026', week: 3, sessionId: null, group: null, stage: false, template: null, part: null });
+  assert.deepEqual(lib.params(`?c=fall&s=${id}&g=${id.toUpperCase()}&view=stage`), { slug: 'fall', week: null, sessionId: id, group: id, stage: true, template: null, part: null });
   assert.equal(lib.params('?c=fall&stage').stage, true);
-  assert.deepEqual(lib.params('?c=fall&s=week-x&g=nope'), { slug: 'fall', week: null, sessionId: null, group: null, stage: false, template: null });
+  assert.deepEqual(lib.params('?c=fall&s=week-x&g=nope'), { slug: 'fall', week: null, sessionId: null, group: null, stage: false, template: null, part: null });
   assert.equal(lib.link('fall 2026', { number: 2 }, null, false), '/board/?c=fall%202026&s=week-2');
   assert.equal(lib.link('fall', { number: 2 }, id, true), `/board/?c=fall&s=week-2&g=${id}&view=stage`);
+});
+
+test('a board link may name the part whose board setting an empty board starts from', () => {
+  const id = '3f2b8c1e-0a4d-4e9b-8f6a-1c2d3e4f5a6b';
+  assert.equal(lib.params(`?c=fall&s=week-2&p=${id.toUpperCase()}`).part, id);
+  assert.equal(lib.params('?c=fall&s=week-2&p=nope').part, null);
+  assert.equal(lib.link('fall', { number: 2 }, null, true, null, id), `/board/?c=fall&s=week-2&view=stage&p=${id}`);
+  assert.equal(lib.link('fall', { number: 2 }, id, false, 'moves', 'x'), `/board/?c=fall&s=week-2&g=${id}&t=moves`);
 });
 
 test('the session is the one the link names, or else the one happening now', () => {

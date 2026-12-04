@@ -1010,7 +1010,7 @@
   function drawBoardActivity() {
     var box = $('[data-board]');
     var part = partNow();
-    var links = A.boardLinks(S.cohort, S.session, S.room.groupId, part && part.kind === 'design' ? (part.config || {}).template : null);
+    var links = A.boardLinks(S.cohort, S.session, S.room.groupId, part && part.kind === 'design' ? (part.config || {}).template : null, boardPartId(part, S.room.groupId));
     if (!box || !links) return;
     box.replaceChildren();
     // The main stage already shows the board during its part, so the panel
@@ -3316,6 +3316,13 @@
     var p = partNow();
     return p && p.own && p.kind === 'design' && p.config ? p.config.template || null : null;
   }
+  // The part whose board setting an empty board starts from (BoardTemplates):
+  // an On the board part for the session's board and its rooms' boards, and an
+  // In groups part for each room's own board.
+  function boardPartId(p, groupId) {
+    if (!p || !p.own || !p.id || !p.config || !p.config.board) return null;
+    return p.kind === 'design' || (p.kind === 'rooms' && groupId) ? p.id : null;
+  }
   function drawBoardPin() {
     if (!S.boardPin) return;
     var on = S.onStage && S.onStage.kind === 'board';
@@ -3325,7 +3332,7 @@
     });
     b.setAttribute('aria-pressed', String(!!on));
     S.boardPin.replaceChildren(b);
-    var links = A.boardLinks(S.cohort, S.session, null, boardTemplate());
+    var links = A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null));
     if (links && links.board) { var a = newTab(el('a', 'btn-secondary', 'Open the board')); a.href = links.board; S.boardPin.appendChild(a); }
   }
   // Something that shows on the main stage opens the stage first, if it is not open.
@@ -4136,7 +4143,7 @@
       // A design scene puts the board itself on the main stage (R5): the
       // room's own board in a trio's call, the session's in the main room.
       if (s.kind === 'design') {
-        var links = A.boardLinks(S.cohort, S.session, S.room.groupId, (s.config || {}).template);
+        var links = A.boardLinks(S.cohort, S.session, S.room.groupId, (s.config || {}).template, boardPartId(s, S.room.groupId));
         if (links) scene.board = links.stage;
       }
     }
@@ -4155,7 +4162,7 @@
       card: pinned ? null : S.card || null,
       answerable: !S.teaching,
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
-      boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate()) || {}).stage,
+      boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null)) || {}).stage,
       mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),

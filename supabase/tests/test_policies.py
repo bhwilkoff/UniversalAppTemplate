@@ -2613,6 +2613,26 @@ def main():
           and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Keep or cut?", "kind": "sort", "points": 2, "options": ["K" * 61, "Cut", "x", "y"]})))
           and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Which?", "kind": "multi", "options": ["A", "B"] + ["c%d" % i for i in range(7)]})))
           and not attempt(as_user("ben"), scene, (bc, b1, 10, json.dumps({"prompt": "Which?", "kind": "multi", "options": ["A", "B"], "see_after": "yes"}))))
+    # Board templates (migration 20261204080000): how a board part's board,
+    # and each breakout room's, starts.
+    kind_scene = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, %s, %s, 'Board', 5, %s::jsonb) returning id"
+    check("a board part and a breakout part keep how their board starts",
+          attempt(as_user("ben"), kind_scene, (bc, b1, 20, "design", json.dumps({"board": {"shape": "columns", "labels": ["Keep", "Cut"], "prompt": "Sort these"}})))
+          and attempt(as_user("ben"), kind_scene, (bc, b1, 21, "design", json.dumps({"board": {"shape": "timeline", "marks": 12, "labels": ["", "Friday"]}})))
+          and attempt(as_user("ben"), kind_scene, (bc, b1, 22, "rooms", json.dumps({"prompt": "Agree on one", "board": {"shape": "parts", "labels": ["a", "b", "c", "d"]}})))
+          and attempt(as_user("ben"), kind_scene, (bc, b1, 23, "design", json.dumps({"board": {"shape": "map"}}))))
+    check("a board setting outside its rules is refused, and only board and breakout parts take one",
+          not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "spiral"}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"labels": ["a"]}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "timeline", "marks": 13}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "timeline", "marks": 1}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "map", "labels": ["a", "b", "c", "d", "e"]}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "map", "labels": ["x" * 61]}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "map", "labels": [3]}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "map", "prompt": "x" * 301}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": {"shape": "map", "color": "red"}})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "design", json.dumps({"board": "columns"})))
+          and not attempt(as_user("ben"), kind_scene, (bc, b1, 24, "talk", json.dumps({"board": {"shape": "columns"}}))))
     as_user("ben").execute("delete from public.questions where id = %s", (cohort_q,))
     check("deleting a bank question leaves what was asked from it",
           rows_as("ben", "select question_id, prompt from public.live_checks where id = %s", (k_rank,)) == [(None, "Order these")])

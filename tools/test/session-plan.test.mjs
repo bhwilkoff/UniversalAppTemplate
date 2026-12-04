@@ -125,6 +125,21 @@ test('a board set up ahead keeps its drawn elements, leaves out pictures and del
   assert.deepEqual(P.messages(P.clean([{ kind: 'draw' }])[0]), [{ t: 'draw', clear: true }]);
 });
 
+test('Draw together keeps its template, lays it under what was drawn ahead, and a board part with one becomes Draw together', () => {
+  const mine = { id: 'mine', type: 'rectangle', version: 3, versionNonce: 9 };
+  const stale = { id: 'tpl-columns-1', type: 'rectangle', version: 1, versionNonce: 1, x: 999 };
+  const [d] = P.clean([{ kind: 'draw', board: { shape: 'columns', labels: ['Keep', 'Cut'], extra: 1 }, elements: [stale, mine] }]);
+  assert.deepEqual(d.board, { shape: 'columns', labels: ['Keep', 'Cut'] });
+  assert.deepEqual(d.elements.map((e) => e.id), ['mine'], 'a template element in the file is never kept; the setting draws it');
+  const m = P.messages(d);
+  const sent = m.slice(1).flatMap((x) => x.elements);
+  assert.ok(sent[0].id.startsWith('tpl-columns-') && sent.at(-1).id === 'mine', 'the template first, then what was drawn ahead');
+  assert.ok(sent.filter((e) => e.id.startsWith('tpl-')).every((e) => e.locked && /^[A-Za-z0-9_-]{1,64}$/.test(e.id) && Number.isInteger(e.version) && Number.isInteger(e.versionNonce)), 'in the shape the room takes');
+  assert.equal(P.clean([{ kind: 'draw', board: { shape: 'blank' } }])[0].board, undefined);
+  const parts = P.fromScenes([{ id: 's1', kind: 'design', title: 'Sort them', config: { board: { shape: 'timeline', marks: 4 } } }], {}, []);
+  assert.deepEqual(parts, [{ kind: 'draw', title: 'Sort them', board: { shape: 'timeline', marks: 4 } }]);
+});
+
 test('a Video part keeps a link the room can play and runs as one paused video message', () => {
   const parts = P.clean([
     { kind: 'video', title: 'Popeye', url: 'https://archive.org/details/Popeye_forPresident' },

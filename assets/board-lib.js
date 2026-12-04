@@ -24,11 +24,14 @@
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   // ?c=<slug>&s=<session id or week-N>&g=<group id>&view=stage&t=<template>
+  // &p=<part id>: the part whose board setting (BoardTemplates) an empty
+  // board starts from.
   function params(search) {
     var q = new URLSearchParams(search || '');
     var s = (q.get('s') || '').trim().toLowerCase();
     var week = /^week-(\d{1,2})$/.exec(s);
     var g = (q.get('g') || '').trim();
+    var p = (q.get('p') || '').trim();
     var view = (q.get('view') || '').trim().toLowerCase();
     return {
       slug: (q.get('c') || '').trim().toLowerCase(),
@@ -36,7 +39,8 @@
       sessionId: UUID.test(s) ? s : null,
       group: UUID.test(g) ? g.toLowerCase() : null,
       stage: view === 'stage' || q.has('stage'),
-      template: template(q.get('t')) ? q.get('t') : null
+      template: template(q.get('t')) ? q.get('t') : null,
+      part: UUID.test(p) ? p.toLowerCase() : null
     };
   }
 
@@ -53,11 +57,12 @@
   function topic(boardId) { return 'board:' + boardId; }
 
   // A link to a board, for /live/, the cohort page, and the add-on.
-  function link(slug, session, group, stage, templateKey) {
+  function link(slug, session, group, stage, templateKey, part) {
     var u = '/board/?c=' + encodeURIComponent(slug) + '&s=week-' + session.number;
     if (group) u += '&g=' + encodeURIComponent(group);
     if (stage) u += '&view=stage';
     if (template(templateKey) && templateKey !== 'blank') u += '&t=' + templateKey;
+    if (part && UUID.test(part)) u += '&p=' + part.toLowerCase();
     return u;
   }
 
@@ -287,7 +292,9 @@
       var close = view && view.w && view.w < frames[0].width * 2;
       var f = (close && frames.filter(function (r) { return inside(r, view.x, view.y); })[0]) || frames[0];
       var w = IN_FRAME.w, h = IN_FRAME.h;
-      for (var y = f.y + 96; y + h <= f.y + f.height; y += h + 40) {
+      // A board template's frame says where under its label notes start.
+      var top = (f.customData && f.customData.noteTop) || 96;
+      for (var y = f.y + top; y + h <= f.y + f.height; y += h + 40) {
         for (var x = f.x + 20; x + w <= f.x + f.width; x += w + 16) if (free(x, y, w, h)) return { x: x, y: y, w: w, h: h };
       }
       var k = taken.filter(function (e) { return isNote(e) && inside(f, e.x + e.width / 2, e.y + e.height / 2); }).length;

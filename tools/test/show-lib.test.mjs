@@ -144,3 +144,16 @@ test('a video part needs its link, as https, and keeps only that link', () => {
   assert.deepEqual(S.cleanConfig('video', { video: ' https://youtu.be/abc ', prompt: 'dropped' }), { video: 'https://youtu.be/abc' });
   assert.match(S.problem({ kind: 'talk', title: 'Talk', minutes: 5, config: { video: 'https://x.org/v.mp4' } }), /does not use video/);
 });
+
+test('a board part and a breakout part keep how their board starts, checked before saving', () => {
+  const row = (kind, config) => ({ kind, title: 'Board', minutes: 5, config });
+  assert.equal(S.problem(row('design', { board: { shape: 'columns', labels: ['Keep', 'Cut'] } })), null);
+  assert.equal(S.problem(row('rooms', { prompt: 'Agree', board: { shape: 'parts' } })), null);
+  assert.match(S.problem(row('talk', { board: { shape: 'columns' } })), /does not use board/);
+  assert.match(S.problem(row('design', { board: { shape: 'timeline', marks: 20 } })), /2 to 12/);
+  assert.match(S.problem(row('design', { board: { shape: 'cube' } })), /Choose how/);
+  assert.deepEqual(S.cleanConfig('rooms', { prompt: 'x', board: { shape: 'map' }, template: 'moves' }), { prompt: 'x', board: { shape: 'map' } });
+  const p = S.stagePreview(row('design', { board: { shape: 'timeline', marks: 6, labels: ['Monday', 'Friday'], prompt: 'When did it break?' } }));
+  assert.equal(p.note, 'The board, starting as Timeline, 6 marks: Monday to Friday, live on the main stage.');
+  assert.deepEqual(p.lines, ['When did it break?']);
+});
