@@ -873,3 +873,10 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
     - once the question closes, the grid shows alone, as everyone's reveal does.
   - Tests 1020/1020; the render was checked at 765×430.
   - Untested: a 12-card sort side by side, which gets scaled down further.
+- **Drive record, step 2, research done** (`R5-drive-session-records.md`; claims cited, nothing tested live yet):
+  - **Found a hazard before building:** today `plan.js` (and `open-room.js`'s Save to my Drive) would **erase any `runs` section on its next save**, and would announce "X saved too" every minute during a run. So that fix ships first: keep unknown keys, merge `runs` by id, add a test.
+  - Drive v3 has no write precondition (no If-Match). The plan: compare `headRevisionId`, then read, merge, and write, check again afterward, and retry up to three times. Everything goes through one shared save in `MyDrive`.
+  - Revisions are pruned after about 30 days or 100 revisions, and are never merged. A non-Google file has no one-click Restore.
+  - Quotas are far within the free tier. Still to do: confirm the Cloud project is on the Standard Tier.
+  - **Open, for the build:** keeping one revision forever per run gives a restore point but costs the owner storage (about 125 MB for 50 runs). Decide when building; leaning toward keeping only the latest few.
+  - **Order:** the key-keeping fix in `plan.js` lands after the open-room breakouts agent merges, since it also touches `open-room.js`.
