@@ -938,3 +938,18 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
     - The panel writing runs.
     - No real-Drive check yet.
 - **Tick 40:** the editor now sends the rooms Worker the plan fields alone (`SessionMerge.planOf`), so run records never ride along. Test seen failing once; 1061/1061. Committed locally; the push is still held for filming.
+
+### 2026-12-04, tick 41: OAuth video v2 built; "You is visiting" fixed; held work pushed
+- **Video v2** (3:43, `~/.humanshaped/oauth-verification/video-v2/human-shaped-oauth-demo-v2.mp4`, private) shows every operation:
+  - Calendar: create, then update the same event, then cancel (shown in the Calendar trash, since a deleted event's own page opens a week view).
+  - Meet: Start a new call; a new call per breakout room (the room link was used once, so not the pool); the leader's list reading Meet.
+  - Calendar's consent was fresh. Meet's consent has See access details open, and "See the 4 services" opened on a second take.
+- **Weak scene:** the learner's test browser is signed in to Google as the leader, so the Meet reading named the leader ("You ... visiting") instead of benhstest1. The reading itself works (measured).
+- **Bug the take caught:** "You is visiting" is fixed to "You are visiting", for every presence line. Test seen failing once.
+- **Restore:** removing access did not cost the Drive files. All 7 files and the folder open with the new grant, and the add-on was never uninstalled.
+- **Pushed:** the held commits (board templates, the Drive keys fix, plan-only to the Worker), now that filming is over. Tests 1062/1062.
+- **Test data to clean up after Google approves:**
+  - the "(delete me) OAuth calendar demo" cohort;
+  - its events in the Calendar trash;
+  - the "(delete me) OAuth demo session" Drive file;
+  - three empty Meet spaces.
