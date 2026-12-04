@@ -17,6 +17,18 @@ test('a learner’s heading says what to do now, and nothing when there is nothi
   assert.equal(lib.learnerHead(), '');
 });
 
+test('a model up is never called a website: nothing to try while the leader shows it, and the model to try otherwise', () => {
+  assert.equal(lib.learnerHead({ showing: 'page', model: 'lead' }), '');
+  assert.equal(lib.learnerHead({ showing: 'page', model: 'own' }), 'Try the model on your screen');
+  assert.equal(lib.learnerHead({ showing: 'page', model: 'together' }), 'Move the model together on your screen');
+  assert.equal(lib.learnerHead({ waiting: true, showing: 'page', model: 'lead' }), 'Answer the question');
+  assert.equal(lib.learnerSees({ showing: 'page', model: 'lead', stage: { on: true, view: null } }).head, '');
+  const url = 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=4';
+  assert.equal(lib.stageSays({ mode: 'page', page: { url, name: 'Praise or Yell?' } }), 'A model: “Praise or Yell?”');
+  assert.equal(lib.stageSays({ mode: 'page', page: { url, name: '' } }), 'A model');
+  assert.equal(lib.stageSays({ mode: 'page', page: { url: 'https://example.org/', name: 'Mine' } }), 'A website');
+});
+
 test('a learner’s first words: the first part before the session, a part’s words only when it has no slides', () => {
   assert.equal(lib.learnerWhat(null, { name: 'Welcome back' }), 'First: Welcome back');
   assert.equal(lib.learnerWhat(null, null), '');

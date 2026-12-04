@@ -1286,13 +1286,18 @@
   // website, a clock, Propose and vote, and stances (ADDON-DESIGN.md).
   function startCohortRoom() {
     if (S.svc || standalone || !window.CohortRoom || !window.RoomClient || !S.room || !S.room.code || S.room.groupId) return;
-    S.svc = window.CohortRoom.start({ code: S.room.code, teaching: S.teaching, name: S.names[S.me && S.me.id] || '', title: S.cohort ? S.cohort.title : '', onChange: drawCohortRoom });
+    S.svc = window.CohortRoom.start({ code: S.room.code, teaching: S.teaching, name: S.names[S.me && S.me.id] || '', title: S.cohort ? S.cohort.title : '', onChange: drawCohortRoom, copies: S.teaching ? modelCopiesFor : null });
     if (!S.teaching && S.frame) {
       S.svcNow = el('section', 'p2-group'); S.svcNow.hidden = true;
       var now = S.frame.pane('now'); now.insertBefore(S.svcNow, now.firstChild);
       S.svcStances = el('div', 'p2-stance-row'); S.frame.low.appendChild(S.svcStances); S.svc.stanceRow(S.svcStances);
     }
     drawCohortRoom();
+  }
+  // How the model up in the call's room is used (ModelModes), or null when none is.
+  function svcModelUse() {
+    var r = S.svc && S.svc.state ? S.svc.state() : null;
+    return r && r.on && r.show === 'page' && r.page && window.ModelPicker && window.ModelModes && window.ModelPicker.isModel(r.page.url) ? window.ModelModes.useOf(r.page) : null;
   }
   function drawCohortRoom() {
     if (!S.svc) return;
@@ -1321,7 +1326,7 @@
     if (!S.nowHead) { S.nowHead = el('h2', 'p2-now-head'); now.insertBefore(S.nowHead, now.firstChild); }
     var showing = !!(part && part.kind === 'presenter');
     var room = S.svc && S.svc.showing ? S.svc.showing() : null;
-    var head = A.learnerHead({ waiting: questionWaiting(), reflection: !!(part && part.kind === 'reflection'), showing: room, questions: svcQuestions() });
+    var head = A.learnerHead({ waiting: questionWaiting(), reflection: !!(part && part.kind === 'reflection'), showing: room, questions: svcQuestions(), model: svcModelUse() });
     if (S.nowHead.textContent !== head) S.nowHead.textContent = head;
     S.nowHead.hidden = !head;
     if (now.firstChild !== S.nowHead) now.insertBefore(S.nowHead, now.firstChild);
@@ -1380,7 +1385,7 @@
       what: A.learnerWhat(part, (S.list || [])[0]),
       question: k ? { prompt: k.prompt, kind: kind, labels: kind === 'scale' ? L.scaleLabels(k) : k.choices } : null,
       reflection: !!(part && part.kind === 'reflection'),
-      showing: S.svc && S.svc.showing ? S.svc.showing() : null, questions: svcQuestions(),
+      showing: S.svc && S.svc.showing ? S.svc.showing() : null, questions: svcQuestions(), model: svcModelUse(),
       rooms: !!st.rooms, presenter: presenter, custom: !!(S.cohort && S.cohort.schedule === 'custom'),
       stage: { on: !!S.stageOn, view: S.session ? currentView() : null }
     });
@@ -3689,6 +3694,7 @@
     if (v && S.svc && !(S.teaching && S.studioKey)) {
       var rv = S.svc.view(v.part);
       if (rv) return withModelCopy(rv);
+      S.peek = null;
       var cp = S.svc.clockPart();
       if (cp && v.mode !== 'studio') v.part = cp;
     }
@@ -3700,7 +3706,10 @@
   // Only the count of saved copies reaches the leader, through the room.
   function withModelCopy(rv) {
     var MM = window.ModelModes, m = rv.mode === 'page' && rv.page && MM && MM.useOf(rv.page) === 'own' ? MM.modelOf(rv.page.url) : null;
+    if (S.peek && (!m || S.peek.slug !== m.slug || S.peek.v !== m.v)) S.peek = null;
     if (!m || !S.cohort || !S.me) return rv;
+    // A learner's copy a leader opened goes to the leader's own stage alone.
+    if (S.peek) rv.peek = { who: S.peek.name, copy: S.peek.copy };
     var k = m.slug, mc = S.modelCopies = S.modelCopies || {};
     if (k in mc) { rv.copy = mc[k]; countCopy(rv.page.url); return rv; }
     S.copyAsked = S.copyAsked || {};
@@ -3713,12 +3722,42 @@
     }
     return rv;
   }
+  // Leaders read each learner's saved copy, like workbook answers (Ben,
+  // December 3, 2026): the copies of the model up now, at its version, read
+  // again whenever the room's count changes. Opening one only changes what
+  // this leader's stage shows; nothing is written.
+  function modelCopiesFor(room) {
+    var MM = window.ModelModes, m = room && room.page && MM ? MM.modelOf(room.page.url) : null;
+    if (!m || !S.teaching || !S.cohort || MM.useOf(room.page) !== 'own') return null;
+    var url = room.page.url, key = url + '#' + (room.mcopies || 0);
+    if (S.copiesKey !== key && S.copiesBusy !== key) {
+      S.copiesBusy = key;
+      db.from('model_copies').select('user_id, value, updated_at').eq('cohort_id', S.cohort.id).eq('slug', m.slug).then(function (r) {
+        if (S.copiesBusy === key) S.copiesBusy = null;
+        S.copiesKey = key;
+        S.copiesList = r.error ? [] : MM.copies((r.data || []).filter(function (x) { return x.user_id !== who(); }), function (id) { return S.names[id]; }, url);
+        drawCohortRoom();
+      });
+    }
+    var list = S.copiesKey === key ? S.copiesList || [] : [];
+    return {
+      list: list, peek: S.peek && S.peek.slug === m.slug ? S.peek.user : null,
+      open: function (user) {
+        var c = list.filter(function (x) { return x.user === user; })[0];
+        if (!c) return;
+        S.peek = { user: c.user, name: c.name, slug: m.slug, v: m.v, copy: c.copy };
+        withStage(sendStage); drawCohortRoom();
+      },
+      back: function () { S.peek = null; sendStage(); drawCohortRoom(); }
+    };
+  }
   function countCopy(url) {
     var MM = window.ModelModes, m = MM.modelOf(url), room = S.svc && S.svc.state ? S.svc.state() : null;
-    if (!m || !S.modelCopies || !S.modelCopies[m.slug] || !room || room.mcopies == null) return;
-    var at = url + '#' + (room.page && room.page.v || 0);
-    if (S.copyCounted === at) return;
-    S.copyCounted = at;
+    var has = !!(m && S.modelCopies && S.modelCopies[m.slug]), due = MM.countDue(room, url, has, S.copyCounted, Date.now());
+    if (!due) { if (has && (!room || room.mcopies == null) && !S.copyWhy) { S.copyWhy = true; console.log('[model] a copy is saved, but the call\'s room is not counting copies now'); } return; }
+    S.copyWhy = false;
+    S.copyCounted = due;
+    console.log('[model] told the call\'s room this copy is saved (' + due.key + ')');
     S.svc.send({ t: 'mcopy' });
   }
   function saveModelCopy(a) {

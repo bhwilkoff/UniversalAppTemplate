@@ -13,7 +13,12 @@
     watching: 'The leader is showing this.',
     letGo: 'Let everyone try it',
     takeBack: 'Take it back',
-    noCopy: 'This model cannot be shared or saved, so each person has their own copy, unsaved.'
+    noCopy: 'This model cannot be shared or saved, so each person has their own copy, unsaved.',
+    // A learner's saved copy, under the visibility marker (ui.js), and the
+    // leader's list of everyone's (Ben, December 3, 2026: "Yes, like workbooks").
+    yourCopy: 'Your copy',
+    theirCopies: 'Everyone’s copies',
+    backToYours: 'Back to yours'
   };
   // Where Let everyone try it goes: each person continues from where the
   // leader stopped, as Ideas at Play's "Continue from a room" does.
@@ -32,7 +37,10 @@
 
   // What this person's stage does with the model: send its changes to the
   // room, follow the room's state, refuse every touch, and keep it as work.
-  function roleOf(use, leading) {
+  // A leader opening a learner's saved copy reads it on their own stage
+  // alone: nothing is sent, followed, or saved, and it is locked.
+  function roleOf(use, leading, peeking) {
+    if (peeking) return { send: false, follow: false, lock: true, save: false };
     if (use === 'lead') return leading ? { send: true, follow: false, lock: false, save: false } : { send: false, follow: true, lock: true, save: false };
     if (use === 'together') return { send: true, follow: true, lock: false, save: false };
     return { send: false, follow: false, lock: false, save: true };
@@ -92,6 +100,41 @@
     n = Math.max(0, Math.floor(Number(n) || 0));
     return n === 0 ? 'No copies saved yet' : n === 1 ? '1 has their own copy saved' : n + ' have their own copy saved';
   }
+  // Which use the picker's radios show: how the model up now is used (page,
+  // the room's page while a model is up), else the host's last pick, else
+  // the default. A redraw must never show another use than the one running.
+  function pickerUse(page, remembered) { return page ? useOf(page) : USES.indexOf(remembered) >= 0 ? remembered : 'own'; }
+  // Whether this person's panel tells the call's room, again, that they have
+  // a copy saved (the room counts each person once, so telling it twice is
+  // harmless). room: the room as RoomClient has it; last: { key, at } from
+  // the last time. Not only once per model: a room that ended and started
+  // again forgets its count while the model's version stays the same, so a
+  // panel that told it once would never be counted (seen in a real call,
+  // December 3, 2026: "1 has their own copy saved" never came).
+  var RECOUNT_MS = 20000;
+  function countDue(room, url, hasCopy, last, now) {
+    var m = modelOf(url), up = room && room.page ? modelOf(room.page.url) : null;
+    if (!m || !hasCopy || !room || room.mcopies == null || !up || up.slug !== m.slug || up.v !== m.v || useOf(room.page) !== 'own') return null;
+    var key = m.slug + '@' + m.v + '#' + (room.page.v || 0);
+    if (last && last.key === key && now - last.at < RECOUNT_MS) return null;
+    return { key: key, at: now };
+  }
+  // The mark under a learner's copy open on a leader's stage.
+  function theirs(name) { return (String(name || '').trim() || 'Someone') + '’s copy.'; }
+  // Saved copies (model_copies rows: user_id, value, updated_at) as named
+  // rows, by name. With a url, only the copies of that model at that
+  // version, the ones a stage can open (restorable).
+  function copies(rows, nameOf, url) {
+    var m = url ? modelOf(url) : null;
+    if (url && !m) return [];
+    return (rows || []).filter(function (r) {
+      var c = r && r.value;
+      return c && typeof c.slug === 'string' && (!m || (c.slug === m.slug && c.v === m.v && restorable(c, url) !== null));
+    }).map(function (r) {
+      return { user: r.user_id, name: (nameOf && nameOf(r.user_id)) || 'Someone', slug: r.value.slug, v: r.value.v, updated: r.updated_at || r.value.updated || null, copy: r.value };
+    }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.slug.localeCompare(b.slug); });
+  }
+
   // The leader's one press while a model is up, and where it goes.
   function nextUse(use) { return use === 'lead' ? { label: WORDS.letGo, use: LET_GO_TO } : { label: WORDS.takeBack, use: 'lead' }; }
 
@@ -103,6 +146,6 @@
     return { title: c.title, url: c.url, by: (c.author ? ' by ' + c.author : '') + (m ? ', version ' + m.v : '') + ', Ideas at Play, ', license: 'CC BY 4.0', licenseUrl: LICENSE, changed: changed ? ', changed' : '' };
   }
 
-  root.ModelModes = { USES: USES, WORDS: WORDS, LET_GO_TO: LET_GO_TO, MAX: MAX, LICENSE: LICENSE, useOf: useOf, nameOf: nameOf, roleOf: roleOf, toFollow: toFollow, toSend: toSend, modelOf: modelOf, record: record, restorable: restorable, storeKey: storeKey, savedLine: savedLine, nextUse: nextUse, credit: credit };
+  root.ModelModes = { USES: USES, WORDS: WORDS, LET_GO_TO: LET_GO_TO, MAX: MAX, LICENSE: LICENSE, useOf: useOf, nameOf: nameOf, roleOf: roleOf, theirs: theirs, copies: copies, pickerUse: pickerUse, countDue: countDue, RECOUNT_MS: RECOUNT_MS, toFollow: toFollow, toSend: toSend, modelOf: modelOf, record: record, restorable: restorable, storeKey: storeKey, savedLine: savedLine, nextUse: nextUse, credit: credit };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.ModelModes;
 })(typeof window !== 'undefined' ? window : this);

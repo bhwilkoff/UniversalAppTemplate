@@ -182,7 +182,7 @@
           box.appendChild(n);
         });
         box.appendChild(helpControl());
-        if (mainUrl) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', mainUrl)); box.appendChild(way); }
+        if (mainUrl && K.wayBack(here)) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', mainUrl)); box.appendChild(way); }
         return;
       }
       var who = opts.memberId ? opts.memberId() : opts.meId;

@@ -13,7 +13,7 @@
 
   function start(o) {
     var overTimer = null, workTimer = null;
-    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [];
+    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true;
     var QUIET_MS = 5 * 60000;
 
     function everyone() { return o.people(); }
@@ -68,13 +68,23 @@
       var lab = L.labels(rooms.length, given ? given.names : roomNames, roomPrompts);
       var args = { session: o.session.id, rooms: rooms, names: lab.names };
       if (lab.prompts) args.prompts = lab.prompts;
-      var ready = stable().length ? Promise.resolve({}) : o.db.rpc('launch_breakouts', args);
+      var ready = stable().length ? Promise.resolve({}) : o.db.rpc('launch_breakouts', args), back = backOnOwn, missed = '';
       Promise.resolve(ready).then(function (r) {
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
-        return o.reload().then(function () {
+        return setBack(back).then(function (e) { missed = e; return o.reload(); }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
-        }).then(function () { placed = {}; roomPrompts = []; status(''); draw(); });
+        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; status(missed); draw(); });
       });
+    }
+    // Whether learners see Back to the main room before a call back (rule
+    // 11), kept on each launched room before the rooms signal goes, so a
+    // panel never shows the way back and then takes it away. New rooms keep
+    // it by default; a cohort's standing rooms are reset at every launch.
+    function setBack(on) {
+      var fixed = stable(), q = null;
+      if (fixed.length) { if (!on || fixed.some(function (g) { return g.back_on_own === false; })) q = o.db.from('groups').update({ back_on_own: on }).in('id', fixed.map(function (g) { return g.id; })); }
+      else if (!on) q = o.db.from('groups').update({ back_on_own: false }).eq('cohort_id', o.cohort.id).eq('breakout', true).is('ended_at', null);
+      return q ? q.then(function (r) { return r.error ? 'Learners can still come back early: ' + r.error.message : ''; }) : Promise.resolve('');
     }
     // Call everyone back gives the rooms thirty seconds to finish (Meet's own
     // breakouts do the same): the rooms' clock moves to thirty seconds from
@@ -150,6 +160,10 @@
       m.addEventListener('change', function () { minutesSet = true; minutes = Math.max(1, Math.min(120, Number(m.value) || 10)); });
       ml.appendChild(m); row.appendChild(ml);
       d.appendChild(row);
+      var bl = el('label', 'check breakouts-back-own'), bc = el('input'); bc.type = 'checkbox'; bc.checked = backOnOwn;
+      bc.addEventListener('change', function () { backOnOwn = bc.checked; });
+      bl.appendChild(bc); bl.appendChild(document.createTextNode(' Learners can come back early'));
+      d.appendChild(bl);
       if (fixed.length) {
         var fl = el('ul', 'breakouts-rooms');
         fixed.forEach(function (g) { fl.appendChild(el('li', null, g.name)); });

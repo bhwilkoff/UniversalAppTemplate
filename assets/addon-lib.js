@@ -505,6 +505,7 @@
       var ms = (use === 'together' || use === 'lead') && v.mstate && typeof v.mstate.state === 'string' && v.mstate.state.length <= 20000 ? { state: v.mstate.state, seq: Math.max(0, Math.floor(num(v.mstate.seq) || 0)) } : null;
       var gp = pu ? { mode: 'page', part: part, page: { url: pu, v: Math.max(0, Math.floor(num(v.page.v) || 0)), name: cut(v.page.name || '', 80), together: use === 'together', use: use, lead: v.page.lead === true }, mstate: ms, html: null } : null;
       if (gp && use === 'own' && 'copy' in v) gp.copy = v.copy && typeof v.copy === 'object' && JSON.stringify(v.copy).length <= 20000 ? v.copy : null;
+      if (gp && use === 'own' && v.peek && v.peek.copy && typeof v.peek.copy === 'object' && JSON.stringify(v.peek.copy).length <= 20000) gp.peek = { who: cut(v.peek.who || 'Someone', 80), copy: v.peek.copy };
       return gp;
     }
     // Video together (ADDON-DESIGN.md): the room's video state, and the call's
@@ -642,7 +643,8 @@
       case 'person': return v.who || 'Someone';
       case 'room': return 'A room\u2019s work';
       case 'answer': return 'One answer';
-      case 'page': return 'A website';
+      // A model is named by its title, as a website is named for what it is.
+      case 'page': return v.page && /^https:\/\/ideasatplay\.org\/play\//.test(v.page.url || '') ? 'A model' + (v.page.name ? ': ' + q(v.page.name) : '') : 'A website';
       case 'roomboard': return 'Propose and vote';
       case 'roomwelcome': return 'The welcome';
       case 'roomdraw': return 'Drawing together';
@@ -690,6 +692,9 @@
     s = s || {};
     if (s.waiting) return s.reflection ? '' : 'Answer the question';
     if (s.showing === 'board') return s.questions ? 'Ask a question, and vote' : 'Propose an idea, and vote';
+    // A model (model: how it is used): nothing to try while the leader shows
+    // it, and their own stage is the thing to try otherwise.
+    if (s.showing === 'page' && s.model) return s.model === 'lead' ? '' : s.model === 'together' ? 'Move the model together on your screen' : 'Try the model on your screen';
     if (s.showing === 'page') return 'Try the website on your screen';
     if (s.showing === 'video') return 'Watch the video together';
     return '';
@@ -729,7 +734,7 @@
     if (!sections.some(function (x) { return x.full; })) sections[0].full = true;
     var st = s.stage || {};
     return {
-      title: s.title || '', head: learnerHead({ waiting: !!q, reflection: s.reflection, showing: s.showing }), what: s.what || '',
+      title: s.title || '', head: learnerHead({ waiting: !!q, reflection: s.reflection, showing: s.showing, model: s.model }), what: s.what || '',
       stage: { where: st.on ? 'main' : 'panel', says: learnerStageSays(st.view || null) }, sections: sections
     };
   }

@@ -3822,6 +3822,13 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .stage-app-frame { position: relative; }
 .stage-credit { position: absolute; left: 0.5rem; bottom: 0.5rem; margin: 0; padding: 0.2rem 0.5rem; border-radius: 0.35rem; background: rgba(22, 32, 25, 0.82); color: #fff; font-size: 0.75rem; pointer-events: none; opacity: 0.85; }
 .stage-credit a { color: #fff; pointer-events: auto; }
+.stage-credit .ui-visibility, .stage-credit .ui-visibility-what, .stage-credit .ui-visibility-button { font-size: inherit; color: #fff; }
+.stage-credit .ui-visibility-button { pointer-events: auto; min-height: 0; padding: 0; }
+.stage-credit .ui-visibility svg { display: inline-block; width: 1em; height: 1em; vertical-align: -0.15em; margin: 0 0.2em 0 0.3em; }
+.stage-credit .ui-visibility, .stage-credit .ui-visibility-button { display: inline; }
+.stage-copy-who[hidden] { display: none; }
+.model-copies { display: grid; justify-items: start; gap: 0.4rem; margin-top: 0.5rem; }
+.model-copies .btn-secondary[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .model-how { display: grid; gap: 0.25rem; margin-bottom: 0.5rem; }
 
 /* A session from the host's Drive, run part by part in an open room. */

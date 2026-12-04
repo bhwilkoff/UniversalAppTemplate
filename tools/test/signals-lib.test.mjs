@@ -259,3 +259,10 @@ test('a note to one room reaches that room alone, beside the note to every room'
   const before = sig('note', T0 - min(5), { body: 'Last launch', group_id: 'g2' });
   assert.deepEqual(lib.notesFor(lib.state([before, rooms], T0 + min(1)), 'g2'), []);
 });
+
+test('the way back shows in a room the whole time, unless the leader hid it for this launch', () => {
+  assert.equal(lib.wayBack({ id: 'g1', back_on_own: true }), true);
+  assert.equal(lib.wayBack({ id: 'g1', back_on_own: false }), false);
+  assert.equal(lib.wayBack({ id: 'g1' }), true, 'a room from before the choice keeps the way back');
+  assert.equal(lib.wayBack(null), true);
+});

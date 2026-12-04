@@ -6,8 +6,9 @@
 // The list is read from Ideas at Play's pages (tools/ideas-at-play/catalog.py),
 // each model at its newest version, and every model is CC BY 4.0, so wherever
 // one shows, its title, author, source, and licence show with it.
-// ModelPicker.mount(box, { send(message), done(), use, current, how(use) })
-// ModelPicker.controls(box, room, send) the leader's row while a model is up
+// ModelPicker.mount(box, { send(message), done(), use, chose(use), current, how(use) })
+// ModelPicker.controls(box, room, send, copies) the leader's row while a model is up;
+//   copies, in a cohort: { list, peek, open(user), back() } (each learner's saved copy)
 // ModelPicker.credit(url) -> Promise of { title, author, url } or null
 (function (root) {
   // The list as Ideas at Play has it today, read daily by a Worker
@@ -97,6 +98,7 @@
       r.addEventListener('change', function () {
         if (!r.checked) return;
         use = u;
+        if (o.chose) o.chose(u);
         if (!current || !o.how) return;
         find(o.current).then(function (m) {
           var can = !!(m && m.copy);
@@ -150,7 +152,7 @@
   // The leader's row while a model is up: how it is used now, one press to
   // let go or take it back, and, for copies each, how many are saved.
   // room is the call's room as RoomClient has it; send(message) reaches it.
-  function controls(box, room, send) {
+  function controls(box, room, send, copies) {
     var MM = root.ModelModes;
     if (!MM || !room || !room.page || !PLAY.test(String(room.page.url || ''))) return;
     var use = MM.useOf(room.page), next = MM.nextUse(use);
@@ -161,6 +163,22 @@
     row.appendChild(b);
     box.appendChild(row);
     if (use === 'own' && room.mcopies != null) box.appendChild(el('p', 'small', MM.savedLine(room.mcopies)));
+    // A cohort's leaders open each learner's saved copy on their own stage,
+    // as they read workbook answers (ADDON-DESIGN.md, Interactive models 6).
+    if (use !== 'own' || !copies || !copies.list || !copies.list.length) return;
+    var wrap = el('div', 'model-copies');
+    if (root.UI && root.UI.visibility) wrap.appendChild(root.UI.visibility('staff', MM.WORDS.theirCopies));
+    var names = el('div', 'open-picks is-row');
+    copies.list.forEach(function (c) {
+      var nb = el('button', 'btn-secondary small', c.name); nb.type = 'button';
+      nb.setAttribute('aria-pressed', String(copies.peek === c.user));
+      if (c.updated) nb.title = 'Saved ' + new Date(c.updated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      nb.addEventListener('click', function () { if (copies.peek === c.user) copies.back(); else copies.open(c.user); });
+      names.appendChild(nb);
+    });
+    wrap.appendChild(names);
+    if (copies.peek) { var bb = el('button', 'btn-secondary small', MM.WORDS.backToYours); bb.type = 'button'; bb.addEventListener('click', copies.back); wrap.appendChild(bb); }
+    box.appendChild(wrap);
   }
 
   root.ModelPicker = { mount: mount, controls: controls, credit: credit, copyOf: copyOf, copyHtml: copyHtml, withBridge: withBridge, playUrl: playUrl, isModel: function (url) { return PLAY.test(String(url || '')); } };

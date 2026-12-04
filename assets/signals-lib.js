@@ -144,6 +144,12 @@
     return [mine, st && st.note].filter(Boolean).sort(newestFirst);
   }
 
+  // Whether a learner inside a room sees Back to the main room before the
+  // leader calls everyone back (ADDON-DESIGN.md, breakouts rule 11): always,
+  // unless the leader unchecked it for this launch. A room from before the
+  // choice existed has no answer, and keeps the way back.
+  function wayBack(group) { return !(group && group.back_on_own === false); }
+
   // Who is on stage: the first person presents, and the rest respond.
   function stageRoles(signal) {
     return ((signal && signal.people) || []).map(function (id, i) { return { id: id, role: i ? 'responding' : 'presenting' }; });
@@ -376,7 +382,7 @@
   var lib = {
     STALE_MS: STALE_MS, BACK_FOR_MS: BACK_FOR_MS, WARN_S: WARN_S, POLL_MS: POLL_MS, DEFAULT_CARDS: DEFAULT_CARDS,
     state: state, countdown: countdown, clock: clock, where: where, screen: screen, nextTick: nextTick,
-    roomsFor: roomsFor, notesFor: notesFor, stageRoles: stageRoles, stageText: stageText, stagePeople: stagePeople, list: list,
+    roomsFor: roomsFor, notesFor: notesFor, wayBack: wayBack, stageRoles: stageRoles, stageText: stageText, stagePeople: stagePeople, list: list,
     parseMinutes: parseMinutes, parseCard: parseCard, endsAt: endsAt, extend: extend,
     presets: presets, isSaved: isSaved, presetLabel: presetLabel, sessionFor: sessionFor,
     parseShare: parseShare, percent: percent, shareText: shareText, controlsHtml: controlsHtml

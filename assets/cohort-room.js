@@ -33,15 +33,20 @@
 
     // A model from Ideas at Play on every stage, used one of three ways
     // (ModelModes), and while it is up the leader's row to change that.
+    // The choice of how a model is used outlives every redraw: while one is
+    // up, the radios show how it is used now; before, the leader's last pick.
+    var modelUse = null;
     function modelTool(box, done) {
-      if (room && room.on && room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url)) {
+      var up = room && room.on && room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url);
+      var use = window.ModelModes ? window.ModelModes.pickerUse(up ? room.page : null, modelUse) : null;
+      if (up) {
         var row = el('div', 'actions');
         row.appendChild(el('span', 'small', 'Showing ' + (room.page.name || 'a model')));
         row.appendChild(btn('Take it down', 'btn-secondary small', takeDown));
         box.appendChild(row);
-        window.ModelPicker.controls(box, room, send);
+        window.ModelPicker.controls(box, room, send, o.copies ? o.copies(room) : null);
       }
-      if (window.ModelPicker) window.ModelPicker.mount(box, { send: send, done: done });
+      if (window.ModelPicker) window.ModelPicker.mount(box, { send: send, done: done, use: use, chose: function (u) { modelUse = u; } });
     }
     // Show a website: any link pasted whole, worked out as open rooms do.
     function siteTool(box, done) {

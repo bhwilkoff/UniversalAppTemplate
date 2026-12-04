@@ -983,7 +983,7 @@
   window.addEventListener('message', function (e) {
     if (!model || !model.frame.contentWindow || e.source !== model.frame.contentWindow || !e.data) return;
     var d = e.data;
-    if (d.hsModel === 'ready') { model.ready = true; model.seq = -1; model.role = null; modelSync(model.view); return; }
+    if (d.hsModel === 'ready') { model.ready = true; model.seq = -1; model.role = null; model.peekSet = false; modelSync(model.view); return; }
     if (d.hsModel !== 'state' || typeof d.state !== 'string') return;
     model.latest = d.state;
     model.restoreOpen = false;
@@ -998,15 +998,22 @@
   function modelSync(v) {
     if (!model) return;
     model.view = v;
-    var use = MM.useOf(v.page), role = MM.roleOf(use, !!v.page.lead), was = model.role;
+    var use = MM.useOf(v.page), role = MM.roleOf(use, !!v.page.lead, !!model.peek), was = model.role;
     model.role = role;
     if (model.mark) model.mark.hidden = !role.lock;
+    if (model.yours) model.yours.hidden = !role.save;
     if (!model.ready) return;
     if (!was || was.lock !== role.lock) toModel({ hsModel: 'lock', on: role.lock });
     // The leader taking it back: the room gets the model as their stage has it.
     if (use === 'lead' && role.send && was && !was.send && model.latest) {
       var out = MM.toSend(role, model.latest, null);
       if (out) { model.last = out; toRoom({ t: 'mstate', state: out }); }
+    }
+    // A learner's saved copy a leader opened: put in once, read only.
+    if (model.peek && !model.peekSet) {
+      model.peekSet = true;
+      var theirs = MM.restorable(model.peek.copy, model.url);
+      if (theirs) toModel({ hsModel: 'set', state: theirs });
     }
     var s = MM.toFollow(role, v.mstate, model.seq);
     if (s) { model.seq = v.mstate.seq; model.last = s; toModel({ hsModel: 'set', state: s }); }
@@ -1040,7 +1047,9 @@
     var box = $('[data-page-frame]');
     if (!v) { if (pageKey) { pageKey = null; flushCopy(model); model = null; box.replaceChildren(); } return; }
     var p = v.page, isModel = !!(p.url && window.ModelPicker && MM && window.ModelPicker.isModel(p.url));
-    var key = p.url ? 'url:' + p.url + '#' + (p.v || 0) : p.owner ? p.owner + '/' + p.repo + '@' + p.sha + '/' + (p.path || '') : 'pasted:' + p.htmlV;
+    // Opening a learner's copy, or going back to one's own, starts the model afresh.
+    var peek = isModel && v.peek && v.peek.copy ? v.peek : null;
+    var key = p.url ? 'url:' + p.url + '#' + (p.v || 0) + (peek ? '#peek:' + peek.who + ':' + (peek.copy.updated || '') : '') : p.owner ? p.owner + '/' + p.repo + '@' + p.sha + '/' + (p.path || '') : 'pasted:' + p.htmlV;
     if (key === pageKey) { if (model) modelSync(v); return; }
     pageKey = key;
     flushCopy(model); model = null;
@@ -1055,11 +1064,20 @@
         var k = MM.credit(c, p.url, changed);
         if (!k || pageKey !== key) return;
         var cr = el('p', 'stage-credit');
-        if (mine && mine === model) { mine.mark = el('strong', null, MM.WORDS.watching + ' '); mine.mark.hidden = !(mine.role && mine.role.lock); cr.appendChild(mine.mark); }
+        if (mine && mine === model) { mine.mark = el('strong', null, (mine.peek ? MM.theirs(mine.peek.who) : MM.WORDS.watching) + ' '); mine.mark.hidden = !(mine.role && mine.role.lock); cr.appendChild(mine.mark); }
         cr.appendChild(link(k.title, k.url));
         cr.appendChild(document.createTextNode(k.by));
         cr.appendChild(link(k.license, k.licenseUrl));
         if (k.changed) cr.appendChild(document.createTextNode(k.changed));
+        // Who reads this person's own copy: their leaders in a cohort (like
+        // workbook answers), only this browser in an open room.
+        if (mine && mine === model && !mine.peek && window.UI && window.UI.visibility) {
+          mine.yours = el('span', 'stage-copy-who');
+          mine.yours.appendChild(window.UI.visibility(room ? 'device' : 'teachers', MM.WORDS.yourCopy));
+          mine.yours.hidden = !(mine.role && mine.role.save);
+          mine.yours.insertBefore(document.createTextNode('. '), mine.yours.firstChild);
+          cr.appendChild(mine.yours);
+        }
         box.appendChild(cr);
       });
     }
@@ -1073,7 +1091,7 @@
     }
     if (isModel) {
       f.setAttribute('sandbox', 'allow-scripts');
-      var mine = model = { frame: f, url: p.url, view: v, role: null, seq: -1, last: null, latest: null, restoreOpen: MM.useOf(p) === 'own', ready: false, counted: false, mark: null, saveTimer: null };
+      var mine = model = { frame: f, url: p.url, view: v, role: null, seq: -1, last: null, latest: null, restoreOpen: !peek && MM.useOf(p) === 'own', ready: false, counted: false, mark: null, yours: null, peek: peek, peekSet: false, saveTimer: null };
       modelSync(v);
       // A model with no copy here runs Ideas at Play's own page, a copy each, unsaved.
       window.ModelPicker.copyHtml(p.url).then(function (h) { if (pageKey === key) { f.srcdoc = window.ModelPicker.withBridge(h); credit(true, mine); } })

@@ -474,6 +474,19 @@ test('a model reaches a cohort call\'s stage with how it is used, who leads it, 
   assert.equal(site.page.use, null);
 });
 
+test('a learner\'s copy a leader opens reaches only a copy-each model, named, and never too large', () => {
+  const url = 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=4';
+  const copy = { slug: 'praise-or-yell-5ad08e', v: 4, state: { step: 3 } };
+  const own = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'own', lead: true }, copy: null, peek: { who: 'Ana', copy } }));
+  assert.deepEqual(own.peek, { who: 'Ana', copy });
+  const led = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'lead', lead: true }, peek: { who: 'Ana', copy } }));
+  assert.equal('peek' in led, false);
+  const big = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'own' }, peek: { who: 'Ana', copy: { slug: 'x', v: 1, state: { s: 'y'.repeat(20001) } } } }));
+  assert.equal('peek' in big, false);
+  const nameless = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'own' }, peek: { copy } }));
+  assert.equal(nameless.peek.who, 'Someone');
+});
+
 test('show your work: only a page the stage would frame is checked', () => {
   assert.equal(lib.needsSiteCheck('https://amira.github.io/app/'), true);
   assert.equal(lib.needsSiteCheck('https://github.com/amira/app/pull/3'), false);

@@ -141,6 +141,7 @@
     K.outcomes = drawOutcomes(session, cohort);
     drawAfterWork(session, leading);
     drawWorkbooks(cohort, session, leading);
+    drawModelCopies(cohort, session, leading);
 
     K.started = !!(session.starts_at && Date.parse(session.starts_at) < Date.now());
     if (leading && K.started) drawAfter(cohort, session);
@@ -292,6 +293,41 @@
           box.appendChild(sec);
         });
       });
+    });
+  }
+
+  // Saved models (model_copies): each person's own copy of a model used as
+  // a copy each in this session. Leaders read everyone's, like workbook
+  // answers (Ben, December 3, 2026: "Yes, like workbooks"); a learner reads
+  // their own. Listed only: opening a model at a saved state needs the stage.
+  function drawModelCopies(cohort, session, leading) {
+    var box = $('[data-model-copies]'), MM = window.ModelModes;
+    if (!box || !MM || !U) return;
+    box.replaceChildren(); box.hidden = true;
+    if (!leading && !(K.member && K.me)) return;
+    var q = db.from('model_copies').select('user_id, value, updated_at').eq('session_id', session.id);
+    if (!leading) q = q.eq('user_id', K.me.id);
+    var namesQ = leading ? db.from('enrollments').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id) : Promise.resolve({ data: [] });
+    Promise.all([q, namesQ]).then(function (res) {
+      if (res[0].error || !(res[0].data || []).length) return;
+      var names = {};
+      (res[1].data || []).forEach(function (e) { names[e.user_id] = e.profiles ? (e.profiles.display_name || e.profiles.github_login) : 'Someone'; });
+      var list = MM.copies(res[0].data, function (id) { return names[id]; });
+      if (!list.length) return;
+      var head = el('h2', null, 'Saved models'); head.id = 'models-head';
+      box.appendChild(head);
+      box.appendChild(U.visibility(leading ? 'staff' : 'teachers', leading ? MM.WORDS.theirCopies : 'Your copies'));
+      var ul = U.rows();
+      list.forEach(function (c) {
+        var row = U.row({ title: leading ? c.name : c.slug, meta: (leading ? c.slug + ', saved ' : 'Saved ') + new Date(c.updated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) });
+        ul.appendChild(row);
+        var title = row.querySelector(leading ? '.ui-row-meta' : '.ui-row-title');
+        if (window.ModelPicker) window.ModelPicker.credit(window.ModelPicker.playUrl(c)).then(function (k) {
+          if (k && k.title) title.textContent = leading ? k.title + ', ' + title.textContent.slice(c.slug.length + 2) : k.title;
+        });
+      });
+      box.appendChild(ul);
+      box.hidden = false;
     });
   }
 

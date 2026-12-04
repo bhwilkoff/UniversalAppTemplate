@@ -3375,6 +3375,39 @@ def main():
     check("the room a message went to never changes", not attempt(as_user("ben"), "update public.live_signals set group_id = null where id = %s", (one_note,)))
     check("a learner cannot launch with names", not attempt(as_user("bea"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb, %s::jsonb)", (ss, two, json.dumps(["A", "B"]), None)))
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    # Back to the main room, hidden per launch (migration 20261203080000).
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb)", (ss, json.dumps([[people["bea"]]])))
+    b = as_user("bea"); b.execute("select back_on_own from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    check("a launched room lets learners come back early by default", b.fetchall() == [(True,)])
+    check("a learner cannot hide the way back",
+          attempt(as_user("bea"), "update public.groups set back_on_own = false where cohort_id = %s and breakout and ended_at is null returning id", (cc,)) and last_rows == [])
+    check("a leader hides it for this launch",
+          attempt(as_user("ben"), "update public.groups set back_on_own = false where cohort_id = %s and breakout and ended_at is null returning back_on_own", (cc,)) and last_rows == [(False,)])
+    b = as_user("bea"); b.execute("select back_on_own from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    check("and the room's learners read that", b.fetchall() == [(False,)])
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+
+    # A learner's saved model copy, read by leaders like workbook answers
+    # (migrations 20261203060000 and 20261203080000; Ben: "Yes, like workbooks").
+    su.execute("reset role")
+    su.execute("select private.leaders_read_model_copies()")
+    check("the leaders-read switch is on", su.fetchall() == [(True,)])
+    mc_value = json.dumps({"slug": "praise-or-yell-5ad08e", "v": 4, "state": {"step": 3}})
+    mc_ins = "insert into public.model_copies (cohort_id, user_id, slug, v, session_id, value) values (%s, %s, 'praise-or-yell-5ad08e', 4, %s, %s::jsonb) returning user_id"
+    check("a learner saves their own copy", attempt(as_user("bea"), mc_ins, (cc, people["bea"], ss, mc_value)))
+    check("a leader cannot save one for a learner", not attempt(as_user("ben"), mc_ins, (cc, people["bea"], ss, mc_value)))
+    x = as_user("ben"); x.execute("select value -> 'state' ->> 'step' from public.model_copies where cohort_id = %s and user_id = %s", (cc, people["bea"]))
+    check("a leader of the cohort reads it", x.fetchall() == [("3",)])
+    check("a leader cannot change it",
+          attempt(as_user("ben"), "update public.model_copies set value = jsonb_set(value, '{state,step}', '9') where cohort_id = %s and user_id = %s returning slug", (cc, people["bea"])) and last_rows == [])
+    check("or remove it",
+          attempt(as_user("ben"), "delete from public.model_copies where cohort_id = %s and user_id = %s returning slug", (cc, people["bea"])) and last_rows == [])
+    d = as_user("dee"); d.execute("select count(*) from public.model_copies where cohort_id = %s", (cc,))
+    check("someone outside the cohort reads no copy", d.fetchall() == [(0,)])
+    b = as_user("bea"); b.execute("select value -> 'state' ->> 'step' from public.model_copies where cohort_id = %s and user_id = %s", (cc, people["bea"]))
+    check("the learner's copy is as they left it", b.fetchall() == [("3",)])
+    su.execute("reset role")
+    su.execute("delete from public.model_copies where cohort_id = %s", (cc,))
 
     # A session runs again in any call (migration 20261110010000).
     c2, s2, rid = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())

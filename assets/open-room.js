@@ -1112,7 +1112,12 @@
       pane.appendChild(btn('Ask everyone for their work', 'btn-primary', function () { send({ t: 'works', open: true }); done(); }));
     }
     // A model from Ideas at Play on every stage, used one of three ways (ModelPicker, ModelModes).
-    function modelTool(pane) { if (window.ModelPicker) window.ModelPicker.mount(pane, { send: send, done: done }); }
+    // While a model is up its radios show how it is used now; before, the host's last pick.
+    var modelUse = null;
+    function modelTool(pane) {
+      var up = room && room.on && room.show === 'page' && room.page && window.ModelPicker && window.ModelModes && window.ModelPicker.isModel(room.page.url);
+      if (window.ModelPicker) window.ModelPicker.mount(pane, { send: send, done: done, use: window.ModelModes ? window.ModelModes.pickerUse(up ? room.page : null, modelUse) : null, chose: function (u) { modelUse = u; } });
+    }
     // One choice from a few, as a row of buttons, so every choice is in sight.
     function choose(list, at, fn) {
       var row = el('div', 'open-picks is-row');

@@ -84,3 +84,60 @@ test('the three uses are named only in ModelModes', () => {
     ['The leader shows it', 'One model everyone shares', 'A copy for each person', 'Let everyone try it'].forEach((w) => assert.ok(!src.includes(w), f + ' names ' + w));
   });
 });
+
+test('a saved copy is counted by the room, and told again after a while, so a restarted room still counts it', () => {
+  const room = { on: true, show: 'page', page: { url: URL4, v: 0, use: 'own' }, mcopies: 0 };
+  const T = Date.UTC(2026, 11, 3, 21, 40);
+  const first = M.countDue(room, URL4, true, null, T);
+  assert.deepEqual(first, { key: 'praise-or-yell-5ad08e@4#0', at: T });
+  assert.equal(M.countDue(room, URL4, true, first, T + 5000), null, 'not every save');
+  assert.ok(M.countDue({ ...room, mcopies: 0 }, URL4, true, first, T + M.RECOUNT_MS), 'a room that forgot its count hears again, same model and version');
+  assert.ok(M.countDue({ ...room, page: { ...room.page, v: 1 } }, URL4, true, first, T + 1000), 'a model put up again is counted at once');
+  assert.equal(M.countDue(room, URL4, false, null, T), null, 'nothing saved, nothing counted');
+  assert.equal(M.countDue({ ...room, mcopies: null }, URL4, true, null, T), null);
+  assert.equal(M.countDue({ ...room, page: { ...room.page, use: 'lead' } }, URL4, true, null, T), null);
+  assert.equal(M.countDue({ ...room, page: { url: 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=5', v: 0, use: 'own' } }, URL4, true, null, T), null, 'another version is another model');
+  assert.equal(M.countDue(null, URL4, true, null, T), null);
+});
+
+test('the picker shows how the model up now is used, else the host’s last pick', () => {
+  assert.equal(M.pickerUse({ use: 'lead' }, 'own'), 'lead');
+  assert.equal(M.pickerUse({ together: true }, 'lead'), 'together');
+  assert.equal(M.pickerUse(null, 'lead'), 'lead');
+  assert.equal(M.pickerUse(null, null), 'own');
+  assert.equal(M.pickerUse(null, 'mine'), 'own');
+  ['assets/cohort-room.js', 'assets/open-room.js'].forEach((f) => {
+    const src = readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+    assert.match(src, /ModelPicker\.mount\([^)]*use: /, f + ' tells the picker the use');
+  });
+});
+
+test('a learner’s copy open on a leader’s stage is locked, and nothing from it is sent, followed, or saved', () => {
+  ['lead', 'together', 'own'].forEach((use) => {
+    [true, false].forEach((leading) => assert.deepEqual(M.roleOf(use, leading, true), { send: false, follow: false, lock: true, save: false }));
+  });
+  assert.equal(M.toSend(M.roleOf('own', true, true), '{"step":1}', null), null);
+  assert.equal(M.toFollow(M.roleOf('lead', false, true), { state: '{"step":1}', seq: 4 }, 3), null);
+  assert.equal(M.theirs('Ana'), 'Ana’s copy.');
+  assert.equal(M.theirs(''), 'Someone’s copy.');
+});
+
+test('the leader lists the copies a stage can open, by name, and the session page lists every copy', () => {
+  const names = { u1: 'zoe', u2: 'Ana', u3: 'Bo' };
+  const nameOf = (id) => names[id];
+  const rec = (v, step) => ({ slug: 'praise-or-yell-5ad08e', v, state: { step }, updated: '2026-12-03T20:00:00.000Z' });
+  const rows = [
+    { user_id: 'u1', value: rec(4, 1), updated_at: '2026-12-03T20:01:00Z' },
+    { user_id: 'u2', value: rec(4, 2), updated_at: '2026-12-03T20:02:00Z' },
+    { user_id: 'u3', value: rec(3, 3), updated_at: '2026-12-03T20:03:00Z' },
+    { user_id: 'u4', value: { slug: 'build-a-binomial-4ac1d0', v: 2, state: { n: 1 } }, updated_at: '2026-12-03T20:04:00Z' }
+  ];
+  const open = M.copies(rows, nameOf, URL4);
+  assert.deepEqual(open.map((c) => c.name), ['Ana', 'zoe']);
+  assert.equal(M.restorable(open[0].copy, URL4), '{"step":2}');
+  assert.equal(open[0].updated, '2026-12-03T20:02:00Z');
+  const all = M.copies(rows, nameOf);
+  assert.deepEqual(all.map((c) => c.name + ':' + c.slug + '@' + c.v), ['Ana:praise-or-yell-5ad08e@4', 'Bo:praise-or-yell-5ad08e@3', 'Someone:build-a-binomial-4ac1d0@2', 'zoe:praise-or-yell-5ad08e@4']);
+  assert.deepEqual(M.copies(rows, nameOf, 'https://example.org/'), []);
+  assert.deepEqual(M.copies(null, nameOf, URL4), []);
+});
