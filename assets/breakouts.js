@@ -254,6 +254,56 @@
       return ul;
     }
 
+    // Place and Move (research/sessions-loop/K1-breakouts.md rows 13 and 14):
+    // someone here with no room goes to the smallest room in one press, and
+    // anyone can be moved; their panel shows the new room within seconds,
+    // and they change calls themselves, as in Meet's own breakouts.
+    function placeBox(presence) {
+      var box2 = el('div', 'breakouts-place'), rooms = o.groups().filter(function (g) { return g.breakout; });
+      if (!rooms.length) return box2;
+      function place(member, room, label) {
+        status(label + '…');
+        o.db.rpc('place_in_breakout', { room: room, member: member }).then(function (r) {
+          if (r.error) { status('Not moved: ' + r.error.message); return; }
+          status(o.nameOf(member) + ' is in ' + rooms.filter(function (g) { return g.id === room; })[0].name + ' now.');
+          return o.reload();
+        });
+      }
+      var here = everyone().map(function (p) { return p.id; }).filter(function (id) { return presence[id]; });
+      var waiting = L.unplaced(rooms, here), best = L.suggestRoom(rooms, presence);
+      var bestRoom = rooms.filter(function (g) { return g.id === best; })[0];
+      if (waiting.length && bestRoom) {
+        box2.appendChild(el('p', 'small', 'Not in a room yet'));
+        var ul = el('ul', 'breakouts-waiting');
+        waiting.forEach(function (id) {
+          var li = el('li');
+          li.appendChild(el('span', null, o.nameOf(id)));
+          li.appendChild(button('Put in ' + bestRoom.name, 'btn-secondary small', function () { place(id, bestRoom.id, 'Putting ' + o.nameOf(id) + ' in ' + bestRoom.name); }));
+          ul.appendChild(li);
+        });
+        box2.appendChild(ul);
+      }
+      var members = [];
+      rooms.forEach(function (g) { (g.group_members || []).forEach(function (m) { members.push({ id: m.user_id, room: g.id }); }); });
+      if (members.length && rooms.length > 1) {
+        var f = el('form', 'breakouts-move');
+        var who = el('select'); who.setAttribute('aria-label', 'Who to move');
+        members.forEach(function (m) { var op = el('option', null, o.nameOf(m.id)); op.value = m.id; who.appendChild(op); });
+        var to = el('select'); to.setAttribute('aria-label', 'Which room');
+        rooms.forEach(function (g) { var op = el('option', null, g.name); op.value = g.id; to.appendChild(op); });
+        var go = el('button', 'btn-secondary small', 'Move'); go.type = 'submit';
+        f.appendChild(who); f.appendChild(to); f.appendChild(go);
+        f.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var m = members.filter(function (x) { return x.id === who.value; })[0];
+          if (m && m.room === to.value) { status(o.nameOf(m.id) + ' is already there.'); return; }
+          place(who.value, to.value, 'Moving ' + o.nameOf(who.value));
+        });
+        box2.appendChild(f);
+      }
+      return box2;
+    }
+
     // Practice with pretend learners (Hudek's practice mode): the whole
     // In breakouts view, drawn from rooms that exist only in this panel, so a
     // leader can rehearse launching, a help request, a message, and the call
@@ -325,6 +375,8 @@
       if (st.rooms && !over) {
         box.appendChild(el('h3', null, 'In breakouts'));
         box.appendChild(list(presence));
+        box.appendChild(placeBox(presence));
+        box.appendChild(statusLine());
         var acts = el('div', 'actions');
         var leftMs = (Date.parse(st.rooms.ends_at) || Infinity) - Date.now();
         if (leftMs <= 31000 && leftMs > 0) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));

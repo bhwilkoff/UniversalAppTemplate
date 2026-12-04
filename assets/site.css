@@ -3692,6 +3692,9 @@ a.person-name:hover { text-decoration: underline; }
 /* The stage in the panel, when no main stage is open (2026-11-18). */
 .p2-mini-stage { margin: 0 0 0.6rem; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; max-height: 220px; background: #000; }
 .p2-mini-stage[hidden] { display: none; }
+.breakouts-waiting { list-style: none; padding: 0; margin: 0 0 0.5rem; display: grid; gap: 6px; }
+.breakouts-waiting li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.breakouts-move { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; margin: 0.4rem 0; }
 .p2-mini-stage.is-video { aspect-ratio: auto; height: 320px; max-height: none; }
 .p2-mini-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
 html.stage-in-panel .stage-reacts, html.stage-in-panel .stage-ask, html.stage-in-panel .stage-rooms { display: none !important; }

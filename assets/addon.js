@@ -2008,6 +2008,10 @@
     var first = S.breakoutSeen === undefined;
     S.breakoutSeen = now;
     if (S.breakouts) S.breakouts.draw();
+    // A move reaches a learner by reading their rooms again while rooms run
+    // (place_in_breakout changes group_members; nothing else announces it).
+    clearInterval(S.roomsPoll); S.roomsPoll = null;
+    if (!S.teaching && now.indexOf('rooms:') === 0) S.roomsPoll = setInterval(reloadGroups, 15000);
     if (first || !now) return;
     reloadGroups().then(function () {
       var box = $('[data-sig-where]');
