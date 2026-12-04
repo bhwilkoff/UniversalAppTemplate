@@ -479,3 +479,20 @@ Leader Browser 2 at 1044 × 653, @benhstest1, call gzg-fwhb-qtz, 10:20 to 10:27 
 - After End breakouts, the setup reopened folded under a bare "Breakouts" heading, so it looks empty until it's opened.
 - The "Show a website" tile once showed its icon without its label, while a model was up. The code always writes the label, so I'll check again next call rather than guess.
 **Agents:** the readiness check before Session 1 (Track 1, B4) is building. The breakout recording note (Track 3, K5) is written: `research/sessions-loop/K5-breakout-recording.md`, with three questions put to Ben as multiple choice.
+**Merged 69018576 (agent): Ready for Session 1 (B4).**
+- **Learners:** the cohort's Getting ready card lists:
+  - GitHub sign-in
+  - the invitation
+  - setup
+  - their app
+  - **Add Human Shaped to Google Meet**
+  - **Open it in a Meet call**
+  - the agent (optional)
+
+  Each shows its real state, and the card goes away once everything is done or the first session ends. The home's Waiting for you gains the add-on row.
+- **Leaders:** "Ready for Session 1, N of M ready", with names and what each is missing.
+- **Opening the add-on:** the site can't see installs, so opening the panel in a call while signed in (`note_addon_opened()`, nothing for guests or agents) ticks both add-on steps.
+- **Migration** `20261203090000_readiness.sql` applied after the code shipped. The backfill from `session_events` gave 9 people. anon can't call the function.
+- **Wording:** the privacy page and /meet/before/ now say the first and latest open are kept.
+- **Tests:** 924/924.
+**Still to check by eye:** the cohort page as a leader and as a learner, in real Chrome.
