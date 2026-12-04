@@ -123,6 +123,8 @@ Build (each: design rule first, build, test in a real call, log):
     - (3) Build it once open-room breakouts (row 22) land, written by the host's panel about once a minute and again at the end, with a replay view.
     - Same `drive.file` grant, $0.
 
+- **Sort into groups, after answering** (Ben, December 4, 2026): "Their sort beside the class's". The learner's own piles stay on the stage, still movable, next to the class's grid.
+
 ## Waiting on Ben
 
 (none open)
