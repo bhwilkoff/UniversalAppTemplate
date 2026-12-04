@@ -1101,5 +1101,5 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **End link:** "Use it in your own call" now points here from one place (`PanelWords.endHref`). A guest's panel shows it after the session ends.
 - **Images:** listing shots plus December 4 real-call crops, with no test names. Unused old images were removed.
 - **Tests:** 1083/1083.
-- **Waiting on Ben:** the page title. Built as "Sessions in Google Meet"; alternatives were "Teach in your own call" and "Human Shaped in Meet".
+- **Decided by Ben:** the page title stays "Sessions in Google Meet" ("I think sessions in Google meet makes the most sense for the title").
 - **Later:** one listing shot still shows the old "Show your work" leader tile; retake it when the listing shots are next refreshed.
