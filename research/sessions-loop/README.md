@@ -111,6 +111,7 @@ Build (each: design rule first, build, test in a real call, log):
 5. **Ideas at Play's own Meet add-on, before building B2.** The site's code contains the words of an Ideas at Play Google Meet add-on (not confirmed published), and its own site already has presenter links, a locked view, and "Save my progress". Recommendation: talk with Alexis before building B2: ask for a small supported interface for partner pages (lock, scroll, save), a `via=humanshaped` value so his usage counts include ours, notice before breaking changes, and whether the 11 unlisted models may be offered. (R2)
 6. **Names for a part's model choices.** Proposed: "The leader shows it" (new, locked for learners), "One model everyone shares" (built), "A copy for each person" (each learner's own, saved as their work). (R2)
 7. **Whether leaders can read a learner's own model work.** Recommendation: yes, shown with the privacy component like workbook answers. (R2)
+8. **A panel in breakout rooms for learners who haven't installed Human Shaped** (tick 10). In the main call they use the leader's activity; in a room nobody starts one, so they have no panel, the leader's "there" count misses them, and the room gets no help button or workbook. Options: (a) ask every learner to install the add-on before the first session (one Google permission screen, which is an OAuth grant each person makes); (b) have the first person in a room who *has* it start the activity there, so others can join it, which needs an installed person in each room; (c) leave rooms as plain Meet and keep everything else in the main call. Recommendation: (a), added to the readiness check before Session 1 (R1's B4), with (b) as the fallback rule for leaders' room assignments.
 3. **Fresh Meet calls per room instead of the pool of eight links.** No longer a scope question: `meetings.space.created` is already in the verification request, and it covers join and leave events for calls the app created. Recommendation: build it behind the existing pool, test in a real call, and switch once it passes. (K1, corrected)
 
 ## Tick log
@@ -218,3 +219,23 @@ Leader only (Browser 6, benwilkoff), test call gzg-fwhb-qtz, `tools/diag.sh` on.
 - With a planned video part on, and a different video up from Show a video, the part's card offers "Put the video up" (its own planned video). That is correct, but the leader may not expect it. If a real leader is confused, the card could say which video is up.
 - With no main stage, the controls (Tools) and the in-panel player (Session) sit on different tabs. A leader can't see both at once. Worth a design rule later, if leaders run video without a main stage.
 **Next:** R4 test 4 (drift over ten minutes, two stages) can run unattended with diagnostics; then K4's untested breakout steps (Call everyone back early, Add 5 minutes, Message every room, Visit, two in one room, Place and Move).
+
+### 2026-12-03, tick 10: Place and Move built; the untested breakout steps in a real call (K4)
+**Built:**
+- **Place and Move** in the leader's rooms view (2b5bf236, ADDON-DESIGN breakouts rule 9). "Not in a room yet" offers Put in Room N (`suggestRoom`), and one Move row moves anyone, both through `place_in_breakout`.
+- Learners' panels reread their rooms every 15 s while rooms run.
+- The Move picker starts on a room the person isn't in, so a move takes one press (1561d2e1).
+**Real call** (leader Browser 1; learners @benhstest1 Browser 4 and acr reviewer Browser 2; two rooms, 10 minutes):
+- **Move: passed.** One press: "benhstest1 is in Room 2 now." The database showed Room 2 with both learners and Room 1 empty. Learner 1's open panel then sent "Join your room" to Room 2's call (cuz-cwwb-fon), no longer Room 1's. Moving someone to the room they're already in says "benhstest1 is already there."
+- **Add 5 minutes: passed.** `ends_at` went from 00:35:38 to 00:40:38, and the learner's clock showed it.
+- **Message every room: passed.** It made a `note` signal, and the leader's panel shows "Every room sees: …".
+- **Visit: passed.** It opened Room 2 in a new tab, the preview showed acr reviewer inside, and the leader joined and left.
+- **Call everyone back: passed.** It made a `together` signal, the chip read "Coming back", and the learner's panel said "Come back to the main room. Your leader is calling everyone back."
+- **End breakouts:** both rooms ended, and 8 of 8 pool rooms are free.
+**Findings:**
+1. **Fixed (c8c8bd47):** the first-time hint promised "Human Shaped opens there with you". It doesn't: a room is its own call. It now says to open it from Meeting tools, Add-ons.
+2. **A learner who hasn't installed Human Shaped has no panel in their room.** They join the leader's activity in the main call, but no activity runs in the room, and the Add-ons list offers only the Marketplace. So "there" counts can't see them (acr reviewer sat in Room 2 while the panel said "0 of 1 there"), and they get no help button, workbook, or messages in the room. The fix is outside the panel: install for everyone (an OAuth grant per learner), or a room-side activity started by whoever arrives first. Under Waiting on Ben.
+3. Place (a late joiner) wasn't exercised live, since both learners were placed at launch. The rule and function are tested; a third learner is needed.
+4. "Call everyone back" didn't change to "Call everyone back now" at 28 s left. The label only updates on a redraw.
+5. "Each room's work" listed "Room 1 (1)" twice: ended rooms from earlier in this session share the names. Same-named rooms need telling apart (launch time), or only the latest launch's rooms should show.
+6. After an End activity, learners' panels spin until the leader opens the main stage again. Only the stage starts Meet's activity.
