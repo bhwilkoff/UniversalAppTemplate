@@ -800,7 +800,8 @@
   }
 
   // Each learner's moments in this session (their answers, the builds they
-  // showed, the models they saved) with the feedback on each, and for a
+  // showed, the models they saved, their own workbook answers; a room's
+  // workbook answer is no one learner's) with the feedback on each, and for a
   // leader, Feedback on any of them (SESSION-DESIGN.md, "Feedback on a
   // moment"). A learner sees only their own; nothing is counted or compared.
   function drawMoments(cohort, session, leading) {
@@ -810,26 +811,43 @@
     var answersQ = db.from('live_answers').select('check_id, user_id, choice, body, value, created_at').eq('cohort_id', cohort.id);
     var queueQ = db.from('live_queue').select('id, user_id, note, url, shown_at').eq('session_id', session.id).not('shown_at', 'is', null);
     var copiesQ = db.from('model_copies').select('user_id, slug, v, updated_at').eq('session_id', session.id);
+    // Workbooks are read on their own, so the moments still come when they cannot be.
+    var booksQ = db.from('workbooks').select('id, kind, title, blocks').eq('session_id', session.id).eq('kind', 'individual').then(function (r) {
+      var books = r.error ? [] : r.data || [];
+      if (!books.length) return { books: [], answers: [] };
+      var q = db.from('workbook_answers').select('id, workbook_id, user_id, block, value, updated_at').in('workbook_id', books.map(function (w) { return w.id; })).not('user_id', 'is', null);
+      if (!leading) q = q.eq('user_id', K.me.id);
+      return q.then(function (a) { return { books: books, answers: a.error ? [] : a.data || [] }; });
+    }, function () { return { books: [], answers: [] }; });
     if (!leading) { answersQ = answersQ.eq('user_id', K.me.id); queueQ = queueQ.eq('user_id', K.me.id); copiesQ = copiesQ.eq('user_id', K.me.id); }
     Promise.all([
       db.from('live_checks').select('id, prompt, kind, choices, created_at').eq('session_id', session.id),
       answersQ, queueQ, copiesQ,
       db.from('enrollments').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id).neq('status', 'left'),
       db.from('cohort_teachers').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id),
-      FB.ready.then(function () { return { data: null }; }, function (e) { return { error: e }; })
+      FB.ready.then(function () { return { data: null }; }, function (e) { return { error: e }; }),
+      booksQ
     ]).then(function (res) {
       if (res.some(function (r) { return r.error; })) return;
-      var checks = res[0].data, prompts = {}, names = {}, learners = [], titles = {};
+      var checks = res[0].data, prompts = {}, names = {}, learners = [], titles = {}, wb = res[7];
       checks.forEach(function (k) { prompts[k.id] = k.prompt; });
+      wb.answers.forEach(function (a) {
+        var w = wb.books.filter(function (x) { return x.id === a.workbook_id; })[0];
+        var b = w && (w.blocks || []).filter(function (x) { return x.key === a.block; })[0];
+        if (b) prompts[a.id] = b.text;
+      });
       res[4].data.concat(res[5].data).forEach(function (e) { names[e.user_id] = e.profiles ? (e.profiles.display_name || e.profiles.github_login) : 'Someone'; });
       res[4].data.forEach(function (e) { if (e.user_id !== K.me.id) learners.push(e.user_id); });
       function momentsOf(id) {
-        return ML.moments({ learner: id, checks: checks, answers: res[1].data, queue: res[2].data, copies: res[3].data,
+        return ML.moments({ learner: id, checks: checks, answers: res[1].data, queue: res[2].data, copies: res[3].data, workbooks: wb.books, workbookAnswers: wb.answers,
           answerText: function (k, a) { return LL ? (LL.answerText(k, a) || '') : (a.body || ''); } });
       }
       // Whose moments a leader is reading: anyone with a moment or a note.
       var people = leading ? learners.filter(function (id) { return momentsOf(id).length || FB.notes.some(function (n) { return n.learner_id === id; }); })
         .sort(function (a, b) { return names[a].localeCompare(names[b]); }) : [K.me.id];
+      // A link to one note (a reply waiting on a leader's home, or their GitHub notice) opens beside it.
+      var linked = query.get('note') ? FB.notes.filter(function (n) { return n.id === query.get('note'); })[0] : null;
+      if (leading && linked && K.momentsOf == null) K.momentsOf = linked.learner_id;
       if (leading && people.indexOf(K.momentsOf) < 0) K.momentsOf = people[0];
       function secondOf(at) { return window.ReplayLib && session.recording_started_at ? window.ReplayLib.second(at, session.recording_started_at, null) : null; }
       function recordingAt(n) {
@@ -861,12 +879,12 @@
         got.moments.forEach(function (m) {
           var li = el('li', 'moment');
           var what = el('p', 'moment-what');
-          what.appendChild(el('span', 'replay-kind', m.kind === 'answer' ? 'Answer' : m.kind === 'shown' ? 'Build shown' : 'Saved model'));
+          what.appendChild(el('span', 'replay-kind', { answer: 'Answer', shown: 'Build shown', model: 'Saved model', workbook: 'Workbook' }[m.kind]));
           var title = el('span', null, m.kind === 'model' ? (titles[m.slug] || m.slug) : (m.title || (m.kind === 'shown' ? 'A build' : '')));
           what.appendChild(document.createTextNode(' ')); what.appendChild(title);
           li.appendChild(what);
           if (m.kind === 'model' && window.ModelPicker && !titles[m.slug]) window.ModelPicker.credit(window.ModelPicker.playUrl(m)).then(function (k) { if (k && k.title) { titles[m.slug] = k.title; title.textContent = k.title; } });
-          if (m.kind === 'answer' && m.text) li.appendChild(el('p', 'moment-text', m.text));
+          if ((m.kind === 'answer' || m.kind === 'workbook') && m.text) li.appendChild(el('p', 'moment-text', m.text));
           if (m.kind === 'shown' && safe(m.url)) { var p = el('p', 'moment-text'); p.appendChild(link(m.url.replace(/^https:\/\//, ''), m.url, null, true)); li.appendChild(p); }
           m.notes.forEach(function (n) { li.appendChild(MF.note(n, noteOpts())); });
           if (leading) {
@@ -895,6 +913,13 @@
       }
       paint();
       FB.on(paint);
+      // The page may still be drawing its views; scroll once the note is in one.
+      var tries = 20;
+      if (linked) (function bring() {
+        var at = document.getElementById('note-' + linked.id);
+        if (at && at.offsetParent) return at.scrollIntoView({ block: 'center' });
+        if (--tries > 0) setTimeout(bring, 150);
+      })();
     });
   }
 

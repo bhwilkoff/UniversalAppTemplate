@@ -108,3 +108,15 @@ test('feedback on an answer says so, and opens beside it on After', () => {
 test('an announcement says who wrote it and where', () => {
   assert.match(R.announcementBody({ body: ' No session Friday. ', author: 'Ana', cohort: 'Spring', slug: 'c1' }), /^No session Friday\.\n\n_From Ana, for Spring, on \[humanshaped\.org\]/);
 });
+
+test('feedback on a workbook answer says so', () => {
+  assert.match(R.feedbackMessage({ number: 2, schedule: 'weekly', body: 'x', slug: 'c1', moment: 'workbook:a1' }), /on your workbook answer in .*\n\n> x\n\n\[Read it and reply\]\(https:\/\/humanshaped\.org\/session\/\?c=c1&s=2&t=after\)/);
+});
+
+test('a learner’s reply reaches the leader as a link to the note, never its words', () => {
+  const m = R.leaderMessage({ login: 'ben', slug: 'c1', schedule: 'custom', zone: Z,
+    events: [{ kind: 'moment_reply', token: 'f1', session_number: 3, body: 'I will ask her.' }] });
+  assert.match(m, /^@ben\n\n- \[Read the reply to your feedback in Session 3\]\(https:\/\/humanshaped\.org\/session\/\?c=c1&s=3&t=after&note=f1\)/);
+  assert.ok(!m.includes('ask her'));
+  assert.equal(R.leaderMessage({ login: 'ben', slug: 'c1', zone: Z, events: [{ kind: 'moment_reply', token: 'f1', session_number: null }] }), null);
+});

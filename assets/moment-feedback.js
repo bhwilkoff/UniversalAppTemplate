@@ -16,7 +16,7 @@
       if (r.error) throw r.error;
       var notes = r.data || [], ids = notes.map(function (n) { return n.id; });
       if (!ids.length) { S.notes = []; return; }
-      return db.from('moment_feedback_replies').select('feedback_id, body, created_at').in('feedback_id', ids).then(function (q) {
+      return db.from('moment_feedback_replies').select('*').in('feedback_id', ids).then(function (q) {
         // Before the replies table exists, notes still show, without Reply.
         if (q.error) S.replies = false;
         S.notes = ML.seen(ML.withReplies(notes, q.error ? [] : q.data), o.me.id, o.leading);
@@ -48,6 +48,12 @@
         emit(); return null;
       });
     };
+    // The note's author opened the reply: it no longer waits on their home.
+    S.read = function (n) {
+      if (n.reply.reading) return;
+      n.reply.reading = true;
+      db.rpc('read_moment_reply', { f: n.id }).then(function (r) { if (!r.error) n.reply.read_at = new Date().toISOString(); n.reply.reading = false; });
+    };
     return S;
   }
 
@@ -56,6 +62,7 @@
   function note(n, o) {
     var U = window.UI, ML = window.MomentFeedbackLib;
     var box = el('div', 'moment-note');
+    box.id = 'note-' + n.id;
     var head = el('p', 'moment-note-head');
     if (o.leading) {
       if (n.author_id !== o.me.id) head.appendChild(el('strong', null, o.names[n.author_id] || 'A leader'));
@@ -74,6 +81,7 @@
       rep.appendChild(el('p', 'moment-note-head', o.leading ? (o.names[n.learner_id] || 'Their') + '’s reply' : 'Your reply'));
       paras(rep, n.reply.body);
       box.appendChild(rep);
+      if (o.store.read && ML.unread(n, o.me.id)) o.store.read(n);
     } else if (!o.leading && o.store.replies && ML.canReply(n, o.me.id)) {
       var open = U.button('Reply', 'btn-secondary small', function () { open.hidden = true; box.appendChild(replyForm(n, o, function () { open.hidden = false; })); });
       box.appendChild(open);

@@ -1,13 +1,15 @@
 // Feedback a leader writes on one learner's moment (SESSION-DESIGN.md,
-// "Feedback on a moment"; migrations 20261112010000 and 20261204030000).
+// "Feedback on a moment"; migrations 20261112010000, 20261204030000, and
+// 20261204040000).
 // A moment is one of the learner's own answers, a build they showed, a
-// model they saved, or a second of the recording. A note is a leader's
+// model they saved, one of their own workbook answers (never a room's), or a
+// second of the recording. A note is a leader's
 // words, never a score; the learner may reply once. Nothing here counts
 // notes or compares people. No page, no network. Tested in
 // tools/test/moment-feedback-lib.test.mjs.
 (function (root) {
-  var KINDS = ['answer', 'shown', 'model'];
-  var PATTERN = /^(answer|shown|model):[A-Za-z0-9-]{1,140}$/;
+  var KINDS = ['answer', 'shown', 'model', 'workbook'];
+  var PATTERN = /^(answer|shown|model|workbook):[A-Za-z0-9-]{1,140}$/;
   var REPLY_MAX = 1000, NOTE_MAX = 4000;
 
   function key(kind, ref) {
@@ -21,8 +23,22 @@
   }
   function ms(x) { var t = Date.parse(x); return isFinite(t) ? t : 0; }
 
+  // A workbook answer as words: what they wrote, the choices they picked, or
+  // a table's filled cells. Image lines in a question are left out.
+  function question(text) {
+    return String(text || '').split('\n').filter(function (l) { return !/^!\[\]\([^)]*\)$/.test(l.trim()); }).join('\n').trim();
+  }
+  function workbookText(block, value) {
+    var v = value || {};
+    if (!block) return typeof v.text === 'string' ? v.text : '';
+    if (block.type === 'choice') return (v.picks || []).map(function (i) { return (block.choices || [])[i]; }).filter(Boolean).join(', ');
+    if (block.type === 'table') return (v.cells || []).map(function (r) { return (r || []).filter(function (c) { return c && String(c).trim(); }).join(' / '); }).filter(Boolean).join('; ');
+    return typeof v.text === 'string' ? v.text : '';
+  }
+
   // One learner's moments in a session, in the order they happened.
-  // o: { learner, checks, answers, queue, copies, answerText(check, answer) }
+  // o: { learner, checks, answers, queue, copies, workbooks (individual, with
+  // blocks), workbookAnswers, answerText(check, answer) }
   function moments(o) {
     var who = o.learner, out = [], checkOf = {};
     var answerText = o.answerText || function (k, a) { return a.body || ''; };
@@ -37,6 +53,16 @@
       if (q.user_id !== who || !q.shown_at) return;
       var id = key('shown', q.id);
       if (id) out.push({ key: id, kind: 'shown', title: q.note || '', url: q.url || null, at: q.shown_at });
+    });
+    var books = {};
+    (o.workbooks || []).forEach(function (w) { if (w.kind !== 'group') books[w.id] = w; });
+    (o.workbookAnswers || []).forEach(function (a) {
+      var w = books[a.workbook_id];
+      if (!w || !a.user_id || a.user_id !== who || !a.id) return;
+      var block = (w.blocks || []).filter(function (b) { return b.key === a.block; })[0] || null;
+      var text = workbookText(block, a.value);
+      var id = key('workbook', a.id);
+      if (id && text.trim()) out.push({ key: id, kind: 'workbook', title: question(block && block.text), book: w.title || '', text: text, at: a.updated_at });
     });
     (o.copies || []).forEach(function (c) {
       if (c.user_id !== who) return;
@@ -112,19 +138,40 @@
     var m = parse(n && n.moment);
     if (!m) return null;
     var whose = you ? 'your' : 'their';
-    if (m.kind === 'answer') {
+    if (m.kind === 'answer' || m.kind === 'workbook') {
       var q = prompts && prompts[m.ref];
-      return q ? 'on ' + whose + ' answer to “' + cut(q, 60) + '”' : 'on ' + whose + ' answer';
+      var what = m.kind === 'workbook' ? ' workbook answer' : ' answer';
+      return q ? 'on ' + whose + what + ' to “' + cut(question(q), 60) + '”' : 'on ' + whose + what;
     }
     if (m.kind === 'shown') return 'on the build ' + (you ? 'you' : 'they') + ' showed';
     return 'on ' + whose + ' saved model';
+  }
+  // A reply the note's author has not opened yet (read_at is null only once
+  // the database has the column; before it, nothing waits).
+  function unread(n, me) {
+    return !!(n && me && n.author_id === me && n.reply && n.reply.read_at === null);
+  }
+  // A reply waiting for its leader, as a row on their home: who, on what,
+  // where, and the note on After (my_unread_replies, migration 20261204040000).
+  // name(number, cohort) is CohortLib.sessionName.
+  function waitingRow(r, name) {
+    var m = parse(r && r.moment), prompts = {};
+    if (m && r.question) prompts[m.ref] = r.question;
+    var on = about({ moment: r.moment }, prompts, false);
+    var where = name && r.session_number != null ? name(r.session_number, { schedule: r.schedule }) : null;
+    var meta = [on ? on.charAt(0).toUpperCase() + on.slice(1) : null, where].filter(Boolean).join(', ');
+    return {
+      title: (r.learner_name || 'Someone') + ' replied to your feedback',
+      meta: meta || null,
+      href: '/session/?c=' + encodeURIComponent(r.slug) + '&s=' + Number(r.session_number) + '&t=after&note=' + encodeURIComponent(r.feedback_id)
+    };
   }
   function cut(text, max) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
     return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t;
   }
 
-  var api = { KINDS: KINDS, PATTERN: PATTERN, REPLY_MAX: REPLY_MAX, key: key, parse: parse, moments: moments, withReplies: withReplies, attach: attach, seen: seen, canReply: canReply, replyProblem: replyProblem, noteProblem: noteProblem, row: row, state: state, about: about };
+  var api = { KINDS: KINDS, PATTERN: PATTERN, REPLY_MAX: REPLY_MAX, key: key, workbookText: workbookText, question: question, unread: unread, waitingRow: waitingRow, parse: parse, moments: moments, withReplies: withReplies, attach: attach, seen: seen, canReply: canReply, replyProblem: replyProblem, noteProblem: noteProblem, row: row, state: state, about: about };
   root.MomentFeedbackLib = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

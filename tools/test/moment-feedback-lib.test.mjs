@@ -5,7 +5,8 @@ const M = createRequire(import.meta.url)('../../assets/moment-feedback-lib.js');
 
 const t = (m) => new Date(Date.parse('2026-12-03T18:00:00Z') + m * 60000).toISOString();
 
-test('a moment key names an answer, a build shown, or a saved model, and nothing else', () => {
+test('a moment key names an answer, a build shown, a saved model, or a workbook answer, and nothing else', () => {
+  assert.equal(M.key('workbook', '0b6c1f3e-0000-4000-8000-000000000001'), 'workbook:0b6c1f3e-0000-4000-8000-000000000001');
   assert.equal(M.key('answer', 'b3f1-22'), 'answer:b3f1-22');
   assert.equal(M.key('model', 'praise-or-yell-5ad08e'), 'model:praise-or-yell-5ad08e');
   assert.equal(M.key('grade', 'A'), null);
@@ -17,7 +18,7 @@ test('a moment key names an answer, a build shown, or a saved model, and nothing
 
 test('the same pattern as the database check', async () => {
   const { readFileSync } = await import('node:fs');
-  const sql = readFileSync(new URL('../../supabase/migrations/20261204030000_moment_feedback.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261204040000_moment_feedback_more.sql', import.meta.url), 'utf8');
   assert.ok(sql.includes("'" + M.PATTERN.source + "'"), 'the migration checks ' + M.PATTERN.source);
 });
 
@@ -106,4 +107,48 @@ test('a note says what it is on, to the learner or a leader, and a second alone 
   assert.equal(M.about({ moment: 'shown:q1' }, prompts, true), 'on the build you showed');
   assert.equal(M.about({ moment: 'model:praise-or-yell-5ad08e' }, prompts, false), 'on their saved model');
   assert.equal(M.about({ moment: null, at_s: 30 }, prompts, true), null);
+});
+
+test('each of a learner’s own workbook answers is a moment; a room’s answer and an empty one are not', () => {
+  const workbooks = [
+    { id: 'w1', kind: 'individual', title: 'Before class', blocks: [
+      { key: 'b1', type: 'text', text: 'Read this first.' },
+      { key: 'b2', type: 'free', text: '![](i1.png)\nWho is it for?' },
+      { key: 'b3', type: 'choice', text: 'Which?', choices: ['A list', 'A map'] },
+      { key: 'b4', type: 'table', text: 'Fill in', rows: [[{ text: 'Who', fill: false }, { text: '', fill: true }]] }] },
+    { id: 'w2', kind: 'group', title: 'Room work', blocks: [{ key: 'b1', type: 'free', text: 'Why?' }] }];
+  const list = M.moments({ learner: 'ada', workbooks, workbookAnswers: [
+    { id: 'a1', workbook_id: 'w1', user_id: 'ada', block: 'b2', value: { text: 'My sister' }, updated_at: t(3) },
+    { id: 'a2', workbook_id: 'w1', user_id: 'ada', block: 'b3', value: { picks: [1] }, updated_at: t(1) },
+    { id: 'a3', workbook_id: 'w1', user_id: 'ada', block: 'b4', value: { cells: [['', 'Neighbors']] }, updated_at: t(2) },
+    { id: 'a4', workbook_id: 'w1', user_id: 'bo', block: 'b2', value: { text: 'Mine' }, updated_at: t(1) },
+    { id: 'a5', workbook_id: 'w2', user_id: null, group_id: 'g1', block: 'b1', value: { text: 'Ours' }, updated_at: t(1) },
+    { id: 'a6', workbook_id: 'w1', user_id: 'ada', block: 'b2', value: { text: '   ' }, updated_at: t(4) }] });
+  assert.deepEqual(list.map((m) => [m.key, m.title, m.text]), [
+    ['workbook:a2', 'Which?', 'A map'],
+    ['workbook:a3', 'Fill in', 'Neighbors'],
+    ['workbook:a1', 'Who is it for?', 'My sister']]);
+  assert.ok(list.every((m) => m.kind === 'workbook' && m.book === 'Before class'));
+  assert.equal(M.about({ moment: 'workbook:a1' }, { a1: 'Who is it for?' }, true), 'on your workbook answer to “Who is it for?”');
+  assert.equal(M.about({ moment: 'workbook:a9' }, {}, false), 'on their workbook answer');
+});
+
+test('a reply waits only for the leader who wrote the note, until they open it', () => {
+  const n = { author_id: 'ben', reply: { body: 'I will.', read_at: null } };
+  assert.equal(M.unread(n, 'ben'), true);
+  assert.equal(M.unread(n, 'cy'), false);
+  assert.equal(M.unread({ author_id: 'ben', reply: { read_at: t(1) } }, 'ben'), false);
+  assert.equal(M.unread({ author_id: 'ben', reply: { body: 'Before the column' } }, 'ben'), false);
+  assert.equal(M.unread({ author_id: 'ben', reply: null }, 'ben'), false);
+});
+
+test('a waiting reply is a row: who, on what, where, and the note on After, never the reply itself', () => {
+  const name = (n, c) => (c && c.schedule === 'custom' ? 'Session ' : 'Week ') + n;
+  const r = { feedback_id: 'f1', slug: 'spring 26', schedule: 'weekly', session_number: 2, learner_name: 'Ada', moment: 'answer:k1', question: 'Who is it for?', body: 'I will ask her.' };
+  const row = M.waitingRow(r, name);
+  assert.deepEqual(row, { title: 'Ada replied to your feedback', meta: 'On their answer to “Who is it for?”, Week 2', href: '/session/?c=spring%2026&s=2&t=after&note=f1' });
+  assert.ok(!JSON.stringify(row).includes('ask her'));
+  assert.equal(M.waitingRow({ feedback_id: 'f2', slug: 'x', schedule: 'custom', session_number: 1, learner_name: null, moment: null }, name).meta, 'Session 1');
+  assert.equal(M.waitingRow({ feedback_id: 'f2', slug: 'x', session_number: 1, learner_name: null, moment: 'workbook:a1', question: '![](i1.png)\nWhy?' }, name).title, 'Someone replied to your feedback');
+  assert.equal(M.waitingRow({ feedback_id: 'f2', slug: 'x', session_number: 1, moment: 'workbook:a1', question: '![](i1.png)\nWhy?' }, name).meta, 'On their workbook answer to “Why?”, Week 1');
 });

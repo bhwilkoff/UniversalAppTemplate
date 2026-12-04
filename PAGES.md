@@ -59,7 +59,10 @@ role you hold and the role named on the page, never a switcher.
   weight and a tint.
 - **Home** answers what needs you now: Coming up, Waiting for you, then
   Learning and Leading (everyone sees both, so asking to lead is always in
-  view), then Your work. Nothing on it repeats a sidebar place.
+  view), then Your work. Nothing on it repeats a sidebar place. Waiting for
+  you is counts by kind, except a learner's reply to a leader's feedback,
+  which is one row per reply (who, on what, and Read it, which opens the
+  note on that session's After) until the leader who wrote the note opens it.
 - **One cohort, one page, eight sections** (`/cohort/?c=`, `assets/cohort-nav.js`),
   the same for everyone and in the same order: **This week**, **Sessions**,
   **Conversation**, **Try my app**, **Files**, **Exchanges**, **People**, then **Your work** for

@@ -80,15 +80,19 @@ Answer  Who is it for?
         | I will, and I will bring what she says.  |
         +------------------------------------------+
         Feedback
+Workbook  Why does it matter to her?
+          She has no way to find the swaps near her
+          Feedback
 Build shown  The new list
 Saved model  Praise or Yell
 ```
 
-- A moment is one of a learner's own answers to a question, a build they showed, a model they saved, or a second of the recording. A leader writes feedback on any of them: on After, under Moments, a person at a time, and on Recording, from that moment's row. The page works during a session too, so a leader can write while it runs; the add-on's panel never holds it, since it is for running the part (ADDON-DESIGN.md).
+- A moment is one of a learner's own answers to a question, one of their own workbook answers, a build they showed, a model they saved, or a second of the recording. Ben, December 4, 2026: "Each workbook answer is a moment." A room's shared workbook answer is no one learner's, so it is not a moment; feedback on it goes to the call or the cohort's conversation. A workbook answer can still change after a note is written, and the note keeps its words. A leader writes feedback on any of them: on After, under Moments, a person at a time, and on Recording, from that moment's row. The page works during a session too, so a leader can write while it runs; the add-on's panel never holds it, since it is for running the part (ADDON-DESIGN.md).
 - Feedback is a leader's words, typed by that leader. Nothing writes it for them, and it is never a score, a grade, or a mark against an outcome; naming the outcome it practices is optional.
 - It is a draft until the leader shares it, and shared feedback cannot be taken back (DECISIONS.md, "A session can be returned to moment by moment").
 - The learner reads it beside the moment it is on: under Your moments on After, and in Feedback for you on Recording, and in their cohort's Your work. No other learner ever sees it. The kit's marker says who can: Them and leaders on a leader's view, You and your leaders on the learner's.
-- The learner can reply once, in their own words, or not at all. A reply is not changed or taken back, like the feedback it answers, so the exchange stays a short conversation about the moment and the next step, and longer talk goes to the call or the cohort's conversation.
+- Ben, December 4, 2026: "A learner's reply reaches the leader beside the note, on What waits for you, and through GitHub." Beside the note on After and Recording; on the home of the leader who wrote the note, one row per reply (their name, what the note is on, and Read it, which opens After at that note) until that leader opens it there; and in that leader's own private reminders repository, as a line that names the session and links to the note, never the reply's words, the way feedback reaches learners. A reply the leader has already opened sends no notice.
+- The learner can reply once, in their own words, or not at all. A reply is not changed or taken back, like the feedback it answers (Ben, December 4, 2026: "One reply, fixed once sent"), so the exchange stays a short conversation about the moment and the next step, and longer talk goes to the call or the cohort's conversation.
 - Nothing counts notes or replies, ranks people by them, or shows who has none.
 
 ## Rules

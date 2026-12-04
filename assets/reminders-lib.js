@@ -28,11 +28,16 @@
     return null;
   }
 
-  function eventLine(e, slug) {
+  // A learner's reply to a leader's note names the session and links to the
+  // note on After; the reply's words stay on the site (Ben, December 4, 2026:
+  // "A learner's reply reaches the leader beside the note, on What waits for
+  // you, and through GitHub").
+  function eventLine(e, slug, schedule) {
     if (e.kind === 'note') return { text: 'Read the note a leader wrote you', href: '/account/#notes' };
     if (e.kind === 'feedback') return { text: 'Read the feedback on what you shared', href: cohortUrl(slug, 'mine') };
     if (e.kind === 'video') return { text: 'Watch the new video in your exchange', href: '/exchange/#' + e.token };
     if (e.kind === 'reply') return { text: 'Watch the reply to your video', href: '/exchange/#' + e.token };
+    if (e.kind === 'moment_reply' && e.session_number != null && e.token) return { text: 'Read the reply to your feedback in ' + sessionName(e.session_number, schedule), href: sessionUrl(slug, e.session_number) + '&t=after&note=' + encodeURIComponent(e.token) };
     return null;
   }
 
@@ -73,7 +78,7 @@
   // What a learner reads. Null when there is nothing to do.
   function learnerMessage(o) {
     var todo = sorted(o.items).map(function (i) { return line(withSchedule(i, o.schedule)); }).filter(Boolean);
-    var fresh = (o.events || []).map(function (e) { return eventLine(e, o.slug); }).filter(Boolean);
+    var fresh = (o.events || []).map(function (e) { return eventLine(e, o.slug, o.schedule); }).filter(Boolean);
     if (!todo.length && !fresh.length) return null;
     var out = ['@' + o.login];
     if (todo.length) {
@@ -89,7 +94,7 @@
   function leaderMessage(o) {
     var out = ['@' + o.login];
     var people = o.people || [], issues = o.issues || [];
-    var fresh = (o.events || []).map(function (e) { return eventLine(e, o.slug); }).filter(Boolean);
+    var fresh = (o.events || []).map(function (e) { return eventLine(e, o.slug, o.schedule); }).filter(Boolean);
     if (!people.length && !issues.length && !o.feedback && !o.calendar && !fresh.length) return null;
     if (o.nextStart) out.push(sessionName(o.nextNumber, o.schedule) + ' is ' + when(o.nextStart, o.zone) + '.');
     if (people.length) {
@@ -114,9 +119,9 @@
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
     return h ? h + ':' + two(m) + ':' + two(s % 60) : m + ':' + two(s % 60);
   }
-  // A note on an answer, a build shown, or a saved model (o.moment, as
+  // A note on an answer, a build shown, a saved model, or a workbook answer (o.moment, as
   // moment_feedback.moment) says so, and opens beside it on After.
-  var ON = { answer: 'your answer', shown: 'the build you showed', model: 'your saved model' };
+  var ON = { answer: 'your answer', shown: 'the build you showed', model: 'your saved model', workbook: 'your workbook answer' };
   function feedbackMessage(o) {
     var kind = String(o.moment || '').split(':')[0], on = ON[kind] || null;
     var head = '**Feedback from ' + (o.author || 'your leader') + (on ? ' on ' + on + ' in ' : ' on ') + sessionName(o.number, o.schedule) + (o.at != null ? ', at ' + clock(o.at) : '') + '**';

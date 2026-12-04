@@ -15,7 +15,8 @@
     '/assets/path-lib.js',
     '/assets/home-lib.js?v=20261128a',
     '/assets/cohort-lib.js?v=20261203rd',
-    '/assets/exchange-lib.js?v=20261022a'
+    '/assets/exchange-lib.js?v=20261022a',
+    '/assets/moment-feedback-lib.js?v=20261204m2'
   ];
   function loadAll(list) {
     return new Promise(function (resolve, reject) {
@@ -147,7 +148,10 @@
           })),
           // For getting ready before a first session, read on its own so the
           // home works before the database has addon_opens.
-          db.from('addon_opens').select('first_at').eq('user_id', me.id).maybeSingle().then(function (r) { return r; }, function () { return { error: true }; })
+          db.from('addon_opens').select('first_at').eq('user_id', me.id).maybeSingle().then(function (r) { return r; }, function () { return { error: true }; }),
+          // Replies to this leader's feedback, unread; read on their own, so the
+          // home works before the database has my_unread_replies.
+          taught.length ? db.rpc('my_unread_replies').then(function (r) { return r.error ? [] : r.data || []; }, function () { return []; }) : []
         ]).then(function (more) {
           var sessions = (more[0].data || []);
           cohorts.forEach(function (c) { c.now = H.cohortNow(c, sessions.filter(function (s) { return s.cohort_id === c.id; }), now); });
@@ -175,6 +179,8 @@
           var L = window.ReminderLib, open = res[res.length - 1].data || [];
           var scheduleOf = {};
           cohorts.forEach(function (c) { scheduleOf[c.slug] = c.schedule; });
+          var ML = window.MomentFeedbackLib, C = window.CohortLib;
+          if (ML) model.waiting = more[8].map(function (r) { var w = ML.waitingRow(r, C && C.sessionName); w.action = 'Read it'; return w; }).concat(model.waiting);
           if (L) model.waiting = L.sorted(open).map(function (i) { return L.line(Object.assign({ schedule: scheduleOf[i.slug] }, i)); }).filter(Boolean).map(function (l) { return { title: l.text, href: l.href }; }).concat(model.waiting);
           model.waiting = readiness(cohorts, sessions, more[7], now).concat(model.waiting);
           model.polls = model.myPolls.concat(model.answeredPolls);
@@ -238,7 +244,11 @@
     var box = $('[data-home-waiting]');
     box.replaceChildren();
     var list = U().rows();
-    m.waiting.forEach(function (w) { list.appendChild(U().row({ title: w.title, href: w.href, status: U().count(w.count, w.noun) })); });
+    m.waiting.forEach(function (w) {
+      // One row per reply: who and on what, with its own way in.
+      if (w.action) { list.appendChild(U().row({ title: w.title, meta: w.meta, actions: [link(w.href, w.action, 'btn-secondary small')] })); return; }
+      list.appendChild(U().row({ title: w.title, href: w.href, status: U().count(w.count, w.noun) }));
+    });
     box.appendChild(list);
   }
 
