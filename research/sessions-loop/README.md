@@ -518,3 +518,17 @@ Leader Browser 2 at 1044 × 653, @benhstest1, call gzg-fwhb-qtz, 10:20 to 10:27 
 - the ask on the room card;
 - Not this time, ending in "Recording declined" for the leader;
 - Record this room up to the screen picker. Choosing a tab in Chrome's picker is a native dialog, so the full recording may need Ben's hands.
+
+### 2026-12-04, tick 25: room recording's ask and decline pass in a real call; the recording itself waits on a person
+Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 5:26 to 5:32 AM, site at e0495d58.
+- **Launch:** "Record the rooms" sat under "Learners can come back early". Ticked, it stored `record_asked = true` on the room.
+- **The ask, in the room's own panel:** "Your leader has asked for this room to be recorded, for your leaders and this room only." with **Record this room** and **Not this time**.
+- **Record this room:** the card said "The recorder is open in its own window. Read its notice aloud before you start." That window opens outside my tab group, and starting needs Chrome's native screen picker, so I stopped there.
+- **Not this time:** the card became "Not recorded: someone in this room chose Not this time." `room_recording_declines` holds one row with no person, and `room_recordings` holds none. The leader's list read "Room 1 · 1 of 1 there · **Recording declined**".
+- The "Show a website" tile had its label again; last tick's blank was passing.
+- **Cleanup:** called back, End breakouts, activity ended, both left, my tabs closed.
+- **Possibly left open:** the recorder window opened by Record this room is outside my tab group, so I couldn't close it.
+**Needs Ben once (about 5 minutes):** in a call, a learner presses Record this room, chooses the room's Meet tab in Chrome's picker, records a minute, and the leader calls everyone back. Then check:
+- the recorder stopped on its own;
+- the file is in that person's Drive, shared with the leaders and meet@;
+- the session page's Rooms section plays it for leaders and that room only.
