@@ -660,8 +660,10 @@
       } else if (room.show === 'page' && room.page) {
         part.appendChild(el('p', 'open-q', room.page.name || 'A page you pasted'));
         if (room.page.url) {
-          part.appendChild(btn('Reload it for everyone', 'btn-secondary', function () { send({ t: 'site', url: room.page.url, name: room.page.name }); }));
+          part.appendChild(btn('Reload it for everyone', 'btn-secondary', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use }); }));
           part.appendChild(out('Open it in a new tab', room.page.url));
+          // A model: how it is used, and one press to change that (ModelModes).
+          if (window.ModelPicker) window.ModelPicker.controls(part, room, send);
         }
         if (newSha) part.appendChild(btn('Show the new version', 'btn-secondary', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
       } else if (room.show === 'draw') {
@@ -1107,7 +1109,7 @@
       if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'btn-secondary', function () { send({ t: 'works', open: false }); done(); }));
       pane.appendChild(btn('Ask everyone for their work', 'btn-primary', function () { send({ t: 'works', open: true }); done(); }));
     }
-    // A model from Ideas at Play on every stage, a copy for each person (ModelPicker).
+    // A model from Ideas at Play on every stage, used one of three ways (ModelPicker, ModelModes).
     function modelTool(pane) { if (window.ModelPicker) window.ModelPicker.mount(pane, { send: send, done: done }); }
     // One choice from a few, as a row of buttons, so every choice is in sight.
     function choose(list, at, fn) {

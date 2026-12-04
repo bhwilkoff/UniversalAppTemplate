@@ -3437,6 +3437,7 @@
   function stageAct(a) {
     if (a.a === 'coach') return a.do === 'next' ? coachNext() : coachClose();
     if (a.a === 'room' && S.svc && a.m && ['vote', 'note', 'unnote', 'stance', 'mstate'].indexOf(a.m.t) >= 0) return S.svc.send(a.m);
+    if (a.a === 'modelCopy') return saveModelCopy(a);
     if (a.a === 'react' && S.classChannel) return S.classChannel.press({ key: String(a.key), target: {} });
     if (a.a === 'request' && !S.teaching && ASKS[a.kind]) return sendRequest(a.kind, a.body);
     // A leader's press on the words of a slide opens the editor at those words.
@@ -3687,11 +3688,47 @@
     var v = cohortView();
     if (v && S.svc && !(S.teaching && S.studioKey)) {
       var rv = S.svc.view(v.part);
-      if (rv) return rv;
+      if (rv) return withModelCopy(rv);
       var cp = S.svc.clockPart();
       if (cp && v.mode !== 'studio') v.part = cp;
     }
     return v;
+  }
+  // A copy each of a model (ModelModes): this person's saved copy goes to
+  // their stage with the view, once the database answers (copy: null when
+  // there is none), and each change their stage sends is saved as their work.
+  // Only the count of saved copies reaches the leader, through the room.
+  function withModelCopy(rv) {
+    var MM = window.ModelModes, m = rv.mode === 'page' && rv.page && MM && MM.useOf(rv.page) === 'own' ? MM.modelOf(rv.page.url) : null;
+    if (!m || !S.cohort || !S.me) return rv;
+    var k = m.slug, mc = S.modelCopies = S.modelCopies || {};
+    if (k in mc) { rv.copy = mc[k]; countCopy(rv.page.url); return rv; }
+    S.copyAsked = S.copyAsked || {};
+    if (!S.copyAsked[k]) {
+      S.copyAsked[k] = true;
+      db.from('model_copies').select('value').eq('cohort_id', S.cohort.id).eq('user_id', who()).eq('slug', k).maybeSingle().then(function (r) {
+        mc[k] = r.error || !r.data ? null : r.data.value;
+        sendStage();
+      });
+    }
+    return rv;
+  }
+  function countCopy(url) {
+    var MM = window.ModelModes, m = MM.modelOf(url), room = S.svc && S.svc.state ? S.svc.state() : null;
+    if (!m || !S.modelCopies || !S.modelCopies[m.slug] || !room || room.mcopies == null) return;
+    var at = url + '#' + (room.page && room.page.v || 0);
+    if (S.copyCounted === at) return;
+    S.copyCounted = at;
+    S.svc.send({ t: 'mcopy' });
+  }
+  function saveModelCopy(a) {
+    var MM = window.ModelModes, m = MM && MM.modelOf(a.url), c = a.copy;
+    if (!m || !c || c.slug !== m.slug || c.v !== m.v || !S.cohort || !S.me || JSON.stringify(c).length > MM.MAX) return;
+    db.from('model_copies').upsert({ cohort_id: S.cohort.id, user_id: who(), slug: m.slug, v: m.v, session_id: S.session ? S.session.id : null, value: c }, { onConflict: 'cohort_id,user_id,slug' }).then(function (r) {
+      if (r.error) return console.log('[model] the copy was not saved: ' + r.error.message);
+      (S.modelCopies = S.modelCopies || {})[m.slug] = c;
+      countCopy(a.url);
+    });
   }
   function cohortView() {
     var part = partNow();

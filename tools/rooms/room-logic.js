@@ -24,6 +24,14 @@ export function blank() {
 // room service, whose pages would run with this site's own rights.
 // An Ideas at Play model at a pinned version, the only page a call can share.
 const MODEL = /^https:\/\/ideasatplay\.org\/play\/[a-z0-9-]{1,140}\?v=\d{1,4}$/;
+export const MODEL_USES = ['lead', 'together', 'own'];
+// A message names its use; an older one says only together.
+function modelUse(m) { return MODEL_USES.includes(m.use) ? m.use : m.together === true ? 'together' : 'own'; }
+function setUse(room, use) {
+  room.page.use = use;
+  room.page.together = use === 'together';
+  if (use !== 'own' && !room.mstate) room.mstate = { state: '', seq: 0, by: null };
+}
 const OURS = /(^|\.)humanshaped\.org$|(^|\.)benwilkoff\.workers\.dev$/i;
 export function siteOk(u) {
   let x;
@@ -238,12 +246,13 @@ function goalsOf(v) { return (Array.isArray(v) ? v : []).map((g) => line(g, 200)
 export function publicRoom(room, here) {
   here = here || { people: [], count: 0, hostHere: false, stages: [] };
   const q = room.question;
-  const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true } : null;
+  const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true, use: room.page.use || null } : null;
+  const use = room.page && room.page.use;
   return {
     on: room.on, host: room.host, hostName: room.hostName, title: room.title, goals: room.goals || [], talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
     question: q ? { id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open } : null,
     summary: summary(room),
-    notes: room.notes, board: room.board, page, mstate: room.page && room.page.together && room.mstate ? room.mstate : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
+    notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead') && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
     people: here.people.slice(0, LIMITS.people), here: here.count, hostHere: here.hostHere, stages: here.stages,
     canTakeOver: room.on && !here.hostHere && room.hostLeft != null, worksOpen: room.worksOpen === true,
     workbook: room.workbook ? { id: room.workbook.id, title: room.workbook.title, blocks: room.workbook.blocks, open: room.workbook.open } : null,
@@ -301,7 +310,7 @@ function cleanAnswer(q, m) {
   return body ? { body } : null;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video', 'muse']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -418,14 +427,37 @@ export function apply(room, who, m, now, opts) {
       if (!href) return { error: 'That address cannot be shown here.' };
       const again = room.page && room.page.url === href ? (room.page.v || 0) + 1 : 0;
       room.page = { url: href, v: again, name: line(m.name, 80) || new URL(href).hostname };
-      // One model everyone in the call changes together: its shared state
-      // starts empty each time it goes up.
-      if (m.together === true && MODEL.test(href)) { room.page.together = true; room.mstate = { state: '', seq: 0, by: null }; } else delete room.mstate;
+      // A model is used one of three ways (ADDON-DESIGN.md, "Interactive
+      // models"): the host shows it and everyone follows, one model everyone
+      // shares, or a copy for each person. Its state starts empty each time
+      // it goes up, and so does the count of saved copies.
+      delete room.mstate; delete room.mcopies;
+      if (MODEL.test(href)) setUse(room, modelUse(m));
       room.html = ''; room.show = 'page';
       return { room: true };
     }
+    // The host changes how the model that is up is used, and nobody's model
+    // reloads: everyone continues from the state it was in.
+    case 'muse': {
+      if (!room.page || !MODEL.test(room.page.url || '')) return { error: 'No model is up.' };
+      if (!MODEL_USES.includes(m.use)) return { error: 'That is not a way to use a model.' };
+      if (room.page.use === m.use) return {};
+      setUse(room, m.use);
+      return { room: true };
+    }
+    // Someone has their own copy of the model saved; the host sees how many,
+    // never who.
+    case 'mcopy': {
+      if (!room.on || room.show !== 'page' || !room.page || room.page.use !== 'own') return {};
+      room.mcopies = room.mcopies || {};
+      if (room.mcopies[who.pid] || Object.keys(room.mcopies).length >= LIMITS.people) return {};
+      room.mcopies[who.pid] = true;
+      return { room: true };
+    }
     case 'mstate': {
-      if (!room.on || room.show !== 'page' || !room.page || !room.page.together) return { error: 'No shared model is up.' };
+      const use = room.page && room.page.use;
+      if (!room.on || room.show !== 'page' || (use !== 'together' && use !== 'lead')) return { error: 'No shared model is up.' };
+      if (use === 'lead' && !isHost) return { error: 'Only the host moves this model.' };
       const state = text(m.state, LIMITS.mstate + 1);
       if (state.length > LIMITS.mstate) return { error: 'That is too much to share.' };
       try { JSON.parse(state); } catch (e) { return { error: 'That could not be shared.' }; }
@@ -492,7 +524,7 @@ export function apply(room, who, m, now, opts) {
       if (!w) return { error: 'That offer was taken back.' };
       const again = room.page && room.page.url === w.url ? (room.page.v || 0) + 1 : 0;
       room.page = { url: w.url, v: again, name: w.name ? w.name + '’s work' : 'Someone’s work' };
-      delete room.mstate; room.html = ''; room.show = 'page';
+      delete room.mstate; delete room.mcopies; room.html = ''; room.show = 'page';
       return { room: true };
     }
     // Breakout rooms: the host brings Meet links (each made with meet.new),

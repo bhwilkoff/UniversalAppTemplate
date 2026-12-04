@@ -189,7 +189,7 @@ test('a website is shown by an https address that is not this site', () => {
   assert.match(apply(r, A, { t: 'site', url: 'https://humanshaped.org/' }, 2).error, /cannot be shown/);
   apply(r, A, { t: 'site', url: 'https://ana.github.io/app/' }, 2);
   assert.equal(r.show, 'page');
-  assert.deepEqual(publicRoom(r).page, { owner: null, repo: null, sha: null, htmlV: 0, url: 'https://ana.github.io/app/', path: null, v: 0, name: 'ana.github.io', together: false });
+  assert.deepEqual(publicRoom(r).page, { owner: null, repo: null, sha: null, htmlV: 0, url: 'https://ana.github.io/app/', path: null, v: 0, name: 'ana.github.io', together: false, use: null });
 });
 
 test('showing the same site again reloads it, and a page in a repository is a file that stays inside it', () => {
@@ -249,6 +249,52 @@ test('only an Ideas at Play model can be shared, and a page shown alone shares n
   assert.match(apply(r, B, { t: 'mstate', state: '{}' }, 3).error, /No shared model/);
   apply(r, A, { t: 'site', url: 'https://ideasatplay.org/play/x-1a2b3c?v=1' }, 4);
   assert.match(apply(r, B, { t: 'mstate', state: '{}' }, 5).error, /No shared model/);
+});
+
+test('a model the leader shows moves only from the host, and everyone else follows its state', () => {
+  const r = started(), url = 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=4';
+  apply(r, A, { t: 'site', url, name: 'Praise or Yell?', use: 'lead' }, 2);
+  assert.equal(publicRoom(r).page.use, 'lead');
+  assert.equal(publicRoom(r).page.together, false);
+  assert.deepEqual(publicRoom(r).mstate, { state: '', seq: 0, by: null });
+  assert.match(apply(r, B, { t: 'mstate', state: '{"step":2}' }, 3).error, /Only the host/);
+  assert.deepEqual(apply(r, A, { t: 'mstate', state: '{"step":2}' }, 4), { room: true });
+  assert.deepEqual(publicRoom(r).mstate, { state: '{"step":2}', seq: 1, by: 'a' });
+  assert.equal(publicRoom(r).mcopies, null);
+});
+
+test('letting everyone try it keeps the model and its state, and only the host can change how it is used', () => {
+  const r = started(), url = 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=4';
+  apply(r, A, { t: 'site', url, use: 'lead' }, 2);
+  apply(r, A, { t: 'mstate', state: '{"step":3}' }, 3);
+  assert.match(apply(r, B, { t: 'muse', use: 'own' }, 4).error, /Only the host/);
+  assert.deepEqual(apply(r, A, { t: 'muse', use: 'own' }, 5), { room: true });
+  assert.equal(publicRoom(r).page.use, 'own');
+  assert.equal(publicRoom(r).page.v, 0);
+  assert.equal(publicRoom(r).mstate, null);
+  assert.match(apply(r, A, { t: 'mstate', state: '{"step":4}' }, 6).error, /No shared model/);
+  apply(r, A, { t: 'muse', use: 'together' }, 7);
+  assert.deepEqual(publicRoom(r).mstate, { state: '{"step":3}', seq: 1, by: 'a' });
+  assert.deepEqual(apply(r, B, { t: 'mstate', state: '{"step":5}' }, 8), { room: true });
+  assert.match(apply(r, A, { t: 'muse', use: 'mine' }, 9).error, /not a way/);
+  apply(r, A, { t: 'site', url: 'https://example.org/' }, 10);
+  assert.match(apply(r, A, { t: 'muse', use: 'lead' }, 11).error, /No model/);
+});
+
+test('a copy for each person counts who has one saved, once each, and never says who', () => {
+  const r = started(), url = 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=4';
+  apply(r, A, { t: 'site', url, together: false }, 2);
+  assert.equal(publicRoom(r).page.use, 'own');
+  assert.equal(publicRoom(r).mcopies, 0);
+  assert.deepEqual(apply(r, B, { t: 'mcopy' }, 3), { room: true });
+  assert.deepEqual(apply(r, B, { t: 'mcopy' }, 4), {});
+  assert.equal(publicRoom(r).mcopies, 1);
+  assert.ok(!JSON.stringify(publicRoom(r)).includes('"b":true'));
+  apply(r, A, { t: 'site', url, use: 'own' }, 5);
+  assert.equal(publicRoom(r).mcopies, 0);
+  apply(r, A, { t: 'muse', use: 'lead' }, 6);
+  assert.deepEqual(apply(r, B, { t: 'mcopy' }, 7), {});
+  assert.equal(publicRoom(r).mcopies, null);
 });
 
 test('show your work: the host asks, each person offers one address, and only the host sees the list', () => {

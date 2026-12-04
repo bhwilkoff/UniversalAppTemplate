@@ -1,11 +1,13 @@
 // Ideas at Play's interactive teaching models as a tool in a call (Ben,
 // November 28, 2026; Alexis Diamond approved the use under the site's own
-// terms). The host picks a model and it goes on the main stage, where every
-// person in the call has their own copy to use: each stage is its own page.
+// terms). The host picks a model and how it is used (ModelModes), and it goes
+// on the main stage: each stage is its own page, running this site's copy of
+// the model with a bridge to the call's room.
 // The list is read from Ideas at Play's pages (tools/ideas-at-play/catalog.py),
 // each model at its newest version, and every model is CC BY 4.0, so wherever
 // one shows, its title, author, source, and licence show with it.
-// ModelPicker.mount(box, { send(message), done() })
+// ModelPicker.mount(box, { send(message), done(), use, current, how(use) })
+// ModelPicker.controls(box, room, send) the leader's row while a model is up
 // ModelPicker.credit(url) -> Promise of { title, author, url } or null
 (function (root) {
   // The list as Ideas at Play has it today, read daily by a Worker
@@ -48,11 +50,18 @@
         .catch(function () { return fetch('/assets/ideas-at-play/' + x[1] + '.html').then(text); });
     });
   }
-  // The one change a shared model gets: a bridge that hands its state
+  // The one change our copy of a model gets: a bridge that hands its state
   // (window.artifact, the model's own interface for shared sessions) to the
-  // stage and takes the call's state back.
+  // stage, takes a state back, and can lock the page so a learner reads and
+  // scrolls but cannot move it, as Ideas at Play's own read-only lock does.
   var BRIDGE = '<script>(function(){var last="";function send(){try{var s=JSON.stringify(window.artifact.getState());if(s!==last){last=s;parent.postMessage({hsModel:"state",state:s},"*");}}catch(e){}}' +
-    'window.addEventListener("message",function(e){var d=e.data;if(!d||d.hsModel!=="set"||e.source!==parent)return;try{last=d.state;window.artifact.setState(JSON.parse(d.state));}catch(x){}});' +
+    'var locked=false,mo=null,EV=["pointerdown","pointerup","mousedown","mouseup","touchstart","touchend","click","dblclick","input","beforeinput","change","keydown","keypress","paste","drop","dragstart","contextmenu","submit"];' +
+    // Keys that scroll still scroll; the wheel and a finger's scroll are never stopped.
+    'function block(e){if(!locked)return;if(e.type==="keydown"&&/^(Arrow|Page|Home|End| $)/.test(e.key))return;e.stopImmediatePropagation();if(e.type!=="touchstart"&&e.type!=="touchend")e.preventDefault();}' +
+    'EV.forEach(function(t){window.addEventListener(t,block,true);});' +
+    'function dis(){document.querySelectorAll("input,select,textarea,button").forEach(function(n){if(locked){if(!n.disabled){n.disabled=true;n.setAttribute("data-hs-locked","");}}else if(n.hasAttribute("data-hs-locked")){n.disabled=false;n.removeAttribute("data-hs-locked");}});}' +
+    'function lock(on){locked=!!on;document.documentElement.classList.toggle("hs-locked",locked);dis();if(locked&&!mo&&window.MutationObserver){mo=new MutationObserver(dis);mo.observe(document.body,{childList:true,subtree:true});}else if(!locked&&mo){mo.disconnect();mo=null;}}' +
+    'window.addEventListener("message",function(e){var d=e.data;if(!d||e.source!==parent)return;if(d.hsModel==="lock")return lock(d.on);if(d.hsModel!=="set")return;try{last=d.state;window.artifact.setState(JSON.parse(d.state));last=JSON.stringify(window.artifact.getState());}catch(x){}});' +
     'function hook(n){var a=window.artifact;if(a&&a.onChange){a.onChange(send);parent.postMessage({hsModel:"ready"},"*");return;}' +
     // A model that gives and takes its state but never says it changed is
     // asked every 800 ms instead (two of Ideas at Play's models, measured
@@ -74,35 +83,37 @@
   }
 
   function mount(box, o) {
+    var MM = root.ModelModes;
     var line = el('p', 'small'); line.setAttribute('role', 'status');
-    // A copy for each person, or one model the whole call changes together.
-    // A part that already has a model (the session editor) opens on its own
-    // choice, and changing who uses it applies at once (o.how).
-    var together = o.together === true, current = PLAY.exec(String(o.current || ''));
-    var how = el('div', 'model-how'); how.setAttribute('role', 'radiogroup'); how.setAttribute('aria-label', 'Who uses it');
+    // Who moves the model (ModelModes: the leader alone, everyone in one
+    // model, or each person their own copy). A part that already has a model
+    // (the session editor) opens on its own choice, and changing it applies
+    // at once (o.how).
+    var use = MM.useOf(o), current = PLAY.exec(String(o.current || ''));
+    var how = el('div', 'model-how'); how.setAttribute('role', 'radiogroup'); how.setAttribute('aria-label', 'Who moves it');
     var group = 'model-how-' + Math.random().toString(36).slice(2, 7);
-    [[false, 'A copy for each person'], [true, 'One model everyone shares']].forEach(function (x) {
-      var lab = el('label', 'check'), r = el('input'); r.type = 'radio'; r.name = group; r.checked = x[0] === together;
+    MM.USES.forEach(function (u) {
+      var lab = el('label', 'check'), r = el('input'); r.type = 'radio'; r.name = group; r.checked = u === use;
       r.addEventListener('change', function () {
         if (!r.checked) return;
-        together = x[0];
+        use = u;
         if (!current || !o.how) return;
         find(o.current).then(function (m) {
           var can = !!(m && m.copy);
-          o.how(together && can);
-          line.textContent = together && !can ? 'This model cannot be shared, so each person has their own copy.' : '';
+          o.how(can ? use : 'own');
+          line.textContent = use !== 'own' && !can ? MM.WORDS.noCopy : '';
         });
       });
-      lab.appendChild(r); lab.appendChild(document.createTextNode(' ' + x[1])); how.appendChild(lab);
+      lab.appendChild(r); lab.appendChild(document.createTextNode(' ' + MM.nameOf(u))); how.appendChild(lab);
     });
     box.appendChild(how);
     var search = el('input', 'model-search'); search.type = 'search'; search.placeholder = 'Find a model'; search.setAttribute('aria-label', 'Find a model');
     var list = el('ul', 'model-list');
     var credit = el('p', 'small model-source');
     credit.appendChild(document.createTextNode('From '));
-    var a = el('a', null, 'Ideas at Play'); a.href = 'https://ideasatplay.org/'; a.target = '_blank'; a.rel = 'noopener';
-    credit.appendChild(a);
-    credit.appendChild(document.createTextNode(', each CC BY 4.0'));
+    credit.appendChild(link('Ideas at Play', 'https://ideasatplay.org/'));
+    credit.appendChild(document.createTextNode(', each '));
+    credit.appendChild(link('CC BY 4.0', MM.LICENSE));
     box.appendChild(search); box.appendChild(list); box.appendChild(line); box.appendChild(credit);
     line.textContent = 'Loading the models…';
     load().then(function (models) {
@@ -122,9 +133,9 @@
           if (m.author) b.appendChild(el('span', 'model-by', m.author));
           if (m.about) b.title = m.about;
           b.addEventListener('click', function () {
-            var shared = together && !!m.copy;
-            o.send({ t: 'site', url: playUrl(m), name: m.title.slice(0, 80), together: shared });
-            line.textContent = shared ? 'On everyone’s stage, one model you all change.' : together ? 'This model cannot be shared, so each person has their own copy.' : 'On everyone’s stage, a copy for each person.';
+            var u = m.copy ? use : 'own';
+            o.send({ t: 'site', url: playUrl(m), name: m.title.slice(0, 80), use: u, together: u === 'together' });
+            line.textContent = u !== use ? MM.WORDS.noCopy : 'On everyone’s stage.';
             if (o.done) o.done();
           });
           li.appendChild(b); list.appendChild(li);
@@ -134,6 +145,23 @@
       draw();
     }, function () { line.textContent = 'The models could not be loaded. Try again in a minute.'; });
   }
+  function link(text, href) { var a = el('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
 
-  root.ModelPicker = { mount: mount, credit: credit, copyOf: copyOf, copyHtml: copyHtml, withBridge: withBridge, playUrl: playUrl, isModel: function (url) { return PLAY.test(String(url || '')); } };
+  // The leader's row while a model is up: how it is used now, one press to
+  // let go or take it back, and, for copies each, how many are saved.
+  // room is the call's room as RoomClient has it; send(message) reaches it.
+  function controls(box, room, send) {
+    var MM = root.ModelModes;
+    if (!MM || !room || !room.page || !PLAY.test(String(room.page.url || ''))) return;
+    var use = MM.useOf(room.page), next = MM.nextUse(use);
+    var row = el('div', 'actions');
+    row.appendChild(el('span', 'small', MM.nameOf(use)));
+    var b = el('button', 'btn-secondary small', next.label); b.type = 'button';
+    b.addEventListener('click', function () { send({ t: 'muse', use: next.use }); });
+    row.appendChild(b);
+    box.appendChild(row);
+    if (use === 'own' && room.mcopies != null) box.appendChild(el('p', 'small', MM.savedLine(room.mcopies)));
+  }
+
+  root.ModelPicker = { mount: mount, controls: controls, credit: credit, copyOf: copyOf, copyHtml: copyHtml, withBridge: withBridge, playUrl: playUrl, isModel: function (url) { return PLAY.test(String(url || '')); } };
 })(typeof window !== 'undefined' ? window : this);

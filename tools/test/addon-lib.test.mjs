@@ -455,6 +455,25 @@ test('a shared model keeps its shared state on the way to a cohort call\'s stage
   assert.equal(solo.mstate, null);
 });
 
+test('a model reaches a cohort call\'s stage with how it is used, who leads it, and this person\'s saved copy', () => {
+  const url = 'https://ideasatplay.org/play/praise-or-yell-5ad08e?v=4';
+  const led = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'lead', lead: false }, mstate: { state: '{"step":2}', seq: 4 }, copy: { slug: 'praise-or-yell-5ad08e', v: 4, state: {} } }));
+  assert.equal(led.page.use, 'lead');
+  assert.equal(led.page.lead, false);
+  assert.deepEqual(led.mstate, { state: '{"step":2}', seq: 4 });
+  assert.equal('copy' in led, false);
+  const copy = { slug: 'praise-or-yell-5ad08e', v: 4, state: { step: 3 } };
+  const own = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'own' }, mstate: { state: '{"step":2}', seq: 4 }, copy }));
+  assert.equal(own.mstate, null);
+  assert.deepEqual(own.copy, copy);
+  const none = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'own' }, copy: null }));
+  assert.equal(none.copy, null);
+  const loading = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url, use: 'own' } }));
+  assert.equal('copy' in loading, false);
+  const site = lib.readStageMessage(lib.stageMessage({ mode: 'page', part: null, page: { url: 'https://example.com/', use: 'lead', lead: true } }));
+  assert.equal(site.page.use, null);
+});
+
 test('show your work: only a page the stage would frame is checked', () => {
   assert.equal(lib.needsSiteCheck('https://amira.github.io/app/'), true);
   assert.equal(lib.needsSiteCheck('https://github.com/amira/app/pull/3'), false);

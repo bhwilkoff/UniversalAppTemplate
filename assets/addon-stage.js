@@ -974,50 +974,96 @@
   }
   // A page runs sealed off: scripts and forms, nothing else. Everyone gets
   // their own working copy, and it stays put until the page itself changes.
-  // One Ideas at Play model the whole call changes together (ModelPicker):
-  // the stage runs this site's copy of the model with its bridge, sends each
-  // change to the call's room, and hands the room's newest state back.
-  var modelFrame = null, modelSeq = -1, modelView = null;
+  // An Ideas at Play model (ModelModes; ADDON-DESIGN.md, "Interactive
+  // models") runs as this site's copy with its bridge, and what this stage
+  // does with its state depends on how the part uses it: the leader's stage
+  // sends and the rest follow, locked; everyone sends and follows; or each
+  // person keeps their own, saved as their work.
+  var MM = window.ModelModes, model = null;
   window.addEventListener('message', function (e) {
-    if (!modelFrame || e.source !== modelFrame.contentWindow || !e.data) return;
-    // An open room's stage has the room itself; a cohort call's stage sends
-    // the change to its own panel, which sends it to the call's room.
-    if (e.data.hsModel === 'state' && typeof e.data.state === 'string') {
-      if (room && room.send) room.send({ t: 'mstate', state: e.data.state });
-      else act({ a: 'room', m: { t: 'mstate', state: e.data.state } });
-    }
-    if (e.data.hsModel === 'ready') { modelSeq = -1; shareState(modelView); }
+    if (!model || !model.frame.contentWindow || e.source !== model.frame.contentWindow || !e.data) return;
+    var d = e.data;
+    if (d.hsModel === 'ready') { model.ready = true; model.seq = -1; model.role = null; modelSync(model.view); return; }
+    if (d.hsModel !== 'state' || typeof d.state !== 'string') return;
+    model.latest = d.state;
+    model.restoreOpen = false;
+    var out = MM.toSend(model.role, d.state, model.last);
+    if (out) { model.last = out; toRoom({ t: 'mstate', state: out }); }
+    if (model.role && model.role.save) keepCopy(model);
   });
-  function shareState(v) {
-    modelView = v;
-    var m = v && v.mstate;
-    if (!modelFrame || !m || m.seq === modelSeq || !m.state) return;
-    modelSeq = m.seq;
-    try { modelFrame.contentWindow.postMessage({ hsModel: 'set', state: m.state }, '*'); } catch (e) { /* the model is reloading */ }
+  // An open room's stage has the room itself; a cohort call's stage sends to
+  // its own panel, which sends it to the call's room.
+  function toRoom(m) { if (room && room.send) room.send(m); else act({ a: 'room', m: m }); }
+  function toModel(m) { try { model.frame.contentWindow.postMessage(m, '*'); } catch (e) { /* the model is reloading */ } }
+  function modelSync(v) {
+    if (!model) return;
+    model.view = v;
+    var use = MM.useOf(v.page), role = MM.roleOf(use, !!v.page.lead), was = model.role;
+    model.role = role;
+    if (model.mark) model.mark.hidden = !role.lock;
+    if (!model.ready) return;
+    if (!was || was.lock !== role.lock) toModel({ hsModel: 'lock', on: role.lock });
+    // The leader taking it back: the room gets the model as their stage has it.
+    if (use === 'lead' && role.send && was && !was.send && model.latest) {
+      var out = MM.toSend(role, model.latest, null);
+      if (out) { model.last = out; toRoom({ t: 'mstate', state: out }); }
+    }
+    var s = MM.toFollow(role, v.mstate, model.seq);
+    if (s) { model.seq = v.mstate.seq; model.last = s; toModel({ hsModel: 'set', state: s }); }
+    // A copy each: this person's saved copy comes back once, before they
+    // change anything (on this device in an open room; from their panel in a
+    // cohort, which sends copy: null when there is none).
+    if (role.save && model.restoreOpen && (room || v.copy !== undefined)) {
+      var saved = room ? readJson(store(MM.storeKey(model.url))) : v.copy;
+      var back = MM.restorable(saved, model.url);
+      model.restoreOpen = false;
+      if (back) { toModel({ hsModel: 'set', state: back }); counted(model); }
+    }
   }
+  function readJson(s) { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+  // Saved at most every 2 seconds, and at once when the stage is hidden or
+  // the model goes away.
+  function keepCopy(m) { clearTimeout(m.saveTimer); m.saveTimer = setTimeout(function () { saveCopy(m); }, 2000); }
+  function saveCopy(m) {
+    clearTimeout(m.saveTimer); m.saveTimer = null;
+    var rec = m.latest && MM.record(m.url, m.latest);
+    if (!rec) return;
+    if (room) { if (store(MM.storeKey(m.url), JSON.stringify(rec)) !== null) counted(m); }
+    else act({ a: 'modelCopy', url: m.url, copy: rec });
+  }
+  function flushCopy(m) { if (m && m.saveTimer) saveCopy(m); }
+  // The leader sees how many have a copy saved, never whose (in a cohort the
+  // panel says so itself once the database has it).
+  function counted(m) { if (!m.counted && room) { m.counted = true; toRoom({ t: 'mcopy' }); } }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushCopy(model); });
   function drawPage(v) {
     var box = $('[data-page-frame]');
-    if (!v) { if (pageKey) { pageKey = null; modelFrame = null; box.replaceChildren(); } return; }
-    var p = v.page, key = p.url ? 'url:' + p.url + '#' + (p.v || 0) + (p.together ? ':together' : '') : p.owner ? p.owner + '/' + p.repo + '@' + p.sha + '/' + (p.path || '') : 'pasted:' + p.htmlV;
-    if (key === pageKey) { if (p.together) shareState(v); return; }
+    if (!v) { if (pageKey) { pageKey = null; flushCopy(model); model = null; box.replaceChildren(); } return; }
+    var p = v.page, isModel = !!(p.url && window.ModelPicker && MM && window.ModelPicker.isModel(p.url));
+    var key = p.url ? 'url:' + p.url + '#' + (p.v || 0) : p.owner ? p.owner + '/' + p.repo + '@' + p.sha + '/' + (p.path || '') : 'pasted:' + p.htmlV;
+    if (key === pageKey) { if (model) modelSync(v); return; }
     pageKey = key;
+    flushCopy(model); model = null;
     var f = document.createElement('iframe');
     f.title = p.name || 'A page from the host';
     box.replaceChildren(f);
-    modelFrame = null;
-    // A model from Ideas at Play is CC BY 4.0: its title, author, source, and
-    // licence show with it on every stage, and a shared one says it was changed.
-    function credit(changed) {
-      if (!window.ModelPicker || !window.ModelPicker.isModel(p.url)) return;
+    // A model from Ideas at Play is CC BY 4.0: its title, author, version,
+    // source, and license (linked) show with it on every stage, and a copy
+    // carrying our bridge says it was changed.
+    function credit(changed, mine) {
       window.ModelPicker.credit(p.url).then(function (c) {
-        if (!c || pageKey !== key) return;
+        var k = MM.credit(c, p.url, changed);
+        if (!k || pageKey !== key) return;
         var cr = el('p', 'stage-credit');
-        var a = document.createElement('a'); a.href = c.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.title;
-        cr.appendChild(a);
-        cr.appendChild(document.createTextNode((c.author ? ' by ' + c.author : '') + ', Ideas at Play, CC BY 4.0' + (changed ? ', shared through Human Shaped' : '')));
+        if (mine && mine === model) { mine.mark = el('strong', null, MM.WORDS.watching + ' '); mine.mark.hidden = !(mine.role && mine.role.lock); cr.appendChild(mine.mark); }
+        cr.appendChild(link(k.title, k.url));
+        cr.appendChild(document.createTextNode(k.by));
+        cr.appendChild(link(k.license, k.licenseUrl));
+        if (k.changed) cr.appendChild(document.createTextNode(k.changed));
         box.appendChild(cr);
       });
     }
+    function link(text, href) { var a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; return a; }
     function own() {
       // A website at its own address keeps its own origin, so it can keep what a
       // person does in it; it is never this site (RoomLib and the room refuse it).
@@ -1025,15 +1071,16 @@
       f.setAttribute('allow', 'clipboard-write');
       f.src = p.url;
     }
-    if (p.url && p.together && window.ModelPicker) {
+    if (isModel) {
       f.setAttribute('sandbox', 'allow-scripts');
-      modelFrame = f; modelSeq = -1; modelView = v;
-      window.ModelPicker.copyHtml(p.url).then(function (h) { if (pageKey === key) f.srcdoc = window.ModelPicker.withBridge(h); })
-        .catch(function () { if (pageKey === key) { modelFrame = null; own(); } });
-      credit(true);
+      var mine = model = { frame: f, url: p.url, view: v, role: null, seq: -1, last: null, latest: null, restoreOpen: MM.useOf(p) === 'own', ready: false, counted: false, mark: null, saveTimer: null };
+      modelSync(v);
+      // A model with no copy here runs Ideas at Play's own page, a copy each, unsaved.
+      window.ModelPicker.copyHtml(p.url).then(function (h) { if (pageKey === key) { f.srcdoc = window.ModelPicker.withBridge(h); credit(true, mine); } })
+        .catch(function () { if (pageKey === key) { if (model === mine) model = null; own(); credit(false, null); } });
       return;
     }
-    if (p.url) { own(); credit(false); return; }
+    if (p.url) { own(); return; }
     f.setAttribute('sandbox', 'allow-scripts allow-forms');
     if (!p.owner) { f.srcdoc = v.html || ''; return; }
     var file = p.path || 'index.html';

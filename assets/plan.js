@@ -21,7 +21,7 @@
     { key: 'vote', name: 'Propose and vote', icon: 'check-circle', fam: 'ask', what: 'Everyone suggests ideas, then votes on them.' },
     { key: 'draw', name: 'Draw together', icon: 'pencil-simple-line', fam: 'do', what: 'A shared whiteboard on the main stage that anyone can draw on.' },
     { key: 'site', name: 'Website', icon: 'globe-simple', fam: 'do', what: 'A website fills the main stage for everyone.' },
-    { key: 'model', name: 'Interactive model', icon: 'cube', fam: 'do', what: 'Everyone explores an Ideas at Play model, each on their own or all together.' },
+    { key: 'model', name: 'Interactive model', icon: 'cube', fam: 'do', what: 'An Ideas at Play model that you show, everyone shares, or each person keeps as their own.' },
     { key: 'card', name: 'Instructions', icon: 'megaphone-simple', fam: 'say', what: 'A few words stay on everyone’s screen while they work.' },
     { key: 'clock', name: 'Timer', icon: 'clock', fam: 'rest', what: 'A countdown on the main stage while people work.' },
     { key: 'workbook', name: 'Workbook', icon: 'book-open-text', fam: 'do', what: 'Questions and tables each person fills in, and you can read everyone’s.' },
@@ -614,7 +614,7 @@
       });
     } else if (p.kind === 'model') {
       if (!p.url) big('', 'Choose a model');
-      else preview(box, p.url, p.title || 'A model', p.together ? 'One model everyone shares' : 'Each person explores their own copy');
+      else preview(box, p.url, p.title || 'A model', window.ModelModes ? window.ModelModes.nameOf(window.ModelModes.useOf(p)) : '');
     } else if (p.kind === 'card') {
       big(p.body, 'The words everyone sees appear here');
     } else if (p.kind === 'clock') {
@@ -683,6 +683,8 @@
   // A page on the stage, shown live when it allows being shown inside
   // another page (scaled, not clickable); otherwise its name, and refused()
   // says why.
+  // A file keeps together beside use, so an older add-on still reads it.
+  function modelUse(p, u) { p.use = u; p.together = u === 'together'; }
   function preview(box, url, name, line, refused) {
     box.classList.add('is-site');
     var shot = el('div', 'plan-stage-site'); box.appendChild(shot);
@@ -741,9 +743,9 @@
       m.addEventListener('input', function () { p.minutes = Number(m.value); keep(); changed(); });
       box.appendChild(field('Minutes', m, 'plan-field-short'));
     } else if (p.kind === 'model') {
-      // The picker holds its own choice of a copy each or one shared.
+      // The picker holds its own choice of who moves the model (ModelModes).
       var pick = el('div', 'plan-model-pick'); box.appendChild(pick);
-      if (window.ModelPicker) window.ModelPicker.mount(pick, { together: p.together === true, current: p.url, how: function (t) { p.together = t; keep(); changed(); draw(); }, send: function (mm) { p.url = mm.url; if (!p.title || p.title === K.model.name) p.title = mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
+      if (window.ModelPicker) window.ModelPicker.mount(pick, { use: p.use, together: p.together === true, current: p.url, how: function (u) { modelUse(p, u); keep(); changed(); draw(); }, send: function (mm) { p.url = mm.url; if (!p.title || p.title === K.model.name) p.title = mm.name; modelUse(p, mm.use); keep(); changed(); draw(); } });
     } else if (p.kind === 'workbook') {
       workbookFields(p, box, changed);
     } else if (p.kind === 'groups') {

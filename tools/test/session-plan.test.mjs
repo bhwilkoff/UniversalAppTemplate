@@ -18,12 +18,16 @@ test('clean keeps parts a room can run and drops the rest', () => {
   assert.deepEqual(parts.map(p => p.kind), ['talk', 'question', 'model', 'card']);
   assert.equal(parts[1].ask, 'short');
   assert.equal(parts[2].together, true);
+  assert.equal(parts[2].use, 'together');
+  const led = P.clean([{ kind: 'model', url: 'https://ideasatplay.org/play/x-1a2b3c?v=2', use: 'lead', together: true }, { kind: 'model', url: 'https://ideasatplay.org/play/x-1a2b3c?v=2', use: 'mine' }]);
+  assert.deepEqual(led.map((p) => [p.use, p.together]), [['lead', false], ['own', false]]);
 });
 
 test('each part becomes the room messages that run it', () => {
   assert.deepEqual(P.messages({ kind: 'clock', title: 'Write', minutes: 5 }), [{ t: 'clock', seconds: 300, label: 'Write' }]);
   assert.deepEqual(P.messages({ kind: 'question', prompt: 'Which?', ask: 'choice', choices: ['A', 'B'] }), [{ t: 'ask', kind: 'choice', prompt: 'Which?', choices: ['A', 'B'] }]);
-  assert.deepEqual(P.messages({ kind: 'model', title: 'M', url: 'u', together: false }), [{ t: 'site', url: 'u', name: 'M', together: false }]);
+  assert.deepEqual(P.messages({ kind: 'model', title: 'M', url: 'u', together: false }), [{ t: 'site', url: 'u', name: 'M', use: 'own', together: false }]);
+  assert.deepEqual(P.messages({ kind: 'model', title: 'M', url: 'u', use: 'lead' }), [{ t: 'site', url: 'u', name: 'M', use: 'lead', together: false }]);
   assert.deepEqual(P.messages(null), []);
 });
 

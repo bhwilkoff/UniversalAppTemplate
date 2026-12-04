@@ -8,7 +8,8 @@
 //                                                        (dot also keeps dots: 1 to 3, each person's
 //                                                        dots on the slide the room is on; mark keeps
 //                                                        marks: 1 to 3, each person's strokes on it)
-//   { kind: 'model', title, url, together }              an Ideas at Play model
+//   { kind: 'model', title, url, use, together }         an Ideas at Play model, used
+//                                                        'lead', 'together', or 'own'
 //   { kind: 'site', title, url }                         a website
 //   { kind: 'card', title, body }                        words on every stage
 //   { kind: 'clock', title, minutes }                    a clock for the part
@@ -29,6 +30,8 @@
   var KIND = 'human-shaped-session';
   var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark'];
   var MODEL = /^https:\/\/ideasatplay\.org\/play\/[a-z0-9-]{1,140}\?v=\d{1,4}$/;
+  var USES = ['lead', 'together', 'own'];
+  function useOf(p) { return USES.indexOf(p.use) >= 0 ? p.use : p.together === true ? 'together' : 'own'; }
 
   // A workbook's blocks that can run in a room, in the cohort workbook's own
   // shape; a block missing its words or choices is left out.
@@ -93,7 +96,8 @@
         if (ask === 'mark') q.marks = dotsOf(p.marks);
         return q;
       }
-      if (p.kind === 'model') return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, together: p.together === true } : null;
+      // How the model is used (ModelModes): use, read from an older file's together.
+      if (p.kind === 'model') { var use = useOf(p); return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, use: use, together: use === 'together' } : null; }
       if (p.kind === 'site') return https(p.url) ? { kind: 'site', title: title || 'A website', url: p.url } : null;
       if (p.kind === 'card') { var body = str(p.body, 400); return body ? { kind: 'card', title: title || 'Instructions', body: body } : null; }
       if (p.kind === 'workbook') { var bl = blocks(p.blocks); return bl.length ? { kind: 'workbook', title: title || 'A workbook', blocks: bl } : null; }
@@ -137,7 +141,7 @@
       if (p.ask === 'mark') return [{ t: 'ask', kind: 'mark', prompt: p.prompt, choices: [], points: dotsOf(p.marks) }];
       return [{ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }];
     }
-    if (p.kind === 'model') return [{ t: 'site', url: p.url, name: p.title, together: p.together }];
+    if (p.kind === 'model') { var use = useOf(p); return [{ t: 'site', url: p.url, name: p.title, use: use, together: use === 'together' }]; }
     if (p.kind === 'site') return [{ t: 'site', url: p.url, name: p.title }];
     if (p.kind === 'card') return [{ t: 'card', body: p.body }];
     if (p.kind === 'clock') return [{ t: 'clock', seconds: p.minutes * 60, label: p.title }];

@@ -498,11 +498,14 @@
     // address, and Propose and vote's ideas with their counts.
     if (v.mode === 'page' && v.page && typeof v.page.url === 'string') {
       var pu = frameable(v.page.url);
-      // One shared model (ModelPicker): whether it is shared, and the room's
-      // newest state for it, so this stage can take it in.
-      var together = v.page.together === true && /^https:\/\/ideasatplay\.org\/play\//.test(pu || '');
-      var ms = together && v.mstate && typeof v.mstate.state === 'string' && v.mstate.state.length <= 20000 ? { state: v.mstate.state, seq: Math.max(0, Math.floor(num(v.mstate.seq) || 0)) } : null;
-      return pu ? { mode: 'page', part: part, page: { url: pu, v: Math.max(0, Math.floor(num(v.page.v) || 0)), name: cut(v.page.name || '', 80), together: together }, mstate: ms, html: null } : null;
+      // A model (ModelModes): how it is used, whether this person leads it,
+      // the room's newest state for it, and this person's own saved copy.
+      var isModel = /^https:\/\/ideasatplay\.org\/play\//.test(pu || '');
+      var use = isModel ? (['lead', 'together', 'own'].indexOf(v.page.use) >= 0 ? v.page.use : v.page.together === true ? 'together' : 'own') : null;
+      var ms = (use === 'together' || use === 'lead') && v.mstate && typeof v.mstate.state === 'string' && v.mstate.state.length <= 20000 ? { state: v.mstate.state, seq: Math.max(0, Math.floor(num(v.mstate.seq) || 0)) } : null;
+      var gp = pu ? { mode: 'page', part: part, page: { url: pu, v: Math.max(0, Math.floor(num(v.page.v) || 0)), name: cut(v.page.name || '', 80), together: use === 'together', use: use, lead: v.page.lead === true }, mstate: ms, html: null } : null;
+      if (gp && use === 'own' && 'copy' in v) gp.copy = v.copy && typeof v.copy === 'object' && JSON.stringify(v.copy).length <= 20000 ? v.copy : null;
+      return gp;
     }
     // Video together (ADDON-DESIGN.md): the room's video state, and the call's
     // code so the stage can reach the room for its clock and to report.

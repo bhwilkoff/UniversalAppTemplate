@@ -96,7 +96,7 @@ newcomer cannot see by looking, so it earns its sentence).
 | Propose and vote | Everyone suggests ideas, then votes on them. | (could not be planned) |
 | Draw together | A shared whiteboard on the main stage that anyone can draw on. | (could not be planned) |
 | Website | A website fills the main stage for everyone. | Website |
-| Interactive model | Everyone explores an Ideas at Play model, each on their own or all together. | Model |
+| Interactive model | An Ideas at Play model that you show, everyone shares, or each person keeps as their own. | Model |
 | Instructions | A few words stay on everyone's screen while they work. | Card |
 | Timer | A countdown on the main stage while people work. | Clock |
 | Workbook | Questions and tables each person fills in, and you can read everyone's. | Workbook |
@@ -104,6 +104,16 @@ newcomer cannot see by looking, so it earns its sentence).
 | In groups | Everyone goes to a small group's own Meet call for a set time, then comes back. | (new, December 3, 2026; Ben: breakouts should be "a content type that you can add to a session … that you can plan breakouts ahead of time") |
 
 **In groups, planned (December 3, 2026).** The part keeps its minutes, what the rooms are for, and one Meet link per room. Links made ahead with Make a Meet link keep working, so a plan can hold them; without them the host pastes links when the part comes up. Starting the part shows what the rooms are for on every panel. The host's card offers Send everyone to a room, filled from the plan: one press deals everyone into the rooms and starts the rooms' clock. A cohort session's In groups part keeps its rooms when it becomes a file.
+
+**Interactive model, who moves it (December 3, 2026).** The part keeps
+its model and one choice, Who moves it: The leader shows it (only the
+leader's stage moves it, and everyone else's follows, locked), One model
+everyone shares, or A copy for each person (each keeps their own, saved as
+their work and back the next time the model is up). The stage drawing names
+the choice. A file made before the choice reads its old together as One
+model everyone shares and anything else as A copy for each person. The
+names are R2's proposal, kept only in ModelModes (ADDON-DESIGN.md,
+"Interactive models").
 
 **Put a dot on it (December 3, 2026).** A question's How they answer
 offers Put a dot on it, for a question whose answer is a place: where you
