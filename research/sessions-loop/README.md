@@ -708,3 +708,12 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 9:51 to 10:01 AM. acr reviewer (ano
   3. Meet's user ID matches the Google identity, through `google_people`.
 - **Still open:** whether eight rooms' cards fit Meet's stage message, and the room marking plus Next in two real rooms.
 - **Cleanup:** the leader tab stopped admitting the extension after a click (its tab ID changed twice, likely Chrome's memory saver), so I navigated it away. Then I ended the test room and cleared its rooms signal in the database (test cohort only), and closed my tabs.
+
+### 2026-12-04, tick 31: the eight-room question settled by measurement
+- **The limit:** Meet's `notifyMainStage` takes fewer than 1,000,000 characters (`research/drive-content-type/research-meet-launch.md`).
+- **The view is capped at every level:** 40 rooms, 14 people, 3 answers per room, and every text trimmed.
+- **Measured with the real `roomsOf` and `stageMessage`:**
+  - 8 rooms, every field at its cap: **21,410 characters (2.1%)**.
+  - 40 rooms: **100,194 (10%)**.
+- **The test** (60 rooms, oversized fields) holds the message under 200,000, and fails when an answer's trim is removed. 995/995.
+- **Left for a call with two learners:** a room marking its one thing, and the debrief's Next.
