@@ -4524,3 +4524,199 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .photo.photo-small { max-width: 22rem; }
 .band-ways strong { color: var(--band-ink); font-weight: 650; font-size: 1.1rem; }
 .meet-more { margin: 2rem 0 3rem; max-width: var(--measure); color: var(--muted); }
+
+/* Controls (assets/panel-controls.js; ADDON-DESIGN.md, "Controls in the
+   panel", December 4, 2026). Every control is an icon and short words, or an
+   icon alone with a tooltip, in one of six weights: primary (filled, one per
+   view), tonal, outline, text, icon, and danger. Outside Meet the same
+   controls keep the site's button shapes and only gain their icons. */
+.ctl { gap: 8px; }
+.ctl > svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+.ctl-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ctl-text, .ctl-icon, .ctl-step {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0;
+  background: none; border: 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; text-decoration: none;
+}
+.ctl-text { min-height: 36px; padding: 0 8px; border-radius: 18px; }
+.ctl-text:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.ctl-icon { flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%; color: var(--ink); }
+.ctl-icon > svg { width: 20px; height: 20px; }
+.ctl-icon:hover, .ctl-menu[open] > summary.ctl-icon { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.ctl-text:disabled, .ctl-icon:disabled, .ctl-step:disabled { opacity: 0.45; cursor: default; background: none; }
+.ctl:focus-visible, .ctl-menu > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ctl-danger.ctl-item, .ctl-text.ctl-danger { border: 0; background: none; color: var(--danger); }
+
+/* Menus: an icon that opens a small card of rarer actions. */
+.ctl-menu { position: relative; display: inline-flex; }
+.ctl-menu > summary { list-style: none; }
+.ctl-menu > summary::-webkit-details-marker { display: none; }
+.ctl-pop { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; display: grid; gap: 8px; width: max-content; min-width: 200px; max-width: min(288px, calc(100vw - 32px));
+  padding: 12px; border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2), 0 4px 12px rgb(0 0 0 / 0.16); }
+.ctl-pop-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.ctl-pop-items { display: grid; margin: 0 -8px -4px; }
+.ctl-pop-items[hidden] { display: none; }
+.ctl-item { justify-content: flex-start; width: 100%; padding: 0 8px; border-radius: 8px; color: var(--ink); font-weight: 500; }
+.ctl-item > svg { color: var(--muted); }
+
+/* Rows: a leading icon, a title and a line, trailing actions. */
+.ctl-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 48px; padding: 4px 0; }
+.ctl-row:not(:has(> .ctl-row-icon)) { grid-template-columns: minmax(0, 1fr) auto; }
+.ctl-row-icon { width: 20px; height: 20px; color: var(--muted); fill: currentColor; }
+.ctl-row-text { display: grid; min-width: 0; }
+.ctl-row-title { font-weight: 500; overflow-wrap: anywhere; }
+.ctl-row-sub { font-size: 12px; line-height: 16px; color: var(--muted); overflow-wrap: anywhere; }
+.ctl-row-acts { display: flex; align-items: center; gap: 2px; }
+.ctl-row-acts:empty { display: none; }
+.ctl-row.is-wide { grid-template-columns: auto minmax(0, 1fr); }
+.ctl-row.is-wide > .ctl-row-acts { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px 8px; }
+.ctl-row.is-wide:has(> .ctl-row-icon) > .ctl-row-acts { grid-column: 2; }
+
+/* Steppers for time, and segmented controls for modes. */
+.ctl-stepper { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: 20px; }
+.ctl-step { min-width: 36px; height: 32px; padding: 0 8px; border-radius: 16px; color: var(--ink); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ctl-step:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.ctl-step-value { min-width: 48px; padding: 0 4px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ctl-seg { display: flex; flex-wrap: wrap; gap: 0; padding: 2px; border: 1px solid var(--rule); border-radius: 20px; }
+.ctl-seg > .ctl-seg-item { flex: 1 1 auto; min-height: 32px; padding: 0 10px; border-radius: 16px; color: var(--ink); font-weight: 500; font-size: 13px; }
+.ctl-seg > .ctl-seg-item > svg { width: 16px; height: 16px; }
+.ctl-seg > .ctl-seg-item[aria-pressed="true"] { background: var(--tonal, var(--surface)); color: var(--on-tonal, var(--ink)); }
+
+/* In Meet's panel: Meet's own shapes. */
+.p2-panel { --tonal: #d3e3fd; --on-tonal: #041e49; --tonal-hover: #c2d7fa; }
+@media (prefers-color-scheme: dark) { .p2-panel { --tonal: #004a77; --on-tonal: #c2e7ff; --tonal-hover: #0b5a8c; } }
+.p2-panel .ctl.btn-primary, .p2-panel .ctl.btn-secondary, .p2-panel .ctl.btn-danger { min-height: 36px; padding: 0 16px 0 12px; border-radius: 18px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.p2-panel .ctl.ctl-noicon { padding: 0 16px; }
+.p2-panel .ctl.small { min-height: 36px; padding: 0 12px 0 10px; font-size: 13px; }
+.p2-panel .ctl.small > svg { width: 16px; height: 16px; }
+.p2-panel .ctl-tonal { background: var(--tonal); border-color: var(--tonal); color: var(--on-tonal); }
+.p2-panel .ctl-tonal:hover { background: var(--tonal-hover); border-color: var(--tonal-hover); }
+.p2-panel .ctl-outline { background: transparent; border-color: var(--edge); color: var(--accent); }
+.p2-panel .ctl-outline:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: var(--edge); }
+.p2-panel .ctl-primary:hover { background: var(--accent); border-color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
+.p2-panel .ctl-text, .p2-panel .ctl-item { font-weight: 500; }
+.p2-panel .ctl-tonal[aria-pressed="true"], .p2-panel .ctl-outline[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.p2-panel .p2-pane .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.p2-panel .pc .ctl-primary { background: var(--tonal); color: var(--on-tonal); border-color: var(--tonal); }
+
+/* The panel's parts, drawn with the controls above. */
+/* The frame: Meet's header icons have no ring; the clock's nudges are a stepper's buttons. */
+.p2-panel .p2-help, .p2-panel .p2-mark-btn { width: 36px; height: 36px; margin: -4px 0 0; border: 0; border-radius: 50%; }
+.p2-panel .p2-help > svg, .p2-panel .p2-mark-btn > svg { width: 20px; height: 20px; }
+.p2-panel .p2-top-row { align-items: flex-start; gap: 4px; }
+.p2-panel .p2-clock { align-items: center; gap: 0; margin-top: -2px; }
+.p2-panel .p2-nudge { min-width: 32px; height: 28px; padding: 0 6px; border: 0; border-radius: 14px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.p2-panel .p2-nudge:hover { color: var(--ink); }
+.p2-panel .p2-time { padding: 0 2px; }
+.p2-panel .p2-stage-btn { min-height: 32px; }
+.p2-panel .p2-tab:focus { outline: none; }
+.p2-panel .p2-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
+/* The bar: Back is the icon every app uses; Next names the next step. */
+.p2-panel .p2-bar { align-items: center; }
+.p2-panel .p2-back { width: 48px; height: 48px; border: 1px solid var(--rule); }
+.p2-panel .p2-back > svg { width: 22px; height: 22px; }
+.p2-panel .p2-next { display: inline-flex; justify-content: center; gap: 8px; padding: 0 20px 0 24px; }
+.p2-panel .p2-next .ctl-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The card's headings: an icon and the words for what is under them, in
+   sentence case (DESIGN-KIT.md never uses tracked capitals). */
+.pc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin: 0 0 -2px; }
+.addon-panel .p2-pane .pc-head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.pc-head > svg { width: 18px; height: 18px; flex: none; fill: currentColor; color: var(--muted); }
+.addon-panel .p2-pane .p2-tools-head { margin: 12px 0 0; font-size: 13px; line-height: 20px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.pc-acts { gap: 8px; }
+.pc-acts > .ctl-tonal { flex: 0 1 auto; }
+.pc-acts:has(.pc-slide-back) { display: grid; grid-template-columns: 1fr 1fr; }
+/* Before you start: a row each, its state under its name, its action at its end. */
+.pc-toggles { gap: 0; }
+.pc-toggle.ctl-row { display: grid; min-height: 52px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
+.pc-toggle.ctl-row:last-child { border-bottom: 0; }
+.pc-toggle.is-on .ctl-row-sub { color: var(--accent); font-weight: 600; }
+/* Change this part, in its menu. */
+.pc-adjust .ctl-pop { min-width: 248px; }
+.pc-adjust-body { display: grid; gap: 12px; padding: 0; }
+.pc-adjust-body:empty { display: none; }
+.pc-adjust-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pc-adjust-row.is-stacked { display: grid; justify-content: stretch; gap: 6px; }
+.addon-panel .pc-adjust-label { width: auto; color: var(--muted); font-size: 13px; }
+.pc-adjust-said:empty { display: none; }
+.pc-adjust-body > .ctl-item { margin: 0 -8px -4px; width: calc(100% + 16px); border-top: 1px solid var(--rule); border-radius: 0 0 8px 8px; padding-top: 4px; }
+.ctl-step-value:empty { display: none; }
+.ctl-stepper .ctl-step-value { color: var(--muted); font-weight: 500; font-size: 13px; }
+
+/* Rows for who asks and who is ready to show. */
+.p2-panel .p2-ask.ctl-row { display: grid; gap: 2px 12px; padding: 8px 12px; margin: 0 0 8px; border-radius: 12px; background: var(--card); }
+.p2-panel .p2-ask.ctl-row > :not(.ctl-row-icon):not(.ctl-row-text):not(.ctl-row-acts) { grid-column: 2 / -1; }
+.p2-panel .p2-ask.ctl-row.is-wide > .ctl-row-acts { gap: 4px; margin-left: -8px; }
+.p2-panel .p2-ask.ctl-row .ctl-row-title { font-weight: 600; }
+.p2-panel .p2-ask.ctl-row .ctl-row-sub { font-size: 14px; line-height: 20px; color: var(--ink); }
+.p2-panel .p2-ask-later { margin-left: auto; width: 36px; height: 36px; color: var(--muted); }
+
+/* The breakouts running list: a row a room, Visit at its end. */
+.p2-panel .breakouts-rooms { gap: 0; }
+.p2-panel .breakouts-rooms li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.p2-panel .breakouts-rooms li:last-child { border-bottom: 0; }
+.p2-panel .breakouts-rooms li > * { grid-column: 1; }
+.p2-panel .breakouts-rooms li > .breakouts-visit { grid-column: 2; grid-row: 1 / span 2; align-self: start; margin: 0; }
+.p2-panel .breakouts-room-name { font-weight: 600; }
+.p2-panel .breakouts-rooms li.is-asking, .p2-panel .breakouts-rooms li.is-quiet { padding: 8px 10px; margin: 4px 0; border-bottom-width: 2px; }
+.p2-panel .breakouts .actions { align-items: center; }
+.p2-panel .breakouts-note-send { flex-wrap: nowrap; }
+.p2-panel .breakouts-note-send select { flex: 1 1 auto; min-width: 0; }
+
+/* What a room shows when everyone is back: a list to choose one from. */
+.room-shows-list .ctl-choice { width: 100%; min-height: 40px; justify-content: flex-start; text-align: left; padding: 6px 12px; border-radius: 12px; color: var(--ink); font-weight: 500; white-space: normal; line-height: 20px; }
+.room-shows-list .ctl-choice > svg { color: var(--muted); }
+.room-shows-list .ctl-choice[aria-pressed="true"] { background: var(--tonal, var(--surface)); color: var(--on-tonal, var(--ink)); box-shadow: inset 0 0 0 1px var(--accent); }
+.room-shows-list .ctl-choice[aria-pressed="true"] > svg { color: inherit; }
+
+/* Asking the leader: the field, and Send as the icon every message box uses. */
+.p2-panel .p2-ask-form { align-items: center; }
+.p2-panel .p2-ask-form > input { flex: 1 1 auto; min-width: 0; }
+.p2-panel .p2-send { color: var(--accent); }
+.p2-panel .p2-toolback { gap: 4px; margin-left: -8px; }
+.p2-panel .open-toolback { gap: 4px; margin-left: -8px; }
+.p2-panel .p2-tile-off { position: absolute; left: 4px; bottom: 6px; min-height: 32px; font-size: 13px; }
+.p2-panel .addon-foot .actions { gap: 4px 8px; margin-left: -8px; }
+
+/* Tools as a list, like Meet's own Activities panel: a leading icon, the
+   tool's name, its state at the end (DESIGN-KIT.md never uses rows of
+   identical icon cards). */
+.p2-panel .p2-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0 -8px 8px; }
+.p2-panel .p2-tile { grid-template-columns: 24px minmax(0, 1fr) auto; grid-auto-flow: row; align-items: center; justify-items: start; column-gap: 16px; row-gap: 0;
+  min-height: 48px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 500; }
+.p2-panel .p2-tile:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.p2-panel .p2-tile.is-on { box-shadow: none; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.p2-panel .p2-tile > svg { grid-column: 1; width: 22px; height: 22px; }
+.p2-panel .p2-tile > span:not(.p2-tile-state):not(.p2-tile-n) { grid-column: 2; }
+.p2-panel .p2-tile-state { grid-column: 3; grid-row: 1; justify-self: end; font-size: 12px; }
+.p2-panel .p2-tile-n { position: static; grid-column: 3; grid-row: 1; justify-self: end; }
+.p2-panel .p2-tile-cell > .p2-tile { min-height: 48px; padding: 6px 112px 6px 8px; }
+.p2-panel .p2-tile-cell > .p2-tile .p2-tile-state { display: none; }
+.p2-panel .p2-tile-off { left: auto; right: 4px; top: 50%; bottom: auto; transform: translateY(-50%); }
+.p2-panel .p2-tools-head { padding: 0 8px; }
+.p2-panel .p2-tools-head:not(:first-child) { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--rule); }
+
+/* People: a face for each name. */
+.p2-panel .roster-list { gap: 0; }
+.p2-panel .roster-list li { align-items: center; min-height: 44px; gap: 12px; flex-wrap: nowrap; }
+.roster-avatar { display: none; }
+.p2-panel .roster-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--tonal); color: var(--on-tonal); font-size: 12px; font-weight: 600; }
+.p2-panel .roster-list li.is-missing .roster-avatar { background: var(--card); color: var(--muted); }
+
+/* A room's card in its own call: room between its parts. */
+.p2-panel .signal-where .signal-time { margin-bottom: 8px; }
+.p2-panel .signal-where .actions, .p2-panel .signal-where .room-stage-offer { margin-top: 8px; }
+.p2-panel .signal-where .room-shows { margin-top: 12px; }
+/* Who asks: Not now is the row's close icon, at its top end. */
+.p2-panel .p2-ask.ctl-row.is-wide:has(.p2-ask-later) { position: relative; padding-right: 40px; }
+.p2-panel .p2-ask.ctl-row.is-wide .p2-ask-later { position: absolute; top: 4px; right: 4px; }
+.p2-panel .breakouts-note-go, .p2-panel .p2-send { color: var(--accent); }
+/* Each room's work at the debrief: the room, what it marked under it, and Put on stage at its end. */
+.p2-panel .p2-room-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.p2-panel .p2-room-row > :first-child { font-weight: 600; }
+.p2-panel .p2-room-row > * { grid-column: 1; }
+.p2-panel .p2-room-row > .ctl { grid-column: 2; grid-row: 1 / span 2; }
+.p2-panel .p2-room-row > .ctl ~ .ctl { grid-row: auto; }
+.pc-row-n > svg { width: 14px; height: 14px; fill: currentColor; }
+.pc-adjust .ctl-seg { display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 12px; }
+.pc-adjust .ctl-seg > .ctl-seg-item { justify-content: flex-start; border-radius: 10px; min-height: 36px; }

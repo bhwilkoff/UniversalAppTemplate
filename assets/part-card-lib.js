@@ -28,6 +28,22 @@
   // A model shares a website's card but is named for what it is.
   function kindWord(part) { return part && part.kind === 'model' ? 'Model' : KIND_WORD[cardKind(part)] || 'Part'; }
 
+  // The heading over the part's own actions on the leader's card: what the
+  // leader sees on now, by its kind, with its icon (ADDON-DESIGN.md, "Controls
+  // in the panel"; Ben, December 4, 2026: "Why are we using words like 'this
+  // part' ... in the sidebar?"). kind: a card kind; part: the part, when known.
+  var KIND_HEAD = {
+    slides: ['Slides', 'presentation'], writing: ['Writing', 'pencil-simple'], question: ['Question', 'question'], board: ['Board', 'palette'],
+    rooms: ['Breakout rooms', 'users-three'], show: ['Showing work', 'app-window'], 'break': ['Break', 'clock'], video: ['Video', 'play'],
+    vote: ['Propose and vote', 'lightbulb'], page: ['Website', 'globe-simple'], card: ['Instructions', 'megaphone'], clock: ['Timer', 'timer'],
+    workbook: ['Workbook', 'book-open-text']
+  };
+  function kindHead(kind, part) {
+    if (part && part.kind === 'model') return { text: 'Interactive model', icon: 'cube' };
+    var h = KIND_HEAD[kind];
+    return h ? { text: h[0], icon: h[1] } : { text: 'On now', icon: 'play' };
+  }
+
   // A part's own actions, by its kind and where it stands now.
   // st: { asked, open, revealed, short, boardUp, slide: { at, count } }.
   // Each action: { id, label }. Ids the panel does not know are skipped there.
@@ -101,8 +117,8 @@
   function beforeRows(b) {
     b = b || {};
     var rows = [];
-    if (b.canStage !== false) rows.push({ id: 'stage', label: 'Main stage', on: !!b.stageOn, act: b.stageOn ? null : 'Open' });
-    if (b.canRecord) rows.push({ id: 'record', label: 'Recording', on: !!b.recording, act: b.recording ? 'Stop' : 'Start' });
+    if (b.canStage !== false) rows.push({ id: 'stage', label: 'Main stage', icon: 'projector-screen', on: !!b.stageOn, act: b.stageOn ? null : 'Open' });
+    if (b.canRecord) rows.push({ id: 'record', label: 'Recording', icon: 'record', on: !!b.recording, act: b.recording ? 'Stop' : 'Start' });
     return rows;
   }
 
@@ -119,7 +135,7 @@
     'Main stage': 'stage', 'A card for everyone': 'stage', 'Put up instructions': 'stage', 'Instructions': 'stage', 'Clear stage': 'stage',
     'Recording': 'session', 'Record the session': 'session'
   };
-  var GROUPS = [{ key: 'stage', title: 'Stage' }, { key: 'unplanned', title: 'Unplanned' }, { key: 'session', title: 'Session' }];
+  var GROUPS = [{ key: 'stage', title: 'Stage' }, { key: 'unplanned', title: 'Any time' }, { key: 'session', title: 'Session' }];
   function toolGroup(name) { return TOOL_GROUP[name] || 'unplanned'; }
   // items: [{ name, ... }] in the order they come; the groups keep that order
   // inside them, and a group with nothing in it is left out.
@@ -149,7 +165,7 @@
   }
 
   var lib = {
-    cardKind: cardKind, kindWord: kindWord, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
+    cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
     openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
     sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS
   };

@@ -39,7 +39,11 @@
 
   function $(s) { return root.querySelector(s); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function button(label, cls, onClick) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', onClick); return b; }
+  // Every control in the panel is a PanelControls control (ADDON-DESIGN.md,
+  // "Controls in the panel"): v names its weight (primary, tonal, outline,
+  // text, icon, danger) and the words choose its icon.
+  var PC = window.PanelControls;
+  function button(label, v, onClick, extra) { return PC.b(label, v, onClick, extra); }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
@@ -162,6 +166,11 @@
     show('link-github');
   }
 
+  // The page's own buttons in the session wear the panel's controls too.
+  [['[data-open-stage]', 'tonal'], ['[data-close-stage]', 'outline'], ['[data-open-panels]', 'outline'], ['[data-welcome-toggle]', 'outline'],
+    ['[data-start-session]', 'primary'], ['[data-timer]', 'outline'], ['[data-next-part]', 'outline'], ['[data-ask-closing]', 'outline'],
+    ['[data-ask] button[type="submit"]', 'tonal'], ['[data-guest-form] button[type="submit"]', 'outline small'], ['[data-full-link]', 'text'],
+    ['[data-state="ready"] [data-sign-out]', 'text']].forEach(function (x) { var n = $(x[0]); if (n) PC.upgrade(n, x[1]); });
   root.querySelectorAll('[data-sign-out]').forEach(function (b) {
     b.addEventListener('click', function () {
       try { localStorage.setItem(OUT, '1'); } catch (e) {}
@@ -553,7 +562,7 @@
         onNudge: nudgeClock,
         onFollow: function () { setPin(null); },
         // No authoring in the new panel (ADDON-DESIGN.md, rule 4): parts are
-        // written on the Plan page; Adjust keeps the minutes and the stage.
+        // written on the Plan page; Change this part keeps the minutes and the stage.
         canEdit: S.newPanel ? null : function (key) {
           if (!S.run) return null;
           var s = sceneOf(key);
@@ -685,7 +694,7 @@
       var moment = el('input'); moment.type = 'text'; moment.maxLength = 300; moment.setAttribute('aria-label', 'The moment');
       d.addEventListener('toggle', function () { if (d.open && !moment.value) { var part = partNow(); moment.value = RL.momentFor(part && part.name, S.session.number); } });
       var status = el('p', 'small'); status.setAttribute('role', 'status');
-      var give = button('Give it', 'btn-primary', function () {
+      var give = button('Give it', 'primary', function () {
         var r = RL.row({ cohortId: S.cohort.id, sessionId: S.session.id, userId: who.value, key: what.value === 'own' ? null : what.value, ownWords: own.value, moment: moment.value });
         if (r.why) { status.textContent = r.why; return; }
         give.disabled = true;
@@ -882,6 +891,8 @@
       var ul = el('ul', 'roster-list');
       rows.forEach(function (x) {
         var li = el('li', missing ? 'is-missing' : null);
+        // A face for each name, as Meet's People list has: their initials.
+        li.appendChild(el('span', 'roster-avatar', String(x.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('')));
         li.appendChild(el('span', 'roster-name', x.name));
         if (S.sayLike && S.sayLike[x.id]) li.appendChild(el('span', 'roster-say', 'say it like ' + S.sayLike[x.id]));
         if (x.stage) li.appendChild(el('span', 'roster-stage', RL.STAGE_SHORT[x.stage]));
@@ -999,7 +1010,7 @@
     box.replaceChildren();
     box.hidden = !o;
     if (!o) return;
-    if (o.button) box.appendChild(el('div', 'actions')).appendChild(button(o.button, 'btn-primary', openRoomStage));
+    if (o.button) box.appendChild(el('div', 'actions')).appendChild(button(o.button, 'primary', openRoomStage));
     if (o.line) { var p = el('p', 'small', o.line); p.setAttribute('role', 'status'); box.appendChild(p); }
   }
   function openRoomStage() {
@@ -1055,7 +1066,7 @@
     var ul = el('ul', 'room-shows-list');
     choices.forEach(function (c) {
       var on = RV.samePick(c.pick, pick);
-      var b = button(c.label, 'btn-secondary small', function () {
+      var b = button(c.label, 'text ctl-choice', function () {
         b.disabled = true;
         var next = on ? null : c.pick;
         db.rpc('pick_room_show', { room: g.id, pick: next }).then(function (r) {
@@ -1089,7 +1100,7 @@
     // offers one way in, in the words the plan uses.
     box.appendChild(el('p', 'small', links.group ? 'Your group’s own board, kept with the session.' : 'The cohort’s board for this session, kept with it.'));
     var acts = el('div', 'actions');
-    var open = newTab(el('a', 'btn-primary', 'Open the board')); open.href = links.board; acts.appendChild(open);
+    var open = newTab(PC.a('primary', 'Open the board')); open.href = links.board; acts.appendChild(open);
     box.appendChild(acts);
   }
 
@@ -1114,7 +1125,7 @@
           : 'Your leader has not opened this session’s thread yet.'));
       } else {
         box.appendChild(el('p', 'small', 'Links, questions for later, and what you are stuck on go here, and they stay on GitHub under your own name.'));
-        var a = el('a', 'btn-primary', 'Open the thread on GitHub'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
+        var a = PC.a('primary', 'Open the thread on GitHub'); a.href = url; a.target = '_blank'; a.rel = 'noopener';
         box.appendChild(el('p')).appendChild(a);
       }
       var live = el('a', null, 'Read and post on the session page'); live.href = '/session/?c=' + encodeURIComponent(S.cohort.slug) + '&s=' + S.session.number; live.target = '_blank'; live.rel = 'noopener';
@@ -1142,7 +1153,7 @@
       head.appendChild($('[data-stage-status]'));
       // The welcome is a stage control too, not a part of the plan (found
       // in the live Meet test: it sat alone in an empty box under each part).
-      var wt = $('[data-welcome-toggle]'); wt.classList.add('small');
+      var wt = $('[data-welcome-toggle]'); PC.relabel(wt, wt.textContent, { variant: 'outline small' });
       head.appendChild(wt);
     }
     $('[data-part-controls]').hidden = !S.teaching;
@@ -1232,7 +1243,7 @@
     S.partTools.setAttribute('aria-label', 'For this part');
     if (S.teaching && window.PartCard) {
       // The leader's Session tab is the part on now (ADDON-DESIGN.md, December
-      // 3, 2026): Before you start, or Say, This part, and The room, then the
+      // 3, 2026): Before you start, or Speaker notes, the part under its kind, and Everyone, then the
       // run of show. The same card draws an open room's host panel.
       S.pc = window.PartCard.mount(now);
       ['[data-sig-recording]', '[data-sig-where]', '[data-sig-card]', '[data-sig-stage]'].forEach(function (s) { S.pc.room.appendChild($(s)); });
@@ -1262,7 +1273,7 @@
       var acts = el('div', 'actions');
       ['[data-open-stage]', '[data-open-panels]', '[data-close-stage]', '[data-welcome-toggle]'].forEach(function (s) { acts.appendChild($(s)); });
       // The leader shares a screen onto the stage the same way a learner does.
-      acts.appendChild(button('Share my screen on the stage', 'btn-secondary', function () { openShare(); drawShareSaid(); }));
+      acts.appendChild(button('Share my screen on the stage', 'outline', function () { openShare(); drawShareSaid(); }));
       stage.appendChild(acts);
       S.shareSaid = el('div'); stage.appendChild(S.shareSaid);
       stage.appendChild($('[data-stage-status]'));
@@ -1284,7 +1295,7 @@
       S.breakTool.hidden = !!(standalone || S.room.groupId);
       S.tiles = el('div', 'p2-tiles');
       S.toolBack = el('div', 'p2-toolback');
-      S.toolBack.appendChild(button('All tools', 'btn-secondary small', closeTool));
+      S.toolBack.appendChild(button('All tools', 'icon', closeTool, { icon: 'arrow-left' }));
       S.toolBack.appendChild(el('span', 'p2-toolname'));
       F.pane('tools').insertBefore(S.toolBack, F.pane('tools').firstChild);
       F.pane('tools').insertBefore(S.tiles, F.pane('tools').firstChild);
@@ -1396,7 +1407,7 @@
     var row = el('div', 'p2-mark');
     var said = el('span', 'p2-mark-said'); said.setAttribute('role', 'status');
     var word = null, last = null, quiet = null;
-    var press = button('', 'p2-mark-btn', function () {
+    var press = button('Bookmark this moment', 'icon p2-mark-btn', function () {
       press.disabled = true;
       var vm = window.VideoPart && window.VideoPart.markAt && S.svc ? window.VideoPart.markAt(S.svc.state()) : null;
       db.from('session_marks').insert(Object.assign({ cohort_id: S.cohort.id, session_id: S.session.id }, vm || {})).select('id').single().then(function (r) {
@@ -1409,7 +1420,7 @@
         if (!word) {
           word = el('form', 'p2-mark-word');
           var i = el('input'); i.type = 'text'; i.maxLength = 80; i.placeholder = 'A word to find it by'; i.setAttribute('aria-label', 'A word to find this mark by');
-          var ok = el('button', 'btn-secondary small', 'Save'); ok.type = 'submit';
+          var ok = PC.submit('Save', 'outline small');
           word.appendChild(i); word.appendChild(ok);
           word.addEventListener('submit', function (ev) {
             ev.preventDefault();
@@ -1424,8 +1435,6 @@
         quiet = setTimeout(function () { if (word && !word.contains(document.activeElement)) { word.hidden = true; row.hidden = true; } }, 20000);
       });
     });
-    press.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261203b#bookmark-simple"/></svg>';
-    press.setAttribute('aria-label', 'Bookmark this moment');
     press.title = 'Bookmark this moment. Find it later beside the recording, on the session page; only you see your bookmarks.';
     row.appendChild(said);
     var slot = S.frame && S.frame.markSlot ? S.frame.markSlot() : null;
@@ -1645,18 +1654,18 @@
     var said = el('p', 'small'); said.setAttribute('role', 'status');
     var acts = el('div', 'actions');
     var list = el('ul', 'p2-run-list'); list.hidden = true;
-    var pick = button('Run another session', 'link-button', function () {
+    var pick = button('Run another session', 'text', function () {
       list.hidden = !list.hidden; pick.setAttribute('aria-expanded', String(!list.hidden));
     });
     pick.setAttribute('aria-expanded', 'false');
     acts.appendChild(pick);
-    if (S.callRun) acts.appendChild(button('Back to the schedule', 'link-button', function () { said.textContent = 'Going back…'; stopCallRun(function (m) { said.textContent = m; }); }));
+    if (S.callRun) acts.appendChild(button('Back to the schedule', 'text', function () { said.textContent = 'Going back…'; stopCallRun(function (m) { said.textContent = m; }); }));
     // In a call that is not the cohort's own, a session from the leader's
     // Drive runs in its open room: the file is read here, from this click,
     // handed to the open room, and the call goes back to it (OpenRoom.keep).
     if (S.callRun && window.MyDrive && window.OpenRoom) {
       var driveLi = el('li', 'p2-run-drive');
-      var driveBtn = button('Show my Drive sessions', 'link-button', function () {
+      var driveBtn = button('Show my Drive sessions', 'text', function () {
         said.textContent = 'Reading your Drive…';
         window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (files) {
           said.textContent = files.length ? '' : 'No sessions in your Drive yet.';
@@ -1774,6 +1783,7 @@
     var C = S.pc;
     var started = begun(part);
     C.phase(started ? 'part' : 'before');
+    if (C.kind) C.kind(started ? PK.cardKind(part) : null, part);
     if (!started) {
       C.beforeRows(PK.beforeRows({ stageOn: !!(S.stageOn || S.panelsOnly), canStage: !standalone, recording: !!S.recording, canRecord: !!root.querySelector('[data-sig-rec-open]') }), function (id) {
         if (id === 'stage') return $('[data-open-stage]').click();
@@ -1859,8 +1869,9 @@
     if (id === 'reveal') return changeCheck(k, { show_tally: !k.show_tally });
     if (id === 'close') { if (S.onStage && S.onStage.id === k.id) setPin(null); return changeCheck(k, { state: 'closed' }); }
   }
-  // Adjust: the part's minutes, its clock, and what the stage shows now. The
-  // part itself is written on the Plan page, opened in a new tab.
+  // Change this part, the menu on the part's heading: its minutes (a stepper),
+  // its timer, and what the stage shows now (a segmented control). The part
+  // itself is written on the Plan page, opened in a new tab.
   function drawAdjust(part) {
     var box = S.pc.adjust, on = S.onStage ? S.onStage.kind : null;
     var left = A.timeLeft(endsNow(), Date.now());
@@ -1873,37 +1884,37 @@
     S.pc.adjustBox.hidden = !part;
     if (!part) return;
     if (part.own && shared()) {
-      var f = el('form', 'pc-minutes');
-      var lab = el('label', null, 'Minutes');
-      var n = el('input'); n.type = 'number'; n.min = '1'; n.max = '240'; n.inputMode = 'numeric'; n.value = String(part.minutes || '');
-      lab.appendChild(n); f.appendChild(lab);
-      var save = el('button', 'btn-secondary small', 'Save'); save.type = 'submit'; f.appendChild(save);
-      var msg = el('span', 'small'); msg.setAttribute('role', 'status'); f.appendChild(msg);
-      f.addEventListener('submit', function (ev) {
-        ev.preventDefault();
+      var mrow = el('div', 'pc-adjust-row');
+      mrow.appendChild(el('span', 'pc-adjust-label', 'Minutes'));
+      var msg = el('span', 'small pc-adjust-said'); msg.setAttribute('role', 'status');
+      var mins = Number(part.minutes) || 1;
+      var step = PC.stepper({ label: 'Minutes for ' + (part.name || 'this part'), value: mins + ' min', steps: [-1, 1, 5], onStep: function (d) {
+        mins = Math.max(1, Math.min(240, mins + d));
+        step.value(mins + ' min');
         msg.textContent = 'Saving…';
-        S.run.save(part.key, Object.assign(V.editFields(part), { minutes: n.value })).then(function (err) { msg.textContent = err ? 'Not saved: ' + err : 'Saved'; });
-      });
-      box.appendChild(f);
+        clearTimeout(S.minutesSoon);
+        S.minutesSoon = setTimeout(function () { S.run.save(part.key, Object.assign(V.editFields(part), { minutes: String(mins) })).then(function (err) { msg.textContent = err ? 'Not saved: ' + err : 'Saved'; }); }, 700);
+      } });
+      mrow.appendChild(step);
+      box.appendChild(mrow);
+      box.appendChild(msg);
     }
     if (shared()) {
       var clock = el('div', 'pc-adjust-row');
-      clock.appendChild(el('span', 'pc-adjust-label', 'Clock'));
-      clock.appendChild(button(left != null ? 'Stop' : 'Start', 'btn-secondary small', function () { runClock(left == null); S.adjustKey = null; }));
+      clock.appendChild(el('span', 'pc-adjust-label', 'Timer'));
+      clock.appendChild(button(left != null ? 'Stop' : 'Start', 'tonal small', function () { runClock(left == null); S.adjustKey = null; }));
       box.appendChild(clock);
     }
-    var stage = el('div', 'pc-adjust-row');
-    stage.appendChild(el('span', 'pc-adjust-label', 'Stage'));
-    var row = el('span', 'pc-seg');
-    function seg(label, pressed, go) { var b = button(label, 'btn-secondary small', go); b.setAttribute('aria-pressed', String(!!pressed)); row.appendChild(b); }
-    seg('This part', !on, function () { setPin(null); });
-    seg('Board', on === 'board', function () { withStage(function () { setPin({ kind: 'board' }); }); });
-    seg('Someone’s work', on === 'item' || on === 'people' || on === 'person', function () { openTool(S.appsBox && S.appsBox.childElementCount ? 'Apps' : 'Waiting to show work'); });
-    stage.appendChild(row);
+    var stage = el('div', 'pc-adjust-row is-stacked');
+    stage.appendChild(el('span', 'pc-adjust-label', 'The stage shows'));
+    var head = PK.kindHead(PK.cardKind(part), part);
+    stage.appendChild(PC.segmented({ label: 'The stage shows', items: [
+      { label: head.text === 'On now' ? 'The part' : head.text, icon: head.icon, pressed: !on, onClick: function () { setPin(null); } },
+      { label: 'Board', icon: 'palette', pressed: on === 'board', onClick: function () { withStage(function () { setPin({ kind: 'board' }); }); } },
+      { label: 'Someone’s work', icon: 'app-window', pressed: on === 'item' || on === 'people' || on === 'person', onClick: function () { openTool(S.appsBox && S.appsBox.childElementCount ? 'Apps' : 'Waiting to show work'); } }
+    ] }));
     box.appendChild(stage);
-    var plan = newTab(el('a', 'link-button', 'Open on the Plan page'));
-    plan.href = PK.planHref(S.cohort.slug, S.session.number, part);
-    box.appendChild(plan);
+    box.appendChild(PC.link('Open on the Plan page', PK.planHref(S.cohort.slug, S.session.number, part), 'text ctl-item'));
   }
   // The room as this part needs it: answers, who is ready to show, help asked.
   function drawCardRoom() {
@@ -2122,11 +2133,11 @@
     var clock = $('[data-clock]'), btn = $('[data-timer]');
     if (left != null) {
       clock.textContent = left ? L.clock(left) : 'Time is up';
-      btn.textContent = left ? 'Stop the clock' : 'Start this part’s clock';
+      if (btn.textContent !== (left ? 'Stop the clock' : 'Start this part’s clock')) PC.relabel(btn, left ? 'Stop the clock' : 'Start this part’s clock');
       if (!left) S.timerEnds = null;
     } else {
       clock.textContent = part ? part.minutes + ' minutes' : '';
-      btn.textContent = 'Start this part’s clock';
+      if (btn.textContent !== 'Start this part’s clock') PC.relabel(btn, 'Start this part’s clock');
     }
   }
   setInterval(function () { if (S.session) { tick(); } }, 1000);
@@ -2134,7 +2145,8 @@
 
   function drawWelcomeToggle() {
     var welcoming = S.onStage && S.onStage.kind === 'welcome';
-    $('[data-welcome-toggle]').textContent = welcoming ? 'Take the welcome off the main stage' : 'Put the welcome on the main stage';
+    var wt = $('[data-welcome-toggle]'), words = welcoming ? 'Take the welcome off the main stage' : 'Put the welcome on the main stage';
+    if (wt.textContent !== words) PC.relabel(wt, words);
     // Before the session starts, the welcome is already all the stage shows.
     $('[data-welcome-toggle]').hidden = !partNow();
   }
@@ -2394,7 +2406,7 @@
 
   function stageToggle(kind, id, onLabel, offLabel) {
     var on = S.onStage && S.onStage.kind === kind && S.onStage.id === id;
-    var b = button(on ? offLabel : onLabel, 'btn-secondary', function () { setPin(on ? null : { kind: kind, id: id }); });
+    var b = button(on ? offLabel : onLabel, 'outline', function () { setPin(on ? null : { kind: kind, id: id }); });
     b.setAttribute('aria-pressed', String(on));
     return b;
   }
@@ -2624,8 +2636,8 @@
     if (S.teaching && c.show && c.show.url) {
       var row = el('div', 'actions');
       var up = S.onStage && S.onStage.kind === 'doc';
-      if (part.slides && !isPdf(c.show.url)) row.appendChild(button(up ? 'Back to the slides' : 'Show the document', 'btn-secondary small', function () { setPin(up ? null : { kind: 'doc' }); }));
-      var a = el('a', 'link-button', c.show.name || 'The document'); a.href = c.show.url; a.target = '_blank'; a.rel = 'noopener';
+      if (part.slides && !isPdf(c.show.url)) row.appendChild(button(up ? 'Back to the slides' : 'Show the document', 'outline small', function () { setPin(up ? null : { kind: 'doc' }); }));
+      var a = PC.a('text', c.show.name || 'The document'); a.href = c.show.url; a.target = '_blank'; a.rel = 'noopener';
       row.appendChild(a);
       partBox.appendChild(row);
     }
@@ -2719,8 +2731,8 @@
           var text = workText(b, a.value);
           li.appendChild(el('span', null, (S.names[a.user_id] || 'Someone') + ': ' + (text.length > 140 ? text.slice(0, 139) + '…' : text)));
           var up = S.onStage && S.onStage.kind === 'work' && S.onStage.id === a.id;
-          li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? null : { kind: 'work', id: a.id, named: false }); }));
-          if (up) li.appendChild(button(S.onStage.named ? 'Hide the name' : 'Show the name', 'link-button', function () { setPin({ kind: 'work', id: a.id, named: !S.onStage.named }); }));
+          li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'text', function () { setPin(up ? null : { kind: 'work', id: a.id, named: false }); }));
+          if (up) li.appendChild(button(S.onStage.named ? 'Hide the name' : 'Show the name', 'text', function () { setPin({ kind: 'work', id: a.id, named: !S.onStage.named }); }));
           ul.appendChild(li);
         });
         q.appendChild(ul);
@@ -2793,7 +2805,7 @@
     var pk = S.featurePick && S.featurePick.part === part.key ? S.featurePick : null;
     if (on) {
       wrap.appendChild(el('p', null, 'Featuring ' + on.map(function (id) { return S.names[id] || 'someone'; }).join(', ')));
-      wrap.appendChild(button('Done', 'btn-secondary small', function () { setPin(null); }));
+      wrap.appendChild(button('Done', 'outline small', function () { setPin(null); }));
       box.appendChild(wrap);
       return;
     }
@@ -2812,13 +2824,13 @@
     count.setAttribute('aria-label', 'How many people'); count.style.width = '4.5em';
     count.addEventListener('change', function () { S.featureCount = Math.max(1, Math.min(8, Number(count.value) || 1)); });
     row.appendChild(how); row.appendChild(count);
-    row.appendChild(button(pk ? 'Pick again' : 'Pick', 'btn-secondary small', function () { S.featureHow = how.value; S.featureCount = Math.max(1, Math.min(8, Number(count.value) || 1)); choose(part); }));
+    row.appendChild(button(pk ? 'Pick again' : 'Pick', 'outline small', function () { S.featureHow = how.value; S.featureCount = Math.max(1, Math.min(8, Number(count.value) || 1)); choose(part); }));
     wrap.appendChild(row);
     if (pk) {
       var ul = el('ul', 'p2-picks');
       pk.list.forEach(function (x) { ul.appendChild(el('li', null, x.name + (x.why.length ? ': ' + x.why.join(', ') : ''))); });
       wrap.appendChild(ul);
-      wrap.appendChild(button('Feature them', 'btn-secondary small', function () { var ids = pk.list.map(function (x) { return x.id; }); S.featurePick = null; setPin({ kind: 'people', ids: ids }); }));
+      wrap.appendChild(button('Feature them', 'outline small', function () { var ids = pk.list.map(function (x) { return x.id; }); S.featurePick = null; setPin({ kind: 'people', ids: ids }); }));
     }
     if (S.featureSaid) wrap.appendChild(el('p', 'small', S.featureSaid));
     box.appendChild(wrap);
@@ -2910,9 +2922,9 @@
       rooms = order.map(function (id) { return rooms.filter(function (g) { return g.id === id; })[0]; });
       var upNow = S.onStage && S.onStage.kind === 'room' ? S.onStage.id : null, nx = RV.nextRoom(order, S.roomsShown || {}, upNow);
       var nav = el('div', 'actions');
-      if (!S.onStage || S.onStage.kind !== 'rooms') nav.appendChild(button(upNow ? 'Back to the rooms' : 'Put up the rooms', 'btn-secondary small', function () { setPin({ kind: 'rooms' }); }));
+      if (!S.onStage || S.onStage.kind !== 'rooms') nav.appendChild(button(upNow ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { setPin({ kind: 'rooms' }); }));
       var nxg = nx ? rooms.filter(function (g) { return g.id === nx; })[0] : null;
-      if (nxg) nav.appendChild(button((upNow ? 'Next: ' : 'Put up ') + nxg.name, 'btn-secondary small', function () { setPin({ kind: 'room', id: nxg.id }); }));
+      if (nxg) nav.appendChild(button((upNow ? 'Next: ' : 'Put up ') + nxg.name, 'tonal small', function () { setPin({ kind: 'room', id: nxg.id }); }));
       if (nav.childElementCount && near) box.appendChild(nav);
     }
     rooms.forEach(function (g) {
@@ -2924,7 +2936,7 @@
         var label = pickOf(g) ? RV.pickLabel(pickOf(g), items, function (id) { return S.names[id] || 'Someone'; }) : null;
         li.appendChild(el('span', 'small p2-room-shows', RV.workLine((g.group_members || []).length, label, debrief)));
       }
-      li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? { kind: 'rooms' } : { kind: 'room', id: g.id }); }));
+      li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'text', function () { setPin(up ? { kind: 'rooms' } : { kind: 'room', id: g.id }); }));
       ul.appendChild(li);
     });
     if (near) box.appendChild(ul);
@@ -2949,10 +2961,10 @@
     if (S.teaching && (next || now)) {
       var acts = el('div', 'actions');
       var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
-      if (next) acts.appendChild(button(now ? 'Thank them, and bring up ' + nameOf(next.user_id) : 'Bring up ' + nameOf(next.user_id) + '', 'btn-primary', function () {
+      if (next) acts.appendChild(button(now ? 'Thank them, and bring up ' + nameOf(next.user_id) : 'Bring up ' + nameOf(next.user_id) + '', 'primary', function () {
         pinItem(next, said, now ? function () { return db.from('live_queue').update({ state: 'shown' }).eq('id', now.id); } : null);
       }));
-      if (now) acts.appendChild(button('Thank them, and clear the stage', next ? 'btn-secondary' : 'btn-primary', function () {
+      if (now) acts.appendChild(button('Thank them, and clear the stage', next ? 'outline' : 'primary', function () {
         db.from('live_queue').update({ state: 'shown' }).eq('id', now.id).then(function () { setPin(null); refreshLive(); });
       }));
       acts.appendChild(said);
@@ -2975,18 +2987,18 @@
       li.appendChild(el('p', 'live-what', L.itemLabel(item)));
       if (item.note) li.appendChild(el('p', 'live-note', item.note));
       var acts = el('div', 'actions');
-      var open = newTab(el('a', 'btn-secondary', 'Open it')); open.href = item.url;
+      var open = newTab(PC.a('outline', 'Open it', { icon: 'arrow-up-right' })); open.href = item.url;
       open.setAttribute('aria-label', 'Open ' + L.itemLabel(item) + ' in a new tab');
       acts.appendChild(open);
       // The first in line is brought up from the box above, so only those
       // further down need their own way onto the stage.
       if (S.teaching && i > 0) {
         var qsaid = el('span', 'ui-inline-status'); qsaid.setAttribute('role', 'status');
-        acts.appendChild(button('Put it on the main stage', 'btn-secondary', function () { pinItem(item, qsaid); }));
+        acts.appendChild(button('Put it on the main stage', 'outline', function () { pinItem(item, qsaid); }));
         acts.appendChild(qsaid);
       }
       if (L.canManage(item, S.me.id, S.teaching)) {
-        acts.appendChild(button(item.user_id === who() ? 'I have shown it' : 'They have shown it', 'btn-secondary', function () {
+        acts.appendChild(button(item.user_id === who() ? 'I have shown it' : 'They have shown it', 'outline', function () {
           if (S.onStage && S.onStage.id === item.id) setPin(null);
           db.from('live_queue').update({ state: 'shown' }).eq('id', item.id).then(function (r) { if (!r.error) refreshLive(); });
         }));
@@ -3018,7 +3030,7 @@
     if (mine && S.onStage && S.onStage.kind === 'item' && S.onStage.id === mine.id) return;
     if (mine) {
       // Their own card above already says they are waiting.
-      box.appendChild(button('Take my name off the list', 'btn-secondary small', function () {
+      box.appendChild(button('Take my name off the list', 'outline small', function () {
         db.from('live_queue').delete().eq('id', mine.id).then(function () { refreshLive(); });
       }));
       return;
@@ -3030,7 +3042,7 @@
     var n = el('label', null, 'What to look at (optional)');
     var note = el('input'); note.maxLength = 300; n.appendChild(note); f.appendChild(n);
     var acts = el('div', 'actions');
-    var go = el('button', 'btn-primary', 'Ask to show my work'); go.type = 'submit';
+    var go = PC.submit('Ask to show my work', 'primary');
     var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
     acts.appendChild(go); acts.appendChild(said); f.appendChild(acts);
     f.addEventListener('submit', function (ev) {
@@ -3108,7 +3120,7 @@
     var row = el('div', 'p2-asks-row'), form = el('form', 'p2-ask-form');
     var input = el('input'); input.maxLength = 500; input.setAttribute('aria-label', 'Your question for your leader'); input.placeholder = 'Your question';
     // Never filled: always there, so never the one thing to do now.
-    var go = el('button', 'btn-secondary small', 'Send'); go.type = 'submit';
+    var go = PC.submit('Send to your leader', 'icon p2-send', { icon: 'paper-plane-right' });
     var said = el('span', 'small'); said.setAttribute('role', 'status');
     form.appendChild(input); form.appendChild(go);
     var chosen = 'other';
@@ -3124,7 +3136,7 @@
     A.myAsks(S.requests, who(), S.partSince).forEach(function (r) {
       var line = el('div', 'p2-ask');
       line.appendChild(el('span', null, r.body || (ASKS[r.kind] || '')));
-      if (r.state === 'waiting') line.appendChild(button('Take it back', 'btn-secondary small', function () { db.from('live_requests').delete().eq('id', r.id).then(function () { refreshLive(); }); }));
+      if (r.state === 'waiting') line.appendChild(button('Take it back', 'text small', function () { db.from('live_requests').delete().eq('id', r.id).then(function () { refreshLive(); }); }));
       else line.appendChild(el('span', 'p2-state', r.state === 'done' ? 'Answered' : 'Not now'));
       box.appendChild(line);
     });
@@ -3159,7 +3171,7 @@
     if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : W().workShown)); return; }
     if (queued) {
       box.appendChild(el('p', 'p2-state', isScreen ? 'Your leader sees your screen is ready.' : 'Your leader sees you are ready.'));
-      box.appendChild(button('Take it back', 'btn-secondary small', function () { db.from('live_queue').delete().eq('id', queued.id).then(function () { refreshLive(); }); }));
+      box.appendChild(button('Take it back', 'text small', function () { db.from('live_queue').delete().eq('id', queued.id).then(function () { refreshLive(); }); }));
       return;
     }
     if (app && A.needsSiteCheck(app.url) && !(S.siteVerdicts && S.siteVerdicts[app.url])) siteVerdict(app.url).then(function () { drawMyApp(); });
@@ -3171,7 +3183,7 @@
       var f = el('form', 'p2-ask-form'), input = el('input'), said = el('span', 'small');
       input.type = 'url'; input.placeholder = 'https://'; input.setAttribute('aria-label', W().workAddress);
       if (S.editApp && S.myApp) input.value = S.myApp;
-      var go = el('button', 'btn-secondary small', 'Save'); go.type = 'submit';
+      var go = PC.submit('Save', 'outline small');
       said.setAttribute('role', 'status');
       f.appendChild(input); f.appendChild(go);
       page.appendChild(el('p', 'p2-label', W().workAddress));
@@ -3200,7 +3212,7 @@
       });
     } else {
       var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
-      var show = button(W().workLink, lead && !refused ? 'btn-primary' : 'btn-secondary', function () {
+      var show = button(W().workLink, lead && !refused ? 'primary' : 'outline', function () {
         show.disabled = true;
         psaid.textContent = A.needsSiteCheck(app.url) ? 'Checking that it can be shown…' : '';
         siteVerdict(app.url).then(function (v) {
@@ -3217,13 +3229,13 @@
       page.appendChild(el('p', 'small', W().workLinkLine));
       var addr = el('p', 'small p2-my-address');
       addr.appendChild(document.createTextNode(app.label + ' '));
-      addr.appendChild(button('Change it', 'link-button', function () { S.editApp = true; drawMyApp(); }));
+      addr.appendChild(button('Change it', 'text', function () { S.editApp = true; drawMyApp(); }));
       page.appendChild(addr);
       if (refused) psaid.textContent = A.siteWords(verdict, null, sessionKind());
       page.appendChild(psaid);
     }
     var screen = el('div', 'p2-choice');
-    screen.appendChild(button(W().workScreen, lead && refused ? 'btn-primary' : 'btn-secondary', function () { openShare(); drawMyApp(); }));
+    screen.appendChild(button(W().workScreen, lead && refused ? 'primary' : 'outline', function () { openShare(); drawMyApp(); }));
     screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click.'));
     if (S.shareBlocked) screen.appendChild(shareBlockedNote());
     box.appendChild(screen);
@@ -3241,14 +3253,14 @@
     if (ask.kind === 'prompt') {
       var p = el('p', 'small p2-name-line');
       p.appendChild(document.createTextNode(ask.text + ' '));
-      p.appendChild(button(ask.button, 'link-button', function () { S.nameOpened = true; drawMyName(); var i = box.querySelector('input'); if (i) i.focus(); }));
+      p.appendChild(button(ask.button, 'text', function () { S.nameOpened = true; drawMyName(); var i = box.querySelector('input'); if (i) i.focus(); }));
       box.appendChild(p);
       return;
     }
     if (ask.kind !== 'form') return;
     var nf = el('form', 'p2-ask-form'), ni = el('input'), nsaid = el('span', 'small');
     ni.type = 'text'; ni.maxLength = 80; ni.setAttribute('aria-label', 'Your name'); ni.autocomplete = 'name';
-    var ngo = el('button', 'btn-secondary small', 'Save'); ngo.type = 'submit';
+    var ngo = PC.submit('Save', 'outline small');
     nf.appendChild(ni); nf.appendChild(ngo);
     box.appendChild(el('p', 'p2-label', 'Your name, as the class sees it'));
     box.appendChild(nf); box.appendChild(nsaid);
@@ -3284,8 +3296,8 @@
       var li = el('li', 'p2-class-app'), name = S.names[p.user_id] || 'Someone';
       var on = S.myStage && S.myStage.url === p.app_url;
       li.appendChild(el('span', null, name + (p.app_name ? ': ' + p.app_name : '')));
-      if (A.frameable(p.app_url)) li.appendChild(button(on ? 'Trying it' : 'Try it', 'link-button', function () { tryOnMyStage(p.app_url, name); }));
-      var a = newTab(el('a', 'link-button', 'Open in a new tab')); a.href = p.app_url; li.appendChild(a);
+      if (A.frameable(p.app_url)) li.appendChild(button(on ? 'Trying it' : 'Try it', 'text', function () { tryOnMyStage(p.app_url, name); }));
+      var a = newTab(PC.a('text', 'Open in a new tab')); a.href = p.app_url; li.appendChild(a);
       ul.appendChild(li);
     });
     box.appendChild(ul);
@@ -3299,7 +3311,7 @@
     if (!box) return;
     box.replaceChildren();
     box.hidden = !S.myStage;
-    if (S.myStage) box.appendChild(button('Back to the class', 'btn-primary small', function () { tryOnMyStage(null); }));
+    if (S.myStage) box.appendChild(button('Back to the class', 'primary small', function () { tryOnMyStage(null); }));
   }
   // Whether an app's address can be shown on the stage, asked of the rooms
   // worker before it goes up (Week 3, 2026-11-18: an old address said "not
@@ -3344,21 +3356,20 @@
     box.replaceChildren();
     var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
     L.queue(S.items).waiting.filter(function (x) { return x.id !== staged; }).forEach(function (item) {
-      var row = el('div', 'p2-ask');
+      // A row: who, what they are ready to show, and Show it at its end.
       var isScreen = item.kind === 'screen';
-      row.appendChild(el('span', null, nameOf(item.user_id) + (isScreen ? ' is ready to show their screen' : ' is ready to show')));
       var said = el('span', 'small'); said.setAttribute('role', 'status');
-      row.appendChild(button('Show it', 'btn-secondary small', function () { pinItem(item, said); }));
+      var showIt = button('Show it', 'tonal small', function () { pinItem(item, said); });
+      var row = PC.row({ tag: 'div', icon: isScreen ? 'screencast' : 'hand-palm', title: nameOf(item.user_id), sub: isScreen ? 'Ready to show their screen' : 'Ready to show', cls: 'p2-ask', actions: [showIt] });
       row.appendChild(said);
       box.appendChild(row);
     });
     (S.requests || []).filter(function (r) { return r.state === 'waiting'; }).forEach(function (r) {
-      var row = el('div', 'p2-ask is-request');
-      var words = el('span');
-      words.appendChild(el('strong', null, nameOf(r.user_id)));
-      words.appendChild(document.createTextNode(r.kind === 'help' ? ' asks you to come to ' + (r.body || 'their room') : r.kind === 'other' && r.body ? ' asks: \u201c' + r.body + '\u201d' : ' asks for ' + ASKS[r.kind] + (r.body ? ': \u201c' + r.body + '\u201d' : '')));
-      row.appendChild(words);
-      var acts = el('span', 'p2-ask-acts');
+      // A row: who asks, what they ask under it, and the answers to it at its
+      // foot; Not now is the familiar close icon.
+      var row = PC.row({ tag: 'div', icon: r.kind === 'help' ? 'hand-waving' : 'chat-centered-text', title: nameOf(r.user_id),
+        sub: r.kind === 'help' ? 'Asks you to come to ' + (r.body || 'their room') : r.kind === 'other' && r.body ? '\u201c' + r.body + '\u201d' : 'Asks for ' + ASKS[r.kind] + (r.body ? ': \u201c' + r.body + '\u201d' : ''), cls: 'p2-ask is-request is-wide' });
+      var acts = row.acts;
       // A learner's question is answered aloud, or put to everyone; "Do it"
       // meant nothing for a question (Ben, November 12, 2026).
       var helpRoom = r.kind === 'help' ? helpGroup(r) : null;
@@ -3369,50 +3380,39 @@
         var gw = BL ? BL.goingWords(going, nameOf) : null;
         if (gw) row.appendChild(el('span', 'small p2-going' + (going.kind === 'other' ? ' is-other' : ''), gw));
         if (going.kind !== 'other' && helpRoom && /^https:/.test(helpRoom.meet_url || '')) {
-          var go = newTab(el('a', 'btn-secondary small', 'Go to the room')); go.href = helpRoom.meet_url;
+          var go = newTab(PC.a('tonal small', 'Go to the room')); go.href = helpRoom.meet_url;
           if (going.kind === 'open') go.addEventListener('click', function () { goToHelp(r); });
           acts.appendChild(go);
         }
-        acts.appendChild(button('Done', 'btn-secondary small', function () { decide(r, 'done'); }));
+        acts.appendChild(button('Done', 'text small', function () { decide(r, 'done'); }));
       } else if (r.kind === 'other') {
-        acts.appendChild(button('I answered it', 'btn-secondary small', function () { decide(r, 'done'); }));
-        if (S.signals && r.body) acts.appendChild(button('Show it to everyone', 'btn-secondary small', function () {
+        acts.appendChild(button('I answered it', 'tonal small', function () { decide(r, 'done'); }));
+        if (S.signals && r.body) acts.appendChild(button('Show it to everyone', 'text small', function () {
           S.signals.send('card', { body: String(r.body).slice(0, 400), ends_at: new Date(Date.now() + 300000).toISOString() }, el('span'));
           decide(r, 'done');
         }));
-      } else acts.appendChild(button('Do it', 'btn-secondary small', function () { doRequest(r); }));
-      if (r.kind !== 'help') acts.appendChild(button('Not now', 'btn-secondary small', function () { decide(r, 'declined'); }));
-      row.appendChild(acts);
+      } else acts.appendChild(button('Do it', 'tonal small', function () { doRequest(r); }));
+      if (r.kind !== 'help') { var later = button('Not now', 'icon small p2-ask-later', function () { decide(r, 'declined'); }); acts.appendChild(later); }
       box.appendChild(row);
     });
     if (S.teaching) roomFlags().forEach(function (x) {
-      var row = el('div', 'p2-ask is-request'), words = el('span'), acts = el('span', 'p2-ask-acts');
-      words.appendChild(el('strong', null, x.group.name));
-      words.appendChild(document.createTextNode(' asks you to come'));
-      row.appendChild(words);
+      var row = PC.row({ tag: 'div', icon: 'hand-waving', title: x.group.name, sub: 'Asks you to come', cls: 'p2-ask is-request is-wide' }), acts = row.acts;
       function done() { if (S.rooms && S.rooms.clearHelp) S.rooms.clearHelp(x.group.id); }
       if (/^https:/.test(x.group.meet_url || '')) {
-        var go = newTab(el('a', 'btn-secondary small', 'Go to the room')); go.href = x.group.meet_url;
+        var go = newTab(PC.a('tonal small', 'Go to the room')); go.href = x.group.meet_url;
         go.addEventListener('click', done);
         acts.appendChild(go);
       }
-      acts.appendChild(button('Done', 'btn-secondary small', done));
-      row.appendChild(acts);
+      acts.appendChild(button('Done', 'text small', done));
       box.appendChild(row);
     });
     if (S.studioKey) {
-      var ed = el('div', 'p2-ask');
-      ed.appendChild(el('span', null, 'Editing slides on your stage'));
-      ed.appendChild(button('Done', 'btn-primary small', studioDone));
-      box.appendChild(ed);
+      box.appendChild(PC.row({ tag: 'div', icon: 'pencil-simple', title: 'Editing slides on your stage', cls: 'p2-ask', actions: [button('Done', 'tonal small', studioDone)] }));
     }
     if (staged) {
-      var on = el('div', 'p2-ask');
-      on.appendChild(el('span', null, 'On the main stage'));
-      on.appendChild(button('Take it down', 'btn-secondary small', function () {
+      box.appendChild(PC.row({ tag: 'div', icon: 'projector-screen', title: 'On the main stage', cls: 'p2-ask', actions: [button('Take it down', 'text small', function () {
         db.from('live_queue').update({ state: 'shown' }).eq('id', staged).then(function () { setPin(null); refreshLive(); });
-      }));
-      box.appendChild(on);
+      })] }));
     }
     box.hidden = !box.children.length;
   }
@@ -3434,14 +3434,14 @@
   function drawBoardPin() {
     if (!S.boardPin) return;
     var on = S.onStage && S.onStage.kind === 'board';
-    var b = button(on ? 'Take the board down' : 'Put the board on the main stage', 'btn-primary', function () {
+    var b = button(on ? 'Take the board down' : 'Put the board on the main stage', 'primary', function () {
       if (on) return setPin(null);
       withStage(function () { setPin({ kind: 'board' }); });
     });
     b.setAttribute('aria-pressed', String(!!on));
     S.boardPin.replaceChildren(b);
     var links = A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null));
-    if (links && links.board) { var a = newTab(el('a', 'btn-secondary', 'Open the board')); a.href = links.board; S.boardPin.appendChild(a); }
+    if (links && links.board) { var a = newTab(PC.a('outline', 'Open the board')); a.href = links.board; S.boardPin.appendChild(a); }
   }
   // Something that shows on the main stage opens the stage first, if it is not open.
   function withStage(then) {
@@ -3525,7 +3525,7 @@
       if (x.on && x.off) {
         var cell = el('div', 'p2-tile-cell');
         cell.appendChild(b);
-        var stop = button(x.offLabel || 'Turn off', 'btn-secondary small p2-tile-off', function () { x.off(); });
+        var stop = button(x.offLabel || 'Turn off', 'text small p2-tile-off', function () { x.off(); }, { icon: 'x' });
         stop.setAttribute('aria-label', (x.offLabel || 'Turn off') + ': ' + toolLabel(x.name));
         cell.appendChild(stop);
         grid.appendChild(cell);
@@ -3583,12 +3583,12 @@
     d.appendChild(ul);
     var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
     var acts = el('div', 'actions');
-    acts.appendChild(button('Show them side by side', 'btn-secondary small', function () {
+    acts.appendChild(button('Show them side by side', 'outline small', function () {
       var ids = Object.keys(S.comparePick).filter(function (k) { return S.comparePick[k]; });
       if (ids.length < 2) { said.textContent = 'Choose two or three.'; return; }
       setPin({ kind: 'apps', ids: ids.slice(0, 3) });
     }));
-    if (up) acts.appendChild(button('Take them down', 'btn-secondary small', function () { setPin(null); }));
+    if (up) acts.appendChild(button('Take them down', 'outline small', function () { setPin(null); }));
     acts.appendChild(said);
     d.appendChild(acts);
     box.appendChild(d);
@@ -3611,7 +3611,7 @@
     var p = el('p', 'small p2-blocked');
     p.setAttribute('role', 'status');
     p.appendChild(document.createTextNode('Your browser blocked the sharing window. '));
-    var a = el('a', 'link-button', 'Open the sharing window');
+    var a = PC.a('text', 'Open the sharing window');
     a.href = shareUrl(); a.target = 'hs-share';
     a.addEventListener('click', function () { S.shareByLink = true; S.shareBlocked = false; setTimeout(function () { drawMyApp(); drawShareSaid(); }, 0); });
     p.appendChild(a);
@@ -3639,7 +3639,7 @@
     var f = el('form', 'p2-ask-form'), input = el('input'), said = el('span', 'small');
     input.type = 'url'; input.placeholder = 'https://'; input.value = p.app_url || '';
     input.setAttribute('aria-label', 'App address for ' + (S.names[p.user_id] || 'this person'));
-    var go = el('button', 'btn-secondary small', 'Save'); go.type = 'submit';
+    var go = PC.submit('Save', 'outline small');
     said.setAttribute('role', 'status');
     f.appendChild(input); f.appendChild(go);
     li.appendChild(f); li.appendChild(said); input.focus();
@@ -3676,15 +3676,15 @@
       var li = el('li', 'roster-guest');
       li.appendChild(el('span', 'roster-name', S.names[p.user_id] || 'Someone'));
       li.appendChild(el('span', 'small', 'No address yet'));
-      li.appendChild(button('Add one', 'link-button', function () { editAddress(li, p); }));
+      li.appendChild(button('Add one', 'text', function () { editAddress(li, p); }));
       ul.appendChild(li);
     });
     rows.forEach(function (p) {
       var li = el('li', 'roster-guest');
       li.appendChild(el('span', 'roster-name', S.names[p.user_id] || 'Someone'));
-      if (S.people.some(function (m) { return m.user_id === p.user_id; })) li.appendChild(button('Change', 'link-button', function () { editAddress(li, p); }));
+      if (S.people.some(function (m) { return m.user_id === p.user_id; })) li.appendChild(button('Change', 'text', function () { editAddress(li, p); }));
       var live = S.onStage && S.onStage.kind === 'item' && (S.items.filter(function (x) { return x.id === S.onStage.id; })[0] || {}).user_id === p.user_id;
-      li.appendChild(button(live ? 'Take it down' : 'Show it', 'btn-secondary small', function () {
+      li.appendChild(button(live ? 'Take it down' : 'Show it', 'outline small', function () {
         if (live) return db.from('live_queue').update({ state: 'shown' }).eq('id', S.onStage.id).then(function () { setPin(null); refreshLive(); });
         showChecked(p.app_url, S.names[p.user_id] || 'Their', said, function () {
           db.rpc('queue_member_app', { s: S.session.id, member: p.user_id }).then(function (r) {
@@ -3704,7 +3704,7 @@
     var closingFirst = S.plan && S.plan.closingFirst;
     // The plan now has its own closing parts, so the two-at-once button is gone.
     $('[data-closing-wrap]').hidden = true;
-    $('[data-ask-closing]').className = closingFirst ? 'btn-primary' : 'btn-secondary';
+    PC.upgrade($('[data-ask-closing]'), closingFirst ? 'primary' : 'outline');
     // Before the closing part, the button sits below the checks.
     var wrap = $('[data-closing-wrap]'), pane = $('[data-questions]');
     if (closingFirst) pane.insertBefore(wrap, $('[data-checks]')); else pane.insertBefore(wrap, $('[data-ask-status]'));
@@ -3762,11 +3762,11 @@
         if (a.body && S.run && S.run.shared) {
           var up = S.onStage && S.onStage.kind === 'answer' && S.onStage.id === a.id;
           li.appendChild(document.createTextNode(' '));
-          li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? null : { kind: 'answer', id: a.id, named: false }); }));
-          if (up) li.appendChild(button(S.onStage.named ? 'Hide the name' : 'Show the name', 'link-button', function () { setPin({ kind: 'answer', id: a.id, named: !S.onStage.named }); }));
+          li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'text', function () { setPin(up ? null : { kind: 'answer', id: a.id, named: false }); }));
+          if (up) li.appendChild(button(S.onStage.named ? 'Hide the name' : 'Show the name', 'text', function () { setPin({ kind: 'answer', id: a.id, named: !S.onStage.named }); }));
           // Pick for discussion (ADDON-DESIGN.md): the leader's own list, in pick order.
           var picks = S.picks[k.id] = S.picks[k.id] || [], picked = picks.indexOf(a.id) >= 0;
-          var pb = button(picked ? 'Picked ' + (picks.indexOf(a.id) + 1) : 'Pick', 'link-button', function () {
+          var pb = button(picked ? 'Picked ' + (picks.indexOf(a.id) + 1) : 'Pick', 'text', function () {
             if (picked) picks.splice(picks.indexOf(a.id), 1); else picks.push(a.id);
             drawChecks();
           });
@@ -3781,12 +3781,12 @@
         var at = S.onStage && S.onStage.kind === 'answer' ? chosen.indexOf(S.onStage.id) : -1;
         var row = el('div', 'actions addon-picks');
         var goTo = function (n) { setPin({ kind: 'answer', id: chosen[n], named: false }); };
-        if (at < 0) row.appendChild(button('Show in order (' + chosen.length + ')', 'btn-secondary small', function () { goTo(0); }));
+        if (at < 0) row.appendChild(button('Show in order (' + chosen.length + ')', 'outline small', function () { goTo(0); }));
         else {
           row.appendChild(el('span', 'small', (at + 1) + ' of ' + chosen.length));
           // Named for the answers: the panel's own Back and Next move between parts.
-          if (at > 0) row.appendChild(button('Previous answer', 'btn-secondary small', function () { goTo(at - 1); }));
-          if (at < chosen.length - 1) row.appendChild(button('Next answer', 'btn-secondary small', function () { goTo(at + 1); }));
+          if (at > 0) row.appendChild(button('Previous answer', 'outline small', function () { goTo(at - 1); }));
+          if (at < chosen.length - 1) row.appendChild(button('Next answer', 'outline small', function () { goTo(at + 1); }));
         }
         details.appendChild(row);
       }
@@ -3814,7 +3814,7 @@
     var own = partCheck();
     if (!own || own.id !== k.id) acts.appendChild(stageToggle('check', k.id, 'Put it on the main stage', 'Take it off the main stage'));
     var againStatus = el('span', 'ui-inline-status'); againStatus.setAttribute('role', 'status');
-    if (RR && RR.canRerun(L.kindOf(k))) acts.appendChild(button('Ask it again', 'btn-secondary', function () {
+    if (RR && RR.canRerun(L.kindOf(k))) acts.appendChild(button('Ask it again', 'outline', function () {
       db.from('live_checks').insert(RR.againRow(k, { cohortId: S.cohort.id, sessionId: S.session.id, me: S.me.id })).then(function (r) {
         if (r.error) { againStatus.textContent = 'Not asked again: ' + r.error.message; return; }
         refreshLive();
@@ -3822,8 +3822,8 @@
     }));
     // The part's own question is revealed and closed from its card (rule 2).
     var onCard = !!(S.pc && ownCheck(partNow()) === k);
-    if (!short && !onCard) acts.appendChild(button(k.show_tally ? 'Hide the results' : 'Show everyone the results', 'btn-secondary', function () { changeCheck(k, { show_tally: !k.show_tally }); }));
-    if (!onCard) acts.appendChild(button('Close it', 'btn-secondary', function () { if (S.onStage && S.onStage.id === k.id) setPin(null); changeCheck(k, { state: 'closed' }); }));
+    if (!short && !onCard) acts.appendChild(button(k.show_tally ? 'Hide the results' : 'Show everyone the results', 'outline', function () { changeCheck(k, { show_tally: !k.show_tally }); }));
+    if (!onCard) acts.appendChild(button('Close it', 'outline', function () { if (S.onStage && S.onStage.id === k.id) setPin(null); changeCheck(k, { state: 'closed' }); }));
     card.appendChild(acts);
     card.appendChild(againStatus);
     if (!mine.length && S.kinds) card.appendChild(editCheck(k));
@@ -3840,7 +3840,7 @@
     fl.fill(L.questionFields(check));
     f.appendChild(fl.el);
     var acts = el('div', 'actions');
-    var save = el('button', 'btn-secondary', 'Save the change'); save.type = 'submit';
+    var save = PC.submit('Save the change', 'outline');
     var status = el('span', 'small'); status.setAttribute('role', 'status');
     acts.appendChild(save); acts.appendChild(status);
     f.appendChild(acts);
@@ -4040,7 +4040,7 @@
     // Asked and closed already: it opens again with its answers, rather than
     // a second copy that splits them (Week 2: four answers across two copies).
     var before = (S.checks || []).filter(function (k) { return k.prompt === q.prompt && !k.rerun_of; }).pop();
-    if (before) acts.appendChild(button('Open it again', 'btn-primary', function () {
+    if (before) acts.appendChild(button('Open it again', 'primary', function () {
       status.textContent = 'Opening…';
       db.from('live_checks').update({ state: 'open' }).eq('id', before.id).then(function (r) {
         if (r.error) { status.textContent = 'Not opened: ' + r.error.message; return; }
@@ -4048,7 +4048,7 @@
         Promise.resolve(refreshLive()).then(function () { setPin({ kind: 'check', id: before.id }); });
       });
     }));
-    else acts.appendChild(button('Ask it now', 'btn-primary', function () {
+    else acts.appendChild(button('Ask it now', 'primary', function () {
       ask([Object.assign({ show_tally: $('[data-ask-tally]').checked, see_after: !!q.see_after }, q)], status);
     }));
     acts.appendChild(status);
@@ -4375,7 +4375,7 @@
     else if (name === 'stageline') n = F.stageLine();
     else if (name === 'asks') n = S.mineAsk || null;
     else if (name === 'yourapp') n = S.mineApp && S.mineApp.children.length ? S.appSection : null;
-    else if (name === 'room') n = root.querySelector('[data-sig-where] .btn-primary');
+    else if (name === 'room') n = root.querySelector('[data-sig-where] .ctl-primary');
     else if (name === 'show') n = showMineButton();
     // Something in a tab that is not open: point at its tab instead.
     if (n && !exists && CO && !CO.visible(n)) {
@@ -4471,7 +4471,7 @@
     var key = CL.due({
       teaching: S.teaching, view: view, stageOn: S.stageOn,
       openStage: !!(next && /main stage/i.test(next.textContent || '')),
-      roomJoin: !!(CO.visible(root.querySelector('[data-sig-where] .btn-primary'))),
+      roomJoin: !!(CO.visible(root.querySelector('[data-sig-where] .ctl-primary'))),
       showMine: !!showMineButton()
     }, coachStore);
     // What a hint pointed at is gone: it has done its work.
@@ -4597,14 +4597,14 @@
     var status = $('[data-stage-status]'), btn = this;
     if (!btn.getAttribute('data-sure')) {
       btn.setAttribute('data-sure', '1');
-      btn.textContent = 'Close it for everyone';
+      PC.relabel(btn, 'Close it for everyone', { variant: 'danger', icon: 'x' });
       status.textContent = 'Human Shaped closes for everyone, and a screen share gets the whole window. Afterward everyone presses Join activity.';
       clearTimeout(S.closeSureTimer);
-      S.closeSureTimer = setTimeout(function () { btn.removeAttribute('data-sure'); btn.textContent = 'Close the main stage'; status.textContent = ''; }, 15000);
+      S.closeSureTimer = setTimeout(function () { btn.removeAttribute('data-sure'); PC.relabel(btn, 'Close the main stage', { variant: 'outline' }); status.textContent = ''; }, 15000);
       return;
     }
     clearTimeout(S.closeSureTimer);
-    btn.removeAttribute('data-sure'); btn.textContent = 'Close the main stage';
+    btn.removeAttribute('data-sure'); PC.relabel(btn, 'Close the main stage', { variant: 'outline' });
     status.textContent = 'Closing the main stage…';
     Promise.resolve().then(function () { return side.endActivity(); }).then(function () {
       S.stageOn = false; stageButtons(false);

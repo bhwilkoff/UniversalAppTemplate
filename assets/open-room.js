@@ -11,8 +11,10 @@
   // was opened from, the run in progress, and a run whose keeping was turned off.
   var RUNF = 'hs-room-runfile', RUN = 'hs-room-run', KEEPOFF = 'hs-room-keepoff';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function btn(label, cls, fn) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function out(label, href, cls) { var a = el('a', cls || '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
+  var PC = window.PanelControls;
+  function btn(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
+  function out(label, href, v, extra) { return PC.link(label, href, v || 'text', extra); }
   function field(tag, label, value) { var n = el(tag); n.setAttribute('aria-label', label); n.placeholder = label; if (value != null) n.value = value; return n; }
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -209,7 +211,7 @@
       lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in the file'));
       box.appendChild(lab);
       if (on && !window.MyDrive.held()) {
-        box.appendChild(btn('Connect Google Drive', 'btn-secondary small', function () {
+        box.appendChild(btn('Connect Google Drive', 'tonal', function () {
           window.MyDrive.connect().then(function () { t.count(); nowKey = null; drawNow(); }, function (e) { say(e.message); });
         }));
       } else if (on && t.error) box.appendChild(el('p', 'small', t.error));
@@ -217,7 +219,7 @@
       // final save keeps one: near the limit, the run can move to a copy.
       if (on && RR.nearLimit(t.kept)) {
         box.appendChild(el('p', 'small', 'Drive keeps 200 versions of a file, and this one has kept ' + t.kept + '.'));
-        box.appendChild(btn('Make a copy to keep saving', 'btn-secondary small', function () {
+        box.appendChild(btn('Make a copy to keep saving', 'tonal', function () {
           if (!rk) return;
           say('Making a copy…');
           t.copy(RR.out(rk.rec)).then(function (f) {
@@ -338,7 +340,7 @@
       var input = field('input', 'Your name', client.name());
       input.maxLength = 60; input.autocomplete = 'name';
       s.appendChild(input);
-      s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'btn-secondary' : 'btn-primary', startRoom));
+      s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'outline' : 'primary', startRoom));
       s.appendChild(el('p', 'small', W.lobbyFree));
       s.appendChild(status);
       s.appendChild(sessionsPick());
@@ -399,7 +401,7 @@
         fold.appendChild(inner);
         wrap.appendChild(fold);
       });
-      if (window.MyDrive && !drive) wrap.insertBefore(btn('Show my Drive sessions', 'btn-secondary', function () {
+      if (window.MyDrive && !drive) wrap.insertBefore(btn('Show my Drive sessions', 'outline', function () {
         said.textContent = 'Reading your Drive…';
         window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (l) {
           drive = { token: token, list: l };
@@ -411,7 +413,7 @@
       // A session someone shared reaches Human Shaped once its person chooses
       // it in Google's picker, which is wider than this panel: its own window.
       if (window.MyDrive) {
-        var find = el('a', 'link-button open-session-find', 'Find a session shared with you');
+        var find = PC.a('text open-session-find', 'Find a session shared with you');
         find.href = 'https://humanshaped.org/plan/?pick=1'; find.target = '_blank'; find.rel = 'noopener';
         wrap.appendChild(find);
       }
@@ -425,7 +427,7 @@
       t.appendChild(el('span', 'open-label', 'Session'));
       t.appendChild(el('span', 'open-session-name', (plan && plan.title) || room.title || 'Your session'));
       bar.appendChild(t);
-      var b = btn(picking ? 'Close' : 'Change', 'btn-secondary small', function () { picking = !picking; nowKey = null; drawNow(); });
+      var b = btn(picking ? 'Close' : 'Change', 'text small', function () { picking = !picking; nowKey = null; drawNow(); });
       b.setAttribute('aria-expanded', String(picking));
       bar.appendChild(b);
       pane.appendChild(bar);
@@ -434,7 +436,7 @@
     function links() {
       var p = el('p', 'open-links small');
       if (person.member) p.appendChild(out(W.home, '/'));
-      else if (o.signIn) { var b = btn('Sign in', 'link-button', o.signIn); p.appendChild(b); }
+      else if (o.signIn) { var b = btn('Sign in', 'text', o.signIn); p.appendChild(b); }
       return p;
     }
 
@@ -517,7 +519,7 @@
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
       });
-      C.run.appendChild(btn('Put the session away', 'link-button', function () { plan = null; put(PLAN, ''); put(RUNF, ''); nowKey = null; drawNow(); }));
+      C.run.appendChild(btn('Put the session away', 'text', function () { plan = null; put(PLAN, ''); put(RUNF, ''); nowKey = null; drawNow(); }));
     }
     // Show your work: the offers, by name, each one a button that puts it on
     // the stage (room-logic.js 'works', 'work', 'feature').
@@ -532,14 +534,14 @@
         var who = el('span'); who.appendChild(el('strong', null, w.name || 'Someone'));
         who.appendChild(el('span', 'small open-work-url', ' ' + w.url.replace(/^https:\/\//, '')));
         li.appendChild(who);
-        var b = btn(on ? 'On the stage' : 'Show', 'btn-secondary small', function () {
+        var b = btn(on ? 'On the stage' : 'Show', 'outline small', function () {
           canFrame(w.url).then(function (c) { if (c.ok) send({ t: 'feature', id: w.id }); else say(c.text); });
         });
         b.setAttribute('aria-pressed', String(!!on));
         li.appendChild(b); ul.appendChild(li);
       });
       if (list.length) box.appendChild(ul);
-      box.appendChild(btn('Stop asking', 'link-button', function () { send({ t: 'works', open: false }); }));
+      box.appendChild(btn('Stop asking', 'text', function () { send({ t: 'works', open: false }); }));
       pane.appendChild(box);
     }
     // Show your work as two choices that say what they do, the same as a
@@ -555,7 +557,7 @@
       var f = el('form', 'open-add'), i = field('input', W.workAddress, myWork || '');
       i.type = 'url'; i.placeholder = 'https://'; i.maxLength = 2000;
       f.appendChild(i);
-      var s = el('button', workRefused ? 'btn-secondary' : 'btn-primary', myWork ? W.workChange : W.workOffer); s.type = 'submit'; f.appendChild(s);
+      var s = PC.submit(myWork ? W.workChange : W.workOffer, workRefused ? 'outline' : 'primary'); f.appendChild(s);
       var said = el('p', 'small'); said.setAttribute('role', 'status');
       f.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -577,7 +579,7 @@
       page.appendChild(said);
       if (myWork) {
         page.appendChild(el('p', 'small', W.workOffered));
-        page.appendChild(btn('Take it back', 'link-button', function () { send({ t: 'work', url: '' }); }));
+        page.appendChild(btn('Take it back', 'text', function () { send({ t: 'work', url: '' }); }));
       }
       box.appendChild(page);
       var screen = el('div', 'open-work-choice' + (workRefused ? ' is-next' : ''));
@@ -613,11 +615,11 @@
         li.appendChild(el('strong', null, bk && bk.rooms[i] ? bk.rooms[i].name : 'Room ' + (i + 1)));
         var names = g.members.map(function (id, k) { return id === you ? null : (g.names && g.names[k]) || personName(id); }).filter(function (x) { return x !== null; });
         li.appendChild(el('span', 'small', names.length ? (host ? '' : 'With ') + names.join(', ') : !host && i === mineAt ? 'Just you' : 'No one yet'));
-        li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'btn-secondary small' : 'btn-primary'));
+        li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'tonal small' : 'primary'));
         ol.appendChild(li);
       });
       box.appendChild(ol);
-      if (host) box.appendChild(btn('Bring everyone back', 'btn-secondary', function () {
+      if (host) box.appendChild(btn('Bring everyone back', 'outline', function () {
         send({ t: 'groups', open: false });
         // A planned In groups part started the rooms' clock; coming back ends it.
         var gp = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups';
@@ -698,7 +700,7 @@
       var wrap = el('div', 'room-stage-offer'), up = room.show === 'draw', mine = !!o.stageHere || stageUp();
       var offer = A.roomStageOffer({ inRoom: true, phase: 'running', stageOn: up && mine, othersOn: (up && !mine && (room.stages || []).length > 0) || stageElsewhere, said: stageElsewhere ? null : stageSaid });
       if (!offer) return null;
-      if (offer.button) wrap.appendChild(el('div', 'actions')).appendChild(btn(offer.button, 'btn-primary', putBoardUp));
+      if (offer.button) wrap.appendChild(el('div', 'actions')).appendChild(btn(offer.button, 'primary', putBoardUp));
       if (offer.line) { var p = el('p', 'small', offer.line); p.setAttribute('role', 'status'); wrap.appendChild(p); }
       return wrap;
     }
@@ -732,10 +734,10 @@
       var wrap = el('div', 'actions signal-help');
       if (b.help) {
         wrap.appendChild(el('p', 'small' + (b.help.going ? ' signal-going' : ''), b.help.going ? b.help.going + ' is on the way.' : 'Your leader has been asked to come to your room.'));
-        if (b.help.mine) wrap.appendChild(btn('Take it back', 'btn-secondary small', function () { sendUp({ t: 'roomsHelp', on: false }); }));
+        if (b.help.mine) wrap.appendChild(btn('Take it back', 'text small', function () { sendUp({ t: 'roomsHelp', on: false }); }));
         return wrap;
       }
-      wrap.appendChild(btn('Ask your leader to come', 'btn-secondary small', function () { sendUp({ t: 'roomsHelp', on: true }); }));
+      wrap.appendChild(btn('Ask your leader to come', 'tonal', function () { sendUp({ t: 'roomsHelp', on: true }); }));
       return wrap;
     }
     // What the room shows when everyone is back (The rooms, rule 5): a few
@@ -745,7 +747,7 @@
       var box = el('div', 'room-shows');
       box.appendChild(el('p', 'p2-label', 'What your room shows when everyone is back'));
       if (b.mark) {
-        var ul = el('ul', 'room-shows-list'), m = btn(b.mark.text, 'btn-secondary small', function () { if (b.canMark) sendUp({ t: 'roomsMark', text: '' }); });
+        var ul = el('ul', 'room-shows-list'), m = btn(b.mark.text, 'text ctl-choice', function () { if (b.canMark) sendUp({ t: 'roomsMark', text: '' }); });
         m.setAttribute('aria-pressed', 'true'); m.disabled = !b.canMark;
         ul.appendChild(el('li')).appendChild(m);
         box.appendChild(ul);
@@ -753,7 +755,7 @@
       }
       if (!b.canMark) { box.appendChild(el('p', 'small', 'Nothing marked.')); return box; }
       var f = el('form', 'open-add is-stack'), t = field('textarea', 'Your room’s answer, or a link to what you made'); t.rows = 2; t.maxLength = 400;
-      var go = el('button', 'btn-secondary small', 'Mark it to show'); go.type = 'submit';
+      var go = PC.submit('Mark it to show', 'outline small');
       f.appendChild(t); f.appendChild(go);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (t.value.trim()) { sendUp({ t: 'roomsMark', text: t.value }); t.value = ''; t.blur(); } });
       box.appendChild(f);
@@ -801,8 +803,8 @@
         var leftMs = bk.endsAt ? bk.endsAt - now : Infinity;
         if (leftMs <= 31000) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
         var acts = el('div', 'actions');
-        acts.appendChild(btn(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'btn-primary', function () { send({ t: 'roomsBack' }); }));
-        acts.appendChild(btn('Add 5 minutes', 'btn-secondary', function () { send({ t: 'roomsMore' }); }));
+        acts.appendChild(btn(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { send({ t: 'roomsBack' }); }));
+        acts.appendChild(btn('Add 5 minutes', 'outline', function () { send({ t: 'roomsMore' }); }));
         box.appendChild(acts);
         var each = {};
         Object.keys(bk.notes.each || {}).forEach(function (k) { if (bk.notes.each[k]) each[k] = bk.notes.each[k].body; });
@@ -816,7 +818,7 @@
         var still = ((hostR && hostR.here) || []).reduce(function (n, ids) { return n + ids.length; }, 0);
         box.appendChild(el('p', 'small', still ? still + ' still in a room' : 'No one is in a room'));
         var a2 = el('div', 'actions');
-        a2.appendChild(btn('End breakouts', 'btn-secondary', function () { send({ t: 'groups', open: false }); }));
+        a2.appendChild(btn('End breakouts', 'outline', function () { send({ t: 'groups', open: false }); }));
         box.appendChild(a2);
       }
       if (ph.phase !== 'running') debriefList(box, ph.phase === 'ended' && room.show !== 'rooms');
@@ -829,16 +831,12 @@
       ((hostR && hostR.help) || []).forEach(function (h) {
         var r = bk.rooms[h.room];
         if (!r) return;
-        var row = el('div', 'p2-ask is-request'), words = el('span'), acts = el('span', 'p2-ask-acts');
-        words.appendChild(el('strong', null, h.name || 'Someone'));
-        words.appendChild(document.createTextNode(' asks you to come to ' + r.name));
-        row.appendChild(words);
+        var row = PC.row({ tag: 'div', icon: 'hand-waving', title: h.name || 'Someone', sub: 'Asks you to come to ' + r.name, cls: 'p2-ask is-request is-wide' }), acts = row.acts;
         if (h.going) row.appendChild(el('span', 'small p2-going', 'You are going'));
-        var go = out('Go to the room', r.link, 'btn-secondary small');
+        var go = out('Go to the room', r.link, 'tonal small');
         if (!h.going) go.addEventListener('click', function () { send({ t: 'roomsGoing', room: h.room }); });
         acts.appendChild(go);
-        acts.appendChild(btn('Done', 'btn-secondary small', function () { send({ t: 'roomsDone', room: h.room }); }));
-        row.appendChild(acts);
+        acts.appendChild(btn('Done', 'text small', function () { send({ t: 'roomsDone', room: h.room }); }));
         box.appendChild(row);
       });
     }
@@ -866,15 +864,15 @@
       if (folded) { var fold = el('details', 'p2-rooms-fold'); fold.appendChild(el('summary', 'small', 'Each room’s work')); box.appendChild(fold); wrap = fold; }
       else box.appendChild(el('p', 'small', 'Each room’s work'));
       var nav = el('div', 'actions'), nx = RV.nextRoom(order, bk.shown || {}, upNow);
-      if (!(room.show === 'rooms' && bk.up == null)) nav.appendChild(btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'btn-secondary small', function () { send({ t: 'roomsUp', room: null }); }));
-      if (nx != null) nav.appendChild(btn((upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'btn-secondary small', function () { putUp(Number(nx)); }));
+      if (!(room.show === 'rooms' && bk.up == null)) nav.appendChild(btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { send({ t: 'roomsUp', room: null }); }));
+      if (nx != null) nav.appendChild(btn((upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'outline small', function () { putUp(Number(nx)); }));
       if (nav.childElementCount) wrap.appendChild(nav);
       order.forEach(function (id) {
         var i = Number(id), r = bk.rooms[i], up = isUp(i);
         var li = el('li', 'p2-room-row');
         li.appendChild(el('span', null, r.name + ' (' + r.members.length + ')'));
         li.appendChild(el('span', 'small p2-room-shows', r.mark ? (linkOf(r) ? 'Their link: ' : 'Their words: ') + (function (t) { return t.length > 60 ? t.slice(0, 59) + '…' : t; })(R.markWords(r.mark)) : 'Nothing marked'));
-        li.appendChild(btn(up ? 'Take it down' : 'Put on stage', 'link-button', function () { if (up) send({ t: 'roomsUp', room: null }); else putUp(i); }));
+        li.appendChild(btn(up ? 'Take it down' : 'Put on stage', 'text', function () { if (up) send({ t: 'roomsUp', room: null }); else putUp(i); }));
         list.appendChild(li);
       });
       wrap.appendChild(list);
@@ -887,9 +885,9 @@
       var w = room.workbook, box = el('section', 'p2-group open-workbook');
       box.appendChild(el('h2', null, w.title));
       box.appendChild(el('p', 'small', L.counted(room.wbCount || 0, 'person has answered', 'people have answered') + (w.open ? '' : '. Closed.')));
-      box.appendChild(btn('Save everyone’s answers to my Drive', 'btn-secondary', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
-      if (wbSaved && wbSaved.id === w.id) box.appendChild(out('Open the answers in Drive', 'https://drive.google.com/file/d/' + wbSaved.file + '/view', 'link-button'));
-      box.appendChild(btn(w.open ? 'Close it' : 'Open it again', 'link-button', function () { send(w.open ? { t: 'workbook', close: true } : { t: 'workbook', open: true }); }));
+      box.appendChild(btn('Save everyone’s answers to my Drive', 'outline', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
+      if (wbSaved && wbSaved.id === w.id) box.appendChild(out('Open the answers in Drive', 'https://drive.google.com/file/d/' + wbSaved.file + '/view', 'text'));
+      box.appendChild(btn(w.open ? 'Close it' : 'Open it again', 'text', function () { send(w.open ? { t: 'workbook', close: true } : { t: 'workbook', open: true }); }));
       pane.appendChild(box);
     }
     function keepAnswers(all) {
@@ -920,7 +918,7 @@
           var picks = a[b.key] || [], row = el('div', 'open-picks');
           b.choices.forEach(function (c, i) {
             var on = picks.indexOf(i) >= 0;
-            var x = btn(c, 'btn-secondary', function () { save(b.key, b.multiple ? (on ? picks.filter(function (n) { return n !== i; }) : picks.concat([i])) : [i]); });
+            var x = btn(c, 'outline', function () { save(b.key, b.multiple ? (on ? picks.filter(function (n) { return n !== i; }) : picks.concat([i])) : [i]); });
             x.setAttribute('aria-pressed', String(on)); row.appendChild(x);
           });
           part.appendChild(row);
@@ -946,7 +944,7 @@
         }
         box.appendChild(part);
       });
-      box.appendChild(btn('Keep a copy', 'btn-secondary', function () { keepCopy(w, a); }));
+      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
       pane.appendChild(box);
     }
     // Meet's panel frame cannot download, so the copy opens in its own
@@ -984,13 +982,13 @@
       var box = el('section', 'p2-group open-workbook');
       box.appendChild(el('h2', null, w.title));
       box.appendChild(el('p', 'small', gone ? 'The room is erased. This panel holds the last of your answers until you close it.' : 'Closed. Your answers leave with the room when the call ends.'));
-      box.appendChild(btn('Keep a copy', 'btn-secondary', function () { keepCopy(w, a); }));
+      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
       pane.appendChild(box);
     }
     // The host's Session tab is the part on now, drawn by the same card as a
     // cohort's leader (PartCard; ADDON-DESIGN.md, "The leader's Session tab is
-    // the part on now"): Before you start, or Say, This part, and The room,
-    // then the run of show. What the room shows now decides This part.
+    // the part on now"): Before you start, or Speaker notes, the part under its kind, and Everyone,
+    // then the run of show. What the room shows now decides the part's kind.
     var SHOWN = ['slides', 'question', 'board', 'page', 'workbook', 'draw', 'card', 'blank'];
     var SHOW_KIND = { slides: 'slides', question: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
     function hostNow(pane) {
@@ -1002,12 +1000,13 @@
       C.phase(started ? 'part' : 'before');
       C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side, canRecord: false }), function (id) { if (id === 'stage') openStage(); });
       var kind = SHOW_KIND[room.show] || null, q = room.question;
+      C.kind(kind, room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url) ? { kind: 'model' } : null);
       var here = Math.max(0, (room.here || 1) - 1), total = 0;
       if (room.show === 'question' && q) total = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {}).total;
-      // Say: this slide's notes, which never leave the panel.
+      // Speaker notes: this slide's notes, which never leave the panel.
       var notes = room.show === 'slides' && mineOnStage() ? SL.notes(talk) : [];
       C.say(notes[room.at] || '');
-      // This part: its own actions, by what it is.
+      // The part's own actions, by what it is.
       var at = R.stopAt(list, room.at, room.shown), st = {};
       if (kind === 'slides') st.slide = { at: at, count: list.length, last: at >= list.length - 1 };
       if (kind === 'question') st = { asked: true, open: true, revealed: !!(q && q.reveal), short: !!(q && q.kind === 'short') };
@@ -1032,23 +1031,23 @@
         }
       } else if (room.show === 'board') {
         part.appendChild(el('p', 'open-q', room.board));
-        if (room.notes.length) part.appendChild(btn(R.isQuestions(room.board) ? 'Remove every question' : 'Remove every idea', 'btn-secondary', function () { send({ t: 'clear' }); }));
+        if (room.notes.length) part.appendChild(btn(R.isQuestions(room.board) ? 'Remove every question' : 'Remove every idea', 'outline', function () { send({ t: 'clear' }); }));
         roomBox.appendChild(el('p', 'small', L.counted(room.notes.length, 'idea', 'ideas')));
         noteList(roomBox, true);
       } else if (room.show === 'page' && room.page) {
         part.appendChild(el('p', 'open-q', room.page.name || 'A page you pasted'));
         if (room.page.url) {
-          part.appendChild(btn('Reload it for everyone', 'btn-secondary', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use }); }));
+          part.appendChild(btn('Reload it for everyone', 'outline', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use }); }));
           part.appendChild(out('Open it in a new tab', room.page.url));
           // A model: how it is used, and one press to change that (ModelModes).
           if (window.ModelPicker) window.ModelPicker.controls(part, room, send);
         }
-        if (newSha) part.appendChild(btn('Show the new version', 'btn-secondary', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
+        if (newSha) part.appendChild(btn('Show the new version', 'outline', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
       } else if (room.show === 'draw') {
-        part.appendChild(btn('Start a new drawing', 'btn-secondary', function () { send({ t: 'draw', clear: true }); }));
+        part.appendChild(btn('Start a new drawing', 'outline', function () { send({ t: 'draw', clear: true }); }));
       } else if (room.show === 'card') {
         part.appendChild(el('div', 'p2-notes', room.card));
-        part.appendChild(btn('Take it down', 'btn-secondary', function () { send({ t: 'card', body: '' }); }));
+        part.appendChild(btn('Take it down', 'outline', function () { send({ t: 'card', body: '' }); }));
         // A question from Questions for everyone, answered now: the list stays.
         if (room.notes.some(function (n) { return n.text === room.card; })) noteList(roomBox, true);
       } else if (started) {
@@ -1068,8 +1067,8 @@
       if (room.workbook) workbookHost(part);
       if (room.breakout) breakoutHost(part);
       else if (room.groups) groupsNow(part, true);
-      if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
-      // The room: answers, who is ready to show (Show is beside each), and
+      if (room.clock) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
+      // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
       C.lines(K.roomLines({ asking: room.show === 'question', dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
@@ -1095,7 +1094,7 @@
     function editRow() {
       var row = el('div', 'p2-ask');
       row.appendChild(el('span', null, 'Editing slides on your stage'));
-      row.appendChild(btn('Done', 'btn-secondary small', stopEditing));
+      row.appendChild(btn('Done', 'outline small', stopEditing));
       return row;
     }
     function guestNow(pane) {
@@ -1113,7 +1112,7 @@
         pane.appendChild(who);
       }
       if (room.keeps) pane.appendChild(el('p', 'small open-keeps', W.keepsLine));
-      if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'btn-secondary', function () { send({ t: 'claim' }); }));
+      if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'outline', function () { send({ t: 'claim' }); }));
       // The host's Everyone else sees card is drawn from the same list.
       var parts = A.guestParts(room);
       function has(k) { return parts.indexOf(k) >= 0; }
@@ -1125,7 +1124,7 @@
       if (has('board')) {
         pane.appendChild(el('h2', null, room.board));
         var f = el('form', 'open-add'), i = field('input', R.isQuestions(room.board) ? 'Ask a question' : 'Propose an idea'); i.maxLength = 280;
-        f.appendChild(i); f.appendChild(btn('Propose', 'btn-secondary', function () { f.requestSubmit(); }));
+        f.appendChild(i); f.appendChild(btn('Propose', 'outline', function () { f.requestSubmit(); }));
         f.lastChild.type = 'submit';
         f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) send({ t: 'note', text: i.value }); i.value = ''; });
         pane.appendChild(f);
@@ -1163,7 +1162,7 @@
         pane.appendChild(el('p', 'small', 'Choose a pile for each card.'));
         pane.appendChild(window.QuestionView.sortField({ piles: L.sortPiles(q), cards: L.sortCards(q), mine: sortDraft.sorted, layout: 'rows', onChange: function (s) { sortDraft.sorted = s; } }).el);
         var sortLine = el('p', 'small'); sortLine.setAttribute('role', 'status');
-        pane.appendChild(btn(a ? 'Change my answer' : 'Send my answer', 'btn-secondary', function () {
+        pane.appendChild(btn(a ? 'Change my answer' : 'Send my answer', 'outline', function () {
           var s = L.cleanSort(sortDraft.sorted, L.sortSize(q), cardsN);
           if (!s) { sortLine.textContent = 'Put every card in a pile.'; return; }
           sortLine.textContent = '';
@@ -1176,19 +1175,19 @@
         if (!rankDraft || rankDraft.id !== q.id) rankDraft = { id: q.id, order: a && a.order && a.order.length === n ? a.order.slice() : q.choices.map(function (c, i) { return i + 1; }) };
         var order = rankDraft.order;
         pane.appendChild(window.QuestionView.rankList(q, order.slice(), function (o) { order = o; rankDraft.order = o; }));
-        pane.appendChild(btn(a ? 'Change my order' : 'Send my order', 'btn-secondary', function () { send({ t: 'answer', id: q.id, order: order }); }));
+        pane.appendChild(btn(a ? 'Change my order' : 'Send my order', 'outline', function () { send({ t: 'answer', id: q.id, order: order }); }));
       } else if (kind === 'short' || kind === 'words') {
         var f = el('form', 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
         i.maxLength = kind === 'words' ? 60 : 1000;
         f.appendChild(i);
-        var s = el('button', 'btn-secondary', a ? 'Change my answer' : 'Send my answer'); s.type = 'submit'; f.appendChild(s);
+        var s = PC.submit(a ? 'Change my answer' : 'Send my answer', 'outline'); f.appendChild(s);
         f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) { send({ t: 'answer', id: q.id, body: i.value }); i.blur(); } });
         pane.appendChild(f);
       } else {
         var labels = kind === 'scale' ? L.scaleLabels(q) : q.choices, picks = a ? (a.picks || [a.choice]) : [];
         var wrap = el('div', 'open-picks');
         labels.forEach(function (label, n) {
-          var b = btn(label, 'btn-secondary', function () {
+          var b = btn(label, 'outline', function () {
             if (kind !== 'multi') return send({ t: 'answer', id: q.id, choice: n + 1 });
             var on = picks.indexOf(n + 1) >= 0;
             send({ t: 'answer', id: q.id, picks: on ? picks.filter(function (x) { return x !== n + 1; }) : picks.concat([n + 1]) });
@@ -1209,15 +1208,15 @@
         v.setAttribute('aria-pressed', String(n.votes.indexOf(you) >= 0));
         v.setAttribute('aria-label', 'Vote for this. ' + n.votes.length + ' so far.');
         li.appendChild(v);
-        if (host || n.by === you) li.appendChild(btn('Remove', 'link-button', function () { send({ t: 'unnote', id: n.id }); }));
+        if (host || n.by === you) li.appendChild(btn('Remove', 'text', function () { send({ t: 'unnote', id: n.id }); }));
         // Questions for everyone (ADDON-DESIGN.md): the host answers one at a
         // time, its words alone on every stage.
         if (host) {
           var up = room.show === 'card' && room.card === n.text;
-          if (!up) li.appendChild(btn('Answer now', 'link-button', function () { send({ t: 'card', body: n.text }); }));
+          if (!up) li.appendChild(btn('Answer now', 'text', function () { send({ t: 'card', body: n.text }); }));
           else {
-            li.appendChild(btn('Back to the questions', 'link-button', function () { send({ t: 'show', show: 'board' }); }));
-            li.appendChild(btn('Done', 'link-button', function () { send({ t: 'unnote', id: n.id }); send({ t: 'show', show: 'board' }); }));
+            li.appendChild(btn('Back to the questions', 'text', function () { send({ t: 'show', show: 'board' }); }));
+            li.appendChild(btn('Done', 'text', function () { send({ t: 'unnote', id: n.id }); send({ t: 'show', show: 'board' }); }));
           }
         }
         ul.appendChild(li);
@@ -1283,7 +1282,7 @@
       slidesKey = key;
       pane.replaceChildren();
       if (editing()) pane.appendChild(editRow());
-      else pane.appendChild(btn(stageUp() ? 'Edit on your stage' : 'Open the stage to edit', 'btn-secondary', startEditing));
+      else pane.appendChild(btn(stageUp() ? 'Edit on your stage' : 'Open the stage to edit', 'outline', startEditing));
       var pics = [];
       try { pics = window.DeckKit ? window.SlidesLib.render(window.SlidesLib.kit(window.DeckKit), text) : []; } catch (e) { pics = []; }
       var grid = el('ol', 'open-film');
@@ -1317,7 +1316,7 @@
       box.appendChild(el('h2', null, 'Keep them in your Drive'));
       if (held && held.name) box.appendChild(el('p', 'small', 'In your Drive as ' + held.name));
       var acts = el('div', 'open-acts');
-      acts.appendChild(btn('Save to my Drive', 'btn-secondary', function () {
+      acts.appendChild(btn('Save to my Drive', 'outline', function () {
         line.textContent = 'Saving to your Drive…';
         var title = (room && room.title) || R.titleOf(talk) || 'A session';
         var P = window.SessionPlan, body = plan && P ? P.session(plan.title || title, plan.parts.map(function (p, i) { return p.kind === 'talk' && i === firstTalk() ? Object.assign({}, p, { slides: talk }) : p; })) : D.session(title, talk);
@@ -1325,7 +1324,7 @@
         D.connect().then(function (token) { return window.SessionMerge.saveOver(D, token, body, held && held.id); })
           .then(function (id) { put(DRIVE, JSON.stringify({ id: id, name: title })); line.textContent = 'Saved in your Drive.'; slidesKey = null; drawSlides(); }, function (e) { line.textContent = e.message; });
       }));
-      acts.appendChild(btn('Open from my Drive', 'btn-secondary', function () {
+      acts.appendChild(btn('Open from my Drive', 'outline', function () {
         line.textContent = 'Reading your Drive…';
         D.connect().then(function (token) { return D.list(token).then(function (l) { driveFiles = { token: token, list: l }; line.textContent = l.length ? '' : 'No sessions in your Drive yet.'; slidesKey = null; drawSlides(); }); }, function (e) { line.textContent = e.message; });
       }));
@@ -1389,7 +1388,7 @@
       var box = el('div', 'is-tool open-tool');
       pane.appendChild(box);
       var head = el('div', 'open-toolback');
-      head.appendChild(btn('All tools', 'btn-secondary small', function () { tool = null; drawTools(); }));
+      head.appendChild(btn('All tools', 'icon', function () { tool = null; drawTools(); }, { icon: 'arrow-left' }));
       head.appendChild(el('h2', null, TOOLS.filter(function (t) { return t[0] === tool; })[0][1]));
       box.appendChild(head);
       var line = el('p', 'small'); line.setAttribute('role', 'status');
@@ -1410,17 +1409,17 @@
     // question per line, each answered in words.
     function workbookTool(pane, line) {
       var mine = plan ? plan.parts.filter(function (p) { return p.kind === 'workbook'; }) : [];
-      if (room && room.workbook && !room.workbook.open) pane.appendChild(btn('Open ' + room.workbook.title + ' again', 'btn-secondary', function () { send({ t: 'workbook', open: true }); done(); }));
+      if (room && room.workbook && !room.workbook.open) pane.appendChild(btn('Open ' + room.workbook.title + ' again', 'outline', function () { send({ t: 'workbook', open: true }); done(); }, { icon: 'arrow-counter-clockwise' }));
       if (mine.length) {
         var g = el('div', 'p2-group'); g.appendChild(el('h3', 'open-label', 'From this session'));
-        mine.forEach(function (p) { g.appendChild(btn(p.title, 'btn-secondary', function () { send({ t: 'workbook', title: p.title, blocks: p.blocks }); done(); })); });
+        mine.forEach(function (p) { g.appendChild(btn(p.title, 'outline', function () { send({ t: 'workbook', title: p.title, blocks: p.blocks }); done(); })); });
         pane.appendChild(g);
       }
       var f = el('form', 'open-add is-stack');
       var t = field('input', 'Its name'); t.maxLength = 120;
       var qs = field('textarea', 'Questions, one per line'); qs.rows = 4;
       f.appendChild(t); f.appendChild(qs);
-      var s = el('button', 'btn-primary', 'Give everyone this workbook'); s.type = 'submit'; f.appendChild(s);
+      var s = PC.submit('Give everyone this workbook', 'primary'); f.appendChild(s);
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         var blocks = qs.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 30).map(function (x) { return { type: 'free', text: x }; });
@@ -1431,8 +1430,8 @@
     }
     // One drawing on every stage that anyone in the call adds to.
     function drawTool(pane) {
-      pane.appendChild(btn(room && room.show === 'draw' ? 'The drawing is up' : 'Put the drawing up', 'btn-primary', function () { send({ t: 'draw' }); done(); }));
-      pane.appendChild(btn('Start a new drawing', 'btn-secondary', function () { send({ t: 'draw', clear: true }); done(); }));
+      pane.appendChild(btn(room && room.show === 'draw' ? 'The drawing is up' : 'Put the drawing up', 'primary', function () { send({ t: 'draw' }); done(); }));
+      pane.appendChild(btn('Start a new drawing', 'outline', function () { send({ t: 'draw', clear: true }); done(); }));
     }
     // Breakout rooms are fresh Meet calls (ADDON-DESIGN.md, open rooms rule
     // 11): the press makes one call per room in the host's Google account and
@@ -1444,7 +1443,7 @@
       var said = el('p', 'small'); said.setAttribute('role', 'status');
       if (o.count) box.appendChild(o.count);
       box.appendChild(paste);
-      var go = btn('Send everyone to a room', 'btn-primary', function () {
+      var go = btn('Send everyone to a room', 'primary', function () {
         var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(paste.value);
         if (planned.length >= 2) return o.sent(planned);
         if (!paste.hidden && pasted.length >= 2) return o.sent(pasted);
@@ -1510,8 +1509,8 @@
       } }));
     }
     function workTool(pane) {
-      if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'btn-secondary', function () { send({ t: 'works', open: false }); done(); }));
-      pane.appendChild(btn(W.askWorkButton, 'btn-primary', function () { send({ t: 'works', open: true }); done(); }));
+      if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'outline', function () { send({ t: 'works', open: false }); done(); }));
+      pane.appendChild(btn(W.askWorkButton, 'primary', function () { send({ t: 'works', open: true }); done(); }));
     }
     // A model from Ideas at Play on every stage, used one of three ways (ModelPicker, ModelModes).
     // While a model is up its radios show how it is used now; before, the host's last pick.
@@ -1524,7 +1523,7 @@
     function choose(list, at, fn) {
       var row = el('div', 'open-picks is-row');
       list.forEach(function (x) {
-        var b = btn(x[1], 'btn-secondary', function () {
+        var b = btn(x[1], 'outline', function () {
           row.querySelectorAll('button').forEach(function (n) { n.setAttribute('aria-pressed', String(n === b)); });
           fn(x[0]);
         });
@@ -1562,7 +1561,7 @@
       g.appendChild(choose(kinds, kind, fit));
       fit(kind);
       [prompt, g, choices, ends, dotRow, markRow, piles, cards, lab, afterLab].forEach(function (n) { pane.appendChild(n); });
-      pane.appendChild(btn('Ask everyone', 'btn-secondary', function () {
+      pane.appendChild(btn('Ask everyone', 'outline', function () {
         var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: kind === 'dot' ? dots : kind === 'mark' ? marks : 5, low: low.value, high: high.value, piles: piles.value, cards: cards.value });
         if (q.error) return (line.textContent = q.error);
         send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked && q.kind !== 'mark' && q.kind !== 'dot', seeAfter: after.checked && q.kind !== 'short' });
@@ -1575,11 +1574,11 @@
     function boardTool(pane, line) {
       var p = field('input', 'What should everyone propose?', room.board || ''); p.maxLength = 500;
       pane.appendChild(p);
-      pane.appendChild(btn(room.board && p.value === room.board ? 'Put it back on the stage' : 'Ask for ideas', 'btn-secondary', function () {
+      pane.appendChild(btn(room.board && p.value === room.board ? 'Put it back on the stage' : 'Ask for ideas', 'outline', function () {
         if (!p.value.trim()) return (line.textContent = 'Say what everyone should propose first.');
         send({ t: 'board', prompt: p.value }); done();
       }));
-      pane.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
+      pane.appendChild(btn('Questions for everyone', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
     }
     // Show a website: the host's own sites to choose from, or any link pasted
     // whole. A link is read the way it was meant (RoomLib.siteOf): a GitHub
@@ -1637,7 +1636,7 @@
     }
     function siteTool(pane, line) {
       var f = el('form', 'open-add'), u = field('input', 'Paste a link'); u.inputMode = 'url'; u.autocomplete = 'off';
-      var go = el('button', 'btn-secondary', 'Show'); go.type = 'submit';
+      var go = PC.submit('Show', 'outline');
       f.appendChild(u); f.appendChild(go);
       f.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -1675,20 +1674,20 @@
       pane.appendChild(label);
       var row = el('div', 'open-picks is-row');
       [1, 2, 3, 5, 10].forEach(function (m) {
-        row.appendChild(btn(m + ' min', 'btn-secondary', function () { send({ t: 'clock', seconds: m * 60, label: label.value }); done(); }));
+        row.appendChild(btn(m + ' min', 'outline', function () { send({ t: 'clock', seconds: m * 60, label: label.value }); done(); }));
       });
       pane.appendChild(row);
       if (room && room.clock) {
         var run = el('div', 'open-picks is-row');
-        run.appendChild(btn('−30 sec', 'btn-secondary small', function () { send({ t: 'clockAdd', seconds: -30 }); }));
-        run.appendChild(btn('+30 sec', 'btn-secondary small', function () { send({ t: 'clockAdd', seconds: 30 }); }));
+        run.appendChild(btn('−30 sec', 'outline small', function () { send({ t: 'clockAdd', seconds: -30 }); }));
+        run.appendChild(btn('+30 sec', 'outline small', function () { send({ t: 'clockAdd', seconds: 30 }); }));
         pane.appendChild(run);
       }
     }
     function messageTool(pane, line) {
       var m = field('textarea', 'What everyone should see'); m.rows = 3; m.maxLength = 400;
       pane.appendChild(m);
-      pane.appendChild(btn('Put it on the stage', 'btn-secondary', function () {
+      pane.appendChild(btn('Put it on the stage', 'outline', function () {
         if (!m.value.trim()) return (line.textContent = 'Write it first.');
         send({ t: 'card', body: m.value }); done();
       }));
@@ -1700,7 +1699,7 @@
 
     function nameField(pane, saved) {
       var f = el('form', 'open-add'), i = field('input', 'Your name', client.name()); i.maxLength = 60; i.autocomplete = 'name';
-      var s = el('button', 'btn-secondary', 'Save'); s.type = 'submit';
+      var s = PC.submit('Save', 'outline');
       f.appendChild(i); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; i.blur(); if (saved) saved(); });
       pane.appendChild(f);
@@ -1718,7 +1717,7 @@
       var p = el('p', 'small p2-name-line');
       if (ask.kind === 'line') { p.appendChild(el('strong', null, ask.text)); p.appendChild(document.createTextNode(' ')); }
       else p.appendChild(document.createTextNode(ask.text + ' '));
-      p.appendChild(btn(ask.button, 'link-button', function () { nameOpen = true; drawYoursName(); var i = yoursName.querySelector('input'); if (i) i.focus(); }));
+      p.appendChild(btn(ask.button, 'text', function () { nameOpen = true; drawYoursName(); var i = yoursName.querySelector('input'); if (i) i.focus(); }));
       yoursName.appendChild(p);
     }
     function drawPeople() {
@@ -1737,7 +1736,7 @@
       room.people.forEach(function (p) {
         var li = el('li');
         li.appendChild(el('span', null, (p.name || 'Guest') + (p.id === you ? ' (you)' : '')));
-        if (p.id !== you) li.appendChild(btn(W.makeLeader, 'link-button', function () { send({ t: 'hand', to: p.id, name: p.name }); }));
+        if (p.id !== you) li.appendChild(btn(W.makeLeader, 'text', function () { send({ t: 'hand', to: p.id, name: p.name }); }));
         ul.appendChild(li);
       });
       inRoom.appendChild(ul);
@@ -1746,7 +1745,7 @@
       g.appendChild(el('h2', null, W.withoutAddon));
       var url = R.link(location.origin, o.code);
       g.appendChild(el('p', 'small open-link', url));
-      var copy = btn('Copy the link', 'btn-secondary', function () {
+      var copy = btn('Copy the link', 'outline', function () {
         Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Select the link above to copy it'; });
       });
       g.appendChild(copy);
@@ -1756,9 +1755,9 @@
       var wb = room && room.workbook;
       if (wb && room.wbCount && !(wbSaved && wbSaved.id === wb.id)) {
         end.appendChild(el('p', 'small', L.counted(room.wbCount, 'person’s', 'people’s') + ' answers to ' + wb.title + ' are not saved. Ending erases them.'));
-        end.appendChild(btn('Save everyone’s answers to my Drive', 'btn-secondary', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
+        end.appendChild(btn('Save everyone’s answers to my Drive', 'outline', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
       }
-      end.appendChild(btn(confirmEnd ? 'Yes, end it and erase everything' : 'End the session', 'btn-secondary', function () {
+      end.appendChild(btn(confirmEnd ? 'Yes, end it and erase everything' : 'End the session', 'outline', function () {
         if (!confirmEnd) { confirmEnd = true; return drawPeople(); }
         confirmEnd = false; send({ t: 'end' });
       }));
@@ -1782,7 +1781,7 @@
         bar.appendChild(b);
       });
       var st = el('div', 'open-stances');
-      RX.STANCES.forEach(function (s) { st.appendChild(btn(s.label, 'btn-secondary', function () { send({ t: 'stance', stance: s.id }); })); });
+      RX.STANCES.forEach(function (s) { st.appendChild(btn(s.label, 'outline', function () { send({ t: 'stance', stance: s.id }); })); });
       F.low.appendChild(bar); F.low.appendChild(st);
     }
     document.addEventListener('keydown', function (e) {

@@ -1,43 +1,64 @@
 // The leader's Session tab, drawn (ADDON-DESIGN.md, "The leader's Session tab
-// is the part on now"): Before you start, or the part on now as Say, This
-// part, and The room, with the run of show under it. One part for every panel
-// that leads: the cohort's (addon.js) and the open room's (open-room.js) each
-// fill it from their own data, and what goes in it is decided by PartCardLib.
+// is the part on now"): Before you start, or the part on now as Speaker
+// notes, the part's own actions under its kind (Question, Slides, Board ...)
+// with Change this part in that heading's menu, and Everyone, with the run of
+// show under it. Headings name what the leader sees, never the code's own
+// sections ("This part", "Adjust"; Ben, December 4, 2026), and every control
+// comes from PanelControls (ADDON-DESIGN.md, "Controls in the panel"). One
+// part for every panel that leads: the cohort's (addon.js) and the open
+// room's (open-room.js) each fill it from their own data, and what goes in it
+// is decided by PartCardLib.
 //
 // PartCard.mount(box) returns the card. Its sections keep their places; what a
 // moment does not need is hidden, never moved (rule 7).
 (function () {
-  var K = window.PartCardLib;
-  if (!K) return;
+  var K = window.PartCardLib, C = window.PanelControls;
+  if (!K || !C) return;
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function btn(label, cls, fn) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function section(cls, title) {
+  // A section: its heading is an icon and the words for what is in it, with
+  // room at the end of the heading's row for the section's own menu.
+  function section(cls, title, icon) {
     var s = el('section', 'pc-sec ' + cls);
     s.setAttribute('aria-label', title);
-    s.appendChild(el('h2', 'pc-head', title));
+    var row = el('div', 'pc-head-row');
+    var h = el('h2', 'pc-head');
+    h.appendChild(C.icon(icon));
+    h.appendChild(el('span', 'pc-head-text', title));
+    row.appendChild(h);
+    s.appendChild(row);
+    s.headRow = row; s.heading = h;
     return s;
   }
-  function shown(n) { return Array.prototype.some.call(n.children, function (c) { return !c.hidden && !c.classList.contains('pc-head'); }); }
+  function retitle(s, title, icon) {
+    var t = s.heading.querySelector('.pc-head-text');
+    if (t.textContent === title) return;
+    t.textContent = title;
+    s.heading.replaceChild(C.icon(icon), s.heading.firstChild);
+    s.setAttribute('aria-label', title);
+  }
+  function shown(n) { return Array.prototype.some.call(n.children, function (c) { return !c.hidden && !c.classList.contains('pc-head-row'); }); }
 
   function mount(box) {
     var card = el('div', 'pc');
     var goal = el('p', 'pc-goal'); goal.hidden = true;
-    var before = section('pc-before', 'Before you start');
+    var before = section('pc-before', 'Before you start', 'check-circle');
     var beforeRows = el('ul', 'pc-toggles'); before.appendChild(beforeRows);
     var beforeExtra = el('div', 'pc-extra'); before.appendChild(beforeExtra);
-    var say = section('pc-say', 'Say');
+    var say = section('pc-say', 'Speaker notes', 'chat-text');
     var sayBox = el('div', 'pc-say-box'); sayBox.tabIndex = 0; say.appendChild(sayBox);
-    var part = section('pc-part', 'This part');
+    // The part's own actions, under its kind's name: Question, Slides, Board.
+    var part = section('pc-part', 'On now', 'play');
     var acts = el('div', 'actions pc-acts'); part.appendChild(acts);
     var partExtra = el('div', 'pc-extra'); part.appendChild(partExtra);
-    var adjust = el('details', 'pc-adjust');
-    adjust.appendChild(el('summary', null, 'Adjust'));
-    var adjustBody = el('div', 'pc-adjust-body'); adjust.appendChild(adjustBody);
-    part.appendChild(adjust);
-    var room = section('pc-room', 'The room');
+    // Change this part (its minutes, its clock, what the stage shows, the Plan
+    // page) is a rare job, so it is the heading's menu.
+    var adjustBody = el('div', 'pc-adjust-body');
+    var adjust = C.menu({ label: 'Change this part', title: 'Change this part', body: adjustBody, cls: 'pc-adjust' });
+    part.headRow.appendChild(adjust);
+    var room = section('pc-room', 'Everyone', 'users');
     var roomLines = el('ul', 'pc-lines'); room.appendChild(roomLines);
     var roomBox = el('div', 'pc-extra'); room.appendChild(roomBox);
-    var run = section('pc-run', 'Run of show');
+    var run = section('pc-run', 'Run of show', 'list-numbers');
     var runList = el('ol', 'pc-run-list'); run.appendChild(runList);
     var confirm = el('div', 'pc-confirm'); confirm.hidden = true; confirm.setAttribute('role', 'status'); run.appendChild(confirm);
     [goal, before, say, part, room].forEach(function (n) { card.appendChild(n); });
@@ -56,6 +77,8 @@
       el: card, run: run, before: beforeExtra, part: partExtra, room: roomBox, adjust: adjustBody, adjustBox: adjust, sync: sync,
       // 'before' (the session has not begun) or 'part'.
       phase: function (p) { phase = p; sync(); },
+      // The part's kind (PartCardLib.cardKind) names its section.
+      kind: function (kind, p) { var h = K.kindHead(kind, p); retitle(part, h.text, h.icon); },
       goal: function (text) { if (goal.textContent !== (text || '')) goal.textContent = text || ''; goal.hidden = !text || phase === 'before'; },
       // rows: PartCardLib.beforeRows; onRow(id) when a row's button is pressed.
       beforeRows: function (rows, onRow) {
@@ -64,10 +87,8 @@
         drawn.before = key;
         beforeRows.replaceChildren();
         rows.forEach(function (r) {
-          var li = el('li', 'pc-toggle');
-          li.appendChild(el('span', 'pc-toggle-name', r.label));
-          li.appendChild(el('span', 'pc-state' + (r.on ? ' is-on' : ''), r.on ? 'On' : 'Off'));
-          if (r.act) li.appendChild(btn(r.act, 'btn-secondary small', function () { onRow(r.id); })).setAttribute('aria-label', r.act + ': ' + r.label);
+          var b = r.act ? C.b(r.act, 'tonal small', function () { onRow(r.id); }, { icon: r.icon && r.act !== 'Stop' ? r.icon : null, aria: r.act + ': ' + r.label }) : null;
+          var li = C.row({ icon: r.icon, title: r.label, sub: r.on ? 'On' : 'Off', actions: [b], cls: 'pc-toggle' + (r.on ? ' is-on' : '') });
           beforeRows.appendChild(li);
         });
         sync();
@@ -82,15 +103,18 @@
         sayBox.scrollTop = 0;
         sync();
       },
-      // list: PartCardLib.actions; onAct(id). The first is the card's one
-      // strong action; the bar's Next stays the view's only filled button.
+      // list: PartCardLib.actions; onAct(id). Each is tonal, with its icon;
+      // Back and Forward through slides are the icons every deck uses. The
+      // bar's Next stays the view's only filled button.
       actions: function (list, onAct) {
         var key = JSON.stringify(list);
         if (key === drawn.acts) return;
         drawn.acts = key;
         acts.replaceChildren();
-        list.forEach(function (a) {
-          var b = btn(a.label, 'btn-secondary', function () { onAct(a.id); });
+        list.forEach(function (a, i) {
+          var slide = a.id === 'back' || a.id === 'forward';
+          var b = slide ? C.b(a.id === 'back' ? 'Previous slide' : 'Next slide', 'tonal ' + (a.id === 'back' ? 'pc-slide-back' : 'pc-slide-next'), function () { onAct(a.id); }, { icon: a.id === 'back' ? 'caret-left' : 'caret-right', trail: a.id === 'forward' })
+            : C.b(a.label, i === 0 ? 'tonal' : 'outline', function () { onAct(a.id); });
           b.disabled = !!a.disabled;
           acts.appendChild(b);
         });
@@ -116,7 +140,9 @@
           var li = el('li', 'pc-row is-' + r.state);
           var b = el('button', 'pc-row-btn'); b.type = 'button';
           if (r.state === 'now') b.setAttribute('aria-current', 'step');
-          b.appendChild(el('span', 'pc-row-n', r.state === 'done' ? '✓' : String(r.n)));
+          var n = el('span', 'pc-row-n');
+          if (r.state === 'done') n.appendChild(C.icon('check')); else n.textContent = String(r.n);
+          b.appendChild(n);
           var text = el('span', 'pc-row-text');
           var top = el('span', 'pc-row-top');
           top.appendChild(el('span', 'pc-row-kind', r.kind));
@@ -132,8 +158,8 @@
             if (!words) return o.onPick(r.key);
             confirm.replaceChildren(el('span', null, words));
             var row = el('span', 'actions');
-            row.appendChild(btn('Go', 'btn-secondary small', function () { confirm.hidden = true; o.onPick(r.key); }));
-            row.appendChild(btn('Stay', 'btn-secondary small', function () { confirm.hidden = true; }));
+            row.appendChild(C.b('Go', 'tonal small', function () { confirm.hidden = true; o.onPick(r.key); }));
+            row.appendChild(C.b('Stay', 'text small', function () { confirm.hidden = true; }, { icon: false }));
             confirm.appendChild(row);
             confirm.hidden = false;
             li.appendChild(confirm);

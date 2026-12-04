@@ -25,7 +25,9 @@
 (function () {
   var V = window.VideoSyncLib;
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function btn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
+  var PC = window.PanelControls;
+  function btn(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
 
   function sourceOf(part) { return part && part.url ? V.parseSource(part.url) : null; }
   function sameSrc(a, b) { return !!a && !!b && a.kind === b.kind && (a.kind === 'file' ? a.url === b.url : a.id === b.id); }
@@ -67,12 +69,12 @@
 
     if (!up) {
       if (planned) {
-        card.appendChild(btn('Put the video up', 'btn-primary', function () { putUp(ctx, planned, part.title, line); }));
+        card.appendChild(btn('Put the video up', 'primary', function () { putUp(ctx, planned, part.title, line); }));
       } else {
         // A leader can put any video up from the card, as the Plan page would.
         var f = el('form', 'vp-add'), u = el('input');
         u.inputMode = 'url'; u.autocomplete = 'off'; u.placeholder = 'Paste a video link'; u.setAttribute('aria-label', 'Paste a video link');
-        var go = el('button', 'btn-secondary', 'Show'); go.type = 'submit';
+        var go = PC.submit('Show', 'outline');
         f.appendChild(u); f.appendChild(go);
         f.addEventListener('submit', function (e) {
           e.preventDefault();
@@ -103,13 +105,13 @@
     box.__vpTimer = setInterval(tick, 1000);
 
     var row = el('div', 'vp-row');
-    row.appendChild(v.playing ? btn('Pause', 'btn-primary', function () { ctx.send('video', { playing: false }); })
-      : btn('Play', 'btn-primary', function () { ctx.send('video', { playing: true }); }));
-    row.appendChild(btn('Back 10 s', 'btn-secondary', function () { ctx.send('video', { by: -10 }); }));
+    row.appendChild(v.playing ? btn('Pause', 'primary', function () { ctx.send('video', { playing: false }); })
+      : btn('Play', 'primary', function () { ctx.send('video', { playing: true }); }));
+    row.appendChild(btn('Back 10 s', 'outline', function () { ctx.send('video', { by: -10 }); }));
     card.appendChild(row);
     card.appendChild(el('p', 'vp-watch', V.watchLine(v.watch)));
-    if (room && room.show !== 'video') card.appendChild(btn('Show the video again', 'btn-secondary small', function () { ctx.send('show', { show: 'video' }); }));
-    card.appendChild(btn('Take it down', 'link-button', function () { ctx.send('video', { off: true }); }));
+    if (room && room.show !== 'video') card.appendChild(btn('Show the video again', 'outline small', function () { ctx.send('show', { show: 'video' }); }));
+    card.appendChild(btn('Take it down', 'text', function () { ctx.send('video', { off: true }); }));
     card.appendChild(line);
   }
 

@@ -11,6 +11,7 @@
 //   copies, in a cohort: { list, peek, open(user), back() } (each learner's saved copy)
 // ModelPicker.credit(url) -> Promise of { title, author, url } or null
 (function (root) {
+  var PC = root.PanelControls;
   // The list as Ideas at Play has it today, read daily by a Worker
   // (tools/ideas-at-play/worker; Ben, December 3, 2026), and this site's own
   // copy of it if the Worker does not answer within a few seconds.
@@ -158,7 +159,7 @@
     var use = MM.useOf(room.page), next = MM.nextUse(use);
     var row = el('div', 'actions');
     row.appendChild(el('span', 'small', MM.nameOf(use)));
-    var b = el('button', 'btn-secondary small', next.label); b.type = 'button';
+    var b = PC.b(next.label, 'outline small', null, { icon: 'cube' });
     b.addEventListener('click', function () { send({ t: 'muse', use: next.use }); });
     row.appendChild(b);
     box.appendChild(row);
@@ -170,14 +171,14 @@
     if (root.UI && root.UI.visibility) wrap.appendChild(root.UI.visibility('staff', MM.WORDS.theirCopies));
     var names = el('div', 'open-picks is-row');
     copies.list.forEach(function (c) {
-      var nb = el('button', 'btn-secondary small', c.name); nb.type = 'button';
+      var nb = PC.b(c.name, 'outline small', null, { icon: 'user' });
       nb.setAttribute('aria-pressed', String(copies.peek === c.user));
       if (c.updated) nb.title = 'Saved ' + new Date(c.updated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
       nb.addEventListener('click', function () { if (copies.peek === c.user) copies.back(); else copies.open(c.user); });
       names.appendChild(nb);
     });
     wrap.appendChild(names);
-    if (copies.peek) { var bb = el('button', 'btn-secondary small', MM.WORDS.backToYours); bb.type = 'button'; bb.addEventListener('click', copies.back); wrap.appendChild(bb); }
+    if (copies.peek) { var bb = PC.b(MM.WORDS.backToYours, 'outline small', null, { icon: 'arrow-u-up-left' }); bb.addEventListener('click', copies.back); wrap.appendChild(bb); }
     box.appendChild(wrap);
   }
 

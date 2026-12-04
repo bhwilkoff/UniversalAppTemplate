@@ -21,8 +21,10 @@
   var POLL = 15000;
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function button(label, cls, onClick) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', onClick); return b; }
-  function link(label, cls, href) { var a = el('a', cls, label); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
+  var PC = window.PanelControls;
+  function button(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
+  function link(label, v, href, extra) { return PC.link(label, href, v, extra); }
 
   // opts: db, cohort, session, meId, teaching, groups (with
   // group_members), people (enrollments with user_id), names { id: name }
@@ -146,26 +148,26 @@
           card.appendChild(asking);
         }
         var acts = el('div', 'actions');
-        if (opts.showLinks !== false && c.url) acts.appendChild(link(opts.teaching && !c.mine ? 'Visit its room' : 'Join your group’s room', c.mine ? 'btn-primary' : 'btn-secondary', c.url));
+        if (opts.showLinks !== false && c.url) acts.appendChild(link(opts.teaching && !c.mine ? 'Visit its room' : 'Join your group’s room', c.mine ? 'primary' : 'outline', c.url));
         var boardHref = opts.boardLink && (opts.teaching || boards[c.id]) ? opts.boardLink(c.id) : null;
-        if (boardHref) acts.appendChild(link(opts.teaching && !boards[c.id] ? 'Make its board' : 'The room’s board', 'btn-secondary', boardHref));
+        if (boardHref) acts.appendChild(link(opts.teaching && !boards[c.id] ? 'Make its board' : 'The room’s board', 'outline', boardHref));
         var status = el('span', 'small'); status.setAttribute('role', 'status');
         if (canMove(g)) {
           if (!place.done) {
-            acts.appendChild(button(place.started ? 'Next step' : 'Start the first turn', 'btn-secondary', function () {
+            acts.appendChild(button(place.started ? 'Next step' : 'Start the first turn', 'outline', function () {
               var next = place.started ? R.advance(c.state, order, steps) : R.start(order);
               write(g, { step: next.step, presenter: next.presenter }, status);
             }));
           } else {
-            acts.appendChild(button('Start the turns again', 'btn-secondary', function () {
+            acts.appendChild(button('Start the turns again', 'outline', function () {
               var first = R.start(order);
               write(g, { step: first.step, presenter: first.presenter }, status);
             }));
           }
           if (opts.teaching && c.helpAt) {
-            acts.appendChild(button('I am here', 'btn-secondary', function () { write(g, { help_at: null }, status); }));
+            acts.appendChild(button('I am here', 'outline', function () { write(g, { help_at: null }, status); }));
           } else if (!opts.teaching && c.helpAt) {
-            acts.appendChild(button('We are fine now', 'btn-secondary', function () { write(g, { help_at: null }, status); }));
+            acts.appendChild(button('We are fine now', 'outline', function () { write(g, { help_at: null }, status); }));
           }
           // A room calls its leader with the room card's Ask your leader to
           // come; help_at is only cleared here (ADDON-DESIGN.md, December 4, 2026).

@@ -24,5 +24,7 @@ test('Bookmark this moment lives in the title row', () => {
   const mark = read('addon.js');
   const fn = mark.slice(mark.indexOf('function drawMark'), mark.indexOf('function drawMark') + 4000);
   assert.match(fn, /markSlot\(\)/);
-  assert.doesNotMatch(fn, /button\('Bookmark this moment'/);
+  // An icon in the title row (ADDON-DESIGN.md, Controls in the panel), never a button of words.
+  assert.match(fn, /button\('Bookmark this moment', 'icon p2-mark-btn'/);
+  assert.doesNotMatch(fn, /button\('Bookmark this moment', '(primary|tonal|outline|text)/);
 });

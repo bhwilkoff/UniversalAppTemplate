@@ -80,6 +80,7 @@ light and dark.
 | Show your work, Show a website, Ask for work (an open room's showing; ADDON-DESIGN.md, Words for the session in the call) | Show my app, Your app, Try my app (app words are a weekly cohort's only) |
 | leader (whoever runs an open room's session) | host |
 | One choice, Several choices (ways to answer, on the Plan page and in the panel) | Choose one, Choose any, Any choices, Sentences |
+| In the panel's Session tab: the part's kind as its heading (Question, Slides, Board), Speaker notes, Everyone, Change this part (the heading's menu); Tools' groups Stage, Any time, Session (ADDON-DESIGN.md, Controls in the panel) | This part, Adjust, Say, The room, Unplanned |
 | Overview (an area's first page) | desk, dashboard (the site's metaphors are teaching and performance: run of show, scenes, main stage, rehearsal, the showing; Ben, October 21, 2026) |
 
 ## The parts
@@ -240,6 +241,9 @@ Sections of one thing as a row of links, each with its own address
 (`?t=`), the current one marked by weight and an underline; switching does
 not reload, and the address always changes, so a section can be shared.
 Items that do not fit fold into "More". Never stacked under another row.
+
+### Panel controls — `PanelControls` (ADDON-DESIGN.md, Controls in the panel)
+Every control in a panel in Meet, made in `assets/panel-controls.js` and nowhere else: `PanelControls.b(words, weight, onPress)` for a button, `.link` for a link that acts like one, `.submit` for a form's button, `.menu` for a ⋮ menu of rarer actions, `.row` for a list row (a leading icon, a title with a line under it, actions at its end), `.segmented` for modes, and `.stepper` for time (minus one, plus one, plus five). The weight is one of six: primary (filled, one per view), tonal, outline, text, icon, and danger. A button's words choose its icon from one table (`PanelControls.ICONS`), so a verb looks the same in every card, and an icon alone always carries its words as a tooltip and an aria-label. Outside Meet the same controls keep the site's button shapes and gain only their icons. Never a hand-made `btn-` class in a panel's code. *Check: `tools/test/panel-controls.test.mjs`.*
 
 ### Segmented control (R§6.16)
 Filters one list in place: two to five noun choices, buttons with

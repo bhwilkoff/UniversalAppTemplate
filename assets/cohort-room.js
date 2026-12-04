@@ -6,7 +6,9 @@
 // CohortRoom.start({ code, teaching, name, onChange }) -> { state, send, siteTool, clockTool, voteTool, learnerNow, stanceRow, close }
 (function () {
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function btn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
+  var PC = window.PanelControls;
+  function btn(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
   function field(tag, label, value) { var i = el(tag); i.setAttribute('aria-label', label); i.placeholder = label; if (value) i.value = value; return i; }
 
   function start(o) {
@@ -42,7 +44,7 @@
       if (up) {
         var row = el('div', 'actions');
         row.appendChild(el('span', 'small', 'Showing ' + (room.page.name || 'a model')));
-        row.appendChild(btn('Take it down', 'btn-secondary small', takeDown));
+        row.appendChild(btn('Take it down', 'outline small', takeDown));
         box.appendChild(row);
         window.ModelPicker.controls(box, room, send, o.copies ? o.copies(room) : null);
       }
@@ -52,7 +54,7 @@
     function siteTool(box, done) {
       var line = el('p', 'small'); line.setAttribute('role', 'status');
       var f = el('form', 'open-add'), u = field('input', 'Paste a link'); u.inputMode = 'url'; u.autocomplete = 'off';
-      var go = el('button', 'btn-secondary', 'Show'); go.type = 'submit';
+      var go = PC.submit('Show', 'outline');
       f.appendChild(u); f.appendChild(go);
       function showUrl(href, name) {
         line.textContent = 'Checking that it can be shown…';
@@ -89,7 +91,7 @@
       if (room && room.on && room.show === 'page' && room.page) {
         var row = el('div', 'actions');
         row.appendChild(el('span', 'small', 'Showing ' + (room.page.name || 'a website')));
-        row.appendChild(btn('Take it down', 'btn-secondary small', takeDown));
+        row.appendChild(btn('Take it down', 'outline small', takeDown));
         box.appendChild(row);
       }
     }
@@ -100,14 +102,14 @@
       box.appendChild(label);
       var row = el('div', 'open-picks is-row');
       [1, 2, 3, 5, 10].forEach(function (m) {
-        row.appendChild(btn(m + ' min', 'btn-secondary', function () { send({ t: 'clock', seconds: m * 60, label: label.value }); }));
+        row.appendChild(btn(m + ' min', 'outline', function () { send({ t: 'clock', seconds: m * 60, label: label.value }); }));
       });
       box.appendChild(row);
       if (room && room.clock) {
         var run = el('div', 'open-picks is-row');
-        run.appendChild(btn('−30 sec', 'btn-secondary small', function () { send({ t: 'clockAdd', seconds: -30 }); }));
-        run.appendChild(btn('+30 sec', 'btn-secondary small', function () { send({ t: 'clockAdd', seconds: 30 }); }));
-        run.appendChild(btn('Stop the clock', 'btn-secondary small', function () { send({ t: 'clock', seconds: 0 }); }));
+        run.appendChild(btn('−30 sec', 'outline small', function () { send({ t: 'clockAdd', seconds: -30 }); }));
+        run.appendChild(btn('+30 sec', 'outline small', function () { send({ t: 'clockAdd', seconds: 30 }); }));
+        run.appendChild(btn('Stop the clock', 'outline small', function () { send({ t: 'clock', seconds: 0 }); }));
         box.appendChild(run);
       }
     }
@@ -121,15 +123,15 @@
         v.setAttribute('aria-pressed', String(n.votes.indexOf(you) >= 0));
         v.setAttribute('aria-label', 'Vote for this. ' + n.votes.length + ' so far.');
         li.appendChild(v);
-        if (host || n.by === you) li.appendChild(btn('Remove', 'link-button', function () { send({ t: 'unnote', id: n.id }); }));
+        if (host || n.by === you) li.appendChild(btn('Remove', 'text', function () { send({ t: 'unnote', id: n.id }); }));
         // Questions for everyone (ADDON-DESIGN.md): the host answers one at a
         // time, its words alone on every stage.
         if (host) {
           var up = room.show === 'card' && room.card === n.text;
-          if (!up) li.appendChild(btn('Answer now', 'link-button', function () { send({ t: 'card', body: n.text }); }));
+          if (!up) li.appendChild(btn('Answer now', 'text', function () { send({ t: 'card', body: n.text }); }));
           else {
-            li.appendChild(btn('Back to the questions', 'link-button', function () { send({ t: 'show', show: 'board' }); }));
-            li.appendChild(btn('Done', 'link-button', function () { send({ t: 'unnote', id: n.id }); send({ t: 'show', show: 'board' }); }));
+            li.appendChild(btn('Back to the questions', 'text', function () { send({ t: 'show', show: 'board' }); }));
+            li.appendChild(btn('Done', 'text', function () { send({ t: 'unnote', id: n.id }); send({ t: 'show', show: 'board' }); }));
           }
         }
         ul.appendChild(li);
@@ -139,7 +141,7 @@
     function proposeForm(box) {
       var q = room && R.isQuestions(room.board);
       var f = el('form', 'open-add'), i = field('input', q ? 'Ask a question' : 'Propose an idea'); i.maxLength = 280;
-      var s = el('button', 'btn-secondary', q ? 'Ask' : 'Propose'); s.type = 'submit';
+      var s = PC.submit(q ? 'Ask' : 'Propose', 'outline');
       f.appendChild(i); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) send({ t: 'note', text: i.value }); i.value = ''; });
       box.appendChild(f);
@@ -150,12 +152,12 @@
     function voteTool(box) {
       var open = room && room.on && room.show === 'board';
       var f = el('form', 'open-add'), p = field('input', 'What should everyone propose?', room && room.board ? room.board : ''); p.maxLength = 500;
-      var s = el('button', 'btn-secondary', open ? 'Change the prompt' : 'Open it'); s.type = 'submit';
+      var s = PC.submit(open ? 'Change the prompt' : 'Open it', 'outline', { icon: open ? 'pencil-simple' : 'paper-plane-right' });
       f.appendChild(p); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (p.value.trim()) send({ t: 'board', prompt: p.value }); });
       box.appendChild(f);
-      if (!open) box.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
-      if (room && room.board && !open) box.appendChild(btn('Show it again', 'btn-secondary small', function () { send({ t: 'show', show: 'board' }); }));
+      if (!open) box.appendChild(btn('Questions for everyone', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
+      if (room && room.board && !open) box.appendChild(btn('Show it again', 'outline small', function () { send({ t: 'show', show: 'board' }); }));
       // While a question from the list is answered on the stage, the list stays.
       var answering = !!(room && room.on && room.show === 'card' && (room.notes || []).some(function (n) { return n.text === room.card; }));
       if (answering) noteList(box, true);
@@ -163,8 +165,8 @@
         proposeForm(box);
         noteList(box, true);
         var row = el('div', 'actions');
-        row.appendChild(btn('Take it off the stage', 'btn-secondary small', takeDown));
-        row.appendChild(btn(R.isQuestions(room.board) ? 'Clear the questions' : 'Clear the ideas', 'link-button', function () { send({ t: 'clear' }); }));
+        row.appendChild(btn('Take it off the stage', 'outline small', takeDown));
+        row.appendChild(btn(R.isQuestions(room.board) ? 'Clear the questions' : 'Clear the ideas', 'text', function () { send({ t: 'clear' }); }));
         box.appendChild(row);
       }
     }
@@ -183,7 +185,7 @@
       if (!R2 || !R2.STANCES) return;
       var row = el('div', 'p2-stances');
       R2.STANCES.forEach(function (st) {
-        var b = btn(st.label, 'btn-secondary small', function () { mineStance = mineStance === st.id ? null : st.id; send({ t: 'stance', stance: st.id }); pressStances(); });
+        var b = btn(st.label, 'outline small', function () { mineStance = mineStance === st.id ? null : st.id; send({ t: 'stance', stance: st.id }); pressStances(); });
         b.setAttribute('data-stance-id', st.id);
         row.appendChild(b);
       });

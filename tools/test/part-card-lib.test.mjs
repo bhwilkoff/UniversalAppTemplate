@@ -81,10 +81,10 @@ test('the room says answers, who is ready to show, and help asked, and nothing i
 
 test('before you start: the stage and recording, each on or off', () => {
   assert.deepEqual(K.beforeRows({ stageOn: false, recording: false, canRecord: true }), [
-    { id: 'stage', label: 'Main stage', on: false, act: 'Open' },
-    { id: 'record', label: 'Recording', on: false, act: 'Start' }
+    { id: 'stage', label: 'Main stage', icon: 'projector-screen', on: false, act: 'Open' },
+    { id: 'record', label: 'Recording', icon: 'record', on: false, act: 'Start' }
   ]);
-  assert.deepEqual(K.beforeRows({ stageOn: true, canRecord: false }), [{ id: 'stage', label: 'Main stage', on: true, act: null }]);
+  assert.deepEqual(K.beforeRows({ stageOn: true, canRecord: false }), [{ id: 'stage', label: 'Main stage', icon: 'projector-screen', on: true, act: null }]);
   assert.deepEqual(K.beforeRows({ canStage: false }), []);
 });
 
@@ -94,11 +94,11 @@ test('Adjust links to the part on the Plan page, or the session’s plan for a p
   assert.equal(K.planHref('a b', 2, null), '/session/?c=a%20b&s=2&t=plan');
 });
 
-test('Tools are grouped Stage, Unplanned, Session, in that order, empty groups left out', () => {
+test('Tools are grouped Stage, Any time, Session, in that order, empty groups left out', () => {
   const g = K.groupTools([{ name: 'Ask a question' }, { name: 'Recording' }, { name: 'Main stage' }, { name: 'The board' }, { name: 'A card for everyone' }]);
   assert.deepEqual(g.map((x) => [x.title, x.items.map((i) => i.name)]), [
     ['Stage', ['Main stage', 'A card for everyone']],
-    ['Unplanned', ['Ask a question', 'The board']],
+    ['Any time', ['Ask a question', 'The board']],
     ['Session', ['Recording']]
   ]);
   assert.deepEqual(K.groupTools([{ name: 'Question' }]).map((x) => x.key), ['unplanned']);

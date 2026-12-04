@@ -17,8 +17,10 @@
   if (!K) return;
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function button(label, cls, onClick) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', onClick); return b; }
-  function link(label, cls, href) { var a = el('a', cls, label); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
+  var PC = window.PanelControls;
+  function button(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
+  function link(label, v, href, extra) { return PC.link(label, href, v, extra); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function reduced() { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   // A clock that updates every second is not read aloud each time.
@@ -60,7 +62,7 @@
       box.appendChild(n);
     });
     (v.extra || []).forEach(function (x) { if (x) box.appendChild(x); });
-    if (v.wayBack) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', v.wayBack)); box.appendChild(way); }
+    if (v.wayBack) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'outline', v.wayBack)); box.appendChild(way); }
   }
   // Everyone called back: the time is up, or the leader called. v: { because:
   // 'time' | 'called', mainUrl, inRoom }
@@ -68,7 +70,7 @@
     box.appendChild(el('p', 'signal-title', 'Come back to the main room'));
     box.appendChild(el('p', null, v.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
     var acts = el('div', 'actions');
-    if (v.mainUrl) acts.appendChild(link('Back to the main room', 'btn-primary', v.mainUrl));
+    if (v.mainUrl) acts.appendChild(link('Back to the main room', 'primary', v.mainUrl));
     else acts.appendChild(el('p', 'small', 'The main room is the session’s own Meet call.'));
     box.appendChild(acts);
     if (v.inRoom) box.appendChild(el('p', 'small', 'Then leave this room.'));
@@ -181,12 +183,12 @@
       if (call) {
         var BL = window.BreakoutsLib, gw = BL ? BL.goingWords(BL.going(call, opts.meId), opts.nameOf, true) : null;
         wrap.appendChild(el('p', 'small' + (gw ? ' signal-going' : ''), gw ? gw + '.' : 'Your leader has been asked to come to your room.'));
-        if (call.user_id === who0) wrap.appendChild(button('Take it back', 'btn-secondary small', function () {
+        if (call.user_id === who0) wrap.appendChild(button('Take it back', 'text small', function () {
           db.from('live_requests').delete().eq('id', call.id).then(function () { asked = null; refresh(); });
         }));
         return wrap;
       }
-      wrap.appendChild(button('Ask your leader to come', 'btn-secondary small', function () {
+      wrap.appendChild(button('Ask your leader to come', 'tonal', function () {
         var who = opts.memberId ? opts.memberId() : opts.meId;
         db.from('live_requests').insert({ cohort_id: opts.cohort.id, session_id: opts.session.id, user_id: who, kind: 'help', body: String(group.name || 'A room').slice(0, 200) })
           .select('id').single().then(function (r) { if (!r.error) { asked = { id: r.data.id, groupId: group.id }; draw(true); } });
@@ -222,11 +224,11 @@
       var acts = el('div', 'actions');
       if (rs.kind === 'recorded') {
         wrap.appendChild(el('p', 'small', 'Recorded by ' + (rs.by === opts.meId ? 'you' : rs.by ? opts.nameOf(rs.by) : 'someone in this room') + ', for your leaders and this room.'));
-        if (canCapture()) acts.appendChild(button('Record again', 'btn-secondary small', record));
+        if (canCapture()) acts.appendChild(button('Record again', 'outline small', record));
       } else {
         wrap.appendChild(el('p', null, 'Your leader has asked for this room to be recorded, for your leaders and this room only.'));
-        if (canCapture()) acts.appendChild(button('Record this room', 'btn-secondary small', record));
-        acts.appendChild(button('Not this time', 'btn-secondary small', function (e) {
+        if (canCapture()) acts.appendChild(button('Record this room', 'outline small', record));
+        acts.appendChild(button('Not this time', 'text small', function (e) {
           var b = e.currentTarget; b.disabled = true;
           db.rpc('decline_room_recording', { room: group.id }).then(function (r) {
             if (r.error) { b.disabled = false; said.textContent = r.error.message; return; }
@@ -322,9 +324,9 @@
       var acts2 = el('div', 'actions');
       rooms.forEach(function (r) {
         if (!r.url) return;
-        acts2.appendChild(link(opts.teaching && !r.mine ? 'Visit ' + r.name : 'Join ' + (opts.teaching ? r.name + '’s' : 'your') + ' room', r.mine ? 'btn-primary' : 'btn-secondary', r.url));
+        acts2.appendChild(link(opts.teaching && !r.mine ? 'Visit ' + r.name : 'Join ' + (opts.teaching ? r.name + '’s' : 'your') + ' room', r.mine ? 'primary' : 'outline', r.url));
       });
-      if (mainUrl && opts.teaching) acts2.appendChild(link('The main room', 'btn-secondary', mainUrl));
+      if (mainUrl && opts.teaching) acts2.appendChild(link('The main room', 'outline', mainUrl));
       box.appendChild(acts2);
       // Meet cannot leave a call for anyone, and two calls at once echo.
       if (!opts.teaching) box.appendChild(el('p', 'small', 'Then leave this call, and open Human Shaped in your room.'));
@@ -544,19 +546,19 @@
         var list = q('[data-sig-presets]'); list.replaceChildren();
         K.presets(saved).forEach(function (p) {
           var li = el('li', 'signal-preset');
-          li.appendChild(button(K.presetLabel(p), 'btn-secondary', function () {
+          li.appendChild(button(K.presetLabel(p), 'outline', function () {
             words.value = p.body; cardMinutes.value = p.minutes ? String(p.minutes) : '';
             syncSave();
             status.card.textContent = 'Ready to show.';
             q('[data-sig-card-show]').focus();
           }));
           if (p.saved) {
-            var rm = button('Remove', 'btn-danger', function () { rm.hidden = true; confirm.hidden = false; });
+            var rm = button('Remove', 'danger', function () { rm.hidden = true; confirm.hidden = false; });
             rm.setAttribute('aria-label', 'Remove the saved card: ' + p.body);
             var confirm = el('span', 'signal-confirm'); confirm.hidden = true;
             confirm.appendChild(el('span', null, 'Remove it? '));
-            confirm.appendChild(button('Keep it', 'btn-secondary', function () { confirm.hidden = true; rm.hidden = false; }));
-            confirm.appendChild(button('Remove', 'btn-danger final', function () {
+            confirm.appendChild(button('Keep it', 'outline', function () { confirm.hidden = true; rm.hidden = false; }));
+            confirm.appendChild(button('Remove', 'danger final', function () {
               db.from('card_presets').delete().eq('id', p.id).then(function () { refresh(); });
             }));
             li.appendChild(rm); li.appendChild(confirm);

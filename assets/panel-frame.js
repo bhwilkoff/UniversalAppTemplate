@@ -3,6 +3,7 @@
 // moved into a pane, so what each one does does not change.
 // PanelFrame.mount({ root, teaching }) returns the frame.
 (function () {
+  var C = window.PanelControls;
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   function mount(o) {
@@ -21,9 +22,10 @@
     row.appendChild(title);
     // A leader's running clock moves by half a minute either way.
     var clockBox = el('span', 'p2-clock');
-    var less = el('button', 'p2-nudge', '−30'), more = el('button', 'p2-nudge', '+30');
+    var less = el('button', 'ctl ctl-step p2-nudge', '−30'), more = el('button', 'ctl ctl-step p2-nudge', '+30');
     less.type = more.type = 'button';
     less.setAttribute('aria-label', 'Take 30 seconds off the clock'); more.setAttribute('aria-label', 'Add 30 seconds to the clock');
+    less.title = 'Take 30 seconds off'; more.title = 'Add 30 seconds';
     less.hidden = more.hidden = true;
     var onNudge = null;
     less.addEventListener('click', function () { if (onNudge) onNudge(-30); });
@@ -31,9 +33,8 @@
     clockBox.appendChild(less); clockBox.appendChild(time); clockBox.appendChild(more);
     row.appendChild(clockBox);
     // Show me around: the panel's tour again, whenever this person asks.
-    var help = el('button', 'p2-help', '?');
-    help.type = 'button'; help.hidden = true;
-    help.setAttribute('aria-label', 'Show me around');
+    var help = C.b('Show me around', 'icon p2-help');
+    help.hidden = true;
     var onHelp = null;
     help.addEventListener('click', function () { if (onHelp) onHelp(); });
     // Bookmark this moment sits here, an icon beside "?" (ADDON-DESIGN.md, A
@@ -54,7 +55,7 @@
     var stage = el('p', 'p2-stage'); stage.hidden = true;
     var stageLabel = el('span', 'p2-stage-label', 'On the stage');
     var stageWhat = el('span', 'p2-stage-what');
-    var stageBtn = el('button', 'btn-secondary small p2-stage-btn'); stageBtn.type = 'button';
+    var stageBtn = C.b('Open', 'tonal small p2-stage-btn');
     stage.appendChild(stageLabel); stage.appendChild(stageWhat); stage.appendChild(stageBtn);
     sub.appendChild(stage);
     var onStageBtn = null;
@@ -86,8 +87,10 @@
     function paneOf(key) { return plan ? (key === 'plan' ? plan : key === 'now' ? panes.now.firstChild : panes[key]) : panes[key]; }
     shell.appendChild(body);
     var bar = el('footer', 'p2-bar');
-    var back = el('button', 'btn-secondary p2-back', 'Back'); back.type = 'button';
-    var next = el('button', 'btn-primary p2-next'); next.type = 'button';
+    // Back is the icon every app uses for it; Next names the next step, with
+    // its arrow after the words.
+    var back = C.b('Previous part', 'icon p2-back', null, { icon: 'caret-left' });
+    var next = C.b('Next', 'primary p2-next', null, { trail: true, icon: 'arrow-right' });
     var low = el('div', 'p2-low');
     if (o.teaching) { bar.appendChild(back); bar.appendChild(next); }
     shell.appendChild(low);
@@ -140,7 +143,7 @@
         chips.replaceChildren();
         (s.chips || []).forEach(function (c) { chips.appendChild(el('li', 'p2-chip' + (c.on ? ' is-on' : ''), c.text)); });
         chips.hidden = !(s.chips || []).length;
-        if (s.next) { next.textContent = s.next.label; next.disabled = !!s.next.disabled; }
+        if (s.next) { C.relabel(next, s.next.label, { icon: s.next.disabled ? false : 'arrow-right' }); next.disabled = !!s.next.disabled; }
         back.hidden = !s.canBack;
       },
       // { what, action: { label, go } | null }, or null to hide.
@@ -149,7 +152,7 @@
         if (!v) return;
         if (stageWhat.textContent !== v.what) stageWhat.textContent = v.what;
         stageBtn.hidden = !v.action;
-        if (v.action) { stageBtn.textContent = v.action.label; onStageBtn = v.action.go; }
+        if (v.action) { if (stageBtn.textContent !== v.action.label) C.relabel(stageBtn, v.action.label, { icon: /^Clear/.test(v.action.label) ? 'eraser' : /^(Close|Take)/.test(v.action.label) ? 'eye-slash' : 'projector-screen' }); onStageBtn = v.action.go; }
       },
       on: function (n, b) { onNext = n; onBack = b; },
       onNudge: function (fn) { onNudge = fn; }

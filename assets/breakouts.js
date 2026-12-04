@@ -9,7 +9,9 @@
   var L = window.BreakoutsLib;
   if (!L) return;
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function button(label, cls, fn) { var b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+  // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
+  var PC = window.PanelControls;
+  function button(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
 
   // One room in the leader's running list, drawn the same for a cohort's
   // rooms and an open room's (ADDON-DESIGN.md, breakouts rules 10 to 17).
@@ -34,7 +36,7 @@
       li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', r.help.who + ' asks you to come'));
       if (r.help.going) li.appendChild(el('span', 'small breakouts-going', r.help.going));
     }
-    if (r.visit) { var v = el('a', 'btn-secondary small', 'Visit'); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
+    if (r.visit) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
     return li;
   }
 
@@ -51,7 +53,7 @@
     to.appendChild(new Option('Every room', ''));
     open.forEach(function (g) { to.appendChild(new Option(g.name, g.id)); });
     var acts = el('div', 'actions breakouts-note-send'), said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
-    var go = el('button', 'btn-secondary small', 'Send'); go.type = 'submit';
+    var go = PC.submit('Send the message', 'icon breakouts-note-go', { icon: 'paper-plane-right' });
     if (open.length) acts.appendChild(to);
     acts.appendChild(go); acts.appendChild(said); f.appendChild(acts);
     if (o.all) f.appendChild(el('p', 'small', 'Every room sees: \u201c' + o.all + '\u201d'));
@@ -204,7 +206,7 @@
       var skip, stop = new Promise(function (r) { skip = r; });
       var line = box.querySelector('[data-breakout-status]'), now = null;
       if (line) {
-        now = button('Use the saved links now', 'link-button', function () { skip(null); });
+        now = button('Use the saved links now', 'text', function () { skip(null); });
         now.setAttribute('data-breakout-skip', '');
         line.insertAdjacentElement('afterend', now);
       }
@@ -288,11 +290,13 @@
     function helpFor(g) {
       return L.helpAsks([g], o.requests ? o.requests() : [], o.roomPlaces ? o.roomPlaces() : {})[0] || null;
     }
-    function more() {
+    // More time, or less, by whole minutes (the stepper: -1, +1, +5).
+    function more(n) {
       var st = o.signals.state();
       if (!st.rooms) return;
       var from = Math.max(Date.parse(st.rooms.ends_at) || 0, Date.now());
-      o.db.from('live_signals').update({ ends_at: new Date(from + 5 * 60000).toISOString() }).eq('id', st.rooms.id).then(function () { return o.signals.refresh(); }).then(draw);
+      var to = Math.max(Date.now() + 60000, from + (typeof n === 'number' ? n : 5) * 60000);
+      o.db.from('live_signals').update({ ends_at: new Date(to).toISOString() }).eq('id', st.rooms.id).then(function () { return o.signals.refresh(); }).then(draw);
     }
     function finish() {
       var missed = '';
@@ -367,14 +371,14 @@
         d.appendChild(list);
       }
       var acts = el('div', 'actions');
-      acts.appendChild(button('Launch breakouts', 'btn-primary', function () { launch(); }));
-      if (!fixed.length && saved().length) acts.appendChild(button('Launch the cohort’s groups', 'btn-secondary', function () {
+      acts.appendChild(button('Launch breakouts', 'primary', function () { launch(); }));
+      if (!fixed.length && saved().length) acts.appendChild(button('Launch the cohort’s groups', 'outline', function () {
         launch(L.fromGroups(saved(), everyone().map(function (p) { return p.id; })));
       }));
       var before = fixed.length ? {} : relaunch();
-      if (before.last) acts.appendChild(button('Same rooms as last time', 'btn-secondary', function () { launch(before.last); }));
-      if (before.earlier && o.sessionName) acts.appendChild(button('Rooms from ' + o.sessionName(before.earlierSession), 'btn-secondary', function () { launch(before.earlier); }));
-      acts.appendChild(button('Practice with pretend learners', 'btn-secondary', startPractice));
+      if (before.last) acts.appendChild(button('Same rooms as last time', 'outline', function () { launch(before.last); }));
+      if (before.earlier && o.sessionName) acts.appendChild(button('Rooms from ' + o.sessionName(before.earlierSession), 'outline', function () { launch(before.earlier); }));
+      acts.appendChild(button('Practice with pretend learners', 'outline', startPractice));
       d.appendChild(acts);
       if (!fixed.length) d.appendChild(keepForm(rooms, d));
       d.appendChild(statusLine());
@@ -395,7 +399,7 @@
       });
       var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
       var acts = el('div', 'actions');
-      var ok = el('button', 'btn-secondary small', 'Keep these groups'); ok.type = 'submit';
+      var ok = PC.submit('Keep these groups', 'outline small');
       acts.appendChild(ok); acts.appendChild(said); f.appendChild(acts);
       f.addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -514,7 +518,7 @@
         waiting.forEach(function (id) {
           var li = el('li');
           li.appendChild(el('span', null, o.nameOf(id)));
-          li.appendChild(button('Put in ' + bestRoom.name, 'btn-secondary small', function () { place(id, bestRoom.id, 'Putting ' + o.nameOf(id) + ' in ' + bestRoom.name); }));
+          li.appendChild(button('Put in ' + bestRoom.name, 'outline small', function () { place(id, bestRoom.id, 'Putting ' + o.nameOf(id) + ' in ' + bestRoom.name); }));
           ul.appendChild(li);
         });
         box2.appendChild(ul);
@@ -527,7 +531,7 @@
         members.forEach(function (m) { var op = el('option', null, o.nameOf(m.id)); op.value = m.id; who.appendChild(op); });
         var to = el('select'); to.setAttribute('aria-label', 'Which room');
         rooms.forEach(function (g) { var op = el('option', null, g.name); op.value = g.id; to.appendChild(op); });
-        var go = el('button', 'btn-secondary small', 'Move'); go.type = 'submit';
+        var go = PC.submit('Move', 'outline small');
         // The room picker starts on a room the person is not in, so a move is one press.
         function elsewhere() { var m = members.filter(function (x) { return x.id === who.value; })[0]; var r = rooms.filter(function (g) { return !m || g.id !== m.room; })[0]; if (r) to.value = r.id; }
         who.addEventListener('change', elsewhere); elsewhere();
@@ -585,23 +589,23 @@
         if (practice.help && r.people.indexOf(practice.help) >= 0) {
           li.classList.add('is-asking');
           li.appendChild(el('strong', 'breakouts-help', practice.help + ' asks you to come'));
-          li.appendChild(button('Done', 'btn-secondary small', function () { practice.help = 'answered'; draw(); }));
+          li.appendChild(button('Done', 'outline small', function () { practice.help = 'answered'; draw(); }));
         }
         ul.appendChild(li);
       });
       box.appendChild(ul);
       var acts = el('div', 'actions');
       if (!over) {
-        acts.appendChild(button(left <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'btn-primary', function () { practice.ends = left <= 31000 ? Date.now() : Date.now() + 30000; draw(); }));
-        acts.appendChild(button('Add 5 minutes', 'btn-secondary', function () { practice.ends += 5 * 60000; draw(); }));
+        acts.appendChild(button(left <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { practice.ends = left <= 31000 ? Date.now() : Date.now() + 30000; draw(); }));
+        acts.appendChild(PC.stepper({ label: 'Time in the rooms', value: 'Time', steps: [-1, 1, 5], onStep: function (n) { practice.ends = Math.max(Date.now() + 60000, practice.ends + n * 60000); draw(); } }));
       }
-      acts.appendChild(button('End practice', 'btn-secondary', function () { practice = null; clearInterval(practiceTimer); draw(true); }));
+      acts.appendChild(button('End practice', 'outline', function () { practice = null; clearInterval(practiceTimer); draw(true); }));
       box.appendChild(acts);
       if (!over) {
         var f = el('form', 'cohort-form breakouts-note');
         var lab = el('label', null, 'Message every room'), inp = el('input'); inp.type = 'text'; inp.maxLength = 200;
         lab.appendChild(inp); f.appendChild(lab);
-        var go = el('button', 'btn-secondary small', 'Send to every room'); go.type = 'submit';
+        var go = PC.submit('Send to every room', 'outline small');
         f.appendChild(el('div', 'actions')).appendChild(go);
         if (practice.note) f.appendChild(el('p', 'small', 'Every room would see: \u201c' + practice.note + '\u201d'));
         f.addEventListener('submit', function (ev) { ev.preventDefault(); var t = inp.value.replace(/\s+/g, ' ').trim(); if (t) { practice.note = t.slice(0, 200); draw(); } });
@@ -630,8 +634,8 @@
         clearTimeout(nowTimer);
         if (leftMs > 31000 && leftMs < Infinity) nowTimer = setTimeout(function () { if (!box.querySelector('select:focus, input:focus')) draw(); }, leftMs - 31000 + 300);
         if (leftMs <= 31000 && leftMs > 0) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
-        acts.appendChild(button(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'btn-primary', callBack));
-        acts.appendChild(button('Add 5 minutes', 'btn-secondary', more));
+        acts.appendChild(button(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', callBack));
+        acts.appendChild(PC.stepper({ label: 'Time in the rooms', value: 'Time', steps: [-1, 1, 5], onStep: more }));
         box.appendChild(acts);
         box.appendChild(roomNoteForm(st));
         readWork();
@@ -649,7 +653,7 @@
         var waiting = roomsNow().reduce(function (n, g) { return n + L.arrived(g, presence).here.length; }, 0);
         box.appendChild(el('p', 'small', waiting ? waiting + ' still in a room' : 'No one is in a room'));
         var acts2 = el('div', 'actions');
-        acts2.appendChild(button('End breakouts', 'btn-secondary', finish));
+        acts2.appendChild(button('End breakouts', 'outline', finish));
         box.appendChild(acts2);
       } else {
         var s = setup();

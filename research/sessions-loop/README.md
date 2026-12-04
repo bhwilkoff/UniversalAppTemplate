@@ -1189,3 +1189,21 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Rule:** ADDON-DESIGN The rooms rule 13 now says where the phase comes from.
 - **Lesson:** the first fix (1fe89c59) was made from reading code and missed. Reproducing the real message found the cause in one pass.
 - **Held:** committed locally; the push waits for the Drive real check to leave Meet. Then a real-call recheck.
+
+### 2026-12-04, tick 53: panel controls redesigned (D7)
+- **Ben's ask:** "Why aren't we leveraging icons with short text or other design patterns for interface design that are literally used by every app in existence?"
+- **One shared helper** (`assets/panel-controls.js`):
+  - six weights (primary, tonal, outline, text, icon, danger);
+  - menus, rows, steppers, and segmented controls;
+  - one icon per verb;
+  - an icon-only control can't be made without words (tooltip and aria-label).
+- **Text-only pills went to zero** in every view: the Session tab had 15, the breakouts list 15 or more, the room card 8 or more.
+- **Headings name what the leader sees:** "This part" becomes the part's kind with its icon; "Say" becomes Speaker notes; "The room" becomes Everyone; "Unplanned" becomes Any time.
+- **"Adjust"** becomes a ⋮ "Change this part" menu (minutes stepper, timer, what the stage shows, Plan page).
+- **Layout:** Tools is a list like Meet's Activities panel. Breakout rooms and people are rows with trailing actions. Time is a −1/+1/+5 stepper.
+- **Rules:** ADDON-DESIGN "Controls in the panel", plus DESIGN-KIT and DECISIONS. Audit in `D7-panel-controls.md`. Before/after sheet on Ben's Desktop.
+- **The guard works:** the new test caught two Drive-records buttons still in the old pill style; they were converted.
+- **Tests:** 1125/1125.
+- **Still rough:** the header's −30/+30 text nudges, long titles truncated in the header, and the Everyone block is still wordy.
+- **Waiting on Ben:** Tools as a list (built) vs. a tile grid vs. a mix.
+- **Held:** committed locally; the push waits for the Drive real check to leave Meet.

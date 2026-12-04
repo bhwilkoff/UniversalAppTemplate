@@ -84,7 +84,7 @@
         li.appendChild(body);
         var tools = el('div', 'actions show-tools');
         if (teaching && opts.onPick) {
-          var pick = el('button', 'btn-secondary small show-pick', opts.nowBox ? 'Go' : 'Go to this part');
+          var pick = window.PanelControls.b(opts.nowBox ? 'Go' : 'Go to this part', 'outline small show-pick');
           if (opts.nowBox) pick.setAttribute('aria-label', 'Go to ' + s.name);
           pick.type = 'button';
           pick.addEventListener('click', function () { opts.onPick(s.key); });
@@ -102,7 +102,7 @@
     // Running the show (R3)
     // ------------------------------------------------------------------
 
-    function btn(label, cls, fn) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
+    function btn(label, v, fn, extra) { return window.PanelControls.b(label, v, fn, extra); }
 
     // Shown on the current scene: its clock for everyone; for a teacher,
     // back and next, the clock's start and stop, and, when something else
@@ -121,22 +121,22 @@
       box.appendChild(pinned);
       var follow = null, clockBtn = null, nextBtn = null;
       if (teaching) {
-        follow = btn('Show this part on the main stage again', 'btn-secondary show-follow', function () { if (run.onFollow) run.onFollow(); });
+        follow = btn('Show this part on the main stage again', 'outline show-follow', function () { if (run.onFollow) run.onFollow(); });
         follow.hidden = true;
         box.appendChild(follow);
         var acts = el('div', 'actions show-moves');
-        acts.appendChild(btn('Back', 'btn-secondary show-back', function () { if (run.onStep) run.onStep(-1); }));
-        nextBtn = btn('Next part', 'btn-primary show-next', function () { if (run.onStep) run.onStep(1); });
+        acts.appendChild(btn('Back', 'outline show-back', function () { if (run.onStep) run.onStep(-1); }));
+        nextBtn = btn('Next part', 'primary show-next', function () { if (run.onStep) run.onStep(1); });
         acts.appendChild(nextBtn);
         // The clock's own switch sits beside it, small, so Back and Next
         // keep one row in Meet's narrow panel.
-        clockBtn = btn('Start', 'btn-secondary small show-clock-btn', function () { if (run.onClock) run.onClock(!info.clockOn); });
+        clockBtn = btn('Start', 'outline small show-clock-btn', function () { if (run.onClock) run.onClock(!info.clockOn); });
         var row = el('div', 'show-clock-row');
         box.insertBefore(row, clock);
         row.appendChild(clock); row.appendChild(clockBtn);
         // A running clock moves by half a minute either way.
-        var less = btn('−30 sec', 'btn-secondary small show-clock-nudge', function () { if (run.onNudge) run.onNudge(-30); });
-        var more = btn('+30 sec', 'btn-secondary small show-clock-nudge', function () { if (run.onNudge) run.onNudge(30); });
+        var less = btn('−30 sec', 'outline small show-clock-nudge', function () { if (run.onNudge) run.onNudge(-30); });
+        var more = btn('+30 sec', 'outline small show-clock-nudge', function () { if (run.onNudge) run.onNudge(30); });
         less.setAttribute('aria-label', 'Take 30 seconds off the clock'); more.setAttribute('aria-label', 'Add 30 seconds to the clock');
         row.appendChild(less); row.appendChild(more);
         box.appendChild(acts);
@@ -190,7 +190,7 @@
       if (mode === 'parts') {
         d.appendChild(el('p', 'small', 'Running on the six parts.'));
         var msg0 = el('p', 'small'); msg0.setAttribute('role', 'status');
-        var make = btn('Give this week its own run of show', 'btn-secondary', function () {
+        var make = btn('Give this week its own run of show', 'outline', function () {
           make.disabled = true; msg0.textContent = 'Making it…';
           Promise.resolve(run.onStartOwn()).then(function (err) { make.disabled = false; msg0.textContent = err ? 'Not made: ' + err : ''; });
         });
@@ -200,7 +200,7 @@
       }
       // Slides are edited on the slide, in a window wide enough for it.
       if (opts.editSlides && ['talk', 'reflection'].indexOf(s.kind) >= 0) {
-        d.appendChild(el('div', 'actions')).appendChild(btn('Edit the slides', 'btn-secondary', function () { opts.editSlides(s.key); }));
+        d.appendChild(el('div', 'actions')).appendChild(btn('Edit the slides', 'outline', function () { opts.editSlides(s.key); }));
       }
       var f = el('form', 'show-edit-form');
       var start = K.editFields(s), have = K.editable(s.kind, s.config);
@@ -230,9 +230,9 @@
       if (have.options) field('options', 'Choices', 'area', 'One to a line, two to eight. Leave empty for an answer in their own words.');
       var msg = el('p', 'small'); msg.setAttribute('role', 'status');
       var acts = el('div', 'actions');
-      var save = el('button', 'btn-primary', 'Show it to everyone'); save.type = 'submit';
+      var save = PC.submit('Show it to everyone', 'primary');
       acts.appendChild(save);
-      acts.appendChild(btn('Put it back as it was', 'btn-secondary', function () {
+      acts.appendChild(btn('Put it back as it was', 'outline', function () {
         Object.keys(start).forEach(function (k) { if (f.elements[k]) f.elements[k].value = start[k]; });
         if (run.onDraft) run.onDraft(s.key, null);
         msg.textContent = '';

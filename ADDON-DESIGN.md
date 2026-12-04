@@ -46,35 +46,35 @@ Leader, Session tab
 | Part 3 of 15    4:32   |   the frame: part, its clock
 | Who would you build for|
 |------------------------|
-| SAY                    |   the part's notes, as speaker notes:
+| ▤ Speaker notes        |   the part's notes, as speaker notes:
 |  short lines, scrolls  |   their own box, the box scrolls, not the tab
 |  inside its box        |
-| THIS PART              |   the part's own actions, by its kind:
-|  [Open the question]   |   a question opens and reveals; slides step;
-|  [Reveal answers]      |   the board opens; rooms launch and recall
-| THE ROOM               |   what the part needs to see:
+| ? Question         ⋮   |   the part's kind names its actions; ⋮ is
+|  (◉ Reveal answers)    |   Change this part (minutes, timer, what the
+|  [× Close]             |   stage shows, the Plan page)
+| ⚇ Everyone             |   what the part needs to see:
 |  9 of 12 answered      |   answers, who is ready to show, help asked;
-|  Ready to show: 2  [>] |   Feature is here, next to who it features
-| RUN OF SHOW            |   one line per part, the current one marked;
+|  ✋ Ada  Ready (▣ Show) |   rows, each with its action at its end
+| ≡ Run of show          |   one line per part, the current one marked;
 |  2 ✓  3 ●  4  5  6 ... |   press a part to go to it (asks before it
 |                        |   leaves a part with answers still coming)
-| [Back]  [Next: Talk  ] |   the bar: one filled button, the next part
+| (‹)  [Next: Talk    →] |   the bar: Back is an icon, Next is filled
 +------------------------+
 ```
 
 1. **The Session tab is the part on now.** From the top: what to say (the notes, in a box that scrolls on its own), this part's own actions, the room as this part needs it, then the run of show. Nothing else.
 2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and Bring everyone back. A leader never looks in Tools for what the plan already says this part does.
 3. **The run of show is compact:** one line per part (number, kind, title, minutes), the current one marked, done ones checked. Pressing one asks before going there when the current part still has answers coming.
-4. **No authoring in the panel.** Writing slides, questions, and parts happens on the Plan page. In a session the panel offers only **Adjust**: the part's minutes, and what the stage shows right now (this part's slide, the board, a person's work). "Edit this part" with the slide Markdown and the slide-type buttons leaves the panel; a link opens the part on the Plan page in a new tab.
+4. **No authoring in the panel.** Writing slides, questions, and parts happens on the Plan page. In a session the panel offers only **Change this part**, the menu on the part's heading: the part's minutes (a stepper of minus one, plus one, and plus five), its timer, and what the stage shows right now (the part itself, the board, or someone's work, as a segmented control). It was called Adjust until Ben asked, December 4, 2026, "Why are we using words like 'this part' or adjust in the sidebar?" "Edit this part" with the slide Markdown and the slide-type buttons leaves the panel; a link opens the part on the Plan page in a new tab.
 5. **Before the session**, the card is "Before you start": the stage (on or off), recording (on or off), and the bar's one button, Start the session. No count of who has the panel open until someone does.
-6. **Tools holds only what belongs to no part**, grouped, in this order: *Stage* (open or close the main stage, put up instructions), *Unplanned* (ask a question now, put up the board now, feature someone), *Session* (record). Its tiles are not all the same weight: the group heading says what kind of thing it is.
+6. **Tools holds only what belongs to no part**, grouped, in this order: *Stage* (open or close the main stage, put up instructions), *Any time* (ask a question now, put up the board now, feature someone; it was *Unplanned*, a word about the plan rather than about what a leader does), *Session* (record). Each tool is a row with its icon, its name, and its state at its end, the way Meet's own Activities panel lists them, rather than a grid of identical cards.
 7. **People** is who is here, guests and who they are, and recognition, unchanged.
 8. **The learner panel keeps its one column** (below, "The learner's panel says what a learner does", and "The learner's panel is the class in order, one thing open at a time", December 4, 2026): the one thing to do now first, Ask your leader last.
 
 How it was built (December 3, 2026): `assets/part-card-lib.js` decides what the card holds (each kind's actions, the run of show, the room's lines, Before you start, the Plan page link, the Tools groups) and `assets/part-card.js` draws it, for a cohort's panel and an open room's host alike (One panel everywhere, step 2). *Check: `tools/test/part-card-lib.test.mjs`.* What the build settled:
 
 - **Coming next is the run of show's next line**, which says what that part will need (the question it asks, the board going up); it is no longer a block of its own. **Learners see** sits at the foot of The room.
-- **Tools' Unplanned group** holds every tool that belongs to no part beyond the three named in rule 6: Read the answers, Who is ready to show, Show someone's app, Show a website, Give everyone a model, Show a video (any link, played for everyone from the room's one clock; added December 3, 2026 so a leader can show a video no part planned), Start a timer, Propose and vote, Ask where people stand, and Send to breakouts. No tile left Tools, because each has a use outside its part; only Send to breakouts steps out while a breakout part's card carries it.
+- **Tools' Any time group** holds every tool that belongs to no part beyond the three named in rule 6: Read the answers, Who is ready to show, Show someone's app, Show a website, Give everyone a model, Show a video (any link, played for everyone from the room's one clock; added December 3, 2026 so a leader can show a video no part planned), Start a timer, Propose and vote, Ask where people stand, and Send to breakouts. No tile left Tools, because each has a use outside its part; only Send to breakouts steps out while a breakout part's card carries it.
 - **An open room's bar keeps its own next step** (open the stage, then the slides or the next part), since a room starts with Start a session in its lobby; its card shows the stage under Before you start too.
 
 ## A small window keeps its room for the part (December 3, 2026)
@@ -127,13 +127,29 @@ Learner, during a part
 2. The top frame and the bottom bar never scroll away. Together they stay under 160px.
 3. Four tabs for a leader, two for a learner, one row, one word, always labeled.
 4. Two levels at most: a tab, and a view with Back. No modals in the panel.
-5. One filled button per view. Next is 48px tall; other targets at least 32.
+5. One filled button per view. Next is 48px tall; other targets at least 36 (Controls in the panel, below).
 6. A person can read the panel in one glance. A live action takes two presses at most.
 7. A thing appears when the moment needs it and leaves when it is done. Its place does not change.
 8. A control that changes the room says its state, and says so before it reaches the room.
 9. Now is defined for each state: before, teaching, question open, in breakouts, coming back, ended; and for loading, empty, error, and offline.
 10. The panel wears Meet's colors, type, and shapes, light and dark. Brand color appears only on the main stage.
 11. A feature earns the panel only if it is used during a live session. Preparation stays on the session page.
+
+## Controls in the panel (December 4, 2026)
+
+Ben, December 4, 2026: "Why are we using words like 'this part' or adjust in the sidebar? And I still think that we need better design for all of these buttons that are just text with a round circle around them. Why aren't we leveraging icons with short text or other design patterns for interface design that are literally used by every app in existence?" The audit behind this, control by control: `research/sessions-loop/D7-panel-controls.md`.
+
+Nearly every action in the panel had become the same outlined pill of words, so a rare action looked exactly like the one a leader presses every minute, nothing could be read at a glance, and the panel turned into a wall of words. Meet's own panels (Activities, People, Chat), Google Slides' presenter view, and the sidebars people already know (Figma, Linear, Notion) solve this with a handful of patterns, and the panel now uses the same ones, made in one place, `assets/panel-controls.js`, so a change to how a control looks reaches every panel the same day.
+
+1. **Six weights, and a control is always one of them.** *Primary* is filled, with an icon and words, and there is one per view: the bar's Next for a leader, or the one thing a learner does now (join your room, send your answer, show your work). *Tonal* is a tinted button with an icon and words, for a part's own frequent actions (Reveal answers, Show it, Go to the room, Call everyone back). *Outline* is outlined with an icon and words, for the second choice beside a tonal one (Close, after Reveal answers). *Text* is words in the accent color, with an icon when it helps, for what is rare or trails a row (Not now, Done, Change it, Open in a new tab, Sign out). *Icon* is an icon alone. *Danger* is red words, last in its row or its menu. *Check: `tools/test/panel-controls.test.mjs`.*
+2. **An icon and short words is the default; an icon alone is only for what every app shows the same way:** back (‹), close (×), more (⋮), send (the paper plane beside a message box), bookmark, help (?), and the slides' previous and next. An icon alone always has words for its tooltip and its aria-label, given by the same call that draws it, so it cannot be forgotten. *Check: `tools/test/panel-controls.test.mjs`.*
+3. **A verb keeps one icon everywhere.** Take it down is always the crossed eye, Put on stage always the projector screen, Go to the room and Visit always the open door, Send always the paper plane. The table of words to icons lives in `PanelControls.ICONS`, and a button whose words have no icon there is drawn with the class `ctl-noicon` and fails the test until one is chosen. Icons are Phosphor's regular weight, from `assets/icons.svg`.
+4. **What is rare goes in a menu.** The part's heading carries a ⋮ menu, Change this part, holding its minutes, its timer, what the stage shows, and Open on the Plan page. A menu is a small card under its icon that closes on a press outside it or on Escape (native `<details>`).
+5. **Lists are rows:** a leading icon, a title with a line under it, and the row's actions at its end. Who is ready to show (✋ Ada, Ready to show, Show it), who asks (the question under the name, I answered it, Show it to everyone, and × for Not now at the row's top end), each breakout room (its name and what is happening in it, Visit at its end), Before you start (Main stage, Off, Open), the Tools list, and People (a face of initials, the name, Answered or Not yet).
+6. **Modes are a segmented control, and time is a stepper.** What the stage shows (the part, the board, someone's work) is one row of choices with the current one tinted; a part's minutes and the rooms' time move by minus one, plus one, and plus five minutes; the header's clock by thirty seconds either way.
+7. **Headings name what the leader sees, never the code's own sections.** A part's actions sit under its kind with its icon (Question, Slides, Board, Breakout rooms, Video, Website), never "This part"; the notes are Speaker notes, as in Google Slides; the room's answers and asks are under Everyone; headings are sentence case, never tracked capitals (DESIGN-KIT.md, What it never uses). *Check: `tools/test/panel-controls.test.mjs`.*
+8. **Every target is at least 36 pixels tall in the panel**, Next and Back 48. Focus shows as a two-pixel ring in the accent color, offset from the control, only for the keyboard (`:focus-visible`), so a press with a mouse never leaves a box around a tab.
+9. **The words are the panel's words.** This changed how controls look and where they sit, not what they say: the panel-words table, "Show a website" for a learner's work in an open room, and the open room's rule against app words all hold.
 
 ## The main stage is shared
 
