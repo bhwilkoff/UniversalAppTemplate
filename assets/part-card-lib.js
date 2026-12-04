@@ -134,10 +134,24 @@
     return String(text || '').split(/\n{2,}/).map(function (x) { return x.trim(); }).filter(Boolean);
   }
 
+  // Where the breakout tool sits on the leader's card (ADDON-DESIGN.md, The
+  // rooms, rule 10): running rooms are always where the leader can reach
+  // them, under This part once the session has begun and under Before you
+  // start until then (the real call of December 4, 2026 launched from Tools
+  // before Start the session, and the running list went nowhere); a rooms
+  // part holds the tool ready to launch; otherwise it stays in Tools (null).
+  // r: { running, started, roomsPart }.
+  function roomsHome(r) {
+    r = r || {};
+    if (r.running) return r.started ? 'part' : 'before';
+    if (r.roomsPart && r.started) return 'part';
+    return null;
+  }
+
   var lib = {
     cardKind: cardKind, kindWord: kindWord, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
     openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
-    sayParagraphs: sayParagraphs, GROUPS: GROUPS
+    sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.PartCardLib = lib;

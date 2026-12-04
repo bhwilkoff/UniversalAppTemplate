@@ -214,3 +214,15 @@ test('You takes the plural verb: "You are visiting", never "You is visiting"', (
   const one = lib.presenceWords({ source: 'meet', inCall: [], notOpened: [], missing: [], visiting: ['ana'], others: [], total: 1 }, (x) => 'Ana');
   assert.equal(one.notes[0].text, 'Ana is visiting');
 });
+
+// Real call, December 4, 2026: with nothing marked, the leader's row read only
+// "Room 1 (2)".
+test('a room’s line in Each room’s work says who is in it and what it shows, in words', () => {
+  assert.equal(lib.workLine(2, null, false), '2 people, nothing marked yet');
+  assert.equal(lib.workLine(1, null, true), '1 person, nothing marked');
+  assert.equal(lib.workLine(3, 'Their board', true), '3 people, shows their board');
+  assert.equal(lib.workLine(2, 'Bea’s app', false), '2 people, shows Bea’s app');
+  const src = read('assets/addon.js');
+  assert.doesNotMatch(src, /g\.name \+ ' \(' \+ \(g\.group_members/, 'no bare count in brackets');
+  assert.match(src, /RV\.workLine\(\(g\.group_members \|\| \[\]\)\.length, label, debrief\)/);
+});

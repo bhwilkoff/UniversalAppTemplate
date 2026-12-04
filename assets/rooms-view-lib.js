@@ -155,6 +155,16 @@
     return null;
   }
 
+  // A room's line in the leader's Each room's work (The rooms, rule 6): how
+  // many are in it, and what it marked to show, in words, so a line never
+  // reads only "Room 1 (2)" (real call, December 4, 2026). label: pickLabel's
+  // answer or null; debrief: the rooms are back, so a mark can no longer come.
+  function workLine(count, label, debrief) {
+    var n = Math.max(0, Number(count) || 0);
+    var people = n === 1 ? '1 person' : n + ' people';
+    return people + ', ' + (label ? 'shows ' + (/^(Their|One) /.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label) : debrief ? 'nothing marked' : 'nothing marked yet');
+  }
+
   function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }); }
   // The debrief's order: rooms that marked something first, then the rest,
   // each in room order.
@@ -218,7 +228,7 @@
 
   var lib = { meetCode: meetCode, recordsUrl: recordsUrl, participantsUrl: participantsUrl, liveRecord: liveRecord, inCall: inCall, POLL_MS: POLL_MS, MOST_MS: MOST_MS,
     nextPoll: nextPoll, afterError: afterError, unknownIds: unknownIds, presenceOf: presenceOf, presenceWords: presenceWords,
-    pickOk: pickOk, samePick: samePick, pickChoices: pickChoices, pickLabel: pickLabel, debriefOrder: debriefOrder, nextRoom: nextRoom, answerCounts: answerCounts, cards: cards };
+    pickOk: pickOk, samePick: samePick, pickChoices: pickChoices, pickLabel: pickLabel, workLine: workLine, debriefOrder: debriefOrder, nextRoom: nextRoom, answerCounts: answerCounts, cards: cards };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomsViewLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

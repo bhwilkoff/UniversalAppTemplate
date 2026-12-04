@@ -3649,6 +3649,9 @@ a.person-name:hover { text-decoration: underline; }
 .p2-feature .actions input[type="number"] { width: 4.5rem; }
 .p2-picks { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.2rem; }
 .p2-room-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.p2-room-row > span:first-child { white-space: nowrap; }
+.p2-room-row .p2-room-shows { flex: 1; min-width: 0; }
+.p2-room-row .link-button { white-space: nowrap; }
 
 /* Every stage, cohort sessions included: reactions sit in a centered strip at
    the very foot, sent reactions float in a lane above it, and every view

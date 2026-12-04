@@ -3616,6 +3616,34 @@ def main():
     out = b.fetchall()[0][0]
     check("one room put up at the debrief carries its mark", out["kind"] == "room" and out["pick"] == {"kind": "app", "user": people["bea"]} and out["id"] == str(rv_p))
     attempt(as_user("ben"), "update public.show_state set stage = 'scene', stage_ref = null where session_id = %s returning 1", (ss,))
+    # A room's board is for anyone in that room's call, a call guest too
+    # (migration 20261204090000; ADDON-DESIGN.md, The rooms, rule 8; the real
+    # call of December 4, 2026).
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb)", (ss, json.dumps([[people["bea"]], [gid]]), json.dumps(["Pricing", "Onboarding"])))
+    su.execute("reset role")
+    su.execute("select name, id from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    rb = dict(su.fetchall())
+    attempt(as_user("ben"), "select id from public.open_board(%s, %s, %s)", (cc, ss, rb["Onboarding"]))
+    gb_on = last_rows[0][0]
+    attempt(as_user("ben"), "select id from public.open_board(%s, %s, %s)", (cc, ss, rb["Pricing"]))
+    gb_pr = last_rows[0][0]
+    g = as_user("gus"); g.execute("select id from public.open_board(%s, %s, %s)", (cc, ss, rb["Onboarding"]))
+    check("a call guest in a room opens that room's board", g.fetchall() == [(gb_on,)])
+    check("and draws on it",
+          attempt(as_user("gus"), "select saved from public.save_board(%s, 0, %s)", (gb_on, json.dumps([el("gus1", 1, 1)]))) and last_rows == [(True,)])
+    check("and hears its live strokes", can_listen("gus", "board:" + str(gb_on)))
+    g = as_user("gus"); g.execute("select count(*) from public.open_board(%s, %s, %s)", (cc, ss, rb["Pricing"]))
+    check("a call guest in another room cannot open this room's board", g.fetchall() == [(0,)])
+    g = as_user("gus"); g.execute("select generation, saved from public.save_board(%s, 0, %s)", (gb_pr, json.dumps([el("gus2", 1, 1)])))
+    check("nor draw on it", g.fetchall() == [(None, False)])
+    check("nor hear it", not can_listen("gus", "board:" + str(gb_pr)))
+    b = as_user("bea"); b.execute("select count(*) from public.boards where id = %s", (gb_on,))
+    check("a learner in another room still cannot see a guest's room board", b.fetchall() == [(0,)])
+    d = as_user("dee"); d.execute("select count(*) from public.open_board(%s, %s, %s)", (cc, ss, rb["Onboarding"]))
+    check("someone outside the cohort cannot open a room's board", d.fetchall() == [(0,)])
+    d = as_user("dee"); d.execute("select generation, saved from public.save_board(%s, 0, %s)", (gb_on, json.dumps([el("dee1", 1, 1)])))
+    check("nor draw on it", d.fetchall() == [(None, False)])
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
     # Matching Meet's participants to members by the Google accounts they tied.
     su.execute("reset role")
     su.execute("insert into auth.identities (user_id, provider, provider_id) values (%s, 'google', 'g-bea-1'), (%s, 'google', 'g-dee-1'), (%s, 'google', 'g-gus-1')",

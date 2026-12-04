@@ -135,3 +135,53 @@ test('the main stage shows the current scene, and reads only a scene it can chec
   assert.equal(long.note, null);
   assert.equal(A.stageView({ part: null, onStage: null, scene: preview, welcome: { cohort: 'C' } }).mode, 'welcome', 'before the show begins, the welcome');
 });
+
+// The real call of December 4, 2026: rooms launched before Start the session,
+// and Start put the part's slide over The rooms, so the call back never
+// became The rooms, back together (ADDON-DESIGN.md, The rooms, rule 9).
+test('while rooms run or come back, going to a part keeps the rooms on the stage', () => {
+  assert.equal(S.keepsStage({ kind: 'rooms' }, 'running'), true);
+  assert.equal(S.keepsStage({ kind: 'rooms' }, 'back'), true);
+  assert.equal(S.keepsStage({ kind: 'room', id: 'g1' }, 'back'), true, 'a room put up at the debrief stays too');
+  assert.equal(S.keepsStage({ kind: 'rooms' }, null), false, 'once the rooms end, a part takes the stage again');
+  assert.equal(S.keepsStage({ kind: 'check', id: 'k' }, 'running'), false, 'anything else the leader put up follows the part, as before');
+  assert.equal(S.keepsStage(null, 'running'), false);
+  assert.deepEqual(S.goChange('p1', 0, true), { current_scene: 'p1', slide: 0 });
+  assert.deepEqual(S.goChange('p1', 2, false), { current_scene: 'p1', slide: 2, stage: 'scene', stage_ref: null });
+});
+
+test('Start the session during breakouts writes no stage change; without rooms it follows the part', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../../assets/show-run.js', import.meta.url), 'utf8');
+  const writes = [];
+  function fakeDb() {
+    const q = (table) => {
+      let payload = null;
+      const b = {
+        select: () => b, order: () => b, eq: () => b, maybeSingle: () => b,
+        update: (p) => { payload = p; writes.push(p); return b; },
+        insert: (p) => { payload = p; writes.push(p); return b; },
+        then: (res) => Promise.resolve({ data: payload ? [Object.assign({}, payload)] : table === 'show_state' ? { session_id: 's1', current_scene: null, stage: 'rooms', stage_ref: null } : [], error: null }).then(res)
+      };
+      return b;
+    };
+    const ch = { on: () => ch, subscribe: (cb) => { cb('SUBSCRIBED'); return ch; } };
+    return { from: q, channel: () => ch };
+  }
+  const win = { ShowViewLib: S, ShowLib: SL };
+  new Function('window', src)(win);
+  let keep = true;
+  const run = win.ShowRun.start({ db: fakeDb(), cohort: { id: 'c1' }, session: { id: 's1' }, parts: C.agenda(60), teaching: true, keepStage: () => keep });
+  await run.ready;
+  await run.go('arrive');
+  assert.equal('stage' in writes.at(-1), false, 'the rooms stay on the stage');
+  keep = false;
+  await run.go('arrive');
+  assert.equal(writes.at(-1).stage, 'scene');
+});
+
+test('the panel tells the show when the stage keeps the rooms', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
+  assert.match(src, /ShowRun\.start\(\{[^}]*keepStage: function \(\) \{ return V\.keepsStage\(S\.onStage, roomsPhase\(\)\); \}/);
+});

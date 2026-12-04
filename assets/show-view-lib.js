@@ -188,6 +188,22 @@
     return { stage: 'scene', stage_ref: null };
   }
 
+  // While breakout rooms run or are coming back, the main stage keeps the
+  // rooms' views (The rooms, a room put up) when the leader moves to a part:
+  // Start the session, Next, or a line of the run of show is not a choice of
+  // what the stage shows (ADDON-DESIGN.md, The rooms, rule 9; real call,
+  // December 4, 2026). phase: 'running', 'back', or null.
+  function keepsStage(onStage, phase) {
+    return !!(onStage && (onStage.kind === 'rooms' || onStage.kind === 'room') && (phase === 'running' || phase === 'back'));
+  }
+  // The change to the show for going to a scene: the stage follows it again,
+  // unless keep says the stage stays where it is.
+  function goChange(key, slide, keep) {
+    var change = { current_scene: key, slide: slide || 0 };
+    if (!keep) { change.stage = 'scene'; change.stage_ref = null; }
+    return change;
+  }
+
   // ------------------------------------------------------------------
   // The wings and the presenter (R7)
   // ------------------------------------------------------------------
@@ -343,7 +359,7 @@
   var lib = {
     WORDS: WORDS, KINDS: KINDS, PART_KIND: PART_KIND, SLOTS: SLOTS, scenes: scenes, timeline: timeline, layout: layout, slotText: slotText, nextScene: nextScene, minutesText: minutesText,
     fromRows: fromRows, partKeyOf: partKeyOf, currentKey: currentKey, step: step, secondsLeft: secondsLeft, endsAt: endsAt,
-    pinOf: pinOf, stageChange: stageChange, onStageNow: onStageNow, nextFromWings: nextFromWings, audienceOf: audienceOf, asRow: asRow, editFields: editFields, editable: editable, edited: edited, draft: draft, leftText: leftText
+    pinOf: pinOf, stageChange: stageChange, keepsStage: keepsStage, goChange: goChange, onStageNow: onStageNow, nextFromWings: nextFromWings, audienceOf: audienceOf, asRow: asRow, editFields: editFields, editable: editable, edited: edited, draft: draft, leftText: leftText
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.ShowViewLib = lib;

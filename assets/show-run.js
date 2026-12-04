@@ -14,7 +14,7 @@
 // (CohortLib.agenda), keyed by part. Before the show_state table exists,
 // `shared` is false and the page keeps its own place, as before R3.
 //
-// ShowRun.start({ db, cohort, session, parts, teaching, onChange })
+// ShowRun.start({ db, cohort, session, parts, teaching, onChange, keepStage })
 // returns { list(), state(), current(), shared, own(), go(key), step(d),
 // clock(on), pin(onStage), save(key, fields), startOwn(), reload() }.
 // onChange() is called whenever the list or the show changes.
@@ -78,8 +78,10 @@
 
     function current() { return K.currentKey(show, list()); }
 
-    // Going to a scene returns the main stage to following it.
-    function go(key, slide) { return write({ current_scene: key, stage: 'scene', stage_ref: null, slide: slide || 0 }); }
+    // Going to a scene returns the main stage to following it, unless the
+    // page says the stage keeps what it shows (o.keepStage(), while breakout
+    // rooms run or come back: ShowViewLib.keepsStage).
+    function go(key, slide) { return write(K.goChange(key, slide, !!(o.keepStage && o.keepStage()))); }
     function slidesIn(key) {
       var s = list().filter(function (x) { return x.key === key; })[0];
       return s && SD ? SD.frames(s.slides).length : 0;

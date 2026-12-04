@@ -120,3 +120,18 @@ test('a model part is called a model in the run of show, a website a website', (
   assert.equal(K.kindWord({ kind: 'model' }), 'Model');
   assert.equal(K.kindWord({ kind: 'site' }), 'Website');
 });
+
+// The real call of December 4, 2026: rooms launched from Tools before Start the
+// session, and the running list (Call everyone back, Add 5 minutes, Visit) went
+// into This part, which is hidden until the session starts (The rooms, rule 10).
+test('running rooms are always on the card, before the session starts as after', () => {
+  assert.equal(K.roomsHome({ running: true, started: false }), 'before', 'under Before you start');
+  assert.equal(K.roomsHome({ running: true, started: true }), 'part');
+  assert.equal(K.roomsHome({ running: true, started: true, roomsPart: true }), 'part');
+  assert.equal(K.roomsHome({ roomsPart: true, started: true }), 'part', 'a rooms part holds the tool ready to launch');
+  assert.equal(K.roomsHome({ started: true }), null, 'otherwise it stays in Tools');
+  assert.equal(K.roomsHome({ started: false }), null);
+  const src = read('assets/addon.js');
+  assert.match(src, /PK\.roomsHome\(\{ running: running, started: begun\(part\)/, 'the cohort panel asks PartCardLib');
+  assert.match(src, /home === 'before' \? S\.pc\.before/, 'and puts the rooms under Before you start before the session');
+});

@@ -29,6 +29,18 @@
   // room wins, since it is the more particular answer. If two cohorts
   // share a code (they should not), the one this person teaches wins, and
   // the answer says it was ambiguous so the panel can say so.
+  // Which room a panel in a room's call is in now (ADDON-DESIGN.md, The rooms,
+  // rule 11): the open breakout room whose call is this call, so a relaunch
+  // onto the same saved link moves the panel to the new room. room: findRoom's
+  // answer; groups: the cohort's groups as read again (with meet_url and
+  // ended_at). With no open room on this call it stays where it was.
+  function roomNow(room, groups) {
+    if (!room || !room.groupId || !room.code) return room ? room.groupId || null : null;
+    var c = meetingCode(room.code);
+    var open = (groups || []).filter(function (g) { return g && !g.ended_at && g.cohort_id === room.cohortId && meetingCode(g.meet_url) === c; })[0];
+    return open ? open.id : room.groupId;
+  }
+
   function findRoom(code, rows) {
     var c = meetingCode(code);
     if (!c) return null;
@@ -721,7 +733,9 @@
       return { mode: 'scene', part: null, scene: { eyebrow: '', title: 'Come back to the main room', lines: [o.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'], items: [], note: null } };
     }
     var board = typeof o.board === 'string' && STAGE_BOARD.test(o.board) && /&g=/.test(o.board) ? o.board : null;
-    if (!board) return null;
+    // An ended room's board is never the stage: a relaunch onto the same call
+    // has a new room and a new board (The rooms, rule 11).
+    if (!board || o.groupOpen === false) return null;
     var ends = num(o.endsAt);
     return { mode: 'scene', part: ends ? { key: 'clock', name: '', endsAt: ends } : null, scene: { eyebrow: '', title: cut(o.name || 'Our board', 60), lines: [], items: [], note: null, board: board } };
   }
@@ -949,7 +963,7 @@
   }
 
   var lib = { roomsOf: roomsOf,
-    meetingCode: meetingCode, findRoom: findRoom, panelPlan: panelPlan, timeLeft: timeLeft,
+    meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft,
     stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,

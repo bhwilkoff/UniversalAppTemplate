@@ -584,7 +584,8 @@
     });
     // The show everyone follows (R3): the session's own run of show if it
     // has one, and where the teacher has moved it.
-    if (window.ShowRun) S.run = window.ShowRun.start({ db: db, cohort: S.cohort, session: S.session, parts: S.parts, teaching: S.teaching, onChange: showChanged });
+    if (window.ShowRun) S.run = window.ShowRun.start({ db: db, cohort: S.cohort, session: S.session, parts: S.parts, teaching: S.teaching, onChange: showChanged,
+      keepStage: function () { return V.keepsStage(S.onStage, roomsPhase()); } });
     S.show.slot('clock', $('[data-part-clock]'));
     S.show.slot('lead', $('[data-now-lead]'));
     S.show.slot('wings', $('[data-wings]'));
@@ -1021,7 +1022,7 @@
     var g = (S.groups || []).filter(function (x) { return x.id === S.room.groupId; })[0] || null;
     var ph = roomPhase(), rp = roomsPart() || roomsScene();
     var links = A.boardLinks(S.cohort, S.session, S.room.groupId, null, boardPartId(rp, S.room.groupId));
-    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name });
+    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name, groupOpen: !!g });
   }
   function readRoomItems(g) {
     if (S.roomItemsFor === g.id && Date.now() - (S.roomItemsAt || 0) < 10000) return;
@@ -1726,10 +1727,12 @@
     }
     // Breakouts belong to Now while they run; on the card, to a breakout part
     // too, since launching, the clock, and Bring everyone back are its actions.
-    var b = $('[data-breakouts]'), running = !!(st.rooms || st.together), pane = S.pc ? S.pc.part : S.frame.pane('now');
-    var here = running || !!(S.pc && part && part.kind === 'rooms');
+    var b = $('[data-breakouts]'), running = !!(st.rooms || st.together);
+    var home = S.pc ? PK.roomsHome({ running: running, started: begun(part), roomsPart: !!(part && part.kind === 'rooms') }) : running ? 'now' : null;
+    var pane = home === 'before' ? S.pc.before : S.pc ? S.pc.part : S.frame.pane('now');
+    var here = !!home;
     if (b && here && b.parentNode !== pane) {
-      pane.insertBefore(b, S.pc ? S.cardPart.nextSibling : pane.firstChild);
+      pane.insertBefore(b, home === 'part' ? S.cardPart.nextSibling : pane.firstChild);
       // On the card the rooms tool opens ready to launch, never as one more closed heading.
       if (running) S.frame.show('now');
     }
@@ -1739,7 +1742,8 @@
       var setup = b.querySelector('details.breakouts-setup');
       if (setup) { setup.open = true; S.roomsOpenedFor = part.key; }
     }
-    if (b && !here && b.parentNode === pane) S.frame.pane('tools').insertBefore(b, S.frameTools);
+    var away = b && [S.pc && S.pc.part, S.pc && S.pc.before, S.frame.pane('now')].indexOf(b.parentNode) >= 0;
+    if (b && !here && away) S.frame.pane('tools').insertBefore(b, S.frameTools);
     if (S.pc) S.pc.sync();
     // A learner's room, and the call back, come before the question (found in
     // the breakout test, 2026-11-18: Join your room sat below the question);
@@ -2178,6 +2182,14 @@
       if (r.error) return;
       S.allGroups = r.data;
       S.groups.splice.apply(S.groups, [0, S.groups.length].concat(r.data.filter(function (g) { return !g.ended_at; })));
+      // A panel in a room's call follows the launch now on this call: a
+      // relaunch onto the same link is a new room with a new board.
+      var now = A.roomNow(S.room, r.data);
+      if (now !== S.room.groupId) {
+        console.log('[addon] this call is now room ' + now + ' (was ' + S.room.groupId + ')');
+        S.room.groupId = now; S.roomStageKey = null; S.roomItemsFor = null; S.roomItems = null;
+        drawRoomStage(); sendStage();
+      }
       if (S.signals) S.signals.redraw();
       if (S.breakouts) S.breakouts.draw();
       if (S.meetPresence) S.meetPresence.wake();
@@ -2486,6 +2498,11 @@
   function roomsRunning() {
     var st = S.signals ? S.signals.state() : null;
     return !!(st && st.rooms && !(Date.parse(st.rooms.ends_at) <= Date.now()));
+  }
+  // 'running' while rooms are open, 'back' while everyone is called back, or null.
+  function roomsPhase() {
+    var st = S.signals && S.signals.state ? S.signals.state() || {} : {};
+    return st.rooms ? 'running' : st.together ? 'back' : null;
   }
   // The cards the stage draws (RoomsViewLib.cards). Who is where, a call for
   // the leader, and Meet's list come only from a leader's own panel, so they
@@ -2878,10 +2895,11 @@
     rooms.forEach(function (g) {
       var up = S.onStage && S.onStage.kind === 'room' && S.onStage.id === g.id;
       var li = el('li', 'p2-room-row');
-      li.appendChild(el('span', null, g.name + ' (' + (g.group_members || []).length + ')'));
-      if (RV && debrief) {
+      li.appendChild(el('span', null, g.name));
+      if (RV) {
         var items = detail[g.id] ? detail[g.id].items : [];
-        li.appendChild(el('span', 'small p2-room-shows', pickOf(g) ? RV.pickLabel(pickOf(g), items, function (id) { return S.names[id] || 'Someone'; }) : 'Nothing marked'));
+        var label = pickOf(g) ? RV.pickLabel(pickOf(g), items, function (id) { return S.names[id] || 'Someone'; }) : null;
+        li.appendChild(el('span', 'small p2-room-shows', RV.workLine((g.group_members || []).length, label, debrief)));
       }
       li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? { kind: 'rooms' } : { kind: 'room', id: g.id }); }));
       ul.appendChild(li);

@@ -1103,3 +1103,16 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Tests:** 1083/1083.
 - **Decided by Ben:** the page title stays "Sessions in Google Meet" ("I think sessions in Google meet makes the most sense for the title").
 - **Later:** one listing shot still shows the old "Show your work" leader tile; retake it when the listing shots are next refreshed.
+
+### 2026-12-04, tick 47: room-stage fixes merged; guest migration applied
+- **Call guests:** a call guest in a room now opens, draws on, and hears that room's board, and only that room's.
+  - `private.can_see_board` has a new branch for a `call_guests` row plus `group_members`, for a breakout group only.
+  - Migration `20261204090000` was applied after the live body matched its source.
+  - Policy suite 1386/1386; without the migration, the three guest checks fail.
+- **Running list before Start:** it now shows under Before you start (`PartCardLib.roomsHome`).
+- **Start, Next, and Back during rooms:** they keep "The rooms" on the stage (`ShowViewLib.keepsStage`, `ShowRun` keepStage), so the call back shows "The rooms, back together".
+- **Relaunch onto the same link:** the room call's panel and stage follow the new room within about 15 seconds (`AddonLib.roomNow`). An ended room's board never shows.
+- **Room lines:** they say "2 people, nothing marked yet" instead of "Room 1 (2)".
+- **Rules:** ADDON-DESIGN The rooms rules 6 and 8, plus new rules 9 to 11.
+- **Tests:** 1090/1090; the 7 new tests fail on the old code.
+- **Next:** a real-call recheck of all five, then the breakout demo video.
