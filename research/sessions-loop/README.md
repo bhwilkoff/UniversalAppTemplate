@@ -552,3 +552,12 @@ Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 5:26 to 5:32 AM, site at e0
   - the fold inside Meet;
   - only the room card in the main room during breakouts;
   - "Answered" gone after Next.
+**Merged 5bfd8c3e (agent): Ben's learner panel answers.**
+- **One bookmark:** the header icon writes `video_src` and `video_at` on a video part ("Bookmarked at m:ss in the video."). Mark this moment is gone from the video card and from the open room guest's view; the guest's marks were only ever saved in their browser.
+- **One way to call the leader:** in a room call, only "Ask your leader to come". The leader's list, counts, and a new Waiting for you row ("Room 1 asks you to come", with Go and Done) read the old `help_at` flag too.
+- **No name line once set** was already the case; a test now holds it.
+- **Tests:** 942/942.
+**Real call next:**
+- the learner panel's fold;
+- the header bookmark on the video part, with the row carrying `video_at`;
+- the room call showing only Ask your leader to come.
