@@ -29,7 +29,7 @@
     question: { where: 'stage', target: 'choices', text: 'Click your answer right here, or in your panel. You can change it until the question closes.' },
     write: { where: 'stage', target: 'write', text: 'Type your answer right here, or in your panel.' },
     app: { where: 'stage', target: 'app', text: 'This is a working app. Click inside it to try it: only you see what you click.' },
-    room: { where: 'panel', target: 'room', text: 'Your room is its own Meet call. Join it here, and Human Shaped opens there with you.' },
+    room: { where: 'panel', target: 'room', text: 'Your room is its own Meet call. Join it here, then open Human Shaped there from Meeting tools, Add-ons.' },
     show: { where: 'panel', target: 'show', text: 'This shows your app to everyone while you talk about it.' },
     openstage: { where: 'panel', target: 'openstage', text: 'Open the main stage, and everyone who joins the activity sees the class.' },
     // Meet tells nobody an activity started beyond a banner that shrinks to
