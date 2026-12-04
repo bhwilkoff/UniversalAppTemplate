@@ -4,7 +4,8 @@
 // by field. Whatever only one side changed is kept; where both changed the
 // same field, mine is kept and the field is named in `both`, so the editor
 // can say so. Parts are matched by `id` (SessionMerge.ids gives parts
-// without one an id). Tested in tools/test/session-merge.test.mjs.
+// without one an id). The name, the length, and each `about` field merge the
+// same way (PLAN-DESIGN.md, The file). Tested in tools/test/session-merge.test.mjs.
 //
 // A file may carry top-level keys the editor does not own, such as `runs`
 // (PLAN-DESIGN.md, The file): merge carries them, taking `runs` by id.
@@ -78,6 +79,22 @@
     return out;
   }
 
+  // The session's "Before the session" fields, each picked on its own. A side
+  // without an about (a file from before it existed) counts as an empty one.
+  var ABOUT = { outcomes: ['the outcomes', []], before: ['what to do before', ''], notes: ['the notes', ''] };
+  function mergeAbout(b, m, t, both) {
+    b = b && typeof b === 'object' ? b : {}; m = m && typeof m === 'object' ? m : {}; t = t && typeof t === 'object' ? t : {};
+    var out = {}, keys = {};
+    Object.keys(ABOUT).concat(Object.keys(b), Object.keys(m), Object.keys(t)).forEach(function (k) { keys[k] = true; });
+    Object.keys(keys).forEach(function (k) {
+      var d = ABOUT[k], empty = d ? d[1] : undefined;
+      var fill = function (v) { return v === undefined ? empty : v; };
+      var v = pick(fill(b[k]), fill(m[k]), fill(t[k]), d ? d[0] : 'the ' + k, both);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+
   function merge(base, mine, theirs) {
     base = base || { parts: [] };
     var both = [];
@@ -103,6 +120,10 @@
       list.splice(at + 1, 0, p.id);
     });
     var session = Object.assign({}, theirs, mine, { title: title, parts: list.map(function (id) { return kept[id]; }) });
+    if (base.length !== undefined || mine.length !== undefined || theirs.length !== undefined) {
+      session.length = pick(base.length === undefined ? 60 : base.length, mine.length === undefined ? 60 : mine.length, theirs.length === undefined ? 60 : theirs.length, 'the length', both);
+    }
+    if (mine.about || theirs.about) session.about = mergeAbout(base.about, mine.about, theirs.about, both);
     if (mine.runs || theirs.runs) session.runs = runs(mine.runs, theirs.runs);
     return { session: session, both: both.filter(function (x, i) { return both.indexOf(x) === i; }) };
   }

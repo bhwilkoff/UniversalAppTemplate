@@ -981,9 +981,10 @@
     runs.forEach(function (r) {
       var li = el('li', 'plan-run');
       li.appendChild(el('span', 'plan-run-when', r.date + ', ' + r.time));
-      var facts = [r.minutes + ' min', r.people === 1 ? '1 person' : r.people + ' people'];
+      var facts = [r.state === 'ended' ? r.minutes + ' min' : r.status, r.people === 1 ? '1 person' : r.people + ' people'];
       if (r.line) facts.push(r.line);
       li.appendChild(el('span', 'plan-run-facts small', facts.join(' · ')));
+      if (r.asked) li.appendChild(el('span', 'plan-run-asked small', r.asked));
       list.appendChild(li);
     });
     v.appendChild(list);

@@ -58,6 +58,13 @@
       // A Drive session whose host keeps its record in the file (Ben's words,
       // December 4, 2026), shown to everyone only while that is on.
       keepsLine: 'The leader keeps this session’s answers in their Google Drive.',
+      // Ending, said true for each case (real check, December 4, 2026): with
+      // the record on and Drive connected, the record stays in the file;
+      // otherwise nothing from the room is kept.
+      endKeep: 'Yes, end it and keep the record',
+      endKeepLine: 'The room closes for everyone. This session’s record stays in your Drive file.',
+      endErase: 'Yes, end it and erase everything',
+      endEraseLine: 'The room closes for everyone, and nothing from it is kept.',
       home: 'Your home',
       // A link pasted into Show a website that could not be shown.
       linkNotFound: 'That link cannot be found. It needs to be public.',

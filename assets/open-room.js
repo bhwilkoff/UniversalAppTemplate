@@ -198,7 +198,11 @@
       put(KEEPOFF, on ? '' : rk.rec.id);
       send({ t: 'keeps', on: on });
       nowKey = null; drawNow();
+      if (confirmEnd) drawPeople();
     }
+    // What the end keeps: the record, while the choice is on and Drive is
+    // connected; without a token the record waits in the panel and goes.
+    function keepsRecord() { return !!(rk && rk.keeper.on() && window.MyDrive.held()); }
     function keepKey() { return rk ? [rk.keeper.on(), rk.target.kept, rk.target.error, rk.target.file, !!window.MyDrive.held()] : null; }
     // Keep this session's record in the file: visible from the moment the
     // session starts, before its first save a minute in, and all through it.
@@ -212,7 +216,7 @@
       box.appendChild(lab);
       if (on && !window.MyDrive.held()) {
         box.appendChild(btn('Connect Google Drive', 'tonal', function () {
-          window.MyDrive.connect().then(function () { t.count(); nowKey = null; drawNow(); }, function (e) { say(e.message); });
+          window.MyDrive.connect().then(function () { t.count(); nowKey = null; drawNow(); if (confirmEnd) drawPeople(); }, function (e) { say(e.message); });
         }));
       } else if (on && t.error) box.appendChild(el('p', 'small', t.error));
       // Drive keeps at most 200 revisions of a file forever, and each run's
@@ -450,7 +454,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), keepKey()]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), keepKey(), room.keeps]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1757,7 +1761,9 @@
         end.appendChild(el('p', 'small', L.counted(room.wbCount, 'person’s', 'people’s') + ' answers to ' + wb.title + ' are not saved. Ending erases them.'));
         end.appendChild(btn('Save everyone’s answers to my Drive', 'outline', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
       }
-      end.appendChild(btn(confirmEnd ? 'Yes, end it and erase everything' : 'End the session', 'outline', function () {
+      var kept = keepsRecord();
+      if (confirmEnd) end.appendChild(el('p', 'small', kept ? W.endKeepLine : W.endEraseLine));
+      end.appendChild(btn(confirmEnd ? (kept ? W.endKeep : W.endErase) : 'End the session', 'outline', function () {
         if (!confirmEnd) { confirmEnd = true; return drawPeople(); }
         confirmEnd = false; send({ t: 'end' });
       }));

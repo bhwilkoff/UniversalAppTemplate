@@ -1225,3 +1225,10 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Measured:** a non-kept old revision downloaded fine (200).
 - **Pushed:** the learner-stage phase fix, the controls redesign (D7), and Tools as a list.
 - **Test file now holds:** one run, and one revision kept forever; unpin it at cleanup.
+- **Tick 54, continued: Drive record bugs fixed** (each test seen failing first).
+  - The merge picks the length and each About field three ways, and reports real clashes.
+  - `room.keeps` is in the guest redraw key.
+  - Past runs shows "Running now" (saved in the last 3 hours with no end), or "No end saved", and the questions' words.
+  - Ending says what is kept: "Yes, end it and keep the record" when the record is on and Drive is connected; otherwise "Yes, end it and erase everything", with "nothing from it is kept".
+  - Tests 1131/1131.
+  - Committed locally; the push waits for the real-call recheck to leave Meet.

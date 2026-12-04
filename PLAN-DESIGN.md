@@ -196,6 +196,15 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
   erases the runs.
 - **Runs merge by `id`.** Two copies of one run keep the one with the later
   `updatedAt`; a run on only one side is kept.
+- **Every key the editor owns merges three ways.** The name, the length,
+  and each of the about's fields (the outcomes, what to do before, the
+  notes) are picked on their own, like each part's fields: whoever changed
+  one wins, and both changing it keeps yours and names it ("Where you both
+  changed what to do before, yours was kept."). A copy from before the
+  about existed counts as an empty one. Real check, December 4, 2026: a tab
+  holding an old copy changed a part's title and erased a co-writer's What
+  to do before, with no "saved too". *Check:
+  `tools/test/session-merge.test.mjs`.*
 - **Someone else saving only keys the editor does not own is not news.**
   The editor says "saved too" only when the other copy's plan changed; a
   new or updated run is taken in quietly.
@@ -216,6 +225,10 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
   Drive's version history, and the editor saves again by itself ten seconds
   later. A co-editor whose plan change is merged in this way is named, as
   with any other merge ("Ada saved too, and their changes are in").
+  Measured December 4, 2026: Drive returned an old revision that was not
+  kept forever (200, not the refusal R5 expected), so `MyDrive.save`'s
+  fallback on a refusal (keep the revision forever, read it, let it go)
+  did not run there; it stays, and is harmless.
 - **Only a final save keeps a revision forever.** Drive drops ordinary
   revisions after 30 days or 100 newer ones, and the editor and the panel
   save often, so Drive's history is a short undo trail. A run's last save
@@ -243,7 +256,11 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
   Drive keeps at most 200; from 180 the panel offers Make a copy to keep
   saving, and the run moves to the copy, which carries every run so far.
 - **Past runs.** Under the run of show, once the file has a run: each run's
-  date and time, its length, how many people, and what was asked.
+  date and time, its length, how many people, and what was asked, in the
+  asker's words (the first one or two, shortened, and how many more). A
+  run with no end saved reads Running now while its panel saved it in the
+  last three hours, and No end saved after that, never a length that looks
+  finished.
 
 ## Rules
 

@@ -85,3 +85,31 @@ test('the rooms Worker gets the plan alone, never the runs', async () => {
   assert.equal(out.runs, undefined);
   assert.equal(out.title, 't');
 });
+
+// Real check, December 4, 2026: a co-writer set What to do before; a tab
+// holding the old copy changed only a part's title and erased it, with no
+// "saved too". The session's about and length merge field by field too.
+const about = (o = {}) => ({ outcomes: [], before: '', notes: '', ...o });
+
+test('their about and length are kept when I changed only a part', () => {
+  const base = { ...s('A', [card('a', '1', 'Open')]), length: 60, about: about() };
+  const mine = { ...s('A', [card('a', '1', 'Opening')]), length: 60, about: about() };
+  const theirs = { ...s('A', [card('a', '1', 'Open')]), length: 45, about: about({ before: 'race A' }) };
+  const r = M.merge(base, mine, theirs);
+  assert.equal(r.session.about.before, 'race A');
+  assert.equal(r.session.length, 45);
+  assert.equal(r.session.parts[0].title, 'Opening');
+  assert.deepEqual(r.both, []);
+});
+
+test('the about fields and length: whoever changed it wins; both changing one is named', () => {
+  const base = { ...s('A', []), length: 60, about: about() };
+  const r = M.merge(base, { ...base, length: 90, about: about({ before: 'mine', notes: 'n' }) }, { ...base, length: 45, about: about({ before: 'theirs', outcomes: ['o'] }) });
+  assert.deepEqual(r.session.about, { outcomes: ['o'], before: 'mine', notes: 'n' });
+  assert.equal(r.session.length, 90);
+  assert.deepEqual(r.both, ['the length', 'what to do before']);
+  // A base from before the session had an about counts as an empty one.
+  const old = M.merge(s('A', []), { ...s('A', []), about: about() }, { ...s('A', []), about: about({ before: 'race A' }) });
+  assert.equal(old.session.about.before, 'race A');
+  assert.deepEqual(old.both, []);
+});

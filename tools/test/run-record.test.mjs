@@ -138,6 +138,43 @@ test('with the choice off, nothing is written and the lobby line is hidden', asy
   assert.ok(d.saves.length >= 0);
 });
 
+// Real check, December 4, 2026 (screenshot 05): the host turned the record
+// off, and a guest's panel kept the line, because a guest's redraw key held
+// only the host's keeper state (null for a guest), never room.keeps.
+test('turning the record off redraws guests\' panels and the stage welcome', () => {
+  const src = read('assets/open-room.js');
+  const key = src.match(/function drawNow\(\)[\s\S]*?var key = JSON\.stringify\(\[([^\n]*)\]\);/);
+  assert.ok(key, 'drawNow has a redraw key');
+  assert.match(key[1], /(^|[ ,])room\.keeps([,\]]|$)/, 'the redraw key follows room.keeps');
+  // The stage draws its welcome again from every room message.
+  const R = req('../../assets/room-lib.js');
+  const st = (keeps) => ({ on: true, title: 'A', hostName: 'Host', show: null, keeps });
+  assert.equal(R.toView(st(true), {}).keeps, true);
+  assert.equal(R.toView(st(false), {}).keeps, false);
+  const stage = read('assets/addon-stage.js');
+  assert.match(stage, /function roomDraw\(\) \{\s*if \(!roomState\) return;[\s\S]{0,600}RL\.toView\(roomState[\s\S]{0,200}show\('ready'\); draw\(\);/, 'every room state draws the stage again, with no key to skip it');
+});
+
+// Real check, December 4, 2026: with the record on, the end said "Yes, end it
+// and erase everything", which is false: the record stays in the file.
+test('the end says what is kept: the record in the Drive file, or nothing', () => {
+  const PW = req('../../assets/panel-words.js').words('open');
+  const PC = req('../../assets/panel-controls.js');
+  assert.equal(PW.endKeep, 'Yes, end it and keep the record');
+  assert.match(PW.endKeepLine, /record stays in your Drive file/);
+  assert.equal(PW.endErase, 'Yes, end it and erase everything');
+  assert.match(PW.endEraseLine, /nothing from it is kept/);
+  for (const w of [PW.endKeep, PW.endErase]) assert.ok(PC.iconFor(w), w + ' has its icon');
+  const src = read('assets/open-room.js');
+  assert.doesNotMatch(src, /'Yes, end it and erase everything'/, 'the words come from PanelWords');
+  // Kept only while the choice is on and Drive is connected: without a
+  // token the record waits in the panel and is lost at the end.
+  assert.match(src, /function keepsRecord\(\) \{ return !!\(rk && rk\.keeper\.on\(\) && window\.MyDrive\.held\(\)\); \}/);
+  assert.match(src, /var kept = keepsRecord\(\);[\s\S]{0,300}W\.endKeepLine : W\.endEraseLine[\s\S]{0,200}btn\(confirmEnd \? \(kept \? W\.endKeep : W\.endErase\) : 'End the session', 'outline'/);
+  // The People pane is drawn again when the choice changes, so the words follow it.
+  assert.match(src, /function setKeep\(on\) \{[\s\S]{0,300}if \(confirmEnd\) drawPeople\(\);/);
+});
+
 test('from 180 kept revisions the panel warns', async () => {
   assert.equal(RR.nearLimit(179), false);
   assert.equal(RR.nearLimit(180), true);
@@ -195,4 +232,36 @@ test('Past runs: newest first, with date, length, people, and a summary', () => 
   assert.match(plan, /RR\.pastRuns\(extra\.runs\)/, 'the editor lists the file\'s runs');
   assert.match(plan, /'Past runs'/);
   assert.match(read('plan/index.html'), /run-record\.js\?v=\w+/);
+});
+
+// Real check, December 4, 2026 (screenshot 04): a run still going looked
+// finished, and its row said "1 question" where rule 16 says what was asked.
+test('Past runs: a run with no end is running now, or says no end was saved', () => {
+  const now = Date.parse('2026-12-04T15:20:00Z');
+  const rows = RR.pastRuns([
+    { id: 'live', startedAt: '2026-12-04T15:00:00Z', updatedAt: '2026-12-04T15:10:00Z', names: ['Ada'] },
+    { id: 'old', startedAt: '2026-12-01T15:00:00Z', updatedAt: '2026-12-01T15:30:00Z', names: ['Ada'] },
+    { id: 'done', startedAt: '2026-11-30T15:00:00Z', endedAt: '2026-11-30T15:40:00Z', names: ['Ada'] }
+  ], now);
+  assert.deepEqual(rows.map((r) => [r.id, r.state]), [['live', 'running'], ['old', 'unfinished'], ['done', 'ended']]);
+  assert.equal(rows[0].status, 'Running now');
+  assert.equal(rows[1].status, 'No end saved');
+  assert.equal(rows[2].status, '');
+  const plan = read('assets/plan.js');
+  assert.match(plan, /r\.status/, 'the editor shows a run\'s state');
+});
+
+test('Past runs: the row shows what was asked, the first one or two in their words', () => {
+  const one = RR.summary({ id: 'a', startedAt: '2026-12-04T15:00:00Z', endedAt: '2026-12-04T15:30:00Z', asks: [{ prompt: 'Which is bigger?' }] });
+  assert.equal(one.asked, '“Which is bigger?”');
+  assert.doesNotMatch(one.line, /question/);
+  const two = RR.summary({ id: 'b', startedAt: '2026-12-04T15:00:00Z', asks: [{ prompt: 'Which is bigger?' }, { prompt: 'Why?' }] });
+  assert.equal(two.asked, '“Which is bigger?” and “Why?”');
+  const long = 'What would you change first if you had to build this whole thing again from the very start?';
+  const four = RR.summary({ id: 'c', startedAt: '2026-12-04T15:00:00Z', asks: [{ prompt: long }, { prompt: 'Why?' }, { prompt: 'How?' }, { prompt: 'When?' }], boards: [{ ideas: [{}] }] });
+  assert.match(four.asked, /^“What would you change first[^”]*…”, “Why\?”, and 2 more$/);
+  assert.ok(four.asked.length < 100, 'shortened');
+  assert.equal(four.line, '1 idea proposed');
+  const plan = read('assets/plan.js');
+  assert.match(plan, /r\.asked/, 'the editor shows what was asked');
 });

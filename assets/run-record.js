@@ -15,7 +15,8 @@
 //   RunRecord.observe(rec, { room, words, works, rooms, part }, now)
 //   RunRecord.out(rec) -> the record to write, under LIMIT bytes
 //   RunRecord.keeper({ write(run, { keep }) -> Promise, every? }) -> { tick, finish, on, set }
-//   RunRecord.summary(run) / RunRecord.pastRuns(runs) -> what the plan editor lists
+//   RunRecord.summary(run, now?) / RunRecord.pastRuns(runs, now?) -> what the plan editor lists:
+//     its state (ended, running, or unfinished: no end saved) and what was asked
 //   RunRecord.nearLimit(kept) -> true from NEAR of Drive's KEEP_MAX kept revisions
 //   RunRecord.target({ drive, runs, token, file, onChange }) -> { file, kept, error, write, count, copy }
 (function (root) {
@@ -242,26 +243,45 @@
     return a && b > a ? Math.round((b - a) / MIN) : 0;
   }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-  function summary(run) {
+  // A run with no end saved is running while its panel saved it within the
+  // last LIVE ms (a session lasts an hour); older, the panel closed before End.
+  var LIVE = 3 * 60 * MIN;
+  function stateOf(run, now) {
+    if (run.endedAt) return 'ended';
+    var last = when(run.updatedAt) || when(run.startedAt);
+    return now - last < LIVE ? 'running' : 'unfinished';
+  }
+  var STATUS = { ended: '', running: 'Running now', unfinished: 'No end saved' };
+  // What was asked, in the asker's words: the first one or two, shortened.
+  function askedOf(asks) {
+    var words = asks.map(function (a) { return clip(a && a.prompt, 60); }).filter(Boolean);
+    if (!words.length) return '';
+    var q = words.slice(0, 2).map(function (w) { return '“' + w + '”'; }), more = asks.length - q.length;
+    return more > 0 ? q.join(', ') + ', and ' + more + ' more' : q.join(' and ');
+  }
+  function summary(run, now) {
+    now = now || Date.now();
     var people = (run.names || []).length;
     var bits = [];
-    var asks = (run.asks || []).length, ideas = (run.boards || []).reduce(function (n, b) { return n + ((b && b.ideas) || []).length; }, 0), rooms = (run.rooms || []).reduce(function (n, r) { return n + (r.rooms || []).length; }, 0);
-    if (asks) bits.push(plural(asks, 'question', 'questions'));
+    var list = run.asks || [], asks = list.length, ideas = (run.boards || []).reduce(function (n, b) { return n + ((b && b.ideas) || []).length; }, 0), rooms = (run.rooms || []).reduce(function (n, r) { return n + (r.rooms || []).length; }, 0);
+    var asked = askedOf(list);
+    if (asks && !asked) bits.push(plural(asks, 'question', 'questions'));
     if (ideas) bits.push(plural(ideas, 'idea proposed', 'ideas proposed'));
     if (rooms) bits.push(plural(rooms, 'breakout room', 'breakout rooms'));
-    var d = new Date(when(run.startedAt));
+    var d = new Date(when(run.startedAt)), state = stateOf(run, now);
     return {
       id: run.id,
       date: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
       time: d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
       minutes: minutesOf(run), people: people, ended: !!run.endedAt,
-      line: bits.join(', ')
+      state: state, status: STATUS[state],
+      asked: asked, line: bits.join(', ')
     };
   }
   // Newest first.
-  function pastRuns(runs) {
+  function pastRuns(runs, now) {
     return (Array.isArray(runs) ? runs : []).filter(function (r) { return r && r.id && r.startedAt; })
-      .slice().sort(function (a, b) { return when(b.startedAt) - when(a.startedAt); }).map(summary);
+      .slice().sort(function (a, b) { return when(b.startedAt) - when(a.startedAt); }).map(function (r) { return summary(r, now); });
   }
 
   var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
