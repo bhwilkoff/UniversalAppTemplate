@@ -628,3 +628,17 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 7:27 to 7:31 AM, site with the 90/2
   - That passes Ben's one-way-to-call-the-leader answer.
 - **Cleanup:** called back, End breakouts, activity ended, all left, my tabs closed.
 - **Track 1 agent running:** feedback a leader writes on a learner's moment, the last Forum-parity gap.
+
+### 2026-12-04, tick 27 (cont.): feedback on a learner's moment merged (a1b799ef)
+- **Found:** `moment_feedback` already let a leader write feedback on a second of the recording (a draft, then shared, then to the learner's GitHub).
+- **Added:**
+  - A note can sit on a moment: `answer:`, `shown:`, or `model:`.
+  - Moments (leaders) or Your moments (learners) on the session page's After, with the feedback under each moment, so it works with no recording.
+  - Recording's Feedback attaches to the row's moment.
+  - Your work lists feedback.
+  - One reply from the learner, in their own words, fixed once sent.
+  - Nothing generated or scored.
+- **Migration** `20261204030000_moment_feedback.sql` applied **before** the push, since the page saves the new column. The constraint is `not valid` for old rows, and no feedback rows existed. Reminders function redeployed (the CLI worked today).
+- **Tests:** 971/971; policy suite +23 checks.
+- **Ben's questions (three):** whether replies reach the leader, workbook answers as moments, and how many replies.
+- **K7 breakout control center:** research agent running, after Ben's Dec 4 request.
