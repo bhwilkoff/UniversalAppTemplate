@@ -100,12 +100,14 @@
   function list(names) { return names.length < 2 ? names.join('') : names.length === 2 ? names.join(' and ') : names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1]; }
   // The leader's running list, in words: one count, then who is not where
   // they should be.
+  // "You" takes the plural verb ("You are visiting"), like two names do.
+  function verb(names, one, many) { return names.length === 1 && names[0] !== 'You' ? one : many; }
   function presenceWords(p, nameOf) {
     var n = nameOf || function (x) { return x; }, notes = [];
     if (p.source === 'addon') return { line: p.inCall.length + ' of ' + p.total + ' there', notes: [] };
-    if (p.notOpened.length) notes.push({ kind: 'notopen', text: list(p.notOpened.map(n)) + (p.notOpened.length === 1 ? ' has' : ' have') + ' not opened Human Shaped' });
-    if (p.missing.length) notes.push({ kind: 'missing', text: list(p.missing.map(n)) + (p.missing.length === 1 ? ' is' : ' are') + ' not in the call yet' });
-    if (p.visiting.length) notes.push({ kind: 'visiting', text: list(p.visiting.map(n)) + (p.visiting.length === 1 ? ' is' : ' are') + ' visiting' });
+    if (p.notOpened.length) notes.push({ kind: 'notopen', text: list(p.notOpened.map(n)) + ' ' + verb(p.notOpened.map(n), 'has', 'have') + ' not opened Human Shaped' });
+    if (p.missing.length) notes.push({ kind: 'missing', text: list(p.missing.map(n)) + ' ' + verb(p.missing.map(n), 'is', 'are') + ' not in the call yet' });
+    if (p.visiting.length) notes.push({ kind: 'visiting', text: list(p.visiting.map(n)) + ' ' + verb(p.visiting.map(n), 'is', 'are') + ' visiting' });
     if (p.others.length) notes.push({ kind: 'other', text: 'Also in the call: ' + list(p.others) });
     return { line: p.inCall.length + ' of ' + p.total + ' in the call', notes: notes };
   }

@@ -207,3 +207,10 @@ test('the rooms view always fits one stage message', async () => {
   const msg = A.stageMessage({ mode: 'rooms', part: null, rooms: A.roomsOf(big) }, false, false, null, false, null);
   assert.ok(msg.length < 200000, msg.length + ' characters');
 });
+
+test('You takes the plural verb: "You are visiting", never "You is visiting"', () => {
+  const w = lib.presenceWords({ source: 'meet', inCall: [], notOpened: ['me'], missing: [], visiting: ['me'], others: [], total: 1 }, (x) => (x === 'me' ? 'You' : x));
+  assert.deepEqual(w.notes.map((x) => x.text), ['You have not opened Human Shaped', 'You are visiting']);
+  const one = lib.presenceWords({ source: 'meet', inCall: [], notOpened: [], missing: [], visiting: ['ana'], others: [], total: 1 }, (x) => 'Ana');
+  assert.equal(one.notes[0].text, 'Ana is visiting');
+});
