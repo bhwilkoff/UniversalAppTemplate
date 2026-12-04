@@ -1205,5 +1205,5 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **The guard works:** the new test caught two Drive-records buttons still in the old pill style; they were converted.
 - **Tests:** 1125/1125.
 - **Still rough:** the header's −30/+30 text nudges, long titles truncated in the header, and the Everyone block is still wordy.
-- **Waiting on Ben:** Tools as a list (built) vs. a tile grid vs. a mix.
+- **Decided by Ben:** Tools stays a list ("I like the tools as a list. Let's keep that for the redesign.").
 - **Held:** committed locally; the push waits for the Drive real check to leave Meet.
