@@ -976,3 +976,7 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Gaps:**
   - Open rooms' room boards get no template (it lives in the host's plan).
   - `/room/` misses the clock in open rooms.
+- **Ben, Dec 4 (Track 2, D6):** "I don't know why we continue to use the language of 'show my app' in non-cohort sessions that likely have nothing to do with app development. We need a sanity check for all of the interface elements to make sure that they make sense for the people who would actually be clicking them."
+  - An agent is auditing every visible string in both panels and the stage, judged by meaning for each session type (cohort, open room or Drive) and role.
+  - It's writing the audit to `D6-panel-words.md` and putting session-aware words in one table.
+  - A test will fail on app, GitHub, cohort, or repository words in open rooms.
