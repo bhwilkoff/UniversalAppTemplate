@@ -68,15 +68,19 @@ Research (write each into `research/sessions-loop/` as its own file):
 
 Build (each: design rule first, build, test in a real call, log):
 
-- [ ] B1. Synced video watching on the stage (play, pause, seek follow the
+- [x] B1. Synced video watching on the stage (play, pause, seek follow the
       leader; learners can mark moments; works for YouTube and archive.org).
-- [ ] B2. Interactive models: leader-driven (locked view that follows the
+- [x] B2. Interactive models: leader-driven (locked view that follows the
       leader) and individual (each learner's own copy, their state saved as
       their work), chosen per part on the Plan page.
-- [ ] B3. A shared stage learners can act on with the leader (the next items
+- [x] B3. A shared stage learners can act on with the leader (the next items
       from R1 and R3: shared annotation, placing ideas, voting on the stage).
 - [ ] B4+. The remaining Forum and platform capabilities, in the order R1 and
-      R3 rank them.
+      R3 rank them. Done: readiness before Session 1, feedback on a moment
+      (replies, workbook moments). Left, in order: (a) see the class's answers
+      after you answer; (b) sort into groups (cards placed in columns on the
+      stage); (c) board templates per part; (d) Pick for discussion in open
+      rooms; (e) picks of dots, choices, and notes.
 
 ## Track 2: the panels, designed
 
@@ -87,8 +91,8 @@ Build (each: design rule first, build, test in a real call, log):
       on), the learner's verbs (do this part, show work, ask), one place for
       each, nothing listed for its own sake. Notes and slides get a designed
       home, not an endless scroll.
-- [ ] D3. Rebuild the Session tab and the notes and slides to that rule.
-- [ ] D4. Real-call check at 320×500, leader and learner side by side.
+- [x] D3. Rebuild the Session tab and the notes and slides to that rule.
+- [x] D4. Real-call check at 320×500, leader and learner side by side.
 
 ## Track 3: breakouts
 
@@ -99,9 +103,15 @@ Build (each: design rule first, build, test in a real call, log):
       per-room artifacts. Write which we can build within Meet's limits.
 - [x] K2. Read our current breakouts code and its test record; list what is
       untested (`breakouts-through-addon` memory).
-- [ ] K3. Build the missing capabilities in K1's order.
+- [ ] K3. Build the missing capabilities in K1's order. Done: rows 1 to 16,
+      18 (recording), 20 (rejoin), 21, 23 (fresh calls), and the control
+      center (K7). Left: row 17 (co-hosts: two leaders see the same rooms,
+      help claimed by one, setup in the session), row 19 (a Rooms report on
+      the session page), row 22 (open rooms' breakouts reach the rooms).
 - [ ] K4. Test every capability end to end in real calls as leader and as
-      learner, and write the evidence.
+      learner, and write the evidence. Left: two rooms with Next at the
+      debrief, a real room recording (needs a person at Chrome's picker),
+      and two leaders at once.
 
 ## Waiting on Ben
 
