@@ -2494,6 +2494,15 @@
     // This session's rooms, the ones still open and the ones that have ended,
     // whose work stays for the debrief.
     var rooms = (S.allGroups || S.groups || []).filter(function (g) { return g.breakout && (!g.ended_at || g.session_id === S.session.id); });
+    // Only the latest launch: an earlier launch's rooms have the same names and
+    // read as doubles ("Room 1 (1)" twice in the breakout call). A launch's
+    // rooms end together, so the newest end time marks them once all have ended.
+    var open = rooms.filter(function (g) { return !g.ended_at; });
+    if (open.length) rooms = open;
+    else if (rooms.length) {
+      var last = rooms.reduce(function (m, g) { return g.ended_at > m ? g.ended_at : m; }, '');
+      rooms = rooms.filter(function (g) { return g.ended_at === last; });
+    }
     if (!rooms.length || !S.run || !S.run.shared) return;
     box.appendChild(el('p', 'small', 'Each room’s work'));
     var ul = el('ul', 'p2-run-list');

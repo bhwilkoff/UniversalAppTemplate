@@ -700,7 +700,9 @@
     }
     function guestNow(pane) {
       // On the room's own page nobody's name comes from Meet, so a person
-      // without one is asked first; the host and the room see it.
+      // without one is asked first; the host and the room see it. The name
+      // box under Yours waits until then (it showed twice on the room page).
+      if (yoursName) yoursName.hidden = !!(o.stageHere && !client.name());
       if (o.stageHere && !client.name()) {
         var who = el('div', 'p2-group');
         who.appendChild(el('h2', null, 'Your name'));
@@ -1289,9 +1291,10 @@
       }));
       pane.appendChild(links());
     }
+    var yoursName = null;
     function buildYours() {
       var pane = paneFor('yours');
-      nameField(pane);
+      yoursName = el('div'); nameField(yoursName); pane.appendChild(yoursName);
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, 'Run your own'));
       g.appendChild(el('p', 'small', 'Free in any Google Meet call, from Activities.'));

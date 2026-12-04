@@ -311,7 +311,7 @@
     // In breakouts view, drawn from rooms that exist only in this panel, so a
     // leader can rehearse launching, a help request, a message, and the call
     // back alone. Nothing is written and no one else sees it.
-    var practice = null, practiceTimer = null;
+    var practice = null, practiceTimer = null, nowTimer = null;
     function startPractice() {
       var names = ['Ada', 'Bea', 'Cal', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy'];
       practice = { ends: Date.now() + 3 * 60000, note: null, help: null, work: {}, rooms: [0, 1, 2].map(function (i) {
@@ -382,6 +382,10 @@
         box.appendChild(statusLine());
         var acts = el('div', 'actions');
         var leftMs = (Date.parse(st.rooms.ends_at) || Infinity) - Date.now();
+        // At thirty seconds left the call back becomes immediate; draw again then
+        // (found in the breakout call: the label stayed "Call everyone back").
+        clearTimeout(nowTimer);
+        if (leftMs > 31000 && leftMs < Infinity) nowTimer = setTimeout(function () { if (!box.querySelector('select:focus, input:focus')) draw(); }, leftMs - 31000 + 300);
         if (leftMs <= 31000 && leftMs > 0) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
         acts.appendChild(button(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'btn-primary', callBack));
         acts.appendChild(button('Add 5 minutes', 'btn-secondary', more));
