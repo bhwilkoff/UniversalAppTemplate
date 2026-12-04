@@ -1032,3 +1032,15 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - **Return sent the question:** Chrome's own form submit from a closed menu or checkbox. Fixed with `QuestionView.noEnterSend`. Real-Chrome check 8/8.
   - **The stray "b.":** the writer name "benhstest1" cut by an ellipsis at 20% zoom. The name and Vote row now hides below 55% (`BoardLib.cardScale`).
   - Tests 1081/1081. Committed locally, held with the words commits until the room-stage test leaves Chrome.
+
+### 2026-12-04, tick 45: room stage in a real call; held work pushed
+- **What passed:** the button for an enrolled learner, Meet's own consent, then the stage with the room board and clock pill. The second learner joins and their note saves. The call back reaches both room stages. The debrief shows "1 of 1 room marked something to show", and Put on stage brings up the same board with the note, then Shown. Screenshots: `~/.humanshaped/realcall-2026-12-04-roomstage/`.
+- **Failed:** a call guest's room stage says "Only people in this cohort can open this". `can_see_board` admits only enrollments, not call guests in the group.
+- **Also found:**
+  - Before Start the session, a launch hides the leader's running list.
+  - Start the session during rooms replaces "The rooms" and loses "back together".
+  - A relaunch onto the same saved link leaves the room call's panel and stage on the old group.
+  - An unmarked room's row reads only "Room 1 (2)".
+- **Next:** a fix agent is on all of it, including a migration for the guest branch.
+- **Pushed:** the words audit (D6), Show a website, and the real-call fixes (board refit, Return, stray name).
+- **Test data:** session 0dc66fc2 is now started, and two test notes are on room boards.
