@@ -752,3 +752,54 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   The blank-pane bug (the `.is-tool` rule) is fixed in a real call.
 - **Cleanup:** activity ended, call left, tab closed.
 - **Running:** the agents for (a) see answers after answering, (b) sort into groups, and K3 rows 19 and 17.
+
+## Handoff, December 4, 2026, 10:40 (before a context compaction)
+**Ben's new request (Dec 4):** "I'd like to be able to demonstrate the breakout capabilities to others, so can you create a video demonstration of all of the capabilities that we have working for Breakouts (and the control center for breakouts) as you are building them? It will be helpful for documentation and for ensuring that we can prove to Google (and anyone else who cares) just what is possible with our add-on."
+- **Next item:** the breakout demo video. Invoke the `review-demo-video` skill first (memory: always use it; five failed versions behind it).
+- **Rules:**
+  - Record **windows only, never displays** (memory: applicant data showed once).
+  - No agent overlays.
+  - Leader is Ben's profile, learner @benhstest1, guest acr reviewer.
+  - Use the test cohort a66a271a, call gzg-fwhb-qtz.
+- **Keep it current:** add each new breakout feature as it's built.
+- **Capabilities to show** (all passed in real calls; tick numbers above):
+  1. Launch setup:
+     - room names and prompts;
+     - Learners can come back early;
+     - Record the rooms;
+     - fresh Meet calls per room, with the saved-links fallback and Use the saved links now.
+  2. The learner's room card:
+     - name, prompt, and clock;
+     - Ask your leader to come;
+     - Back to the main room (or hidden);
+     - the recording ask (Record this room or Not this time);
+     - a message to one room.
+  3. The leader's running list:
+     - "N of M in the call" from Meet;
+     - not opened, not here yet, visiting;
+     - last activity and the quiet flag;
+     - message every room or one room;
+     - Visit, Add 5 minutes, Call everyone back.
+  4. **The rooms on the main stage** (control center): cards with people and presence chips (leader only), saved answers, board step, help, and the answered-per-question footer.
+  5. The debrief:
+     - a room marks one thing;
+     - "The rooms, back together";
+     - Put on stage, then Back to the rooms (Shown);
+     - Next, with two rooms.
+  6. Rejoin after a disconnect.
+  7. Same rooms as last time.
+  8. The Rooms report on the session page and two leaders at once, once the running agent merges them.
+
+**State at handoff:**
+- **Site** at the tick 33 commit. Tests 995/995. Every migration through `20261204050000_rooms_view.sql` is applied.
+- **Two agents running in worktrees.** Merge their patches as before, apply migrations after diffing live functions, and push in the right order:
+  - (a) see the class's answers after answering, plus (b) sort into groups: migration `20261204060000_sort_and_see_after.sql`; may need a rooms Worker or MCP redeploy.
+  - K3 rows 19 (Rooms report) and 17 (co-hosts): migration `20261204070000_rooms_report_cohosts.sql`.
+- **Desktop clicking rules** (memory `work-the-windows-myself`):
+  - Ben's second display is x −1314..0.
+  - Move Google's window onto it with System Events.
+  - Capture only that rectangle.
+  - `cliclick c:=-865,=390` (the `=` matters).
+  - Never click when the target isn't wholly on the second display; prefer closing Google's window via AXCloseButton plus Use the saved links now.
+- **Cadence:** 5-minute ticks (memory `loop-cadence-5-minutes`). Agents must stop their servers and headless Chrome before reporting.
+- **Open, small:** "Next" at the debrief with two rooms (needs a second learner in a second room); a real room recording (Chrome's screen picker needs a person).
