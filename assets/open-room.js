@@ -662,6 +662,8 @@
       } else if (room.show === 'card') {
         part.appendChild(el('div', 'p2-notes', room.card));
         part.appendChild(btn('Take it down', 'btn-secondary', function () { send({ t: 'card', body: '' }); }));
+        // A question from Questions for everyone, answered now: the list stays.
+        if (room.notes.some(function (n) { return n.text === room.card; })) noteList(roomBox, true);
       } else if (started) {
         roomBox.appendChild(el('p', 'small', room.show === 'blank' ? 'The stage is clear.' : !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
       }
@@ -795,6 +797,16 @@
         v.setAttribute('aria-label', 'Vote for this. ' + n.votes.length + ' so far.');
         li.appendChild(v);
         if (host || n.by === you) li.appendChild(btn('Remove', 'link-button', function () { send({ t: 'unnote', id: n.id }); }));
+        // Questions for everyone (ADDON-DESIGN.md): the host answers one at a
+        // time, its words alone on every stage.
+        if (host) {
+          var up = room.show === 'card' && room.card === n.text;
+          if (!up) li.appendChild(btn('Answer now', 'link-button', function () { send({ t: 'card', body: n.text }); }));
+          else {
+            li.appendChild(btn('Back to the questions', 'link-button', function () { send({ t: 'show', show: 'board' }); }));
+            li.appendChild(btn('Done', 'link-button', function () { send({ t: 'unnote', id: n.id }); send({ t: 'show', show: 'board' }); }));
+          }
+        }
         ul.appendChild(li);
       });
       pane.appendChild(ul);
@@ -1130,6 +1142,7 @@
         if (!p.value.trim()) return (line.textContent = 'Say what everyone should propose first.');
         send({ t: 'board', prompt: p.value }); done();
       }));
+      pane.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: 'What would you like to ask?' }); done(); }));
     }
     // Show a website: the host's own sites to choose from, or any link pasted
     // whole. A link is read the way it was meant (RoomLib.siteOf): a GitHub

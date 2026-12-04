@@ -114,6 +114,14 @@ Ben, November 11, 2026: "Any question that I'm asking of the cohort members need
 
 A learner asks from Now, where Ask your leader for always sits, or with Ask on the stage: a question for everyone, a message on the stage, a link, the board, breakouts, or something else in their own words. It arrives in the leader's Now with Do it and Not now. Do it runs the leader's own action. A learner never changes the room directly.
 
+## Questions for everyone (December 3, 2026)
+
+Ask your leader stays private. Questions for everyone is the public version: everyone writes the questions they want answered, everyone votes, and the class takes them in the order the room chose (research/sessions-loop/R3-platforms.md, "Learners write, the class votes": Slido Q&A, built as our Propose and vote).
+
+1. **A preset of Propose and vote, not a new tool.** Propose and vote offers Questions for everyone, which opens it with the prompt "What would you like to ask?". Questions are listed unnamed, most votes first, as ideas are.
+2. **The leader takes one at a time.** Each question in the host's list has Answer now, which puts it on every stage as a card; Back to the questions returns the list to the stage, and Done takes an answered question off it.
+3. **Nothing about who asked.** The stage shows the question's words only, as the list does.
+
 ## Pick for discussion (December 3, 2026)
 
 A leader often wants the class to look at a few answers in turn, chosen for what they open up rather than for who wrote them (research/sessions-loop/R3-platforms.md, "Snapshots": Desmos's sequenced snapshots, in our existing stage pin).

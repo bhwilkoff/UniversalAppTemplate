@@ -115,6 +115,16 @@
         v.setAttribute('aria-label', 'Vote for this. ' + n.votes.length + ' so far.');
         li.appendChild(v);
         if (host || n.by === you) li.appendChild(btn('Remove', 'link-button', function () { send({ t: 'unnote', id: n.id }); }));
+        // Questions for everyone (ADDON-DESIGN.md): the host answers one at a
+        // time, its words alone on every stage.
+        if (host) {
+          var up = room.show === 'card' && room.card === n.text;
+          if (!up) li.appendChild(btn('Answer now', 'link-button', function () { send({ t: 'card', body: n.text }); }));
+          else {
+            li.appendChild(btn('Back to the questions', 'link-button', function () { send({ t: 'show', show: 'board' }); }));
+            li.appendChild(btn('Done', 'link-button', function () { send({ t: 'unnote', id: n.id }); send({ t: 'show', show: 'board' }); }));
+          }
+        }
         ul.appendChild(li);
       });
       box.appendChild(ul);
@@ -136,7 +146,11 @@
       f.appendChild(p); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (p.value.trim()) send({ t: 'board', prompt: p.value }); });
       box.appendChild(f);
+      if (!open) box.appendChild(btn('Questions for everyone', 'btn-secondary small', function () { send({ t: 'board', prompt: 'What would you like to ask?' }); }));
       if (room && room.board && !open) box.appendChild(btn('Show it again', 'btn-secondary small', function () { send({ t: 'show', show: 'board' }); }));
+      // While a question from the list is answered on the stage, the list stays.
+      var answering = !!(room && room.on && room.show === 'card' && (room.notes || []).some(function (n) { return n.text === room.card; }));
+      if (answering) noteList(box, true);
       if (open) {
         proposeForm(box);
         noteList(box, true);
