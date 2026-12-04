@@ -389,3 +389,22 @@ Ticks 13 to 20 went almost entirely to Track 1's shared-stage question kinds. Fr
 - Tests 892/892.
 **Noticed, not changed:** the "In breakouts" chip under the stage line repeats the part's kind, which This part already names. That's one more row; a candidate for the learner and leader pass.
 **Next:** see it in a real call at a small window once Pages and Meet's cache turn over, then merge the two agents as they report.
+**Track 3 merged (92267081), from the agent:**
+- **Room names and prompts:** a name and a prompt field for each room at launch.
+- **Same rooms from any device:** Same rooms as last time and Rooms from Week N now read the kept rooms in the database, not the leader's browser.
+- **The leader's running list** shows:
+  - each room's prompt;
+  - "Back in the main room: …";
+  - the room's last activity and how long ago;
+  - a dashed border and "Nothing new for N minutes" after 5 quiet minutes.
+- **Messages:** has a To picker, Every room or one room.
+- **Learners** see their room's name and prompt, and Back to the main room at all times.
+- **Migration `20261203070000_breakouts_round2.sql`** (groups.prompt, live_signals.group_id, a trigger so a note goes only to an open room of the cohort, launch_breakouts with prompts): applied after diffing the live function, where only the prompt lines differed. anon can't run it; authenticated can.
+- **Tests:** 897/897; policy suite +16 checks, all passing on a throwaway Postgres; each new test was seen failing.
+- **Merge:** only `?v=` stamps conflicted (104 pages). They were resolved to the agent's side, then panel-frame.js, addon.js, and site.css were restamped `20261203k3`.
+**Choices to watch in the real call** (agent's list):
+- Prompts follow list order; names come from the groups.
+- "Came back" lives in the leader's tab, so a second leader won't see it.
+- Back to the main room is always on, which risks someone being in two calls at once.
+- Wording: "Message" with "To", and "From your leader, to your room".
+**Real-call test next:** names and prompts reaching rooms, a note to one room only, early return marked, the quiet flag, and the new header at a small window.
