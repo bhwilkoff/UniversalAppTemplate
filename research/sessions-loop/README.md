@@ -937,3 +937,4 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
     - The shared `MyDrive` save, with a check after writing and retries.
     - The panel writing runs.
     - No real-Drive check yet.
+- **Tick 40:** the editor now sends the rooms Worker the plan fields alone (`SessionMerge.planOf`), so run records never ride along. Test seen failing once; 1061/1061. Committed locally; the push is still held for filming.

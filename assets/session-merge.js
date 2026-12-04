@@ -13,6 +13,7 @@
 //   SessionMerge.ids(parts)                -> parts, each with an id
 //   SessionMerge.extra(file)               -> its keys other than the plan's
 //   SessionMerge.samePlan(a, b)            -> true when only other keys differ
+//   SessionMerge.planOf(file)              -> the plan fields alone (what the rooms Worker needs)
 //   SessionMerge.runs(mine, theirs)        -> runs by id, later updatedAt wins
 //   SessionMerge.saveOver(drive, token, body, id) -> Promise of the file id:
 //     replaces file `id` with `body` (MyDrive.save), keeping the file's other
@@ -104,7 +105,7 @@
     return { session: session, both: both.filter(function (x, i) { return both.indexOf(x) === i; }) };
   }
 
-  var lib = { merge: merge, ids: ids, extra: extra, samePlan: samePlan, runs: runs, saveOver: saveOver };
+  var lib = { merge: merge, ids: ids, extra: extra, samePlan: samePlan, planOf: planOf, runs: runs, saveOver: saveOver };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionMerge = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

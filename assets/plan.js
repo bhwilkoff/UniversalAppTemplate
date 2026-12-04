@@ -1209,7 +1209,7 @@
   // The session waits in the call's room until Human Shaped opens there.
   function prepare(code) {
     clearTimeout(timer); saveNow();
-    var body = JSON.stringify({ session: whole(), file: { id: fileId || '', name: sessionTitle() } });
+    var body = JSON.stringify({ session: Merge.planOf(whole()), file: { id: fileId || '', name: sessionTitle() } });
     return fetch(ROOMS + '/room/' + code + '/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
       .then(function (r) { if (!r.ok) throw new Error(r.status === 409 ? 'A session is already running in that call.' : 'The call could not be made ready. Try again.'); });
   }
