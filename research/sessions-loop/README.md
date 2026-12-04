@@ -127,6 +127,12 @@ Build (each: design rule first, build, test in a real call, log):
 
 - **Open rooms' invitation** (Ben, December 4, 2026): "Using your own call is the right call to action at the end of a session. It should link to either the plan page or a newly developed marketing page for the add-on. and session building on the human-shaped site." Building a new public page about the add-on and session building, with "Use it in your own call" linking there.
 
+- **Drive session records, keeping** (Ben, December 4, 2026): "Why don't we let the user decide about whether or not to save the session data to their human shaped file. If they don't select whether or not to save it, it should default to save. I don't think very many people would run a session 200 times, but there should be some kind of warning for if they are getting close and it should ask them if they want to make a copy of it in order to continue saving session data."
+  - **Plan for step 3:**
+    - The leader chooses whether a run's record is saved into the file. It's on unless they turn it off.
+    - Each saved run's final copy is kept as a restore point.
+    - Near Drive's 200 kept copies per file (warn from about 180), the leader is told, and offered "Make a copy to keep saving". The copy starts its own history.
+
 ## Waiting on Ben
 
 - **Room stage: the rooms' clock pill sits over the board's top-right Library button.**
