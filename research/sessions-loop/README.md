@@ -203,3 +203,18 @@ Call meet.google.com/gzg-fwhb-qtz, test cohort a66a271a…, leader Browser 7 (be
 **Small:** the empty watch line now says "No one else has the video open yet." (the leader's own stage never reports).
 **Lesson for the ratchet:** a kind added in one table must be added in every table that maps kinds. The guard test now holds that for ShowLib and ShowViewLib. And never read a property off `part` in a branch that runs with no part on: the card runs before the start.
 **Next:** R4 test 3 (YouTube in the stage) and test 8 (the stage in the panel, with no main stage); then K4's untested breakout steps.
+
+### 2026-12-03, tick 9: R4 tests 3 and 8, YouTube on the stage and video in the panel
+Leader only (Browser 6, benwilkoff), test call gzg-fwhb-qtz, `tools/diag.sh` on.
+**R4 test 3, YouTube in Meet's stage: passed.**
+- Big Buck Bunny (`youtube.com/watch?v=aqz-KE-bpKQ`, Blender Foundation, CC BY) loaded in the main stage with **no error 153**, showing its title and maker (rule 7). The stage said "Press play to join the class."
+- After **one** press on YouTube's own play button, the panel's Play started it (the picture was visible in the screenshot, unlike the archive.org `<video>`), and Back 10 s seeked with no new press (`[video] jumped -9.75 s to 17.43`). The stage reported `sync`, -0.19 s off (target under 0.25), with a seek lead of 0.098 s. Pause held the frame.
+- **Fixed (1f0b1537):** one Back 10 s made two jumps 10 ms apart, before the player's time showed the first. A second seek now waits up to a second, until the first lands.
+**R4 test 8, the stage in the panel (no main stage): fixed, then passed.**
+- First look: the panel's own stage drew the video at about **308 × 70** pixels (16:10, at most 220 high, with the stage's bar under it), below YouTube's 200 × 200.
+- **Fixed (47d98d1b):** while the room shows a video, the mini stage is 320 high (player about 308 × 204), and its frame allows autoplay and protected media.
+- After the fix: archive.org showed Join the video, then "Watching on my own". YouTube showed its own play button; after one press, Play from Tools played it in the panel (frames a second apart differ).
+**Noted, not changed:**
+- With a planned video part on, and a different video up from Show a video, the part's card offers "Put the video up" (its own planned video). That is correct, but the leader may not expect it. If a real leader is confused, the card could say which video is up.
+- With no main stage, the controls (Tools) and the in-panel player (Session) sit on different tabs. A leader can't see both at once. Worth a design rule later, if leaders run video without a main stage.
+**Next:** R4 test 4 (drift over ten minutes, two stages) can run unattended with diagnostics; then K4's untested breakout steps (Call everyone back early, Add 5 minutes, Message every room, Visit, two in one room, Place and Move).
