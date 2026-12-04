@@ -1256,3 +1256,40 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - The room card's choices read as plain text.
 - **Pushed:** the Drive record fixes and the controls polish.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-controls/`, 35 screenshots.
+
+## Handoff, December 4, 2026, about 4:40 PM
+**State:**
+- Site at the tick 56 commit, pushed. Tests 1134/1134.
+- Migrations through `20261204100000` are applied. Rooms Worker be1612fe.
+
+**Running:** the controls consistency agent. Fixes from the real call:
+- one primary per view;
+- nothing moves under the pointer;
+- video controls fold during rooms;
+- the stepper shows time left;
+- the room-open notice clears on every call back;
+- ▸ disclosures redesigned;
+- guests as People rows;
+- the room card's choices as radio rows.
+
+Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
+
+**Done today and live:**
+- Breakouts: fresh calls in open rooms; the room's board on its own stage; call guests' boards; the running list before Start; the stage holding through Start; relaunch onto the same link; End after time-up; one phase for everyone; presence after relaunch; board work counting.
+- Questions: Sort into groups, see-after, board templates.
+- Words: the panel words audit (D6), Show a website, `/meet/` "Sessions in Google Meet".
+- Drive records: steps 1 to 3 with the leader's choice and near-limit copy, the safe save, and merge fixes.
+- Panel controls redesign (D7) and polish.
+
+**Next, in order:**
+1. Merge controls consistency, then a real-call recheck.
+2. The breakout demo video (Ben's standing ask). Use the v3 pipeline: `~/.humanshaped/oauth-verification/video-v3/build3.py` and `gate.py`; no cuts inside a scene; fixed crops; crossfades; an 8 fps gate; one `awrec` at a time; no extension calls during takes; the result on the Desktop. Storyboard: `breakout-video/STORYBOARD.md`. Add the room stage, guests, Drive-session breakouts, and the Rooms report.
+3. Track 1 B4+ (d) Pick for discussion in open rooms, and (e) picks of dots, choices, and notes.
+4. Open items:
+   - see-after has no take-back control;
+   - open rooms' room boards have no template;
+   - `/room/` has no clock in open rooms;
+   - the near-limit warning is untested live;
+   - Rooms report and two leaders are untested in a real call.
+
+**Clean up after Google approves:** the OAuth test cohort, the trashed events, the Drive test file (unpin its kept revision), and the empty Meet spaces.
