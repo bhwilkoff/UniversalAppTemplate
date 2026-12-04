@@ -105,15 +105,17 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
-1. **Recording inside breakout rooms.** Recommendation: off by default; a room records only if its own members turn it on. (K1)
-2. **A Chrome extension that moves people between calls automatically.** Recommendation: not now; the panel's one-press links do the job without asking learners to install anything. (K1)
-4. ~~Chrome profiles for the breakout test (K4).~~ **Done, December 3:** Ben opened six profiles. Leaders: benwilkoff@gmail.com (site Ben) and meet@humanshaped.org (site Ben). Learners: @benhstest1, "acr reviewer" (Google), and reviewerarc@gmail.com (not signed in to the site). Enough for two rooms (two learners and one learner).
-5. **Ideas at Play's own Meet add-on, before building B2.** The site's code contains the words of an Ideas at Play Google Meet add-on (not confirmed published), and its own site already has presenter links, a locked view, and "Save my progress". Recommendation: talk with Alexis before building B2: ask for a small supported interface for partner pages (lock, scroll, save), a `via=humanshaped` value so his usage counts include ours, notice before breaking changes, and whether the 11 unlisted models may be offered. (R2)
-6. **Names for a part's model choices.** Proposed: "The leader shows it" (new, locked for learners), "One model everyone shares" (built), "A copy for each person" (each learner's own, saved as their work). (R2)
-7. **Whether leaders can read a learner's own model work.** Recommendation: yes, shown with the privacy component like workbook answers. (R2)
-8. **A panel in breakout rooms for learners who haven't installed Human Shaped** (tick 10). In the main call they use the leader's activity; in a room nobody starts one, so they have no panel, the leader's "there" count misses them, and the room gets no help button or workbook. Options: (a) ask every learner to install the add-on before the first session (one Google permission screen, which is an OAuth grant each person makes); (b) have the first person in a room who *has* it start the activity there, so others can join it, which needs an installed person in each room; (c) leave rooms as plain Meet and keep everything else in the main call. Recommendation: (a), added to the readiness check before Session 1 (R1's B4), with (b) as the fallback rule for leaders' room assignments.
-9. **Drive access on a test account, to run a session file end to end in Meet** (tick 11). The editor's Build a session asks Google for Drive access (its own files only, plus being a Drive app). Recommendation: grant it once on benwilkoff@gmail.com or meet@, so file-based sessions (In groups, video, everything else) can be tested from the editor through Run in Meet.
-3. **Fresh Meet calls per room instead of the pool of eight links.** No longer a scope question: `meetings.space.created` is already in the verification request, and it covers join and leave events for calls the app created. Recommendation: build it behind the existing pool, test in a real call, and switch once it passes. (K1, corrected)
+1. **Recording inside breakout rooms.** Ben, December 3: "Ideally, I'd like to be able to enable recording of the breakouts as a leader, but I don't know how that would work given our current recording setup." The recorder only captures the call it was opened in (the main room). Next: a design note on how a leader's "Record the rooms" could reach each room (for example, the room's panel asking one member to start the recorder there, since capture needs a press in that call), with what each person sees. Then back to Ben with options.
+
+## Decided by Ben, December 3, 2026 (multiple choice)
+- **Leaders may open a learner's saved model copy, like workbook answers,** with the same privacy marker. To build: leader view plus the learner's "your leader can see this" marker, shipped together with the switch (`private.leaders_read_model_copies()` to true).
+- **Model names stay:** "The leader shows it", "One model everyone shares", "A copy for each person". Let everyone try it goes to a copy each.
+- **Breakout rooms need the add-on installed:** "They would have to have the add-on installed in order to access the breakout. This shouldn't be a problem." So the readiness check before Session 1 (B4) asks for it, and rooms assume it.
+- **Back to the main room is always shown, and a leader can hide it per launch.** To build: the setting in launch setup.
+- **Fresh Meet calls per room:** build it, keeping the eight-link pool as a fallback until a real call passes.
+- **Alexis:** Ben talks with him himself. A Slack message with the specific request is written in `research/sessions-loop/alexis-request.md`.
+- **Drive grant:** yes, on benwilkoff@gmail.com, to test session files end to end through Run in Meet.
+- **Done earlier:** six Chrome test profiles (Dec 3). Not now: a Chrome extension that moves people between calls.
 
 ## Tick log
 
