@@ -922,11 +922,13 @@
       roomGroup: function () { return S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })[0] || null : null; },
       memberId: function () { return S.asMember || S.me.id; },
       roomShows: roomShowsBox,
+      roomStage: roomStageBox,
       // A card a leader shows goes on the main stage too, the one place
       // the whole call is looking (found in the loop's live Meet test: it
       // reached learners' panels and nowhere else).
       onChange: function (st) {
         breakoutsChanged(st);
+        if (S.room.groupId) { drawRoomStage(); sendStage(); }
         if (!S.teaching && !!(st && st.rooms) !== !!S.roomsSent) { S.roomsSent = !!(st && st.rooms); sendStage(); }
         var c = st && st.card ? { id: st.card.id, body: st.card.body, endsAt: st.card.ends_at ? Date.parse(st.card.ends_at) : null } : null;
         var rec = !!(st && st.recording);
@@ -955,6 +957,67 @@
     readRoomItems(g);
     drawRoomShows(g);
     return S.roomShows;
+  }
+  // A room's own call has no main stage until someone in it opens one (ADDON-
+  // DESIGN.md, The rooms, rule 8): the room card's one button starts Meet's
+  // activity from the press, with the room's board on the stage (roomView).
+  function roomPhase() {
+    var st = S.signals ? S.signals.state() : null, w = st && window.SignalsLib ? window.SignalsLib.where(st, Date.now(), false) : null;
+    return w ? { phase: w.kind === 'back' ? 'back' : 'running', because: w.because || null, endsAt: w.signal && w.signal.ends_at ? Date.parse(w.signal.ends_at) : null } : { phase: null };
+  }
+  // Only a leader may make a group's board (boards_open), so the launching
+  // leader's panel makes each room's board at once: anyone in the room can
+  // then put it on their call's stage before a leader ever opens it.
+  function makeRoomBoards() {
+    (S.groups || []).forEach(function (g) {
+      db.rpc('open_board', { c: S.cohort.id, s: S.session.id, g: g.id }).then(function (r) { if (r.error) console.log('[addon] making ' + g.name + '’s board: ' + r.error.message); }, function () {});
+    });
+  }
+  function roomStageBox(g) {
+    if (!g || !side || standalone) return null;
+    if (!S.roomStage) S.roomStage = el('div', 'room-stage-offer');
+    S.roomStageKey = null;
+    drawRoomStage();
+    return S.roomStage;
+  }
+  function drawRoomStage() {
+    var box = S.roomStage;
+    if (!box) return;
+    var o = A.roomStageOffer({ inRoom: !!(S.room && S.room.groupId), phase: roomPhase().phase, stageOn: !!S.stageOn, othersOn: !!S.roomStageElsewhere, said: S.roomStageSaid });
+    var key = JSON.stringify(o);
+    if (key === S.roomStageKey) return;
+    S.roomStageKey = key;
+    box.replaceChildren();
+    box.hidden = !o;
+    if (!o) return;
+    if (o.button) box.appendChild(el('div', 'actions')).appendChild(button(o.button, 'btn-primary', openRoomStage));
+    if (o.line) { var p = el('p', 'small', o.line); p.setAttribute('role', 'status'); box.appendChild(p); }
+  }
+  function openRoomStage() {
+    var started;
+    // From the press itself: Meet starts an activity only on a person's gesture.
+    try { started = side.startActivity({ mainStageUrl: location.origin + '/addon/stage/', sidePanelUrl: location.origin + '/addon/' }); } catch (e) { started = Promise.reject(e); }
+    S.roomStageSaid = null;
+    Promise.resolve(started).then(function () {
+      S.stageOn = true; S.roomStageSaid = null;
+      drawRoomStage(); sendStage();
+    }, function (err) {
+      console.log('[addon] room stage: ' + (err && (err.errorType || err.name || err.message) || err));
+      // Meet allows one activity a call: a refusal means it is open already.
+      S.roomStageElsewhere = A.roomStageElsewhere(err);
+      S.roomStageSaid = S.roomStageElsewhere ? null : A.roomStageError(err);
+      drawRoomStage();
+    });
+  }
+  // The room's stage: its own board, with the rooms' clock, while the rooms
+  // run (the In groups part's template and heading come with the part's id),
+  // and the way back after the call back. Null outside a room's call.
+  function roomView() {
+    if (!S.room || !S.room.groupId) return null;
+    var g = (S.groups || []).filter(function (x) { return x.id === S.room.groupId; })[0] || null;
+    var ph = roomPhase(), rp = roomsPart() || roomsScene();
+    var links = A.boardLinks(S.cohort, S.session, S.room.groupId, null, boardPartId(rp, S.room.groupId));
+    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name });
   }
   function readRoomItems(g) {
     if (S.roomItemsFor === g.id && Date.now() - (S.roomItemsAt || 0) < 10000) return;
@@ -2152,7 +2215,7 @@
       allGroups: function () { return S.allGroups || []; }, roomPlaces: function () { return S.roomPlaces || {}; },
       meet: function () { return S.meetPresence ? { readings: S.meetPresence.readings(), google: S.meetPresence.google() } : null; },
       // The main call's stage becomes The rooms the moment rooms launch.
-      onLaunched: function () { S.roomsShown = {}; S.roomsDetail = null; setPin({ kind: 'rooms' }); },
+      onLaunched: function () { S.roomsShown = {}; S.roomsDetail = null; setPin({ kind: 'rooms' }); makeRoomBoards(); },
       sessionName: function (id) {
         var s = (S.sessions || []).filter(function (x) { return x.id === id; })[0];
         return s ? (window.CohortLib ? window.CohortLib.sessionName(s.number, S.cohort) : 'Week ' + s.number) : 'an earlier session';
@@ -4044,6 +4107,8 @@
   // previews it; while the teacher edits a scene, their own stage shows
   // the words as they type, before anyone else sees them.
   function currentView() {
+    var rs = roomView();
+    if (rs) return rs;
     var v = cohortView();
     if (v && S.svc && !(S.teaching && S.studioKey)) {
       var rv = S.svc.view(v.part);
@@ -4574,7 +4639,7 @@
     }
     if (m && A.isHello(m.payload)) {
       if (inPanel) { S.mini.ready = true; }
-      else { S.stageOn = true; stageButtons(true); }
+      else { S.stageOn = true; stageButtons(true); drawRoomStage(); }
       sendStage(); S.codeStageSent = null; drawCode();
     }
     var did = m && A.readAct(m.payload);

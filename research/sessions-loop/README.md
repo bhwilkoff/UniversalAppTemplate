@@ -127,6 +127,10 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
+- **Room stage: the rooms' clock pill sits over the board's top-right Library button.**
+  - Recommended: keep it top right on every stage, as ADDON-DESIGN Open rooms rule 10 says.
+  - Alternatives: move it bottom left on a board, or keep the clock only on the room card.
+
 - **Board templates: when a later On the board part has a different template, what happens to the earlier part's work on the session's one board?**
   - **Recommended, and built:** the board keeps it, and the leader presses Clear the board to start the next template.
   - The alternatives: lay the next template beside the earlier work, or give each part its own board.
@@ -957,3 +961,18 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - **Cause:** only the leader's panel starts the activity with a main stage. In a room's own call nobody does, so learners get the side panel alone, and the room card names "Our board" with no shared place to work on it.
   - **Building:** a "Put our board on the stage" button on the room card, for anyone in the room. It opens that call's stage with the room's own board (template and heading) and the clock; the same board returns at the debrief.
   - This also goes into the breakout demo video's Part 2.
+
+### 2026-12-04, tick 42: a breakout room's call gets its own stage (Ben: "I do not see a stage in the breakout room")
+- **Built:** the room card's "Put our board on the stage" button, for anyone in the room's call.
+  - It opens the call's main stage with the room's own board (the same record as the debrief's Our board), with its In groups template and heading, and the clock pill.
+  - After the call back, the stage reads "Come back to the main room".
+  - It works in cohort rooms and open-room breakouts. A second person in the room sees the join line, never a second start.
+- **Fixed on the way:**
+  - A learner couldn't create a room board, since only leaders may; the launch now makes every room's board.
+  - The board page crashed on its "not a member" path.
+  - The Worker now saves a linked room call's state, which was lost when it went idle.
+- **Tests:** 1070/1070; eight new tests, each seen failing once.
+- **Held:** committed locally. The push and the Worker deploy wait until the real-call test agent finishes.
+- **Gaps:**
+  - Open rooms' room boards get no template (it lives in the host's plan).
+  - `/room/` misses the clock in open rooms.

@@ -276,7 +276,8 @@ export class Room extends DurableObject {
     this.dirty = false;
   }
   save() {
-    if (!this.room.on) return;
+    // A breakout room's call keeps its drawing too, while the main call links it.
+    if (!this.room.on && !this.liveLink()) return;
     const { html, drawing, vreports, watch, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
@@ -359,7 +360,7 @@ export class Room extends DurableObject {
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.
     if (m.t === 'pointer') {
-      if (!this.room.on || this.room.show !== 'draw') return;
+      if ((!this.room.on && !this.liveLink()) || this.room.show !== 'draw') return;
       const x = Number(m.x), y = Number(m.y);
       if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1e6 || Math.abs(y) > 1e6) return;
       // A stage connects without a name; the same person's panel has it.
@@ -402,7 +403,7 @@ export class Room extends DurableObject {
     const pids = new Set(here.people.map((p) => p.id));
     const codes = breakoutCodes(this.room);
     const room = me.role === 'breakout' ? roomOfCode(this.room, me.from) : null;
-    const did = apply(this.room, { pid: me.pid, name: me.name, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean) });
+    const did = apply(this.room, { pid: me.pid, name: me.name, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean), linked: !!this.liveLink() });
     if (did.error) return this.send(ws, { t: 'error', text: did.error });
     if (m.t === 'groups') await this.relink(codes, breakoutCodes(this.room));
     if (m.t === 'start') { try { await this.ctx.storage.delete('ready'); } catch (e) { /* storage refused */ } }

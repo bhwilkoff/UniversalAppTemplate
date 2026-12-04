@@ -561,7 +561,8 @@
     function drawBreakout() {
       var b = bview, now = Date.now(), ph = bPhase(now), left = ph.phase === 'running' && b.endsAt ? A.timeLeft(b.endsAt, now) : null;
       F.draw({ title: b.name || 'Your room', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: online ? [] : [{ text: 'Reconnecting', on: false }], next: null, canBack: false });
-      var key = JSON.stringify([b, ph, client.name()]);
+      roomToStage(false);
+      var key = JSON.stringify([b, ph, client.name(), room.show, stageUp(), (room.stages || []).length, stageSaid]);
       if (key === nowKey) return;
       var active = document.activeElement;
       if (active && guestBox.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.value) return;
@@ -591,9 +592,45 @@
       S.roomCard(box, {
         name: b.name, prompt: b.prompt, endsAt: iso(b.endsAt),
         notes: (b.notes || []).map(function (n) { return { label: n.to === 'room' ? 'From your leader, to your room' : 'From your leader, to every room', body: n.body }; }),
-        extra: [helpBox(b), markBox(b)], wayBack: b.back ? mainUrl : null
+        extra: [stageBox(), helpBox(b), markBox(b)], wayBack: b.back ? mainUrl : null
       });
       pane.appendChild(box);
+    }
+    // The room's drawing on its own call's stage (The rooms, rule 8): anyone
+    // in the room puts it up, and Meet's activity starts from that press.
+    var stageSaid = null, stageElsewhere = false, roomSent = '';
+    function stageBox() {
+      var wrap = el('div', 'room-stage-offer'), up = room.show === 'draw', mine = !!o.stageHere || stageUp();
+      var offer = A.roomStageOffer({ inRoom: true, phase: 'running', stageOn: up && mine, othersOn: (up && !mine && (room.stages || []).length > 0) || stageElsewhere, said: stageElsewhere ? null : stageSaid });
+      if (!offer) return null;
+      if (offer.button) wrap.appendChild(el('div', 'actions')).appendChild(btn(offer.button, 'btn-primary', putBoardUp));
+      if (offer.line) { var p = el('p', 'small', offer.line); p.setAttribute('role', 'status'); wrap.appendChild(p); }
+      return wrap;
+    }
+    function putBoardUp() {
+      var started = null;
+      stageSaid = null;
+      if (o.side && !o.stageHere) {
+        try { started = o.side.startActivity({ mainStageUrl: location.origin + '/addon/stage/?room=' + o.code, sidePanelUrl: location.origin + '/addon/' }); } catch (e) { started = Promise.reject(e); }
+      }
+      send({ t: 'draw' });
+      if (!started) { nowKey = null; draw(); return; }
+      Promise.resolve(started).then(function () {
+        stageOn = true; nowKey = null; draw();
+        setTimeout(function () { stageOn = false; nowKey = null; draw(); }, 15000);
+      }, function (err) {
+        console.log('[open-room] room stage: ' + (err && (err.errorType || err.name || err.message) || err));
+        stageSaid = A.roomStageError(err); stageElsewhere = A.roomStageElsewhere(err); nowKey = null; draw();
+      });
+    }
+    // This person's stage hears where the rooms stand from this panel, since
+    // the room's call keeps no clock of its own.
+    function roomToStage(force) {
+      if (!bview) return;
+      var ph = bPhase(Date.now()), data = { phase: ph.phase === 'running' ? 'running' : 'back', endsAt: bview.endsAt || null }, k = JSON.stringify(data);
+      if (!force && k === roomSent) return;
+      roomSent = k;
+      toStage('room', data);
     }
     // Ask your leader to come: one call a room, taken back only by who asked.
     function helpBox(b) {
@@ -1111,7 +1148,7 @@
     function fromStage(payload) {
       var f = R.readFrame(payload);
       if (!f) return false;
-      if (f.k === 'hello') toStage('you', { secret: client.secret(), edit: editing() && isHost(), text: talk });
+      if (f.k === 'hello') { toStage('you', { secret: client.secret(), edit: editing() && isHost(), text: talk }); roomToStage(true); }
       if ((f.k === 'deck' || f.k === 'done') && f.text != null) {
         talk = f.text; put(TALK, talk);
         if (f.k === 'done' && editing()) return stopEditing(), true;

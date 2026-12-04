@@ -680,6 +680,52 @@
   var STAGE_BOARD = /^\/board\/\?c=[A-Za-z0-9%._~-]{1,120}&s=week-\d{1,2}(&g=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?&view=stage(&t=[a-z][a-z-]{0,39})?(&p=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/;
 
 
+  // A breakout room's own call gets its board on its stage (ADDON-DESIGN.md,
+  // The rooms, rule 8). Nobody in a room's call starts Meet's activity for the
+  // others, so the room card offers it to anyone in the room while the rooms
+  // run. o: { inRoom, phase: 'running' | 'back' | null, stageOn (this
+  // person's), othersOn (someone else in the call has it open), said }.
+  // Returns null (nothing on the card), or { button } to press, or { line }
+  // when the stage is already open, or both after a refusal.
+  var ROOM_STAGE_BUTTON = 'Put our board on the stage';
+  var ROOM_STAGE_JOIN = 'The stage is already open in this call. To see it, press Join activity at the top right of Meet.';
+  function roomStageOffer(o) {
+    o = o || {};
+    if (!o.inRoom || o.phase !== 'running') return null;
+    if (o.stageOn) return { button: null, line: 'Our board is on the stage.' };
+    if (o.othersOn) return { button: null, line: ROOM_STAGE_JOIN };
+    var said = typeof o.said === 'string' && o.said ? o.said : null;
+    return { button: ROOM_STAGE_BUTTON, line: said };
+  }
+  // Why the room's stage did not open. Meet allows one activity per call, so
+  // a refusal most often means someone in the room already opened it.
+  function roomStageElsewhere(err) {
+    var kind = err && (err.errorType || err.name);
+    return kind !== 'MeetingPolicyPreventsStartingActivity' && kind !== 'UserCancelled';
+  }
+  function roomStageError(err) {
+    var kind = err && (err.errorType || err.name);
+    if (kind === 'MeetingPolicyPreventsStartingActivity') return stageError(err);
+    if (kind === 'UserCancelled') return 'The stage did not open.';
+    return ROOM_STAGE_JOIN;
+  }
+  // What a room's own stage shows. o: { inRoom, phase, because: 'time' |
+  // 'called', board (a stage link from boardLinks with the room's id), name,
+  // endsAt (ms) }. While the rooms run, the room's board fills it with the
+  // rooms' clock as the pill at the top right; after the call back, the way
+  // back. Null outside a room's call, or when no rooms run.
+  function roomStage(o) {
+    o = o || {};
+    if (!o.inRoom || (o.phase !== 'running' && o.phase !== 'back')) return null;
+    if (o.phase === 'back') {
+      return { mode: 'scene', part: null, scene: { eyebrow: '', title: 'Come back to the main room', lines: [o.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'], items: [], note: null } };
+    }
+    var board = typeof o.board === 'string' && STAGE_BOARD.test(o.board) && /&g=/.test(o.board) ? o.board : null;
+    if (!board) return null;
+    var ends = num(o.endsAt);
+    return { mode: 'scene', part: ends ? { key: 'clock', name: '', endsAt: ends } : null, scene: { eyebrow: '', title: cut(o.name || 'Our board', 60), lines: [], items: [], note: null, board: board } };
+  }
+
   // What a stage view shows, in a few words, for the leader's top frame.
   function stageSays(v) {
     if (!v) return 'Nothing yet';
@@ -892,7 +938,7 @@
   var lib = { roomsOf: roomsOf,
     meetingCode: meetingCode, findRoom: findRoom, panelPlan: panelPlan, timeLeft: timeLeft,
     stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
-    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks,
+    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };

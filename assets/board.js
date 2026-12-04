@@ -112,7 +112,7 @@
           if (!S.session) return fail('This cohort has no session ' + (P.week != null ? 'in week ' + P.week : 'by that name') + '.');
           S.group = P.group ? S.groups.filter(function (g) { return g.id === P.group; })[0] || null : null;
           if (P.group && !S.group) {
-            $('[data-not-member-text]').textContent = 'This board belongs to a group you are not in. Your own group’s board is linked from the session’s board.';
+            if ($('[data-not-member-text]')) $('[data-not-member-text]').textContent = 'This board belongs to a group you are not in. Your own group’s board is linked from the session’s board.';
             return show('not-member');
           }
           return openBoard();
@@ -126,7 +126,7 @@
       if (r.error) return fail('The board could not be opened: ' + r.error.message);
       var row = (r.data || [])[0];
       if (!row) {
-        if (S.group) {
+        if (S.group && $('[data-not-member-text]')) {
           $('[data-not-member-text]').textContent = 'Your leader has not made a board for ' + S.group.name + ' yet. The session’s board is open to everyone in the cohort.';
         }
         return show('not-member');

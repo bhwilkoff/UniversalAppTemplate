@@ -281,10 +281,12 @@
         // What the room will show at the debrief (ADDON-DESIGN.md, The rooms):
         // the panel that mounted this view draws it and keeps it current.
         var shows = here && opts.roomShows ? opts.roomShows(here) : null;
+        // The room's board on its own call's stage (The rooms, rule 8).
+        var stage = here && opts.roomStage ? opts.roomStage(here) : null;
         roomCard(box, {
           name: here && here.name, prompt: here && here.prompt, endsAt: w.signal.ends_at,
           notes: K.notesFor(st, here && here.id).map(function (note) { return { label: note.group_id ? 'From your leader, to your room' : 'From your leader, to every room', body: note.body }; }),
-          extra: [here ? roomRecordControl(here) : null, helpControl(), shows],
+          extra: [stage, here ? roomRecordControl(here) : null, helpControl(), shows],
           wayBack: mainUrl && K.wayBack(here) ? mainUrl : null
         });
         return;

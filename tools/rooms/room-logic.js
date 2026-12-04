@@ -350,7 +350,11 @@ export function apply(room, who, m, now, opts) {
   const t = m && m.t;
   if (!who || !who.pid || typeof t !== 'string') return { error: 'That message was not understood.' };
   const isHost = room.on && room.host === who.pid;
-  if (HOST_ONLY.has(t) && !isHost) return { error: 'Only the host can do that.' };
+  // A breakout room's own call, linked by the main call and with no session of
+  // its own: anyone in it puts the room's drawing on its stage (ADDON-DESIGN.md,
+  // The rooms, rule 8), and nobody can clear it.
+  const roomCall = opts.linked === true && !room.on;
+  if (HOST_ONLY.has(t) && !isHost && !(t === 'draw' && roomCall)) return { error: 'Only the host can do that.' };
 
   switch (t) {
     case 'start': {
@@ -584,12 +588,13 @@ export function apply(room, who, m, now, opts) {
     // them: a higher version wins, and of two equal versions the lower
     // versionNonce. The drawing lives only in the room and goes when it ends.
     case 'draw': {
-      if (m.clear === true || !room.drawing) { room.drawing = {}; room.drawingBytes = 0; }
+      const clear = m.clear === true && !roomCall;
+      if (clear || !room.drawing) { room.drawing = {}; room.drawingBytes = 0; }
       room.show = 'draw';
-      return { room: true, drawing: m.clear === true };
+      return { room: true, drawing: clear };
     }
     case 'strokes': {
-      if (!room.on || room.show !== 'draw') return { error: 'Nothing is being drawn right now.' };
+      if ((!room.on && !roomCall) || room.show !== 'draw') return { error: 'Nothing is being drawn right now.' };
       const list = Array.isArray(m.elements) ? m.elements.slice(0, LIMITS.strokes) : [];
       room.drawing = room.drawing || {};
       const took = [];

@@ -261,6 +261,8 @@
   function toView(room, c) {
     c = c || {};
     var A = c.addon, part = room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null;
+    var rc = roomCallView(room, c.breakout);
+    if (rc) return rc;
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
     if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null);
     if (room.show === 'slides' && c.talk) return { mode: 'slides', part: part, slides: { text: c.talk, at: room.at, shown: room.shown } };
@@ -293,13 +295,24 @@
     return { mode: 'roomwelcome', part: part, title: room.title, host: room.hostName, goals: Array.isArray(room.goals) ? room.goals.slice(0, 8) : [] };
   }
 
+  // A breakout room's own call (ADDON-DESIGN.md, The rooms, rule 8): with no
+  // session of its own, its stage shows the room's drawing with the rooms'
+  // clock as the pill, and the way back after the call back. b is what this
+  // person's panel heard from the main call's room: { phase, endsAt }.
+  function roomCallView(room, b) {
+    if (!b || room.on) return null;
+    if (b.phase === 'back') return { mode: 'card', part: null, card: { body: 'Come back to the main room', endsAt: null } };
+    if (b.phase !== 'running' || room.show !== 'draw') return null;
+    return { mode: 'roomdraw', part: typeof b.endsAt === 'number' ? { key: 'clock', name: '', endsAt: b.endsAt } : null };
+  }
+
   // Between a person's own panel and their own stage, through Meet's frame
   // messages: the two do not share this browser's storage inside Meet
   // (measured November 6, 2026). Kinds: hello (stage asks), you (the panel's
   // room identity, and whether the slides are being edited), edit, deck, done,
   // and go: the panel sends a stage of the other kind (a cohort's, or an open
   // room's) to the stage this call runs now, after a switch of sessions.
-  var FRAME = 'hs-room-frame', KINDS = ['hello', 'you', 'edit', 'deck', 'done', 'go'];
+  var FRAME = 'hs-room-frame', KINDS = ['hello', 'you', 'edit', 'deck', 'done', 'go', 'room'];
   var STAGE_PAGE = /^\/addon\/stage\/(\?room=[a-z]{3}-[a-z]{4}-[a-z]{3})?$/;
   function frameMessage(k, data) { return JSON.stringify(Object.assign({}, data || {}, { type: FRAME, k: k })); }
   function readFrame(payload) {
@@ -309,6 +322,11 @@
     if (m.k === 'you' && !(typeof m.secret === 'string' && /^[0-9a-f]{32}$/.test(m.secret))) return null;
     if (m.text != null && typeof m.text !== 'string') return null;
     if (m.k === 'go' && !STAGE_PAGE.test(String(m.url || ''))) return null;
+    // room: a breakout room's phase and clock, from this person's panel.
+    if (m.k === 'room') {
+      if (m.phase !== 'running' && m.phase !== 'back' && m.phase !== null) return null;
+      if (m.endsAt != null && !(typeof m.endsAt === 'number' && isFinite(m.endsAt))) return null;
+    }
     return m;
   }
 
@@ -332,7 +350,7 @@
   // this prompt; with it, nobody's name shows and the words say question.
   var QUESTIONS = 'What would you like to ask?';
   function isQuestions(prompt) { return String(prompt || '').trim() === QUESTIONS; }
-  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, frameMessage: frameMessage, readFrame: readFrame,
+  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

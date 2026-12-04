@@ -937,6 +937,8 @@
   });
   function heardFrame(m) {
     if (m.k === 'go') return goStage(m.url);
+    // In a breakout room's own call, the panel says where the rooms stand.
+    if (m.k === 'room') { var was = JSON.stringify(roomBrk); roomBrk = m.phase ? { phase: m.phase, endsAt: m.endsAt == null ? null : m.endsAt } : null; if (JSON.stringify(roomBrk) !== was) roomDraw(); return; }
     if (m.k === 'you') {
       heardPanel = true;
       room.adopt(m.secret);
@@ -951,10 +953,11 @@
     roomDraw();
   }
 
+  var roomBrk = null;
   function roomDraw() {
     if (!roomState) return;
     var mine = roomMine && roomState.question && roomMine.id === roomState.question.id ? roomMine.answer : null;
-    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.STARTER } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost });
+    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.STARTER } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost, breakout: roomBrk });
     show('ready'); draw();
     // The rooms become the debrief when their clock reaches zero, with no message.
     clearTimeout(roomsTimer);
