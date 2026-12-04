@@ -100,7 +100,9 @@
     });
     return launches.map(function (l) {
       var rooms = l.groups.slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }); }).map(function (g) {
-        var mins = minutes[g.id] || {}, ids = (g.group_members || []).map(function (m) { return m.user_id; }), visits = [];
+        // A leader is never one of a room's people, even one an earlier call
+        // dealt in as a guest (real call, December 4, 2026): time there is a visit.
+        var mins = minutes[g.id] || {}, ids = (g.group_members || []).map(function (m) { return m.user_id; }).filter(function (id) { return !leaders[id]; }), visits = [];
         // Anyone moved out after time in the room is still among its people;
         // a leader who came by is a visit, not one of them.
         Object.keys(mins).forEach(function (id) {
@@ -142,7 +144,18 @@
     return parts.join(' · ');
   }
 
-  var lib = { minutesByRoom: minutesByRoom, launchesOf: launchesOf, roomOfRequest: roomOfRequest, recordingOf: recordingOf, report: report, pickWords: pickWords, helpLine: helpLine };
+  // Many launches (a test session had 27): newest first, so the launch a
+  // leader just ran is the open one and every earlier one folds to a line.
+  function newestFirst(launches) {
+    return (launches || []).slice().reverse();
+  }
+  // A folded launch's line: when it started and how many rooms it had.
+  function launchLine(l, clock) {
+    var n = (l && l.rooms ? l.rooms.length : 0);
+    return (l && l.startedAt && clock ? 'Launched at ' + clock(l.startedAt) : 'Rooms') + ', ' + n + (n === 1 ? ' room' : ' rooms');
+  }
+
+  var lib = { newestFirst: newestFirst, launchLine: launchLine, minutesByRoom: minutesByRoom, launchesOf: launchesOf, roomOfRequest: roomOfRequest, recordingOf: recordingOf, report: report, pickWords: pickWords, helpLine: helpLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomsReportLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

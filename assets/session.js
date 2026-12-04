@@ -148,7 +148,9 @@
     if (leading && K.started) drawAfter(cohort, session);
     $('[data-after-leading]').hidden = !leading;
     if (K.started) drawStory(cohort, session, leading);
-    if (leading && K.started) drawRoomsReport(cohort, session);
+    // Having had rooms opens it, never the date: a rerun or Run it in any
+    // call before the scheduled time has rooms too (SESSION-DESIGN.md).
+    if (leading) drawRoomsReport(cohort, session);
     if (leading) drawEdits(session, cohort);
     // Feedback on a learner's moment, one store for After and Recording.
     K.feedback = window.MomentFeedback && (K.started || play) ? window.MomentFeedback.store({ db: db, cohort: cohort, session: session, me: K.me, leading: leading }) : null;
@@ -266,8 +268,8 @@
         (res[10].data || []).forEach(function (k) { if (!names[k.user_id]) names[k.user_id] = k.member_id && names[k.member_id] ? names[k.member_id] : (k.name || 'A guest'); });
         (res[7].data || []).forEach(function (w) { titles[w.id] = w.title; (w.blocks || []).forEach(function (b) { if (b && b.key) questions[w.id + ':' + b.key] = b.text; }); });
         function nameOf(id) { return names[id] || 'Someone'; }
-        var launches = RR.report({ groups: groups, signals: res[0].data, events: res[1].data, requests: res[2].data, recordings: res[3].data, declined: res[4].data,
-          answers: res[5].data, boards: res[6].data, leaders: leaders, nameOf: nameOf });
+        var launches = RR.newestFirst(RR.report({ groups: groups, signals: res[0].data, events: res[1].data, requests: res[2].data, recordings: res[3].data, declined: res[4].data,
+          answers: res[5].data, boards: res[6].data, leaders: leaders, nameOf: nameOf }));
         drawRoomsLaunches(box, launches, { cohort: cohort, session: session, nameOf: nameOf, questions: questions, titles: titles });
       });
     }, function () {});
@@ -291,8 +293,18 @@
     head.appendChild(h);
     if (U.visibility) head.appendChild(U.visibility('staff'));
     box.appendChild(head);
-    launches.forEach(function (l) {
-      if (launches.length > 1 || l.startedAt) box.appendChild(el('h3', 'session-rooms-launch', l.startedAt ? 'Launched at ' + clock(l.startedAt) : 'Rooms'));
+    // Newest first: the newest launch open, each earlier one folded to its
+    // line, opening its cards in place (a test session had 27 launches).
+    var older = null;
+    launches.forEach(function (l, i) {
+      var into = box;
+      if (i === 0) { if (launches.length > 1 || l.startedAt) box.appendChild(el('h3', 'session-rooms-launch', l.startedAt ? 'Launched at ' + clock(l.startedAt) : 'Rooms')); }
+      else {
+        if (!older) { older = el('div', 'session-rooms-older'); older.appendChild(el('h3', 'session-rooms-launch', launches.length === 2 ? 'The launch before' : 'Earlier launches, ' + (launches.length - 1))); box.appendChild(older); }
+        into = el('details', 'session-rooms-fold');
+        into.appendChild(el('summary', null, window.RoomsReportLib.launchLine(l, clock)));
+        older.appendChild(into);
+      }
       var grid = el('div', 'session-rooms-grid');
       l.rooms.forEach(function (r) {
         var card = el('article', 'session-room-report');
@@ -329,7 +341,7 @@
         if (work.children.length) card.appendChild(work);
         grid.appendChild(card);
       });
-      box.appendChild(grid);
+      into.appendChild(grid);
     });
     box.hidden = false;
   }

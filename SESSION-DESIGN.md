@@ -116,8 +116,10 @@ Launched at 1:14 PM
 +---------------------------------+
 ```
 
-- On After, for leaders, once a session has had breakout rooms: each launch by when it started, and a card for each of its rooms.
-- A room's people are everyone put in it, and anyone moved out of it after time there; beside each, the minutes their Human Shaped was open in the room's call (a `session_events` row each minute names the room). Someone with no minutes kept shows their name alone, never marked absent, since Human Shaped may simply have been closed (say only what the site knows). A leader who came by is a visit, apart from the room's people. Meet's own list of who was in the call is read live and never kept, so it is not here. This is who was put where, not a list of who attended.
+- On After, for leaders, once a session has had breakout rooms: each launch by when it started, and a card for each of its rooms. Having had rooms is what opens it, never the session's date, so a rerun, a test, or Run it in any call before the session's scheduled time shows its rooms too (real call, December 4, 2026: a session set for later had 27 launches and no Rooms at all).
+- Many launches are a long list (universal-feature-states): the newest launch is open, and every earlier one is a folded line, *Launched at 1:14 PM, 3 rooms*, that opens its cards in place. Newest first, so the launch a leader just ran is the one in view.
+- A cohort's leader is never one of a room's people, even when an earlier call put them in a room as a guest: their minutes there are a visit.
+- A room's people are everyone put in it, and anyone moved out of it after time there; beside each, the minutes their Human Shaped was open in the room's call (a `session_events` row each minute names the room). Someone with no minutes kept shows their name alone, never marked absent, since Human Shaped may simply have been closed (say only what the site knows). A leader who came by, or was dealt in, is a visit, apart from the room's people. Meet's own list of who was in the call is read live and never kept, so it is not here. This is who was put where, not a list of who attended.
 - Never talk time, words, captions, or anything from a recording: rooms have no talk time, by decision (ADDON-DESIGN.md, breakouts rule 14), even a room that was recorded.
 - Each call for a leader, as one line: who asked and when, which leader went, and Answered once a leader marked it done.
 - What the room marked to show at the debrief (`groups.show_pick`), in the debrief's words.

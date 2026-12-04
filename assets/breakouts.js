@@ -17,7 +17,8 @@
   // rooms and an open room's (ADDON-DESIGN.md, breakouts rules 10 to 17).
   // r: { name, prompt, line, names, notes: [{ kind, text }], back: [name],
   // work, recording: { text, on }, activity: { text, quiet, quietText },
-  // help: { who, going }, visit: url }
+  // help: { who, going, go, done }, visit: url }. A room that asks carries
+  // Go to the room and Done on its own line, in place of Visit (rule 17).
   function roomRow(r) {
     var li = el('li');
     li.appendChild(el('span', 'breakouts-room-name', r.name));
@@ -35,6 +36,13 @@
     if (r.help) {
       li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', r.help.who + ' asks you to come'));
       if (r.help.going) li.appendChild(el('span', 'small breakouts-going', r.help.going));
+      var acts = el('span', 'breakouts-help-acts');
+      if (r.help.go && r.visit) {
+        var g = PC.a('tonal small breakouts-go', 'Go to the room', { aria: 'Go to ' + r.name }); g.href = r.visit; g.target = '_blank'; g.rel = 'noopener';
+        g.addEventListener('click', r.help.go); acts.appendChild(g);
+      }
+      if (r.help.done) acts.appendChild(PC.b('Done', 'text small', r.help.done));
+      if (acts.children.length) { li.appendChild(acts); if (r.help.go) return li; }
     }
     if (r.visit) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
     return li;
@@ -287,6 +295,15 @@
         if (changed && !box.querySelector("input:focus, select:focus")) draw();
       });
     }
+    // A room's call for a leader, with its answers: Go to the room says this
+    // leader is going, unless another already is (rule 17), and Done.
+    function helpRow(h) {
+      var q = h.request, going = q ? L.going(q, o.meId) : { kind: 'open' }, act = o.help || {};
+      var row = { who: q ? o.nameOf(q.user_id) : 'The room', going: q ? L.goingWords(going, o.nameOf) : null };
+      if (going.kind !== 'other') row.go = function () { if (q && going.kind === 'open' && act.go) act.go(q); else if (!q && act.clear) act.clear(h.group.id); };
+      row.done = function () { if (q && act.done) act.done(q); else if (!q && act.clear) act.clear(h.group.id); };
+      return row;
+    }
     function helpFor(g) {
       return L.helpAsks([g], o.requests ? o.requests() : [], o.roomPlaces ? o.roomPlaces() : {})[0] || null;
     }
@@ -487,7 +504,7 @@
           name: g.name, prompt: g.prompt, line: pw.line, names: names, notes: pw.notes, back: a.back.map(o.nameOf),
           work: g.breakout && w ? w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook' : null, recording: rec,
           activity: g.breakout && st && st.rooms ? activityOf(g, st) : null,
-          help: h ? { who: h.request ? o.nameOf(h.request.user_id) : 'The room', going: h.request ? L.goingWords(L.going(h.request, o.meId), o.nameOf) : null } : null,
+          help: h ? helpRow(h) : null,
           visit: /^https:/.test(g.meet_url || '') ? g.meet_url : null
         }));
       });

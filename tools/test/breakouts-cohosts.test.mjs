@@ -53,3 +53,27 @@ test('the launch setup is not kept in one browser', () => {
   assert.match(src, /breakout_setups/);
   assert.doesNotMatch(src, /localStorage/);
 });
+
+test('a co-leader once a call guest is never dealt into a room (real call, December 4, 2026)', () => {
+  const people = [{ user_id: 'ana' }, { user_id: 'kofi' }];
+  const guests = [{ user_id: 'lead2', name: 'Ben', member_id: null }, { user_id: 'g7', name: 'Guest 7', member_id: null }, { user_id: 'tied', member_id: 'ana' }, { user_id: 'gone', member_id: null }];
+  const presence = { lead2: [{}], g7: [{}], tied: [{}] };
+  const names = { ana: 'Ana', kofi: 'Kofi' };
+  const got = lib.dealable(people, guests, presence, ['lead1', 'lead2'], (id) => names[id]);
+  assert.deepEqual(got.map((p) => p.id), ['ana', 'kofi', 'g7']);
+  assert.equal(got[2].name, 'Guest 7');
+  assert.deepEqual(lib.dealable([{ user_id: 'lead1' }, { user_id: 'ana' }], [], {}, ['lead1'], (id) => names[id]).map((p) => p.id), ['ana'], 'an enrolled leader is not dealt either');
+  const shown = lib.guestRows(guests, presence, ['lead2']);
+  assert.deepEqual(shown.map((g) => g.user_id), ['g7', 'tied', 'gone'], 'a leader is under Leaders in People, not Guests');
+});
+
+test('the panel deals from dealable, and a room asking for a leader carries Go to the room on its own line', () => {
+  const addon = fs.readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
+  assert.match(addon, /people: function \(\) \{ return window\.BreakoutsLib\.dealable\(/);
+  assert.match(addon, /BreakoutsLib\.guestRows\(/);
+  const src = fs.readFileSync(new URL('../../assets/breakouts.js', import.meta.url), 'utf8');
+  const row = src.slice(src.indexOf('function roomRow'), src.indexOf('function noteForm'));
+  assert.match(row, /Go to the room/);
+  assert.match(row, /'Done'/);
+  assert.doesNotMatch(row, /'primary/, 'never a second filled button');
+});

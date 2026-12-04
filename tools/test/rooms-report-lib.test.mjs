@@ -92,3 +92,28 @@ test('nothing in the report reads talk time, words, or captions', async () => {
   const src = fs.readFileSync(new URL('../../assets/rooms-report-lib.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(src, /session_talk|session_words|session_captions|spoke|talk/i);
 });
+
+test('a leader dealt into a room as a guest is a visit, never one of its people (real call, December 4, 2026)', () => {
+  const groups = [{ id: 'r1', name: 'Room 2', breakout: true, ended_at: '2026-12-04T13:20:00Z', group_members: [{ user_id: A }, { user_id: LEAD }] }];
+  const one = lib.report({ groups, events: [here(LEAD, 'r1', '2026-12-04T13:06:00Z'), here(A, 'r1', '2026-12-04T13:06:00Z')], leaders: [LEAD], nameOf })[0].rooms[0];
+  assert.deepEqual(one.people.map((p) => p.id), [A]);
+  assert.deepEqual(one.visits, [{ id: LEAD, minutes: 1 }]);
+  const none = lib.report({ groups, events: [], leaders: [LEAD], nameOf })[0].rooms[0];
+  assert.deepEqual(none.people.map((p) => p.id), [A]);
+  assert.deepEqual(none.visits, [], 'a leader dealt in who never went is nowhere');
+});
+
+test('many launches: newest first, the newest open, each folded one named by its time and rooms', () => {
+  const groups = [];
+  for (let i = 0; i < 27; i++) groups.push({ id: 'g' + i, name: 'Room 1', breakout: true, ended_at: new Date(Date.UTC(2026, 11, 4, 13, i * 2 + 1)).toISOString() });
+  groups.push({ id: 'g27b', name: 'Room 2', breakout: true, ended_at: groups[26].ended_at });
+  const signals = groups.map((g, i) => ({ kind: 'rooms', created_at: new Date(Date.UTC(2026, 11, 4, 13, i * 2)).toISOString() }));
+  const shown = lib.newestFirst(lib.report({ groups, signals, nameOf }));
+  assert.equal(shown.length, 27);
+  assert.equal(shown[0].rooms.length, 2, 'the newest launch is first');
+  assert.ok(Date.parse(shown[0].endedAt) > Date.parse(shown[1].endedAt));
+  const clock = (t) => new Date(t).toISOString().slice(11, 16);
+  assert.equal(lib.launchLine(shown[0], clock), 'Launched at 13:52, 2 rooms');
+  assert.equal(lib.launchLine(shown[26], clock), 'Launched at 13:00, 1 room');
+  assert.equal(lib.launchLine({ startedAt: null, rooms: [{}, {}, {}] }, clock), 'Rooms, 3 rooms');
+});

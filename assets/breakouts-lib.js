@@ -193,6 +193,32 @@
     };
   }
 
+  // Who a launch deals, places, or moves: the cohort's members and the
+  // call's guests with Human Shaped open who are tied to no member, never a
+  // leader of the cohort, even a co-leader an earlier visit left as a guest
+  // (ADDON-DESIGN.md, breakouts rule 17; real call, December 4, 2026).
+  // -> [{ id, name }]
+  function dealable(people, guests, presence, leaderIds, nameOf) {
+    var lead = {}, seen = {}, out = [];
+    (leaderIds || []).forEach(function (id) { lead[id] = true; });
+    (people || []).forEach(function (p) {
+      if (!p || !p.user_id || lead[p.user_id] || seen[p.user_id]) return;
+      seen[p.user_id] = true; out.push({ id: p.user_id, name: (nameOf && nameOf(p.user_id)) || 'Someone' });
+    });
+    guestRows(guests, presence, leaderIds).forEach(function (g) {
+      if (g.member_id || seen[g.user_id] || !(presence || {})[g.user_id]) return;
+      seen[g.user_id] = true; out.push({ id: g.user_id, name: g.name || 'A guest' });
+    });
+    return out;
+  }
+  // The Guests list in People: guests tied to no member, and tied guests
+  // here now; a leader with a guest row is listed under Leaders instead.
+  function guestRows(guests, presence, leaderIds) {
+    var lead = {};
+    (leaderIds || []).forEach(function (id) { lead[id] = true; });
+    return (guests || []).filter(function (g) { return g && g.user_id && !lead[g.user_id] && (!g.member_id || (presence || {})[g.user_id]); });
+  }
+
   // Who has called the leader to which room, read from both signals: a help
   // request (the room card's Ask your leader to come) and a room's older flag,
   // help_at, which a panel loaded before December 4, 2026 can still set. A
@@ -354,7 +380,7 @@
   }
 
   var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
-    helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
+    helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
     going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,
     phase: phase, phaseKey: phaseKey, END_CLEARS: END_CLEARS, clearOnEnd: clearOnEnd };

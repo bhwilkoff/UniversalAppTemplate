@@ -1848,6 +1848,7 @@ div.slide-pick { cursor: default; }
 .breakouts-rooms li > .btn-secondary { order: 9; margin-top: 0.25rem; width: auto; }
 .breakouts-rooms li.is-asking { border: 2px solid var(--accent); border-radius: 8px; padding: 0.4rem 0.5rem; }
 .breakouts-help { font-weight: 600; }
+.breakouts-help-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .breakouts-note { margin-top: 0.5rem; }
 .signal-note { border: 1px solid var(--rule); border-radius: 8px; padding: 0.5rem 0.6rem; margin-top: 0.5rem; background: var(--card); }
 .signal-note p { margin: 0; }
@@ -3100,6 +3101,12 @@ html:has(.p2-panel), body:has(.p2-panel) { background: #fff; overflow: hidden; }
 .session-rooms-report-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 0.75rem; }
 .session-rooms-report-head h2 { margin: 0; }
 .session-rooms-launch { margin: 1rem 0 0.5rem; font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.session-rooms-older { margin-top: 1.25rem; }
+.session-rooms-fold { border-top: 1px solid var(--rule); }
+.session-rooms-fold:last-child { border-bottom: 1px solid var(--rule); }
+.session-rooms-fold > summary { cursor: pointer; padding: 0.6rem 0; font-variant-numeric: tabular-nums; }
+.session-rooms-fold[open] > summary { font-weight: 600; }
+.session-rooms-fold > .session-rooms-grid { padding-bottom: 0.85rem; }
 .session-rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem; }
 .session-room-report { padding: 0.85rem 1rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); min-width: 0; }
 .session-room-report-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }

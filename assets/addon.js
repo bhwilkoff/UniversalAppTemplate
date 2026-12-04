@@ -784,7 +784,7 @@
 
   function useGuests(rows) {
     S.guests = rows || [];
-    S.guests.forEach(function (g) { S.names[g.user_id] = g.name || 'A guest'; });
+    S.guests.forEach(function (g) { if ((S.teacherIds || []).indexOf(g.user_id) < 0) S.names[g.user_id] = g.name || 'A guest'; });
     S.isGuest = !S.teaching && !S.people.some(function (p) { return p.user_id === S.me.id; });
     var tied = S.guests.filter(function (g) { return g.user_id === S.me.id && g.member_id; })[0];
     S.asMember = tied ? tied.member_id : null;
@@ -817,7 +817,7 @@
   }
   function drawGuestRows(d) {
     var present = S.presence || {};
-    var rows = (S.guests || []).filter(function (g) { return !g.member_id || present[g.user_id]; });
+    var rows = window.BreakoutsLib ? window.BreakoutsLib.guestRows(S.guests, present, S.teacherIds) : (S.guests || []).filter(function (g) { return !g.member_id || present[g.user_id]; });
     if (!rows.length) return;
     d.appendChild(el('p', 'kicker', 'Guests'));
     var ul = el('ul', 'roster-list');
@@ -880,7 +880,7 @@
     var open = box.querySelector('details') && box.querySelector('details').open;
     box.replaceChildren();
     var d = el('details'); d.open = !!open || !!S.newPanel;
-    var guests = (S.guests || []).filter(function (g) { return !g.member_id && (S.presence || {})[g.user_id]; }).length;
+    var guests = (S.guests || []).filter(function (g) { return !g.member_id && (S.presence || {})[g.user_id] && (S.teacherIds || []).indexOf(g.user_id) < 0; }).length;
     // No count of who has the panel open until someone does (D1).
     var openNow = PK ? PK.openLine(r.counts, asking) : RL.summary(r, asking).replace(/\.$/, '');
     var guestWords = guests ? guests + (guests === 1 ? ' guest' : ' guests') : '';
@@ -904,6 +904,20 @@
     list('Human Shaped open', r.here, false);
     list('Not open yet', r.missing, true);
     if (r.missing.length) d.appendChild(el('p', 'small', 'Anyone in the call without it open presses the activity icon at the top right of Meet, then Join activity.'));
+    // A leader here is a leader, never a guest, even with a guest row left
+    // from an earlier call (real call, December 4, 2026).
+    var leadersHere = (S.teacherIds || []).filter(function (id) { return (S.presence || {})[id]; });
+    if (leadersHere.length) {
+      d.appendChild(el('p', 'kicker', 'Leaders'));
+      var lul = el('ul', 'roster-list');
+      leadersHere.forEach(function (id) {
+        var nm = S.names[id] || 'A leader', li = el('li');
+        li.appendChild(el('span', 'roster-avatar', String(nm).split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('')));
+        li.appendChild(el('span', 'roster-name', nm + (id === S.me.id ? ' (you)' : '')));
+        lul.appendChild(li);
+      });
+      d.appendChild(lul);
+    }
     drawGuestRows(d);
     if (!S.newPanel) {
       var acts = el('div', 'actions');
@@ -2268,11 +2282,10 @@
         var c = part.config || {};
         return { groups: c.groups || null, size: c.group_size || null, minutes: part.minutes || null, random: c.sorting === 'random', key: part.key };
       },
-      people: function () {
-        var list = S.people.map(function (p) { return { id: p.user_id, name: S.names[p.user_id] || 'Someone' }; });
-        (S.guests || []).forEach(function (g) { if (!g.member_id && (S.presence || {})[g.user_id]) list.push({ id: g.user_id, name: g.name || 'A guest' }); });
-        return list;
-      }
+      // Never a leader, even a co-leader once a guest (breakouts rule 17).
+      people: function () { return window.BreakoutsLib.dealable(S.people, S.guests, S.presence, S.teacherIds, function (id) { return S.names[id]; }); },
+      // A room asking for a leader answers on its own line (rule 17).
+      help: { go: goToHelp, done: function (r) { decide(r, 'done'); }, clear: function (gid) { if (S.rooms && S.rooms.clearHelp) S.rooms.clearHelp(gid); } }
     });
   }
 

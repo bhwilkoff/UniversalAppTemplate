@@ -1305,3 +1305,9 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - "Go to the room" sits two screens from the ask.
 - **Next:** a fix agent is on all three. The test co-leader row was removed.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-cohosts/`.
+- **Tick 57, continued: report and co-leader fixes merged.**
+  - The Rooms report opens for any session that has had rooms: the newest launch open, earlier ones folded under "Earlier launches, N".
+  - Leaders are never dealt into rooms (`BreakoutsLib.dealable`). In People, leaders sit under Leaders, never Guests.
+  - Go to the room and Done sit on the asking room's row.
+  - Tests 1138/1138.
+  - Pushed. A recheck comes with the next real call.
