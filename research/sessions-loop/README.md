@@ -1116,3 +1116,4 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Rules:** ADDON-DESIGN The rooms rules 6 and 8, plus new rules 9 to 11.
 - **Tests:** 1090/1090; the 7 new tests fail on the old code.
 - **Next:** a real-call recheck of all five, then the breakout demo video.
+- **OAuth, December 4:** Ben sent the reply. The Data Access page stays unchanged: an edit there must be saved and submitted again, which could restart the review, and the reply already carries the new video and every operation. Revisit only if Google asks.
