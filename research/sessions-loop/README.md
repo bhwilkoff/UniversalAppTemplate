@@ -105,7 +105,7 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
-1. **Recording inside breakout rooms.** Ben, December 3: "Ideally, I'd like to be able to enable recording of the breakouts as a leader, but I don't know how that would work given our current recording setup." The recorder only captures the call it was opened in (the main room). Next: a design note on how a leader's "Record the rooms" could reach each room (for example, the room's panel asking one member to start the recorder there, since capture needs a press in that call), with what each person sees. Then back to Ben with options.
+(none open)
 
 ## Decided by Ben, December 3, 2026 (multiple choice)
 - **Leaders may open a learner's saved model copy, like workbook answers,** with the same privacy marker. To build: leader view plus the learner's "your leader can see this" marker, shipped together with the switch (`private.leaders_read_model_copies()` to true).
@@ -115,6 +115,7 @@ Build (each: design rule first, build, test in a real call, log):
 - **Fresh Meet calls per room:** build it, keeping the eight-link pool as a fallback until a real call passes.
 - **Alexis:** Ben talks with him himself. A Slack message with the specific request is written in `research/sessions-loop/alexis-request.md`.
 - **Drive grant:** yes, on benwilkoff@gmail.com, to test session files end to end through Run in Meet.
+- **Recording breakout rooms (K5), Dec 4:** the leader turns it on at launch and any member can choose "Not this time" before it starts; leaders and that room's members can watch; watching only, with no talk time or analysis. To build: route (a) in K5.
 - **Done earlier:** six Chrome test profiles (Dec 3). Not now: a Chrome extension that moves people between calls.
 
 ## Tick log

@@ -135,6 +135,7 @@
       loadSubmissions(res[2].data, res[1].data);
       drawGroups(res[3].data, res[2].data);
       drawCohortSetup(res[1].data, res[4].data, null);
+      drawReadiness(res[2].data, res[1].data, res[6].error ? undefined : accessBy);
       // On its own, so the page works the same before the database has
       // setup_requests (migration 20261004000000).
       var setupSessions = res[1].data, setupAccess = res[4].data;
@@ -184,6 +185,46 @@
       if (x.done) li.appendChild(el('span', 'visually-hidden', ' (done)'));
       list.appendChild(li);
     });
+  }
+
+  // Who is ready for the first session, from the same steps each learner
+  // sees (CohortLib.readinessFor; COHORT-DESIGN.md, rule 7), so a leader can
+  // help before it. Facts the site recorded, never a score. The record of
+  // opening the add-on in Meet is read on its own: before the database has
+  // addon_opens, nobody is said to lack it.
+  function drawReadiness(people, sessions, access) {
+    var C = window.CohortLib, box = $('[data-readiness]');
+    if (!C || !box) return;
+    var w = C.readinessWindow(current, sessions, new Date());
+    var ids = people.filter(function (p) { return p.status !== 'left' && (p.role === 'student' || p.role === 'mentor'); }).map(function (p) { return p.user_id; });
+    box.hidden = true;
+    if (!w.open || !ids.length) return;
+    var id = current.id;
+    var draw = function (opened) {
+      if (!current || current.id !== id) return;
+      var r = C.readinessFor(people, current, access, opened);
+      var first = w.first;
+      say('[data-readiness-title]', !first ? 'Ready for the first session' : current.schedule !== 'custom' && Number(first.number) === 0 ? 'Ready for the prep session' : 'Ready for ' + C.sessionName(first.number, current));
+      var line = $('[data-readiness-count]');
+      line.replaceChildren();
+      if (!r.notReady.length) line.appendChild(U.status('task', 'done'));
+      line.appendChild(document.createTextNode((r.notReady.length ? '' : ' ') + r.ready + ' of ' + r.total + ' ready'));
+      var list = $('[data-readiness-list]');
+      list.replaceChildren();
+      r.notReady.forEach(function (p) {
+        var chips = el('span', 'person-facts');
+        p.facts.forEach(function (f) { chips.appendChild(el('span', 'person-fact', f)); });
+        list.appendChild(U.row({ title: p.name, href: tabsCtl ? tabsCtl.link('people') : null, detail: chips }));
+      });
+      list.hidden = !r.notReady.length;
+      box.hidden = false;
+    };
+    db.from('addon_opens').select('user_id, first_at').in('user_id', ids).then(function (q) {
+      if (q.error) return draw(undefined);
+      var by = {};
+      (q.data || []).forEach(function (o) { by[o.user_id] = o.first_at; });
+      draw(by);
+    }, function () { draw(undefined); });
   }
 
   // A teacher who is not Ben sets up a cohort alone (LOOP-PLAN G1). Words

@@ -67,7 +67,9 @@ role you hold and the role named on the page, never a switcher.
   shared sections, never in sections of their own (Ben, October 22, 2026:
   "It seems like we can do some simplification on these pages too"):
   - This week: while the cohort is being set up, its setup steps; what is
-    waiting for the leader.
+    waiting for the leader. Until the first session ends, Getting ready for
+    a learner and Ready for the first session for a leader (COHORT-DESIGN.md,
+    rule 7).
   - Sessions: every session, the prep session and each week's in a weekly
     cohort or Session 1 onward in one with sessions you set, each row opening that
     session's own page (`/session/?c=&s=`), where its plan is read and,

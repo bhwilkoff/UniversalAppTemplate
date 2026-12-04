@@ -252,8 +252,17 @@
 
   function nameOf(id) { return S.me && (id === S.me.id || id === S.asMember) ? 'You' : (S.names[id] || 'Someone'); }
 
+  // Opening the panel in a Meet call, signed in, is how the site knows the
+  // add-on is installed: the readiness check before the first session reads
+  // it (addon_opens, migration 20261203090000). Never the standalone panel.
+  function noteOpened(session) {
+    if (standalone || !session || !session.user || session.user.is_anonymous) return;
+    db.rpc('note_addon_opened').then(function (r) { if (r.error) console.log('[addon] noting the open: ' + r.error.message); }, function () {});
+  }
+
   function start(session) {
     S.me = session.user;
+    noteOpened(session);
     show('loading');
     if (standalone) {
       return db.from('cohorts').select('id').eq('slug', standaloneSlug).maybeSingle().then(function (c) {

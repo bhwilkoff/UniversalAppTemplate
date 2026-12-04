@@ -1740,3 +1740,11 @@ overlap or reach the headline, measured from `KineticKit.boxes`.
 **Why:** Ben: "This includes watching synced videos together in a Google Meet." Meet gives add-ons no co-watching (co-doing is refused to us), and its stage cannot start a video on its own, so each person presses once and the room is the only clock everyone shares. A device's own clock can be minutes off, so each stage estimates the room's from timed pings, keeping the one with the shortest round trip.
 
 **How to apply:** the rules are in `assets/video-sync-lib.js` and the room's `video`, `vreport`, and `time` cases in `tools/rooms/room-logic.js`; a source the room accepts must also pass `VideoSyncLib.sourceOk` (the test keeps them the same). A cohort's stage opens its own connection with role `watch`, which is never counted as a person. The panel's controls are `VideoPart.panelActions(box, ctx)`; never add a play control to the stage, which has no sign-in. Marks with the video's time need migration 20261203020000 applied first.
+
+## The add-on counts as installed once it has been opened in a Meet call (December 3, 2026)
+
+**Getting ready before the first session marks Human Shaped in Meet done only from a record of the person opening the panel inside a Meet call, signed in (`addon_opens`, written by `note_addon_opened()` from `assets/addon.js`); the install itself is never claimed either way.**
+
+**Why:** Ben: "They would have to have the add-on installed in order to access the breakout. This shouldn't be a problem." Google tells no one who installed an add-on, and the site says only what it recorded (COHORT-DESIGN.md, rule 2), so a leader reads "Add-on not seen in Meet", never "has not installed it". A guest, an agent, or the standalone panel outside Meet writes nothing.
+
+**How to apply:** the steps, what blocks being ready, and when the check shows are in `CohortLib.setupSteps`, `isReady`, `readinessWindow`, and `readinessFor` (tests in `tools/test/readiness.test.mjs`); every page reads `addon_opens` on its own, so a failed read leaves the add-on steps unmarked rather than undone.

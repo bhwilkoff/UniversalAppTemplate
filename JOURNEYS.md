@@ -218,6 +218,13 @@ The prep session's page says what to have done before it: GitHub, the
 template copied, an agent connected, and the app's address open on their
 phone, each linking to the step in /path/setup/. **Today:** these exist as
 a "Getting ready" card, and there is no prep session.
+**December 3, 2026:** Ben: "They would have to have the add-on installed in
+order to access the breakout. This shouldn't be a problem." Getting ready
+now asks for Human Shaped in Meet (the Marketplace listing, then opening it
+in a call of their own from /meet/before/), marked done once the add-on has
+been opened in a Meet call signed in, and goes away after the first session.
+The cohort's leaders see who is not ready and in what (COHORT-DESIGN.md,
+rule 7).
 
 ### J5. Each week
 

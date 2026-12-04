@@ -14,6 +14,7 @@
     '/assets/teach-lib.js?v=20261022c',
     '/assets/path-lib.js',
     '/assets/home-lib.js?v=20261128a',
+    '/assets/cohort-lib.js?v=20261203rd',
     '/assets/exchange-lib.js?v=20261022a'
   ];
   function loadAll(list) {
@@ -143,7 +144,10 @@
           fetch('https://raw.githubusercontent.com/humanshaped/directory/main/directory.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : { apps: [] }; }).catch(function () { return { apps: [] }; }),
           Promise.all(answered.map(function (t) {
             return db.rpc('time_poll', { t: t }).then(function (r) { return r.data ? { token: t, title: r.data.title, open: r.data.open } : null; }, function () { return null; });
-          }))
+          })),
+          // For getting ready before a first session, read on its own so the
+          // home works before the database has addon_opens.
+          db.from('addon_opens').select('first_at').eq('user_id', me.id).maybeSingle().then(function (r) { return r; }, function () { return { error: true }; })
         ]).then(function (more) {
           var sessions = (more[0].data || []);
           cohorts.forEach(function (c) { c.now = H.cohortNow(c, sessions.filter(function (s) { return s.cohort_id === c.id; }), now); });
@@ -172,12 +176,27 @@
           var scheduleOf = {};
           cohorts.forEach(function (c) { scheduleOf[c.slug] = c.schedule; });
           if (L) model.waiting = L.sorted(open).map(function (i) { return L.line(Object.assign({ schedule: scheduleOf[i.slug] }, i)); }).filter(Boolean).map(function (l) { return { title: l.text, href: l.href }; }).concat(model.waiting);
+          model.waiting = readiness(cohorts, sessions, more[7], now).concat(model.waiting);
           model.polls = model.myPolls.concat(model.answeredPolls);
           draw(model, H, P);
           markSeen();
         });
       });
     });
+  }
+
+  // Getting ready before a first session (COHORT-DESIGN.md, rule 7). The
+  // reminders above already carry the GitHub invitation and the app, so the
+  // home adds only the step they do not: the add-on, once for the person,
+  // while any cohort they are learning in has not had its first session end.
+  function readiness(cohorts, sessions, opened, now) {
+    var C = window.CohortLib;
+    if (!C || !opened || opened.error || opened.data) return [];
+    var due = cohorts.some(function (c) {
+      return c.enrollment && c.myRole !== 'teacher' && c.status !== 'draft'
+        && C.readinessWindow(c, sessions.filter(function (s) { return s.cohort_id === c.id; }), now).open;
+    });
+    return due ? [{ title: 'Add Human Shaped to Google Meet', href: '/meet/before/' }] : [];
   }
 
   function draw(m, H, P) {

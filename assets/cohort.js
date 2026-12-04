@@ -342,7 +342,7 @@
           if (window.CohortFiles) window.CohortFiles.mount($('[data-files]'), { db: db, session: session, cohort: cohort, sessions: res[1].data.length, access: res[6].data, leading: teaching, readOnly: cohort.status === 'finished' });
           drawFeedback(res[5].data, people, res[3].data, mine);
           drawRecognized(res[5].data);
-          drawSetup(mine, res[6].data);
+          drawSetup(mine, res[6].data, res[1].data);
           drawRole(mine, teaching);
           drawSessionList(res[1].data);
           drawPublicChoice(mine, res[1].data);
@@ -593,12 +593,23 @@
     }
     box.appendChild(actions);
   }
-  // Getting ready: only for people in the cohort, and only while a step
-  // Human Shaped can see is still undone (CohortLib.setupSteps).
-  function drawSetup(mine, access) {
+  // Getting ready: only for people in the cohort, before the first session
+  // has ended, and only while a step Human Shaped can see is still undone
+  // (CohortLib.setupSteps; COHORT-DESIGN.md, rule 7). The record of opening
+  // the add-on in Meet is read on its own, so the card works the same
+  // before the database has addon_opens.
+  function drawSetup(mine, access, sessions) {
+    if (!mine) return setupCard(mine, access, sessions, {});
+    var login = mine.profiles ? mine.profiles.github_login || null : undefined;
+    db.from('addon_opens').select('first_at').eq('user_id', me.id).maybeSingle().then(function (r) {
+      setupCard(mine, access, sessions, r.error ? { github: login } : { github: login, addon: r.data ? r.data.first_at : null });
+    }, function () { setupCard(mine, access, sessions, { github: login }); });
+  }
+  function setupCard(mine, access, sessions, more) {
     var box = $('[data-setup]');
-    var steps = mine ? lib.setupSteps(mine, access, cohort) : [];
-    box.hidden = cohort.status === 'finished' || !steps.some(function (s) { return s.done === false; });
+    var steps = mine ? lib.setupSteps(mine, access, cohort, more) : [];
+    var open = lib.readinessWindow(cohort, sessions, new Date()).open;
+    box.hidden = !open || lib.isReady(steps);
     var list = $('[data-setup-steps]');
     list.replaceChildren();
     var needed = steps.filter(function (s) { return s.done !== null; });
@@ -606,6 +617,7 @@
     steps.forEach(function (s) {
       var li = el('li', s.done ? 'done' : s.done === null ? 'optional' : null);
       var a = link(s.href || ('/cohort/?c=' + encodeURIComponent(cohort.slug) + '&t=' + s.tab), s.label);
+      if (s.external) { a.target = '_blank'; a.rel = 'noopener'; }
       if (s.tab) a.addEventListener('click', function (e) { if (cohortTabs) { e.preventDefault(); cohortTabs.go(s.tab); } });
       li.appendChild(a);
       if (s.done === null) { li.appendChild(document.createTextNode(' ')); li.appendChild(window.UI.status('task', 'optional')); }

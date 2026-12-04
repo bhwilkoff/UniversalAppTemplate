@@ -177,17 +177,77 @@
   // app, the path's stages, or the course's six parts.
   function course(cohort) { return !cohort || cohort.schedule !== 'custom'; }
 
-  function setupSteps(mine, access, cohort) {
+  // `more` carries what the site has recorded beyond the enrollment, each
+  // left undefined when it could not be read (so the step stays unmarked
+  // rather than wrong): `github`, the person's GitHub login or null, and
+  // `addon`, when they first opened the add-on in a Meet call, or null
+  // (addon_opens, migration 20261203090000). Ben, December 3, 2026: "They
+  // would have to have the add-on installed in order to access the
+  // breakout." Each step's `fact` is how a leader reads it when undone.
+  var LISTING = 'https://workspace.google.com/marketplace/app/human_shaped/1086485459450';
+  function setupSteps(mine, access, cohort, more) {
     var steps = [];
+    more = more || {};
+    if (cohort && cohort.github_team && more.github !== undefined) {
+      steps.push({ key: 'github', label: 'Sign in with GitHub', href: '/account/', done: !!more.github, fact: 'No GitHub account' });
+    }
     if (cohort && cohort.github_team) {
-      steps.push({ key: 'talk', label: 'Accept the GitHub invitation', tab: 'talk', done: !!(access && access.state === 'member') });
+      steps.push({ key: 'talk', label: 'Accept the GitHub invitation', tab: 'talk', done: !!(access && access.state === 'member'), fact: access && access.state === 'invited' ? 'Invitation not accepted' : 'Not in the conversation' });
     }
     var hs = course(cohort);
-    if (hs) steps.push({ key: 'setup', label: 'Get set up', href: '/path/setup/', done: !!(mine && mine.app_url) });
-    if (hs) steps.push({ key: 'app', label: 'Add your app', tab: 'mine', done: !!(mine && mine.app_repo && mine.app_url) });
-    steps.push({ key: 'meet', label: 'Add Human Shaped to Google Meet', href: '/meet/#add', done: null });
+    var url = !!(mine && mine.app_url), repo = !!(mine && mine.app_repo);
+    if (hs) steps.push({ key: 'setup', label: 'Get set up', href: '/path/setup/', done: url, fact: 'No app address' });
+    if (hs) steps.push({ key: 'app', label: 'Add your app', tab: 'mine', done: repo && url, fact: url && !repo ? 'No app repository' : null });
+    if (more.addon === undefined) {
+      steps.push({ key: 'meet', label: 'Add Human Shaped to Google Meet', href: '/meet/#add', done: null });
+    } else {
+      // Installing cannot be seen from here, only opening it in a call, which
+      // proves both, so the two steps are marked together.
+      steps.push({ key: 'meet', label: 'Add Human Shaped to Google Meet', href: LISTING, external: true, done: !!more.addon, fact: 'Add-on not seen in Meet' });
+      steps.push({ key: 'try', label: 'Open it in a Meet call', href: '/meet/before/', done: !!more.addon, fact: null });
+    }
     if (hs) steps.push({ key: 'agent', label: 'Connect your agent', href: '/connect/', done: null });
     return steps;
+  }
+
+  // Ready means no step the site can see is still undone.
+  function isReady(steps) { return !(steps || []).some(function (s) { return s.done === false; }); }
+  // What a leader reads for one learner who is not ready, once each.
+  function notReadyFacts(steps) {
+    var out = [];
+    (steps || []).forEach(function (s) { if (s.done === false && s.fact && out.indexOf(s.fact) < 0) out.push(s.fact); });
+    return out;
+  }
+
+  // The getting-ready check belongs before the first session: it shows
+  // until the first dated session has ended, and never in a finished
+  // cohort. `first` is that session, for naming it.
+  function readinessWindow(cohort, sessions, now) {
+    if (!cohort || cohort.status === 'finished') return { open: false, first: null };
+    var dated = (sessions || []).filter(function (s) { return s.starts_at; })
+      .slice().sort(function (a, b) { return a.starts_at.localeCompare(b.starts_at); });
+    var first = dated[0] || null;
+    if (!first) return { open: true, first: null };
+    var ends = Date.parse(first.starts_at) + (cohort.session_minutes || 60) * 60000;
+    return { open: ends > now.getTime(), first: first };
+  }
+
+  // For a cohort's leaders: each learner's readiness, from the same steps the
+  // learner sees. `people` are enrollments with profiles(github_login);
+  // `accessBy` and `openedBy` are keyed by user id, either left undefined
+  // when it could not be read.
+  function readinessFor(people, cohort, accessBy, openedBy) {
+    var learners = (people || []).filter(function (p) { return p.status !== 'left' && (p.role === 'student' || p.role === 'mentor'); });
+    var notReady = [];
+    learners.forEach(function (p) {
+      var steps = setupSteps(p, accessBy ? accessBy[p.user_id] || null : null, cohort, {
+        github: p.profiles ? p.profiles.github_login || null : undefined,
+        addon: openedBy ? openedBy[p.user_id] || null : undefined
+      });
+      if (!isReady(steps)) notReady.push({ user_id: p.user_id, name: p.profiles ? p.profiles.display_name || p.profiles.github_login || 'Someone' : 'Someone', facts: notReadyFacts(steps) });
+    });
+    notReady.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return { total: learners.length, ready: learners.length - notReady.length, notReady: notReady };
   }
 
   // What a shared screen shows as people arrive (the add-on's main stage
@@ -282,7 +342,7 @@
   var lib = {
     course: course, outcomeText: outcomeText, nameOutcomes: nameOutcomes, sessionOutcomes: sessionOutcomes,
     welcome: welcome, blocks: blocks, sessionName: sessionName, sessionTitle: sessionTitle, sessionUrl: sessionUrl,
-    setupSteps: setupSteps, agenda: agenda, partNow: partNow, stagesForWeek: stagesForWeek, stagesShownAt: stagesShownAt, stageFile: stageFile,
+    setupSteps: setupSteps, isReady: isReady, notReadyFacts: notReadyFacts, readinessWindow: readinessWindow, readinessFor: readinessFor, LISTING: LISTING, agenda: agenda, partNow: partNow, stagesForWeek: stagesForWeek, stagesShownAt: stagesShownAt, stageFile: stageFile,
     readyBar: readyBar, readinessText: readinessText, seenText: seenText, canConfirm: canConfirm, partnersOf: partnersOf,
     currentAndNext: currentAndNext, commitLine: commitLine, ago: ago, repoPath: repoPath, PARTS: PARTS
   };
