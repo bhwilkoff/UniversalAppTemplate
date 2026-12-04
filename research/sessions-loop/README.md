@@ -125,6 +125,8 @@ Build (each: design rule first, build, test in a real call, log):
 
 - **Sort into groups, after answering** (Ben, December 4, 2026): "Their sort beside the class's". The learner's own piles stay on the stage, still movable, next to the class's grid.
 
+- **Open rooms' invitation** (Ben, December 4, 2026): "Using your own call is the right call to action at the end of a session. It should link to either the plan page or a newly developed marketing page for the add-on. and session building on the human-shaped site." Building a new public page about the add-on and session building, with "Use it in your own call" linking there.
+
 ## Waiting on Ben
 
 - **Room stage: the rooms' clock pill sits over the board's top-right Library button.**
