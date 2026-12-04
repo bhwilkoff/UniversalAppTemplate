@@ -408,3 +408,19 @@ Ticks 13 to 20 went almost entirely to Track 1's shared-stage question kinds. Fr
 - Back to the main room is always on, which risks someone being in two calls at once.
 - Wording: "Message" with "To", and "From your leader, to your room".
 **Real-call test next:** names and prompts reaching rooms, a note to one room only, early return marked, the quiet flag, and the new header at a small window.
+**Track 1 merged (b33bd51f), from the agent: interactive models in three modes.**
+- **The modes:**
+  - **The leader shows it.** Learners' stages follow the leader's state, locked: clicks, keys, and drags are stopped, while scrolling still works. The credit starts with "The leader is showing this."
+  - **One model everyone shares.** Unchanged.
+  - **A copy for each person.** Saved as their work, to `model_copies` in a cohort or the browser in an open room. Restored only for the same model and version.
+- **The leader's row** shows the mode, with Let everyone try it (to a copy each) or Take it back, and "5 have their own copy saved", counted without names.
+- **Reading a learner's copy:** behind `private.leaders_read_model_copies()`, which returns false until Ben decides (Waiting on Ben 7).
+- **Credit:** every model shows its title, author, version, and CC BY 4.0, plus "changed" where our bridge is in the copy.
+- **Plan files** store `use` and still write `together`.
+- **Migration `20261203060000_model_copies.sql`** applied after diffing `leave_cohort`, where only the copy delete was added. Copies cascade with the profile, and the trigger is insert and update only, so account deletion is unaffected. RLS is on.
+- **Rooms Worker** redeployed (2a8f86ed) for `muse`, `mcopy`, and host-only model changes.
+**Fixed from the agent's findings (cb after b33bd51f):**
+- An open room's Tools pane hid any tool a host opened. The shared frame's rule needs `data-tool`, which only the cohort panel set; the open room now sets it too. Seen in the harness by the agent; a live check comes next.
+- A model part read "Website" in the run of show; it now reads "Model" (test seen failing).
+- Tests 911/911.
+**Real-call list now:** the small-window header; breakouts round 2 (names, prompts, a note to one room, early return, the quiet flag); a locked model on a learner's stage in Meet, a copy saved and restored, and Let everyone try it; open-room tools visible.
