@@ -1232,3 +1232,11 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Ending says what is kept: "Yes, end it and keep the record" when the record is on and Drive is connected; otherwise "Yes, end it and erase everything", with "nothing from it is kept".
   - Tests 1131/1131.
   - Committed locally; the push waits for the real-call recheck to leave Meet.
+- **Tick 55: controls polish merged.**
+  - The part clock is one control: minus and plus icon buttons with aria-labels, the time in even digits, red when over.
+  - Titles wrap in full: the title row holds only the title, bookmark, and help (rule 12, never an ellipsis).
+  - Everyone is a status: rows with progress bars for "N of M have Human Shaped open" and "N of M answered", chips for who hasn't opened it, and badges for ready and help.
+  - "Learners see" is a framed preview.
+  - Tests 1134/1134. Sheet: `~/Desktop/Panel controls before and after 2.png`.
+  - **Left:** the breakouts' "−1 Time +1 +5" stepper is still text buttons.
+  - Committed locally with the Drive fixes; the push waits for the recheck to leave Meet.

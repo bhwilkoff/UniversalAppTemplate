@@ -1587,9 +1587,13 @@
     var who = [], RL = window.RosterLib, r = rosterNow();
     if (r) {
       // Said only once someone has it open (D1: "0 of 0" before anyone came).
-      var openNow = PK ? PK.openLine(r.counts, RL.askingNow(S.checks, S.onStage)) : RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '');
-      if (openNow) who.push({ text: openNow });
-      if (r.missing.length) who.push({ label: 'Not open yet', names: r.missing.map(function (x) { return x.name; }) });
+      // On the card these are Everyone's status above it (Controls in the
+      // panel, rule 11), so the card is only the preview.
+      if (!S.pc) {
+        var openNow = PK ? PK.openLine(r.counts, RL.askingNow(S.checks, S.onStage)) : RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '');
+        if (openNow) who.push({ text: openNow });
+        if (r.missing.length) who.push({ label: 'Not open yet', names: r.missing.map(function (x) { return x.name; }) });
+      }
       if (presenter) {
         var queued = {};
         L.queue(S.items || []).waiting.forEach(function (x) { queued[x.user_id] = true; });
@@ -1921,6 +1925,7 @@
     var r = rosterNow(), RL = window.RosterLib, asking = RL ? RL.askingNow(S.checks, S.onStage) : null;
     var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
     S.pc.lines(PK.roomLines({
+      open: r ? r.counts.here : 0, total: r ? r.counts.total : 0, missing: r ? r.missing.map(function (x) { return x.name; }) : [],
       asking: !!asking, answered: r ? r.counts.answered : 0, here: r ? r.counts.here : 0,
       dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
       marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),

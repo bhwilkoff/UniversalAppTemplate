@@ -44,26 +44,34 @@
     if (box.getAttribute('data-glance') === key) return box;
     box.setAttribute('data-glance', key);
     box.replaceChildren();
-    box.appendChild(el('h3', 'p2-label', label || 'Learners see'));
+    // A framed preview, its label in the frame's top strip (ADDON-DESIGN.md,
+    // Controls in the panel, rule 11).
     var panel = el('div', 'p2-glance-panel');
+    var bar = el('h3', 'p2-label p2-glance-bar');
+    if (window.PanelControls) { var eye = window.PanelControls.icon('eye'); eye.setAttribute('class', 'p2-glance-eye'); bar.appendChild(eye); }
+    bar.appendChild(el('span', null, label || 'Learners see'));
+    panel.appendChild(bar);
+    var inner = el('div', 'p2-glance-body');
+    panel.appendChild(inner);
     if (g.stage.where === 'panel') {
       var st = el('div', 'p2-glance-stage');
       st.appendChild(el('span', 'p2-glance-key', 'Stage, in their panel'));
       st.appendChild(el('span', null, g.stage.says));
-      panel.appendChild(st);
+      inner.appendChild(st);
     }
-    panel.appendChild(el('p', 'p2-glance-title', g.title));
-    if (g.head) panel.appendChild(el('p', 'p2-glance-head', g.head));
-    if (g.what) panel.appendChild(el('p', 'p2-glance-what', g.what));
+    inner.appendChild(el('p', 'p2-glance-title', g.title));
+    if (g.head) inner.appendChild(el('p', 'p2-glance-head', g.head));
+    if (g.what) inner.appendChild(el('p', 'p2-glance-what', g.what));
     var rest = [];
-    g.sections.forEach(function (s) { if (s.full) panel.appendChild(section(s)); else rest.push(s.title); });
-    if (rest.length) panel.appendChild(el('p', 'p2-glance-more', 'Then ' + rest.join(', then ')));
+    g.sections.forEach(function (s) { if (s.full) inner.appendChild(section(s)); else rest.push(s.title); });
+    if (rest.length) inner.appendChild(el('p', 'p2-glance-more', 'Then ' + rest.join(', then ')));
     box.appendChild(panel);
     var lines = [];
     if (g.stage.where !== 'panel') lines.push({ label: g.stage.where === 'main' ? 'Main stage' : 'Stage', text: g.stage.says });
     (who || []).forEach(function (w) { lines.push(w.names ? { label: w.label, text: w.names.join(', ') } : w); });
     lines.forEach(function (l) {
       var p = el('p', 'p2-glance-line');
+      if (l.label === 'Main stage' && window.PanelControls) { var ic = window.PanelControls.icon('projector-screen'); ic.setAttribute('class', 'p2-glance-line-icon'); p.appendChild(ic); }
       if (l.label) p.appendChild(el('span', 'p2-glance-key', l.label));
       p.appendChild(el('span', null, l.text));
       box.appendChild(p);

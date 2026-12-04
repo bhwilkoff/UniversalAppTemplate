@@ -140,3 +140,37 @@ test('"This part" and "Adjust" never label anything in a panel', () => {
     assert.doesNotMatch(K.kindHead(k).text, /^(This part|Adjust)$/);
   }
 });
+
+// Ben, December 4, 2026: the part's name truncated in the header ("Who would
+// you build…", "Talk it through …"). It has the title row to itself and
+// wraps; no CSS cuts it to an ellipsis (ADDON-DESIGN.md, Rules 12).
+test('the part title is never cut to an ellipsis in the header', () => {
+  const css = read('assets/site.css');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.p2-title\b/.test(m[1]));
+  assert.ok(rules.length > 0);
+  const cut = rules.filter((m) => /line-clamp|text-overflow:\s*ellipsis|white-space:\s*nowrap/.test(m[2])).map((m) => m[1].trim());
+  assert.deepEqual(cut, []);
+  // The clock lives on the line under the title, so the title row holds only
+  // the title and its two icons.
+  const frame = read('assets/panel-frame.js');
+  const top = frame.slice(frame.indexOf("el('div', 'p2-top-row')"), frame.indexOf('top.appendChild(row)'));
+  const into = [...top.matchAll(/row\.appendChild\((\w+)\)/g)].map((m) => m[1]);
+  assert.deepEqual(into, ['title', 'markSlot', 'help']);
+});
+
+// The header's clock nudges were bare "−30" and "+30" (Ben, December 4,
+// 2026). They are icon buttons from PanelControls, minus and plus, with their
+// words in a tooltip and an aria-label (Controls in the panel, rule 10).
+test('the clock nudges are icon buttons with aria-labels', () => {
+  for (const [label, icon] of [['Take 30 seconds off the clock', 'minus'], ['Add 30 seconds to the clock', 'plus']]) {
+    const s = C.spec({ label, variant: 'icon' });
+    assert.equal(s.icon, icon);
+    assert.equal(s.aria, label);
+    assert.equal(s.title, label);
+    assert.match(C.html({ label, variant: 'icon' }), new RegExp('aria-label="' + label + '"'));
+  }
+  const frame = read('assets/panel-frame.js');
+  assert.match(frame, /C\.b\('Take 30 seconds off the clock', 'icon[ ']/);
+  assert.match(frame, /C\.b\('Add 30 seconds to the clock', 'icon[ ']/);
+  assert.doesNotMatch(frame, /'[−+]30'/);
+});

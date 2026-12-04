@@ -64,7 +64,7 @@
     'Record this room': 'record', 'Record again': 'record',
     // Instructions, timers, video, models
     'Put up instructions': 'megaphone', 'Save it for next time': 'floppy-disk', 'Save it for this session': 'floppy-disk', 'Stop the clock': 'stop',
-    'Start this part’s clock': 'timer', '−30 sec': 'minus', '+30 sec': 'plus', 'Play': 'play', 'Pause': 'pause', 'Back 10 s': 'clock-counter-clockwise',
+    'Start this part’s clock': 'timer', '−30 sec': 'minus', '+30 sec': 'plus', 'Take 30 seconds off the clock': 'minus', 'Add 30 seconds to the clock': 'plus', 'Play': 'play', 'Pause': 'pause', 'Back 10 s': 'clock-counter-clockwise',
     'Open the recorder': 'record', 'Take the recording notice down': 'eye-slash', 'Tell everyone I am counting my talk': 'timer', 'It has stopped counting': 'stop',
     'Start a new drawing': 'pencil-simple', 'Edit on your stage': 'pencil-simple', 'Open the stage to edit': 'projector-screen',
     'Give everyone this workbook': 'book-open-text', 'Save everyone’s answers to my Drive': 'cloud-arrow-up', 'Open the answers in Drive': 'arrow-up-right',

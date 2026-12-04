@@ -17,36 +17,44 @@
     var top = el('header', 'p2-top');
     var row = el('div', 'p2-top-row');
     var title = el('h1', 'p2-title');
-    var time = el('p', 'p2-time');
+    var time = el('span', 'p2-time');
     time.setAttribute('aria-live', 'off');
     row.appendChild(title);
-    // A leader's running clock moves by half a minute either way.
-    var clockBox = el('span', 'p2-clock');
-    var less = el('button', 'ctl ctl-step p2-nudge', '−30'), more = el('button', 'ctl ctl-step p2-nudge', '+30');
-    less.type = more.type = 'button';
-    less.setAttribute('aria-label', 'Take 30 seconds off the clock'); more.setAttribute('aria-label', 'Add 30 seconds to the clock');
-    less.title = 'Take 30 seconds off'; more.title = 'Add 30 seconds';
-    less.hidden = more.hidden = true;
-    var onNudge = null;
-    less.addEventListener('click', function () { if (onNudge) onNudge(-30); });
-    more.addEventListener('click', function () { if (onNudge) onNudge(30); });
-    clockBox.appendChild(less); clockBox.appendChild(time); clockBox.appendChild(more);
-    row.appendChild(clockBox);
     // Show me around: the panel's tour again, whenever this person asks.
     var help = C.b('Show me around', 'icon p2-help');
     help.hidden = true;
     var onHelp = null;
     help.addEventListener('click', function () { if (onHelp) onHelp(); });
     // Bookmark this moment sits here, an icon beside "?" (ADDON-DESIGN.md, A
-    // small window keeps its room for the part).
+    // small window keeps its room for the part). The part's name has the rest
+    // of the row and wraps; it is never cut short (Rules 12).
     var markSlot = el('span', 'p2-mark-slot');
     row.appendChild(markSlot);
     row.appendChild(help);
     top.appendChild(row);
-    // Where the session is (Part 3 of 7) and what the stage shows, one line.
+    // Under the title: where the session is (Part 3 of 7) and the part's
+    // clock, then what the stage shows (A small window ..., rule 2).
     var sub = el('div', 'p2-sub');
+    var meta = el('div', 'p2-meta');
     var step = el('p', 'p2-step'); step.hidden = true;
-    sub.appendChild(step);
+    meta.appendChild(step);
+    // The part's clock, one control (Controls in the panel, rule 10): minus,
+    // the timer and the time, plus. A leader's running clock moves by half a
+    // minute either way; everyone else sees the time alone.
+    var clockBox = el('span', 'p2-clock');
+    clockBox.setAttribute('role', 'group'); clockBox.setAttribute('aria-label', 'The part\u2019s clock');
+    var less = C.b('Take 30 seconds off the clock', 'icon p2-nudge'), more = C.b('Add 30 seconds to the clock', 'icon p2-nudge');
+    less.hidden = more.hidden = true;
+    var onNudge = null;
+    less.addEventListener('click', function () { if (onNudge) onNudge(-30); });
+    more.addEventListener('click', function () { if (onNudge) onNudge(30); });
+    var clockFace = el('span', 'p2-clock-face');
+    var clockIcon = C.icon('timer'); clockIcon.setAttribute('class', 'p2-clock-icon');
+    clockFace.appendChild(clockIcon); clockFace.appendChild(time);
+    clockBox.appendChild(less); clockBox.appendChild(clockFace); clockBox.appendChild(more);
+    clockBox.hidden = true;
+    meta.appendChild(clockBox);
+    sub.appendChild(meta);
     top.appendChild(sub);
     var chips = el('ul', 'p2-chips');
     top.appendChild(chips);
@@ -134,8 +142,10 @@
       draw: function (s) {
         var key = JSON.stringify([s.title, s.step, s.chips, s.next && s.next.label, s.next && s.next.disabled, s.canBack]);
         time.textContent = s.time || '';
-        time.classList.toggle('is-over', !!s.over);
+        clockBox.classList.toggle('is-over', !!s.over);
+        clockBox.hidden = !s.time;
         less.hidden = more.hidden = !(s.nudge && onNudge);
+        clockBox.classList.toggle('has-nudge', !less.hidden);
         if (key === drawn) return;
         drawn = key;
         title.textContent = s.title || '';

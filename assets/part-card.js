@@ -36,6 +36,37 @@
     s.heading.replaceChild(C.icon(icon), s.heading.firstChild);
     s.setAttribute('aria-label', title);
   }
+  // Everyone's status (ADDON-DESIGN.md, Controls in the panel, rule 11): a
+  // count is an icon, its words, and a bar filled to its share; who has not
+  // opened it is faces; ready and help are badges with their words as a
+  // tooltip. x: a PartCardLib.roomLines entry.
+  function initials(name) { return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); }
+  function line(x) {
+    var li = el('li', 'pc-line pc-line-' + x.key + (x.as ? ' is-' + x.as : ''));
+    if (x.as === 'faces') {
+      li.appendChild(el('span', 'pc-faces-label', x.text));
+      var faces = el('span', 'pc-faces');
+      (x.names || []).forEach(function (n) { var f = el('span', 'pc-face'); f.appendChild(el('span', 'pc-face-mark', initials(n))); f.appendChild(el('span', 'pc-face-name', n)); faces.appendChild(f); });
+      li.appendChild(faces);
+      return li;
+    }
+    if (x.icon) { var ic = C.icon(x.icon); ic.setAttribute('class', 'pc-line-icon'); li.appendChild(ic); }
+    li.appendChild(el('span', 'pc-line-text', x.text));
+    if (x.as === 'meter' && x.of) {
+      var bar = el('span', 'pc-meter'); bar.setAttribute('aria-hidden', 'true');
+      var fill = el('span', 'pc-meter-fill'); fill.style.width = Math.max(0, Math.min(100, Math.round(100 * x.n / x.of))) + '%';
+      if (x.n >= x.of) li.classList.add('is-all');
+      bar.appendChild(fill); li.appendChild(bar);
+    }
+    return li;
+  }
+  function badge(x) {
+    var b = el('span', 'pc-badge pc-badge-' + x.key);
+    b.setAttribute('role', 'img'); b.setAttribute('aria-label', x.text); b.title = x.text;
+    b.appendChild(C.icon(x.icon));
+    b.appendChild(el('span', null, String(x.n)));
+    return b;
+  }
   function shown(n) { return Array.prototype.some.call(n.children, function (c) { return !c.hidden && !c.classList.contains('pc-head-row'); }); }
 
   function mount(box) {
@@ -56,6 +87,9 @@
     var adjust = C.menu({ label: 'Change this part', title: 'Change this part', body: adjustBody, cls: 'pc-adjust' });
     part.headRow.appendChild(adjust);
     var room = section('pc-room', 'Everyone', 'users');
+    // Who is ready to show and who asks for help: a badge each at the
+    // heading's end, since each person is a row of their own below.
+    var badges = el('span', 'pc-badges'); room.headRow.appendChild(badges);
     var roomLines = el('ul', 'pc-lines'); room.appendChild(roomLines);
     var roomBox = el('div', 'pc-extra'); room.appendChild(roomBox);
     var run = section('pc-run', 'Run of show', 'list-numbers');
@@ -70,7 +104,7 @@
       before.hidden = phase !== 'before';
       say.hidden = phase === 'before' || !sayBox.children.length;
       part.hidden = phase === 'before' || !(acts.children.length || shown(partExtra) || (adjustBody.children.length && !adjust.hidden));
-      room.hidden = !(roomLines.children.length || shown(roomBox));
+      room.hidden = !(roomLines.children.length || badges.children.length || shown(roomBox));
     }
 
     var api = {
@@ -125,7 +159,8 @@
         if (key === drawn.lines) return;
         drawn.lines = key;
         roomLines.replaceChildren();
-        list.forEach(function (x) { roomLines.appendChild(el('li', 'pc-line pc-line-' + x.key, x.text)); });
+        badges.replaceChildren();
+        list.forEach(function (x) { if (x.as === 'badge') badges.appendChild(badge(x)); else roomLines.appendChild(line(x)); });
         sync();
       },
       // rows: PartCardLib.runOfShow; o.onPick(key); o.ask(row) returns the

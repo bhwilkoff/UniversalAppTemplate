@@ -2897,20 +2897,20 @@ html.app-nav-open[data-signed-in] body:not([data-no-app-nav]) .app-nav { display
 .p2-panel .account-state[data-state="ready"]:not([hidden]), .p2-panel .account-state[data-state="open"]:not([hidden]) { display: block; }
 .p2 { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 .p2-top { flex: none; padding: 8px 16px 0; border-bottom: 1px solid var(--rule); }
-.p2-top-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.addon-panel .p2-title { margin: 0; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.addon-panel .p2-time { margin: 0; flex: none; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.p2-time.is-over { color: var(--danger, #b3261e); }
+.p2-top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+/* The part's name wraps to as many lines as it needs, never cut (Rules 12). */
+.addon-panel .p2-title { flex: 1 1 auto; margin: 0; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: 0; overflow-wrap: anywhere; }
+.addon-panel .p2-time { margin: 0; flex: none; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .p2-chips { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .p2-chip { font-size: 12px; line-height: 16px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--rule); border-radius: 8px; }
 .p2-step { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--muted); }
-.p2-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; }
-.p2-sub > .p2-step { flex: none; }
-.p2-sub > .p2-stage { flex: 1 1 12rem; margin: 2px 0 0; }
+.p2-sub { display: grid; gap: 0; min-width: 0; }
+.p2-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-width: 0; }
+.p2-meta > .p2-step { flex: none; margin: 0; }
+.p2-sub > .p2-stage { margin: 2px 0 0; }
 .p2-mark-slot { flex: none; display: inline-flex; align-self: flex-start; }
 .p2-top-row:has(.p2-mark-slot:not(:empty)) { gap: 6px; }
 .p2-top-row:has(.p2-mark-slot:not(:empty)) .p2-help { margin-left: 0; align-self: flex-start; }
-.p2-top-row:has(.p2-mark-slot:not(:empty)) .p2-clock { gap: 4px; }
 .p2-mark-slot:empty { display: none; }
 .p2-mark-btn { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; border: 1px solid var(--rule); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
 .p2-mark-btn:hover { border-color: var(--accent); }
@@ -3754,9 +3754,6 @@ a.person-name:hover { text-decoration: underline; }
 .announcement-body { white-space: pre-wrap; }
 .announcement-new { margin: 0 0 1rem; }
 .announcement-new > summary { cursor: pointer; font-weight: 600; }
-.p2-clock { display: inline-flex; align-items: baseline; gap: 6px; flex: none; }
-.p2-nudge { font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; padding: 1px 6px; border: 1px solid var(--rule); border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
-.p2-nudge:hover { color: var(--ink); border-color: var(--ink); }
 .p2-panel label.ui-switch-row { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 0.9rem; }
 .p2-panel label.ui-switch-row input { width: auto; margin: 0; flex: none; }
 .p2-compare ul { list-style: none; padding: 0; margin: 8px 0; }
@@ -4603,10 +4600,17 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-panel .p2-help, .p2-panel .p2-mark-btn { width: 36px; height: 36px; margin: -4px 0 0; border: 0; border-radius: 50%; }
 .p2-panel .p2-help > svg, .p2-panel .p2-mark-btn > svg { width: 20px; height: 20px; }
 .p2-panel .p2-top-row { align-items: flex-start; gap: 4px; }
-.p2-panel .p2-clock { align-items: center; gap: 0; margin-top: -2px; }
-.p2-panel .p2-nudge { min-width: 32px; height: 28px; padding: 0 6px; border: 0; border-radius: 14px; color: var(--muted); font-size: 12px; font-weight: 500; }
-.p2-panel .p2-nudge:hover { color: var(--ink); }
-.p2-panel .p2-time { padding: 0 2px; }
+/* The part's clock (Controls in the panel, rule 10): one rounded box, minus,
+   the timer and the time, plus. Without the buttons it is the time alone. */
+.p2-clock { display: inline-flex; align-items: center; flex: none; gap: 0; min-height: 36px; padding: 0; border: 1px solid var(--rule); border-radius: 18px; color: var(--ink); }
+.p2-clock[hidden] { display: none; }
+.p2-clock:not(.has-nudge) { padding: 0 10px 0 8px; }
+.p2-clock-face { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; }
+.p2-clock-icon { width: 16px; height: 16px; flex: none; fill: currentColor; color: var(--muted); }
+.p2-clock.is-over { border-color: color-mix(in srgb, var(--danger, #b3261e) 50%, var(--rule)); }
+.p2-clock.is-over .p2-time, .p2-clock.is-over .p2-clock-icon { color: var(--danger, #b3261e); }
+.p2-panel .p2-nudge { width: 36px; height: 36px; color: var(--ink); }
+.p2-panel .p2-nudge > svg { width: 16px; height: 16px; }
 .p2-panel .p2-stage-btn { min-height: 32px; }
 .p2-panel .p2-tab:focus { outline: none; }
 .p2-panel .p2-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
@@ -4658,6 +4662,36 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-panel .breakouts-rooms li > * { grid-column: 1; }
 .p2-panel .breakouts-rooms li > .breakouts-visit { grid-column: 2; grid-row: 1 / span 2; align-self: start; margin: 0; }
 .p2-panel .breakouts-room-name { font-weight: 600; }
+
+/* Everyone, as a status (ADDON-DESIGN.md, Controls in the panel, rule 11):
+   a count is an icon, its words, and a thin bar filled to its share; who has
+   not opened it is faces; ready and help are badges at the heading's end. */
+.p2-panel .pc-lines { gap: 10px; padding: 4px 0 2px; font-weight: 400; }
+.p2-panel .pc-line { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 6px; font-size: 14px; line-height: 20px; }
+.pc-line-icon { width: 18px; height: 18px; fill: currentColor; color: var(--muted); }
+.pc-line-text { min-width: 0; font-weight: 500; }
+.pc-meter { grid-column: 2; display: block; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.pc-meter-fill { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.3s ease; }
+.pc-line.is-all .pc-line-icon { color: var(--accent); }
+.p2-panel .pc-line.is-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-left: 28px; }
+.pc-faces-label { font-size: 12px; line-height: 16px; color: var(--muted); }
+.pc-faces { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.pc-face { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 10px 2px 2px; border: 1px solid var(--rule); border-radius: 14px; font-size: 13px; line-height: 20px; }
+.pc-face-mark { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--card); color: var(--muted); font-size: 10px; font-weight: 600; }
+.pc-face-name { min-width: 0; overflow-wrap: anywhere; }
+.pc-badges { display: inline-flex; gap: 6px; margin-left: auto; }
+.pc-badges:empty { display: none; }
+.pc-badge { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 12px; background: var(--tonal, var(--card)); color: var(--on-tonal, var(--ink)); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pc-badge > svg { width: 14px; height: 14px; fill: currentColor; }
+.pc-room .pc-head-row { justify-content: flex-start; }
+
+/* Learners see: a framed preview, its label in the frame's top strip. */
+.p2-panel .p2-glance { gap: 6px; margin-top: 4px; }
+.p2-panel .p2-glance-panel { gap: 0; padding: 0; overflow: hidden; border-radius: 12px; box-shadow: none; background: var(--paper); }
+.addon-panel .p2-glance .p2-glance-bar { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--rule); background: var(--card); color: var(--muted); font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0; }
+.p2-glance-eye { width: 14px; height: 14px; flex: none; fill: currentColor; }
+.p2-glance-body { display: grid; gap: 4px; min-width: 0; padding: 8px 10px 10px; }
+.p2-glance-line-icon { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; fill: currentColor; color: var(--muted); }
 .p2-panel .breakouts-rooms li.is-asking, .p2-panel .breakouts-rooms li.is-quiet { padding: 8px 10px; margin: 4px 0; border-bottom-width: 2px; }
 .p2-panel .breakouts .actions { align-items: center; }
 .p2-panel .breakouts-note-send { flex-wrap: nowrap; }

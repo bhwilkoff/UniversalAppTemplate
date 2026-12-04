@@ -79,6 +79,21 @@ test('the room says answers, who is ready to show, and help asked, and nothing i
   assert.deepEqual(K.roomLines({ asking: true, answered: 2, here: 3, marks: true }).map((x) => x.text), ['2 of 3 marked']);
 });
 
+// Ben, December 4, 2026: Everyone was sentences ("2 of 3 answered / Ready to
+// show: 1", "3 of 4 have Human Shaped open"). Each count is a meter (its
+// share for a bar), who has not opened it is names for faces, and ready and
+// help are badges (ADDON-DESIGN.md, Controls in the panel, rule 11).
+test('Everyone is a status: meters, faces, and badges, each with its icon', () => {
+  const lines = K.roomLines({ open: 3, total: 4, missing: ['Mae Jemison'], asking: true, answered: 2, here: 3, ready: 1, help: 1 });
+  assert.deepEqual(lines.map((x) => [x.key, x.as, x.icon]), [['open', 'meter', 'sidebar-simple'], ['answers', 'meter', 'check-circle'], ['missing', 'faces', null], ['ready', 'badge', 'hand-palm'], ['help', 'badge', 'hand-waving']]);
+  assert.deepEqual(lines.map((x) => x.text), ['3 of 4 have Human Shaped open', '2 of 3 answered', 'Not open yet', 'Ready to show: 1', 'Asking for help: 1']);
+  assert.deepEqual([lines[0].n, lines[0].of, lines[1].n, lines[1].of], [3, 4, 2, 3]);
+  assert.deepEqual(lines[2].names, ['Mae Jemison']);
+  assert.deepEqual([lines[3].n, lines[4].n], [1, 1]);
+  // Nobody has it open yet: no meter for it (D1), and no faces either.
+  assert.deepEqual(K.roomLines({ open: 0, total: 4, missing: [] }), []);
+});
+
 test('before you start: the stage and recording, each on or off', () => {
   assert.deepEqual(K.beforeRows({ stageOn: false, recording: false, canRecord: true }), [
     { id: 'stage', label: 'Main stage', icon: 'projector-screen', on: false, act: 'Open' },
