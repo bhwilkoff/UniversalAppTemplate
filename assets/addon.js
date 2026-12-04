@@ -3301,8 +3301,9 @@
         if (at < 0) row.appendChild(button('Show in order (' + chosen.length + ')', 'btn-secondary small', function () { goTo(0); }));
         else {
           row.appendChild(el('span', 'small', (at + 1) + ' of ' + chosen.length));
-          if (at > 0) row.appendChild(button('Back', 'btn-secondary small', function () { goTo(at - 1); }));
-          if (at < chosen.length - 1) row.appendChild(button('Next', 'btn-secondary small', function () { goTo(at + 1); }));
+          // Named for the answers: the panel's own Back and Next move between parts.
+          if (at > 0) row.appendChild(button('Previous answer', 'btn-secondary small', function () { goTo(at - 1); }));
+          if (at < chosen.length - 1) row.appendChild(button('Next answer', 'btn-secondary small', function () { goTo(at + 1); }));
         }
         details.appendChild(row);
       }

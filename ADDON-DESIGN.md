@@ -119,7 +119,7 @@ A learner asks from Now, where Ask your leader for always sits, or with Ask on t
 A leader often wants the class to look at a few answers in turn, chosen for what they open up rather than for who wrote them (research/sessions-loop/R3-platforms.md, "Snapshots": Desmos's sequenced snapshots, in our existing stage pin).
 
 1. **Pick in Read the answers.** Each written answer has Pick beside Put on stage. Picks are the leader's alone, kept in their panel, in the order they were picked.
-2. **Show in order.** With answers picked, Show in order puts the first on every stage, unnamed; Back and Next step through the rest, and the panel says which one is up ("2 of 3"). Show the name stays a separate press for each answer.
+2. **Show in order.** With answers picked, Show in order puts the first on every stage, unnamed; Previous answer and Next answer step through the rest (not Back and Next, which move between parts), and the panel says which one is up ("2 of 3"). Show the name stays a separate press for each answer.
 3. **Nothing new on the stage.** Each picked answer goes up as the one-answer pin already does, so the stage, its privacy rule (no name until shown), and Take it down are unchanged.
 
 
