@@ -19,6 +19,8 @@
 // drive.install permission, which puts Human Shaped in Drive's New and Open
 // with menus (research/drive-content-type/PLAN.md).
 //   MyDrive.session(title, talk)      -> a session in the file's own shape
+//   MyDrive.space(token, body)        -> Promise<Meet space>   (breakout rooms' fresh calls)
+//   MyDrive.prepare()                 -> loads Google's sign-in early, so a later click opens its window at once
 (function (root) {
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
   // Making a Meet call for Run in Meet (research-run-in-meet.md): asked for
@@ -336,6 +338,9 @@
       return sp.meetingUri;
     });
   }
+  // A Meet call made with a given config (a breakout room's, OPEN), as
+  // Google returns it; the caller checks its address.
+  function space(token, body) { return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces', JSON.stringify(body || {})); }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
 
   function open(token, id) {
@@ -377,5 +382,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

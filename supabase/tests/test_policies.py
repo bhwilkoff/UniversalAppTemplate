@@ -3375,6 +3375,20 @@ def main():
     check("the room a message went to never changes", not attempt(as_user("ben"), "update public.live_signals set group_id = null where id = %s", (one_note,)))
     check("a learner cannot launch with names", not attempt(as_user("bea"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb, %s::jsonb)", (ss, two, json.dumps(["A", "B"]), None)))
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    # A fresh Meet call for each room, the pool as fallback (migration 20261204020000).
+    launch5 = "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb, %s::jsonb, %s::jsonb)"
+    fresh = json.dumps(["https://meet.google.com/ccc-cccc-ccc", "https://meet.google.com/ddd-dddd-ddd"])
+    check("a learner cannot launch with fresh calls", not attempt(as_user("bea"), launch5, (ss, two, None, None, fresh)))
+    check("a leader launches rooms in fresh calls", attempt(as_user("ben"), launch5, (ss, two, None, None, fresh)))
+    su.execute("reset role")
+    su.execute("select (select array_agg(meet_url order by name) from public.groups where cohort_id = %s and breakout and ended_at is null), (select count(*) from public.breakout_rooms where cohort_id is not null)", (cc,))
+    check("each room is its fresh call, and no pool link is lent", su.fetchall() == [(["https://meet.google.com/ccc-cccc-ccc", "https://meet.google.com/ddd-dddd-ddd"], 0)])
+    check("one call for each room, or none", not attempt(as_user("ben"), launch5, (ss, two, None, None, json.dumps(["https://meet.google.com/ccc-cccc-ccc"]))))
+    check("a link that is not a Meet call, or is a pool link, takes the pool", attempt(as_user("ben"), launch5, (ss, two, None, None, json.dumps(["https://example.com/abc-defg-hij", "https://meet.google.com/aaa-aaaa-aaa"]))))
+    su.execute("reset role")
+    su.execute("select (select count(*) from public.groups g join public.breakout_rooms b on b.url = g.meet_url where g.cohort_id = %s and g.breakout and g.ended_at is null), (select count(*) from public.breakout_rooms where cohort_id = %s)", (cc, cc))
+    check("so both rooms are lent from the pool", su.fetchall() == [(2, 2)])
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
     # Back to the main room, hidden per launch (migration 20261203080000).
     attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb)", (ss, json.dumps([[people["bea"]]])))
     b = as_user("bea"); b.execute("select back_on_own from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))

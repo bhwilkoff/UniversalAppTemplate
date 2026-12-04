@@ -1272,6 +1272,11 @@ meet.google.com/new as meet@: an empty room took a personal Gmail account with n
 host and no knocking (November 4, 2026). Add more before a cohort needs more rooms
 than the pool holds. The learner leaves the main call by hand, because a panel
 cannot end a call; a Chrome extension could do that, and is not built.
+**December 4, 2026:** a cohort can switch on fresh calls per room (ADDON-DESIGN.md
+breakouts rule 15; Ben: "the eight-link pool stays as a fallback until it
+passes"). The leader's panel makes the calls with the Meet API and passes them to
+`launch_breakouts(..., links)`; every failure launches from the pool, so the pool
+is never removed while any cohort may fall back to it.
 
 ## One panel, shaped like Meet, for every cohort
 

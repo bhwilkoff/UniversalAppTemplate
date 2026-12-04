@@ -210,7 +210,39 @@
     return out;
   }
 
-  var lib = { helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
+  // Fresh Meet calls for each room (ADDON-DESIGN.md, breakouts rule 15). The
+  // cohort's switch is details.fresh_rooms, off unless set true; a cohort's
+  // standing rooms keep their own links.
+  var MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
+  var SAVED_LINKS = 'The rooms used the saved links.';
+  function freshRooms(cohort, fixedRooms) {
+    return !fixedRooms && !!(cohort && cohort.details && cohort.details.fresh_rooms === true);
+  }
+  function withFresh(details, on) {
+    var d = Object.assign({}, details && typeof details === 'object' ? details : {});
+    if (on) d.fresh_rooms = true; else delete d.fresh_rooms;
+    return d;
+  }
+  // OPEN, so learners and guests from any Google account join without
+  // knocking while the leader stays in the main call.
+  function spaceRequest() { return { config: { accessType: 'OPEN' } }; }
+  function spaceLink(space) {
+    var u = space && space.meetingUri;
+    return typeof u === 'string' && MEET_LINK.test(u) ? u : null;
+  }
+  // One distinct call for every room, or null, so a launch never mixes
+  // fresh calls and saved links.
+  function freshLinks(spaces, n) {
+    if (!Array.isArray(spaces) || !n || spaces.length !== n) return null;
+    var links = spaces.map(spaceLink);
+    if (links.some(function (l) { return !l; })) return null;
+    if (links.filter(function (l, i) { return links.indexOf(l) === i; }).length !== n) return null;
+    return links;
+  }
+  function launchArgs(base, links) { return links ? Object.assign({}, base, { links: links }) : base; }
+
+  var lib = { freshRooms: freshRooms, withFresh: withFresh, spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, SAVED_LINKS: SAVED_LINKS,
+    helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
