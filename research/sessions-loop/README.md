@@ -1090,3 +1090,16 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - `/room/` misses the clock in open rooms.
 - Drive records: the shared `MyDrive` save with a check after writing and retries; the panel writing runs; a real-Drive check.
 - Board templates and see-after in open rooms are untested in a real call.
+
+### 2026-12-04, tick 46: `/meet/` is now "Sessions in Google Meet"
+- **Ben:** "Using your own call is the right call to action ... a newly developed marketing page for the add-on. and session building", and "If we need to consolidate multiple pages ... only if you are actually designing the page."
+- **Page:** `/meet/` was rebuilt as the one public page, organized by the reader's questions in order: in the call, building, running, breakouts, cost, what it never does, in a cohort, your first session.
+  - Actions: Build a session (to `/plan/`) and Get the add-on (to the Marketplace).
+  - Cohort members keep a section (`#cohort`), and old anchors still land.
+  - `/meet/before/`, `/meet/built/`, `/plan/`, and `/support/` keep their own jobs; folding them in would only have been pasting.
+  - Reasoning recorded in PAGES.md and DECISIONS.md.
+- **End link:** "Use it in your own call" now points here from one place (`PanelWords.endHref`). A guest's panel shows it after the session ends.
+- **Images:** listing shots plus December 4 real-call crops, with no test names. Unused old images were removed.
+- **Tests:** 1083/1083.
+- **Waiting on Ben:** the page title. Built as "Sessions in Google Meet"; alternatives were "Teach in your own call" and "Human Shaped in Meet".
+- **Later:** one listing shot still shows the old "Show your work" leader tile; retake it when the listing shots are next refreshed.

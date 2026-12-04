@@ -39,7 +39,7 @@ const WAIT = Number(opt('--wait', 3000));
 const PAGES = [
   '/', '/?public', '/about/', '/principles/', '/cohorts/', '/apps/', '/apps/app/?r=archive-watch',
   '/events/', '/account/', '/teach/', '/teach/times/', '/teach/guide/', '/teach/guide/week-1/',
-  '/connect/', '/path/', '/path/01/', '/path/setup/', '/stuck/', '/stuck/playing/same-bug/',
+  '/connect/', '/meet/', '/path/', '/path/01/', '/path/setup/', '/stuck/', '/stuck/playing/same-bug/',
   '/start/', '/start/sheets/', '/start/brand/', '/showcase/', '/support/', '/privacy/', '/terms/',
   '/times/', '/cohort/', '/live/', '/board/', '/credential/', '/card/',
   '/exchange/#26323fa0349b491daddd23c2f8d90fd5',

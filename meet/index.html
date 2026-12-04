@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>In Google Meet | Human Shaped</title>
-  <meta name="description" content="How a Human Shaped session runs inside Google Meet, what the add-on does and never does, and how to add it.">
+  <title>Sessions in Google Meet | Human Shaped</title>
+  <meta name="description" content="Build a session of slides, questions, boards, websites, and breakout rooms, and run it in any Google Meet call with the free Human Shaped add-on.">
   <link rel="canonical" href="https://humanshaped.org/meet/">
   <meta property="og:url" content="https://humanshaped.org/meet/">
   <meta property="og:site_name" content="Human Shaped">
-  <meta property="og:title" content="In Google Meet">
-  <meta property="og:description" content="How a Human Shaped session runs inside Google Meet, what the add-on does and never does, and how to add it.">
+  <meta property="og:title" content="Sessions in Google Meet">
+  <meta property="og:description" content="Build a session of slides, questions, boards, websites, and breakout rooms, and run it in any Google Meet call with the free Human Shaped add-on.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://humanshaped.org/assets/og.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The human-shaped wordmark, with its hyphen drawn as an arch, above the line: apps that wear the builder&#x27;s values on their sleeves.">
+  <meta property="og:image" content="https://humanshaped.org/assets/meet/slides-1280.webp">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="800">
+  <meta property="og:image:alt" content="A Google Meet call with a slide on the main stage and the Human Shaped panel beside it.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131916" media="(prefers-color-scheme: dark)">
@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261204bu">
+  <link rel="stylesheet" href="/assets/site.css?v=20261204mu">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -66,74 +66,132 @@
   </header>
 
   <main id="main">
-    <!-- The add-on's own page (PAGES.md): words by Claude, awaiting Ben's review. -->
+    <!-- The add-on and building sessions, for anyone (PAGES.md, /meet/;
+         Ben, December 4, 2026: "Using your own call is the right call to
+         action at the end of a session. It should link to either the plan
+         page or a newly developed marketing page for the add-on. and session
+         building on the human-shaped site."). One page for everyone who
+         meets the add-on, a cohort's learners included (#cohort, #add).
+         Words by Claude, awaiting Ben's review. -->
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>Each session happens inside Google Meet.</h1>
-          <p class="lead">A cohort meets once a week on a Google Meet&trade; call, and the Human Shaped add-on puts that session's plan, its clock, and its questions in Meet's own side panel, so the people in the call stay the thing everyone is looking at and nobody has to keep a second page open beside it.</p>
-          <p class="actions"><a class="btn-primary" href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Add it to Google Meet</a></p>
-          <p class="fine">Free, from the Google Workspace Marketplace&trade;. You add it once, with the Google account you use for Meet.</p>
+          <h1>Sessions in Google Meet</h1>
+          <p class="lead">Human Shaped is a free add-on that puts slides, questions, a shared board, websites, and breakout rooms on the main stage of any Google Meet&trade; call, and a session you build ahead of time lives as a file in your own Google Drive.</p>
+          <p class="actions">
+            <a class="btn-primary" href="/plan/">Build a session</a>
+            <a class="btn-secondary" href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Get the add-on</a>
+          </p>
+          <p class="fine">Free, with no account to make. You add it once, from the Google Workspace Marketplace&trade;, with the Google account you join calls with.</p>
         </div>
       </header>
 
-      <section class="section first" aria-label="The add-on in a session">
+      <section class="section first" aria-label="Human Shaped in a call">
         <figure class="photo">
-          <img src="/assets/meet/2-question-1280.webp" srcset="/assets/meet/2-question-700.webp 700w, /assets/meet/2-question-1280.webp 1280w" sizes="(min-width: 64rem) 48rem, 100vw" width="1280" height="800" alt="A Meet call's main stage showing a question for everyone, How sure are you that your first screen does what you wrote down, with four answers counted and no names, and beside it the leader's side panel with the session's plan.">
-          <figcaption>A question for everyone on the main stage, answered in each person's panel and counted without names.</figcaption>
+          <img src="/assets/meet/slides-1280.webp" srcset="/assets/meet/slides-700.webp 700w, /assets/meet/slides-1280.webp 1280w" sizes="(min-width: 80rem) 72rem, 100vw" width="1280" height="800" alt="A Google Meet call with a slide called Take turns on the main stage, a spotlight resting on one of four cards, and beside it the leader's side panel with the slide's notes, its clock, and Next point.">
+          <figcaption>A slide on the main stage, with the leader's notes, clock, and next step in the panel beside it.</figcaption>
         </figure>
+
         <div class="topics single">
-          <div class="topic" id="session">
-            <h2>What it does while you meet.</h2>
+          <div class="topic" id="call">
+            <h2>In the call</h2>
             <div class="prose">
-              <p>The panel knows which cohort and which session the call belongs to from the call's own link, and a leader can run any session they lead in any call, to try out a draft or run a session again for someone who missed it. A leader sees the part of the session that is happening now and its clock, who is ready to show their work and in what order, the questions they prepared, and what people wrote before the session, and can put one thing at a time on the main stage for everyone: a welcome as people arrive, a question with its count of answers, someone's app while they talk about it, several people invited to speak, one chosen answer, or a breakout room's work.</p>
-              <p>A learner's panel follows the same session. It shows where the call is in the plan and what each part is for, it is where you answer a question, counted without names, and in a breakout room it holds your room's shared workbook and how long the room has left. Your leader may put one written answer on everyone's stage, with your name only if they choose to show it.</p>
+              <p>Everyone in the call sees the same main stage, and it moves through your session one part at a time. You might open on a few slides while your notes stay in your own panel, then ask a question that each person answers on their own screen, by choosing, by putting a dot on a picture or marking it up, by putting things in order, or by sorting cards into piles, and the stage counts the answers without anyone's name on them. You decide when the room sees those answers, or you can let each person see them as soon as their own answer is in.</p>
+              <p>From there the room does things together instead of watching: people propose ideas and vote on them, draw on a board that starts blank or as two columns, a timeline, a two-by-two map, or four parts, and work with an Ideas at Play model that you move for everyone, that everyone shares, or that each person keeps as their own. You can show a website and everyone gets a working copy of it to click through, play one video for everyone and pause it when the room has something to say, and ask for work, so that anyone can show a website of what they made. All the while, reactions and Agree, Not sure, and Disagree sit at the foot of every stage, so you can see where people stand without asking anyone to unmute.</p>
+            </div>
+            <figure class="photo">
+              <img src="/assets/meet/website-1280.webp" srcset="/assets/meet/website-700.webp 700w, /assets/meet/website-1280.webp 1280w" sizes="(min-width: 64rem) 46rem, 100vw" width="1280" height="800" loading="lazy" alt="A Meet call whose main stage shows a website, Archive Watch, with a silent film from 1921, and the leader's panel open to its tools: Question, Propose and vote, Show a website, Give everyone a model, Show your work, Breakout rooms, Draw together, and Workbook.">
+              <figcaption>A website on the main stage, which each person can click through on their own, and the leader's tools beside it.</figcaption>
+            </figure>
+            <figure class="photo">
+              <img src="/assets/meet/sort-860.webp" width="860" height="196" loading="lazy" alt="A sort on the main stage: one person's cards in three piles, Keep, Cut, and Not sure, beside a grid of how everyone sorted the same six cards.">
+              <figcaption>Sort into groups, from a test call: your own piles beside everyone's, with no names.</figcaption>
+            </figure>
+          </div>
+
+          <div class="topic" id="build">
+            <h2>Building a session</h2>
+            <div class="prose">
+              <p>A session is a run of show, a list of parts set against the length of your hour, and each part is named for what happens in the room: Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook, Video, and In groups. You build it on the Plan page, where every part is drawn the way the main stage will show it, and the notes you write for yourself never reach the stage.</p>
+              <p>The session is a file in your own Google Drive, so you can share it with a colleague and plan it together at the same time, run it again next term, or start one from Drive itself with New, then More, then Human Shaped Session. Slides you already have come in from Google Slides, PowerPoint, or a PDF, and Before the session gives you an invitation and a Google Calendar event already filled in with what people will do and how to join.</p>
+            </div>
+            <figure class="photo">
+              <img src="/assets/meet/editor-1280.webp" srcset="/assets/meet/editor-700.webp 700w, /assets/meet/editor-1280.webp 1280w" sizes="(min-width: 64rem) 46rem, 100vw" width="1280" height="800" loading="lazy" alt="The Plan page with a session called Feedback that helps: its run of show on the left, from About this session to a Draw together part, and a slide being edited in the middle, with Saved to Drive, Share, and Run in Meet along the top.">
+              <figcaption>The Plan page, with a session saved to its author's Drive.</figcaption>
+            </figure>
+            <p class="actions"><a class="btn-secondary" href="/plan/">Build a session</a></p>
+          </div>
+
+          <div class="topic" id="run">
+            <h2>Running it in Meet</h2>
+            <div class="prose">
+              <p>When the session is ready, Run in Meet starts a new call or opens one you already have, with a small guide beside it that names each step: join the call, open Activities, then Add-ons, then Human Shaped, and your session is running. Your panel shows the part you are on, its clock, what people are asking for, and one button for the next step, and when you open the main stage, everyone in the call is invited to join it.</p>
+              <p>You don't need a file to begin. Open Human Shaped in any call and press Start a session, and the same tools are there to use as the conversation goes, from a single question to a board or a timer. Meet runs add-ons only in a computer's browser, so anyone joining from a phone, or anyone who would rather not install anything, can follow along at the room's own address, which the welcome on the main stage shows with a code to scan.</p>
             </div>
           </div>
 
-          <div class="topic" id="why">
-            <h2>Why the session lives in the call.</h2>
+          <div class="topic" id="breakouts">
+            <h2>Breakout rooms</h2>
             <div class="prose">
-              <p>The heart of every session is people showing what they built that week and talking through the decisions they made, so the tools should stay out of the way of that conversation. Everything a session needs is prepared beforehand on its page on humanshaped.org, and once the call starts, the add-on carries that preparation into Meet, which means a leader runs the hour without leaving it and a learner never has to wonder which window matters.</p>
+              <p>When the room should split up, Send everyone to a room makes a fresh Meet call for each room in your own Google account, deals everyone into them, and starts the rooms' clock, with no links to paste. You can plan the rooms ahead as an In groups part, with how many rooms there are and what they are for, or send people from the Breakout rooms tool when the moment calls for it.</p>
+              <p>In each room, the panel shows the room's name, what it is for, and the time left, with Ask your leader to come, and the room's own board can go on that call's stage for everyone in it to draw on. Back in the main call, your stage lists every room, who is in it, and what it has marked to show, so you can visit, send a message, or add five minutes, and when you call everyone back, each room's work goes up on the main stage one room at a time for the debrief.</p>
             </div>
-          </div>
-        </div>
-        <figure class="photo">
-          <img src="/assets/meet/3-showing-work-1280.webp" srcset="/assets/meet/3-showing-work-700.webp 700w, /assets/meet/3-showing-work-1280.webp 1280w" sizes="(min-width: 64rem) 48rem, 100vw" width="1280" height="800" loading="lazy" alt="The main stage showing a learner named Rosa, her app running at example.org/bird-log, and her note, The first screen, running on my phone, with the leader's side panel beside it.">
-          <figcaption>Someone's work on the main stage while they talk about it. The names here are sample data.</figcaption>
-        </figure>
-        <div class="topics single">
-          <div class="topic" id="anyone">
-            <h2>You don't need a cohort to use it.</h2>
-            <div class="prose">
-              <p>In any other Google Meet&trade; call, Human Shaped gives you teaching tools with no account at all. Press Start a session and you have slides with your own speaker notes, questions everyone answers with their name kept off the count, a way for everyone to propose ideas and vote on them, a clock, and reactions, all on the main stage. Nothing from the session is kept after it ends.</p>
-              <p>You can also show a website there, and everyone in the call gets their own working copy to use. Choose one of your own GitHub Pages sites or paste any link, or <a href="https://github.com/new?template_owner=humanshaped&amp;template_name=stage-template" target="_blank" rel="noopener">make a repository of your own</a> to keep your slides and your site, change it during the call, and show the new version when you're ready. If you'd like to learn to build things like that from the beginning, <a href="/cohorts/">our cohorts are free</a>, and <a href="/meet/built/">how this add-on was built</a> tells the story of making it with a coding agent.</p>
-            </div>
+            <!-- The breakout demo video goes here when it is made (memory:
+                 breakout-demo-video). Until then, a room's panel from a real
+                 test call. -->
+            <figure class="photo photo-small">
+              <img src="/assets/meet/room-card-356.webp" width="356" height="300" loading="lazy" alt="A breakout room's panel: Room 1, 6:19 left, Our board is on the stage, with Ask your leader to come, Our board as what the room will show, and Back to the main room.">
+              <figcaption>A room's panel in its own call, from a test call.</figcaption>
+            </figure>
           </div>
 
-          <div class="topic" id="add">
-            <h2>Adding it, and opening it in a call.</h2>
+          <div class="topic" id="free">
+            <h2>What it costs</h2>
             <div class="prose">
-              <ol>
-                <li>Press <a href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Add it to Google Meet</a> and install Human Shaped with the Google account you join calls with.</li>
-                <li>Join your session from its calendar event or from the session's page on humanshaped.org.</li>
-                <li>In the call, open Activities, choose Human Shaped, and sign in with Google or with GitHub.</li>
-              </ol>
-              <p>Before your first session, <a href="/meet/before/">try it in a call of your own</a>: it takes five minutes.</p>
-              <p>When your leader opens the main stage, a notice appears at the top of Meet for a few seconds, and then a small icon stays in its place. Press it, then Join activity, and the main stage and your panel both open. If you have not installed the add-on yet, the button reads Install and join activity: Google shows Human Shaped’s listing with an Install button, then asks you to allow it, and the session opens. When your leader launches breakouts, your panel gives you one button to your room: leave the main call, and open Human Shaped in the room. Your leader calls everyone back from the same place.</p>
-              <p>Meet runs add-ons only in a computer's browser, so join from a computer, though in an open room anyone can follow along on any device with the link the host copies from People. Some schools and workplaces turn add-ons off for their accounts, and if yours has, add it to a personal Google account and join the call with that one.</p>
+              <p>Human Shaped is free, and it stays free. Running a session asks for no account on humanshaped.org and no sign-in, and Human Shaped keeps nothing from a session once the call ends, while a session run from your Drive keeps its record of the call in that same file. A Google account comes in only when something is kept or made in your name, which means the session file in your Drive and the Meet calls for breakout rooms.</p>
+              <p>Some schools and workplaces turn add-ons off for their accounts, and if yours has, a personal Google account works the same way.</p>
             </div>
           </div>
 
           <div class="topic" id="never">
-            <h2>What it never does.</h2>
+            <h2>What it never does</h2>
             <div class="prose">
-              <p>It never joins as a participant, so no bot or AI sits in the call with you, and it never gives anyone a score or compares people. What happens in the add-on is kept so that a session can be understood afterward: when you had it open, the reactions and stances you sent, and how the session moved. A leader can read this for everyone in their cohort, you can read what is kept about you on the session’s page, and no one else can. From Google it asks only to sign you in, which shares your name, email address, and profile picture, and the only thing it reads from Meet is the call's meeting code. A leader can record a session with Human Shaped's recorder, which opens in its own window, only after saying so out loud and in the chat, and everyone sees that it is recording. Software then works out from that recording who spoke, for how long, and what was said, and a leader can read it all while each person reads their own words. <a href="/privacy/#google">The privacy page</a> says what is kept and for how long.</p>
-              <p class="small">Google Meet&trade; and Google Workspace Marketplace&trade; are trademarks of Google LLC.</p>
+              <p>It never joins the call as a participant, so no bot or AI sits in the room with you, and every word on the stage is one that you wrote. It never scores people or compares them, answers are counted without names, and from Meet it reads only the call's meeting code. <a href="/privacy/#google">The privacy page</a> says what is kept and for how long.</p>
             </div>
+          </div>
+
+          <div class="topic" id="cohort">
+            <h2>In a cohort</h2>
+            <div class="prose">
+              <p>If you are in a Human Shaped cohort, your leaders build each week's session on the cohort's own pages, and the add-on knows which session a call belongs to from the call's link. Join from the calendar event or the session's page, open Human Shaped from Activities, and sign in with Google or GitHub, and when your leader opens the main stage, press Join activity when Meet offers it.</p>
+              <p>For a cohort's sessions, the add-on keeps when you had it open, the reactions and stances you sent, and how the session moved, so that the session can be understood afterward. Your leaders can read this for everyone in the cohort, and you can read what is kept about you on the session's page. A leader records a session only after saying so out loud and in the chat, and everyone sees that it is recording.</p>
+            </div>
+            <p class="actions"><a class="btn-secondary" href="/meet/before/">Try it before your first session</a></p>
           </div>
         </div>
       </section>
+    </div>
+
+    <section class="band" id="add" aria-labelledby="add-title">
+      <div class="wrap">
+        <div>
+          <h2 class="big" id="add-title">Your first session</h2>
+          <p class="small">Free, with no account to make, in any Google Meet&trade; call.</p>
+          <p class="band-action actions">
+            <a class="btn-primary" href="/plan/">Build a session</a>
+            <a class="btn-secondary" href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Get the add-on</a>
+          </p>
+        </div>
+        <ol class="band-ways">
+          <li><strong>Get the add-on</strong><span>Install Human Shaped from the Google Workspace Marketplace&trade; with the Google account you join calls with.</span></li>
+          <li><strong>Build a session</strong><span>On the Plan page, or with New in Google Drive.</span></li>
+          <li><strong>Run it in Meet</strong><span>Press Run in Meet, or open Human Shaped from Activities in any call.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <p class="small meet-more"><a href="/meet/built/">How the add-on was built</a>, with a coding agent and a course brought in from Course Builder. Google Meet&trade; and Google Workspace Marketplace&trade; are trademarks of Google LLC.</p>
     </div>
   </main>
 

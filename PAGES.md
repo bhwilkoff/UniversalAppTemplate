@@ -31,6 +31,49 @@ functionality is possible from the page you are on."
    answers what is in it; the overview only counts it and links there.
 7. **Moved pages keep their old addresses**, which forward to the new ones.
 
+## Sessions in Google Meet (`/meet/`, December 4, 2026)
+
+Ben, December 4, 2026: "Using your own call is the right call to action at
+the end of a session. It should link to either the plan page or a newly
+developed marketing page for the add-on. and session building on the
+human-shaped site." And: "If we need to consolidate multiple pages, so that it
+feels cohesive on the site, please do so. But only if you are actually
+designing the page and not just smashing the different pages together."
+
+- **Route: `/meet/`, not a new address.** The add-on already had one page
+  about it, and rule 3 (one home for each thing) rules out a second page
+  about the same add-on for a different reader. `/meet/` is the address the
+  stage's and the room page's Use it in your own call already pointed to,
+  that the site's own setup steps and the leader's guide link to
+  (`/meet/#add`), and that reads plainly in a shared link.
+- **Title: Sessions in Google Meet.** It names the thing the reader came for
+  in the site's own unit, the session (Build a session, Run in Meet, the run
+  of show), and the place it happens. Plain words, no slogan, no third
+  metaphor, and no "add-on" in the title, since the page is as much about
+  building a session as installing anything.
+- **Consolidated, by design.** The old `/meet/` opened on a cohort ("A cohort
+  meets once a week") and carried strangers in one section halfway down; a
+  teacher arriving from someone else's call met the wrong page first. The new
+  page is written from that reader's questions in order (what happens in a
+  call, how a session is built, how it runs, breakouts, what it costs, what it
+  never does, how to start), and a cohort's learner is one section of it
+  (#cohort) with its own next step. The old page's add-and-open steps became
+  the closing band (#add, the anchor the setup steps use); its account of
+  what is kept in a cohort's session moved into #cohort; its "you don't need a
+  cohort" section is the whole page now; and its GitHub talk is gone, since
+  open rooms no longer show it (ADDON-DESIGN.md, Words for the session in the
+  call, rule 8). `#never` keeps its name; `#session`, `#why`, and `#anyone`
+  land at the top of the page.
+- **Kept apart, each with its own job:** `/meet/before/` (a learner's
+  five-minute check before a first session, linked from #cohort, the setup
+  steps, and the calendar invitation), `/meet/built/` (the story of building
+  it, shared after demos, linked at the foot), `/plan/` (the tool itself, with
+  no site chrome), and `/support/` (help). Folding any of them in would only
+  have pasted them.
+- **The end words:** Use it in your own call, on an open room's closing stage,
+  on a guest's panel once the session has ended, and on `/room/`, goes to
+  `/meet/` (`PanelWords` `endHref`). *Check: `tools/test/panel-words.test.mjs`.*
+
 ## The signed-in platform
 
 Ben, October 22, 2026: "Start with the user who is logged in. What do they
@@ -112,7 +155,7 @@ role you hold and the role named on the page, never a switcher.
 | `/` (signed out) | What Human Shaped is | Read, go to cohorts, apps, events |
 | `/about/`, `/principles/`, `/path/…`, `/stuck/…` | Reading | Read |
 | `/cohorts/` | Open cohorts, and what a week asks | Choose one to join |
-| `/meet/` | The Meet add-on: what it does in a session, in any other call, adding it, what it never does | Add it to Google Meet |
+| `/meet/` | Sessions in Google Meet: the add-on and building a session, for anyone who meets it (a guest pressing Use it in your own call at the end of someone's session, a Marketplace visitor, a cohort's learner): what happens in a call, building a session, running it, breakout rooms, what it costs, what it never does, in a cohort (#cohort), and the first session (#add) | Build a session (`/plan/`), Get the add-on (the Marketplace); a learner goes on to `/meet/before/` |
 | `/meet/before/` | Trying the add-on in a call of your own before a first session, and the move that brings the stage back | Start a call of your own |
 | `/meet/built/` | How the add-on was built with an agent, a Course Builder course running in Meet, and the template and skills to take away (shared after demos) | Open the template |
 | `/room/` and `/room/?<code>` | Anyone in the call whose Meet cannot run the add-on (a phone) or who has not installed it | With no code: the call's code, typed or pasted however it comes. With a code: the main stage and the open room's panel together, side by side on a wide screen, the stage over the panel on a phone (scaled down whole, growing on its own for drawing or a website, Larger stage by hand); a name first, answering every question kind including an order, workbooks with Keep a copy as a download, breakout links, reactions and stances, drawing together |
@@ -176,3 +219,4 @@ Each line is work to do; remove it when the page matches its row.
   research/notes/audit-2026-10-21/ lists each one and the component
   (DESIGN-KIT.md, `assets/ui.js`) that replaces it.
 - The MCP server's words still say teacher and student in places.
+- `/meet/#breakouts` shows a room's panel where the breakout demo video belongs; put the video there when it is made.

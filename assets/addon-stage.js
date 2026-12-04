@@ -13,7 +13,7 @@
   var A = window.AddonLib, L = window.LiveLib;
   // An open room's words on its stage (PanelWords): its welcome and its end.
   var W = window.PanelWords.words('open');
-  Array.prototype.forEach.call(document.querySelectorAll('[data-w]'), function (n) { var t = W[n.getAttribute('data-w')]; if (typeof t === 'string') n.textContent = t; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-w]'), function (n) { var t = W[n.getAttribute('data-w')]; if (typeof t === 'string') n.textContent = t; var h = n.getAttribute('data-w-href'); if (h && W[h]) n.href = W[h]; });
   var cfg = window.MEET_ADDON || {};
   var view = null, last = '', heard = false;
 

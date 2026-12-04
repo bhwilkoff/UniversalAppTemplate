@@ -4505,3 +4505,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .pc-run { margin-top: 12px; }
 /* One filled button per view: on the card, only the bar's Next is filled. */
 .p2-panel .pc .btn-primary { background: transparent; color: var(--accent); border: 1px solid var(--accent); box-shadow: none; }
+
+/* Sessions in Google Meet (/meet/): a small picture keeps its own size, the
+   band's steps are named in bold, and the page's last line sits apart. */
+.photo.photo-small { max-width: 22rem; }
+.band-ways strong { color: var(--band-ink); font-weight: 650; font-size: 1.1rem; }
+.meet-more { margin: 2rem 0 3rem; max-width: var(--measure); color: var(--muted); }

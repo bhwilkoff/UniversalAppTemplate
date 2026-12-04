@@ -240,6 +240,9 @@
       var joining = !!o.stageHere && !ended;
       s.appendChild(el('h1', null, ended ? 'That session has ended.' : joining ? 'The session has not started yet.' : 'Teach this call together.'));
       if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
+      // Ended: the open room's invitation to use the tools in your own call
+      // (ADDON-DESIGN.md, Words for the session in the call, rule 8).
+      if (ended) { var own = el('p', 'small'); own.appendChild(out(W.endLink, W.endHref)); s.appendChild(own); }
       s.appendChild(el('p', 'small', joining ? 'It appears here when someone in the call starts it.' : W.lobbyLine));
       var input = field('input', 'Your name', client.name());
       input.maxLength = 60; input.autocomplete = 'name';

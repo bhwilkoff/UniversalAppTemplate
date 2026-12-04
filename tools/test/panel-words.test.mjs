@@ -111,3 +111,26 @@ test('See the answers after answering is chosen for one question at a time', () 
   assert.match(src, /askFields\.reset\(\); \$\('\[data-ask-after\]'\)\.checked = false;/, 'the box clears once its question is asked');
   assert.doesNotMatch(src, /\$\('\[data-ask-after\]'\)\.checked \|\| !!q\.see_after/, 'a planned question follows its plan, not a box left ticked');
 });
+
+// The open room's last words go to the page about the add-on and building a
+// session (Ben, December 4, 2026: "Using your own call is the right call to
+// action at the end of a session."), from one place, and that page offers
+// both ways in.
+test('Use it in your own call goes to /meet/ from the stage, the panel, and the room page', () => {
+  const W0 = W.words('open');
+  assert.equal(W0.endLink, 'Use it in your own call');
+  assert.equal(W0.endHref, '/meet/');
+  assert.match(read('addon/stage/index.html'), /<a href="\/meet\/"[^>]*data-w="endLink" data-w-href="endHref">/);
+  assert.match(read('assets/addon-stage.js'), /data-w-href/);
+  assert.match(read('assets/open-room.js'), /out\(W\.endLink, W\.endHref\)/);
+  assert.match(read('room/index.html'), /<a href="\/meet\/">Use it in your own call<\/a>/);
+});
+
+test('/meet/ offers Build a session and Get the add-on, and keeps the anchors other pages link to', () => {
+  const page = read('meet/index.html');
+  assert.match(page, /<a class="btn-primary" href="\/plan\/">Build a session<\/a>/);
+  assert.match(page, /<a class="btn-secondary" href="https:\/\/workspace\.google\.com\/marketplace\/app\/human_shaped\/1086485459450"[^>]*>Get the add-on<\/a>/);
+  for (const id of ['add', 'never', 'cohort']) assert.match(page, new RegExp('id="' + id + '"'), '#' + id);
+  assert.match(page, /href="\/meet\/before\/"/);
+  assert.doesNotMatch(page.replace(/<!--[\s\S]*?-->/g, ''), /share a link|\bhost\b|\bjust\b|\beasy\b|\bquick\b|—/i);
+});

@@ -69,7 +69,10 @@
       endKicker: 'Made with Human Shaped',
       endTitle: 'Thank you for being here.',
       endLine: 'These tools are free in any Google Meet call.',
-      endLink: 'Use it in your own call'
+      endLink: 'Use it in your own call',
+      // Where it goes: the page about the add-on and building a session
+      // (PAGES.md, /meet/; Ben, December 4, 2026).
+      endHref: '/meet/'
     }
   };
   function words(kind) { return WORDS[kind === 'cohort' ? 'cohort' : 'open']; }
