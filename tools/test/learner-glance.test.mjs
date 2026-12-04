@@ -56,7 +56,7 @@ test('on a showing part, Show your work leads with its two named choices, and th
   assert.equal(g.sections[0].kind, 'work');
   assert.equal(g.sections[0].full, true);
   // A cohort of its own shape is any course, so its link is to work, not an app (PanelWords).
-  assert.deepEqual(g.sections[0].choices, [{ label: 'Share a link', filled: true }, { label: 'Share my screen', filled: false }]);
+  assert.deepEqual(g.sections[0].choices, [{ label: 'Show a website', filled: true }, { label: 'Share my screen', filled: false }]);
   assert.equal(g.sections.filter((s) => s.kind === 'work').length, 1);
   const weekly = lib.learnerSees({ presenter: true, stage: { on: true, view: { mode: 'scene', scene: {} } } });
   assert.deepEqual(weekly.sections[0].choices, [{ label: 'Show my app to everyone', filled: true }, { label: 'Share my screen', filled: false }]);

@@ -18,13 +18,13 @@ Rendered at 320 wide in headless Chrome, before and after, through the stubbed p
 
 | String (before) | Where | Who sees it | Sessions | Verdict | Now |
 |---|---|---|---|---|---|
-| Show my app to everyone (choice heading) | `open-room.js` offerWork | learner | open | change for open rooms | Share a link |
+| Show my app to everyone (choice heading) | `open-room.js` offerWork | learner | open | change for open rooms | Show a website |
 | Everyone gets their own copy to click in, when your site lets itself be shown inside another page. | `open-room.js` | learner | open | change for open rooms | Everyone gets their own copy to click in. |
-| Its address (field) | `open-room.js` | learner | open | change for open rooms | A link to your work |
+| Its address (field) | `open-room.js` | learner | open | change for open rooms | The website’s address |
 | Your app will not open inside another page, so share your screen instead. | `open-room.js` | learner | open | change for open rooms | That link will not open inside another page, so share your screen instead. |
 | Offered. The host chooses what goes on the stage. | `open-room.js` | learner | open | change (one word for the role) | Offered. Your leader chooses what goes on the stage. |
-| Show my app to everyone (Everyone else sees) | `addon-lib.js` guestSees | leader | open | change for open rooms | Share a link |
-| Show my app to everyone (Learners see) | `addon-lib.js` learnerSees | leader | custom cohort | change for courses | Share a link |
+| Show my app to everyone (Everyone else sees) | `addon-lib.js` guestSees | leader | open | change for open rooms | Show a website |
+| Show my app to everyone (Learners see) | `addon-lib.js` learnerSees | leader | custom cohort | change for courses | Show a website |
 | Asked for their app’s address | `addon-lib.js` workVariants | leader | custom cohort | change for courses | Asked for a link to their work |
 | Their app will not open inside another page… / address says not found | `addon-lib.js` siteWords | leader, learner | custom cohort | change for courses | That link… / X’s link… |
 | Show your work (tool tile) | `open-room.js` TOOLS | leader | open | change: it was the learner's verb | Ask for work |
@@ -83,4 +83,6 @@ The other roughly 1,400 strings (question forms, rooms, signals, video, models, 
 
 - `tools/test/panel-words.test.mjs` (10 tests): the open table has no app, GitHub, cohort, or repository words; both tables share keys; no screen string in `open-room.js` names them; `guestSees` and the Everyone else sees card show work; the open room's stage welcome and end name none and no "phone"; the stage names no repository or host; the leader's tile asks for work; Plan page and panel answer names match; a sort's piles and cards are apart; see-after is per question. The first four that read code failed on the code before this change (`Your cohorts`, `Show my app to everyone`, `GitHub cannot find that repository…`, and more).
 - `tools/test/addon-lib.test.mjs`: the stage line stays The question while counts are only one person's.
-- `tools/test/learner-glance.test.mjs`: a custom cohort's showing part says Share a link; a weekly one Show my app to everyone.
+- `tools/test/learner-glance.test.mjs`: a custom cohort's showing part says Show a website; a weekly one Show my app to everyone.
+
+**Corrected December 4, 2026 (Ben):** "you aren't sharing a link. Sharing a link is akin to copying and pasting a URL. You are sharing a website or embedding a website." Share a link became Show a website, the same name as the leader's tool for the same action; the field is The website's address.
