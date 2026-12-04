@@ -115,3 +115,8 @@ test('both panels that lead draw the Session tab with the one card, and the pane
   // No authoring in the new panel (rule 4): its plan list offers no editor.
   assert.match(read('assets/addon.js'), /canEdit: S\.newPanel \? null :/);
 });
+
+test('a model part is called a model in the run of show, a website a website', () => {
+  assert.equal(K.kindWord({ kind: 'model' }), 'Model');
+  assert.equal(K.kindWord({ kind: 'site' }), 'Website');
+});

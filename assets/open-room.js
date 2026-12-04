@@ -1004,6 +1004,8 @@
       var pane = paneFor('kit');
       if (!pane) return;
       pane.replaceChildren();
+      // The shared frame shows an open tool only on a pane that names it.
+      if (tool) pane.setAttribute('data-tool', tool); else pane.removeAttribute('data-tool');
       if (!tool) {
         var grid = el('div', 'p2-tiles');
         // Grouped as a cohort's Tools are (PartCardLib.groupTools).

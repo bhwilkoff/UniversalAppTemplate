@@ -25,7 +25,8 @@
     slides: 'Slides', writing: 'Writing', question: 'Question', board: 'Board', rooms: 'Rooms', show: 'Showing',
     'break': 'Break', video: 'Video', vote: 'Vote', page: 'Website', card: 'Card', clock: 'Timer', workbook: 'Workbook', other: 'Part'
   };
-  function kindWord(part) { return KIND_WORD[cardKind(part)] || 'Part'; }
+  // A model shares a website's card but is named for what it is.
+  function kindWord(part) { return part && part.kind === 'model' ? 'Model' : KIND_WORD[cardKind(part)] || 'Part'; }
 
   // A part's own actions, by its kind and where it stands now.
   // st: { asked, open, revealed, short, boardUp, slide: { at, count } }.
