@@ -953,3 +953,7 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - its events in the Calendar trash;
   - the "(delete me) OAuth demo session" Drive file;
   - three empty Meet spaces.
+- **Ben found a gap (Dec 4):** "I do not see a stage in the breakout room, even though it says that there is a board that will come back for the debrief."
+  - **Cause:** only the leader's panel starts the activity with a main stage. In a room's own call nobody does, so learners get the side panel alone, and the room card names "Our board" with no shared place to work on it.
+  - **Building:** a "Put our board on the stage" button on the room card, for anyone in the room. It opens that call's stage with the room's own board (template and heading) and the clock; the same board returns at the debrief.
+  - This also goes into the breakout demo video's Part 2.
