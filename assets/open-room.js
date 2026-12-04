@@ -702,7 +702,11 @@
       // On the room's own page nobody's name comes from Meet, so a person
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
-      if (yoursName) yoursName.hidden = !!(o.stageHere && !client.name());
+      if (yoursName) {
+        yoursName.hidden = !!(o.stageHere && !client.name());
+        var ni = yoursName.querySelector('input');
+        if (ni && !ni.value && document.activeElement !== ni) ni.value = client.name() || '';
+      }
       if (o.stageHere && !client.name()) {
         var who = el('div', 'p2-group');
         who.appendChild(el('h2', null, 'Your name'));
