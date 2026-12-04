@@ -578,3 +578,17 @@ Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 6:14 to 6:19 AM, site at 5b
 - **The fold opens on one press and stays open** through ten seconds of redraws while the video plays.
 - **Deferred:** the room call showing only Ask your leader to come waits for the fresh-calls build (K6), which changes the launch.
 - **Cleanup:** paused, stage cleared, activity ended, both left, my tabs closed.
+
+### 2026-12-04, tick 26 (cont.): fresh calls merged; the first real launch hung on Google's window
+**Merged 4f8cd68e (agent):**
+- A per-cohort "Fresh calls for each room" switch.
+- `spaces.create` (OPEN) per room through `MyDrive.connect({ meet: true })`.
+- `launch_breakouts(..., links)`, migration `20261204020000_fresh_room_calls.sql`, applied after reading the new loop: a fresh link skips the lease, and a pool link passed as fresh is still leased.
+- Tests 950/950; policy suite +7 checks.
+**Ben, Dec 4, replaced the switch:** fresh calls for every breakout, planned or on the fly (recorded under Decided). An agent is removing the switch and covering open rooms and the plan editor.
+**Real call, 06:30, leader benwilkoff@gmail.com, switch on:**
+- Launch breakouts opened Google's token window outside my tab group; I have no tool that reaches it.
+- The launch then **waited with no end**: after 60+ seconds there were no rooms, no "saved links" line, and the button still pressed.
+- Sent to the agent: a time limit of about 20 s that falls back to the saved links (or, in open rooms, the paste box) and ignores a late answer; try a silent token before any window; and a test for the time limit.
+- The cohort's `details.fresh_rooms` is still true; the agent's build ignores the key.
+**Still unknown, and the deciding fact:** can learners join an OPEN space created by benwilkoff@gmail.com while he stays in the main call? It needs the Google window answered once by a person.
