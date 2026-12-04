@@ -717,3 +717,16 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 9:51 to 10:01 AM. acr reviewer (ano
   - 40 rooms: **100,194 (10%)**.
 - **The test** (60 rooms, oversized fields) holds the message under 200,000, and fails when an answer's trim is removed. 995/995.
 - **Left for a call with two learners:** a room marking its one thing, and the debrief's Next.
+
+### 2026-12-04, tick 32: the debrief walk-through and Use the saved links now pass in a real call
+Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 AM. No desktop clicks this tick.
+- **Use the saved links now, passed:** during "Making a call for each room…" the button appeared under the line. Pressed, the rooms launched at once from the saved link with "The rooms used the saved links." I closed Google's window through its own close button (no screen click).
+- **A room marks one thing, passed:** in the room call, the card offered "What your room shows when everyone is back: **Our board**". One press highlighted it, and the database read `show_pick = {kind: board}`.
+- **The leader's list:** "1 of 1 there · benhstest1 arrived, just now". On the stage, benhstest1's chip turned solid, meaning in the call.
+- **The debrief, passed:**
+  - After Call everyone back now, the stage read "The rooms, back together · Room 1 · **Their board** · 1 of 1 room marked something to show".
+  - **Put on stage** put the room's board on the main stage (the stage line read "The board"); the leader's list offered Back to the rooms and "Their board · Take it down".
+  - **Back to the rooms** returned the cards, with Room 1 marked **Shown**.
+- **Note:** the leader's "Each room's work" shows the marked label and Put on stage. "Next" needs two rooms, which wasn't tested (one learner).
+- **Cleanup:** End breakouts, stage cleared, activity ended, both left, my tabs closed; no rooms open.
+**K7 now passed in real calls:** The rooms on the stage, Meet presence, the debrief, the size limit, and the fallback controls.
