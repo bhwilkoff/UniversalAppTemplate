@@ -105,6 +105,16 @@ newcomer cannot see by looking, so it earns its sentence).
 
 **In groups, planned (December 3, 2026).** The part keeps its minutes, what the rooms are for, and one Meet link per room. Links made ahead with Make a Meet link keep working, so a plan can hold them; without them the host pastes links when the part comes up. Starting the part shows what the rooms are for on every panel. The host's card offers Send everyone to a room, filled from the plan: one press deals everyone into the rooms and starts the rooms' clock. A cohort session's In groups part keeps its rooms when it becomes a file.
 
+**Put a dot on it (December 3, 2026).** A question's How they answer
+offers Put a dot on it, for a question whose answer is a place: where you
+stand on a slide with two axes, where the bug is in a screenshot, or where
+a place is on a map. It has no choices; instead Each person places says
+one dot, up to two, or up to three. The picture is the slide on the stage
+when the question opens, so a plan puts the slide to answer on in the
+Slides part just before the question, and the stage drawing says so. A
+cohort session's question part can name a picture of its own instead, and
+a dot question keeps its count of dots when it becomes a file.
+
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach
 the stage). Slides keep theirs as each slide's spoken words in the slide studio, so a slides part has no second notes field. Words on screens follow session-content-rules: a title that
@@ -113,8 +123,8 @@ states the one point, a few short lines at most.
 ## Words
 
 - Field labels are what the field holds, three words at most: Title, What
-  everyone sees, What everyone answers, How they answer, Choices, Website,
-  Minutes, Your notes.
+  everyone sees, What everyone answers, How they answer, Choices, Each
+  person places, Website, Minutes, Your notes.
 - Gone: Its name, Its name in the plan, Put it away, Card, Clock, Words on
   every stage, Chosen: (a model), Connect your Drive to add pictures (a
   file opened from Drive is already connected).

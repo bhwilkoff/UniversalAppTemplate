@@ -149,8 +149,19 @@
     if (typeof m.choice === 'number') out.choice = m.choice;
     if (Array.isArray(m.picks)) out.picks = m.picks.filter(function (x) { return typeof x === 'number'; }).slice(0, 12);
     if (typeof m.body === 'string') out.body = cut(m.body, 1000);
+    var dots = dotsOf(m.dots, 3);
+    if (dots.length) out.dots = dots;
     return out;
   }
+  // Dots as a stage draws them: each { x, y } from 0 to 1, any other left out.
+  function dotsOf(list, most) {
+    return (Array.isArray(list) ? list : []).filter(function (d) {
+      return d && typeof d.x === 'number' && typeof d.y === 'number' && d.x >= 0 && d.x <= 1 && d.y >= 0 && d.y <= 1;
+    }).slice(0, most).map(function (d) { return { x: d.x, y: d.y }; });
+  }
+  // The most dots a stage message carries: three each from a hundred people,
+  // which keeps the message small enough for Meet to pass between frames.
+  var DOTS_SHOWN = 300;
   // A stage asks its own panel to act: the stage has no sign-in, and the panel does.
   function actMessage(act) { return JSON.stringify({ type: STAGE + '-act', act: act }); }
   function readAct(payload) {
@@ -182,6 +193,7 @@
         var kind = L ? L.kindOf(k) : (k.choices ? 'choice' : 'short');
         var labels = kind === 'scale' && L ? L.scaleLabels(k) : kind === 'short' || kind === 'words' ? null : k.choices;
         var view = { mode: 'check', id: k.id, answerable: !!state.answerable && !showing && k.state === 'open', mine: state.mineOf ? state.mineOf(k) : null, part: part, kind: kind, prompt: cut(k.prompt, 500), choices: labels ? labels.map(function (c) { return cut(c, 120); }) : null, count: null };
+        if (kind === 'dot') { view.points = L ? L.dotCount(k.points) : 1; view.choices = null; }
         if ((k.show_tally || showing) && kind !== 'short' && L) {
           var summary = (state.results || {})[k.id];
           if (!summary && state.tallies) {
@@ -208,6 +220,7 @@
             words: r.words.slice(0, 30).map(function (w) { return { word: cut(w.word, 60), size: w.size }; }),
             note: r.note ? cut(r.note, 200) : null
           };
+          if (kind === 'dot') view.count.dots = dotsOf(r.dots, DOTS_SHOWN);
         }
         // The part's own material goes up beside its question.
         var beside = state.doc ? docOf(state.doc) : null;
@@ -400,7 +413,7 @@
     var part = v.part && typeof v.part.name === 'string' ? { key: String(v.part.key || ''), name: cut(v.part.name, 80), endsAt: num(v.part.endsAt) } : null;
     if (v.mode === 'check' && typeof v.prompt === 'string') {
       var choices = Array.isArray(v.choices) ? v.choices.slice(0, 10).map(function (c) { return cut(c, 120); }) : null;
-      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank'];
+      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot'];
       var count = null;
       if (v.count && num(v.count.total) != null && Array.isArray(v.count.rows)) {
         count = {
@@ -415,9 +428,11 @@
           }) : [],
           note: typeof v.count.note === 'string' && v.count.note ? cut(v.count.note, 200) : null
         };
+        if (v.kind === 'dot') count.dots = dotsOf(v.count.dots, DOTS_SHOWN);
       }
       var cv = { mode: 'check', id: typeof v.id === 'string' ? cut(v.id, 40) : null, answerable: v.answerable === true, mine: mineOf(v.mine), part: part, kind: kinds.indexOf(v.kind) >= 0 ? v.kind : 'choice', prompt: cut(v.prompt, 500), choices: choices, count: count };
       if (v.rerun === true) cv.rerun = true;
+      if (cv.kind === 'dot') cv.points = Math.max(1, Math.min(3, Math.floor(num(v.points) || 1)));
       if (v.shown && typeof v.shown.text === 'string') cv.shown = answerOf(v.shown);
       if (v.doc) { var cd = docOf(v.doc); if (cd) cv.doc = cd; }
       else if (v.slide) { var cs = slidesOf(v.slide); if (cs) cv.slide = cs; }
@@ -626,6 +641,7 @@
     if (!v) return '';
     if (v.rerun) return 'Asked again: how have the answers moved?';
     if (v.answerable && ['choice', 'scale', 'multi'].indexOf(v.kind) >= 0) return v.kind === 'multi' ? 'Choose any that fit' : 'Choose your answer';
+    if (v.kind === 'dot') return v.answerable ? (v.points > 1 ? 'Put up to ' + v.points + ' dots on it' : 'Put your dot on it') : '';
     if (!v.slide || v.doc) return '';
     return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Write here or in your panel' : 'The question';
   }
@@ -660,7 +676,7 @@
   function learnerStageSays(v) {
     if (v && v.mode === 'studio') v = { mode: 'scene', part: v.part, scene: {} };
     var t = stageSays(v);
-    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : ', with buttons to answer';
+    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : ', with buttons to answer';
     return t;
   }
   // s: title, what, question { prompt, kind, labels }, reflection, showing

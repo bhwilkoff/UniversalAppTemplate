@@ -75,6 +75,7 @@ test('the room says answers, who is ready to show, and help asked, and nothing i
   assert.deepEqual(K.roomLines({ asking: true, answered: 9, here: 12, ready: 2, help: 1 }).map((x) => x.text), ['9 of 12 answered', 'Ready to show: 2', 'Asking for help: 1']);
   assert.deepEqual(K.roomLines({ asking: true, answered: 0, here: 0 }), []);
   assert.deepEqual(K.roomLines({}), []);
+  assert.deepEqual(K.roomLines({ asking: true, answered: 3, here: 5, dots: true }).map((x) => x.text), ['3 of 5 placed dots']);
 });
 
 test('before you start: the stage and recording, each on or off', () => {

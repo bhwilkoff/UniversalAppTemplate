@@ -4,7 +4,9 @@
 //
 // A part is one of:
 //   { kind: 'talk', title, slides }                      slides in the deck syntax
-//   { kind: 'question', title, prompt, ask, choices }    ask: choice|multi|scale|words|short|rank
+//   { kind: 'question', title, prompt, ask, choices }    ask: choice|multi|scale|words|short|rank|dot
+//                                                        (dot also keeps dots: 1 to 3, each person's
+//                                                        dots on the slide the room is on)
 //   { kind: 'model', title, url, together }              an Ideas at Play model
 //   { kind: 'site', title, url }                         a website
 //   { kind: 'card', title, body }                        words on every stage
@@ -24,7 +26,7 @@
 //     (a cohort workbook's own block shape, without files)
 (function (root) {
   var KIND = 'human-shaped-session';
-  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank'];
+  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot'];
   var MODEL = /^https:\/\/ideasatplay\.org\/play\/[a-z0-9-]{1,140}\?v=\d{1,4}$/;
 
   // A workbook's blocks that can run in a room, in the cohort workbook's own
@@ -65,6 +67,7 @@
     return out;
   }
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
+  function dotsOf(v) { var n = Number(v); return n === 2 || n === 3 ? n : 1; }
   // The video a part's link names (assets/video-sync-lib.js), looked up when
   // asked, so this file loads in any order.
   function videoOf(url) {
@@ -84,7 +87,9 @@
         var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, 8);
         var listed = ask === 'choice' || ask === 'multi' || ask === 'rank';
         if (!prompt || (listed && choices.length < 2)) return null;
-        return { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
+        var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
+        if (ask === 'dot') q.dots = dotsOf(p.dots);
+        return q;
       }
       if (p.kind === 'model') return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, together: p.together === true } : null;
       if (p.kind === 'site') return https(p.url) ? { kind: 'site', title: title || 'A website', url: p.url } : null;
@@ -125,7 +130,7 @@
   function messages(p) {
     if (!p) return [];
     if (p.kind === 'talk') return [{ t: 'talk', text: p.slides, title: p.title, show: true, at: 0, shown: 0 }];
-    if (p.kind === 'question') return [{ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }];
+    if (p.kind === 'question') return [p.ask === 'dot' ? { t: 'ask', kind: 'dot', prompt: p.prompt, choices: [], points: dotsOf(p.dots) } : { t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }];
     if (p.kind === 'model') return [{ t: 'site', url: p.url, name: p.title, together: p.together }];
     if (p.kind === 'site') return [{ t: 'site', url: p.url, name: p.title }];
     if (p.kind === 'card') return [{ t: 'card', body: p.body }];
@@ -163,7 +168,11 @@
     (scenes || []).forEach(function (s) {
       var c = s.config || {}, deck = (decks && decks[s.id]) || s.slides || '';
       if (deck && String(deck).trim()) out.push({ kind: 'talk', title: s.title, slides: deck });
-      if (s.kind === 'question' && c.prompt) out.push({ kind: 'question', title: s.title, prompt: c.prompt, ask: c.kind || (c.options && c.options.length ? 'choice' : 'short'), choices: c.options || [] });
+      if (s.kind === 'question' && c.prompt) {
+        var q = { kind: 'question', title: s.title, prompt: c.prompt, ask: c.kind || (c.options && c.options.length ? 'choice' : 'short'), choices: c.options || [] };
+        if (q.ask === 'dot') q.dots = dotsOf(c.points);
+        out.push(q);
+      }
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
       else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '' });
       else if (['design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });

@@ -89,6 +89,11 @@ test('a question scene carries its kind, and the stage preview says how it is an
   assert.match(S.problem({ ...ok, config: { prompt: 'x', kind: 'essay' } }), /kind of question/);
   assert.match(S.problem({ ...ok, config: { prompt: 'x', points: 5 } }), /Only a scale/);
   assert.match(S.problem({ ...ok, config: { prompt: 'x', kind: 'words', options: ['a', 'b'] } }), /no choices/);
+  assert.equal(S.problem({ ...ok, config: { prompt: 'Where do you stand?', kind: 'dot', points: 2 } }), null);
+  assert.equal(S.problem({ ...ok, config: { prompt: 'Where?', kind: 'dot' } }), null);
+  assert.match(S.problem({ ...ok, config: { prompt: 'Where?', kind: 'dot', points: 4 } }), /one, two, or three/);
+  assert.match(S.problem({ ...ok, config: { prompt: 'Where?', kind: 'dot', options: ['a', 'b'] } }), /no choices/);
+  assert.deepEqual(S.stagePreview({ kind: 'question', title: 'Dot', minutes: 3, config: { prompt: 'Where?', kind: 'dot', points: 1 } }).items, []);
   const words = S.stagePreview({ kind: 'question', title: 'Word', minutes: 3, config: { prompt: 'One word', kind: 'words' } });
   assert.deepEqual(words.items, []);
   assert.equal(words.note, 'No names are shown.');

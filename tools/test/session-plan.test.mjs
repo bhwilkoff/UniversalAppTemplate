@@ -83,6 +83,14 @@ test('a ranking question keeps its choices in a session file, from a cohort plan
   assert.deepEqual(f[0], { kind: 'question', title: 'Matters', prompt: 'Rank these', ask: 'rank', choices: ['Speed', 'Care'] });
 });
 
+test('a dot question keeps one to three dots in a session file, from a cohort plan too, and asks the room with them', () => {
+  const p = P.clean([{ kind: 'question', title: 'Stand', prompt: 'Where do you stand?', ask: 'dot', choices: ['x', 'y'], dots: 3 }, { kind: 'question', prompt: 'Where?', ask: 'dot', dots: 9 }]);
+  assert.deepEqual(p, [{ kind: 'question', title: 'Stand', prompt: 'Where do you stand?', ask: 'dot', choices: [], dots: 3 }, { kind: 'question', title: 'Question', prompt: 'Where?', ask: 'dot', choices: [], dots: 1 }]);
+  assert.deepEqual(P.messages(p[0]), [{ t: 'ask', kind: 'dot', prompt: 'Where do you stand?', choices: [], points: 3 }]);
+  const f = P.fromScenes([{ id: 's', kind: 'question', title: 'Bug', config: { prompt: 'Where is the bug?', kind: 'dot', points: 2 } }], {});
+  assert.deepEqual(f[0], { kind: 'question', title: 'Bug', prompt: 'Where is the bug?', ask: 'dot', choices: [], dots: 2 });
+});
+
 test('Propose and vote and Draw together can be planned and run', () => {
   const parts = P.clean([{ kind: 'vote', prompt: 'What should we build next?' }, { kind: 'vote', prompt: '  ' }, { kind: 'draw' }]);
   assert.deepEqual(parts.map(p => p.kind), ['vote', 'draw']);

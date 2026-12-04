@@ -29,7 +29,7 @@
     { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
-  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order']];
+  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it']];
   var LENGTHS = [30, 45, 60, 90];
   // Whether a website lets itself be shown inside another page, asked of the
   // rooms Worker (the add-on asks the same before it puts a site on the stage).
@@ -591,7 +591,7 @@
         (cs.length ? cs : ['A choice', 'Another choice']).forEach(function (c) { ul.appendChild(el('li', cs.length ? null : 'is-empty', c)); });
         box.appendChild(ul);
       }
-      else box.appendChild(el('p', 'plan-stage-line', 'Answers appear here when you show them'));
+      else box.appendChild(el('p', 'plan-stage-line', p.ask === 'dot' ? 'Everyone puts a dot on the slide before this, and the dots appear when you show them' : 'Answers appear here when you show them'));
     } else if (p.kind === 'vote') {
       big(p.prompt, 'What you ask people to propose appears here');
       var ideas = el('ul', 'plan-stage-ideas');
@@ -714,8 +714,13 @@
       function sync() { p.choices = rows.get().map(function (r) { return r.c || ''; }); keep(); changed(); }
       mount.addEventListener('input', sync);
       mount.addEventListener('click', function () { setTimeout(sync); });
-      function fit() { mount.hidden = ['choice', 'multi', 'rank'].indexOf(how.value) < 0; }
-      how.addEventListener('change', function () { p.ask = how.value; fit(); keep(); changed(); });
+      var dots = el('select');
+      [[1, 'One dot'], [2, 'Up to two dots'], [3, 'Up to three dots']].forEach(function (d) { var o = el('option', null, d[1]); o.value = String(d[0]); dots.appendChild(o); });
+      dots.value = String(p.dots === 2 || p.dots === 3 ? p.dots : 1);
+      var dotsField = field('Each person places', dots, 'plan-field-short'); box.appendChild(dotsField);
+      dots.addEventListener('change', function () { p.dots = Number(dots.value); keep(); changed(); });
+      function fit() { mount.hidden = ['choice', 'multi', 'rank'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; }
+      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; fit(); keep(); changed(); });
       fit();
     } else if (p.kind === 'vote') {
       t('What people propose', 'prompt', 300, { long: true, rows: 2, placeholder: 'What should we try next?' });

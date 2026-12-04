@@ -8,13 +8,17 @@
 // QuestionView.fields({ bank, onPick }) returns { el, read(), fill(f), reset() }
 //   bank: questions to start from (the teacher's own and the cohort's),
 //   each { id, kind, prompt, choices, points, cohort_id }.
-// QuestionView.answer(check, answer, { draft, onDraft(input), onSend(row) })
-//   returns a form; onSend resolves to an error sentence or null.
+// QuestionView.answer(check, answer, { draft, onDraft(input), onSend(row),
+//   field, all }) returns a form; onSend resolves to an error sentence or
+//   null. A dot question is answered on field ({ svg } or { url, alt }),
+//   with all, everyone's dots once shown.
 // QuestionView.results(check, summary, { teaching }) returns the results.
 // QuestionView.ready(db) says whether the database has the six kinds yet
 // (migration 20261004080000), and readResults(db, check) reads a
 // question's results, from check_tally before then.
 // QuestionView.askRow(row, q, ready) is the live_checks row to ask q.
+// QuestionView.dotField(o) draws a part's picture with dots on it, for Put a
+// dot on it, and slideSvg(slide) a part's slide as the picture.
 // Words by Claude, awaiting Ben's review.
 (function () {
   var L = window.LiveLib;
@@ -69,26 +73,32 @@
     scale.appendChild(labelled('Points on the scale', points, 'From three to ten.'));
     scale.appendChild(labelled('Words for the low end', low, 'Optional, such as “Not at all”.'));
     scale.appendChild(labelled('Words for the high end', high, 'Optional, such as “Completely”.'));
+    var dots = el('select'); dots.name = 'dots';
+    [1, 2, 3].forEach(function (d) { var o = el('option', null, d === 1 ? 'One dot' : d === 2 ? 'Up to two dots' : 'Up to three dots'); o.value = String(d); dots.appendChild(o); });
+    var dotsL = labelled('Each person places', dots);
     box.appendChild(kindL);
     box.appendChild(labelled('The question', prompt));
     box.appendChild(choicesL);
     box.appendChild(scale);
-    [kind, prompt, choices, points, low, high].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
+    box.appendChild(dotsL);
+    [kind, prompt, choices, points, low, high, dots].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
 
     function fit() {
       var k = L.questionKind(kind.value) || L.QUESTION_KINDS[0];
       kindLine.textContent = k.line;
       choicesL.hidden = !k.choices;
       scale.hidden = !k.points;
+      dotsL.hidden = !k.dots;
     }
     function fill(f) {
       kind.value = f.kind; prompt.value = f.prompt; choices.value = f.choices;
-      points.value = f.points; low.value = f.low; high.value = f.high;
+      points.value = f.kind === 'dot' ? '5' : f.points; low.value = f.low; high.value = f.high;
+      dots.value = f.kind === 'dot' ? String(L.dotCount(f.points)) : '1';
       if (pick) pick.value = f.question_id && opts.bank.some(function (q) { return q.id === f.question_id; }) ? f.question_id : '';
       fit();
     }
     function read() {
-      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: points.value, low: low.value, high: high.value, question_id: pick && pick.value ? pick.value : null };
+      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : points.value, low: low.value, high: high.value, question_id: pick && pick.value ? pick.value : null };
     }
     function reset() { fill(L.questionFields(null)); }
     kind.addEventListener('change', fit);
@@ -167,6 +177,14 @@
       form.appendChild(el('p', 'small', 'Put them in your order, first at the top.'));
       form.appendChild(rankList(check, order, function (o) { order = o; keep({ order: o }); }));
       read = function () { return { order: order.slice() }; };
+    } else if (kind === 'dot') {
+      var placed = draft && draft.dots ? draft.dots : given && Array.isArray(given.value) ? given.value : [];
+      var max = L.dotCount(check.points);
+      form.appendChild(el('p', 'small', max > 1 ? 'Press the picture to place up to ' + max + ' dots. Press again to move the nearest.' : 'Press the picture to place your dot. Press again to move it.'));
+      var pic = opts.field || {};
+      var field = dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, mine: placed, all: opts.all || [], max: max, onChange: function (d) { placed = d; keep({ dots: d }); } });
+      form.appendChild(field.el);
+      read = function () { return { dots: placed.slice() }; };
     } else {
       var words = kind === 'words';
       var input = words ? el('input') : el('textarea');
@@ -208,7 +226,7 @@
     var r = L.results(check, summary);
     var wrap = el('div', 'live-tally question-results');
     var who = opts.teaching ? '' : ', with no names';
-    wrap.appendChild(el('p', 'small', L.counted(r.total, 'answer', 'answers') + who));
+    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : L.counted(r.total, 'answer', 'answers')) + who));
     if (r.rows.length) {
       var ul = el('ul');
       r.rows.forEach(function (row) {
@@ -230,8 +248,86 @@
       });
       wrap.appendChild(cloud);
     }
+    if (r.kind === 'dot' && (r.dots.length || opts.field)) {
+      var pic = opts.field || {};
+      wrap.appendChild(dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, all: r.dots, max: L.DOTS }).el);
+    }
     if (r.note) wrap.appendChild(el('p', 'small', r.note));
     return wrap;
+  }
+
+  // ------------------------------------------------------------------
+  // Put a dot on it: the part's picture, with dots on it
+  // ------------------------------------------------------------------
+
+  // A part's slide ({ text, at, shown }) as a picture, where the deck kit is loaded.
+  function slideSvg(slide) {
+    var SL = window.SlidesLib, K = window.DeckKit;
+    if (!slide || !slide.text || !SL || !K) return '';
+    try {
+      var kit = SL.kit(K);
+      return slide.shown ? kit.frame(slide.text, slide.at, slide.shown) : (SL.render(kit, slide.text)[slide.at] || '');
+    } catch (e) { return ''; }
+  }
+
+  // The picture takes its own shape, and each dot is kept as where it sits
+  // across and down that picture (0 to 1), so a dot placed on a phone lands
+  // in the same place on a wide stage.
+  //   o: { svg or url (and alt), mine: [{ x, y }], all: [{ x, y }], max,
+  //        onChange(dots) to let this person place theirs }
+  // Returns { el, set(mine, all) }.
+  function dotField(o) {
+    o = o || {};
+    var max = L.dotCount(o.max);
+    var box = el('div', 'dot-field' + (o.onChange ? ' is-placing' : ''));
+    var pic = el('div', 'dot-pic');
+    if (o.svg) {
+      pic.innerHTML = o.svg;
+      var vb = /viewBox=["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(o.svg);
+      if (vb && Number(vb[1]) && Number(vb[2])) shape(Number(vb[1]), Number(vb[2]));
+    } else if (o.url) {
+      var img = el('img'); img.src = o.url; img.alt = o.alt || ''; img.setAttribute('referrerpolicy', 'no-referrer');
+      img.addEventListener('load', function () { if (img.naturalWidth) shape(img.naturalWidth, img.naturalHeight); });
+      pic.appendChild(img);
+    } else box.classList.add('is-blank');
+    var layer = el('div', 'dot-layer');
+    pic.appendChild(layer);
+    box.appendChild(pic);
+    // --ar lets a stage fit the picture to the height it has.
+    function shape(w, h) { pic.style.aspectRatio = w + ' / ' + h; box.style.setProperty('--ar', String(w / h)); }
+    var mine = clean(o.mine).slice(0, max), all = clean(o.all);
+    function clean(list) { return L.cleanDots(Array.isArray(list) ? list.slice(0, L.DOTS * 300) : [], L.DOTS * 300) || []; }
+    function dot(d, cls) {
+      var s = el('span', cls);
+      s.style.left = (d.x * 100) + '%'; s.style.top = (d.y * 100) + '%';
+      return s;
+    }
+    function draw() {
+      layer.replaceChildren();
+      all.forEach(function (d) { layer.appendChild(dot(d, 'dot')); });
+      mine.forEach(function (d) { layer.appendChild(dot(d, 'dot is-mine')); });
+      var said = mine.length ? (mine.length === 1 ? 'Your dot is placed.' : 'Your ' + mine.length + ' dots are placed.') : '';
+      pic.setAttribute('aria-label', [all.length ? L.counted(all.length, 'dot', 'dots') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ') || 'The picture to put a dot on');
+    }
+    pic.setAttribute('role', 'img');
+    if (o.onChange) {
+      pic.addEventListener('click', function (ev) {
+        var r = pic.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        var d = { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) };
+        if (mine.length < max) mine = mine.concat([d]);
+        else {
+          var near = 0, best = Infinity;
+          mine.forEach(function (m, i) { var far = Math.pow((m.x - d.x) * r.width, 2) + Math.pow((m.y - d.y) * r.height, 2); if (far < best) { best = far; near = i; } });
+          mine = mine.slice(); mine[near] = d;
+        }
+        mine = clean(mine);
+        draw();
+        o.onChange(mine.slice());
+      });
+    }
+    draw();
+    return { el: box, set: function (m, a) { mine = clean(m).slice(0, max); all = clean(a); draw(); } };
   }
 
   // ------------------------------------------------------------------
@@ -264,5 +360,5 @@
     return out;
   }
 
-  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow };
+  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, slideSvg: slideSvg };
 })();

@@ -100,7 +100,7 @@ Measured in a real call: each person's stage takes their own clicks and keys, Me
 | On the stage | Who | How |
 |---|---|---|
 | A live app | A learner chooses Show my app to everyone under Show your work; the leader presses Show it in Now, or shows anyone's from Tools | Everyone gets their own working copy, so a class can use it at once. Every route checks the page first, and a page that refuses framing never goes up (Show your work, below) |
-| A question | Learners, on the stage | Choices are buttons, and words are typed there. The panel saves them |
+| A question | Learners, on the stage | Choices are buttons, words are typed there, and a dot is pressed onto the picture. The panel saves them |
 | Reactions | Everyone | A centered strip at the very foot of the stage, with a lane above it where sent reactions float; every view ends above both, so they never cover what is shown (Ben, November 11, 2026) |
 | A classmate's app, for one person | A learner, from their classmates' apps | Open it on my screen shows it on that learner's own stage only, never everyone's, until Back to the class; nothing is written to the shared show |
 | The board | Everyone | It fills the stage, with every Excalidraw tool but its AI (DECISIONS.md, November 24, 2026). Write a note at the foot; a note is one card that resizes from any side, with its writer and its votes under it and Vote on the card. Anyone can follow a person; a leader can bring everyone to one place, lock it, or clear it. Saving and copying open a small window, because Meet blocks both. A name leaves its notes when that account is deleted |
@@ -113,6 +113,15 @@ Ben, November 6, 2026: "a learner should be able to request to do any of the thi
 Ben, November 11, 2026: "Any question that I'm asking of the cohort members needs to be done on the main stage or within the add-on sidebar. Any action that I need the cohort members to take, should be able to be completed within the Google Meet." A question a leader asks from Tools goes on everyone's main stage at once, whatever it was showing. A learner without an app address adds it in their app section.
 
 A learner asks from Now, where Ask your leader for always sits, or with Ask on the stage: a question for everyone, a message on the stage, a link, the board, breakouts, or something else in their own words. It arrives in the leader's Now with Do it and Not now. Do it runs the leader's own action. A learner never changes the room directly.
+
+## Put a dot on it (December 3, 2026)
+
+Some questions are answered with a place rather than words: where you stand on a slide with two axes, where the bug is in a screenshot, or where a place is on a map (research/sessions-loop/R3-platforms.md, "Place your thinking"). Each learner gives their own judgment, and the class sees its thinking together, never a ranking of people.
+
+1. **The part's picture is the field.** A dot question is answered on its part's own picture, or else on the slide the part is on; in an open room, on the slide the room is on. With neither, it is answered on a plain field.
+2. **Each person places their own dots on their own copy.** One dot, or up to three when the leader allows it. A learner presses their own stage to place a dot, and pressing again moves the nearest one, so there is nothing to remove; their panel holds the same picture, smaller, with Send my answer, for anyone whose stage is closed. A dot is kept as where it sits across and down the picture, so it lands in the same place on a phone and on a wide stage.
+3. **Nobody sees anyone else's dots until the leader reveals them.** Then every dot appears at once on every stage, one field of dots with no names and in no order. Only the leader sees the field in their panel before then.
+4. **The leader reads counts, not places by name.** The part's card says how many have placed dots, and Read the answers says who placed how many, never where.
 
 ## A tied guest is that member
 

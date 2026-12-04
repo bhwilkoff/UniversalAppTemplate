@@ -1724,6 +1724,7 @@
     var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
     S.pc.lines(PK.roomLines({
       asking: !!asking, answered: r ? r.counts.answered : 0, here: r ? r.counts.here : 0,
+      dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
       ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
       help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length
     }));
@@ -3233,7 +3234,17 @@
   }
 
   function resultsOf(check) {
-    return Q.results(check, S.results[check.id], { teaching: S.teaching });
+    return Q.results(check, S.results[check.id], { teaching: S.teaching, field: L.kindOf(check) === 'dot' ? dotPicture(check) : null });
+  }
+  // The picture a dot question is answered on: its part's picture, or the
+  // slide the part is on. A question from another part has none here.
+  function dotPicture(k) {
+    var part = partNow(), own = partCheck();
+    if (!part || !own || own.id !== k.id) return null;
+    var d = partDoc(part);
+    if (d && /\.(png|jpe?g|gif|webp|svg|avif)($|[?#])/i.test(d.url || '')) return { url: d.url, alt: d.name || '' };
+    var svg = part.slides ? Q.slideSvg(slidesView(part)) : '';
+    return svg ? { svg: svg } : null;
   }
 
   function changeCheck(check, change) {
@@ -3398,7 +3409,7 @@
     if (a.a !== 'answer' || S.teaching) return;
     var k = S.checks.filter(function (x) { return x.id === a.id && x.state === 'open'; })[0];
     if (!k) { var at = partNow(); S.heldAnswer = at ? { key: at.key, act: a, at: Date.now() } : null; return sendHeld(); }
-    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.picks ? { picks: a.picks } : { choice: a.choice });
+    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.picks ? { picks: a.picks } : { choice: a.choice });
     if (row.error) return;
     if (row.value == null) delete row.value;
     sendAnswer(k, row);
@@ -3410,12 +3421,17 @@
     card.appendChild(el('h3', null, k.prompt));
     var said = L.answerText(k, answer);
     if (said) card.appendChild(el('p', 'small', 'You answered: ' + said));
+    // A dot question's results are its own field, with everyone's dots on it.
+    var dotted = L.kindOf(k) === 'dot', shownDots = dotted && k.show_tally ? L.results(k, S.results[k.id]) : null;
     card.appendChild(Q.answer(k, answer, {
       draft: drafts[k.id],
+      field: dotted ? dotPicture(k) : null,
+      all: shownDots ? shownDots.dots : null,
       onDraft: function (input) { drafts[k.id] = input; },
       onSend: function (row) { return sendAnswer(k, row); }
     }));
-    if (k.show_tally && L.kindOf(k) !== 'short') card.appendChild(resultsOf(k));
+    if (shownDots) card.appendChild(el('p', 'small', L.counted(shownDots.total, 'person', 'people') + ' placed dots, with no names'));
+    else if (k.show_tally && L.kindOf(k) !== 'short') card.appendChild(resultsOf(k));
     return card;
   }
 
@@ -3659,7 +3675,7 @@
       answerable: !S.teaching,
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate()) || {}).stage,
-      mineOf: function (k) { var x = myAnswer(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) ? x.value : undefined, body: x.body } : null; },
+      mineOf: function (k) { var x = myAnswer(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && L.kindOf(k) !== 'dot' ? x.value : undefined, dots: L.kindOf(k) === 'dot' ? x.value : undefined, body: x.body } : null; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),
       doc: partDoc(part),

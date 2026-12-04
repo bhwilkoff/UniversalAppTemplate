@@ -196,3 +196,22 @@ test('a panel can send a stage only to one of the two stage pages', () => {
   assert.equal(R.readFrame(R.frameMessage('go', { url: '/addon/stage/?room=abc-defg-hij' })).k, 'go');
   for (const url of ['https://evil.example/', '/addon/stage/?room=x', '//evil.example/addon/stage/', '/addon/stage/?room=abc-defg-hij&x=1', '']) assert.equal(R.readFrame(R.frameMessage('go', { url })), null);
 });
+
+test('a dot question is answered on the room’s slide, and its dots reach the stage only once revealed', () => {
+  const dq = { id: 'q2', kind: 'dot', prompt: 'Where do you stand?', choices: null, points: 2, reveal: false, open: true };
+  const talk = '## Where do you stand\n\nCare, then speed';
+  const before = R.toView(room({ show: 'question', question: dq, summary: { total: 1 }, at: 0, shown: 0 }), { addon: A, you: 'p', talk, mine: { dots: [{ x: 0.2, y: 0.4 }] } });
+  assert.equal(before.kind, 'dot'); assert.equal(before.points, 2); assert.equal(before.answerable, true);
+  assert.equal(before.slide.text, talk);
+  assert.equal(before.choices, null); assert.equal(before.count, null);
+  assert.deepEqual(before.mine.dots, [{ x: 0.2, y: 0.4 }]);
+  assert.equal(A.checkKicker(before), 'Put up to 2 dots on it');
+  const shown = R.toView(room({ show: 'question', question: { ...dq, reveal: true }, summary: { total: 2, dots: [{ x: 0.2, y: 0.4 }, { x: 0.8, y: 0.1 }] } }), { addon: A, you: 'p', talk, mine: { dots: [{ x: 0.2, y: 0.4 }] } });
+  assert.deepEqual(shown.count.dots, [{ x: 0.2, y: 0.4 }, { x: 0.8, y: 0.1 }]);
+  assert.deepEqual(shown.count.rows, []);
+  const passed = A.readStageMessage(A.stageMessage(shown));
+  assert.deepEqual(passed.count.dots, shown.count.dots);
+  assert.equal(passed.points, 2);
+  const odd = Object.assign({}, shown, { count: Object.assign({}, shown.count, { dots: [{ x: 2, y: 0 }, { x: 0.5, y: 0.5, who: 'Ana' }] }) });
+  assert.deepEqual(A.readStageMessage(A.stageMessage(odd)).count.dots, [{ x: 0.5, y: 0.5 }]);
+});

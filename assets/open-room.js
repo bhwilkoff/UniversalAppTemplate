@@ -363,8 +363,16 @@
         li.appendChild(b); list.appendChild(li);
       });
       if (r.rows.length) pane.appendChild(list);
-      pane.appendChild(el('p', 'small', L.counted(r.total, 'answer', 'answers') + ', with no names.'));
+      // The host sees the dots before revealing them (the relay's words
+      // message); everyone else, once they are revealed.
+      if (q.kind === 'dot' && window.QuestionView) {
+        var dots = words && words.id === q.id && words.dots ? words.dots : r.dots;
+        pane.appendChild(window.QuestionView.dotField({ svg: roomSlide(), all: dots, max: L.DOTS }).el);
+      }
+      pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
     }
+    // The slide the room is on, as the picture a dot question is answered on.
+    function roomSlide() { return window.QuestionView ? window.QuestionView.slideSvg({ text: shown(), at: room.at, shown: room.shown }) : ''; }
     // A session from the host's Drive, run part by part (SessionPlan).
     function runPart(i) {
       var P = window.SessionPlan, part = plan && plan.parts[i];
@@ -673,7 +681,7 @@
       if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
       // The room: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
-      C.lines(K.roomLines({ asking: room.show === 'question', answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
+      C.lines(K.roomLines({ asking: room.show === 'question', dots: !!(q && q.kind === 'dot'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
       everyoneSees(roomBox);
       C.adjustBox.hidden = true;
@@ -741,7 +749,13 @@
       var q = room.question, a = mine && mine.id === q.id ? mine.answer : null;
       pane.appendChild(el('h2', null, q.prompt));
       var kind = q.kind;
-      if (kind === 'rank' && window.QuestionView && window.QuestionView.rankList) {
+      if (kind === 'dot' && window.QuestionView) {
+        var most = L.dotCount(q.points);
+        pane.appendChild(el('p', 'small', most > 1 ? 'Press the slide to place up to ' + most + ' dots. Press again to move the nearest.' : 'Press the slide to place your dot. Press again to move it.'));
+        pane.appendChild(window.QuestionView.dotField({ svg: roomSlide(), mine: a && a.dots, all: a && q.reveal ? L.results(q, room.summary || {}).dots : [], max: most, onChange: function (d) { send({ t: 'answer', id: q.id, dots: d }); } }).el);
+        if (a && q.reveal) pane.appendChild(el('p', 'small', L.counted(L.results(q, room.summary || {}).total, 'person', 'people') + ' placed dots, with no names.'));
+        return;
+      } else if (kind === 'rank' && window.QuestionView && window.QuestionView.rankList) {
         // The order being made survives the room redrawing as others answer.
         var n = q.choices.length;
         if (!rankDraft || rankDraft.id !== q.id) rankDraft = { id: q.id, order: a && a.order && a.order.length === n ? a.order.slice() : q.choices.map(function (c, i) { return i + 1; }) };
@@ -1081,24 +1095,26 @@
     }
 
     function questionTool(pane, line) {
-      var kinds = [['choice', 'One choice'], ['multi', 'Any choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'Sentences'], ['rank', 'Put in order']], kind = 'choice';
+      var kinds = [['choice', 'One choice'], ['multi', 'Any choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'Sentences'], ['rank', 'Put in order'], ['dot', 'Put a dot on it']], kind = 'choice';
       var prompt = field('textarea', 'Your question'); prompt.rows = 2; prompt.maxLength = 500;
       var choices = field('textarea', 'Choices, one on each line'); choices.rows = 3;
       var low = field('input', 'Low end, optional'), high = field('input', 'High end, optional');
       var ends = el('div', 'open-ends'); ends.appendChild(low); ends.appendChild(high);
+      var dots = 1, dotRow = choose([[1, 'One dot'], [2, 'Up to two'], [3, 'Up to three']], dots, function (d) { dots = d; });
       var reveal = el('input'); reveal.type = 'checkbox';
       var lab = el('label', 'check open-check'); lab.appendChild(reveal); lab.appendChild(document.createTextNode(' Show results as answers come in'));
       function fit(k) {
         kind = k;
         choices.hidden = !(k === 'choice' || k === 'multi' || k === 'rank'); ends.hidden = k !== 'scale'; lab.hidden = k === 'short';
+        dotRow.hidden = k !== 'dot';
       }
       var g = el('div', 'p2-group');
       g.appendChild(el('h3', 'open-label', 'People answer with'));
       g.appendChild(choose(kinds, kind, fit));
       fit(kind);
-      [prompt, g, choices, ends, lab].forEach(function (n) { pane.appendChild(n); });
+      [prompt, g, choices, ends, dotRow, lab].forEach(function (n) { pane.appendChild(n); });
       pane.appendChild(btn('Ask everyone', 'btn-secondary', function () {
-        var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: 5, low: low.value, high: high.value });
+        var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: kind === 'dot' ? dots : 5, low: low.value, high: high.value });
         if (q.error) return (line.textContent = q.error);
         send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked });
         done();

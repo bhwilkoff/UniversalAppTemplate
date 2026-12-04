@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, blank, publicRoom, summary, hostWords, hostWorks, meetOk, workbookBlocks, repoOk, siteOk, stanceCounts, videoSrc, videoAt, watchCounts, TAKE_OVER_MS, LIMITS } from '../rooms/room-logic.js';
+import { apply, blank, publicRoom, summary, hostWords, hostWorks, cleanDots, meetOk, workbookBlocks, repoOk, siteOk, stanceCounts, videoSrc, videoAt, watchCounts, TAKE_OVER_MS, LIMITS } from '../rooms/room-logic.js';
 
 const A = { pid: 'a', name: 'Ana', isHere: () => true }, B = { pid: 'b', name: 'Bo', isHere: () => true };
 function started() { const r = blank(); apply(r, A, { t: 'start', title: 'Hello' }, 1); return r; }
@@ -507,4 +507,36 @@ test('videoSrc keeps the file of an archive.org item and refuses everything else
   assert.equal(videoSrc({ kind: 'youtube', id: 'dQw4w9WgXcQ', url: 'https://elsewhere' }).url, null);
   assert.equal(videoSrc(null), null);
   assert.equal(videoSrc({ kind: 'file', url: 'https://user:pw@example.com/a.mp4' }), null);
+});
+
+test('a dot is two numbers from 0 to 1, and a person places no more dots than the question allows', () => {
+  assert.deepEqual(cleanDots([{ x: 0.123456, y: 1 }], 1), [{ x: 0.1235, y: 1 }]);
+  assert.deepEqual(cleanDots([{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }], 3), [{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }]);
+  assert.equal(cleanDots([{ x: 0.2, y: 0.2 }, { x: 0.3, y: 0.3 }], 1), null);
+  assert.equal(cleanDots([], 1), null);
+  assert.equal(cleanDots('dots', 3), null);
+  for (const bad of [{ x: -0.01, y: 0.5 }, { x: 0.5, y: 1.01 }, { x: '0.5', y: 0.5 }, { x: NaN, y: 0.5 }, { x: 0.5 }, [0.5, 0.5], null]) {
+    assert.equal(cleanDots([bad], 3), null, JSON.stringify(bad));
+  }
+});
+
+test('a dot question takes one to three dots each, and shows them only when revealed, with no names', () => {
+  const r = started(), C = { pid: 'c', name: 'Cy', isHere: () => true };
+  apply(r, A, { t: 'ask', kind: 'dot', prompt: 'Where do you stand?', points: 9, choices: ['ignored'] }, 2);
+  assert.equal(r.question.points, 3);
+  assert.equal(r.question.choices, null);
+  apply(r, A, { t: 'ask', kind: 'dot', prompt: 'Where is the bug?' }, 3);
+  assert.equal(r.question.points, 1);
+  const id = r.question.id;
+  assert.match(apply(r, B, { t: 'answer', id, dots: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }] }, 4).error, /could not be read/);
+  assert.match(apply(r, B, { t: 'answer', id, dots: [{ x: 2, y: 0.1 }] }, 4).error, /could not be read/);
+  assert.deepEqual(apply(r, B, { t: 'answer', id, dots: [{ x: 0.9, y: 0.25 }] }, 5).mine.answer, { dots: [{ x: 0.9, y: 0.25 }] });
+  apply(r, C, { t: 'answer', id, dots: [{ x: 0.1, y: 0.75 }] }, 6);
+  assert.deepEqual(summary(r), { total: 2 });
+  assert.deepEqual(hostWords(r), { id, words: [], dots: [{ x: 0.1, y: 0.75 }, { x: 0.9, y: 0.25 }] });
+  apply(r, A, { t: 'reveal', on: true }, 7);
+  const pub = publicRoom(r);
+  assert.deepEqual(pub.summary, { total: 2, dots: [{ x: 0.1, y: 0.75 }, { x: 0.9, y: 0.25 }] });
+  assert.equal(JSON.stringify(pub).includes('Bo'), false);
+  assert.equal(JSON.stringify(pub.summary).includes('"b"'), false);
 });

@@ -190,10 +190,11 @@
         ul.appendChild(li);
       });
       ul.classList.toggle('counted', !!(count && count.rows.length));
+      drawDots(view);
       drawWriting();
       // Once a learner's answer is saved, their stage says so (Week 2: nobody
       // could tell whether pressing had answered).
-      var ap = $('[data-answer-panel]'), saved = view.mine && (view.mine.choice || (view.mine.picks || []).length || view.mine.body);
+      var ap = $('[data-answer-panel]'), saved = view.mine && (view.mine.choice || (view.mine.picks || []).length || (view.mine.dots || []).length || view.mine.body);
       if (!ap.dataset.base) ap.dataset.base = ap.textContent;
       // Only a learner who can answer reads a line here: that their answer is
       // in, or, for an order (answered in the panel), where to answer.
@@ -208,8 +209,8 @@
       $('[data-count-note]').textContent = count && count.note ? count.note : '';
       $('[data-count-total]').hidden = !count;
       $('[data-rerun-key]').hidden = !(count && count.rows.some(function (r) { return r.before != null; }));
-      $('[data-count-total]').textContent = count ? L.counted(count.total, 'answer', 'answers') + ' so far, with no names.' : '';
-    }
+      $('[data-count-total]').textContent = count ? (view.kind === 'dot' ? L.counted(count.total, 'person', 'people') + ' placed dots so far, with no names.' : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
+    } else drawDots(null);
     if (view.mode === 'rooms') {
       var grid = $('[data-rooms-grid]'); grid.replaceChildren();
       if (!view.rooms.length) grid.appendChild(el('li', 'stage-quiet', 'No room has started its turns yet.'));
@@ -248,7 +249,9 @@
     drawApp(view.mode === 'app' ? view : null);
     drawDoc(view.mode === 'doc' ? view : null);
     drawApps(view.mode === 'apps' ? view : null);
-    drawBeside(view.mode === 'check' && view.doc ? view.doc : null, view.mode === 'check' && !view.doc && view.slide ? view.slide : null);
+    // A dot question's picture is its field, drawn by drawDots, never beside it.
+    var besides = view.mode === 'check' && view.kind !== 'dot';
+    drawBeside(besides && view.doc ? view.doc : null, besides && !view.doc && view.slide ? view.slide : null);
     if (view.mode === 'people') {
       var pl = $('[data-people-list]'); pl.replaceChildren();
       pl.classList.toggle('many', view.who.length > 3);
@@ -449,6 +452,36 @@
     root.classList.remove('beside-big');
     box.replaceChildren(docElement(doc));
   }
+  // Put a dot on it: the part's picture or slide is the field. A learner
+  // places their own dots on it here and their panel saves them; once the
+  // leader shows the results, everyone's dots appear on it, with no names.
+  var dotKey = null, dotApi = null, dotPending = null;
+  function drawDots(v) {
+    var box = $('[data-dots]'), QV = window.QuestionView;
+    if (!box) return;
+    if (!v || v.kind !== 'dot' || !QV) {
+      box.hidden = true;
+      if (dotKey) { box.replaceChildren(); dotKey = null; dotApi = null; dotPending = null; }
+      return;
+    }
+    box.hidden = false;
+    var picture = v.doc && PICTURE_FILE.test(v.doc.url) ? 'doc' : v.slide ? 'slide' : '';
+    var key = [v.id, v.answerable, v.points, picture === 'doc' ? v.doc.url : '', picture === 'slide' ? v.slide.at + ':' + v.slide.shown + ':' + v.slide.text.length : ''].join('|');
+    var mine = v.mine && v.mine.dots ? v.mine.dots : [], all = v.count && v.count.dots ? v.count.dots : [];
+    // What this person just placed stays while their panel saves it.
+    if (dotPending && Date.now() - dotPending.at < 4000 && JSON.stringify(mine) !== JSON.stringify(dotPending.dots)) mine = dotPending.dots;
+    else dotPending = null;
+    if (key === dotKey && dotApi) { dotApi.set(mine, all); return; }
+    dotKey = key;
+    var svg = '';
+    if (picture === 'slide') { try { svg = v.slide.shown ? kit().frame(v.slide.text, v.slide.at, v.slide.shown) : (window.SlidesLib.render(kit(), v.slide.text)[v.slide.at] || ''); } catch (e) {} }
+    dotApi = QV.dotField({
+      svg: svg, url: picture === 'doc' ? v.doc.url : null, alt: picture === 'doc' ? v.doc.name : '', mine: mine, all: all, max: v.points,
+      onChange: v.answerable ? function (d) { dotPending = { dots: d, at: Date.now() }; act({ a: 'answer', id: v.id, dots: d }); } : null
+    });
+    box.replaceChildren(dotApi.el);
+  }
+
   // Each person can enlarge what sits beside a question on their own stage,
   // to read it, and put it back.
   var bigButton = $('[data-beside-big]');
@@ -789,7 +822,7 @@
     drawReactions({ floats: [], stance: st && st.total ? st : null });
   }
   function roomAct(a) {
-    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body });
+    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots });
     else if (a.a === 'deck') {
       editText = String(a.text || ''); store(TALK, editText);
       clearTimeout(deckTimer);
@@ -1110,7 +1143,7 @@
         // Stances only while the leader has them open, and never while a
         // question waits for this person's answer (Week 2: a learner pressed
         // Agree believing it answered).
-        var mineIn = v.mine && (v.mine.choice || (v.mine.picks || []).length || v.mine.body);
+        var mineIn = v.mine && (v.mine.choice || (v.mine.picks || []).length || (v.mine.dots || []).length || v.mine.body);
         var stanceOn = !!v.stances && !(v.mode === 'check' && v.answerable && !mineIn);
         if (!v.stances) stageStance = null;
         root.querySelectorAll('.stage-stance').forEach(function (b) { b.hidden = !stanceOn; b.setAttribute('aria-pressed', String(!!stageStance && b.getAttribute('data-stance-id') === stageStance)); });

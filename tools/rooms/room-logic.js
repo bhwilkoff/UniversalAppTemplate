@@ -8,7 +8,7 @@ export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt:
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
 const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook', 'video'];
-const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank'];
+const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot'];
 export const TAKE_OVER_MS = 60000;
 
 function text(v, n) { return String(v == null ? '' : v).replace(/\u0000/g, '').slice(0, n); }
@@ -135,6 +135,28 @@ export function watchCounts(room, now, live) {
   return out;
 }
 
+// A dot question's dots (assets/live-lib.js cleanDots keeps the same rule):
+// [{ x, y }], each from 0 to 1 across and down the picture, one to `max` of
+// them, or null when any is not a dot.
+export function cleanDots(list, max) {
+  if (!Array.isArray(list) || !list.length || list.length > max) return null;
+  const out = [];
+  for (const d of list) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    const { x, y } = d;
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return null;
+    out.push({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+  }
+  return out;
+}
+// Every dot placed, with nothing about who placed it or when: sorted across
+// the picture, so even the order they came in is gone.
+function allDots(answers) {
+  const out = [];
+  answers.forEach((a) => (a.dots || []).forEach((d) => out.push({ x: d.x, y: d.y })));
+  return out.sort((p, q) => p.x - q.x || p.y - q.y);
+}
+
 export function repoOk(owner, repo) { return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner || '') && /^[A-Za-z0-9._-]{1,100}$/.test(repo || '') && !/^\.+$/.test(repo); }
 
 // What everyone may see. Who answered what never leaves the room.
@@ -156,6 +178,8 @@ export function summary(room) {
     all.forEach((a) => { if (Array.isArray(a.order) && a.order.length === n) { count += 1; a.order.forEach((c, at) => { sum[c - 1] += at + 1; }); } });
     out.places = sum.map((s) => (count ? Math.round((s / count) * 100) / 100 : null));
   }
+  // The dots go to everyone only once the host reveals them; before, the count alone.
+  if (q.kind === 'dot' && q.reveal) out.dots = allDots(all);
   if (q.kind === 'words') {
     const by = {};
     all.forEach((a) => { const w = line(a.body, 60).toLowerCase(); if (w) by[w] = (by[w] || 0) + 1; });
@@ -198,9 +222,11 @@ export function hostWorks(room) {
   return { works: Object.keys(w).map((id) => ({ id, name: w[id].name, url: w[id].url, at: w[id].at })).sort((a, b) => a.at - b.at) };
 }
 
-// The words behind a question's count, for the host, with no names.
+// The words behind a question's count, for the host, with no names; for a dot
+// question, the dots, so the host sees them before revealing them.
 export function hostWords(room) {
   const q = room.question;
+  if (q && q.kind === 'dot') return { id: q.id, words: [], dots: allDots(Object.values(room.answers)) };
   if (!q || (q.kind !== 'short' && q.kind !== 'words')) return null;
   return { id: q.id, words: Object.values(room.answers).map((a) => a.body).filter(Boolean) };
 }
@@ -217,6 +243,10 @@ function cleanAnswer(q, m) {
     const order = m.order.map(Number);
     const ok = order.every((c) => Number.isInteger(c) && c >= 1 && c <= n) && new Set(order).size === n;
     return ok ? { order } : null;
+  }
+  if (q.kind === 'dot') {
+    const dots = cleanDots(m.dots, q.points || 1);
+    return dots ? { dots } : null;
   }
   if (q.kind === 'multi') {
     if (!Array.isArray(m.picks)) return null;
@@ -287,7 +317,7 @@ export function apply(room, who, m, now, opts) {
       const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
       if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
       room.seq += 1;
-      room.question = { id: 'q' + room.seq, kind, prompt, choices: kind === 'words' || kind === 'short' ? null : choices, points: kind === 'scale' ? int(m.points, 2, 10) : null, reveal: m.reveal === true, open: true };
+      room.question = { id: 'q' + room.seq, kind, prompt, choices: kind === 'words' || kind === 'short' || kind === 'dot' ? null : choices, points: kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
       room.answers = {}; room.show = 'question';
       return { room: true };
     }

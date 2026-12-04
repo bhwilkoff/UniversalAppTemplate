@@ -84,11 +84,11 @@
   }
 
   // The room as this part needs it, in short lines.
-  // r: { asking, answered, here, ready, help }.
+  // r: { asking, answered, here, ready, help, dots (the question is Put a dot on it) }.
   function roomLines(r) {
     r = r || {};
     var out = [];
-    if (r.asking && r.here) out.push({ key: 'answers', text: (r.answered || 0) + ' of ' + r.here + ' answered' });
+    if (r.asking && r.here) out.push({ key: 'answers', text: (r.answered || 0) + ' of ' + r.here + (r.dots ? ' placed dots' : ' answered') });
     if (r.ready) out.push({ key: 'ready', text: 'Ready to show: ' + r.ready });
     if (r.help) out.push({ key: 'help', text: 'Asking for help: ' + r.help });
     return out;

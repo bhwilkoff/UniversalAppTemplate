@@ -2478,6 +2478,33 @@ def main():
     check("short answers are only ever counted, never shown",
           outcome(as_user("bea"), k_short) == {"kind": "short", "total": 1})
     check("someone outside the cohort sees no results", outcome(as_user("dee"), k_words) is None)
+    # Put a dot on it (migration 20261203040000): a place on the part's
+    # picture, one to three dots each, shown with no names.
+    check("a dot question places one to three dots, and has no choices",
+          attempt(as_user("ben"), addq, (None, "dot", "Where is the bug?", None, 1, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "dot", "Where is the bug?", ["A", "B"], 1, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "dot", "Where is the bug?", None, 4, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "dot", "Where is the bug?", None, None, people["ben"])))
+    attempt(as_user("ben"), ask, (bc, b1, people["ben"], "dot", "Where do you stand?", None, 2, None)); k_dot = last_rows[0][0]
+    check("a student places their dots on the picture",
+          attempt(as_user("bea"), answer, (k_dot, bc, people["bea"], None, None, '[{"x": 0.25, "y": 0.5}, {"x": 1, "y": 0}]')))
+    check("and no more than the question allows, none off the picture, and nothing in a dot but where it is",
+          not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": 0.1, \"y\": 0.1}, {\"x\": 0.2, \"y\": 0.2}, {\"x\": 0.3, \"y\": 0.3}]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": 1.5, \"y\": 0}]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": -0.1, \"y\": 0}]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": 0.5}]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": 0.5, \"y\": 0.5, \"who\": \"bea\"}]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": \"0.5\", \"y\": 0.5}]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[[0.5, 0.5]]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[1]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[]' where check_id = %s returning id", (k_dot,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = null, choice = 1 where check_id = %s returning id", (k_dot,)))
+    attempt(as_user("hana"), answer, (k_dot, bc, people["hana"], None, None, '[{"x": 0.75, "y": 0.25}]'))
+    check("the teacher sees every dot, sorted across the picture, with no names",
+          outcome(as_user("ben"), k_dot) == {"kind": "dot", "total": 2, "dots": [{"x": 0.25, "y": 0.5}, {"x": 0.75, "y": 0.25}, {"x": 1, "y": 0}]})
+    check("a student sees no one's dots until the teacher shows them", outcome(as_user("bea"), k_dot) is None)
+    as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_dot,))
+    check("and then every dot, the same as the teacher", len(outcome(as_user("bea"), k_dot)["dots"]) == 3)
     scene = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, %s, 'question', 'Check', 5, %s::jsonb) returning id"
     check("a question scene carries its kind, its scale, and the bank question it came from",
           attempt(as_user("ben"), scene, (bc, b1, 0, json.dumps({"prompt": "How sure?", "kind": "scale", "points": 5, "options": ["Not at all", "Completely"], "question_id": str(own_q)}))))
@@ -2485,6 +2512,11 @@ def main():
           not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "kind": "essay"})))
           and not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "kind": "scale", "points": 12})))
           and not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "question_id": "not-an-id"}))))
+    check("a dot scene carries one to three dots, and a scale still needs three points",
+          attempt(as_user("ben"), scene, (bc, b1, 2, json.dumps({"prompt": "Where?", "kind": "dot", "points": 2})))
+          and attempt(as_user("ben"), scene, (bc, b1, 3, json.dumps({"prompt": "Where?", "kind": "dot"})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 4, json.dumps({"prompt": "Where?", "kind": "dot", "points": 4})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 4, json.dumps({"prompt": "x", "kind": "scale", "points": 2}))))
     as_user("ben").execute("delete from public.questions where id = %s", (cohort_q,))
     check("deleting a bank question leaves what was asked from it",
           rows_as("ben", "select question_id, prompt from public.live_checks where id = %s", (k_rank,)) == [(None, "Order these")])

@@ -8,8 +8,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const lib = require('../../assets/live-lib.js');
 
-test('there are six kinds, each with a name and a line', () => {
-  assert.deepEqual(lib.QUESTION_KINDS.map((k) => k.key), ['choice', 'multi', 'scale', 'words', 'rank', 'short']);
+test('there are seven kinds, each with a name and a line', () => {
+  assert.deepEqual(lib.QUESTION_KINDS.map((k) => k.key), ['choice', 'multi', 'scale', 'words', 'rank', 'dot', 'short']);
   lib.QUESTION_KINDS.forEach((k) => { assert.ok(k.name && k.line); assert.doesNotMatch(k.line, /—/); });
 });
 
@@ -116,4 +116,44 @@ test('the results name no one and are ready to draw', () => {
   const short = lib.results({ kind: 'short' }, { total: 5 });
   assert.equal(short.total, 5); assert.deepEqual(short.rows, []); assert.deepEqual(short.words, []);
   assert.equal(lib.results({ kind: 'choice', choices: ['A', 'B'] }, null).rows[0].share, 0);
+});
+
+test('a dot question places one to three dots each, and its scene keeps the count', () => {
+  assert.deepEqual(lib.parseQuestion({ kind: 'dot', prompt: ' Where do you stand? ', choices: 'ignored', points: '' }),
+    { kind: 'dot', prompt: 'Where do you stand?', choices: null, points: 1 });
+  assert.equal(lib.parseQuestion({ kind: 'dot', prompt: 'x', points: 3 }).points, 3);
+  assert.match(lib.parseQuestion({ kind: 'dot', prompt: 'x', points: 4 }).error, /one, two, or three/);
+  assert.match(lib.parseQuestion({ kind: 'dot', prompt: 'x', points: 0 }).error, /one, two, or three/);
+  const c = lib.sceneQuestion(lib.parseQuestion({ kind: 'dot', prompt: 'Where is the bug?', points: 2 }));
+  assert.deepEqual(c, { prompt: 'Where is the bug?', kind: 'dot', points: 2 });
+  assert.deepEqual(lib.fromScene(c), { kind: 'dot', prompt: 'Where is the bug?', choices: null, points: 2, question_id: null });
+  assert.equal(lib.questionFields({ kind: 'dot', prompt: 'x', points: 3 }).points, '3');
+  assert.equal(lib.questionFields({ kind: 'dot', prompt: 'x' }).points, '1');
+});
+
+test('a dot answer is up to the allowed count of points on the picture, each from 0 to 1', () => {
+  const one = { kind: 'dot', points: 1 }, three = { kind: 'dot', points: 3 };
+  assert.deepEqual(lib.answerRow(one, { dots: [{ x: 0.25, y: 0.123456 }] }), { choice: null, body: null, value: [{ x: 0.25, y: 0.1235 }] });
+  assert.match(lib.answerRow(one, { dots: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }] }).error, /one dot/);
+  assert.equal(lib.answerRow(three, { dots: [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0.5, y: 0.5 }] }).value.length, 3);
+  assert.match(lib.answerRow(three, { dots: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }] }).error, /up to 3/);
+  assert.match(lib.answerRow(one, { dots: [] }).error, /picture/);
+  assert.ok(lib.answerRow(one, { dots: [{ x: 1.2, y: 0.5 }] }).error);
+  assert.ok(lib.answerRow(one, { dots: [{ x: -0.1, y: 0.5 }] }).error);
+  assert.ok(lib.answerRow(one, { dots: [{ x: '0.5', y: 0.5 }] }).error);
+  assert.ok(lib.answerRow(one, { dots: [{ x: 0.5 }] }).error);
+  assert.ok(lib.answerRow({ kind: 'dot', points: 9 }, { dots: [{ x: 0.1, y: 0.1 }, { x: 0.2, y: 0.2 }] }).error);
+  assert.equal(lib.answerText(one, { value: [{ x: 0.5, y: 0.5 }] }), 'A dot placed');
+  assert.equal(lib.answerText(three, { value: [{ x: 0.5, y: 0.5 }, { x: 0.1, y: 0.1 }] }), '2 dots placed');
+  assert.equal(lib.answerText(three, { value: null }), null);
+});
+
+test('a dot question’s results are the dots alone, with nothing about who placed them', () => {
+  const r = lib.results({ kind: 'dot', points: 2 }, { kind: 'dot', total: 2, dots: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.8, who: 'Ada' }, { x: 3, y: 0 }, 'x'] });
+  assert.equal(r.total, 2);
+  assert.deepEqual(r.dots, [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.8 }]);
+  assert.deepEqual(r.rows, []);
+  assert.match(r.note, /up to 2 dots/);
+  assert.equal(lib.results({ kind: 'dot', points: 1 }, { total: 0 }).note, '');
+  assert.deepEqual(lib.results({ kind: 'dot', points: 1 }, null).dots, []);
 });

@@ -1,5 +1,5 @@
 // Pure helpers for the live session page (/live/): the "show your work"
-// queue and checks for understanding, with the question bank's six kinds. Tested in tools/test/live-lib.test.mjs.
+// queue and checks for understanding, with the question bank's seven kinds. Tested in tools/test/live-lib.test.mjs.
 (function (root) {
   // What a link is, read from its address alone, so a person can paste
   // anything from GitHub and the queue says what it is.
@@ -88,11 +88,34 @@
     { key: 'scale', name: 'A scale', line: 'Everyone picks a point on a scale, from three to ten points long.', points: true },
     { key: 'words', name: 'A few words', line: 'Everyone gives a word or a few, and the words show together, largest where most people agree.' },
     { key: 'rank', name: 'Put in order', line: 'Everyone puts the choices in their own order, first to last.', choices: true },
+    { key: 'dot', name: 'Put a dot on it', line: 'Everyone places a dot on the part’s slide or picture, and the dots show together, with no names.', dots: true },
     { key: 'short', name: 'In their own words', line: 'Everyone answers in a sentence or a few. Leaders read every answer and may show one, unnamed.' }
   ];
   var KIND_BY = {};
   QUESTION_KINDS.forEach(function (k) { KIND_BY[k.key] = k; });
   function questionKind(key) { return KIND_BY[key] || null; }
+
+  // A dot question's dots: one to three each, at most DOTS.
+  var DOTS = 3;
+  function dotCount(points) {
+    var n = Number(points);
+    return Number.isInteger(n) && n >= 1 && n <= DOTS ? n : 1;
+  }
+  // Dots as the database keeps them: [{ x, y }], each from 0 to 1 across
+  // and down the picture, at most `max`, or null when any is not a dot.
+  function cleanDots(list, max) {
+    var most = Number.isInteger(max) && max > 0 ? max : 1;
+    if (!Array.isArray(list) || !list.length || list.length > most) return null;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+      var x = d.x, y = d.y;
+      if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return null;
+      out.push({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+    }
+    return out;
+  }
 
   // A question's kind, for one asked before there were kinds too.
   function kindOf(q) {
@@ -127,6 +150,11 @@
       if (low.length > 60 || high.length > 60) return { error: 'Keep the words for each end under 60 characters.' };
       return { kind: kind, prompt: p, choices: low ? [low, high] : null, points: n };
     }
+    if (k.dots) {
+      var d = String(f.points == null || f.points === '' ? '1' : f.points).trim();
+      if (!/^[1-3]$/.test(d)) return { error: 'Each person places one, two, or three dots.' };
+      return { kind: kind, prompt: p, choices: null, points: Number(d) };
+    }
     return { kind: kind, prompt: p, choices: null, points: null };
   }
 
@@ -140,8 +168,8 @@
     var scale = kind === 'scale';
     return {
       kind: kind, prompt: q.prompt || '',
-      choices: scale ? '' : choices.join('\n'),
-      points: scale ? String(q.points || 5) : '5',
+      choices: scale || kind === 'dot' ? '' : choices.join('\n'),
+      points: scale ? String(q.points || 5) : kind === 'dot' ? String(dotCount(q.points)) : '5',
       low: scale ? choices[0] || '' : '', high: scale ? choices[1] || '' : '',
       question_id: q.question_id || null
     };
@@ -186,10 +214,15 @@
   // columns { choice, body, value }, or { error }.
   //   choice, scale: { choice: n }; short, words: { body }; multi:
   //   { picks: [n, ...] }; rank: { order: [n, ...] } (choice numbers,
-  //   counted from one).
+  //   counted from one); dot: { dots: [{ x, y }] }.
   function answerRow(q, input) {
     input = input || {};
     var kind = kindOf(q), n = (q.choices || []).length;
+    if (kind === 'dot') {
+      var max = dotCount(q.points), dots = cleanDots(input.dots, max);
+      if (!dots) return { error: Array.isArray(input.dots) && input.dots.length > max ? (max === 1 ? 'Place one dot.' : 'Place up to ' + max + ' dots.') : 'Put your dot on the picture.' };
+      return { choice: null, body: null, value: dots };
+    }
     if (kind === 'choice' || kind === 'scale') {
       var max = kind === 'scale' ? Number(q.points) : n;
       var c = Number(input.choice);
@@ -217,6 +250,10 @@
   function answerText(check, answer) {
     if (!answer) return null;
     var kind = kindOf(check), ch = check.choices || [];
+    if (kind === 'dot') {
+      var placed = Array.isArray(answer.value) ? answer.value.length : 0;
+      return placed ? (placed === 1 ? 'A dot placed' : placed + ' dots placed') : null;
+    }
     if (kind === 'choice') return ch[answer.choice - 1] || null;
     if (kind === 'scale') {
       if (answer.choice == null) return null;
@@ -234,14 +271,14 @@
 
   // The results with no names, from check_results, ready to draw:
   //   { kind, total, rows: [{ label, count, share, text }], words:
-  //     [{ word, count, size }], note }
+  //     [{ word, count, size }], dots: [{ x, y }], note }
   // rows are bars (choice, multi, scale, rank, the first place first for
   // rank); words a cloud, sized one to five; note one line about them.
   function results(check, summary) {
     var kind = kindOf(check), ch = check.choices || [];
     summary = summary || {};
     var total = Number(summary.total) || 0;
-    var out = { kind: kind, total: total, rows: [], words: [], note: '' };
+    var out = { kind: kind, total: total, rows: [], words: [], dots: [], note: '' };
     if (kind === 'choice' || kind === 'multi' || kind === 'scale') {
       var labels = kind === 'scale' ? scaleLabels(check) : ch;
       var counts = summary.counts || [];
@@ -262,6 +299,10 @@
         return { label: label, count: at == null ? 0 : at, share: share, text: at == null ? '' : 'about ' + (Math.round(at * 10) / 10) };
       }).sort(function (a, b) { return (a.text ? a.count : 99) - (b.text ? b.count : 99); });
       out.note = 'In the order people put them, on average, first at the top.';
+    } else if (kind === 'dot') {
+      // Every dot, with nothing about who placed it; one that is not a dot is left out.
+      out.dots = (Array.isArray(summary.dots) ? summary.dots : []).map(function (d) { return cleanDots([d], 1); }).filter(Boolean).map(function (d) { return d[0]; });
+      if (dotCount(check.points) > 1) out.note = 'Each person could place up to ' + dotCount(check.points) + ' dots.';
     } else if (kind === 'words') {
       var ws = (summary.words || []).filter(function (w) { return w && typeof w.word === 'string'; });
       var top = ws.reduce(function (m, w) { return Math.max(m, Number(w.count) || 0); }, 0);
@@ -350,7 +391,7 @@
   var lib = {
     classifyLink: classifyLink, itemLabel: itemLabel, queue: queue, canManage: canManage, parseCheck: parseCheck, tally: tally, answerText: answerText, counted: counted,
     QUESTION_KINDS: QUESTION_KINDS, questionKind: questionKind, kindOf: kindOf, parseQuestion: parseQuestion, questionFields: questionFields,
-    sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results,
+    sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
