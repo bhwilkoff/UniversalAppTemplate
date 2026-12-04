@@ -740,3 +740,15 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Note:** the leader's "Each room's work" shows the marked label and Put on stage. "Next" needs two rooms, which wasn't tested (one learner).
 - **Cleanup:** End breakouts, stage cleared, activity ended, both left, my tabs closed; no rooms open.
 **K7 now passed in real calls:** The rooms on the stage, Meet presence, the debrief, the size limit, and the fallback controls.
+
+### 2026-12-04, tick 33: open-room tools show their content in a real call
+- **Setup:** a new Meet call (`gtf-iurm-vgx`, benwilkoff@gmail.com, no cohort) gave the open-room lobby ("Teach this call together", Start a session, Your sessions). Started a session; it loaded "Base Rates and Regression".
+- **Run of show:** part 2 reads **"Model · The Positive Test"**. The fix that named model parts (it used to say "Website") holds live.
+- **Tools, Question:** the tool opened **with its content**:
+  - the question box;
+  - every answer kind (One choice, Any choices, A scale, A few words, Sentences, Put in order, Put a dot on it, Mark it up);
+  - the choices box, Show results as answers come in, and Ask everyone.
+
+  The blank-pane bug (the `.is-tool` rule) is fixed in a real call.
+- **Cleanup:** activity ended, call left, tab closed.
+- **Running:** the agents for (a) see answers after answering, (b) sort into groups, and K3 rows 19 and 17.
