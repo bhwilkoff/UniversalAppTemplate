@@ -503,3 +503,18 @@ Leader Browser 2 at 1044 × 653, @benhstest1, call gzg-fwhb-qtz, 10:20 to 10:27 
 - Both open steps hang on the app address, so the leader's single chip matches the learner's two steps. Consistent, not a bug.
 **Noticed:** the leader's own "Before the first session" list shows "Add Human Shaped to Google Meet · Optional" unticked for a leader who has opened the add-on many times. Their opens predate `note_addon_opened` (leaders write no `here` events for the backfill), so it ticks on their next open. To confirm next call.
 **Agent running:** recording breakout rooms (K5, route a).
+**Merged e0495d58 (agent): recording breakout rooms (K5, route a), as Ben chose.**
+- **Launch:** "Record the rooms" at launch, off by default and pool rooms only.
+- **Room card:** "Your leader has asked for this room to be recorded, for your leaders and this room only.", then **Record this room** (computers only) or **Not this time** (everyone).
+  - A decline is final for that launch and anonymous.
+  - A recording line names who is recording.
+- **Leader's list:** Recording (by whom), Not recorded, Recording declined, or Recorded.
+- **The recorder:** `/record/?g=` in room mode starts only after capture. It never sends the cohort-wide recording signal or writes the session's link.
+- **The file:** goes to the recorder's Drive, shared with meet@ (writer) and the leaders (readers). The session page's Rooms section plays it to leaders and that room's members.
+- **Watching only:** a test fails if the session reader ever touches room recordings.
+- **Migration** `20261204010000_room_recordings.sql` applied after the code shipped. `exchange_video_known` differs from live only by the room branch; anon can't start a recording.
+- **Tests:** 929/929; policy suite +37 checks.
+**Real call next:**
+- the ask on the room card;
+- Not this time, ending in "Recording declined" for the leader;
+- Record this room up to the screen picker. Choosing a tab in Chrome's picker is a native dialog, so the full recording may need Ben's hands.
