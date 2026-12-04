@@ -91,7 +91,110 @@
     return best ? best.id : null;
   }
 
-  var lib = { unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups };
+  // A name and an optional prompt for each of n rooms, as launch_breakouts
+  // takes them: a blank name is Room N, and no prompts at all is null.
+  function labels(n, names, prompts) {
+    function clean(t, most) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, most); }
+    var out = { names: [], prompts: [] };
+    for (var i = 0; i < n; i++) {
+      out.names.push(clean(names && names[i], 60) || 'Room ' + (i + 1));
+      out.prompts.push(clean(prompts && prompts[i], 300));
+    }
+    if (!out.prompts.some(Boolean)) out.prompts = null;
+    return out;
+  }
+
+  // Every launch kept in the database, newest first. A launch's rooms end
+  // together (end_breakouts stamps one ended_at), so the session and that
+  // time name a launch; the rows come from groups with group_members.
+  function launches(rows) {
+    var byKey = {}, list = [];
+    (rows || []).forEach(function (g) {
+      if (!g || !g.breakout || !g.ended_at) return;
+      var key = (g.session_id || '') + '|' + g.ended_at;
+      var l = byKey[key];
+      if (!l) { l = byKey[key] = { session: g.session_id || null, endedAt: g.ended_at, rooms: [] }; list.push(l); }
+      l.rooms.push({ name: String(g.name || ''), members: (g.group_members || []).map(function (m) { return m.user_id; }) });
+    });
+    list.forEach(function (l) { l.rooms.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }); });
+    return list.sort(function (a, b) { return Date.parse(b.endedAt) - Date.parse(a.endedAt); });
+  }
+
+  // Which launches the setup offers again: the newest in this session (Same
+  // rooms as last time) and the newest of the latest earlier session that
+  // had rooms (Rooms from Week N).
+  function toRelaunch(rows, sessionId) {
+    var all = launches(rows);
+    var last = all.filter(function (l) { return l.session === sessionId; })[0] || null;
+    var earlier = all.filter(function (l) { return l.session && l.session !== sessionId; })[0] || null;
+    return { last: last, earlier: earlier };
+  }
+
+  // A kept launch as rooms for the people here: each room keeps its name and
+  // whoever of it is here, and a room nobody here was in stays closed.
+  // People who were in none wait to be placed (Put in Room N).
+  function again(launch, hereIds) {
+    var here = {};
+    (hereIds || []).forEach(function (id) { here[id] = true; });
+    var rooms = [], names = [];
+    ((launch && launch.rooms) || []).forEach(function (r) {
+      var ids = r.members.filter(function (id) { return here[id]; });
+      if (ids.length) { rooms.push(ids); names.push(r.name); }
+    });
+    return rooms.length ? { rooms: rooms, names: names } : null;
+  }
+
+  // When each person was first seen in each room this launch, from presence,
+  // so the leader can tell someone who came back from someone who never went.
+  // been is { 'groupId:userId': ms }; returns a new map.
+  function noteArrivals(groups, presence, been, now) {
+    var out = Object.assign({}, been || {});
+    (groups || []).forEach(function (g) {
+      arrived(g, presence).here.forEach(function (id) { var k = g.id + ':' + id; if (!out[k]) out[k] = now; });
+    });
+    return out;
+  }
+
+  // Who of a room is there, and who has come back to the main call after
+  // being in it (their panel is open in the main call, and not in the room).
+  function whereNow(group, presence, been) {
+    var a = arrived(group, presence), back = [];
+    (group.group_members || []).forEach(function (m) {
+      var id = m.user_id;
+      if (a.here.indexOf(id) >= 0 || !(been || {})[group.id + ':' + id]) return;
+      var mine = [].concat((presence || {})[id] || []);
+      if (mine.some(function (p) { return p && !p.room; })) back.push(id);
+    });
+    return { here: a.here, total: a.total, back: back };
+  }
+
+  function minutes(ms) { var m = Math.floor(Math.max(0, ms) / 60000); return m === 1 ? '1 minute' : m + ' minutes'; }
+  function agoText(ms) {
+    var m = Math.floor(Math.max(0, ms) / 60000);
+    return m < 1 ? 'just now' : m === 1 ? '1 minute ago' : m + ' minutes ago';
+  }
+
+  // The last thing a room did, from what the panel already reads (saved
+  // work, a help request, a turn on the room board, someone arriving), and
+  // whether it has been quiet: nothing since launch, or since the last thing,
+  // for quietMs. events: [{ what, at }]; since: when the rooms launched.
+  function roomActivity(events, since, now, quietMs) {
+    var last = null;
+    (events || []).forEach(function (e) {
+      if (!e || !isFinite(e.at) || e.at < since || e.at > now + 60000) return;
+      if (!last || e.at > last.at) last = e;
+    });
+    var from = last ? last.at : since, idle = now - from;
+    var quiet = isFinite(idle) && idle >= quietMs;
+    return {
+      text: last ? last.what + ', ' + agoText(now - last.at) : null,
+      quiet: quiet,
+      quietText: quiet ? (last ? 'Nothing new for ' : 'Nothing yet after ') + minutes(idle) : null
+    };
+  }
+
+  var lib = { unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
+    labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

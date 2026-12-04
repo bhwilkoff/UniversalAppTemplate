@@ -55,8 +55,12 @@
     if (!roomsNewer && lastBack && !lastBack.cleared_at && t - ms(lastBack.created_at) < BACK_FOR_MS) out.together = lastBack;
     // A note to every room shows only while those rooms run, and only one
     // sent after they launched, so last week's never reaches this week's.
-    var note = newest('note');
-    out.note = out.rooms && note && ms(note.created_at) >= ms(out.rooms.created_at) ? note : null;
+    // A note naming a room (group_id) reaches that room alone.
+    var since = out.rooms ? ms(out.rooms.created_at) : null;
+    var notes = out.rooms ? fresh.filter(function (r) { return r.kind === 'note' && !r.cleared_at && ms(r.created_at) >= since; }) : [];
+    out.note = notes.filter(function (r) { return !r.group_id; })[0] || null;
+    out.roomNotes = {};
+    notes.forEach(function (r) { if (r.group_id && !out.roomNotes[r.group_id]) out.roomNotes[r.group_id] = r; });
     // A timed card goes a minute after its time runs out, so its words
     // ("5 minutes left") never sit beside Time is up for long (found in
     // the loop's live Meet test).
@@ -126,11 +130,18 @@
   function roomsFor(groups, meId, teaching) {
     var list = (groups || []).map(function (g) {
       var mine = (g.group_members || []).some(function (m) { return m.user_id === meId; });
-      return { id: g.id, name: g.name, url: /^https:\/\//.test(g.meet_url || '') ? g.meet_url : null, mine: mine };
+      return { id: g.id, name: g.name, prompt: g.prompt || null, url: /^https:\/\//.test(g.meet_url || '') ? g.meet_url : null, mine: mine };
     }).filter(function (r) { return teaching || r.mine; });
     return list.sort(function (a, b) {
       return (b.mine - a.mine) || String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase());
     });
+  }
+
+  // The leader's notes a room's panel shows: one to this room and one to
+  // every room, the newest first.
+  function notesFor(st, groupId) {
+    var mine = groupId && st && st.roomNotes ? st.roomNotes[groupId] || null : null;
+    return [mine, st && st.note].filter(Boolean).sort(newestFirst);
   }
 
   // Who is on stage: the first person presents, and the rest respond.
@@ -365,7 +376,7 @@
   var lib = {
     STALE_MS: STALE_MS, BACK_FOR_MS: BACK_FOR_MS, WARN_S: WARN_S, POLL_MS: POLL_MS, DEFAULT_CARDS: DEFAULT_CARDS,
     state: state, countdown: countdown, clock: clock, where: where, screen: screen, nextTick: nextTick,
-    roomsFor: roomsFor, stageRoles: stageRoles, stageText: stageText, stagePeople: stagePeople, list: list,
+    roomsFor: roomsFor, notesFor: notesFor, stageRoles: stageRoles, stageText: stageText, stagePeople: stagePeople, list: list,
     parseMinutes: parseMinutes, parseCard: parseCard, endsAt: endsAt, extend: extend,
     presets: presets, isSaved: isSaved, presetLabel: presetLabel, sessionFor: sessionFor,
     parseShare: parseShare, percent: percent, shareText: shareText, controlsHtml: controlsHtml

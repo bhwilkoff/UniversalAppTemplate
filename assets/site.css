@@ -3732,6 +3732,21 @@ a.person-name:hover { text-decoration: underline; }
 .breakouts-waiting { list-style: none; padding: 0; margin: 0 0 0.5rem; display: grid; gap: 6px; }
 .breakouts-waiting li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .breakouts-move { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; margin: 0.4rem 0; }
+/* Breakouts, second round (2026-12-03): a name and prompt per room, who is back, what each room is doing. */
+.breakouts-plan { display: grid; gap: 10px; }
+.breakouts-room-setup { display: grid; gap: 4px; border: 1px solid var(--rule); border-radius: 8px; padding: 8px; }
+.breakouts-room-setup input { min-height: 34px; font: inherit; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink); padding: 0 0.5rem; width: 100%; box-sizing: border-box; }
+.breakouts-room-setup .breakouts-room-input { font-weight: 600; }
+.breakouts-room-setup .breakouts-people { margin: 2px 0 0; }
+.breakouts-room-setup .breakouts-people li > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breakouts-room-setup .breakouts-people select { flex: 0 0 auto; width: auto; max-width: 9rem; }
+.breakouts-prompt, .signal-prompt { font-style: italic; }
+.signal-prompt, .signal-room { margin: 0.35rem 0 0; }
+.breakouts-back { color: var(--accent); }
+.breakouts-rooms li.is-quiet { border: 1px dashed var(--muted); border-radius: 8px; padding: 0.4rem 0.5rem; }
+.breakouts-quiet { font-weight: 600; }
+.breakouts-note-send { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.breakouts-note-send select { min-height: 32px; font: inherit; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink); max-width: 60%; }
 .p2-mini-stage.is-video { aspect-ratio: auto; height: 320px; max-height: none; }
 .p2-mini-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
 html.stage-in-panel .stage-reacts, html.stage-in-panel .stage-ask, html.stage-in-panel .stage-rooms { display: none !important; }

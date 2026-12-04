@@ -3,7 +3,8 @@
 // person presses one button and opens the add-on in their room, and Call
 // everyone back tells those panels to return. The leader stays in the main call
 // and sees it all here. Breakouts.start({ db, mount, cohort, session, people,
-// groups(), presence(), signals, reload() }) returns { draw() }.
+// groups(), allGroups(), presence(), signals, reload(), sessionName(id),
+// roomPlaces() }) returns { draw() }.
 (function () {
   var L = window.BreakoutsLib;
   if (!L) return;
@@ -12,7 +13,8 @@
 
   function start(o) {
     var overTimer = null, workTimer = null;
-    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '';
+    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [];
+    var QUIET_MS = 5 * 60000;
 
     function everyone() { return o.people(); }
     function stable() { return o.groups().filter(function (g) { return !g.breakout && /^https:/.test(g.meet_url || ''); }); }
@@ -43,38 +45,35 @@
 
     function status(text) { said = text || ''; var s = box.querySelector('[data-breakout-status]'); if (s) s.textContent = said; }
 
-    // The rooms last launched in this session, kept in this browser, so the
-    // same groups can meet again (Course Builder's Re-run Breakout). Only
-    // people still in the call go back; anyone new waits to be placed.
-    var LAST = 'hs-breakout-last:' + o.session.id;
-    function lastRooms() {
-      var kept = null;
-      try { kept = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (e) {}
-      if (!Array.isArray(kept) || !kept.length) return null;
-      var here = {};
-      everyone().forEach(function (p) { here[p.id] = true; });
-      var rooms = kept.map(function (r) { return (Array.isArray(r) ? r : []).filter(function (id) { return here[id]; }); }).filter(function (r) { return r.length; });
-      return rooms.length ? rooms : null;
+    // Rooms launched before, read from the kept, ended rooms (not this
+    // browser), so any leader on any device can launch them again: the last
+    // launch in this session, and the latest earlier session's. Only people
+    // still in the cohort go back; anyone new waits to be placed.
+    function relaunch() {
+      var pick = L.toRelaunch(o.allGroups ? o.allGroups() : [], o.session.id), ids = everyone().map(function (p) { return p.id; });
+      return { last: pick.last && L.again(pick.last, ids), earlier: pick.earlier && L.again(pick.earlier, ids), earlierSession: pick.earlier ? pick.earlier.session : null };
     }
     // The cohort's own groups, named once and kept on the cohort.
     function saved() {
       var kept = Array.isArray(o.cohort.groups) ? o.cohort.groups.filter(function (g) { return g && Array.isArray(g.members) && g.members.length; }) : [];
       return kept.length ? kept : L.standingGroups(o.groups ? o.groups() : []);
     }
-    function launch(again, given) {
+    // A room's prompt goes with its place in the setup's list, whichever
+    // rooms launch, so a prompt typed before Same rooms as last time still goes.
+    function launch(given) {
       var mins = Number(minutesSet ? minutes : preset().minutes || minutes);
-      var rooms = given ? given.rooms : again === true ? lastRooms() : plan();
-      if (!rooms || !rooms.length) { status('No rooms from earlier in this session.'); return; }
+      var rooms = given ? given.rooms : plan();
+      if (!rooms || !rooms.length) { status('No one to put in rooms yet.'); return; }
       status('Launching…');
-      if (!stable().length) { try { localStorage.setItem(LAST, JSON.stringify(rooms)); } catch (e) {} }
-      var args = { session: o.session.id, rooms: rooms };
-      if (given && given.names) args.names = given.names;
+      var lab = L.labels(rooms.length, given ? given.names : roomNames, roomPrompts);
+      var args = { session: o.session.id, rooms: rooms, names: lab.names };
+      if (lab.prompts) args.prompts = lab.prompts;
       var ready = stable().length ? Promise.resolve({}) : o.db.rpc('launch_breakouts', args);
       Promise.resolve(ready).then(function (r) {
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
         return o.reload().then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
-        }).then(function () { placed = {}; status(''); draw(); });
+        }).then(function () { placed = {}; roomPrompts = []; status(''); draw(); });
       });
     }
     // Call everyone back gives the rooms thirty seconds to finish (Meet's own
@@ -88,11 +87,13 @@
       o.db.from('live_signals').update({ ends_at: new Date(Date.now() + 30000).toISOString() }).eq('id', st.rooms.id)
         .then(function () { return o.signals.refresh(); }).then(draw);
     }
-    function sendNote(text, said) {
+    function sendNote(text, said, room) {
       var body = String(text || '').replace(/\s+/g, ' ').trim();
       if (!body) { said.textContent = 'Write the message first.'; return Promise.resolve(false); }
       if (body.length > 200) { said.textContent = 'At most 200 characters.'; return Promise.resolve(false); }
-      return o.db.from('live_signals').insert({ cohort_id: o.cohort.id, session_id: o.session.id, created_by: o.meId, kind: 'note', body: body })
+      var row = { cohort_id: o.cohort.id, session_id: o.session.id, created_by: o.meId, kind: 'note', body: body };
+      if (room) row.group_id = room;
+      return o.db.from('live_signals').insert(row)
         .then(function (r) { said.textContent = r.error ? 'Not sent: ' + r.error.message : ''; return o.signals.refresh().then(function () { return !r.error; }); });
     }
     // Each room's group workbook so far, read at most every fifteen seconds.
@@ -154,29 +155,44 @@
         fixed.forEach(function (g) { fl.appendChild(el('li', null, g.name)); });
         d.appendChild(fl);
       } else {
-        var list = el('ul', 'breakouts-people');
+        var list = el('div', 'breakouts-plan');
         rooms.forEach(function (room, i) {
+          var r = el('div', 'breakouts-room-setup');
+          var nm = el('input', 'breakouts-room-input'); nm.type = 'text'; nm.maxLength = 60;
+          nm.value = roomNames[i] != null ? roomNames[i] : 'Room ' + (i + 1);
+          nm.setAttribute('aria-label', 'Name of room ' + (i + 1));
+          nm.addEventListener('input', function () { roomNames[i] = nm.value; });
+          var pr = el('input', 'breakouts-room-prompt'); pr.type = 'text'; pr.maxLength = 300;
+          pr.value = roomPrompts[i] || ''; pr.placeholder = 'Prompt for this room';
+          pr.setAttribute('aria-label', 'Prompt for room ' + (i + 1));
+          pr.addEventListener('input', function () { roomPrompts[i] = pr.value; });
+          r.appendChild(nm); r.appendChild(pr);
+          var ul = el('ul', 'breakouts-people');
           room.forEach(function (id) {
             var who = everyone().filter(function (p) { return p.id === id; })[0];
             var li = el('li');
             li.appendChild(el('span', null, who ? who.name : 'Someone'));
             var sel = el('select');
             sel.setAttribute('aria-label', 'Room for ' + (who ? who.name : 'this person'));
-            rooms.forEach(function (_, k) { sel.appendChild(new Option('Room ' + (k + 1), String(k))); });
+            rooms.forEach(function (_, k) { sel.appendChild(new Option(String(roomNames[k] || '').trim() || 'Room ' + (k + 1), String(k))); });
             sel.value = String(i);
             sel.addEventListener('change', function () { placed[id] = Number(sel.value); d.open = true; draw(true); });
             li.appendChild(sel);
-            list.appendChild(li);
+            ul.appendChild(li);
           });
+          r.appendChild(ul);
+          list.appendChild(r);
         });
         d.appendChild(list);
       }
       var acts = el('div', 'actions');
-      acts.appendChild(button('Launch breakouts', 'btn-primary', function () { launch(false); }));
+      acts.appendChild(button('Launch breakouts', 'btn-primary', function () { launch(); }));
       if (!fixed.length && saved().length) acts.appendChild(button('Launch the cohort’s groups', 'btn-secondary', function () {
-        launch(false, L.fromGroups(saved(), everyone().map(function (p) { return p.id; })));
+        launch(L.fromGroups(saved(), everyone().map(function (p) { return p.id; })));
       }));
-      if (!stable().length && lastRooms()) acts.appendChild(button('Same rooms as last time', 'btn-secondary', function () { launch(true); }));
+      var before = fixed.length ? {} : relaunch();
+      if (before.last) acts.appendChild(button('Same rooms as last time', 'btn-secondary', function () { launch(before.last); }));
+      if (before.earlier && o.sessionName) acts.appendChild(button('Rooms from ' + o.sessionName(before.earlierSession), 'btn-secondary', function () { launch(before.earlier); }));
       acts.appendChild(button('Practice with pretend learners', 'btn-secondary', startPractice));
       d.appendChild(acts);
       if (!fixed.length) d.appendChild(keepForm(rooms, d));
@@ -213,39 +229,78 @@
       wrap.appendChild(f);
       return wrap;
     }
-
-    function ago(t) {
-      var s = Math.max(0, Math.round((Date.now() - t) / 1000));
-      return s < 60 ? 'just now' : Math.round(s / 60) + (Math.round(s / 60) === 1 ? ' minute ago' : ' minutes ago');
-    }
-    // A message every room's panel shows while the rooms run.
-    function noteForm(note) {
+    // A message every room's panel shows while the rooms run, or one room's
+    // alone (K1 row 16).
+    function noteForm(st) {
       var f = el('form', 'cohort-form breakouts-note');
-      var lab = el('label', null, 'Message every room');
+      var lab = el('label', null, 'Message');
       var inp = el('input'); inp.type = 'text'; inp.maxLength = 200;
       lab.appendChild(inp); f.appendChild(lab);
-      var acts = el('div', 'actions'), said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
-      var go = el('button', 'btn-secondary small', 'Send to every room'); go.type = 'submit';
+      var open = o.groups().filter(function (g) { return g.breakout; });
+      var to = el('select'); to.setAttribute('aria-label', 'Send to');
+      to.appendChild(new Option('Every room', ''));
+      open.forEach(function (g) { to.appendChild(new Option(g.name, g.id)); });
+      var acts = el('div', 'actions breakouts-note-send'), said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
+      var go = el('button', 'btn-secondary small', 'Send'); go.type = 'submit';
+      if (open.length) acts.appendChild(to);
       acts.appendChild(go); acts.appendChild(said); f.appendChild(acts);
-      if (note) f.appendChild(el('p', 'small', 'Every room sees: \u201c' + note.body + '\u201d'));
+      if (st.note) f.appendChild(el('p', 'small', 'Every room sees: \u201c' + st.note.body + '\u201d'));
+      open.forEach(function (g) {
+        var n = st.roomNotes && st.roomNotes[g.id];
+        if (n) f.appendChild(el('p', 'small', g.name + ' sees: \u201c' + n.body + '\u201d'));
+      });
       f.addEventListener('submit', function (ev) {
         ev.preventDefault(); go.disabled = true;
-        sendNote(inp.value, said).then(function (ok) { go.disabled = false; if (ok) { inp.value = ''; draw(); } });
+        sendNote(inp.value, said, to.value || null).then(function (ok) { go.disabled = false; if (ok) { inp.value = ''; draw(); } });
       });
       return f;
     }
     function statusLine() { var s = el('p', 'small', said); s.setAttribute('data-breakout-status', ''); s.setAttribute('role', 'status'); return s; }
 
-    function list(presence) {
+    // When each person first reached each room this launch, kept for the
+    // tab so a redraw or a reload still tells who came back from who never went.
+    var been = {}, beenFor = null;
+    function track(st, presence) {
+      var key = 'hs-breakout-been:' + st.rooms.id;
+      if (beenFor !== key) { beenFor = key; been = {}; try { been = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {} }
+      var next = L.noteArrivals(o.groups().filter(function (g) { return g.breakout; }), presence, been, Date.now());
+      if (JSON.stringify(next) !== JSON.stringify(been)) { been = next; try { sessionStorage.setItem(key, JSON.stringify(been)); } catch (e) {} }
+    }
+    // What a room has done, from what this panel already reads: its saved
+    // work, its help requests, its turns on the room board, and arrivals.
+    // Nothing about anyone's microphone or camera.
+    function activityOf(g, st) {
+      var ids = (g.group_members || []).map(function (m) { return m.user_id; }), ev = [];
+      var w = work[g.id]; if (w && w.at) ev.push({ what: 'Saved work', at: w.at });
+      (o.requests ? o.requests() : []).forEach(function (r) {
+        if (r.kind === 'help' && (ids.indexOf(r.user_id) >= 0 || r.body === g.name)) ev.push({ what: 'Asked for help', at: Date.parse(r.created_at) });
+      });
+      var place = o.roomPlaces ? (o.roomPlaces() || {})[g.id] : null;
+      if (place && place.stepAt) ev.push({ what: 'Took a turn on the room board', at: Date.parse(place.stepAt) });
+      if (place && place.helpAt) ev.push({ what: 'Asked for help', at: Date.parse(place.helpAt) });
+      Object.keys(been).forEach(function (k) {
+        if (k.indexOf(g.id + ':') === 0) ev.push({ what: o.nameOf(k.slice(g.id.length + 1)) + ' arrived', at: been[k] });
+      });
+      return L.roomActivity(ev, Date.parse(st.rooms.created_at), Date.now(), QUIET_MS);
+    }
+
+    function list(presence, st) {
       var ul = el('ul', 'breakouts-rooms');
       roomsNow().forEach(function (g) {
-        var a = L.arrived(g, presence), li = el('li');
+        var a = L.whereNow(g, presence, been), li = el('li');
         var names = (g.group_members || []).map(function (m) { return o.nameOf(m.user_id); }).join(', ');
         li.appendChild(el('span', 'breakouts-room-name', g.name));
+        if (g.prompt) li.appendChild(el('span', 'small breakouts-prompt', g.prompt));
         li.appendChild(el('span', 'small', a.here.length + ' of ' + a.total + ' there'));
         if (names) li.appendChild(el('span', 'small breakouts-names', names));
+        if (a.back.length) li.appendChild(el('span', 'small breakouts-back', 'Back in the main room: ' + a.back.map(o.nameOf).join(', ')));
         var w = work[g.id];
-        if (g.breakout) li.appendChild(el('span', 'small', w ? w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook, last saved ' + ago(w.at) : 'Nothing saved in their workbook yet'));
+        if (g.breakout && w) li.appendChild(el('span', 'small', w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook'));
+        if (g.breakout && st && st.rooms) {
+          var act = activityOf(g, st);
+          if (act.text) li.appendChild(el('span', 'small breakouts-activity', act.text));
+          if (act.quiet) { li.classList.add('is-quiet'); li.appendChild(el('strong', 'small breakouts-quiet', act.quietText)); }
+        }
         var h = helpFor(g);
         if (h) { li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', o.nameOf(h.user_id) + ' asks you to come')); }
         if (/^https:/.test(g.meet_url || '')) { var v = el('a', 'btn-secondary small', 'Visit'); v.href = g.meet_url; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
@@ -314,14 +369,16 @@
     var practice = null, practiceTimer = null, nowTimer = null;
     function startPractice() {
       var names = ['Ada', 'Bea', 'Cal', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy'];
-      practice = { ends: Date.now() + 3 * 60000, note: null, help: null, work: {}, rooms: [0, 1, 2].map(function (i) {
+      practice = { started: Date.now(), ends: Date.now() + 3 * 60000, note: null, help: null, work: {}, at: {}, rooms: [0, 1, 2].map(function (i) {
         return { id: 'practice-' + i, name: 'Room ' + (i + 1), people: names.slice(i * 3, i * 3 + 3).map(function (n) { return n + ' (pretend)'; }) };
       }) };
       clearInterval(practiceTimer);
       practiceTimer = setInterval(function () {
         if (!practice) { clearInterval(practiceTimer); return; }
-        var r = practice.rooms[Math.floor(Math.random() * 3)];
+        // The third room never saves, so a leader sees a quiet room flagged.
+        var r = practice.rooms[Math.floor(Math.random() * 2)];
         practice.work[r.id] = (practice.work[r.id] || 0) + 1;
+        practice.at[r.id] = Date.now();
         if (!practice.help && Date.now() > practice.ends - 2.5 * 60000) practice.help = practice.rooms[1].people[0];
         if (!box.querySelector('input:focus')) draw();
       }, 8000);
@@ -339,7 +396,11 @@
         li.appendChild(el('span', 'small', '3 of 3 there'));
         li.appendChild(el('span', 'small breakouts-names', r.people.join(', ')));
         var n = practice.work[r.id] || 0;
-        li.appendChild(el('span', 'small', n ? n + (n === 1 ? ' answer' : ' answers') + ' in their workbook' : 'Nothing saved in their workbook yet'));
+        if (n) li.appendChild(el('span', 'small', n + (n === 1 ? ' answer' : ' answers') + ' in their workbook'));
+        // Practice runs three minutes, so a room is quiet after one.
+        var act = L.roomActivity(practice.at[r.id] ? [{ what: 'Saved work', at: practice.at[r.id] }] : [], practice.started, Date.now(), 60000);
+        if (act.text) li.appendChild(el('span', 'small breakouts-activity', act.text));
+        if (act.quiet) { li.classList.add('is-quiet'); li.appendChild(el('strong', 'small breakouts-quiet', act.quietText)); }
         if (practice.help && r.people.indexOf(practice.help) >= 0) {
           li.classList.add('is-asking');
           li.appendChild(el('strong', 'breakouts-help', practice.help + ' asks you to come'));
@@ -377,7 +438,8 @@
       else if (st.rooms && st.rooms.ends_at) { clearTimeout(overTimer); overTimer = setTimeout(function () { draw(); }, Math.max(1000, Date.parse(st.rooms.ends_at) - Date.now() + 500)); }
       if (st.rooms && !over) {
         box.appendChild(el('h3', null, 'In breakouts'));
-        box.appendChild(list(presence));
+        track(st, presence);
+        box.appendChild(list(presence, st));
         box.appendChild(placeBox(presence));
         box.appendChild(statusLine());
         var acts = el('div', 'actions');
@@ -390,14 +452,19 @@
         acts.appendChild(button(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'btn-primary', callBack));
         acts.appendChild(button('Add 5 minutes', 'btn-secondary', more));
         box.appendChild(acts);
-        box.appendChild(noteForm(st.note));
+        box.appendChild(noteForm(st));
         readWork();
         // Nothing tells this panel when a room saves, so it reads again while
         // the rooms run (found in the breakout test: the count never moved).
-        if (!workTimer) workTimer = setInterval(function () { if (o.signals.state().rooms) readWork(); else { clearInterval(workTimer); workTimer = null; } }, 15000);
+        // The same beat redraws, so how long ago, and a quiet room, stay true.
+        if (!workTimer) workTimer = setInterval(function () {
+          if (!o.signals.state().rooms) { clearInterval(workTimer); workTimer = null; return; }
+          readWork();
+          if (!box.querySelector('select:focus, input:focus')) draw();
+        }, 15000);
       } else if (over || st.together || o.groups().some(function (g) { return g.breakout; })) {
         box.appendChild(el('h3', null, over || st.together ? 'Coming back' : 'Breakouts are over'));
-        if (over || st.together) box.appendChild(list(presence));
+        if (over || st.together) box.appendChild(list(presence, null));
         var waiting = roomsNow().reduce(function (n, g) { return n + L.arrived(g, presence).here.length; }, 0);
         box.appendChild(el('p', 'small', waiting ? waiting + ' still in a room' : 'No one is in a room'));
         var acts2 = el('div', 'actions');

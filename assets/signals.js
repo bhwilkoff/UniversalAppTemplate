@@ -70,7 +70,7 @@
       var now = Date.now(), coarse = reduced();
       st = K.state(rows, now);
       var w = K.where(st, now, coarse), sc = K.screen(st, now, coarse);
-      var next = [w && w.kind, w && w.because, w && w.warn, w && w.signal.id, st.card && st.card.id, st.note && st.note.id, asked && asked.id, st.stage && st.stage.id,
+      var next = [w && w.kind, w && w.because, w && w.warn, w && w.signal.id, st.card && st.card.id, st.note && st.note.id, Object.keys(st.roomNotes || {}).map(function (k) { return st.roomNotes[k].id; }).join(','), asked && asked.id, st.stage && st.stage.id,
         st.recording && st.recording.id, st.talk && st.talk.id, note && note.teacher_talk_share, sc && sc.kind, sc && sc.clock && sc.clock.done, coarse].join('|');
       if (force || next !== sig) {
         sig = next;
@@ -165,19 +165,24 @@
         if (opts.inRoom && opts.inRoom()) box.appendChild(el('p', 'small', 'Then leave this room.'));
         return;
       }
-      // In a room's own call there is nowhere to go: its time is what matters.
+      // In a room's own call its name, its prompt, and its time are what
+      // matter, and the way back is always there (K1 row 15), as in Meet's own.
       if (opts.inRoom && opts.inRoom()) {
-        box.appendChild(el('p', 'signal-title', 'You are in your room'));
+        var here = opts.roomGroup ? opts.roomGroup() : null;
+        if (here && here.name) box.appendChild(el('p', 'p2-label', 'Your room'));
+        box.appendChild(el('p', 'signal-title', here && here.name ? here.name : 'You are in your room'));
+        if (here && here.prompt) box.appendChild(el('p', 'signal-prompt', here.prompt));
         if (w.signal.ends_at) box.appendChild(el('p', 'signal-time')).appendChild(clockFor(w.signal.ends_at, now, coarse, ''));
         if (w.clock && w.clock.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main room when the clock reaches zero.'));
         else if (w.warn) box.appendChild(el('p', null, 'Two minutes left: finish the thought you are on, and save what your room made.'));
-        if (st.note) {
+        K.notesFor(st, here && here.id).forEach(function (note) {
           var n = el('div', 'signal-note');
-          n.appendChild(el('p', 'p2-label', 'From your leader'));
-          n.appendChild(el('p', null, st.note.body));
+          n.appendChild(el('p', 'p2-label', note.group_id ? 'From your leader, to your room' : 'From your leader, to every room'));
+          n.appendChild(el('p', null, note.body));
           box.appendChild(n);
-        }
+        });
         box.appendChild(helpControl());
+        if (mainUrl) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', mainUrl)); box.appendChild(way); }
         return;
       }
       var who = opts.memberId ? opts.memberId() : opts.meId;
@@ -200,6 +205,13 @@
         title.textContent = 'Everyone is going to their groups’ rooms';
         box.appendChild(el('p', null, 'Your group has no room of its own yet, so stay in the main room.'));
         return;
+      }
+      if (!opts.teaching && mine.name) {
+        var named = el('p', 'signal-room');
+        named.appendChild(document.createTextNode('Your room: '));
+        named.appendChild(el('strong', null, mine.name));
+        box.appendChild(named);
+        if (mine.prompt) box.appendChild(el('p', 'signal-prompt', mine.prompt));
       }
       var acts2 = el('div', 'actions');
       rooms.forEach(function (r) {

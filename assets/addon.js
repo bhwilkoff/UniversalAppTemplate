@@ -2040,6 +2040,11 @@
       db: db, mount: $('[data-breakouts]'), cohort: S.cohort, session: S.session, signals: S.signals, nameOf: nameOf,
       meId: S.me.id, requests: function () { return S.requests || []; },
       groups: function () { return S.groups; }, presence: function () { return S.presence || {}; }, reload: reloadGroups,
+      allGroups: function () { return S.allGroups || []; }, roomPlaces: function () { return S.roomPlaces || {}; },
+      sessionName: function (id) {
+        var s = (S.sessions || []).filter(function (x) { return x.id === id; })[0];
+        return s ? (window.CohortLib ? window.CohortLib.sessionName(s.number, S.cohort) : 'Week ' + s.number) : 'an earlier session';
+      },
       preset: function () {
         var part = partNow();
         if (!part || !part.own || part.kind !== 'rooms') return null;

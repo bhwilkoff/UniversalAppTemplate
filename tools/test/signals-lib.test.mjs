@@ -246,3 +246,16 @@ test('a note to every room shows only while the rooms it was sent to run', () =>
   assert.equal(lib.state([rooms, note, back], T0 + min(7)).note, null);
   assert.equal(lib.state([note], T0 + min(3)).note, null);
 });
+
+test('a note to one room reaches that room alone, beside the note to every room', () => {
+  const rooms = sig('rooms', T0, { ends_at: iso(T0 + min(10)) });
+  const all = sig('note', T0 + min(1), { body: 'Halfway' });
+  const one = sig('note', T0 + min(2), { body: 'Room 2: try the other idea', group_id: 'g2' });
+  const st = lib.state([rooms, all, one], T0 + min(3));
+  assert.equal(st.note, all, 'a room note never stands in for the note to every room');
+  assert.deepEqual(lib.notesFor(st, 'g2'), [one, all]);
+  assert.deepEqual(lib.notesFor(st, 'g1'), [all]);
+  assert.deepEqual(lib.notesFor(lib.state([rooms, one], T0 + min(3)), 'g1'), []);
+  const before = sig('note', T0 - min(5), { body: 'Last launch', group_id: 'g2' });
+  assert.deepEqual(lib.notesFor(lib.state([before, rooms], T0 + min(1)), 'g2'), []);
+});

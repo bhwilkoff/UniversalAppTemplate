@@ -3355,6 +3355,26 @@ def main():
     check("a room's workbook answers stay after breakouts end", su.fetchall() == [("Ours",)])
     su.execute("select g.meet_url is null, g.ended_at is not null, g.session_id = %s, (select count(*) from public.group_members m where m.group_id = g.id) from public.groups g where g.id = %s", (ss, room))
     check("an ended room keeps its people and its session, and loses its link", su.fetchall() == [(True, True, True, 1)])
+    # A name and a prompt per room, and a message to one room (migration 20261203070000).
+    check("a leader launches rooms with names and prompts", attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb, %s::jsonb)",
+          (ss, json.dumps([[people["bea"]], [gid]]), json.dumps(["Pricing", ""]), json.dumps(["  Pick   one price ", ""]))))
+    su.execute("reset role")
+    su.execute("select name, prompt from public.groups where cohort_id = %s and breakout and ended_at is null order by name", (cc,))
+    check("each room keeps its name and prompt, and a blank is Room N with none", su.fetchall() == [("Pricing", "Pick one price"), ("Room 2", None)])
+    su.execute("select id from public.groups where cohort_id = %s and breakout and ended_at is null and name = 'Pricing'", (cc,))
+    pricing = su.fetchone()[0]
+    note1 = "insert into public.live_signals (cohort_id, session_id, created_by, kind, body, group_id) values (%s, %s, %s, %s, %s, %s) returning id"
+    check("a leader sends a message to one room", attempt(as_user("ben"), note1, (cc, ss, people["ben"], "note", "Only you", pricing)))
+    check("a learner cannot", not attempt(as_user("bea"), note1, (cc, ss, people["bea"], "note", "Only you", pricing)))
+    check("an agent cannot", not attempt(as_agent("ben"), note1, (cc, ss, people["ben"], "note", "Only you", pricing)))
+    check("only a note names a room", not attempt(as_user("ben"), "insert into public.live_signals (cohort_id, session_id, created_by, kind, group_id) values (%s, %s, %s, 'together', %s)", (cc, ss, people["ben"], pricing)))
+    check("a message never goes to an ended room", not attempt(as_user("ben"), note1, (cc, ss, people["ben"], "note", "Too late", room)))
+    su.execute("reset role")
+    su.execute("select id from public.live_signals where group_id = %s", (pricing,))
+    one_note = su.fetchone()[0]
+    check("the room a message went to never changes", not attempt(as_user("ben"), "update public.live_signals set group_id = null where id = %s", (one_note,)))
+    check("a learner cannot launch with names", not attempt(as_user("bea"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb, %s::jsonb)", (ss, two, json.dumps(["A", "B"]), None)))
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
 
     # A session runs again in any call (migration 20261110010000).
     c2, s2, rid = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
