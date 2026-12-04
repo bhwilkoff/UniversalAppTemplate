@@ -69,3 +69,12 @@ test('a leader’s own share of the talking, and none from too little talk', () 
   assert.equal(R.share(talk, 'lead'), 60);
   assert.equal(R.share([{ user_id: 'lead', started_s: 0, ended_s: 60 }], 'lead'), null);
 });
+
+test('an answer and a build shown carry their moment, and feedback on it follows at the same second', () => {
+  const rows = R.rows({ startedAt: start, length: 3000, nameOf: (id) => id,
+    checks: [{ id: 'k1', prompt: 'Who is it for?', created_at: at(10) }],
+    answers: [{ check_id: 'k1', user_id: 'a', body: 'My sister', created_at: at(20) }],
+    queue: [{ id: 'q1', user_id: 'a', note: 'Garden', shown_at: at(40) }],
+    feedback: [{ id: 'f', learner_id: 'a', at_s: 20, moment: 'answer:k1', body: 'Yes', shared_at: null }] });
+  assert.deepEqual(rows.map((r) => [r.kind, r.moment || null]), [['question', null], ['answer', 'answer:k1'], ['feedback', 'answer:k1'], ['shown', 'shown:q1']]);
+});

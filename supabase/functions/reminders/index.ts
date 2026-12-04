@@ -231,7 +231,7 @@ Deno.serve(async (req) => {
       if (!dry && !f.problem) await db.from('moment_feedback').update({ problem: who ? 'Reminders are off, so it is on the session page only.' : 'No GitHub account yet.' }).eq('id', f.id);
       continue;
     }
-    const body = R.feedbackMessage({ author: au?.display_name || au?.github_login, number: f.sessions?.number, schedule: c.schedule, at: f.at_s, body: f.body, outcome: f.outcome, slug: c.slug });
+    const body = R.feedbackMessage({ author: au?.display_name || au?.github_login, number: f.sessions?.number, schedule: c.schedule, at: f.at_s, body: f.body, outcome: f.outcome, slug: c.slug, moment: f.moment });
     if (dry) { given.push({ to: who, cohort: c.slug }); continue; }
     const t = freshThreads.find((x) => x.user_id === f.learner_id && x.cohort_id === c.id) || null;
     const item = `deliver:${f.learner_id}:${c.id}`;

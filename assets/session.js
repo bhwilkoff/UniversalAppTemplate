@@ -149,8 +149,11 @@
     $('[data-after-leading]').hidden = !leading;
     if (K.started) drawStory(cohort, session, leading);
     if (leading) drawEdits(session, cohort);
-    if (play && window.SessionReplay) window.SessionReplay.draw({ db: db, mount: $('[data-replay]'), video: $('[data-recording-video]'), cohort: cohort, session: session, me: K.me, leading: leading,
-      outcomes: lib.sessionOutcomes ? lib.sessionOutcomes(session, cohort) : [], hideNames: hidingNames });
+    // Feedback on a learner's moment, one store for After and Recording.
+    K.feedback = window.MomentFeedback && (K.started || play) ? window.MomentFeedback.store({ db: db, cohort: cohort, session: session, me: K.me, leading: leading }) : null;
+    if (K.feedback && K.started) drawMoments(cohort, session, leading);
+    if (play && window.SessionReplay && K.feedback) window.SessionReplay.draw({ db: db, mount: $('[data-replay]'), video: $('[data-recording-video]'), cohort: cohort, session: session, me: K.me, leading: leading,
+      outcomes: lib.sessionOutcomes ? lib.sessionOutcomes(session, cohort) : [], hideNames: hidingNames, feedback: K.feedback });
     var wbReady = db.from('workbooks').select('id, kind').eq('session_id', session.id).then(function (r) {
       K.hasWorkbooks = (r.data || []).some(function (w) { return leading || w.kind === 'individual'; });
     }, function () {});
@@ -793,6 +796,105 @@
         box.appendChild(card);
       });
       if (words.length) drawSaid(box, words, leading);
+    });
+  }
+
+  // Each learner's moments in this session (their answers, the builds they
+  // showed, the models they saved) with the feedback on each, and for a
+  // leader, Feedback on any of them (SESSION-DESIGN.md, "Feedback on a
+  // moment"). A learner sees only their own; nothing is counted or compared.
+  function drawMoments(cohort, session, leading) {
+    var box = $('[data-moments]'), MF = window.MomentFeedback, ML = window.MomentFeedbackLib, LL = window.LiveLib, FB = K.feedback;
+    if (!box || !MF || !ML) return;
+    box.hidden = true;
+    var answersQ = db.from('live_answers').select('check_id, user_id, choice, body, value, created_at').eq('cohort_id', cohort.id);
+    var queueQ = db.from('live_queue').select('id, user_id, note, url, shown_at').eq('session_id', session.id).not('shown_at', 'is', null);
+    var copiesQ = db.from('model_copies').select('user_id, slug, v, updated_at').eq('session_id', session.id);
+    if (!leading) { answersQ = answersQ.eq('user_id', K.me.id); queueQ = queueQ.eq('user_id', K.me.id); copiesQ = copiesQ.eq('user_id', K.me.id); }
+    Promise.all([
+      db.from('live_checks').select('id, prompt, kind, choices, created_at').eq('session_id', session.id),
+      answersQ, queueQ, copiesQ,
+      db.from('enrollments').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id).neq('status', 'left'),
+      db.from('cohort_teachers').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id),
+      FB.ready.then(function () { return { data: null }; }, function (e) { return { error: e }; })
+    ]).then(function (res) {
+      if (res.some(function (r) { return r.error; })) return;
+      var checks = res[0].data, prompts = {}, names = {}, learners = [], titles = {};
+      checks.forEach(function (k) { prompts[k.id] = k.prompt; });
+      res[4].data.concat(res[5].data).forEach(function (e) { names[e.user_id] = e.profiles ? (e.profiles.display_name || e.profiles.github_login) : 'Someone'; });
+      res[4].data.forEach(function (e) { if (e.user_id !== K.me.id) learners.push(e.user_id); });
+      function momentsOf(id) {
+        return ML.moments({ learner: id, checks: checks, answers: res[1].data, queue: res[2].data, copies: res[3].data,
+          answerText: function (k, a) { return LL ? (LL.answerText(k, a) || '') : (a.body || ''); } });
+      }
+      // Whose moments a leader is reading: anyone with a moment or a note.
+      var people = leading ? learners.filter(function (id) { return momentsOf(id).length || FB.notes.some(function (n) { return n.learner_id === id; }); })
+        .sort(function (a, b) { return names[a].localeCompare(names[b]); }) : [K.me.id];
+      if (leading && people.indexOf(K.momentsOf) < 0) K.momentsOf = people[0];
+      function secondOf(at) { return window.ReplayLib && session.recording_started_at ? window.ReplayLib.second(at, session.recording_started_at, null) : null; }
+      function recordingAt(n) {
+        if (n.at_s == null || !safe(session.recording_url)) return null;
+        var clock = window.SessionStoryLib ? window.SessionStoryLib.clock(n.at_s) : String(n.at_s);
+        var a = link(clock, lib.sessionUrl(cohort.slug, session.number) + '&t=recording&at=' + Math.floor(n.at_s));
+        a.setAttribute('aria-label', 'Watch from ' + clock);
+        return a;
+      }
+      function noteOpts() { return { store: FB, me: K.me, leading: leading, names: names, at: recordingAt }; }
+      function paint() {
+        box.replaceChildren();
+        var who = leading ? K.momentsOf : K.me.id;
+        var got = who ? ML.attach(momentsOf(who), FB.notes, who) : { moments: [], loose: [] };
+        box.hidden = !people.length || (!got.moments.length && !got.loose.length && !(leading && FB.notes.length));
+        if (box.hidden) return;
+        var head = el('h2', null, leading ? 'Moments' : 'Your moments'); head.id = 'moments-head';
+        box.appendChild(head);
+        var vis = el('p', 'ui-meta-line'); vis.appendChild(U.visibility(leading ? 'them' : 'teachers')); box.appendChild(vis);
+        if (leading && people.length) {
+          var bar = el('div', 'replay-bar cohort-form'), pick = el('select');
+          pick.setAttribute('aria-label', 'Whose moments');
+          people.forEach(function (id) { pick.appendChild(new Option(names[id], id)); });
+          pick.value = who;
+          pick.addEventListener('change', function () { K.momentsOf = pick.value; paint(); });
+          bar.appendChild(pick); box.appendChild(bar);
+        }
+        var list = el('ol', 'moment-list');
+        got.moments.forEach(function (m) {
+          var li = el('li', 'moment');
+          var what = el('p', 'moment-what');
+          what.appendChild(el('span', 'replay-kind', m.kind === 'answer' ? 'Answer' : m.kind === 'shown' ? 'Build shown' : 'Saved model'));
+          var title = el('span', null, m.kind === 'model' ? (titles[m.slug] || m.slug) : (m.title || (m.kind === 'shown' ? 'A build' : '')));
+          what.appendChild(document.createTextNode(' ')); what.appendChild(title);
+          li.appendChild(what);
+          if (m.kind === 'model' && window.ModelPicker && !titles[m.slug]) window.ModelPicker.credit(window.ModelPicker.playUrl(m)).then(function (k) { if (k && k.title) { titles[m.slug] = k.title; title.textContent = k.title; } });
+          if (m.kind === 'answer' && m.text) li.appendChild(el('p', 'moment-text', m.text));
+          if (m.kind === 'shown' && safe(m.url)) { var p = el('p', 'moment-text'); p.appendChild(link(m.url.replace(/^https:\/\//, ''), m.url, null, true)); li.appendChild(p); }
+          m.notes.forEach(function (n) { li.appendChild(MF.note(n, noteOpts())); });
+          if (leading) {
+            var acts = el('p', 'moment-acts');
+            acts.appendChild(U.button('Feedback', 'link-button', function () {
+              var at = secondOf(m.at);
+              MF.write({ store: FB, cohort: cohort, session: session, learner: who, name: names[who], moment: m.key, at_s: at, label: ML.about({ moment: m.key }, prompts, false), outcomes: lib.sessionOutcomes ? lib.sessionOutcomes(session, cohort) : [], after: acts });
+            }));
+            li.appendChild(acts);
+          }
+          list.appendChild(li);
+        });
+        if (got.moments.length) box.appendChild(list);
+        // Notes on a second of the recording, or on a moment since emptied.
+        if (got.loose.length) {
+          box.appendChild(el('h3', null, 'In the recording'));
+          var ul = el('ul', 'moment-list');
+          got.loose.forEach(function (n) { var li = el('li', 'moment'); li.appendChild(MF.note(n, noteOpts())); ul.appendChild(li); });
+          box.appendChild(ul);
+        }
+        if (leading) {
+          var drafts = el('section', 'replay-drafts');
+          MF.drafts(drafts, { store: FB, me: K.me, names: names, at: recordingAt, compact: true });
+          box.appendChild(drafts);
+        }
+      }
+      paint();
+      FB.on(paint);
     });
   }
 

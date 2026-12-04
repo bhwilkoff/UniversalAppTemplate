@@ -98,6 +98,13 @@ test('feedback goes in whole, with the moment to watch', () => {
   assert.match(m, /\[Watch that moment\]\(https:\/\/humanshaped\.org\/session\/\?c=c1&s=2&t=recording&at=725\)/);
 });
 
+test('feedback on an answer says so, and opens beside it on After', () => {
+  const m = R.feedbackMessage({ author: 'Ana', number: 2, schedule: 'weekly', at: 725, body: 'You named who it is for.', slug: 'c1', moment: 'answer:k1' });
+  assert.match(m, /^\*\*Feedback from Ana on your answer in .*, at 12:05\*\*/);
+  assert.match(m, /\]\(https:\/\/humanshaped\.org\/session\/\?c=c1&s=2&t=after\)/);
+  assert.match(R.feedbackMessage({ number: 2, schedule: 'weekly', body: 'x', slug: 'c1', moment: 'model:praise-or-yell-5ad08e' }), /on your saved model in /);
+});
+
 test('an announcement says who wrote it and where', () => {
   assert.match(R.announcementBody({ body: ' No session Friday. ', author: 'Ana', cohort: 'Spring', slug: 'c1' }), /^No session Friday\.\n\n_From Ana, for Spring, on \[humanshaped\.org\]/);
 });

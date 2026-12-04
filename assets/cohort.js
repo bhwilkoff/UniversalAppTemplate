@@ -470,14 +470,20 @@
     var repo = cohort.github_repo;
     Promise.all([
       db.from('teacher_notes').select('id, author_id, body, created_at, edited_at').eq('cohort_id', cohort.id).eq('student_id', me.id).order('created_at', { ascending: false }),
+      // Feedback on a moment in a session, once shared; it opens beside the moment.
+      db.from('moment_feedback').select('id, learner_id, author_id, body, shared_at, sessions(number, title)').eq('cohort_id', cohort.id).eq('learner_id', me.id).not('shared_at', 'is', null),
       token && repo && myLogin ? gh(F.cohortSearchUrl(repo, myLogin)) : Promise.resolve([]),
       gh(F.appIssuesUrl(mine && mine.app_repo))
     ]).then(function (res) {
+      var moments = res[1].error ? [] : res[1].data.map(function (m) {
+        var s = m.sessions || {};
+        return Object.assign({}, m, { session: s.number != null ? lib.sessionTitle(s, cohort) : null, href: s.number != null ? lib.sessionUrl(cohort.slug, s.number) + '&t=after' : null });
+      });
       var items = F.merge({
         me: me.id, myLogin: myLogin, names: names, appRepo: mine && mine.app_repo,
-        notes: res[0].error ? [] : res[0].data,
+        notes: res[0].error ? [] : res[0].data, moments: moments,
         shares: (shares || []).filter(function (x) { return x.user_id === me.id; }),
-        cohortIssues: res[1], appIssues: res[2]
+        cohortIssues: res[2], appIssues: res[3]
       });
       section.hidden = !mine && !items.length;
       var box = $('[data-notes]');

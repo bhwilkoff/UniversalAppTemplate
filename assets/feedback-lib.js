@@ -8,21 +8,28 @@
 (function (root) {
   // kind      where it lives                         who can see it
   //   note    humanshaped.org, a leader to them       them and their leaders
+  //   moment  humanshaped.org, a leader on one of     them and their leaders
+  //           their moments in a session (moment_feedback, once shared)
   //   share   humanshaped.org, on what they shared    their cohort
   //   cohort  the cohort's repository on GitHub        their cohort
   //   app     their app's repository on GitHub         everyone (a public repository)
-  var AUDIENCE = { note: 'teachers', share: 'cohort', cohort: 'cohort', app: 'public' };
+  var AUDIENCE = { note: 'teachers', moment: 'teachers', share: 'cohort', cohort: 'cohort', app: 'public' };
 
   function login(u) { return u && typeof u.login === 'string' ? u.login : null; }
 
   // o: { me (their id), myLogin, names ({id: name}), notes, shares,
-  //      cohortIssues, appIssues, appRepo }
+  //      cohortIssues, appIssues, appRepo, moments (moment_feedback rows,
+  //      each with session: a session's name, and href: its After) }
   function merge(o) {
     var names = o.names || {};
     var who = function (id) { return names[id] || 'Someone'; };
     var items = [];
     (o.notes || []).forEach(function (n) {
       items.push({ kind: 'note', id: 'note:' + n.id, noteId: n.id, who: n.author_id ? who(n.author_id) : 'Your leader', at: n.created_at, text: n.body, href: null, about: null });
+    });
+    (o.moments || []).forEach(function (m) {
+      if (!m.shared_at || (o.me && m.learner_id !== o.me)) return;
+      items.push({ kind: 'moment', id: 'moment:' + m.id, who: m.author_id ? who(m.author_id) : 'Your leader', at: m.shared_at, text: cut(m.body, 140), href: m.href || null, about: m.session || null });
     });
     (o.shares || []).forEach(function (s) {
       if (s.user_id && o.me && s.user_id !== o.me) return;
@@ -47,6 +54,7 @@
   // Where it lives, in a few words, for the row's meta line.
   function where(item) {
     if (item.kind === 'note') return 'A note from a leader';
+    if (item.kind === 'moment') return item.about ? 'On a moment in ' + item.about : 'On a moment in a session';
     if (item.kind === 'share') return item.about ? 'On “' + cut(item.about, 60) + '”' : 'On what you shared';
     if (item.kind === 'cohort') return 'In the cohort’s repository';
     return item.about ? 'An issue on ' + item.about : 'An issue on your app';

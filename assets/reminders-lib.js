@@ -114,12 +114,16 @@
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
     return h ? h + ':' + two(m) + ':' + two(s % 60) : m + ':' + two(s % 60);
   }
+  // A note on an answer, a build shown, or a saved model (o.moment, as
+  // moment_feedback.moment) says so, and opens beside it on After.
+  var ON = { answer: 'your answer', shown: 'the build you showed', model: 'your saved model' };
   function feedbackMessage(o) {
-    var head = '**Feedback from ' + (o.author || 'your leader') + ' on ' + sessionName(o.number, o.schedule) + (o.at != null ? ', at ' + clock(o.at) : '') + '**';
+    var kind = String(o.moment || '').split(':')[0], on = ON[kind] || null;
+    var head = '**Feedback from ' + (o.author || 'your leader') + (on ? ' on ' + on + ' in ' : ' on ') + sessionName(o.number, o.schedule) + (o.at != null ? ', at ' + clock(o.at) : '') + '**';
     var out = [head, String(o.body || '').split('\n').map(function (l) { return '> ' + l; }).join('\n')];
     if (o.outcome) out.push('#' + o.outcome);
-    var href = sessionUrl(o.slug, o.number) + '&t=recording' + (o.at != null ? '&at=' + Math.floor(o.at) : '');
-    out.push('[' + (o.at != null ? 'Watch that moment' : 'Open the session') + '](' + SITE + href + ')');
+    var href = sessionUrl(o.slug, o.number) + (on ? '&t=after' : '&t=recording' + (o.at != null ? '&at=' + Math.floor(o.at) : ''));
+    out.push('[' + (on ? 'Read it and reply' : o.at != null ? 'Watch that moment' : 'Open the session') + '](' + SITE + href + ')');
     return out.join('\n\n');
   }
   // A leader's announcement, as an issue in the cohort repository.

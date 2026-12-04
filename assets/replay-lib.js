@@ -49,6 +49,7 @@
   //   talk                   session_talk
   //   marks                  session_marks (the reader's own)
   //   feedback               moment_feedback the reader can see
+  // Answer and shown rows carry their moment key, as moment_feedback.moment.
   //   nameOf(id)             a person's name, or null when not the reader's to see
   function rows(input) {
     var start = input.startedAt || null, len = input.length || null;
@@ -91,10 +92,10 @@
     });
     (input.answers || []).forEach(function (a) {
       if (!(a.check_id in asked)) return;
-      put(second(a.created_at, start, len), 'answer', a.user_id, answerText(checkOf[a.check_id], a), { question: asked[a.check_id] });
+      put(second(a.created_at, start, len), 'answer', a.user_id, answerText(checkOf[a.check_id], a), { question: asked[a.check_id], moment: 'answer:' + a.check_id });
     });
     (input.queue || []).forEach(function (q) {
-      if (q.shown_at) put(second(q.shown_at, start, len), 'shown', q.user_id, q.note || '');
+      if (q.shown_at) put(second(q.shown_at, start, len), 'shown', q.user_id, q.note || '', q.id ? { moment: 'shown:' + q.id } : null);
     });
     stretches(input.talk).forEach(function (t) {
       put(t.started_s, 'talk', t.user_id, '', { until: t.ended_s, name: t.user_id ? null : t.name });
@@ -103,9 +104,10 @@
       put(second(m.at, start, len), 'mark', m.user_id, m.word || '', { id: m.id });
     });
     (input.feedback || []).forEach(function (f) {
-      if (f.at_s != null) put(f.at_s, 'feedback', f.learner_id, f.body, { id: f.id, shared: !!f.shared_at, author_id: f.author_id });
+      if (f.at_s != null) put(f.at_s, 'feedback', f.learner_id, f.body, { id: f.id, shared: !!f.shared_at, author_id: f.author_id, moment: f.moment || null });
     });
-    var order = { part: 0, question: 1, mark: 2, feedback: 3, talk: 4, answer: 5, shown: 6, reaction: 7 };
+    // Feedback follows the moment it is on when they share a second.
+    var order = { part: 0, question: 1, mark: 2, talk: 3, answer: 4, shown: 5, feedback: 6, reaction: 7 };
     return out.filter(function (r) { return !r.user_id || nameOf(r.user_id) != null || r.kind === 'mark'; })
       .sort(function (a, b) { return a.s - b.s || order[a.kind] - order[b.kind]; });
   }

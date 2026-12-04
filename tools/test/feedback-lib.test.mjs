@@ -53,3 +53,15 @@ test('the GitHub addresses it reads', () => {
   assert.equal(L.appIssuesUrl('not a repo'), null);
   assert.equal(L.appIssuesUrl(null), null);
 });
+
+test('feedback on a moment in a session joins the list once shared, opening beside the moment', () => {
+  const items = L.merge({ me, names, moments: [
+    { id: 'm1', learner_id: me, author_id: 'u-ben', body: 'You named who it is for.', shared_at: '2026-12-03T10:00:00Z', session: 'Week 2', href: '/session/?c=x&s=2&t=after' },
+    { id: 'm2', learner_id: me, author_id: 'u-ben', body: 'A draft.', shared_at: null },
+    { id: 'm3', learner_id: 'u-cal', author_id: 'u-ben', body: 'Not hers.', shared_at: '2026-12-03T10:00:00Z' }
+  ] });
+  assert.deepEqual(items.map((i) => i.id), ['moment:m1']);
+  assert.equal(items[0].audience, 'teachers');
+  assert.equal(items[0].href, '/session/?c=x&s=2&t=after');
+  assert.equal(L.where(items[0]), 'On a moment in Week 2');
+});

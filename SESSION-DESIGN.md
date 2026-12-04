@@ -64,6 +64,33 @@ A part's slides are edited on the slide itself. Redesigned November 30, 2026 (Be
 - One component on every surface: container queries fit it to Meet's stage and to a page. Look at it with `tools/motion/frame.html` (the stage's size) and `tools/motion/studio.html` (a page) in a real browser before it ships.
 - A learner sees the same slides, with no tools and no notes.
 
+## Feedback on a moment
+
+Forum lets an instructor assess contributions after class; the learner-centered version is a leader's own words to one person about one thing they did (research/sessions-loop/R1-forum-parity.md, B4). December 4, 2026.
+
+```
+Moments                         [Ada Lovelace v]   Them and leaders
+Answer  Who is it for?
+        My sister, who swaps seeds every spring
+        +------------------------------------------+
+        | Shared                                   |
+        | You named a person, not a market. Ask    |
+        | her to try it before Friday.             |
+        | Ada's reply                              |
+        | I will, and I will bring what she says.  |
+        +------------------------------------------+
+        Feedback
+Build shown  The new list
+Saved model  Praise or Yell
+```
+
+- A moment is one of a learner's own answers to a question, a build they showed, a model they saved, or a second of the recording. A leader writes feedback on any of them: on After, under Moments, a person at a time, and on Recording, from that moment's row. The page works during a session too, so a leader can write while it runs; the add-on's panel never holds it, since it is for running the part (ADDON-DESIGN.md).
+- Feedback is a leader's words, typed by that leader. Nothing writes it for them, and it is never a score, a grade, or a mark against an outcome; naming the outcome it practices is optional.
+- It is a draft until the leader shares it, and shared feedback cannot be taken back (DECISIONS.md, "A session can be returned to moment by moment").
+- The learner reads it beside the moment it is on: under Your moments on After, and in Feedback for you on Recording, and in their cohort's Your work. No other learner ever sees it. The kit's marker says who can: Them and leaders on a leader's view, You and your leaders on the learner's.
+- The learner can reply once, in their own words, or not at all. A reply is not changed or taken back, like the feedback it answers, so the exchange stays a short conversation about the moment and the next step, and longer talk goes to the call or the cohort's conversation.
+- Nothing counts notes or replies, ranks people by them, or shows who has none.
+
 ## Rules
 
 1. One view at a time. A view fits its purpose, and no view holds another's work.
@@ -73,7 +100,7 @@ A part's slides are edited on the slide itself. Redesigned November 30, 2026 (Be
 5. Role, state, and privacy show through the kit's shared pieces, never a caption.
 6. No live controls, ever.
 7. Designed at 375px first. The film strip lies across the top, and the side panel follows the slide.
-8. Nothing here counts a learner's progress or compares people. A leader sees who answered, as names.
+8. Nothing here counts a learner's progress or compares people. A leader sees who answered, as names. Feedback is words to one person, never a score.
 9. Every field, select, and button is the site's own (DESIGN-KIT.md), with nothing restyled here. Size comes from the kit's `.small`, color from its button classes.
 10. A part saves itself, on purpose: this inverts the kit's rule that text saves with a button, because a slide edited in place has no moment to press Save.
 11. Slides are always drawn in the stage's dark colors; the page around them follows light and dark.

@@ -3734,6 +3734,51 @@ def main():
     check("no one else does", d.fetchall() == [(0,)])
     check("shared feedback stays shared", not attempt(as_user("ben"), "update public.moment_feedback set shared_at = null where id = %s", (fb,)))
     check("shared feedback cannot be removed", attempt(as_user("ben"), "delete from public.moment_feedback where id = %s returning id", (fb,)) and last_rows == [])
+
+    # Feedback on a learner's moment, and their one reply (migration 20261204030000).
+    as_system()
+    su.execute("insert into public.live_answers (check_id, cohort_id, user_id, body) values (%s, %s, %s, 'Because it is theirs.') on conflict (check_id, user_id) do nothing", (kk, cc, people["bea"]))
+    su.execute("insert into public.live_queue (cohort_id, session_id, user_id, kind, url, note, state, shown_at) values (%s, %s, %s, 'app', 'https://bea.github.io/garden-swap', 'The new list', 'shown', now()) returning id", (cc, ss, people["bea"]))
+    mq = su.fetchone()[0]
+    su.execute("insert into public.model_copies (cohort_id, user_id, slug, v, session_id, value) values (%s, %s, 'praise-or-yell-5ad08e', 4, %s, %s::jsonb) on conflict (cohort_id, user_id, slug) do update set session_id = excluded.session_id", (cc, people["bea"], ss, json.dumps({"slug": "praise-or-yell-5ad08e", "v": 4, "state": {}})))
+    mf_ins = "insert into public.moment_feedback (cohort_id, session_id, learner_id, moment, body) values (%s, %s, %s, %s, 'You named who it is for.') returning id"
+    check("a leader writes feedback on a learner's answer", attempt(as_user("ben"), mf_ins, (cc, ss, people["bea"], "answer:" + kk)))
+    mfa = last_rows[0][0]
+    check("on a build they showed", attempt(as_user("ben"), mf_ins, (cc, ss, people["bea"], "shown:" + str(mq))))
+    check("and on a model they saved", attempt(as_user("ben"), mf_ins, (cc, ss, people["bea"], "model:praise-or-yell-5ad08e")))
+    check("never on a moment that is not theirs",
+          not attempt(as_user("ben"), mf_ins, (cc, ss, people["ben"], "answer:" + kk)) and "not theirs" in last_reason[0])
+    check("nor on a question they did not answer", not attempt(as_user("ben"), mf_ins, (cc, ss, people["bea"], "answer:" + str(uuid.uuid4()))))
+    check("nor on something that is not a moment", not attempt(as_user("ben"), mf_ins, (cc, ss, people["bea"], "grade:A")))
+    check("a note is on a moment or a second", not attempt(as_user("ben"), "insert into public.moment_feedback (cohort_id, session_id, learner_id, body) values (%s, %s, %s, 'x')", (cc, ss, people["bea"])))
+    check("an agent cannot write feedback", not attempt(as_agent("ben"), mf_ins, (cc, ss, people["bea"], "answer:" + kk)))
+    check("feedback stays with its moment", not attempt(as_user("ben"), "update public.moment_feedback set moment = %s where id = %s", ("model:praise-or-yell-5ad08e", mfa)))
+    reply = "insert into public.moment_feedback_replies (feedback_id, body) values (%s, %s) returning created_at"
+    check("a learner cannot reply to a draft", not attempt(as_user("bea"), reply, (mfa, "Thank you.")))
+    attempt(as_user("ben"), "update public.moment_feedback set shared_at = now() where id = %s returning id", (mfa,))
+    check("the learner reads the note on their answer once shared", attempt(as_user("bea"), "select moment from public.moment_feedback where id = %s", (mfa,)) and last_rows == [("answer:" + kk,)])
+    check("an agent cannot reply for them", not attempt(as_agent("bea"), reply, (mfa, "Thank you.")))
+    check("a leader cannot reply for them", not attempt(as_user("ben"), reply, (mfa, "Thank you.")))
+    check("someone else cannot reply", not attempt(as_user("dee"), reply, (mfa, "Thank you.")))
+    check("a reply has words", not attempt(as_user("bea"), reply, (mfa, "   ")))
+    check("the learner replies once, in their own words", attempt(as_user("bea"), "insert into public.moment_feedback_replies (feedback_id, body, created_at) values (%s, 'I will ask my sister to try it.', '2020-01-01') returning created_at", (mfa,)))
+    check("and the reply's time is the database's", last_rows and last_rows[0][0].year > 2020)
+    check("only once", not attempt(as_user("bea"), reply, (mfa, "And again.")))
+    check("a reply is not changed",
+          attempt(as_user("bea"), "update public.moment_feedback_replies set body = 'x' where feedback_id = %s returning 1", (mfa,)) and last_rows == [])
+    check("or taken back",
+          attempt(as_user("bea"), "delete from public.moment_feedback_replies where feedback_id = %s returning 1", (mfa,)) and last_rows == [])
+    x = as_user("ben"); x.execute("select body from public.moment_feedback_replies where feedback_id = %s", (mfa,))
+    check("the cohort's leaders read the reply", x.fetchall() == [("I will ask my sister to try it.",)])
+    x = as_user("dee"); x.execute("select count(*) from public.moment_feedback_replies where feedback_id = %s", (mfa,))
+    check("no one else does", x.fetchall() == [(0,)])
+    as_system()
+    su.execute("delete from public.moment_feedback where id = %s", (mfa,))
+    su.execute("select count(*) from public.moment_feedback_replies where feedback_id = %s", (mfa,))
+    check("a reply goes with its note, as when either account is deleted", su.fetchall() == [(0,)])
+    su.execute("delete from public.moment_feedback where session_id = %s and moment is not null", (ss,))
+    su.execute("delete from public.model_copies where cohort_id = %s", (cc,))
+    su.execute("delete from public.live_queue where id = %s", (mq,))
     check("a leader schedules an announcement", attempt(as_user("ben"), "insert into public.cohort_announcements (cohort_id, title, body, send_at, sent_at) values (%s, 'No call Friday', 'Work on your own.', now() + interval '1 day', now()) returning id, sent_at", (cc,)))
     check("and cannot say it was already posted", last_rows[0][1] is None)
     an = last_rows[0][0]
