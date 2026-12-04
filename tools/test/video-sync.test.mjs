@@ -155,3 +155,12 @@ test('followers converge after a 3 s offset and after a jump (negative control: 
   assert.ok(simulate('file', -3, false) > 2.9);
   assert.ok(simulate('file', 0.4, false) > 0.39);
 });
+
+test('past the video’s own length a stage is at the end, and says so', () => {
+  assert.equal(V.atEnd(554.9, 555), true);
+  assert.equal(V.atEnd(600, 555), true);
+  assert.equal(V.atEnd(300, 555), false);
+  assert.equal(V.atEnd(600, 0), false, 'an unknown length is never the end');
+  assert.equal(V.statusOf({ ended: true, needsPress: true }), 'ended');
+  assert.equal(V.watchLine({ sync: 1, ended: 2, total: 3 }), 'Watching: 1 in step, 2 at the end');
+});

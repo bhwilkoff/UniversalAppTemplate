@@ -464,7 +464,7 @@ test('a late joiner gets the video with the room, with its counts and no names',
   r.watch = watchCounts(r, 1200, new Set(['b']));
   const pub = publicRoom(r);
   assert.equal(pub.video.src.id, FILM.id);
-  assert.deepEqual(pub.video.watch, { sync: 0, catching: 0, own: 0, press: 1, buffer: 0, total: 1 });
+  assert.deepEqual(pub.video.watch, { sync: 0, catching: 0, own: 0, press: 1, buffer: 0, ended: 0, total: 1 });
   assert.ok(!JSON.stringify(pub).includes('vreports'));
   pub.video.src.id = 'changed';
   assert.equal(r.video.src.id, FILM.id, 'what goes out is a copy');
@@ -479,7 +479,8 @@ test('stage reports count only while fresh, connected, and not the leader\'s own
   apply(r, { pid: 'd' }, { t: 'vreport', s: 'own' }, 1000);
   apply(r, { pid: 'e' }, { t: 'vreport', s: 'sync', lead: true }, 1000);
   assert.deepEqual(apply(r, { pid: 'f' }, { t: 'vreport', s: 'asleep' }, 1000), {});
-  assert.deepEqual(watchCounts(r, 2000), { sync: 1, catching: 1, own: 1, press: 0, buffer: 0, total: 3 });
+  apply(r, { pid: 'g' }, { t: 'vreport', s: 'ended' }, 1000);
+  assert.deepEqual(watchCounts(r, 2000), { sync: 1, catching: 1, own: 1, press: 0, buffer: 0, ended: 1, total: 4 });
   assert.equal(watchCounts(r, 2000, new Set(['b', 'c'])).total, 2, 'a stage that left is not counted');
   assert.equal(watchCounts(r, 1000 + LIMITS.reportMs + 1).total, 0, 'an old report is not counted');
 });

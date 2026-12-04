@@ -121,11 +121,11 @@ export function videoAt(v, now) {
   if (!v) return 0;
   return v.playing ? Math.max(0, v.pos + (now - v.at) / 1000 * v.rate) : v.pos;
 }
-const WATCH = ['press', 'buffer', 'own', 'sync', 'catching'];
+const WATCH = ['press', 'buffer', 'own', 'sync', 'catching', 'ended'];
 // The leader's line, counted from each stage's last report: fresh ones only,
 // from stages still connected, with no names.
 export function watchCounts(room, now, live) {
-  const out = { sync: 0, catching: 0, own: 0, press: 0, buffer: 0, total: 0 };
+  const out = { sync: 0, catching: 0, own: 0, press: 0, buffer: 0, ended: 0, total: 0 };
   const all = room.vreports || {};
   Object.keys(all).forEach((pid) => {
     const r = all[pid];

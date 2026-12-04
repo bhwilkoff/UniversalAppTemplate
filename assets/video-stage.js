@@ -42,6 +42,7 @@
       pause: function () { try { v.pause(); } catch (e) {} },
       seek: function (t) { try { v.currentTime = Math.max(0, t); } catch (e) {} },
       time: function () { return v.currentTime || 0; },
+      duration: function () { return isFinite(v.duration) ? v.duration : 0; },
       paused: function () { return v.paused; },
       setRate: function (r) { if (Math.abs(v.playbackRate - r) > 0.001) v.playbackRate = r; },
       controls: function (on) { v.controls = !!on; },
@@ -96,6 +97,7 @@
       pause: function () { if (ready) { mark(); p.pauseVideo(); } },
       seek: function (t) { if (ready) { mark(); p.seekTo(Math.max(0, t), true); } },
       time: function () { return ready && p.getCurrentTime ? p.getCurrentTime() || 0 : 0; },
+      duration: function () { return ready && p.getDuration ? p.getDuration() || 0 : 0; },
       paused: function () { return state !== 1 && state !== 3; },
       setRate: function (r) { if (ready && p.getPlaybackRate && p.getPlaybackRate() !== r) p.setPlaybackRate(r); },
       controls: function () {},
@@ -109,7 +111,7 @@
     o = o || {};
     var now = o.now || function () { return performance.now(); };
     var lead = !!o.lead, state = null, srcKey = null, player = null, unlocked = false, needsPress = false, own = false;
-    var buffering = false, failed = false, nudging = false, seekLead = null, seekAt = 0, lastOff = 0, rateNow = 1;
+    var ended = false, buffering = false, failed = false, nudging = false, seekLead = null, seekAt = 0, lastOff = 0, rateNow = 1;
     var samples = [], clock = null, pingTimer = null, loop = null, reportTimer = null, alive = true;
 
     var wrap = el('div', 'vt');
@@ -205,8 +207,15 @@
     function follow(fresh) {
       if (!alive || !state || !player || own || failed || (!unlocked && player.kind !== 'youtube')) return;
       if (player.kind === 'youtube' && !unlocked) return;
-      var w = want(), local = player.time();
+      var w = want(), local = player.time(), dur = player.duration ? player.duration() : 0;
       lastOff = w - local;
+      ended = V.atEnd(w, dur);
+      if (ended) {
+        if (!player.paused()) player.pause();
+        if (Math.abs(local - dur) > 1) player.seek(Math.max(0, dur - 0.05));
+        nudging = false; lastOff = 0;
+        return draw();
+      }
       if (!state.playing) {
         if (!player.paused()) player.pause();
         if (Math.abs(lastOff) > 0.25) { player.seek(w); }
@@ -231,7 +240,7 @@
       draw();
     }
 
-    function status() { return V.statusOf({ needsPress: !unlocked || needsPress, own: own, buffering: buffering, off: lastOff }); }
+    function status() { return V.statusOf({ ended: ended, needsPress: !unlocked || needsPress, own: own, buffering: buffering, off: lastOff }); }
     function report() { if (state && alive) o.send({ t: 'vreport', s: status(), off: Math.round(lastOff * 100) / 100, lead: lead || undefined }); }
 
     function draw() {
@@ -253,6 +262,7 @@
         : !unlocked ? ''
         : own ? 'Only your stage has moved.'
         : buffering ? 'Loading…'
+        : ended ? 'The video has ended.'
         : !state.playing ? 'Paused by the leader.' : '';
       line.hidden = !line.textContent;
       if (diagOn) diag.textContent = [state.src.kind, status(), 'off ' + lastOff.toFixed(2), 'rate ' + rateNow, 'clock ' + (clock ? Math.round(clock.offset) + '±' + Math.round(clock.rtt / 2) : 'local'), 'lead ' + (seekLead == null ? '-' : seekLead)].join(' · ');

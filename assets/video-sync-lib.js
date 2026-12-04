@@ -147,7 +147,13 @@
   // What a stage tells the room about itself, as one word: needs a press,
   // buffering, on its own, in step, or catching up.
   var STATES = ['press', 'buffer', 'own', 'sync', 'catching'];
+  // Past the video's own length the room's clock still runs; a stage stops
+  // at the end instead of chasing it (found in the ten-minute drift test:
+  // a stage jumped forward every half second once the film had ended).
+  function atEnd(want, duration) { return duration > 0 && want >= duration - 0.25; }
+
   function statusOf(s) {
+    if (s.ended) return 'ended';
     if (s.needsPress) return 'press';
     if (s.own) return 'own';
     if (s.buffering) return 'buffer';
@@ -163,6 +169,7 @@
     if (c.buffer) out.push(c.buffer + ' loading');
     if (c.own) out.push(c.own + ' on their own');
     if (c.press) out.push(c.press + (c.press === 1 ? ' has' : ' have') + ' not pressed play');
+    if (c.ended) out.push(c.ended + ' at the end');
     return 'Watching: ' + out.join(', ');
   }
 
@@ -180,7 +187,7 @@
     return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
-  var lib = { POLICY: POLICY, STATES: STATES, parseSource: parseSource, archiveUrl: archiveUrl, pickArchiveFile: pickArchiveFile, sourceOk: sourceOk, expected: expected, steer: steer, offsetOf: offsetOf, nextLead: nextLead, statusOf: statusOf, watchLine: watchLine, openLink: openLink, clockText: clockText };
+  var lib = { POLICY: POLICY, STATES: STATES, parseSource: parseSource, archiveUrl: archiveUrl, pickArchiveFile: pickArchiveFile, sourceOk: sourceOk, expected: expected, steer: steer, offsetOf: offsetOf, nextLead: nextLead, statusOf: statusOf, atEnd: atEnd, watchLine: watchLine, openLink: openLink, clockText: clockText };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.VideoSyncLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
