@@ -1158,3 +1158,14 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - A design agent is on it: rules first ("Controls in the panel": button hierarchy, icon and label, icon-only with tooltip, menus for rare actions, row patterns, one filled primary per view), then an audit of every control (`D7-panel-controls.md`).
   - It's being rebuilt in one shared button helper, with tests against text-only pills, missing aria-labels, and "This part" or "Adjust" labels.
   - A before/after sheet goes on Ben's Desktop.
+
+### 2026-12-04, tick 50: breakout recheck round 2 (real calls)
+- **Pass:**
+  - End after time-up clears every signal, including one stuck since the previous run.
+  - The room line has no "yet".
+  - Presence after a relaunch reads "2 of 2 there" in about 3 s.
+  - The guest chip shows their name.
+  - "Work on their board" and "Worked on their board" appear within about 10 s.
+- **Fail:** learners' and guests' main stages still say "The rooms, back…" with no clock while rooms run (on both launches); the leader's stage is right.
+- **Next:** a focused agent is reproducing it with a learner's panel before changing code.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-roomstage3/`.
