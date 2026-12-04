@@ -372,3 +372,10 @@ None of these change what a leader can do, only where it sits.
 - Screenshot kept: `/var/folders/4z/0bjq0cqx0sb16nly1gpvhyb40000gn/T/claude-chrome-screenshots-u5qzeB/screenshot-1796355646458-0.png`.
 - This makes the tick 19 proposals (Bookmark into the header, the stage line on the title row, Each room's work only after rooms) the next Track 2 build.
 **Not yet seen:** marks from several people, touch drawing on a phone, and a part with a real picture under the marks.
+
+### 2026-12-03, rotation (Ben asked whether the loop still covers all three requests)
+Ticks 13 to 20 went almost entirely to Track 1's shared-stage question kinds. From tick 21 each tick takes one larger piece from **each** track, two of them through parallel agents in worktrees:
+- **Track 1, B2: interactive models**, locked for learners ("The leader shows it") and as each person's own copy saved as their work. Built on what Ideas at Play exposes publicly (`window.artifact`, our CC BY copies, R2 section 9), without waiting on Alexis for the parts that don't need him (Waiting on Ben 5 to 7 stay open for the supported interface and the unlisted models).
+- **Track 2: the small-window panel** (D4's three placements), then a learner-panel pass.
+- **Track 3: breakouts, round 2** (K1 rows 5, 7, 15, 16, 21): room names; Back to the main room always available, with early returns marked; a prompt per room and a message to one room; Same rooms as before from any device; each room's last activity, with a quiet room flagged.
+- **Then Track 1, B4:** a readiness check before Session 1, and feedback a leader writes on a learner's moment.
