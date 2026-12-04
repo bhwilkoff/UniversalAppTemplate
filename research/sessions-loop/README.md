@@ -116,6 +116,11 @@ Build (each: design rule first, build, test in a real call, log):
 - **Alexis:** Ben talks with him himself. A Slack message with the specific request is written in `research/sessions-loop/alexis-request.md`.
 - **Drive grant:** yes, on benwilkoff@gmail.com, to test session files end to end through Run in Meet.
 - **Recording breakout rooms (K5), Dec 4:** the leader turns it on at launch and any member can choose "Not this time" before it starts; leaders and that room's members can watch; watching only, with no talk time or analysis. To build: route (a) in K5.
+- **Learner panel (D5), Dec 4:**
+  - One bookmark: the header's icon also saves the video's seconds on a video part, and Mark this moment leaves the card.
+  - In a room call, only "Ask your leader to come", with the leader's room list reading both signals.
+  - Once a name is set, the panel shows nothing about it (the account page changes it).
+  - Show your work stays folded except on its part.
 - **Done earlier:** six Chrome test profiles (Dec 3). Not now: a Chrome extension that moves people between calls.
 
 ## Tick log
@@ -532,3 +537,18 @@ Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 5:26 to 5:32 AM, site at e0
 - the recorder stopped on its own;
 - the file is in that person's Drive, shared with the leaders and meet@;
 - the session page's Rooms section plays it for leaders and that room only.
+
+### 2026-12-04, tick 25 (cont.): learner panel pass merged (697568c4)
+- **Fixed:**
+  - Slots drawn under the footer: a second and third Join, "Open the board", and the leader's "No one is waiting".
+  - Show your work folded.
+  - Save and Send no longer filled.
+  - Only live requests shown.
+  - The name asked for once.
+- **Rule:** "The learner's panel is the class in order, one thing open at a time".
+- **Tests:** 938/938.
+- **Ben answered four questions**, recorded under Decided. The three that need building (one bookmark, one leader call in rooms, no name line once set) went to an agent.
+- **Real call needed:**
+  - the fold inside Meet;
+  - only the room card in the main room during breakouts;
+  - "Answered" gone after Next.
