@@ -1207,3 +1207,21 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Still rough:** the header's −30/+30 text nudges, long titles truncated in the header, and the Everyone block is still wordy.
 - **Decided by Ben:** Tools stays a list ("I like the tools as a list. Let's keep that for the redesign.").
 - **Held:** committed locally; the push waits for the Drive real check to leave Meet.
+
+### 2026-12-04, tick 54: real Drive check of the safe save and run records
+- **Pass:**
+  - The safe save: a forced overlap was detected and merged.
+  - The file type survived media-only uploads.
+  - Run records in a real call (Run in Meet): the line shows, answers are recorded, writes about once a minute, and Past runs lists the run.
+  - Editing beside the runs: no "saved too".
+  - Turning the choice off stops writes, and turning it back on resumes them.
+  - Ending keeps the final revision forever, with `endedAt`.
+- **Bugs (fix agent running):**
+  - The merge loses the other writer's `about` and `length` with no clash reported (seen live with What to do before).
+  - The guest's lobby line stays after the choice is turned off (redraw key).
+  - Past runs shows a live run as finished, and shows "1 question" instead of what was asked.
+  - "Yes, end it and erase everything" is false when the record is kept.
+- **Not run:** the near-limit warning (the add-on frame's console isn't reachable).
+- **Measured:** a non-kept old revision downloaded fine (200).
+- **Pushed:** the learner-stage phase fix, the controls redesign (D7), and Tools as a list.
+- **Test file now holds:** one run, and one revision kept forever; unpin it at cleanup.
