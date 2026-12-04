@@ -1246,12 +1246,13 @@
     var row = el('div', 'p2-mark');
     var said = el('span', 'p2-mark-said'); said.setAttribute('role', 'status');
     var word = null, last = null, quiet = null;
-    var press = button('Bookmark this moment', 'btn-secondary small p2-mark-btn', function () {
+    var press = button('', 'p2-mark-btn', function () {
       press.disabled = true;
       db.from('session_marks').insert({ cohort_id: S.cohort.id, session_id: S.session.id }).select('id').single().then(function (r) {
         press.disabled = false;
         if (r.error) { said.textContent = 'Not marked: ' + r.error.message; return; }
         last = r.data.id;
+        row.hidden = false;
         said.textContent = 'Bookmarked ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '.';
         if (!word) {
           word = el('form', 'p2-mark-word');
@@ -1262,17 +1263,22 @@
             ev.preventDefault();
             var w = i.value.trim();
             if (!w || !last) return;
-            db.from('session_marks').update({ word: w }).eq('id', last).then(function (u) { said.textContent = u.error ? 'Not saved: ' + u.error.message : 'Bookmarked: ' + w + '.'; i.value = ''; word.hidden = true; });
+            db.from('session_marks').update({ word: w }).eq('id', last).then(function (u) { said.textContent = u.error ? 'Not saved: ' + u.error.message : 'Bookmarked: ' + w + '.'; i.value = ''; word.hidden = true; clearTimeout(quiet); quiet = setTimeout(function () { row.hidden = true; }, 6000); });
           });
           row.appendChild(word);
         }
         word.hidden = false;
         clearTimeout(quiet);
-        quiet = setTimeout(function () { if (word && !word.contains(document.activeElement)) word.hidden = true; }, 20000);
+        quiet = setTimeout(function () { if (word && !word.contains(document.activeElement)) { word.hidden = true; row.hidden = true; } }, 20000);
       });
     });
-    press.title = 'Find it later beside the recording, on the session page. Only you see your bookmarks.';
-    row.appendChild(press); row.appendChild(said);
+    press.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261203b#bookmark-simple"/></svg>';
+    press.setAttribute('aria-label', 'Bookmark this moment');
+    press.title = 'Bookmark this moment. Find it later beside the recording, on the session page; only you see your bookmarks.';
+    row.appendChild(said);
+    var slot = S.frame && S.frame.markSlot ? S.frame.markSlot() : null;
+    row.hidden = !!slot;
+    if (slot) { slot.replaceChildren(press); } else row.insertBefore(press, said);
     mount.appendChild(row);
   }
 
@@ -2506,8 +2512,18 @@
       rooms = rooms.filter(function (g) { return g.ended_at === last; });
     }
     if (!rooms.length || !S.run || !S.run.shared) return;
-    box.appendChild(el('p', 'small', 'Each room’s work'));
+    var list = S.list || S.parts || [], part = partNow(), at = part ? list.indexOf(part) : -1;
+    var near = open.length || (part && part.kind === 'rooms') || (at > 0 && list[at - 1] && list[at - 1].kind === 'rooms');
     var ul = el('ul', 'p2-run-list');
+    if (near) box.appendChild(el('p', 'small', 'Each room’s work'));
+    else {
+      var fold = el('details', 'p2-rooms-fold');
+      fold.open = !!S.roomsFoldOpen;
+      fold.addEventListener('toggle', function () { S.roomsFoldOpen = fold.open; });
+      fold.appendChild(el('summary', 'small', 'Each room’s work'));
+      fold.appendChild(ul);
+      box.appendChild(fold);
+    }
     rooms.forEach(function (g) {
       var up = S.onStage && S.onStage.kind === 'room' && S.onStage.id === g.id;
       var li = el('li', 'p2-room-row');
@@ -2515,7 +2531,7 @@
       li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? null : { kind: 'room', id: g.id }); }));
       ul.appendChild(li);
     });
-    box.appendChild(ul);
+    if (near) box.appendChild(ul);
   }
 
   // Whose work is on the main stage, for everyone, and, for a teacher,

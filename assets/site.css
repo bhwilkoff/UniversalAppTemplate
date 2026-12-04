@@ -2858,6 +2858,18 @@ html.app-nav-open[data-signed-in] body:not([data-no-app-nav]) .app-nav { display
 .p2-chips { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
 .p2-chip { font-size: 12px; line-height: 16px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--rule); border-radius: 8px; }
 .p2-step { margin: 2px 0 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+.p2-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; }
+.p2-sub > .p2-step { flex: none; }
+.p2-sub > .p2-stage { flex: 1 1 12rem; margin: 2px 0 0; }
+.p2-mark-slot { flex: none; display: inline-flex; align-self: flex-start; }
+.p2-top-row:has(.p2-mark-slot:not(:empty)) { gap: 6px; }
+.p2-top-row:has(.p2-mark-slot:not(:empty)) .p2-help { margin-left: 0; align-self: flex-start; }
+.p2-top-row:has(.p2-mark-slot:not(:empty)) .p2-clock { gap: 4px; }
+.p2-mark-slot:empty { display: none; }
+.p2-mark-btn { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; border: 1px solid var(--rule); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.p2-mark-btn:hover { border-color: var(--accent); }
+.p2-mark-btn svg { width: 15px; height: 15px; }
+.p2-rooms-fold > summary { cursor: pointer; color: var(--muted); }
 .p2-next-preview { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; }
 /* Learners see (ADDON-DESIGN.md): a miniature of everyone else's panel. */
 .p2-glance { display: grid; gap: 6px; margin-top: 12px; min-width: 0; }

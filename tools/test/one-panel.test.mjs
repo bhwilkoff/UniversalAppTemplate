@@ -13,3 +13,16 @@ test('every add-on panel uses the shared frame and its tabs', () => {
     .filter((f) => /PanelFrame\.mount\(\{[^)]*\btabs\s*:/.test(readFileSync(new URL(f, dir), 'utf8')));
   assert.deepEqual(own, []);
 });
+
+// ADDON-DESIGN.md, "A small window keeps its room for the part": Bookmark this
+// moment is an icon in the frame's title row, not a row of its own.
+test('Bookmark this moment lives in the title row', () => {
+  const read = (f) => readFileSync(new URL('../../assets/' + f, import.meta.url), 'utf8');
+  const frame = read('panel-frame.js');
+  const top = frame.slice(frame.indexOf("el('div', 'p2-top-row')"), frame.indexOf('top.appendChild(row)'));
+  assert.match(top, /row\.appendChild\(markSlot\)/);
+  const mark = read('addon.js');
+  const fn = mark.slice(mark.indexOf('function drawMark'), mark.indexOf('function drawMark') + 4000);
+  assert.match(fn, /markSlot\(\)/);
+  assert.doesNotMatch(fn, /button\('Bookmark this moment'/);
+});

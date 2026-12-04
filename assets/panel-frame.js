@@ -36,11 +36,17 @@
     help.setAttribute('aria-label', 'Show me around');
     var onHelp = null;
     help.addEventListener('click', function () { if (onHelp) onHelp(); });
+    // Bookmark this moment sits here, an icon beside "?" (ADDON-DESIGN.md, A
+    // small window keeps its room for the part).
+    var markSlot = el('span', 'p2-mark-slot');
+    row.appendChild(markSlot);
     row.appendChild(help);
     top.appendChild(row);
-    // Where the session is: Part 3 of 7, or that it has not started.
+    // Where the session is (Part 3 of 7) and what the stage shows, one line.
+    var sub = el('div', 'p2-sub');
     var step = el('p', 'p2-step'); step.hidden = true;
-    top.appendChild(step);
+    sub.appendChild(step);
+    top.appendChild(sub);
     var chips = el('ul', 'p2-chips');
     top.appendChild(chips);
     // What everyone's main stage shows, in words, with the one way to change
@@ -50,7 +56,7 @@
     var stageWhat = el('span', 'p2-stage-what');
     var stageBtn = el('button', 'btn-secondary small p2-stage-btn'); stageBtn.type = 'button';
     stage.appendChild(stageLabel); stage.appendChild(stageWhat); stage.appendChild(stageBtn);
-    top.appendChild(stage);
+    sub.appendChild(stage);
     var onStageBtn = null;
     stageBtn.addEventListener('click', function () { if (onStageBtn) onStageBtn(); });
     var nav = el('div', 'p2-tabs');
@@ -114,6 +120,7 @@
       tab: function (key) { return buttons[key === 'plan' && plan ? 'now' : key] || null; },
       nextButton: function () { return next; },
       stageLine: function () { return stage; },
+      markSlot: function () { return markSlot; },
       onHelp: function (fn) { onHelp = fn; help.hidden = !fn; },
       pane: paneOf,
       show: show,

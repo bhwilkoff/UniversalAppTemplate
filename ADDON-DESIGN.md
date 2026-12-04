@@ -77,6 +77,14 @@ How it was built (December 3, 2026): `assets/part-card-lib.js` decides what the 
 - **Tools' Unplanned group** holds every tool that belongs to no part beyond the three named in rule 6: Read the answers, Who is ready to show, Show someone's app, Show a website, Give everyone a model, Show a video (any link, played for everyone from the room's one clock; added December 3, 2026 so a leader can show a video no part planned), Start a timer, Propose and vote, Ask where people stand, and Send to breakouts. No tile left Tools, because each has a use outside its part; only Send to breakouts steps out while a breakout part's card carries it.
 - **An open room's bar keeps its own next step** (open the stage, then the slides or the next part), since a room starts with Start a session in its lobby; its card shows the stage under Before you start too.
 
+## A small window keeps its room for the part (December 3, 2026)
+
+Measured in a real call at 1044 × 653 (sessions loop, tick 20): the frame's fixed rows left the leader about 190 pixels of the part, two Tools tiles before the fold. Nothing a leader can do changes; only where three things sit.
+
+1. **Bookmark this moment is an icon in the title row,** beside "?", with its name as its label, for leaders and learners alike. What it says back ("Bookmarked 8:41 PM.") and the word to find it by appear under the header only after a press. *Check: `tools/test/one-panel.test.mjs`.*
+2. **Where the session is and what the stage shows share one line:** "Part 3 of 7" and then "On the stage …" with its one button, the stage's words shortened before anything wraps.
+3. **Each room's work shows while rooms are open, on the rooms part, and on the part right after it,** for the debrief. On later parts it folds to one line a leader opens when they want it.
+
 ## Rules
 
 1. Design at 320 by 500. It stays fluid from 300 to 480, one column, nothing scrolling sideways.
