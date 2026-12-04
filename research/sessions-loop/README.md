@@ -332,3 +332,16 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 - The host's "Clear the ideas" link still says ideas under the questions preset.
 - The learner's panel heading ("Propose an idea, and vote") comes from `AddonLib.learnerSees`, which doesn't know the prompt. It needs the same rule.
 - Closing a question doesn't take its answer pin off the stage (found at the start: last tick's answer was still up).
+
+### 2026-12-03, tick 18: Questions for everyone, finished; a closed question unpins its answer
+**Built (154a1e79):**
+- `AddonLib.learnerHead` and `learnerSees` take `questions` (from `RoomLib.isQuestions`), so the learner's heading and section read **"Ask a question, and vote"**, **Ask a question**, and **Ask**. "Learners see" follows the section's title.
+- The host's link reads **Clear the questions**, and the open room's button **Remove every question**, under the preset.
+- **Closing a question takes its answer pin off the stage** (`changeCheck`).
+- Test (learner-glance) seen failing with the rule broken. Tests 882/882.
+**Seen live** (leader Browser 1, @benhstest1):
+- The host's link read "Clear the questions", and the stage "No questions yet. Ask the first one."
+- The learner's panel read "Ask a question, and vote", with "Ask a question" and "Ask".
+- A fresh question: the learner answered "Dated", the leader put it on the stage, then **Close it** brought the stage back to the part's slide, answer gone.
+**Left as is:** a pin set before this fix stays until Clear, which happened once here (tick 16's answer).
+**Next on Track 1:** R3's 4, **Mark it up** (annotating slides and pictures together). It's a bigger build (shared strokes on the stage), so I'll scope a first slice: marks drawn over the part's slide, revealed like dots.
