@@ -180,6 +180,26 @@ states the one point, a few short lines at most.
   blocks saving: the file keeps unfinished parts, and the add-on runs only
   the finished ones.
 
+## The file
+
+A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
+`kind`, `version`, `title`, `length`, `about`, and `parts`. Ben, December 4,
+2026: each time a session is run, its record lives "within the single
+.humanshaped file", as a `runs` array the add-on's panel writes
+(research/sessions-loop/R5-drive-session-records.md).
+
+- **A file may carry keys the editor does not know, and every writer keeps
+  them.** The editor, the add-on's Save to my Drive, and any later writer
+  take those keys from the file as they last read it (or, when merging, from
+  the other writer's copy, never from their own) and write them back
+  unchanged. A writer that rebuilds the file from only the keys it knows
+  erases the runs.
+- **Runs merge by `id`.** Two copies of one run keep the one with the later
+  `updatedAt`; a run on only one side is kept.
+- **Someone else saving only keys the editor does not own is not news.**
+  The editor says "saved too" only when the other copy's plan changed; a
+  new or updated run is taken in quietly.
+
 ## Rules
 
 1. No site chrome and no humanshaped.org sign-in on this page. The only
@@ -193,3 +213,4 @@ states the one point, a few short lines at most.
 5. It saves itself to the Drive file; there is no Save button when a file
    is open.
 6. A kind's name is the same here, in the add-on, and in the lexicon.
+7. Every save keeps the file's keys the editor does not own (The file).

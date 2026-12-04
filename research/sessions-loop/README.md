@@ -925,3 +925,15 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Tests:** 1053/1053. Policy suite 1377/1377 in the agent's run. A real-page check passed 29/29.
 - **Push held:** committed locally, pushed after the OAuth filming finishes, so the live site doesn't change mid-take.
 - **Noted:** in an open room, running a Draw together part a second time still clears what the room drew (`clear: true`). That's existing behavior; it needs a look.
+- **Tick 39, continued: .humanshaped saves keep keys the editor doesn't own** (Drive record step 1 of "What to build" in R5).
+  - The editor, its merge, the relay-save path, and Save to my Drive all keep other top-level keys.
+  - `runs` merge by id, and the later `updatedAt` wins.
+  - Only a plan change counts as "saved too".
+  - New rule: PLAN-DESIGN "The file", rule 7.
+  - Tests 1060/1060; seven new tests, each seen failing once.
+  - Committed locally; the push is held with board templates until filming ends.
+  - **Follow-ups:**
+    - `prepare()` should send the rooms Worker only the plan fields, not `runs` (size).
+    - The shared `MyDrive` save, with a check after writing and retries.
+    - The panel writing runs.
+    - No real-Drive check yet.

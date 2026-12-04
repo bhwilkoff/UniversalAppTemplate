@@ -6,8 +6,17 @@
 // can say so. Parts are matched by `id` (SessionMerge.ids gives parts
 // without one an id). Tested in tools/test/session-merge.test.mjs.
 //
+// A file may carry top-level keys the editor does not own, such as `runs`
+// (PLAN-DESIGN.md, The file): merge carries them, taking `runs` by id.
+//
 //   SessionMerge.merge(base, mine, theirs) -> { session, both: [labels] }
 //   SessionMerge.ids(parts)                -> parts, each with an id
+//   SessionMerge.extra(file)               -> its keys other than the plan's
+//   SessionMerge.samePlan(a, b)            -> true when only other keys differ
+//   SessionMerge.runs(mine, theirs)        -> runs by id, later updatedAt wins
+//   SessionMerge.saveOver(drive, token, body, id) -> Promise of the file id:
+//     replaces file `id` with `body` (MyDrive.save), keeping the file's other
+//     keys; a file that cannot be read is left alone and `body` saved anew
 (function (root) {
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function newId() { return 'p' + Math.random().toString(36).slice(2, 10); }
@@ -18,6 +27,30 @@
       seen[p.id] = true;
       return p;
     });
+  }
+  var PLAN = ['kind', 'version', 'title', 'length', 'about', 'parts'];
+  function extra(file) {
+    var out = {};
+    Object.keys(file || {}).forEach(function (k) { if (PLAN.indexOf(k) < 0) out[k] = file[k]; });
+    return out;
+  }
+  function planOf(file) { var out = {}; PLAN.forEach(function (k) { if (file && file[k] !== undefined) out[k] = file[k]; }); return out; }
+  function samePlan(a, b) { return same(planOf(a), planOf(b)); }
+  function when(r) { var t = r.updatedAt; return typeof t === 'number' ? t : Date.parse(t) || 0; }
+  function runs(mine, theirs) {
+    var out = [], at = {};
+    [].concat(Array.isArray(mine) ? mine : [], Array.isArray(theirs) ? theirs : []).forEach(function (r) {
+      if (!r || !r.id) return;
+      if (!(r.id in at)) { at[r.id] = out.length; out.push(r); return; }
+      if (when(r) > when(out[at[r.id]])) out[at[r.id]] = r;
+    });
+    return out;
+  }
+  function saveOver(drive, token, body, id) {
+    if (!id) return drive.save(token, body);
+    return drive.open(token, id).then(function (old) {
+      return drive.save(token, Object.assign({}, extra(old), body), id).catch(function () { return drive.save(token, body); });
+    }, function () { return drive.save(token, body); });
   }
   function byId(parts) { var m = {}; (parts || []).forEach(function (p) { if (p && p.id) m[p.id] = p; }); return m; }
 
@@ -67,10 +100,11 @@
       list.splice(at + 1, 0, p.id);
     });
     var session = Object.assign({}, theirs, mine, { title: title, parts: list.map(function (id) { return kept[id]; }) });
+    if (mine.runs || theirs.runs) session.runs = runs(mine.runs, theirs.runs);
     return { session: session, both: both.filter(function (x, i) { return both.indexOf(x) === i; }) };
   }
 
-  var lib = { merge: merge, ids: ids };
+  var lib = { merge: merge, ids: ids, extra: extra, samePlan: samePlan, runs: runs, saveOver: saveOver };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionMerge = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -63,3 +63,16 @@ test('ids gives each part a unique id and keeps existing ones', () => {
   assert.equal(out[1].id, 'x');
   assert.ok(out[0].id && out[2].id && out[2].id !== 'x' && out[0].id !== out[2].id);
 });
+
+test('runs merge by id: the later updatedAt wins, and a run on one side is kept', () => {
+  const r = (id, updatedAt) => ({ id, updatedAt });
+  const base = s('A', []);
+  const mine = Object.assign(s('A', []), { runs: [r('x', '2026-12-04T10:00:00Z'), r('m', '2026-12-04T09:00:00Z')] });
+  const theirs = Object.assign(s('A', []), { runs: [r('x', '2026-12-04T10:01:00Z'), r('t', '2026-12-04T09:30:00Z')], other: 1 });
+  const out = M.merge(base, mine, theirs).session;
+  assert.deepEqual(out.runs, [r('x', '2026-12-04T10:01:00Z'), r('m', '2026-12-04T09:00:00Z'), r('t', '2026-12-04T09:30:00Z')]);
+  assert.equal(out.other, 1);
+  assert.deepEqual(M.extra(theirs), { runs: theirs.runs, other: 1 });
+  assert.equal(M.samePlan(mine, theirs), true);
+  assert.equal(M.samePlan(mine, s('B', [])), false);
+});

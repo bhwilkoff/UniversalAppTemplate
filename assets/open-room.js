@@ -1190,7 +1190,7 @@
         var title = (room && room.title) || R.titleOf(talk) || 'A session';
         var P = window.SessionPlan, body = plan && P ? P.session(plan.title || title, plan.parts.map(function (p, i) { return p.kind === 'talk' && i === firstTalk() ? Object.assign({}, p, { slides: talk }) : p; })) : D.session(title, talk);
         if (plan) title = body.title;
-        D.connect().then(function (token) { return D.save(token, body, held && held.id).catch(function (e) { if (held && held.id) return D.save(token, body); throw e; }); })
+        D.connect().then(function (token) { return window.SessionMerge.saveOver(D, token, body, held && held.id); })
           .then(function (id) { put(DRIVE, JSON.stringify({ id: id, name: title })); line.textContent = 'Saved in your Drive.'; slidesKey = null; drawSlides(); }, function (e) { line.textContent = e.message; });
       }));
       acts.appendChild(btn('Open from my Drive', 'btn-secondary', function () {

@@ -47,6 +47,11 @@
   // session as this page last read or saved it and `known` Drive's contents
   // revision then; a save finding a newer revision merges (SessionMerge) first.
   var base = null, known = null, Merge = window.SessionMerge;
+  // The file's keys this editor does not own (`runs`, PLAN-DESIGN.md, The
+  // file), from the file as last read here, never from this page's own copy;
+  // `stale` once a relay save moved `known` past the copy they came from.
+  var extra = {}, stale = false;
+  function extraOf(file) { return Merge ? Merge.extra(file) : {}; }
   // Live, through the session relay (SessionLive): everyone with the file
   // open sees each change as it is made and who is in which part; the first
   // to arrive (the keeper) saves to Drive for everyone. Without the relay,
@@ -99,11 +104,11 @@
   function whole() {
     quiet = true; try { if (studio && studio.flush) studio.flush(); } finally { quiet = false; }
     ensureIds();
-    return {
+    return Object.assign({}, extra, {
       kind: P.KIND, version: 1, title: (plan.title || '').trim().slice(0, 120) || 'Untitled session',
       length: plan.length || 60, about: about(plan.about),
       parts: plan.parts.map(function (p) { return Object.assign({}, p, { title: p.title || K[p.kind].name }); })
-    };
+    });
   }
   function fromFile(s) {
     return { title: s.title === 'Untitled session' ? '' : s.title || '', length: LENGTHS.indexOf(+s.length) >= 0 ? +s.length : 60, about: about(s.about), parts: loose(s.parts) };
@@ -130,10 +135,12 @@
     saveState('saving');
     saving = token().then(function (token) {
       return D.meta(token, fileId).then(function (m) {
-        if (!Merge || known == null || m.headRevisionId === known) return token;
+        if (!Merge || known == null || m.headRevisionId === known && !stale) return token;
+        var onlyStale = m.headRevisionId === known;
         return D.open(token, fileId).then(function (theirs) {
-          known = m.headRevisionId;
-          if (JSON.stringify(theirs) === JSON.stringify(base)) return token;
+          known = m.headRevisionId; stale = false; extra = extraOf(theirs);
+          s = whole(); json = JSON.stringify(s);
+          if (onlyStale || Merge.samePlan(theirs, base)) return token;
           var r = Merge.merge(base, whole(), theirs), u = m.lastModifyingUser || {};
           note = (u.me || !u.displayName ? 'This session was saved in another window too, and those changes are in.' : u.displayName + ' saved too, and their changes are in.') +
             (r.both.length ? ' Where you both changed ' + r.both.join(', ') + ', yours was kept.' : '');
@@ -155,12 +162,14 @@
     token({ install: true }).then(function (token) {
       if (drive.action === 'create') {
         var fresh = { title: '', length: 60, about: about(), parts: [] };
+        extra = {};
         return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', length: 60, about: about(), parts: [] }, null, drive.folderId).then(function (id) {
           return D.meta(token, id).then(function (m) { return { id: id, plan: fresh, version: m.headRevisionId }; });
         });
       }
       return Promise.all([D.open(token, drive.id), D.meta(token, drive.id)]).then(function (x) {
         var f = fromFile(x[0]), back = null;
+        extra = extraOf(x[0]);
         try { back = JSON.parse(sessionStorage.getItem(UNSAVED) || 'null'); sessionStorage.removeItem(UNSAVED); } catch (e) {}
         // Edits made before a reconnect, merged with whatever Drive has now.
         if (back && back.id === drive.id && back.mine && Merge) { f = fromFile(Merge.merge(back.base, back.mine, x[0]).session); f.unsaved = true; }
@@ -211,6 +220,7 @@
           // Someone else's save holds everything that had reached them; a
           // change made here since then still needs this tab's own save.
           onSaved: function (rev) {
+            if (rev !== known) stale = true;
             known = rev;
             if (edits > savedEdits) return;
             base = whole(); last = JSON.stringify(base); clearTimeout(timer); saveState('saved');
