@@ -695,3 +695,16 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 9:17 to 9:25 AM, site 2efdb9e0.
   - I deleted the capture (it showed his calendar list) and stopped desktop clicks. I closed Google's window through its own close button, not a screen click.
   - **Rule:** before any `cliclick`, check that Chrome is the frontmost app and that the target window's whole rectangle lies on one display. Otherwise move the window fully onto the second display first, or skip.
 - **Cleanup:** called back, End breakouts, stage cleared, activity ended, left, my tab closed, diagnostics off.
+
+### 2026-12-04, tick 30: Meet presence passes in a real call; two fixes; my click mistakes recorded
+Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 9:51 to 10:01 AM. acr reviewer (another domain) was the person in a room's call without Human Shaped.
+- **Google's window:** it opened on Ben's main display. I moved it with System Events to x = −1000 on the second display, wholly off his work, before touching it.
+  - **My mistake:** `cliclick c:-440,…` reads a leading minus as *relative*, so three clicks went to offsets from Ben's mouse. The first likely landed near (260, 135) on his main display (Safari was in front); the next two went off-screen. **Absolute negative coordinates need `=`**: `c:=-865,=390`.
+  - With `=`, I picked gmail, but after the 90-second limit, so that launch fell back. The grant made the next launches windowless.
+- **Fix 98793885:** in a saved-link room (not created by this app), Meet returns no conference record. The panel had read that as "0 of 1 in the call", while acr reviewer was in the call. Now no record means **no reading**, and the panel keeps the add-on's own presence. Test seen failing; 994/994.
+- **Fresh call `web-dcnq-rjy`, no Google window, about 8 s.** acr reviewer joined without opening Human Shaped. About 30 s later the leader's list read "**acr reviewer is visiting**", and the stage card showed them as a visitor beside "benhstest1 · not here yet". This settles three things:
+  1. A leader who never joins a room can read its participants (no 403).
+  2. Meet's list is fresh within about 30 s.
+  3. Meet's user ID matches the Google identity, through `google_people`.
+- **Still open:** whether eight rooms' cards fit Meet's stage message, and the room marking plus Next in two real rooms.
+- **Cleanup:** the leader tab stopped admitting the extension after a click (its tab ID changed twice, likely Chrome's memory saver), so I navigated it away. Then I ended the test room and cleared its rooms signal in the database (test cohort only), and closed my tabs.
