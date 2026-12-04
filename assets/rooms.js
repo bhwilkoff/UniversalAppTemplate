@@ -1,8 +1,9 @@
 // The room board (migration 20261003180000; research/notes/
 // meet-classroom-design.md, Wishes 7 and 8): each group's room, which
-// step of a turn it is on and whose turn it is, and "We would like the
-// teacher". A teacher sees every group, to visit each room in turn and
-// see who has asked; anyone else sees their own group. Used by /live/
+// step of a turn it is on and whose turn it is, and whether the room has
+// asked for the teacher (help_at, set now only by panels loaded before
+// December 4, 2026). A teacher sees every group, to visit each room in turn
+// and see who has asked; anyone else sees their own group. Used by /live/
 // and the Meet add-on. The logic is RoomsLib's; the turn is LiveLib's.
 //
 // Nothing is read from Meet. A group that never touches the board shows
@@ -165,9 +166,10 @@
             acts.appendChild(button('I am here', 'btn-secondary', function () { write(g, { help_at: null }, status); }));
           } else if (!opts.teaching && c.helpAt) {
             acts.appendChild(button('We are fine now', 'btn-secondary', function () { write(g, { help_at: null }, status); }));
-          } else if (!opts.teaching) {
-            acts.appendChild(button('We would like the leader', 'btn-secondary', function () { write(g, { help_at: new Date().toISOString() }, status); }));
           }
+          // A room calls its leader with the room card's Ask your leader to
+          // come; help_at is only cleared here (ADDON-DESIGN.md, December 4, 2026).
+
         }
         if (acts.children.length) card.appendChild(acts);
         card.appendChild(status);
@@ -232,8 +234,14 @@
       box.querySelectorAll('[data-asked]').forEach(function (p) { p.textContent = askingText(p.getAttribute('data-asked'), Date.now()); });
     }, 60000);
 
+    // The leader's Done on a room's older call for help (help_at).
+    function clearHelp(groupId) {
+      var g = opts.groups.filter(function (x) { return x.id === groupId; })[0];
+      return g && available ? write(g, { help_at: null }) : Promise.resolve();
+    }
+
     refresh().then(listen);
-    return { refresh: refresh, setStep: setStep, setPlan: setPlan };
+    return { refresh: refresh, setStep: setStep, setPlan: setPlan, clearHelp: clearHelp };
   }
 
   root.RoomBoard = { start: start };

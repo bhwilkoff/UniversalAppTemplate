@@ -193,7 +193,24 @@
     };
   }
 
-  var lib = { unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
+  // Who has called the leader to which room, read from both signals: a help
+  // request (the room card's Ask your leader to come) and a room's older flag,
+  // help_at, which a panel loaded before December 4, 2026 can still set. A
+  // request wins, since it names who asked. groups: [{ id, name,
+  // group_members }]; requests: live_requests rows; places: { groupId: {
+  // helpAt } } from the room board. -> [{ group, request, at }]
+  function helpAsks(groups, requests, places) {
+    var out = [];
+    (groups || []).forEach(function (g) {
+      var ids = (g.group_members || []).map(function (m) { return m.user_id; });
+      var r = (requests || []).filter(function (q) { return q && q.kind === 'help' && q.state === 'waiting' && (ids.indexOf(q.user_id) >= 0 || q.body === g.name); })[0] || null;
+      var flag = places && places[g.id] ? places[g.id].helpAt || null : null;
+      if (r || flag) out.push({ group: g, request: r, at: r ? r.created_at : flag });
+    });
+    return out;
+  }
+
+  var lib = { helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;

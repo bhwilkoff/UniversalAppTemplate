@@ -150,8 +150,7 @@
       });
     }
     function helpFor(g) {
-      var ids = (g.group_members || []).map(function (m) { return m.user_id; });
-      return (o.requests ? o.requests() : []).filter(function (r) { return r.kind === 'help' && r.state === 'waiting' && (ids.indexOf(r.user_id) >= 0 || r.body === g.name); })[0] || null;
+      return L.helpAsks([g], o.requests ? o.requests() : [], o.roomPlaces ? o.roomPlaces() : {})[0] || null;
     }
     function more() {
       var st = o.signals.state();
@@ -350,7 +349,7 @@
           if (act.quiet) { li.classList.add('is-quiet'); li.appendChild(el('strong', 'small breakouts-quiet', act.quietText)); }
         }
         var h = helpFor(g);
-        if (h) { li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', o.nameOf(h.user_id) + ' asks you to come')); }
+        if (h) { li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', (h.request ? o.nameOf(h.request.user_id) : 'The room') + ' asks you to come')); }
         if (/^https:/.test(g.meet_url || '')) { var v = el('a', 'btn-secondary small', 'Visit'); v.href = g.meet_url; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
         ul.appendChild(li);
       });

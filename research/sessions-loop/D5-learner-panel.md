@@ -11,7 +11,7 @@ How it was seen: the real `/addon/` page in headless Chrome at 320 wide, 500 and
 3. **Go to a room and come back**, and ask the leader to come.
 4. **Show their work** (their app to everyone, or their screen), and try a classmate's app on their own stage.
 5. **Ask the leader** a question.
-6. **Bookmark** a moment (the header's icon; a video part's Mark this moment).
+6. **Bookmark** a moment (the header's icon, which on a video part also keeps the video's seconds).
 
 Each of these happens at a particular moment, except asking and bookmarking, which can happen at any time.
 
@@ -35,15 +35,15 @@ Each of these happens at a particular moment, except asking and bookmarking, whi
 2. **Forms that matter once, open at every moment.** Show your work (an address box with a filled Save, two buttons, two lines) sat open on every part, between the question and Ask your leader; before an app was saved it was the largest thing in the panel. *Fixed:* folded to one line, "Show your work" with the app's address under it, until its part (presenter), until the learner is waiting to show or being shown, or until the learner opens it. A new part folds it again. Nothing in it was removed.
 3. **Two filled buttons that were never the thing to do now.** Save (the app address) and Send (Ask your leader) were filled on every part, while Send my answer was outlined. *Fixed:* Save and Send are never filled; Show my app to everyone (or Share my screen, when the app refuses) is filled only on its part. The one filled button is the moment's: Join your room, Propose, Open the board, or Show my app.
 4. **Stale requests.** Ask your leader listed the learner's last three requests forever, so "You asked your leader to come to Room 1 / Answered" stayed parts after the room closed. *Fixed:* it lists only questions still waiting (with Take it back) and those answered since this part began (`AddonLib.myAsks`). A help request is the room card's, which already says "Your leader has been asked to come to your room."
-5. **The name box.** A learner without a profile name saw an empty box and Save in the middle of every part. *Fixed:* before the session, the box comes first (getting ready is the thing to do); during it, one line above the footer, "The class sees you as adal." with Add your name. In an open room, where there is no account page, a set name reads as the name with Change instead of an always-open box (`AddonLib.nameAsk`).
-6. **Two names for bookmarking.** A video part shows Mark this moment with a word box, while the header's icon is Bookmark this moment. Same verb, two names, two places. *Not changed* (the video mark saves the video's seconds, the header's does not); a choice for Ben below.
-7. **In a room call, two ways to ask the leader to come.** The room card's Ask your leader to come (a request) and the old group-rooms card's We would like the leader (the room's help flag) both show. They feed different lists on the leader's side, so one can't simply go. *Not changed;* a choice for Ben below.
+5. **The name box.** A learner without a profile name saw an empty box and Save in the middle of every part. *Fixed:* before the session, the box comes first (getting ready is the thing to do); during it, one line above the footer, "The class sees you as adal." with Add your name. In an open room, where there is no account page, a set name reads as the name with Change instead of an always-open box (`AddonLib.nameAsk`). *Resolved December 4, 2026:* once a name is set, a cohort's panel shows nothing about it. Ben: "No, the account page changes it, and only essential words go on screen." The open room keeps its line with Change.
+6. **Two names for bookmarking.** A video part shows Mark this moment with a word box, while the header's icon is Bookmark this moment. Same verb, two names, two places. *Resolved December 4, 2026.* Ben: "The header's Bookmark icon also saves the video's seconds on a video part, and Mark this moment leaves the part's card." `drawMark` adds `video_src` and `video_at` from `VideoPart.markAt` while the video is on the stage; the card's form, and the open room guest's (which kept marks only in that browser), are gone.
+7. **In a room call, two ways to ask the leader to come.** The room card's Ask your leader to come (a request) and the old group-rooms card's We would like the leader (the room's help flag) both show. They feed different lists on the leader's side, so one can't simply go. *Resolved December 4, 2026.* Ben: "Keep only the room card's Ask your leader to come, and have the leader's room list read both signals." The group card no longer offers We would like the leader (`assets/rooms.js`); `BreakoutsLib.helpAsks` reads a help request or a room's `help_at`, and the leader's room list, the card's Asking for help count, and Waiting for you all use it, with Done clearing a room's flag.
 8. **The presenter part says "Show your work" twice** (the part's title, and the section's heading under it). Small; left.
 9. **An open room's guest keeps reactions in the panel's bar**, which the cohort rule (reactions live on the stage) took out of a cohort learner's panel. An open room can run without a stage, so they stay; noted, not changed.
 
 ## The rule
 
-ADDON-DESIGN.md, "The learner's panel is the class in order, one thing open at a time (December 4, 2026)", seven rules with a sketch.
+ADDON-DESIGN.md, "The learner's panel is the class in order, one thing open at a time (December 4, 2026)", nine rules with a sketch (rules 8 and 9 added December 4, 2026, from Ben's answers).
 
 ## Built
 
@@ -52,10 +52,12 @@ ADDON-DESIGN.md, "The learner's panel is the class in order, one thing open at a
 - `assets/open-room.js`: the guest's name through `nameAsk` (box until set, then the name with Change).
 - `assets/site.css`: the fold's line, and the name line.
 - *Check:* `tools/test/learner-panel.test.mjs`, each rule seen failing with it broken.
+- December 4, 2026, from Ben's answers: `assets/video-part.js` `markAt` (the video and its seconds while it is on the stage) in place of the card's Mark this moment; `assets/addon.js` `drawMark` saving them; `assets/open-room.js` without the guest's mark; `assets/rooms.js` without We would like the leader, and `clearHelp`; `assets/breakouts-lib.js` `helpAsks`, read by `assets/breakouts.js` and the leader's Waiting for you and room count in `assets/addon.js`.
 
 ## What needs a real call
 
 - The fold in Meet's panel frame at 320 by 500 and at 1044 by 653: it opens with one press and stays open through the panel's redraws until the part changes.
-- Breakouts: in the main room, only the room card; in the room call, the room card and the group card (finding 7).
+- Breakouts: in the main room, only the room card; in the room call, the room card and the group card without We would like the leader (finding 7). A panel loaded before the change pressing We would like the leader shows on the leader's room list as "The room asks you to come" and in Waiting for you, and Done clears it.
 - A question answered by the leader in the same part shows "Answered"; an older one is gone after Next.
 - An open room's guest: the name line in Meet, Change, and saving a new name.
+- On a video part, the header's Bookmark this moment in a real call: the row in `session_marks` carries `video_src` and a `video_at` near the stage's position, and the panel says "Bookmarked at 3:12 in the video."

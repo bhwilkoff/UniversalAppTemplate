@@ -1,11 +1,13 @@
 // Video together, in the panel (ADDON-DESIGN.md, "Video together"): the
-// leader's controls for a video part, and a learner's Mark this moment. The
+// leader's controls for a video part, and what the header's Bookmark keeps
+// while a video is on the stage. The
 // panel's part card calls these; this file never reaches into addon.js or
 // open-room.js, and draws only into the box it is given.
 //
-//   VideoPart.panelActions(box, ctx)    the card for whoever leads (ctx.leading)
-//                                       or, for anyone else, learnerActions
-//   VideoPart.learnerActions(box, ctx)  Mark this moment, for a learner
+//   VideoPart.panelActions(box, ctx)    the card for whoever leads (ctx.leading);
+//                                       empty for anyone else
+//   VideoPart.markAt(room)              { video_src, video_at } while the room's
+//                                       video is on the stage, or null
 //   VideoPart.sourceOf(part)            the video a part names, or null
 //
 // ctx, made by the panel each time it draws the card:
@@ -16,16 +18,12 @@
 //   room()            the room's newest public state (room.video, room.show),
 //                     or null before it arrives
 //   leading           true for whoever leads the call
-//   saveMark(mark)    optional, for a learner signed in to a cohort:
-//                     mark = { video_src, video_at, word } -> Promise; the
-//                     panel inserts it into session_marks (columns from
-//                     supabase/migrations/20261203020000_session_marks_video.sql).
-//                     Without it, marks stay on this device.
+// markAt's columns are session_marks' (supabase/migrations/
+// 20261203020000_session_marks_video.sql); addon.js drawMark saves them.
 // Call panelActions again whenever the room changes; it redraws the box and
 // keeps the position line moving on its own between calls.
 (function () {
   var V = window.VideoSyncLib;
-  var MARKS = 'hs-video-marks';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function btn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; }
 
@@ -57,9 +55,10 @@
   }
 
   function panelActions(box, ctx) {
-    if (!ctx || !ctx.leading) return learnerActions(box, ctx);
     clearInterval(box.__vpTimer);
     box.replaceChildren();
+    // Anyone who does not lead bookmarks from the header (markAt), not here.
+    if (!ctx || !ctx.leading) return;
     var card = el('div', 'vp'); box.appendChild(card);
     var room = ctx.room ? ctx.room() : null, v = room && room.on !== false ? room.video : null;
     var part = ctx.part || {}, planned = sourceOf(part);
@@ -114,38 +113,15 @@
     card.appendChild(line);
   }
 
-  // Mark this moment: the video's own time, with a word if the person wants
-  // one, private to them (ADDON-DESIGN.md "Video together", rule 6).
-  function learnerActions(box, ctx) {
-    clearInterval(box.__vpTimer);
-    box.replaceChildren();
-    var room = ctx && ctx.room ? ctx.room() : null, v = room && room.video;
-    if (!v || room.show !== 'video') return false;
-    var card = el('form', 'vp-mark'); box.appendChild(card);
-    var row = el('div', 'vp-mark-word');
-    var word = el('input'); word.maxLength = 80; word.placeholder = 'Add a word'; word.setAttribute('aria-label', 'A word for this moment, optional');
-    var go = el('button', 'btn-secondary', 'Mark this moment'); go.type = 'submit';
-    row.appendChild(word); row.appendChild(go);
-    card.appendChild(row);
-    var said = el('p', 'vp-line small'); said.setAttribute('role', 'status'); card.appendChild(said);
-    card.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var at = Math.round(posNow(v) * 10) / 10, w = word.value.trim().slice(0, 80);
-      var mark = { video_src: srcKey(v.src), video_at: at, word: w || null };
-      var done = function () { said.textContent = 'Marked at ' + V.clockText(at) + (w ? ': ' + w : '') + '.'; word.value = ''; };
-      if (ctx.saveMark) {
-        Promise.resolve(ctx.saveMark(mark)).then(done, function (err) { said.textContent = 'Not saved: ' + ((err && err.message) || 'try again'); });
-        return;
-      }
-      try {
-        var all = JSON.parse(localStorage.getItem(MARKS) || '[]');
-        all.push(Object.assign({ on: Date.now() }, mark));
-        localStorage.setItem(MARKS, JSON.stringify(all.slice(-200)));
-      } catch (x) { /* this browser keeps nothing; the line still says when */ }
-      done();
-    });
-    return true;
+  // What the header's Bookmark keeps while the room's video is on the stage:
+  // the video and its own seconds (ADDON-DESIGN.md, "The learner's panel is
+  // the class in order", rule 8). Null when no video is showing.
+  function markAt(room) {
+    var v = room && room.on !== false ? room.video : null;
+    if (!v || room.show !== 'video') return null;
+    var src = srcKey(v.src);
+    return src ? { video_src: src, video_at: Math.max(0, Math.round(posNow(v) * 10) / 10) } : null;
   }
 
-  window.VideoPart = { panelActions: panelActions, learnerActions: learnerActions, sourceOf: sourceOf };
+  window.VideoPart = { panelActions: panelActions, markAt: markAt, sourceOf: sourceOf };
 })();

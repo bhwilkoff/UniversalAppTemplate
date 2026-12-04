@@ -901,7 +901,7 @@
     if (!S.show) return;
     S.show.count('wings', L.queue(S.items).waiting.filter(function (x) { return !(S.onStage && S.onStage.kind === 'item' && S.onStage.id === x.id); }).length);
     S.show.count('questions', S.checks.filter(function (k) { return k.state === 'open'; }).length);
-    S.show.count('rooms', S.teaching ? Object.keys(S.roomPlaces).filter(function (k) { return S.roomPlaces[k].asking; }).length : 0);
+    S.show.count('rooms', S.teaching && window.BreakoutsLib ? window.BreakoutsLib.helpAsks(S.groups, S.requests, S.roomPlaces).length : 0);
   }
 
   // ------------------------------------------------------------------
@@ -1259,7 +1259,8 @@
 
   // Mark this moment: one press keeps the time, for leaders and learners, to
   // find later beside the recording. Only the person who marks sees it
-  // (session_marks, migration 20261112010000).
+  // (session_marks, migration 20261112010000). While the call's video is on
+  // the stage it keeps the video's seconds too (VideoPart.markAt).
   function drawMark(mount) {
     if (!S.me || !S.session || !S.cohort || standalone) return;
     var row = el('div', 'p2-mark');
@@ -1267,12 +1268,14 @@
     var word = null, last = null, quiet = null;
     var press = button('', 'p2-mark-btn', function () {
       press.disabled = true;
-      db.from('session_marks').insert({ cohort_id: S.cohort.id, session_id: S.session.id }).select('id').single().then(function (r) {
+      var vm = window.VideoPart && window.VideoPart.markAt && S.svc ? window.VideoPart.markAt(S.svc.state()) : null;
+      db.from('session_marks').insert(Object.assign({ cohort_id: S.cohort.id, session_id: S.session.id }, vm || {})).select('id').single().then(function (r) {
         press.disabled = false;
         if (r.error) { said.textContent = 'Not marked: ' + r.error.message; return; }
         last = r.data.id;
         row.hidden = false;
-        said.textContent = 'Bookmarked ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '.';
+        said.textContent = vm && window.VideoSyncLib ? 'Bookmarked at ' + window.VideoSyncLib.clockText(vm.video_at) + ' in the video.'
+          : 'Bookmarked ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '.';
         if (!word) {
           word = el('form', 'p2-mark-word');
           var i = el('input'); i.type = 'text'; i.maxLength = 80; i.placeholder = 'A word to find it by'; i.setAttribute('aria-label', 'A word to find this mark by');
@@ -1376,7 +1379,7 @@
     var foot = root.querySelector('.addon-foot'), signin = $('[data-guest-signin]');
     var map = {
       head: S.nowHead, back: S.backBox, where: $('[data-sig-where]'), recording: $('[data-sig-recording]'), vote: S.svcNow, questions: q,
-      work: S.appSection, name: S.nameBox, card: $('[data-sig-card]'), 'signal-stage': $('[data-sig-stage]'), 'video-mark': S.markVideo,
+      work: S.appSection, name: S.nameBox, card: $('[data-sig-card]'), 'signal-stage': $('[data-sig-stage]'),
       what: S.nowWhat, 'part-tools': S.partTools, 'mini-stage': S.mini && S.mini.box,
       slots: Array.prototype.filter.call(pane.children, function (n) { return n.classList.contains('show-slot') && n !== q; }),
       ask: S.mineAsk, anytime: S.frameTools, 'guest-signin': signin && signin.parentNode, recognize: $('[data-recognize]'), foot: foot
@@ -1676,19 +1679,15 @@
     }
   }
   // What VideoPart needs (assets/video-part.js): the call's room, through the
-  // cohort's relay connection, and a learner's marks saved to session_marks.
+  // cohort's relay connection.
   function videoCtx(part) {
     return {
       part: part, leading: !!S.teaching,
       room: function () { return S.svc ? S.svc.state() : null; },
-      send: function (t, d) { if (S.svc) S.svc.send(Object.assign({ t: t }, d || {})); },
-      saveMark: S.cohort && S.session && S.me ? function (m) {
-        return db.from('session_marks').insert({ cohort_id: S.cohort.id, session_id: S.session.id, video_src: m.video_src, video_at: m.video_at, word: m.word }).then(function (r) { if (r.error) throw r.error; });
-      } : null
+      send: function (t, d) { if (S.svc) S.svc.send(Object.assign({ t: t }, d || {})); }
     };
   }
-  // The room changed: the leader's video controls and a learner's Mark this
-  // moment follow it.
+  // The room changed: the leader's video controls follow it.
   function drawVideoBits() {
     if (!window.VideoPart) return;
     // A video in the panel's own stage needs room: at 16:10 the player was
@@ -1698,19 +1697,10 @@
     var a = document.activeElement;
     // Only a half-typed link or word holds the redraw (found in the real call: focus
     // left on Show kept the link box up after the video was on).
-    if (a && a.tagName === 'INPUT' && [S.cardVideo, S.markVideo, S.svcVideo].some(function (n) { return n && n.contains(a); })) return;
+    if (a && a.tagName === 'INPUT' && [S.cardVideo, S.svcVideo].some(function (n) { return n && n.contains(a); })) return;
     // Show a video, an unplanned tool: any link, played for everyone.
     if (S.teaching && S.svcVideo && S.svc) { S.svcVideo.hidden = false; window.VideoPart.panelActions(S.svcVideo, videoCtx({})); }
     if (S.teaching && S.cardVideoKey && S.cardVideo) window.VideoPart.panelActions(S.cardVideo, videoCtx(S.cardVideoPart));
-    if (!S.teaching) {
-      if (!S.markVideo) {
-        var w = $('[data-sig-where]');
-        if (!w || !w.parentNode) return;
-        S.markVideo = el('div', 'vp-mark-box');
-        w.parentNode.insertBefore(S.markVideo, w.nextSibling);
-      }
-      S.markVideo.hidden = !window.VideoPart.learnerActions(S.markVideo, videoCtx(null));
-    }
   }
   function cardAct(id, part) {
     var said = S.cardSaid;
@@ -1791,7 +1781,7 @@
       dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
       marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),
       ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
-      help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length
+      help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length + roomFlags().length
     }));
     drawLearnerGlance(partNow());
   }
@@ -2128,6 +2118,7 @@
       boardLink: function (gid) { var l = A.boardLinks(S.cohort, S.session, gid); return l ? l.board : null; },
       onChange: function (byGroup) {
         S.roomPlaces = byGroup; drawCounts();
+        if (S.teaching) { drawAsks(); if (S.breakouts) S.breakouts.draw(); if (S.pc) drawCardRoom(); }
         if (S.onStage && S.onStage.kind === 'rooms') sendStage();
       }
     });
@@ -2993,6 +2984,11 @@
     if (item.kind === 'screen') return go();
     showChecked(item.url, nameOf(item.user_id), said, go);
   }
+  // Rooms whose call for the leader is only the older flag (help_at), with no
+  // help request beside it (BreakoutsLib.helpAsks reads both).
+  function roomFlags() {
+    return window.BreakoutsLib ? window.BreakoutsLib.helpAsks(S.groups, S.requests, S.roomPlaces).filter(function (x) { return !x.request; }) : [];
+  }
   // A learner asking to show comes to the leader where the leader is looking.
   function drawAsks() {
     var box = S.nowAsks;
@@ -3033,6 +3029,21 @@
         }));
       } else acts.appendChild(button('Do it', 'btn-secondary small', function () { doRequest(r); }));
       if (r.kind !== 'help') acts.appendChild(button('Not now', 'btn-secondary small', function () { decide(r, 'declined'); }));
+      row.appendChild(acts);
+      box.appendChild(row);
+    });
+    if (S.teaching) roomFlags().forEach(function (x) {
+      var row = el('div', 'p2-ask is-request'), words = el('span'), acts = el('span', 'p2-ask-acts');
+      words.appendChild(el('strong', null, x.group.name));
+      words.appendChild(document.createTextNode(' asks you to come'));
+      row.appendChild(words);
+      function done() { if (S.rooms && S.rooms.clearHelp) S.rooms.clearHelp(x.group.id); }
+      if (/^https:/.test(x.group.meet_url || '')) {
+        var go = newTab(el('a', 'btn-secondary small', 'Go to the room')); go.href = x.group.meet_url;
+        go.addEventListener('click', done);
+        acts.appendChild(go);
+      }
+      acts.appendChild(button('Done', 'btn-secondary small', done));
       row.appendChild(acts);
       box.appendChild(row);
     });

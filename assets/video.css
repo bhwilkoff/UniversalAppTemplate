@@ -30,5 +30,3 @@
 .vp-watch { margin: 0; color: var(--muted); font-size: 0.85rem; }
 .vp-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .vp-line { margin: 0; font-size: 0.85rem; }
-.vp-mark { display: grid; gap: 6px; }
-.vp-mark-word { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

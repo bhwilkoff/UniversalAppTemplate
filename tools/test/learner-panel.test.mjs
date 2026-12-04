@@ -88,3 +88,62 @@ test('an open room’s guest view uses the same name and Show your work decision
   const src = read('assets/open-room.js');
   assert.match(src, /A\.nameAsk\(/);
 });
+
+// Ben, December 4, 2026 (ADDON-DESIGN.md, the learner's panel, rules 5, 8, and 9).
+function videoPart() {
+  const win = { VideoSyncLib: createRequire(import.meta.url)('../../assets/video-sync-lib.js') };
+  new Function('window', read('assets/video-part.js'))(win);
+  return win.VideoPart;
+}
+
+test('one bookmark: the header keeps the video and its seconds while the video is on the stage', () => {
+  const V = videoPart();
+  const video = { src: { kind: 'youtube', id: 'dQw4w9WgXcQ' }, playing: false, pos: 192.34, rate: 1, at: 0 };
+  assert.deepEqual(V.markAt({ on: true, show: 'video', video }), { video_src: 'youtube:dQw4w9WgXcQ', video_at: 192.3 });
+  assert.equal(V.markAt({ on: true, show: 'slides', video }), null, 'the video off the stage is a plain bookmark');
+  assert.equal(V.markAt({ on: false, show: 'video', video }), null);
+  assert.equal(V.markAt(null), null);
+  const add = read('assets/addon.js');
+  const mark = add.slice(add.indexOf('function drawMark('), add.indexOf('function drawMark(') + 2000);
+  assert.match(mark, /VideoPart\.markAt\(/);
+  assert.match(mark, /insert\(Object\.assign\(\{ cohort_id: S\.cohort\.id, session_id: S\.session\.id \}, vm/);
+});
+
+test('Mark this moment leaves every video card, the learner’s, the leader’s, and the open room guest’s', () => {
+  for (const f of ['assets/video-part.js', 'assets/addon.js', 'assets/open-room.js']) {
+    assert.doesNotMatch(read(f), /'Mark this moment'|learnerActions/, f);
+  }
+  assert.doesNotMatch(read('assets/addon-lib.js'), /'video-mark'/);
+});
+
+test('a room calls its leader one way, and the leader reads both signals', () => {
+  assert.doesNotMatch(read('assets/rooms.js'), /We would like the leader/);
+  const B = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
+  const groups = [
+    { id: 'g1', name: 'Room 1', group_members: [{ user_id: 'u1' }] },
+    { id: 'g2', name: 'Room 2', group_members: [{ user_id: 'u2' }] },
+    { id: 'g3', name: 'Room 3', group_members: [{ user_id: 'u3' }] },
+    { id: 'g4', name: 'Room 4', group_members: [{ user_id: 'u4' }] }
+  ];
+  const requests = [
+    { id: 'r1', user_id: 'u1', kind: 'help', state: 'waiting', body: 'Room 1', created_at: '2026-12-04T10:00:00Z' },
+    { id: 'r3', user_id: 'u3', kind: 'help', state: 'waiting', body: 'Room 3', created_at: '2026-12-04T10:02:00Z' },
+    { id: 'r4', user_id: 'u4', kind: 'help', state: 'done', body: 'Room 4', created_at: '2026-12-04T10:03:00Z' }
+  ];
+  const places = { g2: { helpAt: '2026-12-04T10:01:00Z' }, g3: { helpAt: '2026-12-04T09:59:00Z' } };
+  const asks = B.helpAsks(groups, requests, places);
+  assert.deepEqual(asks.map((x) => [x.group.id, x.request && x.request.id]), [['g1', 'r1'], ['g2', null], ['g3', 'r3']], 'a request, a room’s flag alone, and both at once (the request wins); an answered request is not a call');
+  assert.equal(asks[1].at, '2026-12-04T10:01:00Z');
+  assert.match(read('assets/breakouts.js'), /L\.helpAsks\(/);
+  const add = read('assets/addon.js');
+  assert.match(add, /function roomFlags\(\)/);
+  assert.match(add.slice(add.indexOf('function drawAsks('), add.indexOf('function drawAsks(') + 4000), /roomFlags\(\)\.forEach/);
+  assert.match(read('assets/rooms.js'), /clearHelp: clearHelp/);
+});
+
+test('a cohort’s name line: nothing once a name is set, since the account page changes it', () => {
+  const add = read('assets/addon.js');
+  const call = add.slice(add.indexOf('A.nameAsk('), add.indexOf('A.nameAsk(') + 200);
+  assert.doesNotMatch(call, /changeHere/, 'only an open room, with no account page, offers Change');
+  assert.match(read('assets/open-room.js'), /changeHere: true/);
+});

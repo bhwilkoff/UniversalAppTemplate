@@ -739,10 +739,6 @@
       if (has('workbook')) workbookGuest(pane);
       else if (room.workbook && wbMine && wbMine.id === room.workbook.id) closedWorkbook(pane, room.workbook, wbMine.a);
       if (has('works')) offerWork(pane);
-      if (window.VideoPart && room.video && room.show === 'video') {
-        var mb = el('div');
-        if (window.VideoPart.learnerActions(mb, { room: function () { return room; } })) pane.appendChild(mb);
-      }
       if (has('question')) return answer(pane);
       if (has('board')) {
         pane.appendChild(el('h2', null, room.board));

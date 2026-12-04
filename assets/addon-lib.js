@@ -746,7 +746,7 @@
     var lead = s.work === 'lead', first = !s.begun;
     return ['head', 'back', 'where', 'recording', 'vote', 'questions'].concat(
       lead ? ['work'] : [], first ? ['name'] : [],
-      ['card', 'signal-stage', 'video-mark', 'what', 'part-tools', 'mini-stage', 'slots'],
+      ['card', 'signal-stage', 'what', 'part-tools', 'mini-stage', 'slots'],
       lead ? [] : ['work'], ['ask'], first ? [] : ['name'], ['anytime', 'guest-signin', 'recognize', 'foot']);
   }
   // s: presenter (a part where people show their work), queued (waiting to
