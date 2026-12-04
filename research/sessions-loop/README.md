@@ -819,3 +819,17 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Decided by an existing rule:** someone placed in a room with no minutes shows by **name alone, no number**. Ben's standing rule is "say only what the site knows": Human Shaped may simply have been closed, so nothing says absent or "0 min".
 - **Needs a real call:** two leader profiles in one call (shared setup, claim, late panel), then the report checked against that call.
 - **Demo video:** the storyboard is written (`breakout-video/STORYBOARD.md`). Filming Part 1 is next. The Rooms report and the two-leader scenes get added to it after their real-call test.
+
+### 2026-12-04, tick 35: the policy suite's 8 failures explained; open-room breakouts started
+- **The 8 failures:** these were stage checks, and the bug was in the test, not the site. `run_in_call` clears a session's stage row on purpose, so a rerun starts fresh. A test block that ran before the stage checks left them with no row. Every update "succeeded" on zero rows, which proved nothing. The test now restores the row first: 1362/1362. The site's functions were never wrong.
+- **Ben asked:** "Are we making breakouts only work in cohort sessions and not sessions that are only running out of Google Drive? I'd like breakouts to work for both." Open rooms (Drive sessions) can launch fresh calls and deal people into them, but nothing follows them into the room (K1 row 22). An agent is now building full parity:
+  - the room card, clock, and warnings;
+  - help;
+  - messages;
+  - call back;
+  - Back on your own;
+  - the host's running list;
+  - the room's mark and the debrief;
+  - "The rooms" on the stage.
+
+  It runs through the relay with nothing kept after the call. Parity is moved up the K3 list.
