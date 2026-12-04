@@ -654,3 +654,12 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 7:27 to 7:31 AM, site with the 90/2
 ### 2026-12-04, tick 28: the "In breakouts" tag stays; two agents building
 - **Reconsidered and kept:** the header's "In breakouts" and "Coming back" tags (tick 21 flagged them as repeating the part's card). They're the leader's only sign that rooms are running while on Tools or People, like "Recording". Not to be re-litigated.
 - **Running:** the breakout control center ("The rooms" on the main stage, presence from Meet's participant list, the debrief's one thing per room). Also feedback replies reaching leaders three ways, and workbook answers as moments.
+**Merged 02cae73a (agent): Ben's feedback answers.**
+- **A learner's reply reaches the leader three ways:**
+  - beside the note;
+  - a "replied to your feedback" row on the leader's home until read (`read_at`, set by `read_moment_reply` when the author sees it);
+  - a `moment_reply` notice in the leader's private reminders issue, which never quotes the reply.
+- **Workbook answers are moments:** `workbook:<answer id>`, individual workbooks only.
+- **Migration** `20261204040000_moment_feedback_more.sql` applied before the push. I diffed `reminder_events` against live: only the new `session_number` column and the reply branch, grants unchanged (service_role). Reminders redeployed.
+- **Tests:** 976/976; policy suite +17.
+- **Needs a person:** a real reply, its home row, its GitHub notice, and Read it scrolling to the note.
