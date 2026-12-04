@@ -315,3 +315,20 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 - Found and fixed: the answers' "Back" and "Next" sat in the same panel as the part bar's Back and Next. They're now "Previous answer" and "Next answer". Seen in the code and stamped, not yet in a call.
 **Not covered:** picks of dots, choices, or board notes (only written answers can go on the stage now); side by side; open rooms (their host card has no Read the answers list with Put on stage yet, so ⏳ there).
 **Next on Track 1:** R3's 3, **Questions for everyone** (Propose and vote, preset as questions, ordered by votes, Answer now / Later), then 4, **Mark it up**.
+
+### 2026-12-03, tick 17: Questions for everyone (B3, R3's third item), seen working in a real call after three fixes
+**Built (352ad0d9, 7f78d3d3).** ADDON-DESIGN.md has a new "Questions for everyone" section.
+- Propose and vote offers **Questions for everyone**, which opens it with "What would you like to ask?" (`RoomLib.QUESTIONS`).
+- The host's list (most votes first) gets **Answer now** (the question as a card on every stage), then **Back to the questions** and **Done**. The list stays in the panel while a question is answered.
+- Cohort panel and open room.
+**Real call** (leader Browser 1, @benhstest1 Browser 4):
+- Questions for everyone put "What would you like to ask?" on the stage. The learner asked two questions from their stage and voted for one; the leader's list ordered them by votes, unnamed.
+- Three problems found and fixed:
+  1. **The stage named who asked** ("benhstest1" under each question), Propose and vote's own behavior. Now, when `RoomLib.isQuestions`, every view drops names (the room keeps them).
+  2. It said "No ideas yet. Propose the first one." / "Propose an idea". It now says **"No questions yet. Ask the first one."**, **"Ask a question"**, and **Ask**, on the stage and in both panels.
+  3. **Answer now's card stayed behind an older answer pin.** The cohort stage let the call's room override a pin only for a page, the vote, or a video; a room card is now a stage view too.
+- After the fixes, seen live: Answer now showed "Who made this film, and for whom?" over the old pin; Done removed it and brought back the list, now unnamed with Ask a question / Ask. Test (room-lib) seen failing with the rule broken. Tests 881/881.
+**Still to do:**
+- The host's "Clear the ideas" link still says ideas under the questions preset.
+- The learner's panel heading ("Propose an idea, and vote") comes from `AddonLib.learnerSees`, which doesn't know the prompt. It needs the same rule.
+- Closing a question doesn't take its answer pin off the stage (found at the start: last tick's answer was still up).
