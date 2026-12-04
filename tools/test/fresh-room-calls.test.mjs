@@ -123,3 +123,14 @@ test('the migration takes links and keeps the pool path and its guards', () => {
   assert.match(sql, /revoke all on function public\.launch_breakouts\(uuid, jsonb, jsonb, jsonb, jsonb\) from public, anon;/);
   assert.match(sql, /grant execute on function public\.launch_breakouts\(uuid, jsonb, jsonb, jsonb, jsonb\) to authenticated;/);
 });
+
+// Real call, December 4, 2026: choosing an account the first time, through
+// Google's unverified-app screens, took longer than the calls' limit, so the
+// rooms fell back though the leader had said yes. The token waits longer.
+test('a slow first answer from Google still makes the calls', async () => {
+  const later = (v, ms) => new Promise((r) => setTimeout(() => r(v), ms));
+  const d = fakeDrive({ connect: () => later('tok', 120) });
+  assert.deepEqual(await lib.makeCalls(d, 2, 50, 400), [A, B]);
+  assert.equal(await lib.makeCalls(fakeDrive({ connect: () => later('tok', 300) }), 2, 50, 100), null);
+  assert.ok(lib.TOKEN_MS > lib.CALLS_MS);
+});

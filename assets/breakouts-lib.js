@@ -238,19 +238,26 @@
   // seconds in all: a Google window hidden behind Meet, blocked, or never
   // answered left a real launch waiting with no end (December 4, 2026), so
   // the time limit resolves null and an answer that comes later is ignored.
-  var CALLS_MS = 20000;
-  function makeCalls(drive, n, ms) {
+  // Google's window may need a person to choose an account the first time,
+  // so the token waits longer than the calls do; a closed or blocked window
+  // rejects at once and falls back without waiting (real call, Dec 4, 2026).
+  var CALLS_MS = 20000, TOKEN_MS = 90000;
+  function within(p, ms) {
+    return new Promise(function (resolve) {
+      var t = setTimeout(function () { resolve(null); }, ms);
+      p.then(function (v) { clearTimeout(t); resolve(v); }, function () { clearTimeout(t); resolve(null); });
+    });
+  }
+  function makeCalls(drive, n, ms, tokenMs) {
     if (!drive || !drive.connect || !drive.space || !(n >= 1)) return Promise.resolve(null);
     var asked;
     try { asked = drive.connect({ meet: true }); } catch (e) { return Promise.resolve(null); }
-    var made = Promise.resolve(asked).then(function (token) {
+    var callsMs = ms > 0 ? ms : CALLS_MS;
+    return within(Promise.resolve(asked), tokenMs > 0 ? tokenMs : ms > 0 ? ms : TOKEN_MS).then(function (token) {
+      if (!token) return null;
       var all = [];
       for (var i = 0; i < n; i++) all.push(drive.space(token, spaceRequest()));
-      return Promise.all(all);
-    }).then(function (spaces) { return freshLinks(spaces, n); }, function () { return null; });
-    return new Promise(function (resolve) {
-      var t = setTimeout(function () { resolve(null); }, ms > 0 ? ms : CALLS_MS);
-      made.then(function (links) { clearTimeout(t); resolve(links); });
+      return within(Promise.all(all).then(function (spaces) { return freshLinks(spaces, n); }), callsMs);
     });
   }
   // An open room's rooms: the part's count, or one for every four people
@@ -262,7 +269,7 @@
     return Math.max(2, Math.min(20, n, h));
   }
 
-  var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
+  var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
