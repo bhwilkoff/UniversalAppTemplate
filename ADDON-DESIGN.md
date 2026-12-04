@@ -114,6 +114,15 @@ Ben, November 11, 2026: "Any question that I'm asking of the cohort members need
 
 A learner asks from Now, where Ask your leader for always sits, or with Ask on the stage: a question for everyone, a message on the stage, a link, the board, breakouts, or something else in their own words. It arrives in the leader's Now with Do it and Not now. Do it runs the leader's own action. A learner never changes the room directly.
 
+## Pick for discussion (December 3, 2026)
+
+A leader often wants the class to look at a few answers in turn, chosen for what they open up rather than for who wrote them (research/sessions-loop/R3-platforms.md, "Snapshots": Desmos's sequenced snapshots, in our existing stage pin).
+
+1. **Pick in Read the answers.** Each written answer has Pick beside Put on stage. Picks are the leader's alone, kept in their panel, in the order they were picked.
+2. **Show in order.** With answers picked, Show in order puts the first on every stage, unnamed; Back and Next step through the rest, and the panel says which one is up ("2 of 3"). Show the name stays a separate press for each answer.
+3. **Nothing new on the stage.** Each picked answer goes up as the one-answer pin already does, so the stage, its privacy rule (no name until shown), and Take it down are unchanged.
+
+
 ## Put a dot on it (December 3, 2026)
 
 Some questions are answered with a place rather than words: where you stand on a slide with two axes, where the bug is in a screenshot, or where a place is on a map (research/sessions-loop/R3-platforms.md, "Place your thinking"). Each learner gives their own judgment, and the class sees its thinking together, never a ranking of people.

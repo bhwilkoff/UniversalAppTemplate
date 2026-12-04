@@ -244,7 +244,7 @@
   // What the panel knows
   // ------------------------------------------------------------------
 
-  var S = { me: null, room: null, cohort: null, session: null, prev: null, teaching: false, names: {}, people: [], groups: [], brought: [],
+  var S = { picks: {}, me: null, room: null, cohort: null, session: null, prev: null, teaching: false, names: {}, people: [], groups: [], brought: [],
     parts: [], autoAsked: {}, paused: {}, chosenPart: null, timerEnds: null, drawnPart: undefined, show: null,
     items: [], checks: [], answers: [], results: {}, answersOpen: {}, onStage: null, stageOn: false, rooms: null, roomPlaces: {}, signals: null };
   var channel = null, poller = null, nudgeTimer = null, deferred = {}, drafts = {};
@@ -3281,10 +3281,31 @@
           li.appendChild(document.createTextNode(' '));
           li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? null : { kind: 'answer', id: a.id, named: false }); }));
           if (up) li.appendChild(button(S.onStage.named ? 'Hide the name' : 'Show the name', 'link-button', function () { setPin({ kind: 'answer', id: a.id, named: !S.onStage.named }); }));
+          // Pick for discussion (ADDON-DESIGN.md): the leader's own list, in pick order.
+          var picks = S.picks[k.id] = S.picks[k.id] || [], picked = picks.indexOf(a.id) >= 0;
+          var pb = button(picked ? 'Picked ' + (picks.indexOf(a.id) + 1) : 'Pick', 'link-button', function () {
+            if (picked) picks.splice(picks.indexOf(a.id), 1); else picks.push(a.id);
+            drawChecks();
+          });
+          pb.setAttribute('aria-pressed', String(picked));
+          li.appendChild(pb);
         }
         ul.appendChild(li);
       });
       details.appendChild(ul);
+      var chosen = (S.picks[k.id] || []).filter(function (id) { return mine.some(function (a) { return a.id === id; }); });
+      if (chosen.length) {
+        var at = S.onStage && S.onStage.kind === 'answer' ? chosen.indexOf(S.onStage.id) : -1;
+        var row = el('div', 'actions addon-picks');
+        var goTo = function (n) { setPin({ kind: 'answer', id: chosen[n], named: false }); };
+        if (at < 0) row.appendChild(button('Show in order (' + chosen.length + ')', 'btn-secondary small', function () { goTo(0); }));
+        else {
+          row.appendChild(el('span', 'small', (at + 1) + ' of ' + chosen.length));
+          if (at > 0) row.appendChild(button('Back', 'btn-secondary small', function () { goTo(at - 1); }));
+          if (at < chosen.length - 1) row.appendChild(button('Next', 'btn-secondary small', function () { goTo(at + 1); }));
+        }
+        details.appendChild(row);
+      }
       card.appendChild(details);
     }
     // A question asked again (R17): who changed their answer, for the
