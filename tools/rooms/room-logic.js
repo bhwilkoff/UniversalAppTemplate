@@ -3,12 +3,12 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
 const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook', 'video'];
-const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot'];
+const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark'];
 export const TAKE_OVER_MS = 60000;
 
 function text(v, n) { return String(v == null ? '' : v).replace(/\u0000/g, '').slice(0, n); }
@@ -157,6 +157,43 @@ function allDots(answers) {
   return out.sort((p, q) => p.x - q.x || p.y - q.y);
 }
 
+// A Mark it up question's marks (assets/live-lib.js cleanMarks keeps the same
+// rule): [{ pts: [[x, y], ...] }], one to `max` strokes of 2 to 200 points,
+// each x and y from 0 to 1 across and down the picture, or null when any is
+// not a mark.
+export function cleanMarks(list, max) {
+  if (!Array.isArray(list) || !list.length || list.length > max) return null;
+  const inside = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+  const out = [];
+  for (const m of list) {
+    if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => k !== 'pts')) return null;
+    if (!Array.isArray(m.pts) || m.pts.length < 2 || m.pts.length > 200) return null;
+    const pts = [];
+    for (const p of m.pts) {
+      if (!Array.isArray(p) || p.length !== 2 || !inside(p[0]) || !inside(p[1])) return null;
+      pts.push([Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]);
+    }
+    out.push({ pts });
+  }
+  return out;
+}
+// Every stroke drawn, with nothing about who drew it or when: sorted by where
+// each starts, so even the order they came in is gone. A message carries at
+// most marksShown strokes and markPointsShown points; more says how many were
+// left out.
+function allMarks(answers) {
+  const every = [];
+  answers.forEach((a) => (a.marks || []).forEach((m) => every.push({ pts: m.pts.map((p) => [p[0], p[1]]) })));
+  every.sort((a, b) => a.pts[0][0] - b.pts[0][0] || a.pts[0][1] - b.pts[0][1]);
+  const marks = [];
+  let points = 0;
+  for (const m of every) {
+    if (marks.length >= LIMITS.marksShown || points + m.pts.length > LIMITS.markPointsShown) break;
+    marks.push(m); points += m.pts.length;
+  }
+  return every.length > marks.length ? { marks, more: every.length - marks.length } : { marks };
+}
+
 export function repoOk(owner, repo) { return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner || '') && /^[A-Za-z0-9._-]{1,100}$/.test(repo || '') && !/^\.+$/.test(repo); }
 
 // What everyone may see. Who answered what never leaves the room.
@@ -180,6 +217,8 @@ export function summary(room) {
   }
   // The dots go to everyone only once the host reveals them; before, the count alone.
   if (q.kind === 'dot' && q.reveal) out.dots = allDots(all);
+  // The same for marks.
+  if (q.kind === 'mark' && q.reveal) Object.assign(out, allMarks(all));
   if (q.kind === 'words') {
     const by = {};
     all.forEach((a) => { const w = line(a.body, 60).toLowerCase(); if (w) by[w] = (by[w] || 0) + 1; });
@@ -223,10 +262,11 @@ export function hostWorks(room) {
 }
 
 // The words behind a question's count, for the host, with no names; for a dot
-// question, the dots, so the host sees them before revealing them.
+// or mark question, the dots or marks, so the host sees them before revealing them.
 export function hostWords(room) {
   const q = room.question;
   if (q && q.kind === 'dot') return { id: q.id, words: [], dots: allDots(Object.values(room.answers)) };
+  if (q && q.kind === 'mark') return Object.assign({ id: q.id, words: [] }, allMarks(Object.values(room.answers)));
   if (!q || (q.kind !== 'short' && q.kind !== 'words')) return null;
   return { id: q.id, words: Object.values(room.answers).map((a) => a.body).filter(Boolean) };
 }
@@ -247,6 +287,10 @@ function cleanAnswer(q, m) {
   if (q.kind === 'dot') {
     const dots = cleanDots(m.dots, q.points || 1);
     return dots ? { dots } : null;
+  }
+  if (q.kind === 'mark') {
+    const marks = cleanMarks(m.marks, q.points || 1);
+    return marks ? { marks } : null;
   }
   if (q.kind === 'multi') {
     if (!Array.isArray(m.picks)) return null;
@@ -317,7 +361,7 @@ export function apply(room, who, m, now, opts) {
       const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
       if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
       room.seq += 1;
-      room.question = { id: 'q' + room.seq, kind, prompt, choices: kind === 'words' || kind === 'short' || kind === 'dot' ? null : choices, points: kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
+      room.question = { id: 'q' + room.seq, kind, prompt, choices: kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices, points: kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' || kind === 'mark' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
       room.answers = {}; room.show = 'question';
       return { room: true };
     }

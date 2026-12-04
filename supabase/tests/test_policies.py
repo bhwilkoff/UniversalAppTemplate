@@ -2505,6 +2505,40 @@ def main():
     check("a student sees no one's dots until the teacher shows them", outcome(as_user("bea"), k_dot) is None)
     as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_dot,))
     check("and then every dot, the same as the teacher", len(outcome(as_user("bea"), k_dot)["dots"]) == 3)
+    # Mark it up (migration 20261203050000): strokes on the part's picture,
+    # one to three each, shown with no names and in no order.
+    check("a mark question draws one to three marks, and has no choices",
+          attempt(as_user("ben"), addq, (None, "mark", "Circle what you would cut", None, 3, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "mark", "Circle what you would cut", ["A", "B"], 1, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "mark", "Circle what you would cut", None, 4, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "mark", "Circle what you would cut", None, None, people["ben"])))
+    attempt(as_user("ben"), ask, (bc, b1, people["ben"], "mark", "Underline the claim you doubt", None, 2, None)); k_mark = last_rows[0][0]
+    check("a student draws their marks on the picture",
+          attempt(as_user("bea"), answer, (k_mark, bc, people["bea"], None, None, '[{"pts": [[0.5, 0.5], [0.6, 0.55], [0.7, 0.5]]}, {"pts": [[0, 1], [1, 0]]}]')))
+    long_stroke = json.dumps([{"pts": [[i / 300, 0.5] for i in range(201)]}])
+    check("and no more marks than the question allows, each 2 to 200 points on the picture, and nothing in a mark but its points",
+          not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0, 0], [1, 1]]}, {\"pts\": [[0, 0], [1, 1]]}, {\"pts\": [[0, 0], [1, 1]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = %s::jsonb where check_id = %s returning id", (long_stroke, k_mark))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], [1.5, 0.5]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], [-0.1, 0.5]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], [0.5]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], [0.5, 0.5, 0.5]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], [\"0.5\", 0.5]]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], {\"x\": 0.5}]}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": [[0.5, 0.5], [0.6, 0.6]], \"who\": \"bea\"}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"pts\": \"a line\"}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[[[0.5, 0.5], [0.6, 0.6]]]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[{\"x\": 0.5, \"y\": 0.5}]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = '[]' where check_id = %s returning id", (k_mark,))
+          and not attempt(as_user("bea"), "update public.live_answers set value = null, choice = 1 where check_id = %s returning id", (k_mark,)))
+    attempt(as_user("hana"), answer, (k_mark, bc, people["hana"], None, None, '[{"pts": [[0.25, 0.75], [0.3, 0.8]]}]'))
+    check("the teacher sees every mark, by where it starts, with no names",
+          outcome(as_user("ben"), k_mark) == {"kind": "mark", "total": 2, "marks": [
+              {"pts": [[0, 1], [1, 0]]}, {"pts": [[0.25, 0.75], [0.3, 0.8]]}, {"pts": [[0.5, 0.5], [0.6, 0.55], [0.7, 0.5]]}]})
+    check("a student sees no one's marks until the teacher shows them", outcome(as_user("bea"), k_mark) is None)
+    as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_mark,))
+    check("and then every mark, the same as the teacher", len(outcome(as_user("bea"), k_mark)["marks"]) == 3)
     scene = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, %s, 'question', 'Check', 5, %s::jsonb) returning id"
     check("a question scene carries its kind, its scale, and the bank question it came from",
           attempt(as_user("ben"), scene, (bc, b1, 0, json.dumps({"prompt": "How sure?", "kind": "scale", "points": 5, "options": ["Not at all", "Completely"], "question_id": str(own_q)}))))
@@ -2517,6 +2551,11 @@ def main():
           and attempt(as_user("ben"), scene, (bc, b1, 3, json.dumps({"prompt": "Where?", "kind": "dot"})))
           and not attempt(as_user("ben"), scene, (bc, b1, 4, json.dumps({"prompt": "Where?", "kind": "dot", "points": 4})))
           and not attempt(as_user("ben"), scene, (bc, b1, 4, json.dumps({"prompt": "x", "kind": "scale", "points": 2}))))
+    check("a mark scene carries one to three marks",
+          attempt(as_user("ben"), scene, (bc, b1, 5, json.dumps({"prompt": "Circle it", "kind": "mark", "points": 3})))
+          and attempt(as_user("ben"), scene, (bc, b1, 6, json.dumps({"prompt": "Circle it", "kind": "mark"})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 7, json.dumps({"prompt": "Circle it", "kind": "mark", "points": 4})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 7, json.dumps({"prompt": "Circle it", "kind": "mark", "points": 0}))))
     as_user("ben").execute("delete from public.questions where id = %s", (cohort_q,))
     check("deleting a bank question leaves what was asked from it",
           rows_as("ben", "select question_id, prompt from public.live_checks where id = %s", (k_rank,)) == [(None, "Order these")])

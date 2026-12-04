@@ -1,5 +1,5 @@
 // Pure helpers for the live session page (/live/): the "show your work"
-// queue and checks for understanding, with the question bank's seven kinds. Tested in tools/test/live-lib.test.mjs.
+// queue and checks for understanding, with the question bank's eight kinds. Tested in tools/test/live-lib.test.mjs.
 (function (root) {
   // What a link is, read from its address alone, so a person can paste
   // anything from GitHub and the queue says what it is.
@@ -89,6 +89,7 @@
     { key: 'words', name: 'A few words', line: 'Everyone gives a word or a few, and the words show together, largest where most people agree.' },
     { key: 'rank', name: 'Put in order', line: 'Everyone puts the choices in their own order, first to last.', choices: true },
     { key: 'dot', name: 'Put a dot on it', line: 'Everyone places a dot on the part’s slide or picture, and the dots show together, with no names.', dots: true },
+    { key: 'mark', name: 'Mark it up', line: 'Everyone draws on the part’s slide or picture, and the marks show together, with no names.', marks: true },
     { key: 'short', name: 'In their own words', line: 'Everyone answers in a sentence or a few. Leaders read every answer and may show one, unnamed.' }
   ];
   var KIND_BY = {};
@@ -116,6 +117,50 @@
     }
     return out;
   }
+
+  // A Mark it up question's marks: one to three short strokes each, each
+  // stroke 2 to MARK_POINTS points, a point kept only once it is MARK_STEP
+  // from the last one kept, so a stroke stays small however long it is drawn.
+  var MARKS = 3, MARK_POINTS = 200, MARK_STEP = 0.005;
+  function markCount(points) {
+    var n = Number(points);
+    return Number.isInteger(n) && n >= 1 && n <= MARKS ? n : 1;
+  }
+  function inside(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1; }
+  // A stroke being drawn, with the point p = [x, y] added when it is far
+  // enough from the last point kept and the stroke has room for it.
+  function markPoint(pts, p) {
+    pts = Array.isArray(pts) ? pts : [];
+    if (!Array.isArray(p) || !inside(p[0]) || !inside(p[1]) || pts.length >= MARK_POINTS) return pts;
+    var last = pts[pts.length - 1];
+    if (last && Math.sqrt(Math.pow(p[0] - last[0], 2) + Math.pow(p[1] - last[1], 2)) < MARK_STEP) return pts;
+    return pts.concat([[p[0], p[1]]]);
+  }
+  // Marks as the database keeps them: [{ pts: [[x, y], ...] }], each x and y
+  // from 0 to 1 across and down the picture, at most `max` strokes of 2 to
+  // MARK_POINTS points, or null when any is not a mark.
+  function cleanMarks(list, max) {
+    var most = Number.isInteger(max) && max > 0 ? max : 1;
+    if (!Array.isArray(list) || !list.length || list.length > most) return null;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some(function (k) { return k !== 'pts'; })) return null;
+      var pts = m.pts;
+      if (!Array.isArray(pts) || pts.length < 2 || pts.length > MARK_POINTS) return null;
+      var kept = [];
+      for (var j = 0; j < pts.length; j++) {
+        var p = pts[j];
+        if (!Array.isArray(p) || p.length !== 2 || !inside(p[0]) || !inside(p[1])) return null;
+        kept.push([Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]);
+      }
+      out.push({ pts: kept });
+    }
+    return out;
+  }
+  // Strokes with nothing to say who drew them or when: sorted by where each
+  // starts, so even the order they came in is gone.
+  function markOrder(a, b) { return a.pts[0][0] - b.pts[0][0] || a.pts[0][1] - b.pts[0][1]; }
 
   // A question's kind, for one asked before there were kinds too.
   function kindOf(q) {
@@ -155,6 +200,11 @@
       if (!/^[1-3]$/.test(d)) return { error: 'Each person places one, two, or three dots.' };
       return { kind: kind, prompt: p, choices: null, points: Number(d) };
     }
+    if (k.marks) {
+      var m = String(f.points == null || f.points === '' ? '1' : f.points).trim();
+      if (!/^[1-3]$/.test(m)) return { error: 'Each person draws one, two, or three marks.' };
+      return { kind: kind, prompt: p, choices: null, points: Number(m) };
+    }
     return { kind: kind, prompt: p, choices: null, points: null };
   }
 
@@ -168,8 +218,8 @@
     var scale = kind === 'scale';
     return {
       kind: kind, prompt: q.prompt || '',
-      choices: scale || kind === 'dot' ? '' : choices.join('\n'),
-      points: scale ? String(q.points || 5) : kind === 'dot' ? String(dotCount(q.points)) : '5',
+      choices: scale || kind === 'dot' || kind === 'mark' ? '' : choices.join('\n'),
+      points: scale ? String(q.points || 5) : kind === 'dot' ? String(dotCount(q.points)) : kind === 'mark' ? String(markCount(q.points)) : '5',
       low: scale ? choices[0] || '' : '', high: scale ? choices[1] || '' : '',
       question_id: q.question_id || null
     };
@@ -214,7 +264,8 @@
   // columns { choice, body, value }, or { error }.
   //   choice, scale: { choice: n }; short, words: { body }; multi:
   //   { picks: [n, ...] }; rank: { order: [n, ...] } (choice numbers,
-  //   counted from one); dot: { dots: [{ x, y }] }.
+  //   counted from one); dot: { dots: [{ x, y }] }; mark: { marks:
+  //   [{ pts: [[x, y], ...] }] }.
   function answerRow(q, input) {
     input = input || {};
     var kind = kindOf(q), n = (q.choices || []).length;
@@ -222,6 +273,11 @@
       var max = dotCount(q.points), dots = cleanDots(input.dots, max);
       if (!dots) return { error: Array.isArray(input.dots) && input.dots.length > max ? (max === 1 ? 'Place one dot.' : 'Place up to ' + max + ' dots.') : 'Put your dot on the picture.' };
       return { choice: null, body: null, value: dots };
+    }
+    if (kind === 'mark') {
+      var most = markCount(q.points), marks = cleanMarks(input.marks, most);
+      if (!marks) return { error: Array.isArray(input.marks) && input.marks.length > most ? (most === 1 ? 'Draw one mark.' : 'Draw up to ' + most + ' marks.') : 'Draw your mark on the picture.' };
+      return { choice: null, body: null, value: marks };
     }
     if (kind === 'choice' || kind === 'scale') {
       var max = kind === 'scale' ? Number(q.points) : n;
@@ -254,6 +310,10 @@
       var placed = Array.isArray(answer.value) ? answer.value.length : 0;
       return placed ? (placed === 1 ? 'A dot placed' : placed + ' dots placed') : null;
     }
+    if (kind === 'mark') {
+      var drawn = Array.isArray(answer.value) ? answer.value.length : 0;
+      return drawn ? (drawn === 1 ? 'A mark drawn' : drawn + ' marks drawn') : null;
+    }
     if (kind === 'choice') return ch[answer.choice - 1] || null;
     if (kind === 'scale') {
       if (answer.choice == null) return null;
@@ -271,14 +331,14 @@
 
   // The results with no names, from check_results, ready to draw:
   //   { kind, total, rows: [{ label, count, share, text }], words:
-  //     [{ word, count, size }], dots: [{ x, y }], note }
+  //     [{ word, count, size }], dots: [{ x, y }], marks: [{ pts }], note }
   // rows are bars (choice, multi, scale, rank, the first place first for
   // rank); words a cloud, sized one to five; note one line about them.
   function results(check, summary) {
     var kind = kindOf(check), ch = check.choices || [];
     summary = summary || {};
     var total = Number(summary.total) || 0;
-    var out = { kind: kind, total: total, rows: [], words: [], dots: [], note: '' };
+    var out = { kind: kind, total: total, rows: [], words: [], dots: [], marks: [], note: '' };
     if (kind === 'choice' || kind === 'multi' || kind === 'scale') {
       var labels = kind === 'scale' ? scaleLabels(check) : ch;
       var counts = summary.counts || [];
@@ -303,6 +363,11 @@
       // Every dot, with nothing about who placed it; one that is not a dot is left out.
       out.dots = (Array.isArray(summary.dots) ? summary.dots : []).map(function (d) { return cleanDots([d], 1); }).filter(Boolean).map(function (d) { return d[0]; });
       if (dotCount(check.points) > 1) out.note = 'Each person could place up to ' + dotCount(check.points) + ' dots.';
+    } else if (kind === 'mark') {
+      // Every stroke, with nothing about who drew it, in no one's order; one that is not a mark is left out.
+      out.marks = (Array.isArray(summary.marks) ? summary.marks : []).map(function (m) { return cleanMarks([m && typeof m === 'object' ? { pts: m.pts } : m], 1); }).filter(Boolean).map(function (m) { return m[0]; }).sort(markOrder);
+      if (Number(summary.more) > 0) out.more = Math.floor(Number(summary.more));
+      if (markCount(check.points) > 1) out.note = 'Each person could draw up to ' + markCount(check.points) + ' marks.';
     } else if (kind === 'words') {
       var ws = (summary.words || []).filter(function (w) { return w && typeof w.word === 'string'; });
       var top = ws.reduce(function (m, w) { return Math.max(m, Number(w.count) || 0); }, 0);
@@ -392,6 +457,7 @@
     classifyLink: classifyLink, itemLabel: itemLabel, queue: queue, canManage: canManage, parseCheck: parseCheck, tally: tally, answerText: answerText, counted: counted,
     QUESTION_KINDS: QUESTION_KINDS, questionKind: questionKind, kindOf: kindOf, parseQuestion: parseQuestion, questionFields: questionFields,
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
+    MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

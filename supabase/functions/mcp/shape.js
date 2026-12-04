@@ -202,12 +202,12 @@ export function ownReviewPrompt(stage) {
   ].join('\n\n');
 }
 
-// The question bank's seven kinds (R4, migration 20261004080000; dot,
-// migration 20261203040000), in words
+// The question bank's eight kinds (R4, migration 20261004080000; dot,
+// migration 20261203040000; mark, migration 20261203050000), in words
 // for the agent. A question asked before there were kinds has choices
 // (choose one) or none (their own words).
 function kindOf(k) {
-  return ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot'].includes(k.kind) ? k.kind : (k.choices ? 'choice' : 'short');
+  return ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark'].includes(k.kind) ? k.kind : (k.choices ? 'choice' : 'short');
 }
 function checkHow(k) {
   const kind = kindOf(k);
@@ -218,6 +218,7 @@ function checkHow(k) {
   if (kind === 'scale') return ` A scale from 1 to ${k.points}${k.choices ? `, where 1 is "${k.choices[0]}" and ${k.points} is "${k.choices[1]}"` : ''}.`;
   if (kind === 'words') return ' (answered in a word or a few, shown together with no names if the teacher chooses)';
   if (kind === 'dot') return ` (answered by putting ${k.points > 1 ? `up to ${k.points} dots` : 'a dot'} on the part's slide or picture, shown together with no names if the teacher chooses)`;
+  if (kind === 'mark') return ` (answered by drawing ${k.points > 1 ? `up to ${k.points} marks` : 'a mark'} on the part's slide or picture, shown together with no names if the teacher chooses)`;
   return ' (answered in their own words)';
 }
 function answerSaid(k, a) {
@@ -225,6 +226,7 @@ function answerSaid(k, a) {
   if (kind === 'choice') return ch[a.choice - 1] || null;
   if (kind === 'scale') return a.choice ? `${a.choice} of ${k.points}` : null;
   if (kind === 'dot') { const n = Array.isArray(a.value) ? a.value.length : 0; return n ? (n === 1 ? 'a dot placed' : `${n} dots placed`) : null; }
+  if (kind === 'mark') { const n = Array.isArray(a.value) ? a.value.length : 0; return n ? (n === 1 ? 'a mark drawn' : `${n} marks drawn`) : null; }
   if (kind === 'multi' || kind === 'rank') {
     const names = (Array.isArray(a.value) ? a.value : []).map((i) => ch[i - 1]).filter(Boolean);
     return names.length ? names.join(kind === 'rank' ? ', then ' : '; ') : null;
@@ -245,6 +247,7 @@ function resultsLine(k, t) {
   if (kind === 'scale' && t.counts) return '  Count so far, with no names: ' + t.counts.map((n, i) => `${i + 1}: ${n}`).join(', ') + '.';
   if (kind === 'rank' && t.places) return '  Average place so far, with no names (1 is first): ' + ch.map((c, i) => `${c} ${t.places[i] ?? 'none yet'}`).join(', ') + '.';
   if (kind === 'dot' && t.dots) return `  ${t.dots.length} dots placed so far, with no names.`;
+  if (kind === 'mark' && t.marks) return `  ${t.marks.length} marks drawn so far, with no names.`;
   if (kind === 'words' && t.words) return t.words.length ? '  Words so far, with no names: ' + t.words.map((w) => `${w.word} (${w.count})`).join(', ') + '.' : '  No words yet.';
   return null;
 }

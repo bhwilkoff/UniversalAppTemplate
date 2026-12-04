@@ -29,7 +29,7 @@
     { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
-  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it']];
+  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up']];
   var LENGTHS = [30, 45, 60, 90];
   // Whether a website lets itself be shown inside another page, asked of the
   // rooms Worker (the add-on asks the same before it puts a site on the stage).
@@ -591,7 +591,7 @@
         (cs.length ? cs : ['A choice', 'Another choice']).forEach(function (c) { ul.appendChild(el('li', cs.length ? null : 'is-empty', c)); });
         box.appendChild(ul);
       }
-      else box.appendChild(el('p', 'plan-stage-line', p.ask === 'dot' ? 'Everyone puts a dot on the slide before this, and the dots appear when you show them' : 'Answers appear here when you show them'));
+      else box.appendChild(el('p', 'plan-stage-line', p.ask === 'dot' ? 'Everyone puts a dot on the slide before this, and the dots appear when you show them' : p.ask === 'mark' ? 'Everyone draws on the slide before this, and the marks appear when you show them' : 'Answers appear here when you show them'));
     } else if (p.kind === 'vote') {
       big(p.prompt, 'What you ask people to propose appears here');
       var ideas = el('ul', 'plan-stage-ideas');
@@ -719,8 +719,13 @@
       dots.value = String(p.dots === 2 || p.dots === 3 ? p.dots : 1);
       var dotsField = field('Each person places', dots, 'plan-field-short'); box.appendChild(dotsField);
       dots.addEventListener('change', function () { p.dots = Number(dots.value); keep(); changed(); });
-      function fit() { mount.hidden = ['choice', 'multi', 'rank'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; }
-      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; fit(); keep(); changed(); });
+      var marks = el('select');
+      [[1, 'One mark'], [2, 'Up to two marks'], [3, 'Up to three marks']].forEach(function (d) { var o = el('option', null, d[1]); o.value = String(d[0]); marks.appendChild(o); });
+      marks.value = String(p.marks === 2 || p.marks === 3 ? p.marks : 1);
+      var marksField = field('Each person draws', marks, 'plan-field-short'); box.appendChild(marksField);
+      marks.addEventListener('change', function () { p.marks = Number(marks.value); keep(); changed(); });
+      function fit() { mount.hidden = ['choice', 'multi', 'rank'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark'; }
+      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; fit(); keep(); changed(); });
       fit();
     } else if (p.kind === 'vote') {
       t('What people propose', 'prompt', 300, { long: true, rows: 2, placeholder: 'What should we try next?' });
@@ -1029,7 +1034,7 @@
     guideWin = w;
     var d = w.document;
     d.open(); d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Run in Google Meet</title></head><body></body></html>'); d.close();
-    [location.origin + '/assets/site.css?v=20261203q', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
+    [location.origin + '/assets/site.css?v=20261203mk', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
     var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
     d.body.className = 'hs-guide';
     w.addEventListener('pagehide', function () { guideWin = null; });

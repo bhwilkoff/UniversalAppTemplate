@@ -10,15 +10,16 @@
 //   each { id, kind, prompt, choices, points, cohort_id }.
 // QuestionView.answer(check, answer, { draft, onDraft(input), onSend(row),
 //   field, all }) returns a form; onSend resolves to an error sentence or
-//   null. A dot question is answered on field ({ svg } or { url, alt }),
-//   with all, everyone's dots once shown.
+//   null. A dot or mark question is answered on field ({ svg } or { url,
+//   alt }), with all, everyone's dots or marks once shown.
 // QuestionView.results(check, summary, { teaching }) returns the results.
 // QuestionView.ready(db) says whether the database has the six kinds yet
 // (migration 20261004080000), and readResults(db, check) reads a
 // question's results, from check_tally before then.
 // QuestionView.askRow(row, q, ready) is the live_checks row to ask q.
 // QuestionView.dotField(o) draws a part's picture with dots on it, for Put a
-// dot on it, and slideSvg(slide) a part's slide as the picture.
+// dot on it, markField(o) the same picture with strokes drawn on it, for
+// Mark it up, and slideSvg(slide) a part's slide as the picture.
 // Words by Claude, awaiting Ben's review.
 (function () {
   var L = window.LiveLib;
@@ -76,12 +77,16 @@
     var dots = el('select'); dots.name = 'dots';
     [1, 2, 3].forEach(function (d) { var o = el('option', null, d === 1 ? 'One dot' : d === 2 ? 'Up to two dots' : 'Up to three dots'); o.value = String(d); dots.appendChild(o); });
     var dotsL = labelled('Each person places', dots);
+    var marks = el('select'); marks.name = 'marks';
+    [1, 2, 3].forEach(function (d) { var o = el('option', null, d === 1 ? 'One mark' : d === 2 ? 'Up to two marks' : 'Up to three marks'); o.value = String(d); marks.appendChild(o); });
+    var marksL = labelled('Each person draws', marks);
     box.appendChild(kindL);
     box.appendChild(labelled('The question', prompt));
     box.appendChild(choicesL);
     box.appendChild(scale);
     box.appendChild(dotsL);
-    [kind, prompt, choices, points, low, high, dots].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
+    box.appendChild(marksL);
+    [kind, prompt, choices, points, low, high, dots, marks].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
 
     function fit() {
       var k = L.questionKind(kind.value) || L.QUESTION_KINDS[0];
@@ -89,16 +94,18 @@
       choicesL.hidden = !k.choices;
       scale.hidden = !k.points;
       dotsL.hidden = !k.dots;
+      marksL.hidden = !k.marks;
     }
     function fill(f) {
       kind.value = f.kind; prompt.value = f.prompt; choices.value = f.choices;
-      points.value = f.kind === 'dot' ? '5' : f.points; low.value = f.low; high.value = f.high;
+      points.value = f.kind === 'dot' || f.kind === 'mark' ? '5' : f.points; low.value = f.low; high.value = f.high;
       dots.value = f.kind === 'dot' ? String(L.dotCount(f.points)) : '1';
+      marks.value = f.kind === 'mark' ? String(L.markCount(f.points)) : '1';
       if (pick) pick.value = f.question_id && opts.bank.some(function (q) { return q.id === f.question_id; }) ? f.question_id : '';
       fit();
     }
     function read() {
-      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : points.value, low: low.value, high: high.value, question_id: pick && pick.value ? pick.value : null };
+      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, question_id: pick && pick.value ? pick.value : null };
     }
     function reset() { fill(L.questionFields(null)); }
     kind.addEventListener('change', fit);
@@ -185,6 +192,14 @@
       var field = dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, mine: placed, all: opts.all || [], max: max, onChange: function (d) { placed = d; keep({ dots: d }); } });
       form.appendChild(field.el);
       read = function () { return { dots: placed.slice() }; };
+    } else if (kind === 'mark') {
+      var drawn = draft && draft.marks ? draft.marks : given && Array.isArray(given.value) ? given.value : [];
+      var most = L.markCount(check.points);
+      form.appendChild(el('p', 'small', most > 1 ? 'Draw on the picture, up to ' + most + ' marks. Another replaces your oldest.' : 'Draw your mark on the picture. Drawing again replaces it.'));
+      var mpic = opts.field || {};
+      var mfield = markField({ svg: mpic.svg, url: mpic.url, alt: mpic.alt, mine: drawn, all: opts.all || [], max: most, onChange: function (m) { drawn = m; keep({ marks: m }); } });
+      form.appendChild(mfield.el);
+      read = function () { return { marks: drawn.slice() }; };
     } else {
       var words = kind === 'words';
       var input = words ? el('input') : el('textarea');
@@ -199,7 +214,9 @@
     var acts = el('div', 'actions');
     var send = el('button', 'btn-secondary', given ? 'Change my answer' : 'Send my answer'); send.type = 'submit';
     var status = el('span', 'small'); status.setAttribute('role', 'status');
-    acts.appendChild(send); acts.appendChild(status);
+    acts.appendChild(send);
+    if (kind === 'mark') acts.appendChild(btn('Clear my marks', 'text-button', function () { drawn = []; mfield.set([], opts.all || []); keep({ marks: [] }); status.textContent = ''; }));
+    acts.appendChild(status);
     form.appendChild(acts);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -226,7 +243,7 @@
     var r = L.results(check, summary);
     var wrap = el('div', 'live-tally question-results');
     var who = opts.teaching ? '' : ', with no names';
-    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : L.counted(r.total, 'answer', 'answers')) + who));
+    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : L.counted(r.total, 'answer', 'answers')) + who));
     if (r.rows.length) {
       var ul = el('ul');
       r.rows.forEach(function (row) {
@@ -251,6 +268,11 @@
     if (r.kind === 'dot' && (r.dots.length || opts.field)) {
       var pic = opts.field || {};
       wrap.appendChild(dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, all: r.dots, max: L.DOTS }).el);
+    }
+    if (r.kind === 'mark' && (r.marks.length || opts.field)) {
+      var mp = opts.field || {};
+      wrap.appendChild(markField({ svg: mp.svg, url: mp.url, alt: mp.alt, all: r.marks, max: L.MARKS }).el);
+      if (r.more) wrap.appendChild(el('p', 'small', 'Showing ' + r.marks.length + ' of ' + (r.marks.length + r.more) + ' marks.'));
     }
     if (r.note) wrap.appendChild(el('p', 'small', r.note));
     return wrap;
@@ -331,6 +353,104 @@
   }
 
   // ------------------------------------------------------------------
+  // Mark it up: the part's picture, with strokes drawn on it
+  // ------------------------------------------------------------------
+
+  // The picture is drawn as dotField draws it, and each stroke is kept as
+  // points across and down it (0 to 1), drawn over it as a polyline in a
+  // layer stretched to the picture, so a mark lands in the same place on a
+  // phone and on a wide stage.
+  //   o: { svg or url (and alt), mine: [{ pts }], all: [{ pts }], max,
+  //        onChange(marks) to let this person draw theirs }
+  // Returns { el, set(mine, all) }.
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function markField(o) {
+    o = o || {};
+    var max = L.markCount(o.max);
+    var box = el('div', 'dot-field mark-field' + (o.onChange ? ' is-placing' : ''));
+    var pic = el('div', 'dot-pic');
+    if (o.svg) {
+      pic.innerHTML = o.svg;
+      var vb = /viewBox=["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(o.svg);
+      if (vb && Number(vb[1]) && Number(vb[2])) shape(Number(vb[1]), Number(vb[2]));
+    } else if (o.url) {
+      var img = el('img'); img.src = o.url; img.alt = o.alt || ''; img.setAttribute('referrerpolicy', 'no-referrer');
+      img.addEventListener('load', function () { if (img.naturalWidth) shape(img.naturalWidth, img.naturalHeight); });
+      pic.appendChild(img);
+    } else box.classList.add('is-blank');
+    var layer = document.createElementNS(SVGNS, 'svg');
+    layer.setAttribute('class', 'mark-layer');
+    layer.setAttribute('viewBox', '0 0 1000 1000');
+    layer.setAttribute('preserveAspectRatio', 'none');
+    layer.setAttribute('aria-hidden', 'true');
+    pic.appendChild(layer);
+    box.appendChild(pic);
+    function shape(w, h) { pic.style.aspectRatio = w + ' / ' + h; box.style.setProperty('--ar', String(w / h)); }
+    function clean(list) {
+      return (Array.isArray(list) ? list : []).map(function (m) { var c = L.cleanMarks([m && typeof m === 'object' ? { pts: m.pts } : m], 1); return c ? c[0] : null; }).filter(Boolean);
+    }
+    var mine = clean(o.mine).slice(-max), all = clean(o.all), live = null;
+    function line(pts, cls) {
+      var p = document.createElementNS(SVGNS, 'polyline');
+      p.setAttribute('class', cls);
+      p.setAttribute('points', pts.map(function (q) { return Math.round(q[0] * 1000) + ',' + Math.round(q[1] * 1000); }).join(' '));
+      return p;
+    }
+    // Each stroke twice, a wider edge under it, so it shows on a dark slide and a light picture alike.
+    function stroke(pts, own) {
+      layer.appendChild(line(pts, own ? 'mark-edge is-mine' : 'mark-edge'));
+      layer.appendChild(line(pts, own ? 'mark is-mine' : 'mark'));
+    }
+    function draw() {
+      layer.replaceChildren();
+      all.forEach(function (m) { stroke(m.pts, false); });
+      mine.forEach(function (m) { stroke(m.pts, true); });
+      if (live && live.length) stroke(live.length > 1 ? live : [live[0], [live[0][0] + 0.002, live[0][1]]], true);
+      var said = mine.length ? (mine.length === 1 ? 'Your mark is drawn.' : 'Your ' + mine.length + ' marks are drawn.') : '';
+      pic.setAttribute('aria-label', [all.length ? L.counted(all.length, 'mark', 'marks') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ') || 'The picture to draw on');
+    }
+    pic.setAttribute('role', 'img');
+    if (o.onChange) {
+      var at = function (ev) {
+        var r = pic.getBoundingClientRect();
+        if (!r.width || !r.height) return null;
+        return [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
+      };
+      pic.addEventListener('pointerdown', function (ev) {
+        if (ev.button > 0) return;
+        var p = at(ev);
+        if (!p) return;
+        ev.preventDefault();
+        try { pic.setPointerCapture(ev.pointerId); } catch (e) {}
+        live = L.markPoint([], p); box.classList.add('is-drawing');
+        draw();
+      });
+      pic.addEventListener('pointermove', function (ev) {
+        if (!live) return;
+        var p = at(ev);
+        if (!p) return;
+        var next = L.markPoint(live, p);
+        if (next !== live) { live = next; draw(); }
+      });
+      var finish = function () {
+        if (!live) return;
+        var pts = live;
+        live = null; box.classList.remove('is-drawing');
+        // A press without a drag is still a mark: a short one where it was pressed.
+        if (pts.length === 1) pts = [pts[0], [Math.min(1, pts[0][0] + 0.002), pts[0][1]]];
+        mine = clean(mine.concat([{ pts: pts }])).slice(-max);
+        draw();
+        o.onChange(mine.map(function (m) { return { pts: m.pts.slice() }; }));
+      };
+      pic.addEventListener('pointerup', finish);
+      pic.addEventListener('pointercancel', finish);
+    }
+    draw();
+    // While a stroke is being drawn, an update from elsewhere waits for the next one.
+    return { el: box, set: function (m, a) { mine = clean(m).slice(-max); all = clean(a); if (!live) draw(); } };
+  }
+
+  // ------------------------------------------------------------------
   // The database, before and after migration 20261004080000
   // ------------------------------------------------------------------
 
@@ -360,5 +480,5 @@
     return out;
   }
 
-  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, slideSvg: slideSvg };
+  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, slideSvg: slideSvg };
 })();

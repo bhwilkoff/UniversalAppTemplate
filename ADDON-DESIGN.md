@@ -100,7 +100,7 @@ Measured in a real call: each person's stage takes their own clicks and keys, Me
 | On the stage | Who | How |
 |---|---|---|
 | A live app | A learner chooses Show my app to everyone under Show your work; the leader presses Show it in Now, or shows anyone's from Tools | Everyone gets their own working copy, so a class can use it at once. Every route checks the page first, and a page that refuses framing never goes up (Show your work, below) |
-| A question | Learners, on the stage | Choices are buttons, words are typed there, and a dot is pressed onto the picture. The panel saves them |
+| A question | Learners, on the stage | Choices are buttons, words are typed there, a dot is pressed onto the picture, and a mark is drawn on it. The panel saves them |
 | Reactions | Everyone | A centered strip at the very foot of the stage, with a lane above it where sent reactions float; every view ends above both, so they never cover what is shown (Ben, November 11, 2026) |
 | A classmate's app, for one person | A learner, from their classmates' apps | Open it on my screen shows it on that learner's own stage only, never everyone's, until Back to the class; nothing is written to the shared show |
 | The board | Everyone | It fills the stage, with every Excalidraw tool but its AI (DECISIONS.md, November 24, 2026). Write a note at the foot; a note is one card that resizes from any side, with its writer and its votes under it and Vote on the card. Anyone can follow a person; a leader can bring everyone to one place, lock it, or clear it. Saving and copying open a small window, because Meet blocks both. A name leaves its notes when that account is deleted |
@@ -139,6 +139,15 @@ Some questions are answered with a place rather than words: where you stand on a
 2. **Each person places their own dots on their own copy.** One dot, or up to three when the leader allows it. A learner presses their own stage to place a dot, and pressing again moves the nearest one, so there is nothing to remove; their panel holds the same picture, smaller, with Send my answer, for anyone whose stage is closed. A dot is kept as where it sits across and down the picture, so it lands in the same place on a phone and on a wide stage.
 3. **Nobody sees anyone else's dots until the leader reveals them.** Then every dot appears at once on every stage, one field of dots with no names and in no order. Only the leader sees the field in their panel before then. A dot question has no live results: Show everyone the results as answers come in is not offered for it, and a dot question is never saved with it on (found in the real call, December 3, 2026).
 4. **The leader reads counts, not places by name.** The part's card says how many have placed dots, and Read the answers says who placed how many, never where.
+
+## Mark it up (December 3, 2026)
+
+Some questions are answered by marking the source itself: circle what you would cut, underline the claim you doubt, or draw the path a user takes (research/sessions-loop/R3-platforms.md, "Mark the source together", ranked first for annotation). It follows Put a dot on it in every rule, with a short stroke where a dot is a point.
+
+1. **The part's picture is the field,** exactly as for a dot question: the part's own picture, else the slide the part is on, else in an open room the slide the room is on, else a plain field.
+2. **Each person draws their own marks on their own copy.** One mark, or up to three when the leader allows it, each a short freehand stroke. A learner draws on their own stage, and each new mark past the limit replaces their oldest; their panel holds the same picture, smaller, with Send my answer and Clear my marks, since someone who wants to redo should not have to draw over themselves. A stroke is kept as points across and down the picture, close points dropped as it is drawn, so it lands in the same place on a phone and on a wide stage and stays small.
+3. **Nobody sees anyone else's marks until the leader reveals them.** Then every mark appears at once on every stage, overlaid, with no names and in no order: the strokes are sorted by where each starts, so even the order they came in is gone. A stage shows at most two hundred marks and says how many more there are. Only the leader sees the marks in their panel before then, and like a dot question it has no live results.
+4. **The leader reads counts, not marks by name.** The part's card says how many have marked ("2 of 3 marked"), and Read the answers says who drew how many, never what.
 
 ## A tied guest is that member
 

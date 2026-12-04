@@ -947,6 +947,16 @@ label.check { display: flex; gap: 0.5rem; align-items: center; font-weight: 400;
    edge: thistle ringed in ink for the class, forest ringed in white for yours. */
 .dot { position: absolute; width: max(10px, 2.2%); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--thistle) 88%, transparent); box-shadow: 0 0 0 1.5px rgb(22 32 25 / 0.75); }
 .dot.is-mine { z-index: 1; width: max(14px, 2.8%); background: var(--forest); box-shadow: 0 0 0 2.5px #FFFFFF, 0 0 0 4px var(--forest); }
+/* Mark it up: strokes over the same picture, in a layer stretched to it, each
+   with its own edge as dots have: thistle edged in ink for the class, forest
+   edged in white for yours. The stroke keeps its width however the picture is sized. */
+.mark-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mark-layer polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mark-layer .mark-edge { stroke: rgb(22 32 25 / 0.75); stroke-width: 7px; }
+.mark-layer .mark { stroke: var(--thistle); stroke-width: 5px; }
+.mark-layer .mark-edge.is-mine { stroke: #FFFFFF; stroke-width: 8px; }
+.mark-layer .mark.is-mine { stroke: var(--forest); stroke-width: 4.5px; }
+.mark-field.is-placing .dot-pic { touch-action: none; user-select: none; -webkit-user-select: none; }
 .stage-dots:not([hidden]) { display: grid; justify-items: center; }
 .stage-dots .dot-field { width: 100%; margin: 0; }
 .stage-dots .dot-pic { width: min(100%, calc(58vh * var(--ar))); border-radius: var(--radius); }

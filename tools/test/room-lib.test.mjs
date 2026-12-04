@@ -226,3 +226,32 @@ test('Questions for everyone: no names on the stage, and the stage knows it is q
   assert.equal(ideas.questions, false);
   assert.equal(ideas.notes[0].name, 'Ada', 'Propose and vote keeps names');
 });
+
+test('a mark question is answered on the room’s slide, and its marks reach the stage only once revealed, at most 200 of them', () => {
+  const mq = { id: 'q3', kind: 'mark', prompt: 'Circle what you would cut', choices: null, points: 2, reveal: false, open: true };
+  const talk = '## The plan\n\nCut the intro';
+  const line = (x) => ({ pts: [[x, 0.4], [x, 0.5]] });
+  const before = R.toView(room({ show: 'question', question: mq, summary: { total: 1 }, at: 0, shown: 0 }), { addon: A, you: 'p', talk, mine: { marks: [line(0.2)] } });
+  assert.equal(before.kind, 'mark'); assert.equal(before.points, 2); assert.equal(before.answerable, true);
+  assert.equal(before.slide.text, talk);
+  assert.equal(before.count, null);
+  assert.deepEqual(before.mine.marks, [line(0.2)]);
+  assert.equal(A.checkKicker(before), 'Draw up to 2 marks on it');
+  assert.equal(A.checkKicker(Object.assign({}, before, { points: 1 })), 'Draw your mark on it');
+  const shown = R.toView(room({ show: 'question', question: { ...mq, reveal: true }, summary: { total: 2, marks: [line(0.2), line(0.8)] } }), { addon: A, you: 'p', talk, mine: { marks: [line(0.2)] } });
+  assert.deepEqual(shown.count.marks, [line(0.2), line(0.8)]);
+  assert.equal(shown.count.more, undefined);
+  const passed = A.readStageMessage(A.stageMessage(shown));
+  assert.deepEqual(passed.count.marks, shown.count.marks);
+  assert.deepEqual(passed.mine.marks, [line(0.2)]);
+  assert.equal(passed.points, 2);
+  const odd = Object.assign({}, shown, { count: Object.assign({}, shown.count, { marks: [{ pts: [[2, 0], [0, 0]] }, { pts: [[0.5, 0.5]] }, { pts: [[0.5, 0.5], [0.6, 0.6]], who: 'Ana' }] }) });
+  assert.deepEqual(A.readStageMessage(A.stageMessage(odd)).count.marks, [{ pts: [[0.5, 0.5], [0.6, 0.6]] }]);
+  const many = Array.from({ length: 250 }, (_, i) => line(i / 250));
+  const crowded = R.toView(room({ show: 'question', question: { ...mq, reveal: true }, summary: { total: 125, marks: many } }), { addon: A, you: 'p', talk, mine: { marks: [line(0.2)] } });
+  assert.equal(crowded.count.marks.length, 200);
+  assert.equal(crowded.count.more, 50);
+  const again = A.readStageMessage(A.stageMessage(crowded));
+  assert.equal(again.count.marks.length, 200);
+  assert.equal(again.count.more, 50);
+});

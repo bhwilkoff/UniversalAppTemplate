@@ -207,15 +207,17 @@
     // A question's kind (R4): the ones with choices need them, a scale
     // needs its points, and its two ends are the only options it takes.
     if (c.kind != null) {
-      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
+      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
       if (['multi', 'rank'].indexOf(c.kind) >= 0 && !c.options) return 'A question with choices needs two to eight of them.';
       if (c.kind === 'scale' && !(Number.isInteger(c.points) && c.points >= 3 && c.points <= 10)) return 'A scale has from three to ten points.';
       if (c.kind === 'scale' && c.options && c.options.length !== 2) return 'A scale takes words for its two ends, or none.';
       if (c.kind === 'words' && c.options) return 'A words question has no choices.';
       if (c.kind === 'dot' && c.options) return 'A dot question has no choices.';
       if (c.kind === 'dot' && c.points != null && !(Number.isInteger(c.points) && c.points >= 1 && c.points <= 3)) return 'Each person places one, two, or three dots.';
+      if (c.kind === 'mark' && c.options) return 'A Mark it up question has no choices.';
+      if (c.kind === 'mark' && c.points != null && !(Number.isInteger(c.points) && c.points >= 1 && c.points <= 3)) return 'Each person draws one, two, or three marks.';
     }
-    if (c.points != null && c.kind !== 'scale' && c.kind !== 'dot') return 'Only a scale has points.';
+    if (c.points != null && c.kind !== 'scale' && c.kind !== 'dot' && c.kind !== 'mark') return 'Only a scale has points.';
     if (c.room_scenes) {
       if (c.room_scenes.length > 12) return 'A room can run at most twelve scenes.';
       for (var j = 0; j < c.room_scenes.length; j++) {

@@ -1725,6 +1725,7 @@
     S.pc.lines(PK.roomLines({
       asking: !!asking, answered: r ? r.counts.answered : 0, here: r ? r.counts.here : 0,
       dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
+      marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),
       ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
       help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length
     }));
@@ -3234,10 +3235,11 @@
   }
 
   function resultsOf(check) {
-    return Q.results(check, S.results[check.id], { teaching: S.teaching, field: L.kindOf(check) === 'dot' ? dotPicture(check) : null });
+    return Q.results(check, S.results[check.id], { teaching: S.teaching, field: onPicture(check) ? dotPicture(check) : null });
   }
-  // The picture a dot question is answered on: its part's picture, or the
-  // slide the part is on. A question from another part has none here.
+  function onPicture(k) { var kind = L.kindOf(k); return kind === 'dot' || kind === 'mark'; }
+  // The picture a dot or mark question is answered on: its part's picture, or
+  // the slide the part is on. A question from another part has none here.
   function dotPicture(k) {
     var part = partNow(), own = partCheck();
     if (!part || !own || own.id !== k.id) return null;
@@ -3436,7 +3438,7 @@
     if (a.a !== 'answer' || S.teaching) return;
     var k = S.checks.filter(function (x) { return x.id === a.id && x.state === 'open'; })[0];
     if (!k) { var at = partNow(); S.heldAnswer = at ? { key: at.key, act: a, at: Date.now() } : null; return sendHeld(); }
-    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.picks ? { picks: a.picks } : { choice: a.choice });
+    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.picks ? { picks: a.picks } : { choice: a.choice });
     if (row.error) return;
     if (row.value == null) delete row.value;
     sendAnswer(k, row);
@@ -3448,23 +3450,26 @@
     card.appendChild(el('h3', null, k.prompt));
     var said = L.answerText(k, answer);
     if (said) card.appendChild(el('p', 'small', 'You answered: ' + said));
-    // A dot question's results are its own field, with everyone's dots on it.
-    var dotted = L.kindOf(k) === 'dot', shownDots = dotted && k.show_tally ? L.results(k, S.results[k.id]) : null;
+    // A dot or mark question's results are its own field, with everyone's dots or marks on it.
+    var dotted = onPicture(k), shownDots = dotted && k.show_tally ? L.results(k, S.results[k.id]) : null;
     card.appendChild(Q.answer(k, answer, {
       draft: drafts[k.id],
       field: dotted ? dotPicture(k) : null,
-      all: shownDots ? shownDots.dots : null,
+      all: shownDots ? (shownDots.kind === 'mark' ? shownDots.marks : shownDots.dots) : null,
       onDraft: function (input) { drafts[k.id] = input; },
       onSend: function (row) { return sendAnswer(k, row); }
     }));
-    if (shownDots) card.appendChild(el('p', 'small', L.counted(shownDots.total, 'person', 'people') + ' placed dots, with no names'));
+    if (shownDots) card.appendChild(el('p', 'small', L.counted(shownDots.total, 'person', 'people') + (shownDots.kind === 'mark' ? ' marked, with no names' : ' placed dots, with no names')));
     else if (k.show_tally && L.kindOf(k) !== 'short') card.appendChild(resultsOf(k));
     return card;
   }
 
   function drawChecks() {
     var open = S.checks.filter(function (k) { return k.state === 'open'; });
-    var box = $('[data-checks]'); box.replaceChildren();
+    var box = $('[data-checks]');
+    // A mark being drawn is not wiped by a refresh; the checks are drawn again once it is done.
+    if (box.querySelector('.mark-field.is-drawing')) { window.addEventListener('pointerup', function () { setTimeout(drawChecks, 0); }, { once: true }); return; }
+    box.replaceChildren();
     if (!open.length && S.teaching) box.appendChild(el('p', 'small live-empty', 'No question is open right now.'));
     open.forEach(function (k) { box.appendChild(S.teaching ? teacherCheck(k) : studentCheck(k)); });
     drawStanceRow();
@@ -3480,7 +3485,7 @@
       return p.then(function (r) {
         if (r && r.error) return r;
         return db.from('live_checks').insert(Q.askRow({
-          cohort_id: S.cohort.id, session_id: S.session.id, created_by: S.me.id, show_tally: !!q.show_tally && q.kind !== 'dot',
+          cohort_id: S.cohort.id, session_id: S.session.id, created_by: S.me.id, show_tally: !!q.show_tally && q.kind !== 'dot' && q.kind !== 'mark',
           rerun_of: q.rerun_of || null
         }, q, S.kinds)).select('id').single().then(function (x) { if (!x.error && x.data && !firstId) firstId = x.data.id; return x; });
       });
@@ -3519,10 +3524,10 @@
       var bank = r.error ? [] : (r.data || []).filter(function (q) { return !q.cohort_id || q.cohort_id === S.cohort.id; });
       askFields = Q.fields({ bank: bank, basic: !S.kinds });
       $('[data-ask-fields]').replaceChildren(askFields.el);
-      // A dot question shows no one's dots until it is revealed (ADDON-DESIGN.md,
-      // "Put a dot on it"), so it has no live results to offer.
+      // A dot or mark question shows no one's dots or marks until it is revealed
+      // (ADDON-DESIGN.md, "Put a dot on it", "Mark it up"), so it has no live results to offer.
       var tallyLabel = $('[data-ask-tally]') && $('[data-ask-tally]').closest('label'), kindSel = askFields.el.querySelector('select[name="kind"]');
-      function fitTally() { if (tallyLabel && kindSel) tallyLabel.hidden = kindSel.value === 'dot'; }
+      function fitTally() { if (tallyLabel && kindSel) tallyLabel.hidden = kindSel.value === 'dot' || kindSel.value === 'mark'; }
       if (kindSel) { kindSel.addEventListener('change', fitTally); fitTally(); S.fitTally = fitTally; }
     });
   }
@@ -3707,7 +3712,7 @@
       answerable: !S.teaching,
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate()) || {}).stage,
-      mineOf: function (k) { var x = myAnswer(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && L.kindOf(k) !== 'dot' ? x.value : undefined, dots: L.kindOf(k) === 'dot' ? x.value : undefined, body: x.body } : null; },
+      mineOf: function (k) { var x = myAnswer(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) ? x.value : undefined, dots: L.kindOf(k) === 'dot' ? x.value : undefined, marks: L.kindOf(k) === 'mark' ? x.value : undefined, body: x.body } : null; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),
       doc: partDoc(part),

@@ -8,8 +8,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const lib = require('../../assets/live-lib.js');
 
-test('there are seven kinds, each with a name and a line', () => {
-  assert.deepEqual(lib.QUESTION_KINDS.map((k) => k.key), ['choice', 'multi', 'scale', 'words', 'rank', 'dot', 'short']);
+test('there are eight kinds, each with a name and a line', () => {
+  assert.deepEqual(lib.QUESTION_KINDS.map((k) => k.key), ['choice', 'multi', 'scale', 'words', 'rank', 'dot', 'mark', 'short']);
   lib.QUESTION_KINDS.forEach((k) => { assert.ok(k.name && k.line); assert.doesNotMatch(k.line, /—/); });
 });
 
@@ -156,4 +156,75 @@ test('a dot question’s results are the dots alone, with nothing about who plac
   assert.match(r.note, /up to 2 dots/);
   assert.equal(lib.results({ kind: 'dot', points: 1 }, { total: 0 }).note, '');
   assert.deepEqual(lib.results({ kind: 'dot', points: 1 }, null).dots, []);
+});
+
+test('a mark question draws one to three marks each, and its scene keeps the count', () => {
+  assert.deepEqual(lib.parseQuestion({ kind: 'mark', prompt: ' Circle what you would cut ', choices: 'ignored', points: '' }),
+    { kind: 'mark', prompt: 'Circle what you would cut', choices: null, points: 1 });
+  assert.equal(lib.parseQuestion({ kind: 'mark', prompt: 'x', points: 3 }).points, 3);
+  assert.match(lib.parseQuestion({ kind: 'mark', prompt: 'x', points: 4 }).error, /one, two, or three marks/);
+  assert.match(lib.parseQuestion({ kind: 'mark', prompt: 'x', points: 0 }).error, /one, two, or three marks/);
+  const c = lib.sceneQuestion(lib.parseQuestion({ kind: 'mark', prompt: 'Underline the claim you doubt', points: 2 }));
+  assert.deepEqual(c, { prompt: 'Underline the claim you doubt', kind: 'mark', points: 2 });
+  assert.deepEqual(lib.fromScene(c), { kind: 'mark', prompt: 'Underline the claim you doubt', choices: null, points: 2, question_id: null });
+  assert.deepEqual(lib.questionFields({ kind: 'mark', prompt: 'x', points: 3 }), { kind: 'mark', prompt: 'x', choices: '', points: '3', low: '', high: '', question_id: null });
+  assert.equal(lib.questionFields({ kind: 'mark', prompt: 'x' }).points, '1');
+  assert.equal(lib.markCount(9), 1);
+});
+
+test('a stroke keeps a point only once it is far enough from the last one kept, and never more than 200', () => {
+  let pts = lib.markPoint([], [0.1, 0.1]);
+  assert.deepEqual(pts, [[0.1, 0.1]]);
+  const same = lib.markPoint(pts, [0.102, 0.103]);
+  assert.equal(same, pts, 'a point closer than the step is dropped');
+  pts = lib.markPoint(pts, [0.106, 0.1]);
+  assert.deepEqual(pts, [[0.1, 0.1], [0.106, 0.1]]);
+  assert.equal(lib.markPoint(pts, [1.2, 0.5]), pts, 'a point off the picture is dropped');
+  assert.equal(lib.markPoint(pts, ['0.5', 0.5]), pts);
+  let long = [];
+  for (let i = 0; i < 400; i++) long = lib.markPoint(long, [(i % 2) * 0.5, i / 400]);
+  assert.equal(long.length, lib.MARK_POINTS);
+  assert.equal(lib.MARK_POINTS, 200);
+  // A slow hand makes many tiny moves; the stroke keeps only those a step apart.
+  let slow = [];
+  for (let i = 0; i <= 1000; i++) slow = lib.markPoint(slow, [0.1 + i * 0.0001, 0.5]);
+  assert.ok(slow.length >= 19 && slow.length <= 21, String(slow.length));
+  slow.slice(1).forEach((p, i) => assert.ok(p[0] - slow[i][0] >= lib.MARK_STEP));
+});
+
+test('a mark answer is up to the allowed count of strokes, each 2 to 200 points from 0 to 1', () => {
+  const one = { kind: 'mark', points: 1 }, three = { kind: 'mark', points: 3 };
+  const line = { pts: [[0.1, 0.2], [0.30004, 0.123456]] };
+  assert.deepEqual(lib.answerRow(one, { marks: [line] }), { choice: null, body: null, value: [{ pts: [[0.1, 0.2], [0.3, 0.123]] }] });
+  assert.match(lib.answerRow(one, { marks: [line, line] }).error, /one mark/);
+  assert.equal(lib.answerRow(three, { marks: [line, line, line] }).value.length, 3);
+  assert.match(lib.answerRow(three, { marks: [line, line, line, line] }).error, /up to 3 marks/);
+  assert.match(lib.answerRow(one, { marks: [] }).error, /picture/);
+  assert.match(lib.answerRow(one, {}).error, /picture/);
+  const many = { pts: Array.from({ length: 201 }, (_, i) => [i / 300, 0.5]) };
+  assert.ok(lib.answerRow(one, { marks: [many] }).error, 'more than 200 points');
+  assert.ok(lib.answerRow(one, { marks: [{ pts: Array.from({ length: 200 }, (_, i) => [i / 300, 0.5]) }] }).value);
+  for (const bad of [
+    { pts: [[0.5, 0.5]] }, { pts: [[0.5, 0.5], [1.01, 0.5]] }, { pts: [[0.5, 0.5], [-0.01, 0.5]] }, { pts: [[0.5, 0.5], ['0.5', 0.5]] },
+    { pts: [[0.5, 0.5], [0.5]] }, { pts: [[0.5, 0.5], [0.5, 0.5, 0.5]] }, { pts: [[0.5, 0.5], { x: 0.5, y: 0.5 }] }, { pts: [[0.5, 0.5], [NaN, 0.5]] },
+    { pts: 'a line' }, { pts: [[0.5, 0.5], [0.6, 0.6]], who: 'Ada' }, [[0.5, 0.5], [0.6, 0.6]], { x: 0.5, y: 0.5 }, null
+  ]) assert.ok(lib.answerRow(three, { marks: [bad] }).error, JSON.stringify(bad));
+  assert.ok(lib.answerRow({ kind: 'mark', points: 9 }, { marks: [line, line] }).error);
+  assert.equal(lib.answerText(one, { value: [line] }), 'A mark drawn');
+  assert.equal(lib.answerText(three, { value: [line, line] }), '2 marks drawn');
+  assert.equal(lib.answerText(three, { value: null }), null);
+});
+
+test('a mark question’s results are the strokes alone, with nothing about who drew them, in no one’s order', () => {
+  const r = lib.results({ kind: 'mark', points: 2 }, { kind: 'mark', total: 2, more: 4, marks: [
+    { pts: [[0.9, 0.1], [0.8, 0.2]], who: 'Ada' }, { pts: [[0.1, 0.5], [0.2, 0.5]] }, { pts: [[0.1, 0.2], [0.3, 0.3]] }, { pts: [[3, 0], [0, 0]] }, { pts: [[0.5, 0.5]] }, 'x'
+  ] });
+  assert.equal(r.total, 2);
+  assert.deepEqual(r.marks, [{ pts: [[0.1, 0.2], [0.3, 0.3]] }, { pts: [[0.1, 0.5], [0.2, 0.5]] }, { pts: [[0.9, 0.1], [0.8, 0.2]] }]);
+  assert.equal(JSON.stringify(r).includes('Ada'), false);
+  assert.equal(r.more, 4);
+  assert.deepEqual(r.rows, []);
+  assert.match(r.note, /up to 2 marks/);
+  assert.equal(lib.results({ kind: 'mark', points: 1 }, { total: 0 }).note, '');
+  assert.deepEqual(lib.results({ kind: 'mark', points: 1 }, null).marks, []);
 });

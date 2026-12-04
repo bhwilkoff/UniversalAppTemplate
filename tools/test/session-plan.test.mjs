@@ -83,6 +83,14 @@ test('a ranking question keeps its choices in a session file, from a cohort plan
   assert.deepEqual(f[0], { kind: 'question', title: 'Matters', prompt: 'Rank these', ask: 'rank', choices: ['Speed', 'Care'] });
 });
 
+test('a mark question keeps one to three marks in a session file, from a cohort plan too, and asks the room with them', () => {
+  const p = P.clean([{ kind: 'question', title: 'Cut', prompt: 'Circle what you would cut', ask: 'mark', choices: ['x', 'y'], marks: 3 }, { kind: 'question', prompt: 'Draw the path', ask: 'mark', marks: 9 }]);
+  assert.deepEqual(p, [{ kind: 'question', title: 'Cut', prompt: 'Circle what you would cut', ask: 'mark', choices: [], marks: 3 }, { kind: 'question', title: 'Question', prompt: 'Draw the path', ask: 'mark', choices: [], marks: 1 }]);
+  assert.deepEqual(P.messages(p[0]), [{ t: 'ask', kind: 'mark', prompt: 'Circle what you would cut', choices: [], points: 3 }]);
+  const f = P.fromScenes([{ id: 's', kind: 'question', title: 'Doubt', config: { prompt: 'Underline the claim you doubt', kind: 'mark', points: 2 } }], {});
+  assert.deepEqual(f[0], { kind: 'question', title: 'Doubt', prompt: 'Underline the claim you doubt', ask: 'mark', choices: [], marks: 2 });
+});
+
 test('a dot question keeps one to three dots in a session file, from a cohort plan too, and asks the room with them', () => {
   const p = P.clean([{ kind: 'question', title: 'Stand', prompt: 'Where do you stand?', ask: 'dot', choices: ['x', 'y'], dots: 3 }, { kind: 'question', prompt: 'Where?', ask: 'dot', dots: 9 }]);
   assert.deepEqual(p, [{ kind: 'question', title: 'Stand', prompt: 'Where do you stand?', ask: 'dot', choices: [], dots: 3 }, { kind: 'question', title: 'Question', prompt: 'Where?', ask: 'dot', choices: [], dots: 1 }]);

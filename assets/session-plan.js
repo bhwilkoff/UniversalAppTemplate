@@ -4,9 +4,10 @@
 //
 // A part is one of:
 //   { kind: 'talk', title, slides }                      slides in the deck syntax
-//   { kind: 'question', title, prompt, ask, choices }    ask: choice|multi|scale|words|short|rank|dot
+//   { kind: 'question', title, prompt, ask, choices }    ask: choice|multi|scale|words|short|rank|dot|mark
 //                                                        (dot also keeps dots: 1 to 3, each person's
-//                                                        dots on the slide the room is on)
+//                                                        dots on the slide the room is on; mark keeps
+//                                                        marks: 1 to 3, each person's strokes on it)
 //   { kind: 'model', title, url, together }              an Ideas at Play model
 //   { kind: 'site', title, url }                         a website
 //   { kind: 'card', title, body }                        words on every stage
@@ -26,7 +27,7 @@
 //     (a cohort workbook's own block shape, without files)
 (function (root) {
   var KIND = 'human-shaped-session';
-  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot'];
+  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark'];
   var MODEL = /^https:\/\/ideasatplay\.org\/play\/[a-z0-9-]{1,140}\?v=\d{1,4}$/;
 
   // A workbook's blocks that can run in a room, in the cohort workbook's own
@@ -89,6 +90,7 @@
         if (!prompt || (listed && choices.length < 2)) return null;
         var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
         if (ask === 'dot') q.dots = dotsOf(p.dots);
+        if (ask === 'mark') q.marks = dotsOf(p.marks);
         return q;
       }
       if (p.kind === 'model') return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, together: p.together === true } : null;
@@ -130,7 +132,11 @@
   function messages(p) {
     if (!p) return [];
     if (p.kind === 'talk') return [{ t: 'talk', text: p.slides, title: p.title, show: true, at: 0, shown: 0 }];
-    if (p.kind === 'question') return [p.ask === 'dot' ? { t: 'ask', kind: 'dot', prompt: p.prompt, choices: [], points: dotsOf(p.dots) } : { t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }];
+    if (p.kind === 'question') {
+      if (p.ask === 'dot') return [{ t: 'ask', kind: 'dot', prompt: p.prompt, choices: [], points: dotsOf(p.dots) }];
+      if (p.ask === 'mark') return [{ t: 'ask', kind: 'mark', prompt: p.prompt, choices: [], points: dotsOf(p.marks) }];
+      return [{ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }];
+    }
     if (p.kind === 'model') return [{ t: 'site', url: p.url, name: p.title, together: p.together }];
     if (p.kind === 'site') return [{ t: 'site', url: p.url, name: p.title }];
     if (p.kind === 'card') return [{ t: 'card', body: p.body }];
@@ -171,6 +177,7 @@
       if (s.kind === 'question' && c.prompt) {
         var q = { kind: 'question', title: s.title, prompt: c.prompt, ask: c.kind || (c.options && c.options.length ? 'choice' : 'short'), choices: c.options || [] };
         if (q.ask === 'dot') q.dots = dotsOf(c.points);
+        if (q.ask === 'mark') q.marks = dotsOf(c.points);
         out.push(q);
       }
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });

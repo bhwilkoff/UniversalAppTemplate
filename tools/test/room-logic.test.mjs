@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, blank, publicRoom, summary, hostWords, hostWorks, cleanDots, meetOk, workbookBlocks, repoOk, siteOk, stanceCounts, videoSrc, videoAt, watchCounts, TAKE_OVER_MS, LIMITS } from '../rooms/room-logic.js';
+import { apply, blank, publicRoom, summary, hostWords, hostWorks, cleanDots, cleanMarks, meetOk, workbookBlocks, repoOk, siteOk, stanceCounts, videoSrc, videoAt, watchCounts, TAKE_OVER_MS, LIMITS } from '../rooms/room-logic.js';
 
 const A = { pid: 'a', name: 'Ana', isHere: () => true }, B = { pid: 'b', name: 'Bo', isHere: () => true };
 function started() { const r = blank(); apply(r, A, { t: 'start', title: 'Hello' }, 1); return r; }
@@ -539,4 +539,66 @@ test('a dot question takes one to three dots each, and shows them only when reve
   assert.deepEqual(pub.summary, { total: 2, dots: [{ x: 0.1, y: 0.75 }, { x: 0.9, y: 0.25 }] });
   assert.equal(JSON.stringify(pub).includes('Bo'), false);
   assert.equal(JSON.stringify(pub.summary).includes('"b"'), false);
+});
+
+test('a mark is a stroke of 2 to 200 points from 0 to 1, and a person draws no more marks than the question allows', () => {
+  assert.deepEqual(cleanMarks([{ pts: [[0.123456, 1], [0, 0.5]] }], 1), [{ pts: [[0.123, 1], [0, 0.5]] }]);
+  assert.equal(cleanMarks([{ pts: [[0, 0], [1, 1]] }, { pts: [[0, 0], [1, 1]] }], 1), null);
+  assert.equal(cleanMarks([], 1), null);
+  assert.equal(cleanMarks('marks', 3), null);
+  assert.equal(cleanMarks([{ pts: Array.from({ length: 201 }, () => [0.5, 0.5]) }], 1), null);
+  assert.equal(cleanMarks([{ pts: Array.from({ length: 200 }, () => [0.5, 0.5]) }], 1).length, 1);
+  for (const bad of [{ pts: [[0.5, 0.5]] }, { pts: [[0.5, 0.5], [1.01, 0]] }, { pts: [[0.5, 0.5], [-0.01, 0]] }, { pts: [[0.5, 0.5], ['0.5', 0]] },
+    { pts: [[0.5, 0.5], [0.5]] }, { pts: [[0.5, 0.5], [NaN, 0]] }, { pts: [[0.5, 0.5], [0.6, 0.6]], who: 'b' }, { pts: 'x' }, [[0.5, 0.5], [0.6, 0.6]], null]) {
+    assert.equal(cleanMarks([bad], 3), null, JSON.stringify(bad));
+  }
+});
+
+test('a mark question takes one to three marks each, shows them only when revealed, with no names and in no order, and to the host early', () => {
+  const r = started(), C = { pid: 'c', name: 'Cy', isHere: () => true };
+  apply(r, A, { t: 'ask', kind: 'mark', prompt: 'Circle what you would cut', points: 9, choices: ['ignored'] }, 2);
+  assert.equal(r.question.points, 3);
+  assert.equal(r.question.choices, null);
+  apply(r, A, { t: 'ask', kind: 'mark', prompt: 'Underline the claim you doubt', reveal: false }, 3);
+  assert.equal(r.question.points, 1);
+  const id = r.question.id;
+  const line = (x, y) => ({ pts: [[x, y], [x + 0.1, y]] });
+  assert.match(apply(r, B, { t: 'answer', id, marks: [line(0.1, 0.1), line(0.2, 0.2)] }, 4).error, /could not be read/);
+  assert.match(apply(r, B, { t: 'answer', id, marks: [{ pts: [[0.1, 0.1]] }] }, 4).error, /could not be read/);
+  assert.deepEqual(apply(r, B, { t: 'answer', id, marks: [line(0.8, 0.25)] }, 5).mine.answer, { marks: [line(0.8, 0.25)] });
+  apply(r, C, { t: 'answer', id, marks: [line(0.1, 0.75)] }, 6);
+  assert.deepEqual(summary(r), { total: 2 });
+  assert.deepEqual(hostWords(r), { id, words: [], marks: [line(0.1, 0.75), line(0.8, 0.25)] });
+  apply(r, A, { t: 'reveal', on: true }, 7);
+  const pub = publicRoom(r);
+  assert.deepEqual(pub.summary, { total: 2, marks: [line(0.1, 0.75), line(0.8, 0.25)] });
+  assert.equal(JSON.stringify(pub).includes('Bo'), false);
+  assert.equal(JSON.stringify(pub.summary).includes('"b"'), false);
+});
+
+test('a room carries at most 200 marks and 8,000 points to everyone, and says how many more there are', () => {
+  const r = started();
+  apply(r, A, { t: 'ask', kind: 'mark', prompt: 'Draw the path', points: 3, reveal: true }, 2);
+  const id = r.question.id;
+  for (let i = 0; i < 90; i++) {
+    const P = { pid: 'p' + i, name: 'P' + i, isHere: () => true };
+    const s = (k) => ({ pts: [[(i * 3 + k) / 300, 0.5], [(i * 3 + k) / 300, 0.6]] });
+    apply(r, P, { t: 'answer', id, marks: [s(0), s(1), s(2)] }, 3 + i);
+  }
+  const sum = summary(r);
+  assert.equal(sum.total, 90);
+  assert.equal(sum.marks.length, 200);
+  assert.equal(sum.more, 70);
+  assert.ok(sum.marks.every((m, i) => i === 0 || sum.marks[i - 1].pts[0][0] <= m.pts[0][0]));
+  assert.equal(hostWords(r).more, 70);
+  const big = started();
+  apply(big, A, { t: 'ask', kind: 'mark', prompt: 'Draw the path', points: 3, reveal: true }, 2);
+  for (let i = 0; i < 20; i++) {
+    const P = { pid: 'q' + i, name: 'Q' + i, isHere: () => true };
+    const s = { pts: Array.from({ length: 200 }, (_, j) => [i / 20, j / 200]) };
+    apply(big, P, { t: 'answer', id: big.question.id, marks: [s, s, s] }, 3 + i);
+  }
+  const bs = summary(big);
+  assert.equal(bs.marks.reduce((n, m) => n + m.pts.length, 0), 8000);
+  assert.equal(bs.marks.length + bs.more, 60);
 });

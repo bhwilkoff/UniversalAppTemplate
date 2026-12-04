@@ -115,6 +115,13 @@ Slides part just before the question, and the stage drawing says so. A
 cohort session's question part can name a picture of its own instead, and
 a dot question keeps its count of dots when it becomes a file.
 
+**Mark it up (December 3, 2026).** How they answer also offers Mark it up,
+for a question answered by drawing on the slide: circle what you would cut,
+underline the claim you doubt, or draw the path a user takes. Like a dot
+question it has no choices, and Each person draws says one mark, up to two,
+or up to three; the picture is found the same way, and the count goes with
+it into a file.
+
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach
 the stage). Slides keep theirs as each slide's spoken words in the slide studio, so a slides part has no second notes field. Words on screens follow session-content-rules: a title that
@@ -124,7 +131,7 @@ states the one point, a few short lines at most.
 
 - Field labels are what the field holds, three words at most: Title, What
   everyone sees, What everyone answers, How they answer, Choices, Each
-  person places, Website, Minutes, Your notes.
+  person places, Each person draws, Website, Minutes, Your notes.
 - Gone: Its name, Its name in the plan, Put it away, Card, Clock, Words on
   every stage, Chosen: (a model), Connect your Drive to add pictures (a
   file opened from Drive is already connected).
