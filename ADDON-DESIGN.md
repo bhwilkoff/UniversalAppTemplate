@@ -120,7 +120,7 @@ Some questions are answered with a place rather than words: where you stand on a
 
 1. **The part's picture is the field.** A dot question is answered on its part's own picture, or else on the slide the part is on; in an open room, on the slide the room is on. With neither, it is answered on a plain field.
 2. **Each person places their own dots on their own copy.** One dot, or up to three when the leader allows it. A learner presses their own stage to place a dot, and pressing again moves the nearest one, so there is nothing to remove; their panel holds the same picture, smaller, with Send my answer, for anyone whose stage is closed. A dot is kept as where it sits across and down the picture, so it lands in the same place on a phone and on a wide stage.
-3. **Nobody sees anyone else's dots until the leader reveals them.** Then every dot appears at once on every stage, one field of dots with no names and in no order. Only the leader sees the field in their panel before then.
+3. **Nobody sees anyone else's dots until the leader reveals them.** Then every dot appears at once on every stage, one field of dots with no names and in no order. Only the leader sees the field in their panel before then. A dot question has no live results: Show everyone the results as answers come in is not offered for it, and a dot question is never saved with it on (found in the real call, December 3, 2026).
 4. **The leader reads counts, not places by name.** The part's card says how many have placed dots, and Read the answers says who placed how many, never where.
 
 ## A tied guest is that member

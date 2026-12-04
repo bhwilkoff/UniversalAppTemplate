@@ -3453,7 +3453,7 @@
       return p.then(function (r) {
         if (r && r.error) return r;
         return db.from('live_checks').insert(Q.askRow({
-          cohort_id: S.cohort.id, session_id: S.session.id, created_by: S.me.id, show_tally: !!q.show_tally,
+          cohort_id: S.cohort.id, session_id: S.session.id, created_by: S.me.id, show_tally: !!q.show_tally && q.kind !== 'dot',
           rerun_of: q.rerun_of || null
         }, q, S.kinds)).select('id').single().then(function (x) { if (!x.error && x.data && !firstId) firstId = x.data.id; return x; });
       });
@@ -3472,7 +3472,7 @@
     var parsed = L.parseQuestion(f);
     if (parsed.error) { $('[data-ask-status]').textContent = parsed.error; return; }
     ask([Object.assign({ question_id: f.question_id, show_tally: $('[data-ask-tally]').checked }, parsed)]).then(function (ok) {
-      if (ok) askFields.reset();
+      if (ok) { askFields.reset(); if (S.fitTally) S.fitTally(); }
     });
   });
   $('[data-ask-closing]').addEventListener('click', function () {
@@ -3492,6 +3492,11 @@
       var bank = r.error ? [] : (r.data || []).filter(function (q) { return !q.cohort_id || q.cohort_id === S.cohort.id; });
       askFields = Q.fields({ bank: bank, basic: !S.kinds });
       $('[data-ask-fields]').replaceChildren(askFields.el);
+      // A dot question shows no one's dots until it is revealed (ADDON-DESIGN.md,
+      // "Put a dot on it"), so it has no live results to offer.
+      var tallyLabel = $('[data-ask-tally]') && $('[data-ask-tally]').closest('label'), kindSel = askFields.el.querySelector('select[name="kind"]');
+      function fitTally() { if (tallyLabel && kindSel) tallyLabel.hidden = kindSel.value === 'dot'; }
+      if (kindSel) { kindSel.addEventListener('change', fitTally); fitTally(); S.fitTally = fitTally; }
     });
   }
 
