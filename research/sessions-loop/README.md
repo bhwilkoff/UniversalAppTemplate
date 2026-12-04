@@ -1293,3 +1293,15 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
    - Rooms report and two leaders are untested in a real call.
 
 **Clean up after Google approves:** the OAuth test cohort, the trashed events, the Drive test file (unpin its kept revision), and the empty Meet spaces.
+
+### 2026-12-04, tick 57: two leaders and the Rooms report in a real call
+- **Pass:**
+  - Shared setup: leader 2 saw leader 1's room count and name in about 10 s, then launched.
+  - The help claim: "You are going", "Ben Wilkoff is going", and "Ben Wilkoff is on the way".
+  - A late panel shows "Back in the main room".
+- **Fail:** the Rooms report is hidden whenever the session's scheduled time is ahead (`K.started` gate). Its data was verified through the page's own `RoomsReportLib.report`: minutes, the help line with who went and Answered, and the mark.
+- **Bugs:**
+  - A co-leader who was once a call guest is dealt into a room as a learner (leaders aren't excluded from `people()`).
+  - "Go to the room" sits two screens from the ask.
+- **Next:** a fix agent is on all three. The test co-leader row was removed.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-cohosts/`.
