@@ -803,3 +803,4 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Never click when the target isn't wholly on the second display; prefer closing Google's window via AXCloseButton plus Use the saved links now.
 - **Cadence:** 5-minute ticks (memory `loop-cadence-5-minutes`). Agents must stop their servers and headless Chrome before reporting.
 - **Open, small:** "Next" at the debrief with two rooms (needs a second learner in a second room); a real room recording (Chrome's screen picker needs a person).
+- **Ben, clarified:** "I still want you to keep building and designing as you go through the loop. I just want you to make sure that you are actually documenting the capabilities visually so that we can share them with others without requiring them to hop on or host a call of our own." So: keep building; record each capability's real-call test as it passes, and keep one shareable cut current.
