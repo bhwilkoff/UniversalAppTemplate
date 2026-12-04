@@ -11,7 +11,7 @@
 (function () {
   var root = document.querySelector('[data-plan]');
   if (!root || !window.SessionPlan || !window.MyDrive || !window.UI) return;
-  var P = window.SessionPlan, D = window.MyDrive, U = window.UI, el = U.el;
+  var P = window.SessionPlan, D = window.MyDrive, U = window.UI, el = U.el, RR = window.RunRecord;
 
   // The kinds of part, each named for what happens in the room (PLAN-DESIGN.md).
   // fam: the color family the run of show shares with the cohort plan.
@@ -413,6 +413,14 @@
     add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a part'));
     add.setAttribute('aria-haspopup', 'true');
     rail.appendChild(add);
+    // Past runs: each time the session was run in Meet, as the host's panel
+    // kept it in this file (PLAN-DESIGN.md, The file). Only once there is one.
+    var runs = RR ? RR.pastRuns(extra.runs) : [];
+    if (runs.length) {
+      var past = el('ol', 'plan-rows plan-rows-runs');
+      past.appendChild(row('runs', 'clock', 'Past runs', runs.length === 1 ? '1 run' : runs.length + ' runs', '', 'rest'));
+      rail.appendChild(past);
+    }
     drawHere();
   }
   function aboutLine() {
@@ -554,6 +562,7 @@
     back.appendChild(U.icon('caret-left')); back.appendChild(el('span', null, 'Run of show'));
     v.appendChild(back);
     if (sel === 'about') return drawAbout(v);
+    if (sel === 'runs') return drawRuns(v);
     var i = partIndex(sel); if (i < 0) { sel = 'about'; return drawAbout(v); }
     var p = plan.parts[i], k = K[p.kind];
 
@@ -961,6 +970,23 @@
     var q = new URLSearchParams({ action: 'TEMPLATE', text: (plan.title || '').trim() || 'Untitled session', details: invitation(), vcon: 'meet' });
     if (me) q.set('authuser', me);
     return 'https://calendar.google.com/calendar/render?' + q.toString();
+  }
+  // Past runs, newest first: when, how long, how many people, and what was
+  // asked. A modest read of the record; a full replay can come later.
+  function drawRuns(v) {
+    v.appendChild(el('h1', 'plan-part-title-input plan-about-title', 'Past runs'));
+    var runs = RR ? RR.pastRuns(extra.runs) : [];
+    if (!runs.length) { v.appendChild(el('p', 'small', 'No runs kept yet.')); return; }
+    var list = el('ol', 'plan-runs');
+    runs.forEach(function (r) {
+      var li = el('li', 'plan-run');
+      li.appendChild(el('span', 'plan-run-when', r.date + ', ' + r.time));
+      var facts = [r.minutes + ' min', r.people === 1 ? '1 person' : r.people + ' people'];
+      if (r.line) facts.push(r.line);
+      li.appendChild(el('span', 'plan-run-facts small', facts.join(' · ')));
+      list.appendChild(li);
+    });
+    v.appendChild(list);
   }
   function drawAbout(v) {
     var a = plan.about = about(plan.about);

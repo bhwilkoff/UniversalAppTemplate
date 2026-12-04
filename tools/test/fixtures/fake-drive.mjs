@@ -13,6 +13,7 @@ export function fakeDrive(start, { id = 'f1', downloadNeedsKeep = true, me = { d
     calls: [],
     saves: [],          // files our client wrote, in order
     created: [],        // files our client made anew
+    copies: [],         // copies our client made: { from, file, name }
     patches: 0,
     failRead: false,
     // Called before each of our client's writes lands; a test writes there
@@ -36,7 +37,7 @@ export function fakeDrive(start, { id = 'f1', downloadNeedsKeep = true, me = { d
         if (downloadNeedsKeep && !r.keep) return no(403, 'Only revisions kept forever can be downloaded');
         return ok(clone(r.file));
       }
-      if ((m = path.match(/^\/drive\/v3\/files\/([^/]+)\/revisions$/))) return ok({ revisions: d.revs.map(r => ({ id: r.id, lastModifyingUser: r.by })) });
+      if ((m = path.match(/^\/drive\/v3\/files\/([^/]+)\/revisions$/))) return ok({ revisions: d.revs.map(r => ({ id: r.id, keepForever: !!r.keep, lastModifyingUser: r.by })) });
       if ((m = path.match(/^\/drive\/v3\/files\/([^/]+)$/)) && method === 'GET') {
         if (q.get('alt') === 'media') return d.failRead ? no(500, 'Drive is unreachable') : ok(d.file);
         const h = d.head;
@@ -52,6 +53,11 @@ export function fakeDrive(start, { id = 'f1', downloadNeedsKeep = true, me = { d
         d.revs.push({ id: 'r' + n, file, keep: q.get('keepRevisionForever') === 'true', by: me });
         d.saves.push(clone(file));
         return ok({ id: decodeURIComponent(m[1]), headRevisionId: 'r' + n, md5Checksum: createHash('md5').update(body).digest('hex') });
+      }
+      if ((m = path.match(/^\/drive\/v3\/files\/([^/]+)\/copy$/)) && method === 'POST') {
+        const name = (init.body && JSON.parse(init.body).name) || 'Copy of the session';
+        d.copies.push({ from: decodeURIComponent(m[1]), file: d.file, name });
+        return ok({ id: 'copy' + d.copies.length, name });
       }
       if (path === '/upload/drive/v3/files' && method === 'POST') { d.created.push(init.body); return ok({ id: 'new' }); }
       return no(400, 'The fake Drive does not know ' + method + ' ' + path);

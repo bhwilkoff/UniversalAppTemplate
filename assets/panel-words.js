@@ -55,6 +55,9 @@
       // Before anyone starts.
       lobbyLine: 'Slides, questions, votes, websites, videos, and breakout rooms, for everyone here.',
       lobbyFree: 'Free, with no account. Nothing is kept after the call.',
+      // A Drive session whose host keeps its record in the file (Ben's words,
+      // December 4, 2026), shown to everyone only while that is on.
+      keepsLine: 'The leader keeps this session’s answers in their Google Drive.',
       home: 'Your home',
       // A link pasted into Show a website that could not be shown.
       linkNotFound: 'That link cannot be found. It needs to be public.',

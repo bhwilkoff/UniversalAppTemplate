@@ -14,6 +14,8 @@
 //     check afterward (PLAN-DESIGN.md, The file). opts: knownRevision, base,
 //     merge(theirs, info) -> the file to write, keep, media.
 //   MyDrive.open(token, id)           -> Promise<session>
+//   MyDrive.kept(token, id)           -> Promise<number of revisions kept forever>
+//   MyDrive.copy(token, id, name?)    -> Promise<{ id, name }>
 //   MyDrive.title(file)               -> the file's name without its extension
 //
 // A session file is its own kind of file in Drive (Ben, December 2, 2026:
@@ -277,7 +279,7 @@
   function revisionsOf(token, id) {
     var out = [];
     function page(t) {
-      return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '/revisions?pageSize=1000&fields=nextPageToken,revisions(id,lastModifyingUser(displayName,me))' + (t ? '&pageToken=' + encodeURIComponent(t) : '')).then(function (r) {
+      return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '/revisions?pageSize=1000&fields=nextPageToken,revisions(id,keepForever,lastModifyingUser(displayName,me))' + (t ? '&pageToken=' + encodeURIComponent(t) : '')).then(function (r) {
         out = out.concat((r && r.revisions) || []);
         return r && r.nextPageToken ? page(r.nextPageToken) : out;
       });
@@ -446,6 +448,15 @@
   // Google returns it; the caller checks its address.
   function space(token, body) { return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces', JSON.stringify(body || {})); }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
+  // A copy of a session file, next to it, under drive.file (the copy is the
+  // app's own file). A run that has used up the file's kept revisions moves
+  // to the copy to keep saving (ADDON-DESIGN.md, Open rooms, rule 16).
+  // Resolves { id, name }.
+  function copy(token, id, name) {
+    return call(token, 'POST', API + '/files/' + encodeURIComponent(id) + '/copy?supportsAllDrives=true&fields=id,name', JSON.stringify(name ? { name: name } : {}));
+  }
+  // How many of a file's revisions are kept forever (Drive keeps at most 200).
+  function kept(token, id) { return revisionsOf(token, id).then(function (l) { return l.filter(function (r) { return r.keepForever; }).length; }); }
 
   function open(token, id) {
     return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true').then(function (s) {
@@ -486,5 +497,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

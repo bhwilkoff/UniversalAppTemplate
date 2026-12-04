@@ -228,6 +228,22 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
   alone (not the name or Drive's picture), and is safe to call once a
   minute: an unchanged run makes no call at all, and an unchanged file is
   not downloaded again.
+- **What a run holds, and what it never holds** (ADDON-DESIGN.md, Open
+  rooms, rule 16). `runs` is a list of records, one per run, each in
+  `RunRecord`'s compact shape: `id`, `v`, `title`, `startedAt`, `endedAt`,
+  `updatedAt`, `names` (each typed name once), `here` (for each name, the
+  minute ranges present), `parts`, `asks` (each question with its answers
+  as the room showed them, unnamed), `boards` (ideas with the proposer's
+  name, by its place in `names`, and votes), `rooms` (each launch of
+  breakout rooms: rooms, names in each, marks, help), and `works`. Never
+  audio, words spoken, or talk time. A run stays under about 100 KB.
+- **The host decides.** Keep this session's record in the file is on unless
+  the host turns it off in the add-on's panel; off writes nothing.
+- **Near Drive's limit, a copy.** A run's end keeps one revision forever and
+  Drive keeps at most 200; from 180 the panel offers Make a copy to keep
+  saving, and the run moves to the copy, which carries every run so far.
+- **Past runs.** Under the run of show, once the file has a run: each run's
+  date and time, its length, how many people, and what was asked.
 
 ## Rules
 

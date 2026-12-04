@@ -7,6 +7,9 @@
   // The open room's words (PanelWords): no app, GitHub, cohort, or repository.
   var W = window.PanelWords.words('open');
   var TALK = 'hs-room-talk', REPO = 'hs-room-repo', EDIT = 'hs-room-edit', GH = 'hs-room-github', DRIVE = 'hs-room-drive', PLAN = 'hs-room-plan', AUTO = 'hs-room-start';
+  // A Drive session's run record (Open rooms, rule 16): the file the session
+  // was opened from, the run in progress, and a run whose keeping was turned off.
+  var RUNF = 'hs-room-runfile', RUN = 'hs-room-run', KEEPOFF = 'hs-room-keepoff';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function btn(label, cls, fn) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function out(label, href, cls) { var a = el('a', cls || '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
@@ -27,6 +30,7 @@
     // never shows someone else's slides (seen in a real call, December 3).
     put(TALK, talk || '');
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
+    put(RUNF, file.id || '');
     var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
     if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
@@ -56,6 +60,8 @@
       welcome: function (m) { you = m.you; mine = m.mine; },
       room: function (r) {
         room = r; if (r.on) ended = false; linkUp(r.link); draw();
+        if (r.on && r.host === you && !rk) startRun();
+        observe();
         // A session handed over from a cohort's run: Meet's activity is
         // running already, and its stage comes over by itself (RoomLib 'go').
         if (auto && you) { auto = null; handed = true; if (!r.on) startRoom(); else if (r.host === you) begin(); }
@@ -68,15 +74,16 @@
         plan = k.plan; talk = k.talk || R.STARTER; slidesKey = null; nowKey = null;
         if (you) startRoom(); else auto = { t: Date.now() };
       },
-      words: function (w) { words = w; drawNow(); },
-      rooms: function (h) { hostR = h; drawNow(); },
-      works: function (w) { works = w; drawNow(); },
+      words: function (w) { words = w; observe(); drawNow(); },
+      rooms: function (h) { hostR = h; observe(); drawNow(); },
+      works: function (w) { works = w; observe(); drawNow(); },
       myWork: function (u) { myWork = u; drawNow(); },
       wbMine: function (m) { wbMine = m; if (room && room.workbook && room.workbook.id === m.id) lastWb = { w: room.workbook, a: m.a }; drawNow(); },
       wbAll: function (all) { keepAnswers(all); },
       talk: function (t) { roomDeck = t; drawNow(); drawTop(); drawSlides(); },
       mine: function (m) { mine = m; drawNow(); },
       ended: function () {
+        endRun();
         ended = true; roomDeck = null; mine = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
@@ -126,7 +133,7 @@
         if (first) { talk = first.slides; put(TALK, talk); slidesKey = null; }
       }
       var chosen = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
-      send({ t: 'start', title: (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk), goals: (plan && plan.goals) || [] });
+      send({ t: 'start', title: (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk), goals: (plan && plan.goals) || [], keeps: !!runFile() && canKeep() });
       sendTalk(false);
       if (!stageUp() && !handed) openStage();
     }
@@ -137,6 +144,90 @@
       picking = false;
       if (room && room.on && isHost()) { switching = true; send({ t: 'end' }); return; }
       startRoom();
+    }
+
+    // --------------------------------------------------------------
+    // A Drive session's run record (ADDON-DESIGN.md, Open rooms, rule 16)
+    // --------------------------------------------------------------
+    // Ben, December 4, 2026: a record "within the single .humanshaped file for
+    // each time that the session has been run", the host deciding whether to
+    // save it, on unless they say otherwise. Only the host's panel writes,
+    // with the drive.file token it already holds; a session with no file
+    // writes nothing and offers nothing.
+    var RR = window.RunRecord, rk = null;
+    function runFile() { return get(RUNF) || ''; }
+    function canKeep() { return !!(RR && window.SessionRuns && window.MyDrive); }
+    function startRun() {
+      var f = runFile();
+      if (!f || !canKeep() || !room || !room.on) return;
+      // A panel opened again mid-run carries on with the same run.
+      var was = (function () { try { return JSON.parse(get(RUN) || 'null'); } catch (e) { return null; } })();
+      var same = was && was.code === o.code && was.file === f && was.rec && !was.rec.endedAt && Date.now() - Date.parse(was.rec.startedAt) < 12 * 3600 * 1000;
+      var rec = same ? was.rec : RR.start({ title: room.title, at: Date.now() });
+      var on = get(KEEPOFF) !== rec.id;
+      var t = RR.target({ drive: window.MyDrive, runs: window.SessionRuns, file: f, token: function () { return window.MyDrive.held(); }, onChange: function () { nowKey = null; drawNow(); } });
+      rk = { rec: rec, target: t, keeper: RR.keeper({ on: on, write: t.write }) };
+      if (room.keeps !== on) send({ t: 'keeps', on: on });
+      t.count();
+    }
+    function partNow() { var p = plan && plan.at != null && plan.parts[plan.at]; return p ? { i: plan.at, title: p.title, kind: p.kind } : null; }
+    function observe() {
+      if (!rk || !room || !room.on) return;
+      RR.observe(rk.rec, { room: room, words: words, works: works, rooms: hostR, part: partNow() }, Date.now());
+    }
+    function keepTick() {
+      if (!rk) return;
+      observe();
+      put(RUN, JSON.stringify({ code: o.code, file: runFile(), rec: rk.rec }));
+      var w = rk.keeper.tick(rk.rec, Date.now());
+      if (w) w.catch(function () {});
+    }
+    setInterval(keepTick, 15000);
+    function endRun() {
+      if (!rk) return;
+      var r = rk; rk = null;
+      put(RUN, '');
+      var w = r.keeper.finish(r.rec, Date.now());
+      if (w) w.catch(function (e) { if (!e.noToken) say(e.message); });
+    }
+    function setKeep(on) {
+      if (!rk) return;
+      rk.keeper.set(on);
+      put(KEEPOFF, on ? '' : rk.rec.id);
+      send({ t: 'keeps', on: on });
+      nowKey = null; drawNow();
+    }
+    function keepKey() { return rk ? [rk.keeper.on(), rk.target.kept, rk.target.error, rk.target.file, !!window.MyDrive.held()] : null; }
+    // Keep this session's record in the file: visible from the moment the
+    // session starts, before its first save a minute in, and all through it.
+    function keepBox(pane) {
+      if (!rk) return;
+      var t = rk.target, on = rk.keeper.on(), box = el('div', 'open-keep');
+      var lab = el('label', 'check open-check'), cb = el('input');
+      cb.type = 'checkbox'; cb.checked = on;
+      cb.addEventListener('change', function () { setKeep(cb.checked); });
+      lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in the file'));
+      box.appendChild(lab);
+      if (on && !window.MyDrive.held()) {
+        box.appendChild(btn('Connect Google Drive', 'btn-secondary small', function () {
+          window.MyDrive.connect().then(function () { t.count(); nowKey = null; drawNow(); }, function (e) { say(e.message); });
+        }));
+      } else if (on && t.error) box.appendChild(el('p', 'small', t.error));
+      // Drive keeps at most 200 revisions of a file forever, and each run's
+      // final save keeps one: near the limit, the run can move to a copy.
+      if (on && RR.nearLimit(t.kept)) {
+        box.appendChild(el('p', 'small', 'Drive keeps 200 versions of a file, and this one has kept ' + t.kept + '.'));
+        box.appendChild(btn('Make a copy to keep saving', 'btn-secondary small', function () {
+          if (!rk) return;
+          say('Making a copy…');
+          t.copy(RR.out(rk.rec)).then(function (f) {
+            put(RUNF, f.id);
+            put(DRIVE, JSON.stringify({ id: f.id, name: window.MyDrive.title(f) || (plan && plan.title) || '' }));
+            say('');
+          }, function (e) { say(e.message); });
+        }));
+      }
+      pane.appendChild(box);
     }
 
     // --------------------------------------------------------------
@@ -357,7 +448,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings()]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), keepKey()]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -426,7 +517,7 @@
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
       });
-      C.run.appendChild(btn('Put the session away', 'link-button', function () { plan = null; put(PLAN, ''); nowKey = null; drawNow(); }));
+      C.run.appendChild(btn('Put the session away', 'link-button', function () { plan = null; put(PLAN, ''); put(RUNF, ''); nowKey = null; drawNow(); }));
     }
     // Show your work: the offers, by name, each one a button that puts it on
     // the stage (room-logic.js 'works', 'work', 'feature').
@@ -904,6 +995,7 @@
     var SHOW_KIND = { slides: 'slides', question: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
     function hostNow(pane) {
       sessionBar(pane);
+      keepBox(pane);
       if (picking) return;
       var K = window.PartCardLib, C = window.PartCard.mount(pane), list = stops();
       var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0 || !!room.breakout;
@@ -1020,6 +1112,7 @@
         nameField(who);
         pane.appendChild(who);
       }
+      if (room.keeps) pane.appendChild(el('p', 'small open-keeps', W.keepsLine));
       if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'btn-secondary', function () { send({ t: 'claim' }); }));
       // The host's Everyone else sees card is drawn from the same list.
       var parts = A.guestParts(room);

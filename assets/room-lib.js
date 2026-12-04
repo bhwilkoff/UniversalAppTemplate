@@ -292,7 +292,7 @@
     if (room.show === 'card' && room.card) return { mode: 'card', part: null, card: { body: room.card, endsAt: part ? part.endsAt : null } };
     // A clock on a clear stage is the stage: large, with what it is for.
     if (room.show === 'blank') return part ? { mode: 'part', part: part, roomClock: true } : { mode: 'blank', part: null };
-    return { mode: 'roomwelcome', part: part, title: room.title, host: room.hostName, goals: Array.isArray(room.goals) ? room.goals.slice(0, 8) : [] };
+    return { mode: 'roomwelcome', part: part, title: room.title, host: room.hostName, goals: Array.isArray(room.goals) ? room.goals.slice(0, 8) : [], keeps: room.keeps === true };
   }
 
   // A breakout room's own call (ADDON-DESIGN.md, The rooms, rule 8): with no

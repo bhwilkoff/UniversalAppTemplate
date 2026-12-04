@@ -1169,3 +1169,16 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Fail:** learners' and guests' main stages still say "The rooms, back…" with no clock while rooms run (on both launches); the leader's stage is right.
 - **Next:** a focused agent is reproducing it with a learner's panel before changing code.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-roomstage3/`.
+
+### 2026-12-04, tick 51: Drive records step 3, the panel writes each run into the file
+- **The record** (`run-record.js`):
+  - parts, unnamed answers as shown, ideas and votes, breakout rooms and their marks and help, offered work, and typed names with minute ranges;
+  - no audio, no words spoken, no talk time;
+  - about 31 KB for 30 people and 20 questions, trimmed past 100 KB.
+- **Writing:** once a minute on change, with a kept final save. Only the host's panel writes, and only when the session was opened from a file.
+- **The leader's choice:** "Keep this session's record in the file", on by default.
+- **The lobby line:** "The leader keeps this session's answers in their Google Drive." The lexicon says leader, not host, and the sentence was my own option text, not Ben's words.
+- **Near Drive's limit:** from 180 kept versions, a warning and Make a copy to keep saving, which moves future writes to the copy.
+- **Past runs:** a list in the plan editor.
+- **Deploy order:** rooms Worker deployed first (`keeps` flag). Tests 1116/1116.
+- **Needs a real-Drive run:** the agent's 7 steps.

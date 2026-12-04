@@ -1,0 +1,270 @@
+// One run's record, as the host's panel sees the room (ADDON-DESIGN.md, Open
+// rooms, rule 16; PLAN-DESIGN.md, The file). Ben, December 4, 2026: "a record
+// within the single .humanshaped file for each time that the session has been
+// run." The panel folds what the room shows it into one compact record, and
+// SessionRuns.write puts it into the file's `runs`.
+//
+// What a record holds: when it ran, the parts as they were run, each question
+// with its answers as the room showed them (counts and words, with no names),
+// the ideas proposed with their writer's name and their votes, the breakout
+// rooms with who was in each and what each marked, calls for help, work
+// offered, and who was here by the name they typed, as minute ranges. Never
+// audio, words spoken, or talk time.
+//
+//   RunRecord.start({ id?, title, at }) -> a record (plain JSON, the one written)
+//   RunRecord.observe(rec, { room, words, works, rooms, part }, now)
+//   RunRecord.out(rec) -> the record to write, under LIMIT bytes
+//   RunRecord.keeper({ write(run, { keep }) -> Promise, every? }) -> { tick, finish, on, set }
+//   RunRecord.summary(run) / RunRecord.pastRuns(runs) -> what the plan editor lists
+//   RunRecord.nearLimit(kept) -> true from NEAR of Drive's KEEP_MAX kept revisions
+//   RunRecord.target({ drive, runs, token, file, onChange }) -> { file, kept, error, write, count, copy }
+(function (root) {
+  var LIMIT = 100000, EVERY = 60000, KEEP_MAX = 200, NEAR = 180;
+  var MIN = 60000;
+
+  function iso(t) { return new Date(t).toISOString(); }
+  function when(t) { return typeof t === 'number' ? t : Date.parse(t) || 0; }
+  function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function r3(v) { return Math.round(v * 1000) / 1000; }
+  function minute(rec, now) { return Math.max(0, Math.floor((now - when(rec.startedAt)) / MIN)); }
+
+  function start(o) {
+    var at = o.at || Date.now();
+    return {
+      id: o.id || 'run-' + at.toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      v: 1, title: clip(o.title, 120), startedAt: iso(at),
+      names: [], here: [], parts: [], asks: [], boards: [], rooms: [], works: []
+    };
+  }
+
+  // A typed name, stored once; its index everywhere else. No name, no entry.
+  function who(rec, name) {
+    var n = clip(name, 60);
+    if (!n) return -1;
+    var i = rec.names.indexOf(n);
+    if (i < 0) { rec.names.push(n); rec.here.push([]); i = rec.names.length - 1; }
+    return i;
+  }
+  function present(rec, i, m) {
+    var list = rec.here[i], last = list[list.length - 1];
+    if (last && m >= last[0] && m <= last[1]) return;
+    if (last && m === last[1] + 1) last[1] = m;
+    else list.push([m, m]);
+  }
+
+  function ask(rec, q, room, words, m) {
+    var a = rec.asks.filter(function (x) { return x.id === q.id; })[0];
+    if (!a) {
+      a = { id: q.id, m: m, kind: q.kind, prompt: clip(q.prompt, 500) };
+      if (Array.isArray(q.choices)) a.choices = q.choices.map(function (c) { return clip(c, 120); });
+      if (q.points) a.points = q.points;
+      rec.asks.push(a);
+    }
+    var s = room.summary || {};
+    a.total = s.total || 0;
+    if (s.counts) a.counts = s.counts.slice();
+    if (s.places) a.places = s.places.slice();
+    if (s.piles) a.piles = s.piles.map(function (r) { return r.slice(); });
+    if (s.words) a.words = s.words.map(function (w) { return [w.word, w.count]; });
+    var w = words && words.id === q.id ? words : null;
+    if (w && q.kind === 'short' && Array.isArray(w.words)) a.answers = w.words.map(function (x) { return clip(x, 1000); });
+    var dots = (w && w.dots) || s.dots;
+    if (dots) a.dots = dots.map(function (d) { return [r3(d.x), r3(d.y)]; });
+    var marks = (w && w.marks) || s.marks;
+    if (marks) a.marks = marks.map(function (k) { return k.pts.map(function (p) { return [r3(p[0]), r3(p[1])]; }); });
+  }
+
+  function board(rec, room, m) {
+    if (!room.board) return;
+    var b = rec.boards[rec.boards.length - 1];
+    if (!b || b.prompt !== clip(room.board, 500)) { b = { m: m, prompt: clip(room.board, 500), ideas: [] }; rec.boards.push(b); }
+    var notes = room.notes || [];
+    // A board cleared mid-part keeps what it had; only new ideas replace it.
+    if (!notes.length) return;
+    b.ideas = notes.map(function (n) {
+      var by = who(rec, n.name);
+      var x = { text: clip(n.text, 280), votes: (n.votes || []).length };
+      if (by >= 0) x.by = by;
+      return x;
+    });
+  }
+
+  function breakout(rec, room, hostR, now, m) {
+    var bk = room.breakout;
+    if (!bk || !bk.rooms) return;
+    var at = bk.at, r = rec.rooms.filter(function (x) { return x.at === at; })[0];
+    if (!r) { r = { at: at, m: Math.max(0, Math.floor((at - when(rec.startedAt)) / MIN)), rooms: [], help: [] }; rec.rooms.push(r); }
+    var end = bk.called || bk.endsAt;
+    if (end) r.minutes = Math.max(0, Math.round((Math.min(end, Math.max(now, at)) - at) / MIN));
+    r.rooms = bk.rooms.map(function (x, i) {
+      var old = r.rooms[i] || {}, o = { name: clip(x.name, 60) };
+      if (x.prompt) o.prompt = clip(x.prompt, 300);
+      var people = (x.names || []).map(function (n) { return who(rec, n); }).filter(function (k) { return k >= 0; });
+      o.people = people.length ? people : old.people || [];
+      if (x.mark && x.mark.text) o.mark = clip(x.mark.text, 600);
+      else if (old.mark) o.mark = old.mark;
+      return o;
+    });
+    ((hostR && hostR.help) || []).forEach(function (h) {
+      var hm = Math.max(0, Math.floor((h.at - when(rec.startedAt)) / MIN));
+      if (r.help.some(function (x) { return x.room === h.room && x.t === h.at; })) return;
+      var e = { room: h.room, t: h.at, m: hm }, by = who(rec, h.name);
+      if (by >= 0) e.by = by;
+      r.help.push(e);
+    });
+  }
+
+  function observe(rec, s, now) {
+    var room = s && s.room;
+    if (!rec || !room || !room.on) return rec;
+    var m = minute(rec, now);
+    (room.people || []).forEach(function (p) { var i = who(rec, p.name); if (i >= 0) present(rec, i, m); });
+    if (room.title && !rec.title) rec.title = clip(room.title, 120);
+    var part = s.part, last = rec.parts[rec.parts.length - 1];
+    if (part && part.i != null && (!last || last.i !== part.i)) rec.parts.push({ m: m, i: part.i, title: clip(part.title, 120), kind: part.kind || '' });
+    if (room.question) ask(rec, room.question, room, s.words, m);
+    board(rec, room, m);
+    breakout(rec, room, s.rooms, now, m);
+    ((s.works && s.works.works) || []).forEach(function (w) {
+      var by = who(rec, w.name);
+      if (rec.works.some(function (x) { return x.url === w.url && x.by === by; })) return;
+      var e = { m: m, url: String(w.url || '').slice(0, 2000) };
+      if (by >= 0) e.by = by;
+      rec.works.push(e);
+    });
+    return rec;
+  }
+
+  function finish(rec, now) { if (rec && !rec.endedAt) rec.endedAt = iso(now || Date.now()); return rec; }
+
+  // The record as written: a copy without the panel's own keys, cut down in
+  // steps (marks, then dots, then long answers) only if it passes LIMIT.
+  function size(x) { return JSON.stringify(x).length; }
+  function out(rec) {
+    var o = JSON.parse(JSON.stringify(rec));
+    o.asks.forEach(function (a) { delete a.id; });
+    o.rooms.forEach(function (r) { delete r.at; r.help.forEach(function (h) { delete h.t; }); });
+    if (size(o) <= LIMIT) return o;
+    o.asks.forEach(function (a) { if (a.marks) { a.marksLeft = a.marks.length; delete a.marks; } });
+    if (size(o) <= LIMIT) return o;
+    o.asks.forEach(function (a) { if (a.dots) { a.dotsLeft = a.dots.length; delete a.dots; } });
+    if (size(o) <= LIMIT) return o;
+    o.asks.forEach(function (a) { if (a.answers) a.answers = a.answers.map(function (x) { return clip(x, 200); }); });
+    o.boards.forEach(function (b) { b.ideas = b.ideas.slice(0, 60); });
+    while (size(o) > LIMIT && o.asks.some(function (a) { return a.answers && a.answers.length; })) {
+      o.asks.forEach(function (a) { if (a.answers && a.answers.length) a.answers = a.answers.slice(0, Math.floor(a.answers.length / 2)); });
+    }
+    return o;
+  }
+
+  // Writing: once at most every `every` ms, only when the record changed, and
+  // once at the end with { keep: true }. Off writes nothing.
+  function keeper(o) {
+    var every = o.every || EVERY, last = null, lastAt = null, busy = null, on = o.on !== false;
+    function go(run, opts, s, now) {
+      busy = Promise.resolve().then(function () { return o.write(run, opts); }).then(function (r) { last = s; lastAt = now; return r; }, function (e) { lastAt = now; throw e; });
+      var mine = busy;
+      return busy.then(function (r) { if (busy === mine) busy = null; return r; }, function (e) { if (busy === mine) busy = null; throw e; });
+    }
+    return {
+      on: function () { return on; },
+      set: function (v) { on = !!v; },
+      busy: function () { return !!busy; },
+      tick: function (rec, now) {
+        if (!on || busy || !rec) return null;
+        if (lastAt == null) lastAt = when(rec.startedAt);
+        if (now - lastAt < every) return null;
+        var run = out(rec), s = JSON.stringify(run);
+        if (s === last) return null;
+        return go(run, { keep: false }, s, now);
+      },
+      finish: function (rec, now) {
+        if (!on || !rec) return null;
+        finish(rec, now);
+        var wait = busy || Promise.resolve();
+        return wait.catch(function () {}).then(function () { var run = out(rec); return go(run, { keep: true }, JSON.stringify(run), now); });
+      }
+    };
+  }
+
+  function nearLimit(kept) { return typeof kept === 'number' && kept >= NEAR; }
+
+  // Where a run is written: its file in the host's Drive, through
+  // SessionRuns.write with the drive.file token the panel already holds
+  // (never asking Google from here). It counts the file's kept revisions,
+  // and moves the run to a copy of the file when the host chooses.
+  // o: { drive: MyDrive, runs: SessionRuns, token() -> token|null, file, onChange? }
+  function target(o) {
+    var t = { file: o.file, kept: null, error: null };
+    function changed() { if (o.onChange) o.onChange(t); }
+    function need() { var tok = o.token(); if (!tok) { var e = new Error('Connect Google Drive to keep the record.'); e.noToken = true; throw e; } return tok; }
+    t.count = function () {
+      var tok; try { tok = need(); } catch (e) { return Promise.resolve(t.kept); }
+      var file = t.file;
+      return o.drive.kept(tok, file).then(function (n) { if (file === t.file) { t.kept = n; changed(); } return n; }, function () { return t.kept; });
+    };
+    t.write = function (run, opts) {
+      opts = opts || {};
+      return Promise.resolve().then(need).then(function (tok) {
+        var file = t.file;
+        return o.runs.write(tok, file, run, opts).catch(function (e) {
+          // Past Drive's limit a revision cannot be kept forever; the run is
+          // still saved, only without its restore point.
+          if (opts.keep && !e.conflict && t.kept != null && t.kept >= KEEP_MAX) return o.runs.write(tok, file, run, { keep: false });
+          throw e;
+        }).then(function (r) {
+          t.error = null;
+          var counted = t.kept == null || opts.keep ? t.count() : null;
+          changed();
+          return counted ? counted.then(function () { return r; }) : r;
+        });
+      }).catch(function (e) { t.error = e.noToken ? null : e.message; changed(); throw e; });
+    };
+    // Make a copy to keep saving: the copy holds every run so far (it is the
+    // file as Drive has it) and none of the old file's kept revisions.
+    t.copy = function (run, name) {
+      return Promise.resolve().then(need).then(function (tok) {
+        var from = t.file;
+        return o.drive.copy(tok, from, name).then(function (f) {
+          if (!f || !f.id) throw new Error('Google Drive did not make a copy.');
+          o.runs.forget(from);
+          t.file = f.id; t.kept = 0; t.error = null; changed();
+          return (run ? o.runs.write(tok, f.id, run, { keep: false }) : Promise.resolve()).then(function () { return f; });
+        });
+      });
+    };
+    return t;
+  }
+
+  // ---- reading -------------------------------------------------------------
+  function minutesOf(run) {
+    var a = when(run.startedAt), b = run.endedAt ? when(run.endedAt) : when(run.updatedAt);
+    return a && b > a ? Math.round((b - a) / MIN) : 0;
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function summary(run) {
+    var people = (run.names || []).length;
+    var bits = [];
+    var asks = (run.asks || []).length, ideas = (run.boards || []).reduce(function (n, b) { return n + ((b && b.ideas) || []).length; }, 0), rooms = (run.rooms || []).reduce(function (n, r) { return n + (r.rooms || []).length; }, 0);
+    if (asks) bits.push(plural(asks, 'question', 'questions'));
+    if (ideas) bits.push(plural(ideas, 'idea proposed', 'ideas proposed'));
+    if (rooms) bits.push(plural(rooms, 'breakout room', 'breakout rooms'));
+    var d = new Date(when(run.startedAt));
+    return {
+      id: run.id,
+      date: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+      time: d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      minutes: minutesOf(run), people: people, ended: !!run.endedAt,
+      line: bits.join(', ')
+    };
+  }
+  // Newest first.
+  function pastRuns(runs) {
+    return (Array.isArray(runs) ? runs : []).filter(function (r) { return r && r.id && r.startedAt; })
+      .slice().sort(function (a, b) { return when(b.startedAt) - when(a.startedAt); }).map(summary);
+  }
+
+  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
+  if (typeof module !== 'undefined' && module.exports) module.exports = lib;
+  else root.RunRecord = lib;
+})(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);
