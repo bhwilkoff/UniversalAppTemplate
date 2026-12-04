@@ -1154,3 +1154,7 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - `SessionRuns.write` is built for step 3, not loaded yet.
   - A fake Drive interleaves a second writer in the tests. Tests 1107/1107.
   - **Needs a real-Drive check** (steps in the agent's report): old-revision download, a forced interleave in two windows, a run write beside typing, a kept final save, and the file type surviving media-only uploads.
+- **Ben, December 4 (Track 2, D7):** "Why are we using words like 'this part' or adjust in the sidebar? And I still think that we need better design for all of these buttons that are just text with a round circle around them. Why aren't we leveraging icons with short text or other design patterns for interface design that are literally used by every app in existence?"
+  - A design agent is on it: rules first ("Controls in the panel": button hierarchy, icon and label, icon-only with tooltip, menus for rare actions, row patterns, one filled primary per view), then an audit of every control (`D7-panel-controls.md`).
+  - It's being rebuilt in one shared button helper, with tests against text-only pills, missing aria-labels, and "This part" or "Adjust" labels.
+  - A before/after sheet goes on Ben's Desktop.
