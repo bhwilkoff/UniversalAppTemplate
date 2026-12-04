@@ -616,3 +616,15 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 6:50 to 7:03 AM, site 165821da. I w
 - **The deciding fact:** **acr-reviewer@learningischange.com** (another domain) opened the link while the owner stayed in the main call. Meet said "No one else is here · This call is open to anyone · **Join now**", not Ask to join, and it joined. **Fresh OPEN calls work for guests without the owner present.**
 - **Fixed (this commit):** Google's answer now gets 90 s and making the calls 20 s; a closed or blocked window still falls back at once. New test seen failing under the old single limit; 958/958.
 - **Cleanup:** called back, End breakouts, stage cleared, activity ended, all left, my tabs closed. The fresh call `qgy-tdoi-chg` stays in benwilkoff@gmail.com's Meet, empty and harmless.
+
+### 2026-12-04, tick 27: the room call inside a fresh call passes; feedback on a moment with an agent
+Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 7:27 to 7:31 AM, site with the 90/20-second limits.
+- **The add-on started on the first open** this time; the earlier "couldn't start" didn't repeat.
+- **Launch with Google's chooser in the way:**
+  - I closed the banner, then picked gmail once.
+  - The window closed, and the room got a **fresh call, `gkh-pskb-kia`**, within the new 90-second limit for Google's answer.
+- **In the fresh room call, @benhstest1's panel** found its room by the new call's code: "Your room · Room 1 · 8:52 left".
+  - It shows **only Ask your leader to come** (the old "We would like the leader" is gone), Back to the main room, the folded Show your work, Ask your leader, and the name line.
+  - That passes Ben's one-way-to-call-the-leader answer.
+- **Cleanup:** called back, End breakouts, activity ended, all left, my tabs closed.
+- **Track 1 agent running:** feedback a leader writes on a learner's moment, the last Forum-parity gap.
