@@ -980,3 +980,26 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - An agent is auditing every visible string in both panels and the stage, judged by meaning for each session type (cohort, open room or Drive) and role.
   - It's writing the audit to `D6-panel-words.md` and putting session-aware words in one table.
   - A test will fail on app, GitHub, cohort, or repository words in open rooms.
+
+### 2026-12-04, tick 43: real-call tests pass for Sort into groups, see after answering, and board templates
+- **Sort into groups (pass):**
+  - Tap sorting sends on the sixth card. "Yours" shows beside "Everyone". Drag and tap after sending re-send. Most split cards come first, on stage and panel. Read the answers hides names. The part card reads "1 of 1 sorted".
+- **See after answering (pass):**
+  - No results before answering. Bars and "Your answer is in…" appear about 5 seconds after Send.
+  - Gap: no learner control takes an answer back, so the design's "taking it back hides results" can't happen from the screen. Only deleting the row hides them, measured at 18 seconds.
+- **Board templates (pass, with a bug):**
+  - The template is laid once, five elements, all locked. A learner's note lands under the Keep label and shows live on the leader's stage.
+  - Bug: the learner's board opened at 20% zoom, unreadable.
+- **Other findings:**
+  - Return in the answer-type menu submits the question.
+  - "Choose one" vs "One choice".
+  - For a sort, "Learners see" mixes piles and cards.
+  - "On the stage: Answers to…" shows before any reveal.
+  - A stray "b." Vote under a board note.
+  - The see-after box stays ticked.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04/`, 19 screenshots.
+- **Now running:**
+  - The wording items go to the panel words audit agent.
+  - The board zoom, Return, and "b." bugs go to a fix agent.
+- **Pushed:** the room-stage commit, with rooms Worker 6947e789 deployed first.
+- **OAuth video v3** (5:23, no cuts inside scenes, fixed crops, crossfades; transition gate 107 jumps, all explained) is on Ben's Desktop for review.
