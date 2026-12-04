@@ -650,3 +650,7 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 7:27 to 7:31 AM, site with the 90/2
 - **Tests:** 971/971; policy suite +23 checks.
 - **Ben's questions (three):** whether replies reach the leader, workbook answers as moments, and how many replies.
 - **K7 breakout control center:** research agent running, after Ben's Dec 4 request.
+
+### 2026-12-04, tick 28: the "In breakouts" tag stays; two agents building
+- **Reconsidered and kept:** the header's "In breakouts" and "Coming back" tags (tick 21 flagged them as repeating the part's card). They're the leader's only sign that rooms are running while on Tools or People, like "Recording". Not to be re-litigated.
+- **Running:** the breakout control center ("The rooms" on the main stage, presence from Meet's participant list, the debrief's one thing per room). Also feedback replies reaching leaders three ways, and workbook answers as moments.
