@@ -426,3 +426,30 @@ Ticks 13 to 20 went almost entirely to Track 1's shared-stage question kinds. Fr
 - A model part read "Website" in the run of show; it now reads "Model" (test seen failing).
 - Tests 911/911.
 **Real-call list now:** the small-window header; breakouts round 2 (names, prompts, a note to one room, early return, the quiet flag); a locked model on a learner's stage in Meet, a copy saved and restored, and Let everyone try it; open-room tools visible.
+
+### 2026-12-03, tick 22: the real call: small-window header, breakouts round 2, and locked models all work in Meet; four model bugs found
+Leader Browser 2 at 1044 × 653 and @benhstest1, call gzg-fwhb-qtz, 9:31 to 9:42 PM. Site at b33bd51f plus the two fixes.
+**Track 2, the small-window header, passed.** Bookmark is an icon beside "?" for leader and learner. "Part 1 of 1 · On the stage …" with its button sits on one line. The footer has no bookmark row, and Each room's work is folded on a later part. The leader's working area grew from about 190 to about 250 px at the same window. Screenshot: `/var/folders/4z/0bjq0cqx0sb16nly1gpvhyb40000gn/T/claude-chrome-screenshots-u5qzeB/screenshot-1796358731567-1.png`.
+**Track 3, breakouts round 2, passed in the real call:**
+- Launch setup: a name and a prompt box per room. The room was named "Pricing", with the prompt "What would you charge, and why?".
+- Running list: "Pricing", the prompt, "0 of 1 there".
+- Learner in the main call: "Your room: **Pricing**" with the prompt.
+- Learner in the room call: Your room / Pricing, the prompt, the clock, Ask your leader to come, and **Back to the main room** while rooms run.
+- **A message to one room** ("To: Pricing") reached the room panel as "From your leader, to your room". The leader saw "Pricing sees: …".
+- **Rejoin after a disconnect (K1 row 20) passed:** the room tab reloaded by accident. After rejoining and reopening Human Shaped, the panel showed the room, prompt, clock, and the message again.
+- **Early return:** after Back to the main room, the leader's list read "Back in the main room: benhstest1" and "benhstest1 arrived, 2 minutes ago".
+- **Quiet flag:** at 6 minutes, a dashed border and "Nothing new for 6 minutes".
+- **Small findings:**
+  - Back to the main room opens a new tab when the main call is still open in another tab (a real learner would have left it).
+  - "arrived, N minutes ago" stays the last activity after the person has left.
+  - The tool's heading "Breakouts" repeats "Send to breakouts".
+**Track 1, models, passed for the core:**
+- With The leader shows it, the learner's stage followed the leader to step 2, credited "**The leader is showing this.** Praise or Yell? by Alexis Diamond, version 4, Ideas at Play, CC BY 4.0, changed".
+- **The learner's click on step 3 did nothing** (the lock holds inside Meet's stage frame), and the leader's stage stayed on step 2.
+- **Let everyone try it** unlocked the learner. Their move to step 3 **saved**: a `model_copies` row with slug praise-or-yell-5ad08e, v4, state.step 3.
+**Four model bugs, handed to the running agent** (it's already in those files):
+1. The picker's radios reset to "A copy for each person" after the model went up in another mode.
+2. The header said "On the stage: A website" for a model.
+3. The learner's panel said "Try the website on your screen" while the model was locked.
+4. The leader's row never showed "1 has their own copy saved", though the copy saved.
+**Cleanup:** rooms called back, stage cleared, activity ended, both left; my own tabs closed. The test copy row (benhstest1, cohort a66a271a) stays as test data, to go with the test cohort.
