@@ -3935,6 +3935,8 @@
       return Promise.resolve(refreshLive()).then(function () { if (firstId) setPin({ kind: 'check', id: firstId }); return true; });
     });
   }
+  // Return asks only from a line typed into (ADDON-DESIGN.md, "Return in Ask a question").
+  if (Q) Q.noEnterSend($('[data-ask]'));
   $('[data-ask]').addEventListener('submit', function (ev) {
     ev.preventDefault();
     if (!askFields) return;

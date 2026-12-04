@@ -1027,3 +1027,8 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Rules:** ADDON-DESIGN "Words for the session in the call" (9 rules) and three DESIGN-KIT lexicon rows.
 - **Tests:** 1080/1080. The new panel-words tests failed 4 of 7 on the old code.
 - **Held:** committed locally; the push waits for the room-stage real-call test to finish.
+- **Tick 44, continued: real-call bugs fixed** (each test seen failing first).
+  - **Board too small:** it fitted only once, at the narrow size it opened at. It now refits when it opens, when the first content arrives, and when the stage resizes, until the person moves the view. The template check went from 31/35 to 37/37.
+  - **Return sent the question:** Chrome's own form submit from a closed menu or checkbox. Fixed with `QuestionView.noEnterSend`. Real-Chrome check 8/8.
+  - **The stray "b.":** the writer name "benhstest1" cut by an ellipsis at 20% zoom. The name and Vote row now hides below 55% (`BoardLib.cardScale`).
+  - Tests 1081/1081. Committed locally, held with the words commits until the room-stage test leaves Chrome.

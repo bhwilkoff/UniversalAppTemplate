@@ -249,9 +249,12 @@
           // A template laid on an empty board goes to everyone and is saved.
           if (S.seeded) setTimeout(function () { sendScene(); saveSoon(); }, 0);
           // On the main stage, or with a template just laid, everything on
-          // the board fits the screen when it opens (once, so no one's view
-          // jumps while they draw).
-          S.fitPending = !!(S.seeded || P.stage) && S.initial.elements.some(function (e) { return !e.isDeleted; });
+          // the board fits the screen when it opens, when the first thing
+          // arrives on a board that opened empty, and each time the stage
+          // changes size, until this person moves the view themselves, so
+          // no one's view jumps while they draw (Board templates, rule 6).
+          S.autoFit = S.fitPending = !!(S.seeded || P.stage);
+          watchFit();
           drawNotes();
           drawCardsSoon();
           setTimeout(render, 0);
@@ -301,6 +304,18 @@
   function fit(elements, animate) {
     S.api.scrollToContent(B.drawn(elements), { fitToViewport: true, maxZoom: 1, viewportZoomFactor: 0.96, animate: !!animate, canvasOffsets: { top: 76, right: 20, bottom: 96, left: 20 } });
   }
+  // A stage that opened while Meet's panel narrowed it fitted that small size
+  // and stayed at 20 percent once it grew (a real call, December 4, 2026).
+  function watchFit() {
+    var box = $('[data-canvas]');
+    ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(function (ev) { box.addEventListener(ev, stopFit, { capture: true, passive: true }); });
+    if (window.ResizeObserver) new ResizeObserver(function () {
+      if (!S.autoFit) return;
+      clearTimeout(S.fitTimer);
+      S.fitTimer = setTimeout(function () { if (S.autoFit && B.drawn(S.api.getSceneElements()).length) fit(S.api.getSceneElements()); }, 150);
+    }).observe(box);
+  }
+  function stopFit() { S.autoFit = S.fitPending = false; clearTimeout(S.fitTimer); }
   // Measured by Excalidraw itself, so the words wrap the way they will when
   // the card is resized.
   function ready(els) { return S.X.restoreElements(els, null, { refreshDimensions: true, repairBindings: true }); }
@@ -423,10 +438,10 @@
       btn.setAttribute('aria-label', (mine ? 'Take my vote back. ' : 'Vote for this. ') + votes.length + ' so far.');
       btn.disabled = !canDraw();
       btn.hidden = !canDraw() && !votes.length;
-      var s = Math.max(0.55, Math.min(1.25, z));
-      n.style.width = (e.width * z / s) + 'px';
-      n.style.transform = 'translate(' + ((e.x + st.scrollX) * z) + 'px,' + ((e.y + e.height + st.scrollY) * z + 10) + 'px) scale(' + s + ')';
-      n.style.visibility = editing === e.id || e.angle ? 'hidden' : '';
+      var s = B.cardScale(z);
+      n.style.width = (e.width * z / (s || 1)) + 'px';
+      n.style.transform = 'translate(' + ((e.x + st.scrollX) * z) + 'px,' + ((e.y + e.height + st.scrollY) * z + 10) + 'px) scale(' + (s || 1) + ')';
+      n.style.visibility = editing === e.id || e.angle || !s ? 'hidden' : '';
     });
     Object.keys(cards).forEach(function (id) { if (!live[id]) { cards[id].remove(); delete cards[id]; } });
   }
@@ -625,6 +640,7 @@
   }
   function goTo(bounds, animate) {
     if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(isFinite)) return;
+    stopFit();
     var st = S.api.getAppState(), to = S.X.zoomToFitBounds({ appState: st, bounds: bounds, fitToViewport: true, viewportZoomFactor: 1 }).appState;
     S.api.updateScene({ appState: { scrollX: to.scrollX, scrollY: to.scrollY, zoom: to.zoom } });
     drawCardsSoon();

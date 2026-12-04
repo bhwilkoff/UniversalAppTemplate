@@ -219,6 +219,17 @@ test('each person has their own vote, so votes never overwrite, and none is draw
   assert.equal(lib.forPicture(all, 3).pop().text, 'Bea, 2 votes');
   assert.equal(lib.voteDot({ note: 'gone', by: 'a', elements: card, now: 2 }), null);
 });
+test('a note’s writer and Vote follow the board’s zoom, and leave the note when zoomed too far out to read', () => {
+  // A real call on December 4, 2026: at 20 percent the row stayed at 55
+  // percent beside a tiny note, so its writer's name read "b." beside Vote.
+  assert.equal(lib.cardScale(0.2), 0);
+  assert.equal(lib.cardScale(0.5), 0);
+  assert.equal(lib.cardScale(0.55), 0.55);
+  assert.equal(lib.cardScale(0.6), 0.6);
+  assert.equal(lib.cardScale(1), 1);
+  assert.equal(lib.cardScale(3), 1.25);
+  assert.equal(lib.cardScale(NaN), 0);
+});
 test('a new note goes into the template frame in view, or the first, and covers nothing', () => {
   const tpl = lib.templateElements('moves', 1);
   const frames = tpl.filter((e) => e.type === 'rectangle');

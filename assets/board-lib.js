@@ -345,6 +345,11 @@
   }
   // What is drawn on the board: everything but the votes.
   function drawn(elements) { return (elements || []).filter(function (e) { return !e.isDeleted && !(e.customData && e.customData.vote); }); }
+  // The scale of the writer and Vote under a note at the board's zoom, or 0
+  // when zoomed too far out to read them: below 55 percent the row stopped
+  // shrinking with the note and sat beside it far too large, the writer's
+  // name cut to "b." (ADDON-DESIGN.md, "Board templates", rule 8).
+  function cardScale(zoom) { return zoom >= 0.55 ? Math.min(1.25, zoom) : 0; }
   function cardLine(card, votes) {
     return [card.customData.name || '', votes ? votes + (votes === 1 ? ' vote' : ' votes') : ''].filter(Boolean).join(', ');
   }
@@ -601,7 +606,7 @@
   var lib = {
     DAY: DAY, MAX_MESSAGE_BYTES: MAX_MESSAGE_BYTES, SAVE_EVERY: SAVE_EVERY, CATCH_UP_AFTER: CATCH_UP_AFTER, CATCH_UP_EVERY: CATCH_UP_EVERY, MESSAGES_PER_SECOND: MESSAGES_PER_SECOND,
     params: params, pickSession: pickSession, topic: topic, link: link,
-    TEMPLATES: TEMPLATES, template: template, templateElements: templateElements, noteColor: noteColor, noteElements: noteElements, settleNote: settleNote, isNote: isNote, upgradeNotes: upgradeNotes, noteSpot: noteSpot, makeRoom: makeRoom, afterAll: afterAll, votesOn: votesOn, voteDot: voteDot, drawn: drawn, cardLine: cardLine, forPicture: forPicture, embedOwn: embedOwn, embeddable: embeddable, elementOf: elementOf, libraryHost: libraryHost, beside: beside, needsTemplate: needsTemplate,
+    TEMPLATES: TEMPLATES, template: template, templateElements: templateElements, noteColor: noteColor, noteElements: noteElements, settleNote: settleNote, isNote: isNote, upgradeNotes: upgradeNotes, noteSpot: noteSpot, makeRoom: makeRoom, afterAll: afterAll, votesOn: votesOn, voteDot: voteDot, drawn: drawn, cardScale: cardScale, cardLine: cardLine, forPicture: forPicture, embedOwn: embedOwn, embeddable: embeddable, elementOf: elementOf, libraryHost: libraryHost, beside: beside, needsTemplate: needsTemplate,
     unsent: unsent, markSeen: markSeen, ahead: ahead, syncable: syncable, keepLocal: keepLocal, merge: merge,
     bytes: bytes, batches: batches, sendInterval: sendInterval, pointerInterval: pointerInterval, throttle: throttle,
     sameGeneration: sameGeneration, canDraw: canDraw, colorFor: colorFor, fileName: fileName

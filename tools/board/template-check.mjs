@@ -110,6 +110,74 @@ for (const [label, existing] of [['a drawing', { isDeleted: false }], ['only an 
   await close(p);
 }
 
+// Fitting the stage (rule 6), as a real call found it on December 4, 2026: a
+// stage opened small (Meet's panel beside it) and then made larger, a stage
+// opened by someone after the template was laid, and one opened before it was,
+// all end with the template and its notes whole and readable, never left at 20
+// percent in a corner.
+const zoomOf = (p) => p.evaluate(() => window.__board.api.getAppState().zoom.value);
+const whole = (p) => p.evaluate(() => {
+  const st = window.__board.api.getAppState(), c = document.querySelector('[data-canvas]').getBoundingClientRect(), z = st.zoom.value;
+  return window.__board.api.getSceneElements().filter((x) => !x.isDeleted && !(x.customData && x.customData.vote)).every((x) => { const l = (x.x + st.scrollX) * z, t = (x.y + st.scrollY) * z; return l >= -2 && t >= -2 && l + x.width * z <= c.width + 2 && t + x.height * z <= c.height + 2; });
+});
+for (const [label, size] of [['885 by 500', { width: 885, height: 500 }], ['765 by 430', STAGE]]) {
+  const s = session(), sc = part(s, 'design', CASES[0][1]);
+  const q = `?c=stand-in&s=week-${s.number}&view=stage&p=${sc.id}&dark`;
+  const a = await open('ben', q, { width: 500, height: 250 });
+  await until(() => live(a), 20000);
+  await until(async () => saved(s).length >= 5, 9000);
+  await a.waitForTimeout(600);
+  await a.setViewportSize(size); await a.waitForTimeout(900);
+  const z = await zoomOf(a);
+  check('a stage opened small then made ' + label + ' fits the template again (zoom ' + z.toFixed(2) + ')', z >= 0.59 && await whole(a));
+  await snap(a, 'fit-resized-' + size.width);
+  // Someone who opens it after it was laid, and adds a note.
+  const b = await open('bea', q, size);
+  await until(() => live(b), 20000); await b.waitForTimeout(900);
+  await b.fill('[data-notes] input', 'Search'); await b.press('[data-notes] input', 'Enter'); await b.waitForTimeout(900);
+  const zb = await zoomOf(b);
+  check('a learner who opens the laid board at ' + label + ' sees it fit, with the note (zoom ' + zb.toFixed(2) + ')', zb >= 0.59 && await whole(b));
+  await snap(b, 'fit-learner-' + size.width);
+  // Rule 8: zoomed out to 20 percent, the note is only its card, never "b." beside Vote.
+  const row = () => b.evaluate(() => { const c = document.querySelector('.board-card'); return c && getComputedStyle(c).visibility; });
+  const seen = await row();
+  await b.evaluate(() => { const api = window.__board.api; api.updateScene({ appState: { zoom: { value: 0.2 } } }); });
+  await b.waitForTimeout(300);
+  check('at ' + label + ' the note shows its writer and Vote at the fitted zoom, and neither at 20 percent', seen === 'visible' && await row() === 'hidden');
+  await snap(b, 'note-20pct-' + size.width);
+  await close(a); await close(b);
+}
+// Someone already on an empty board when the template arrives from another.
+{
+  const s = session(), sc = part(s, 'design', CASES[0][1]);
+  const b = await open('bea', `?c=stand-in&s=week-${s.number}&view=stage&dark`, { width: 885, height: 500 });
+  await until(() => live(b), 20000); await b.waitForTimeout(600);
+  const a = await open('ben', `?c=stand-in&s=week-${s.number}&view=stage&p=${sc.id}&dark`, STAGE);
+  await until(() => live(a), 20000);
+  await until(async () => (await els(b)).filter((x) => x.id.startsWith('tpl-')).length >= 5, 9000);
+  await b.waitForTimeout(900);
+  const zb = await zoomOf(b);
+  check('a stage already open when the template arrives fits it (zoom ' + zb.toFixed(2) + ')', zb >= 0.59 && await whole(b));
+  await snap(b, 'fit-arrived-885');
+  await close(a); await close(b);
+}
+// A room's own board on its stage (Put our board on the stage).
+{
+  const s = session(), sc = part(s, 'rooms', { prompt: 'Agree on one change', board: { shape: 'columns', labels: ['Keep', 'Change'] } });
+  const g = hub.groups[0].id;
+  // The launching leader's panel made the room's board; a learner in the room opens it.
+  hub.boards.push({ id: randomUUID(), cohort_id: hub.cohort.id, session_id: s.id, group_id: g, generation: 0, locked: false, scene: { elements: [] } });
+  const p = await open('bea', `?c=stand-in&s=week-${s.number}&g=${g}&view=stage&p=${sc.id}&dark`, { width: 500, height: 250 });
+  await until(() => live(p), 20000);
+  await until(async () => saved(s, g).length >= 5, 9000);
+  await p.waitForTimeout(600);
+  await p.setViewportSize(STAGE); await p.waitForTimeout(900);
+  const e = await els(p), z = await zoomOf(p);
+  check('a room’s board on its stage, opened small, fits 765 by 430 (zoom ' + z.toFixed(2) + ')', e.some((x) => x.id.startsWith('tpl-')) && z >= 0.59 && await whole(p));
+  await snap(p, 'fit-room-765');
+  await close(p);
+}
+
 check('no page threw an error', !errors.length || (console.log(errors), false));
 await browser.close(); server.close();
 const failed = results.filter((r) => !r[1]);

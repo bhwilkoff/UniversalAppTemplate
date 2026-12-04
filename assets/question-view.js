@@ -42,6 +42,15 @@
   // Writing a question
   // ------------------------------------------------------------------
 
+  // Chrome sends a form on Return in a closed menu or on a box to tick; choosing
+  // an answer type by typing its name and pressing Return asked the question
+  // (December 4, 2026). Return sends only from a line typed into.
+  function noEnterSend(area) {
+    area.addEventListener('keydown', function (ev) {
+      var t = ev.target;
+      if (ev.key === 'Enter' && (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'radio')) ev.preventDefault();
+    });
+  }
   function fields(opts) {
     opts = opts || {};
     var box = el('div', 'question-fields');
@@ -120,6 +129,7 @@
     }
     function reset() { fill(L.questionFields(null)); }
     kind.addEventListener('change', fit);
+    noEnterSend(box);
     reset();
     return { el: box, read: read, fill: fill, reset: reset, focus: function () { prompt.focus(); } };
   }
@@ -655,5 +665,5 @@
     return out;
   }
 
-  window.QuestionView = { rankList: rankList, fields: fields, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, sortField: sortField, sortResults: sortResults, slideSvg: slideSvg };
+  window.QuestionView = { rankList: rankList, fields: fields, noEnterSend: noEnterSend, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, sortField: sortField, sortResults: sortResults, slideSvg: slideSvg };
 })();
