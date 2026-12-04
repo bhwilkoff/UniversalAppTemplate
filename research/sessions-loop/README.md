@@ -131,6 +131,7 @@ Build (each: design rule first, build, test in a real call, log):
   - It lives on the main call's stage, and becomes the debrief.
   - Each room's card counts who is in its Meet call from Meet's own participant list. Ben: "As long as it doesn't cost us anything, knowing who is in the call but hasn't opened the add-on yet is valuable information (it shows who is following instructions and participating)."
   - At the debrief, each room marks one thing to show and the leader puts it up.
+- **Debrief (Dec 4):** a room's marked answer shows alone on the stage (as built).
 - **Done earlier:** six Chrome test profiles (Dec 3). Not now: a Chrome extension that moves people between calls.
 
 ## Tick log
@@ -663,3 +664,21 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 7:27 to 7:31 AM, site with the 90/2
 - **Migration** `20261204040000_moment_feedback_more.sql` applied before the push. I diffed `reminder_events` against live: only the new `session_number` column and the reply branch, grants unchanged (service_role). Reminders redeployed.
 - **Tests:** 976/976; policy suite +17.
 - **Needs a person:** a real reply, its home row, its GitHub notice, and Read it scrolling to the note.
+
+### 2026-12-04, tick 28 (cont.): the breakout control center merged (2efdb9e0)
+- **"The rooms" on the main stage during breakouts:** one card per room with its people, prompt, up to three saved answers, room board step, and help, plus a footer counting how many rooms have answered each question.
+  - Presence chips show only on the leader's stage.
+  - After the call back, the cards become "The rooms, back together", each with its marked thing; the leader puts them up one at a time with Next.
+- **Presence from Meet:** `conferenceRecords.list` filtered by the room's meeting code, then `participants.list` for open participants.
+  - Read from the leader's panel every 20 s while rooms run, backing off on errors; a 401 or 403 stops it for that launch.
+  - Names are matched to members through `google_people` (leaders only, Google identities).
+- **Rooms mark one thing:** `groups.show_pick` through `pick_room_show`, changeable until the call back.
+- **Migration** `20261204050000_rooms_view.sql` applied before the push. `on_stage` differs from live only by the rooms branch and room fields; anon can't call `google_people`.
+- **Tests:** 992/992.
+- **Ben:** the debrief shows only the marked answer.
+- **Real call next:**
+  - does the leader, who never joins a room, get the participant list or a 403?
+  - how fresh is it?
+  - does Meet's user id match the Google `sub`?
+  - does an 8-room view fit Meet's stage message?
+  - the room marking and the Next walk-through.
