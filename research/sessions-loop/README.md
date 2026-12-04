@@ -267,3 +267,15 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 - **Not fixable from the panel:** after an End activity, learners' panels spin until the leader opens the main stage again (Meet starts the activity from the stage). Leaders should know to reopen the stage after a restart; worth a line in the leader's guide.
 - **Place (a late joiner) is still not exercised live.** The only third test profile (reviewerarc) can't join the activity without installing the add-on (Waiting on Ben item 8).
 - Pages deploys queued up to seven minutes this evening (GitHub's queue), so allow for that before reloading.
+
+### 2026-12-03, tick 13: R4 test 4 (ten minutes, two stages) found the video's end; B3 Put a dot on it started
+**Drift (R4 test 4).** Leader Browser 1 and @benhstest1 Browser 4 both played Duck and Cover (archive.org) from the room's clock for ten minutes, sampled through `tools/diag.sh` every two minutes. Both stages reported `sync` the whole time, at **0.097 to 0.113 s** from the room (target under 0.25), with no correction jumps after the first.
+**Found: the video's end.** At 554 s the film ended, but the room's clock ran on. A stage then jumped forward every half second (`jumped 23.22 s to 578.23` … `32.22 s to 587.23`, still growing at 240 s), and the leader's line read "1 catching up".
+**Fixed (0c55d632, 25955fdf), Worker deployed:**
+- Past the video's own length a stage pauses on the last frame and says "The video has ended." It reports `ended`, which the room counts ("Watching: 1 at the end").
+- When every reporting stage is at the end, the leader's card reads "The video has ended" instead of a time past the end.
+- Back 10 s, or any position before the end, plays again.
+- Tests 873/873; the end rule was seen failing when broken. Seen in the real call after a restart: both stages "The video has ended.", and the card "The video has ended, Watching: 1 at the end".
+**Also seen live:** Each room's work now lists each room once ("Room 1 (0), Room 2 (2)").
+**Not measured:** drift with correction switched off, and drift on YouTube over ten minutes.
+**B3, Put a dot on it:** being built by an agent in a worktree (both question systems, the stage's field of dots, the editors, a migration to apply). Merged and tested in a later tick.
