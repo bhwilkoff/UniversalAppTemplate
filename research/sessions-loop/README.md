@@ -1240,3 +1240,19 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Tests 1134/1134. Sheet: `~/Desktop/Panel controls before and after 2.png`.
   - **Left:** the breakouts' "−1 Time +1 +5" stepper is still text buttons.
   - Committed locally with the Drive fixes; the push waits for the recheck to leave Meet.
+
+### 2026-12-04, tick 56: learner stage phase passes in a real call; controls seen in Meet
+- **Phase:** passes on both launches and both call backs. Learners and guests show "The rooms" with the leader's clock, still true after 20 s. The +1 stepper moved the clock in 3 s.
+- **Controls in the real panel:** Tools rows are clean, with nothing overlapping or cut off.
+- **Findings (fix agent running):**
+  - Up to four filled buttons in a view; the learner's Send stays outline.
+  - Layout jumps put Play under the pointer after "Call everyone back now".
+  - Video controls lead during breakouts.
+  - The stepper says "Time".
+  - The room-open notice stays after a normal call back.
+  - Old ▸ disclosures remain.
+  - A duplicate icon.
+  - A guest isn't a row in People.
+  - The room card's choices read as plain text.
+- **Pushed:** the Drive record fixes and the controls polish.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-controls/`, 35 screenshots.
