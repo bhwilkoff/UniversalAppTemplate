@@ -1311,3 +1311,17 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - Go to the room and Done sit on the asking room's row.
   - Tests 1138/1138.
   - Pushed. A recheck comes with the next real call.
+
+### 2026-12-04, tick 58: controls consistency merged
+- **The "four filled buttons" cause:** in Meet's dark theme the tonal button (#004a77) read stronger than the filled one (#a8c7fa). Tonal is now a near-grey tint.
+- **One primary, enforced:** `PanelControls.settle` ranks filled buttons (where to be > an answer to send > a tool's action > Next). Clear is text; Send fills once there's an answer.
+- **Nothing moves under the pointer:**
+  - fixed header heights (the tabs always at 146 px);
+  - breakout actions above the rooms, in a stable order, with End at the other end of the row;
+  - a 0.7 s guard after a press.
+- **During rooms:** video controls fold. The stepper shows the time left. The header clock shows the rooms' time and counts up in red when over.
+- **The room-open notice** clears when the clock runs out (`BreakoutsLib.roomsOpen`).
+- **Also:** ▸ disclosures are now designed rows; a unique thumbs-up icon; guests are People rows; radio rows for the room's choices; short stage words.
+- **Rules:** ADDON-DESIGN "Controls in the panel" rules 12 to 21. Sheet 3 on the Desktop.
+- **Tests:** 1154/1154 (the new `one-primary.test.mjs` failed 10/10 on the old code).
+- **Merge:** one conflict with the co-leader fix in the guest count; kept the leader filter and the agent's removal of the fold.

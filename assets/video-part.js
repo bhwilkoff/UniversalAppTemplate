@@ -18,6 +18,11 @@
 //   room()            the room's newest public state (room.video, room.show),
 //                     or null before it arrives
 //   leading           true for whoever leads the call
+//   fold              true while the rooms run and after them in this part:
+//                     the controls fold into one row with a chevron, opened
+//                     by the leader (ADDON-DESIGN.md, Controls in the panel,
+//                     rule 15), so the rooms lead and nothing room-wide lands
+//                     where Call everyone back was
 // markAt's columns are session_marks' (supabase/migrations/
 // 20261203020000_session_marks_video.sql); addon.js drawMark saves them.
 // Call panelActions again whenever the room changes; it redraws the box and
@@ -61,7 +66,13 @@
     box.replaceChildren();
     // Anyone who does not lead bookmarks from the header (markAt), not here.
     if (!ctx || !ctx.leading) return;
-    var card = el('div', 'vp'); box.appendChild(card);
+    var card = el('div', 'vp');
+    if (ctx.fold) {
+      var d = PC.disclosure({ title: 'Video controls', icon: 'play', cls: 'vp-fold', open: !!box.__vpOpen });
+      d.addEventListener('toggle', function () { box.__vpOpen = d.open; });
+      d.appendChild(card);
+      box.appendChild(d);
+    } else box.appendChild(card);
     var room = ctx.room ? ctx.room() : null, v = room && room.on !== false ? room.video : null;
     var part = ctx.part || {}, planned = sourceOf(part);
     var line = el('p', 'vp-line small'); line.setAttribute('role', 'status');
@@ -69,7 +80,7 @@
 
     if (!up) {
       if (planned) {
-        card.appendChild(btn('Put the video up', 'primary', function () { putUp(ctx, planned, part.title, line); }));
+        card.appendChild(btn('Put the video up', 'tonal', function () { putUp(ctx, planned, part.title, line); }));
       } else {
         // A leader can put any video up from the card, as the Plan page would.
         var f = el('form', 'vp-add'), u = el('input');
@@ -105,8 +116,10 @@
     box.__vpTimer = setInterval(tick, 1000);
 
     var row = el('div', 'vp-row');
-    row.appendChild(v.playing ? btn('Pause', 'primary', function () { ctx.send('video', { playing: false }); })
-      : btn('Play', 'primary', function () { ctx.send('video', { playing: true }); }));
+    // Play and Pause are the part's own actions, so tonal: the bar's Next
+    // stays the view's one filled button (Controls in the panel, rule 12).
+    row.appendChild(v.playing ? btn('Pause', 'tonal', function () { ctx.send('video', { playing: false }); })
+      : btn('Play', 'tonal', function () { ctx.send('video', { playing: true }); }));
     row.appendChild(btn('Back 10 s', 'outline', function () { ctx.send('video', { by: -10 }); }));
     card.appendChild(row);
     card.appendChild(el('p', 'vp-watch', V.watchLine(v.watch)));

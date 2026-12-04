@@ -70,7 +70,8 @@
     box.appendChild(el('p', 'signal-title', 'Come back to the main room'));
     box.appendChild(el('p', null, v.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
     var acts = el('div', 'actions');
-    if (v.mainUrl) acts.appendChild(link('Back to the main room', 'primary', v.mainUrl));
+    // Where to be outranks every other filled button (Controls in the panel, rule 12).
+    if (v.mainUrl) acts.appendChild(link('Back to the main room', 'primary', v.mainUrl, { rank: 3 }));
     else acts.appendChild(el('p', 'small', 'The main room is the session’s own Meet call.'));
     box.appendChild(acts);
     if (v.inRoom) box.appendChild(el('p', 'small', 'Then leave this room.'));
@@ -324,7 +325,7 @@
       var acts2 = el('div', 'actions');
       rooms.forEach(function (r) {
         if (!r.url) return;
-        acts2.appendChild(link(opts.teaching && !r.mine ? 'Visit ' + r.name : 'Join ' + (opts.teaching ? r.name + '’s' : 'your') + ' room', r.mine ? 'primary' : 'outline', r.url));
+        acts2.appendChild(link(opts.teaching && !r.mine ? 'Visit ' + r.name : 'Join ' + (opts.teaching ? r.name + '’s' : 'your') + ' room', r.mine ? 'primary' : 'outline', r.url, { rank: 3 }));
       });
       if (mainUrl && opts.teaching) acts2.appendChild(link('The main room', 'outline', mainUrl));
       box.appendChild(acts2);

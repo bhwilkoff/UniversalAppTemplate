@@ -676,8 +676,8 @@
     S.recognizing = true;
     box.hidden = false;
     if (S.teaching) {
-      var d = el('details', 'recognize-give');
-      d.appendChild(el('summary', null, 'Recognize someone'));
+      // A row that opens in place (Controls in the panel, rule 17).
+      var d = PC.disclosure({ title: 'Recognize someone', icon: 'seal-check', cls: 'recognize-give' });
       d.appendChild(el('p', 'small', 'Name a skill someone just showed, and when. Only they and the cohort’s leaders see it.'));
       var who = el('select'); who.setAttribute('aria-label', 'Who showed it');
       who.appendChild(new Option('Who showed it?', ''));
@@ -821,18 +821,25 @@
     if (!rows.length) return;
     d.appendChild(el('p', 'kicker', 'Guests'));
     var ul = el('ul', 'roster-list');
+    // A guest is a row like a member: a face, the name, who they are under
+    // it, and Who is this? as a menu at the row's end (Controls in the
+    // panel, rule 18; real call, December 4, 2026: the name wrapped beside a
+    // menu of words).
     rows.forEach(function (g) {
+      var name = g.name || 'A guest';
       var li = el('li', 'roster-guest');
-      li.appendChild(el('span', 'roster-name', g.name || 'A guest'));
-      var sel = el('select');
-      sel.setAttribute('aria-label', 'Which member is ' + (g.name || 'this guest'));
-      sel.appendChild(new Option('Who is this?', ''));
-      S.people.forEach(function (p) { sel.appendChild(new Option(S.names[p.user_id] || 'Someone', p.user_id)); });
-      sel.value = g.member_id || '';
-      var status = el('span', 'small'); status.setAttribute('role', 'status');
-      sel.addEventListener('change', function () { tieGuest(g.user_id, sel.value || null, status); });
-      li.appendChild(sel);
-      li.appendChild(status);
+      li.appendChild(el('span', 'roster-avatar', String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('')));
+      var who = el('span', 'roster-who');
+      who.appendChild(el('span', 'roster-name', name));
+      var status = el('span', 'roster-sub', g.member_id ? 'Is ' + (S.names[g.member_id] || 'a member') : 'Guest'); status.setAttribute('role', 'status');
+      who.appendChild(status);
+      li.appendChild(who);
+      var items = S.people.map(function (p) {
+        var nm = S.names[p.user_id] || 'Someone';
+        return { label: nm, icon: g.member_id === p.user_id ? 'check' : 'user', onClick: function () { tieGuest(g.user_id, p.user_id, status); } };
+      });
+      if (g.member_id) items.push({ label: 'Not a member', icon: 'x', onClick: function () { tieGuest(g.user_id, null, status); } });
+      li.appendChild(PC.menu({ label: 'Who is ' + name + '?', icon: 'user-plus', title: 'Who is this?', items: items }));
       ul.appendChild(li);
     });
     d.appendChild(ul);
@@ -879,12 +886,23 @@
     box.hidden = false;
     var open = box.querySelector('details') && box.querySelector('details').open;
     box.replaceChildren();
-    var d = el('details'); d.open = !!open || !!S.newPanel;
     var guests = (S.guests || []).filter(function (g) { return !g.member_id && (S.presence || {})[g.user_id] && (S.teacherIds || []).indexOf(g.user_id) < 0; }).length;
     // No count of who has the panel open until someone does (D1).
     var openNow = PK ? PK.openLine(r.counts, asking) : RL.summary(r, asking).replace(/\.$/, '');
     var guestWords = guests ? guests + (guests === 1 ? ' guest' : ' guests') : '';
-    d.appendChild(el('summary', null, openNow ? openNow + (guestWords ? ', ' + guestWords : '') + '.' : guestWords ? guestWords + ' here.' : 'Who is here'));
+    var heading = openNow ? openNow + (guestWords ? ', ' + guestWords : '') + '.' : guestWords ? guestWords + ' here.' : 'Who is here';
+    // In the panel, Who is here is the People tab's whole subject, so it is
+    // the tab's heading, an icon and the count, and does not fold
+    // (Controls in the panel, rule 17).
+    var d;
+    if (S.newPanel) {
+      d = el('div', 'roster-body');
+      var head = el('h2', 'roster-head'); head.appendChild(PC.icon('users')); head.appendChild(el('span', null, heading));
+      d.appendChild(head);
+    } else {
+      d = el('details'); d.open = !!open;
+      d.appendChild(el('summary', null, heading));
+    }
     function list(title, rows, missing) {
       if (!rows.length) return;
       d.appendChild(el('p', 'kicker', title));
@@ -1076,11 +1094,15 @@
     var pick = now.show_pick || null, said = box.querySelector('[role="status"]');
     var keep = said ? said.textContent : '';
     box.replaceChildren();
-    box.appendChild(el('p', 'p2-label', 'What your room shows when everyone is back'));
+    var lab = el('p', 'p2-label', 'What your room shows when everyone is back'); lab.id = 'room-shows-label';
+    box.appendChild(lab);
+    // Radio rows, the chosen one checked (Controls in the panel, rule 18;
+    // real call, December 4, 2026: the choices read as plain text).
     var ul = el('ul', 'room-shows-list');
+    ul.setAttribute('role', 'radiogroup'); ul.setAttribute('aria-labelledby', 'room-shows-label');
     choices.forEach(function (c) {
       var on = RV.samePick(c.pick, pick);
-      var b = button(c.label, 'text ctl-choice', function () {
+      var b = PC.radio({ label: c.label, checked: on, onClick: function () {
         b.disabled = true;
         var next = on ? null : c.pick;
         db.rpc('pick_room_show', { room: g.id, pick: next }).then(function (r) {
@@ -1089,9 +1111,9 @@
           if (st) st.textContent = ''; now.show_pick = next;
           drawRoomShows(g);
         });
-      });
-      b.setAttribute('aria-pressed', String(on));
-      ul.appendChild(el('li')).appendChild(b);
+      } });
+      var li = el('li'); li.setAttribute('role', 'none');
+      ul.appendChild(li).appendChild(b);
     });
     box.appendChild(ul);
     var status = el('p', 'small'); status.setAttribute('role', 'status'); status.textContent = keep;
@@ -1330,8 +1352,10 @@
       S.backBox = el('div', 'actions p2-back'); S.backBox.hidden = true; now.insertBefore(S.backBox, now.firstChild);
       // Show your work folds to one line until it is wanted (ADDON-DESIGN.md,
       // December 4, 2026); only the learner's own press opens it by choice.
-      S.appSection = el('details', 'p2-group p2-learn-app'); S.appSection.setAttribute('aria-label', 'Show your work');
-      S.appSum = el('summary', 'p2-work-sum'); S.appSection.appendChild(S.appSum);
+      // A row that opens in place: its icon, Show your work, and a chevron
+      // (Controls in the panel, rule 17).
+      S.appSection = PC.disclosure({ title: W().work, icon: 'app-window', cls: 'p2-group p2-learn-app' }); S.appSection.setAttribute('aria-label', 'Show your work');
+      S.appSum = S.appSection.row;
       S.appSum.addEventListener('click', function () { S.workOpened = !S.appSection.open; });
       S.mineApp = el('div', 'p2-myapp'); S.appSection.appendChild(S.mineApp);
       S.classApps = el('div', 'p2-class-apps'); S.appSection.appendChild(S.classApps);
@@ -1729,11 +1753,25 @@
     }
     var info = slideInfo();
     var list = S.list || [], at = part ? list.indexOf(part) : -1;
+    // The header's clock (Controls in the panel, rule 16): the rooms' time
+    // while they run; a part that runs over counts up in red rather than
+    // sitting at a red 0:00 for the rest of the session (real call, December
+    // 4, 2026); a part with no minutes has no clock.
+    var BLk = window.BreakoutsLib, roomsRun = !!(S.teaching && BLk && BLk.roomsOpen(st, Date.now()));
+    var clockText = '', clockOver = false, clockLabel = null;
+    if (S.teaching && roomsRun) {
+      clockText = window.LiveLib.clock(Math.max(0, Math.ceil((Date.parse(st.rooms.ends_at) - Date.now()) / 1000)));
+      clockLabel = 'Time left in the rooms';
+    } else if (S.teaching && left === 0) {
+      var endedAt = endsNow();
+      clockText = '+' + window.LiveLib.clock(endedAt ? Math.max(0, (Date.now() - endedAt) / 1000) : 0);
+      clockOver = true; clockLabel = 'Over this part’s time';
+    } else if (S.teaching && left != null) clockText = window.LiveLib.clock(left);
     S.frame.draw({
       title: part ? part.name : lib.sessionTitle(S.session, S.cohort),
       step: part && at >= 0 ? 'Part ' + (at + 1) + ' of ' + list.length : list.length ? 'Not started yet, ' + (list.length === 1 ? '1 part' : list.length + ' parts') : '',
-      time: S.teaching && left != null ? window.LiveLib.clock(left) : '', over: S.teaching && left === 0,
-      nudge: !!(S.teaching && left), chips: chips, next: nextStep() || undefined, canBack: !!part
+      time: clockText, over: clockOver, clockLabel: clockLabel,
+      nudge: !!(S.teaching && left && !roomsRun), chips: chips, next: nextStep() || undefined, canBack: !!part
     });
     var first = (S.list || [])[0];
     var what = S.teaching ? '' : A.learnerWhat(part, first);
@@ -1831,9 +1869,14 @@
     C.actions(PK.actions(kind, st), function (id) { cardAct(id, part); });
     // A video part brings its own controls (VideoPart, when it is here).
     var vkey = kind === 'video' ? part.key : '';
+    // The fold follows the rooms (Controls in the panel, rule 15).
+    var vfold = !!vkey && videoFold(part);
+    if (S.cardVideoKey === vkey && vkey && S.cardVideoFold !== vfold) { S.cardVideoFold = vfold; window.PartCard.video(S.cardVideo, videoCtx(S.cardVideoPart)); }
     if (S.cardVideoKey !== vkey) {
+      S.cardVideoFold = vfold;
       S.cardVideoKey = vkey;
       S.cardVideo.replaceChildren();
+      S.cardVideo.__vpOpen = false;
       // A cohort's video part keeps its link in config.video (show-lib.js).
       S.cardVideoPart = !vkey ? null : part.url ? part : Object.assign({}, part, { url: (part.config || {}).video || null });
       if (vkey && !window.PartCard.video(S.cardVideo, videoCtx(S.cardVideoPart))) S.cardVideoKey = null;
@@ -1841,9 +1884,18 @@
   }
   // What VideoPart needs (assets/video-part.js): the call's room, through the
   // cohort's relay connection.
+  // While the rooms run, and after them in the same part, the video's
+  // controls fold into one row (ADDON-DESIGN.md, Controls in the panel, rule
+  // 15): the rooms lead, and Play never lands where Call everyone back was.
+  function videoFold(part) {
+    var st = S.signals && S.signals.state ? S.signals.state() || {} : {};
+    if (!part || !part.key) return false;
+    if (st.rooms || st.together) S.videoFoldFor = part.key;
+    return S.videoFoldFor === part.key;
+  }
   function videoCtx(part) {
     return {
-      part: part, leading: !!S.teaching,
+      part: part, leading: !!S.teaching, fold: videoFold(part),
       room: function () { return S.svc ? S.svc.state() : null; },
       send: function (t, d) { if (S.svc) S.svc.send(Object.assign({ t: t }, d || {})); }
     };
@@ -1920,14 +1972,16 @@
     if (shared()) {
       var clock = el('div', 'pc-adjust-row');
       clock.appendChild(el('span', 'pc-adjust-label', 'Timer'));
-      clock.appendChild(button(left != null ? 'Stop' : 'Start', 'tonal small', function () { runClock(left == null); S.adjustKey = null; }));
+      clock.appendChild(button(left != null ? 'Stop' : 'Start', 'outline small', function () { runClock(left == null); S.adjustKey = null; }));
       box.appendChild(clock);
     }
     var stage = el('div', 'pc-adjust-row is-stacked');
     stage.appendChild(el('span', 'pc-adjust-label', 'The stage shows'));
     var head = PK.kindHead(PK.cardKind(part), part);
     stage.appendChild(PC.segmented({ label: 'The stage shows', items: [
-      { label: head.text === 'On now' ? 'The part' : head.text, icon: head.icon, pressed: !on, onClick: function () { setPin(null); } },
+      // One choice is always selected (Controls in the panel, rule 19): the
+      // part's own question or video counts as the part.
+      { label: head.text === 'On now' ? 'The part' : head.text, icon: head.icon, pressed: !on || on === 'check' || ['board', 'item', 'people', 'person'].indexOf(on) < 0, onClick: function () { setPin(null); } },
       { label: 'Board', icon: 'palette', pressed: on === 'board', onClick: function () { withStage(function () { setPin({ kind: 'board' }); }); } },
       { label: 'Someone’s work', icon: 'app-window', pressed: on === 'item' || on === 'people' || on === 'person', onClick: function () { openTool(S.appsBox && S.appsBox.childElementCount ? 'Apps' : 'Waiting to show work'); } }
     ] }));
@@ -2243,6 +2297,8 @@
     var first = S.breakoutSeen === undefined;
     S.breakoutSeen = now;
     if (S.breakouts) S.breakouts.draw();
+    // The video's controls fold while the rooms run (Controls in the panel, rule 15).
+    drawVideoBits();
     // A move reaches a learner by reading their rooms again while rooms run
     // (place_in_breakout changes group_members; nothing else announces it).
     clearInterval(S.roomsPoll); S.roomsPoll = null;
@@ -2917,12 +2973,10 @@
     var list = S.list || S.parts || [], part = partNow(), at = part ? list.indexOf(part) : -1;
     var near = open.length || (part && part.kind === 'rooms') || (at > 0 && list[at - 1] && list[at - 1].kind === 'rooms');
     var ul = el('ul', 'p2-run-list');
-    if (near) box.appendChild(el('p', 'small', 'Each room’s work'));
+    if (near) { var rh = el('h3', 'roster-head p2-rooms-head'); rh.appendChild(PC.icon('squares-four')); rh.appendChild(el('span', null, 'Each room’s work')); box.appendChild(rh); }
     else {
-      var fold = el('details', 'p2-rooms-fold');
-      fold.open = !!S.roomsFoldOpen;
+      var fold = PC.disclosure({ title: 'Each room’s work', icon: 'squares-four', cls: 'p2-rooms-fold', open: !!S.roomsFoldOpen });
       fold.addEventListener('toggle', function () { S.roomsFoldOpen = fold.open; });
-      fold.appendChild(el('summary', 'small', 'Each room’s work'));
       fold.appendChild(ul);
       box.appendChild(fold);
     }
@@ -3181,8 +3235,7 @@
     // opens up for everybody"). Folded to one line until it is wanted.
     if (S.appSection) {
       S.appSum.hidden = lead;
-      S.appSum.replaceChildren(el('span', 'p2-work-name', W().work));
-      if (app) S.appSum.appendChild(el('span', 'p2-work-app', app.label));
+      S.appSection.retitle(W().work, app && !S.appSection.open ? app.label : '');
       if (S.appSection.open !== (work !== 'folded')) S.appSection.open = work !== 'folded';
     }
     if (lead || !S.appSection) box.appendChild(el('h3', 'p2-label', W().work));
@@ -3329,7 +3382,7 @@
     if (!box) return;
     box.replaceChildren();
     box.hidden = !S.myStage;
-    if (S.myStage) box.appendChild(button('Back to the class', 'primary small', function () { tryOnMyStage(null); }));
+    if (S.myStage) box.appendChild(button('Back to the class', 'primary small', function () { tryOnMyStage(null); }, { rank: 3 }));
   }
   // Whether an app's address can be shown on the stage, asked of the rooms
   // worker before it goes up (Week 3, 2026-11-18: an old address said "not
@@ -3477,7 +3530,7 @@
   function toolLabel(name) { return TOOL_LABELS[name] || name; }
   var TOOL_ICONS = { 'Main stage': 'app-window', 'Ask a question': 'chats-circle', 'Breakouts': 'users-three', 'Apps': 'laptop', 'A card for everyone': 'megaphone-simple',
     'Who is presenting': 'chalkboard-teacher', 'Waiting to show work': 'hand-tap', 'The board': 'palette', 'Questions': 'chat-circle-text', 'Recording': 'video-camera',
-    'Show a website': 'globe-simple', 'Give everyone a model': 'book-open-text', 'A clock': 'clock', 'Propose and vote': 'check-circle', 'Stances': 'hand-tap', 'Show a video': 'play' };
+    'Show a website': 'globe-simple', 'Give everyone a model': 'book-open-text', 'A clock': 'clock', 'Propose and vote': 'check-circle', 'Stances': 'thumbs-up', 'Show a video': 'play' };
   function toolList() {
     var pane = S.frame.pane('tools'), out = [];
     // One tile per label: the live panel showed Put up the board twice (December 3, 2026).
@@ -3531,7 +3584,7 @@
     });
     function tile(x) {
       var b = el('button', 'p2-tile' + (x.on ? ' is-on' : '')); b.type = 'button';
-      if (TOOL_ICONS[x.name]) b.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261022j#' + TOOL_ICONS[x.name] + '"/></svg>';
+      if (TOOL_ICONS[x.name]) b.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204iv#' + TOOL_ICONS[x.name] + '"/></svg>';
       b.appendChild(el('span', null, toolLabel(x.name)));
       // Whether it is on, said on its face (Week 2: "I absolutely have to be
       // able to open and close each one of the tools easily").
@@ -3762,9 +3815,7 @@
     if (!short) card.appendChild(resultsOf(k));
     else { var pc = el('p', 'small', L.counted(mine.length, 'answer', 'answers') + ' '); pc.appendChild(window.UI.visibility('staff')); card.appendChild(pc); }
     if (mine.length) {
-      var details = el('details', 'addon-answers');
-      details.appendChild(el('summary', null, 'Read the answers'));
-      details.open = !!S.answersOpen[k.id];
+      var details = PC.disclosure({ title: 'Read the answers', icon: 'chat-centered-text', sub: L.counted(mine.length, 'answer', 'answers'), cls: 'addon-answers', open: !!S.answersOpen[k.id] });
       details.addEventListener('toggle', function () { S.answersOpen[k.id] = details.open; });
       // Read the idea before the person: names hidden, kept in this browser.
       var hide = el('label', 'ui-switch-row');
@@ -3851,8 +3902,7 @@
   // A question asked in the moment can be changed until someone answers
   // it (the database says the same); the bank keeps its own copy.
   function editCheck(check) {
-    var d = el('details', 'question-edit');
-    d.appendChild(el('summary', null, 'Change the question'));
+    var d = PC.disclosure({ title: 'Change the question', icon: 'pencil-simple', cls: 'question-edit' });
     var f = el('form', 'inline-form');
     var fl = Q.fields();
     fl.fill(L.questionFields(check));
@@ -4506,7 +4556,11 @@
     if (!stageThere() || !S.session) return;
     if (view && view.mode === 'studio' && view.studio) deckPictures(sceneOf(view.studio.key), view.studio.text);
     var pics = window.SlidesLib && view ? window.SlidesLib.picsFor(JSON.stringify(view)) : null;
-    stageSend(A.stageMessage(view, !!S.recording, !S.teaching, S.svc ? S.svc.stance() : null, !S.teaching && !(S.room && S.room.groupId) && !!(S.signals && S.signals.state() && S.signals.state().rooms) && !!S.stageOn, pics));
+    // The room-open notice only while the rooms' clock runs: a call back by
+    // the clock running out sends no together signal, and the notice stayed
+    // on learners' stages (real call, December 4, 2026).
+    var BL = window.BreakoutsLib, roomsOpen = !!(BL && S.signals && BL.roomsOpen(S.signals.state(), Date.now()));
+    stageSend(A.stageMessage(view, !!S.recording, !S.teaching, S.svc ? S.svc.stance() : null, !S.teaching && !(S.room && S.room.groupId) && roomsOpen && !!S.stageOn, pics));
   }
   // The stage in the panel (Ben, November 18, 2026: the activity should "flow
   // from one person to another without having to leave a massive main stage
@@ -4558,9 +4612,11 @@
     if (S.teaching && S.tiles) drawTiles();
     if (!S.frame || !S.frame.stage) return;
     if (!S.teaching || standalone) return S.frame.stage(null);
-    if (!S.stageOn && S.panelsOnly) return S.frame.stage({ what: 'In everyone’s panel: ' + A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null });
+    // A few words that fit, the full words as the tooltip (Controls in the
+    // panel, rule 20: "The question “(te…" was cut in the real call).
+    if (!S.stageOn && S.panelsOnly) return S.frame.stage({ what: 'In everyone’s panel: ' + A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null });
     if (!S.stageOn) return S.frame.stage({ what: 'Closed', action: { label: 'Open it', go: function () { $('[data-open-stage]').click(); } } });
-    S.frame.stage({ what: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null });
+    S.frame.stage({ what: A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null });
   }
   // Start the session: the first part, with its clock running.
   $('[data-start-session]').addEventListener('click', function () {

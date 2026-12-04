@@ -568,7 +568,7 @@
     // In breakouts view, drawn from rooms that exist only in this panel, so a
     // leader can rehearse launching, a help request, a message, and the call
     // back alone. Nothing is written and no one else sees it.
-    var practice = null, practiceTimer = null, nowTimer = null;
+    var practice = null, practiceTimer = null, nowTimer = null, stepTimer = null;
     function startPractice() {
       var names = ['Ada', 'Bea', 'Cal', 'Dev', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy'];
       practice = { started: Date.now(), ends: Date.now() + 3 * 60000, note: null, help: null, work: {}, at: {}, rooms: [0, 1, 2].map(function (i) {
@@ -614,7 +614,10 @@
       var acts = el('div', 'actions');
       if (!over) {
         acts.appendChild(button(left <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { practice.ends = left <= 31000 ? Date.now() : Date.now() + 30000; draw(); }));
-        acts.appendChild(PC.stepper({ label: 'Time in the rooms', value: 'Time', steps: [-1, 1, 5], onStep: function (n) { practice.ends = Math.max(Date.now() + 60000, practice.ends + n * 60000); draw(); } }));
+        var pstep = PC.stepper({ label: 'Time in the rooms', value: S.clock(Math.ceil(left / 1000)) + ' left', steps: [-1, 1, 5], ticking: true, onStep: function (n) { practice.ends = Math.max(Date.now() + 60000, practice.ends + n * 60000); draw(); } });
+        acts.appendChild(pstep);
+        clearInterval(stepTimer);
+        stepTimer = setInterval(function () { if (!pstep.isConnected || !practice) { clearInterval(stepTimer); return; } pstep.value(S.clock(Math.max(0, Math.ceil((practice.ends - Date.now()) / 1000))) + ' left'); }, 1000);
       }
       acts.appendChild(button('End practice', 'outline', function () { practice = null; clearInterval(practiceTimer); draw(true); }));
       box.appendChild(acts);
@@ -638,22 +641,32 @@
       var over = st.rooms && st.rooms.ends_at && Date.parse(st.rooms.ends_at) <= Date.now();
       if (over) clearTimeout(overTimer);
       else if (st.rooms && st.rooms.ends_at) { clearTimeout(overTimer); overTimer = setTimeout(function () { draw(); }, Math.max(1000, Date.parse(st.rooms.ends_at) - Date.now() + 500)); }
+      // The actions sit under the heading, above the rooms, in one order, so
+      // a room's lines growing never move them, and what takes the place of
+      // a pressed button is never room-wide (ADDON-DESIGN.md, Controls in
+      // the panel, rule 14; real call, December 4, 2026).
       if (st.rooms && !over) {
         box.appendChild(el('h3', null, 'In breakouts'));
         track(st, presence);
-        box.appendChild(list(presence, st));
-        box.appendChild(placeBox(presence));
-        box.appendChild(statusLine());
-        var acts = el('div', 'actions');
+        var acts = el('div', 'actions breakouts-acts');
         var leftMs = (Date.parse(st.rooms.ends_at) || Infinity) - Date.now();
         // At thirty seconds left the call back becomes immediate; draw again then
         // (found in the breakout call: the label stayed "Call everyone back").
         clearTimeout(nowTimer);
         if (leftMs > 31000 && leftMs < Infinity) nowTimer = setTimeout(function () { if (!box.querySelector('select:focus, input:focus')) draw(); }, leftMs - 31000 + 300);
-        if (leftMs <= 31000 && leftMs > 0) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
         acts.appendChild(button(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', callBack));
-        acts.appendChild(PC.stepper({ label: 'Time in the rooms', value: 'Time', steps: [-1, 1, 5], onStep: more }));
+        // The stepper shows the time left, ticking, never the word Time (rule 16).
+        var ends = Date.parse(st.rooms.ends_at);
+        var leftText = function () { return isFinite(ends) ? S.clock(Math.max(0, Math.ceil((ends - Date.now()) / 1000))) + ' left' : 'No end set'; };
+        var step = PC.stepper({ label: 'Time in the rooms', value: leftText(), steps: [-1, 1, 5], onStep: more, ticking: true });
+        acts.appendChild(step);
+        clearInterval(stepTimer);
+        stepTimer = setInterval(function () { if (!step.isConnected) { clearInterval(stepTimer); return; } step.value(leftText()); }, 1000);
         box.appendChild(acts);
+        if (leftMs <= 31000 && leftMs > 0) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
+        box.appendChild(list(presence, st));
+        box.appendChild(placeBox(presence));
+        box.appendChild(statusLine());
         box.appendChild(roomNoteForm(st));
         readWork();
         // Nothing tells this panel when a room saves, so it reads again while
@@ -666,12 +679,15 @@
         }, 15000);
       } else if (over || st.together || o.groups().some(function (g) { return g.breakout; })) {
         box.appendChild(el('h3', null, over || st.together ? 'Coming back' : 'Breakouts are over'));
-        if (over || st.together) box.appendChild(list(presence, null));
+        clearInterval(stepTimer);
+        // Where Call everyone back was, words; End breakouts at the row's
+        // other end, so a second press lands on nothing (rule 14).
         var waiting = roomsNow().reduce(function (n, g) { return n + L.arrived(g, presence).here.length; }, 0);
-        box.appendChild(el('p', 'small', waiting ? waiting + ' still in a room' : 'No one is in a room'));
-        var acts2 = el('div', 'actions');
+        var acts2 = el('div', 'actions breakouts-acts is-back');
+        acts2.appendChild(el('p', 'small', waiting ? waiting + ' still in a room' : 'No one is in a room'));
         acts2.appendChild(button('End breakouts', 'outline', finish));
         box.appendChild(acts2);
+        if (over || st.together) box.appendChild(list(presence, null));
       } else {
         var s = setup();
         s.open = open;

@@ -63,7 +63,9 @@
     var stage = el('p', 'p2-stage'); stage.hidden = true;
     var stageLabel = el('span', 'p2-stage-label', 'On the stage');
     var stageWhat = el('span', 'p2-stage-what');
-    var stageBtn = C.b('Open', 'tonal small p2-stage-btn');
+    // Clear is words, never filled (Controls in the panel, rule 12), and its
+    // room is kept when it is not there, so the tabs never move (rule 14).
+    var stageBtn = C.b('Open', 'text small p2-stage-btn');
     stage.appendChild(stageLabel); stage.appendChild(stageWhat); stage.appendChild(stageBtn);
     sub.appendChild(stage);
     var onStageBtn = null;
@@ -98,13 +100,16 @@
     // Back is the icon every app uses for it; Next names the next step, with
     // its arrow after the words.
     var back = C.b('Previous part', 'icon p2-back', null, { icon: 'caret-left' });
-    var next = C.b('Next', 'primary p2-next', null, { trail: true, icon: 'arrow-right' });
+    // Next is the Session tab's filled button; it yields to a tool's own
+    // action in view (rank 0; Controls in the panel, rule 12).
+    var next = C.b('Next', 'primary p2-next', null, { trail: true, icon: 'arrow-right', rank: 0 });
     var low = el('div', 'p2-low');
     if (o.teaching) { bar.appendChild(back); bar.appendChild(next); }
     shell.appendChild(low);
     shell.appendChild(bar);
     ready.insertBefore(shell, ready.firstChild);
     o.root.classList.add('p2-panel');
+    if (C.watch) C.watch(shell);
 
     var onNext = null, onBack = null;
     next.addEventListener('click', function () { if (onNext) onNext(); });
@@ -144,6 +149,8 @@
         time.textContent = s.time || '';
         clockBox.classList.toggle('is-over', !!s.over);
         clockBox.hidden = !s.time;
+        if (s.clockLabel) clockBox.setAttribute('aria-label', s.clockLabel); else clockBox.setAttribute('aria-label', 'The part\u2019s clock');
+        clockBox.title = s.clockLabel || '';
         less.hidden = more.hidden = !(s.nudge && onNudge);
         clockBox.classList.toggle('has-nudge', !less.hidden);
         if (key === drawn) return;
@@ -152,7 +159,9 @@
         step.textContent = s.step || ''; step.hidden = !s.step;
         chips.replaceChildren();
         (s.chips || []).forEach(function (c) { chips.appendChild(el('li', 'p2-chip' + (c.on ? ' is-on' : ''), c.text)); });
-        chips.hidden = !(s.chips || []).length;
+        // A leader's line of chips keeps its height when empty (rule 14).
+        chips.classList.toggle('is-empty', !(s.chips || []).length);
+        chips.hidden = !(s.chips || []).length && !o.teaching;
         if (s.next) { C.relabel(next, s.next.label, { icon: s.next.disabled ? false : 'arrow-right' }); next.disabled = !!s.next.disabled; }
         back.hidden = !s.canBack;
       },
@@ -161,7 +170,10 @@
         stage.hidden = !v;
         if (!v) return;
         if (stageWhat.textContent !== v.what) stageWhat.textContent = v.what;
-        stageBtn.hidden = !v.action;
+        stageWhat.title = v.full && v.full !== v.what ? v.full : '';
+        stageBtn.style.visibility = v.action ? '' : 'hidden';
+        stageBtn.disabled = !v.action;
+        if (v.action) stageBtn.removeAttribute('aria-hidden'); else stageBtn.setAttribute('aria-hidden', 'true');
         if (v.action) { if (stageBtn.textContent !== v.action.label) C.relabel(stageBtn, v.action.label, { icon: /^Clear/.test(v.action.label) ? 'eraser' : /^(Close|Take)/.test(v.action.label) ? 'eye-slash' : 'projector-screen' }); onStageBtn = v.action.go; }
       },
       on: function (n, b) { onNext = n; onBack = b; },

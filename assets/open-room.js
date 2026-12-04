@@ -13,6 +13,8 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
   var PC = window.PanelControls;
+  // Which part's video controls stay folded after the rooms (Controls in the panel, rule 15).
+  var videoFoldAt = null, videoFoldOpen = { at: null, open: false };
   function btn(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
   function out(label, href, v, extra) { return PC.link(label, href, v || 'text', extra); }
   function field(tag, label, value) { var n = el(tag); n.setAttribute('aria-label', label); n.placeholder = label; if (value != null) n.value = value; return n; }
@@ -619,7 +621,7 @@
         li.appendChild(el('strong', null, bk && bk.rooms[i] ? bk.rooms[i].name : 'Room ' + (i + 1)));
         var names = g.members.map(function (id, k) { return id === you ? null : (g.names && g.names[k]) || personName(id); }).filter(function (x) { return x !== null; });
         li.appendChild(el('span', 'small', names.length ? (host ? '' : 'With ') + names.join(', ') : !host && i === mineAt ? 'Just you' : 'No one yet'));
-        li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'tonal small' : 'primary'));
+        li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'tonal small' : 'primary', host ? null : { rank: 3 }));
         ol.appendChild(li);
       });
       box.appendChild(ol);
@@ -800,30 +802,33 @@
       if (ph.phase === 'running' && BR) {
         watchMeet();
         box.appendChild(el('h3', null, 'In breakouts'));
+        // The actions sit under the heading, above the rooms, in one order
+        // (ADDON-DESIGN.md, Controls in the panel, rule 14), as in a cohort's.
+        var leftMs = bk.endsAt ? bk.endsAt - now : Infinity;
+        var acts = el('div', 'actions breakouts-acts');
+        acts.appendChild(btn(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { send({ t: 'roomsBack' }); }));
+        acts.appendChild(btn('Add 5 minutes', 'outline', function () { send({ t: 'roomsMore' }); }));
+        box.appendChild(acts);
+        if (leftMs <= 31000) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
         helpRows(box);
         var ul = el('ul', 'breakouts-rooms');
         roomRowsNow().forEach(function (r) { ul.appendChild(BR.roomRow(r)); });
         box.appendChild(ul);
-        var leftMs = bk.endsAt ? bk.endsAt - now : Infinity;
-        if (leftMs <= 31000) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
-        var acts = el('div', 'actions');
-        acts.appendChild(btn(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { send({ t: 'roomsBack' }); }));
-        acts.appendChild(btn('Add 5 minutes', 'outline', function () { send({ t: 'roomsMore' }); }));
-        box.appendChild(acts);
         var each = {};
         Object.keys(bk.notes.each || {}).forEach(function (k) { if (bk.notes.each[k]) each[k] = bk.notes.each[k].body; });
         box.appendChild(BR.noteForm({ rooms: bk.rooms.map(function (r, i) { return { id: String(i), name: r.name }; }), all: bk.notes.all ? bk.notes.all.body : null, each: each,
           send: function (body, to) { send({ t: 'roomsNote', body: body, to: to == null ? null : Number(to) }); return Promise.resolve(true); } }));
       } else if (ph.phase === 'back' && BR) {
         box.appendChild(el('h3', null, 'Coming back'));
+        // Where Call everyone back was, words; End breakouts at the row's other end.
+        var still = ((hostR && hostR.here) || []).reduce(function (n, ids) { return n + ids.length; }, 0);
+        var a2 = el('div', 'actions breakouts-acts is-back');
+        a2.appendChild(el('p', 'small', still ? still + ' still in a room' : 'No one is in a room'));
+        a2.appendChild(btn('End breakouts', 'outline', function () { send({ t: 'groups', open: false }); }));
+        box.appendChild(a2);
         var ul2 = el('ul', 'breakouts-rooms');
         roomRowsNow().forEach(function (r) { ul2.appendChild(BR.roomRow(Object.assign({}, r, { activity: null, help: null }))); });
         box.appendChild(ul2);
-        var still = ((hostR && hostR.here) || []).reduce(function (n, ids) { return n + ids.length; }, 0);
-        box.appendChild(el('p', 'small', still ? still + ' still in a room' : 'No one is in a room'));
-        var a2 = el('div', 'actions');
-        a2.appendChild(btn('End breakouts', 'outline', function () { send({ t: 'groups', open: false }); }));
-        box.appendChild(a2);
       }
       if (ph.phase !== 'running') debriefList(box, ph.phase === 'ended' && room.show !== 'rooms');
       if (box.childElementCount) pane.appendChild(box);
@@ -865,8 +870,9 @@
       var upNow = null;
       bk.rooms.forEach(function (r, i) { if (isUp(i)) upNow = String(i); });
       var wrap = box, list = el('ul', 'p2-run-list');
-      if (folded) { var fold = el('details', 'p2-rooms-fold'); fold.appendChild(el('summary', 'small', 'Each room’s work')); box.appendChild(fold); wrap = fold; }
-      else box.appendChild(el('p', 'small', 'Each room’s work'));
+      // A row that opens in place, or the section's heading (Controls in the panel, rule 17).
+      if (folded) { var fold = PC.disclosure({ title: 'Each room’s work', icon: 'squares-four', cls: 'p2-rooms-fold' }); box.appendChild(fold); wrap = fold; }
+      else { var rh = el('h3', 'roster-head p2-rooms-head'); rh.appendChild(PC.icon('squares-four')); rh.appendChild(el('span', null, 'Each room’s work')); box.appendChild(rh); }
       var nav = el('div', 'actions'), nx = RV.nextRoom(order, bk.shown || {}, upNow);
       if (!(room.show === 'rooms' && bk.up == null)) nav.appendChild(btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { send({ t: 'roomsUp', room: null }); }));
       if (nx != null) nav.appendChild(btn((upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'outline small', function () { putUp(Number(nx)); }));
@@ -1062,7 +1068,12 @@
       var vpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'video' ? plan.parts[plan.at] : null;
       if (window.VideoPart && (room.video || vpart)) {
         var vb = el('div'); part.appendChild(vb);
-        window.VideoPart.panelActions(vb, { part: vpart || {}, leading: true, room: function () { return room; }, send: function (t, d) { send(Object.assign({ t: t }, d || {})); } });
+        // Folded while the rooms run and after them in this part (Controls in the panel, rule 15).
+        if (room.breakout) videoFoldAt = plan ? plan.at : -1;
+        if (videoFoldOpen.at !== videoFoldAt) videoFoldOpen = { at: videoFoldAt, open: false };
+        vb.__vpOpen = videoFoldOpen.open;
+        vb.addEventListener('toggle', function () { var d = vb.querySelector('details.vp-fold'); if (d) videoFoldOpen.open = d.open; }, true);
+        window.VideoPart.panelActions(vb, { part: vpart || {}, leading: true, fold: videoFoldAt != null && videoFoldAt === (plan ? plan.at : -1), room: function () { return room; }, send: function (t, d) { send(Object.assign({ t: t }, d || {})); } });
       }
       // A planned In groups part: everyone to a room in one press, with the
       // plan's links (or links pasted now) and its minutes on the clock.
@@ -1184,7 +1195,13 @@
         var f = el('form', 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
         i.maxLength = kind === 'words' ? 60 : 1000;
         f.appendChild(i);
-        var s = PC.submit(a ? 'Change my answer' : 'Send my answer', 'outline'); f.appendChild(s);
+        // Outlined until there is a new answer to send, then filled (Controls in the panel, rule 12).
+        var sendLabel = a ? 'Change my answer' : 'Send my answer';
+        var s = PC.submit(sendLabel, 'outline', { rank: 2 }); f.appendChild(s);
+        i.addEventListener('input', function () {
+          var ready = !!i.value.trim() && i.value !== (a ? a.body : '');
+          if (ready !== (s.classList.contains('ctl-primary') || s.classList.contains('ctl-yield'))) PC.relabel(s, sendLabel, { variant: ready ? 'primary' : 'outline' });
+        });
         f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) { send({ t: 'answer', id: q.id, body: i.value }); i.blur(); } });
         pane.appendChild(f);
       } else {

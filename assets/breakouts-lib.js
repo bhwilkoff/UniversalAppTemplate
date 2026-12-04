@@ -362,6 +362,11 @@
     if (st && st.rooms) { var e = Date.parse(st.rooms.ends_at); return isFinite(e) && e <= now ? 'back' : 'running'; }
     return st && st.together ? 'back' : null;
   }
+  // The rooms are open for going to: launched, not called back, and their
+  // clock still running. A call back by the clock running out sends no
+  // together signal, so the rooms signal alone is not enough (real call,
+  // December 4, 2026: the room-open notice stayed on learners' stages).
+  function roomsOpen(st, now) { return phase(st, now) === 'running'; }
   // Changes whenever what a stage of the rooms says changes: a new launch, a
   // call back, or the clock running out.
   function phaseKey(st, now) {
@@ -383,7 +388,7 @@
     helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
     going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,
-    phase: phase, phaseKey: phaseKey, END_CLEARS: END_CLEARS, clearOnEnd: clearOnEnd };
+    phase: phase, phaseKey: phaseKey, roomsOpen: roomsOpen, END_CLEARS: END_CLEARS, clearOnEnd: clearOnEnd };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

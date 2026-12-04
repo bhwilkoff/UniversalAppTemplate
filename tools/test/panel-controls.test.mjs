@@ -174,3 +174,47 @@ test('the clock nudges are icon buttons with aria-labels', () => {
   assert.match(frame, /C\.b\('Add 30 seconds to the clock', 'icon[ ']/);
   assert.doesNotMatch(frame, /'[−+]30'/);
 });
+
+// The real call of December 4, 2026 (Controls in the panel, rules 16 to 21).
+test('the header’s clock shows the rooms’ time while they run, and counts up in red once a part runs over', () => {
+  const src = read('assets/addon.js');
+  assert.match(src, /clockLabel = 'Time left in the rooms'/);
+  assert.match(src, /clockText = '\+' \+ window\.LiveLib\.clock\(/);
+  assert.match(src, /nudge: !!\(S\.teaching && left && !roomsRun\)/);
+});
+
+test('no bare disclosure triangle in a panel: each section that opens in place is PanelControls.disclosure', () => {
+  const found = [];
+  for (const f of PANEL) read(f).split('\n').forEach((line, i) => {
+    if (/^\s*\/\//.test(line)) return;
+    for (const words of ['Change the question', 'Read the answers', 'Each room’s work', 'Recognize someone', 'Who is here']) {
+      if (line.includes("el('summary'") && line.includes(words)) found.push(f + ':' + (i + 1) + ' ' + words);
+    }
+  });
+  assert.deepEqual(found, []);
+  // A learner's Show your work folds as a row, with its icon and a chevron.
+  assert.match(read('assets/addon.js'), /PC\.disclosure\(\{ title: W\(\)\.work/);
+  // Who is here is the People tab's heading in the panel, not a fold.
+  assert.match(read('assets/addon.js'), /roster-head/);
+});
+
+test('a choice of one is radio rows, and a guest is a row with a trailing menu', () => {
+  const src = read('assets/addon.js');
+  assert.match(src, /PC\.radio\(\{ label: c\.label/);
+  assert.match(src, /role', 'radiogroup'/);
+  const guests = src.slice(src.indexOf('function drawGuestRows'), src.indexOf('function drawGuest()'));
+  assert.match(guests, /PC\.menu\(/);
+  assert.match(guests, /roster-avatar/);
+  assert.doesNotMatch(guests, /el\('select'\)/);
+});
+
+test('the stage shows one selected choice while a question is up, and no two tools share an icon', () => {
+  const src = read('assets/addon.js');
+  assert.match(src, /pressed: !on \|\| on === 'check'/);
+  const icons = /var TOOL_ICONS = \{([^}]*)\}/.exec(src)[1];
+  const pairs = [...icons.matchAll(/'([^']+)': '([a-z-]+)'/g)].map((m) => [m[1], m[2]]);
+  const by = {};
+  pairs.forEach(([name, icon]) => { (by[icon] = by[icon] || []).push(name); });
+  assert.deepEqual(Object.entries(by).filter(([, names]) => names.length > 1), []);
+  assert.ok(SPRITE.has('thumbs-up'));
+});

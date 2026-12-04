@@ -143,3 +143,64 @@ The words. Every label above is the panel-words table's or the part's own, with 
 ## Left for a real call
 
 The renders are headless. In Meet the panel is about 320 to 360 wide beside Meet's own Material controls, and the menu, the tonal tint, and the Tools list need to be seen there, in Safari too, before this is called done.
+
+## After the first real call (December 4, 2026)
+
+A real Meet call that afternoon (`~/.humanshaped/realcall-2026-12-04-controls/`, 35 screenshots, dark theme) found what the headless renders could not: the controls still competed, and the panel moved under the pointer. The rules are ADDON-DESIGN.md, Controls in the panel, rules 12 to 21; the checks are `tools/test/one-primary.test.mjs` (the panel's own drawing code, run in a small DOM, in each moment the call went through) and `tools/test/panel-controls.test.mjs`.
+
+### Why four buttons looked filled
+
+In Meet's dark theme the filled button is Meet's light blue (#a8c7fa, dark words) and the tonal one was Meet's own dark blue (#004a77, light words). The dark blue reads as the stronger fill, so a view with one filled button (Next) looked as though Clear, Play, Visit, and Call everyone back were all filled, and the real filled Launch breakouts looked like the tonal one. Tonal is now a tint of the accent over the panel in both themes (#343b47 in dark, #d3e3fd in light, as before), and the counts below are of the filled buttons a person sees.
+
+| View (320 wide, dark) | Filled before | After |
+|---|---|---|
+| Session tab, a question asked | Next (and Clear, Play, Visit, Call everyone back drawn as strong fills) | Next |
+| Session tab, the ⋮ menu open | Next, and the menu's Timer Stop as a strong fill | Next; Stop is outlined |
+| Tools, Breakouts | Launch breakouts and Next | Launch breakouts; Next yields, drawn tonal |
+| People | Give it (inside a closed fold, counted by Chrome) and Next | Next; Give it is filled once Recognize someone is open |
+| A learner, a question | none, even with an answer typed | Send my answer, once there is an answer to send |
+| A learner, the rooms open | Join your room (read as tonal) | Join your room, where to be outranks the rest |
+| The room card | Put our board on the stage (read as tonal) beside a stronger-looking Ask your leader to come | Put our board on the stage; Ask your leader to come is a tint |
+
+### Which button is filled, per view
+
+| View | The one filled button | Rank |
+|---|---|---|
+| Leader, Session tab | the bar's Next (Next part, Open the main stage, Start the session) | 0 |
+| Leader, a rooms part before launch, or Tools with a tool open | that tool's action: Launch breakouts, Ask everyone, Bring up, Give it, Put the board on the main stage | 1 |
+| Learner, the rooms open or called back | Join your room, Back to the main room, Back to the class | 3 |
+| Learner, a question open | Send my answer or Change my answer, once there is one to send | 2 |
+| Learner, Show your work on its part | Show my app to everyone (or Share my screen when the site refuses framing) | 1 |
+| A room's own call | Put our board on the stage | 1 |
+
+The header's Clear is a text button in every view. `PanelControls.settle` keeps the highest rank in view filled and draws any other as tonal (class `ctl-yield`), watching the panel for what comes into view.
+
+### Nothing moves under the pointer
+
+| Found in the call | Now |
+|---|---|
+| Clear appearing or leaving moved the tabs 20 to 46 pixels | The stage line is 36 pixels tall either way, Clear's room kept unseen; a leader's line of chips keeps 22 pixels when empty; the clock is 38 pixels with or without its nudges. Measured in the renders: the tabs sit at the same height in every state (146 pixels at 320 wide) |
+| After Call everyone back now, Play landed under the pointer | The breakouts actions sit under the heading, above the rooms; coming back, where Call everyone back was is "2 still in a room", with End breakouts at the row's other end; the video's controls are folded into one row while the rooms run and through the call back |
+| "Back in the main room: …" pushed End breakouts down | The rooms come after the actions, so a room's lines grow below them |
+| A double press turned into a different action | A control drawn after a press ignores a click within 0.7 seconds of that press (`PanelControls.SETTLE_MS`) |
+
+### The old ▸ disclosures, case by case
+
+| Was | Now | Why that pattern |
+|---|---|---|
+| ▸ Change the question | A row: pencil icon, Change the question, chevron | It opens a form in place, which a menu cannot hold |
+| ▸ Read the answers | A row: speech icon, Read the answers, the count under it, chevron | Many answers to read in place; the count says whether it is worth opening |
+| ▸ Each room's work | Near the rooms: a section heading with the rooms icon. Folded otherwise: a row with the same icon and a chevron | When it matters it is a section, not a fold; when it does not, it stays out of the way |
+| ▸ Who is here (People) | The People tab's heading: the people icon and the count | It is the tab's whole subject, so folding it hid the tab |
+| ▸ Recognize someone | A row: seal icon, Recognize someone, chevron | A form, opened rarely |
+| ▸ Show your work (learner) | A row: app icon, Show your work, what they would show under it, chevron | Folded unless it is the part's or they open it, as before |
+
+### Smaller
+
+- Ask where people stand is a thumbs-up and Who is ready to show a raised hand; no two tools share an icon (checked).
+- A call guest is a row like a member: initials, the name, Guest (or "Is Ada Lovelace") under it, and Who is this? as a trailing icon menu of the cohort's members, with Not a member once tied.
+- The menu's The stage shows always has one choice selected; the part's own question or video counts as the part.
+- What your room shows when everyone is back is radio rows, the chosen one checked.
+- The header's stage words are short ("The question", "A card", "A video"); the full words are the tooltip, and nothing is cut with an ellipsis.
+- The rooms' stepper shows the time left ("7:34 left") between minus and plus icons with their minutes; the header's clock shows the rooms' time while they run, and a part over its time counts up in red (+4:06).
+- The room-open notice on learners' stages now clears on every call back: the clock running out sends no together signal, so the stage message asks `BreakoutsLib.roomsOpen` (the rooms' clock still running), not whether a rooms signal exists.

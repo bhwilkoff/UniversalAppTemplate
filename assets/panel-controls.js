@@ -14,10 +14,17 @@
 //            more, send, bookmark), always with a tooltip and an aria-label
 //   danger   red words; the last item in a row or a menu
 //
+// One filled button per view (rules 12 to 14, after the real call of
+// December 4, 2026): each primary has a rank (where to be 3, an answer to send
+// 2, a tool's action 1, the bar's Next 0), and settle() draws every other
+// primary in view as tonal. A control drawn in answer to a press ignores a
+// click within SETTLE_MS of it, so a reflow never turns a double press into a
+// different action.
+//
 // A verb keeps one icon everywhere (ICONS below), so "Take it down" looks the
 // same in every card. Tested in tools/test/panel-controls.test.mjs.
 (function (root) {
-  var SPRITE = '/assets/icons.svg?v=20261204ic#';
+  var SPRITE = '/assets/icons.svg?v=20261204iv#';
 
   // One icon per verb, by the button's words.
   var ICONS = {
@@ -110,7 +117,8 @@
     if (iconOnly && !icon) throw new Error('An icon-only control needs an icon: ' + o.label);
     return {
       variant: p.variant, cls: p.classes + (PILL[p.variant] && !icon ? ' ctl-noicon' : ''), label: String(o.label == null ? '' : o.label), icon: icon,
-      iconOnly: iconOnly, trail: !!o.trail, aria: o.aria || (iconOnly ? o.label : null), title: o.title || (iconOnly ? o.label : null)
+      iconOnly: iconOnly, trail: !!o.trail, aria: o.aria || (iconOnly ? o.label : null), title: o.title || (iconOnly ? o.label : null),
+      rank: o.rank == null ? null : Number(o.rank)
     };
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -120,12 +128,22 @@
   function html(o) {
     var s = spec(o), at = o.attrs || '';
     var inner = s.iconOnly ? svgHtml(s.icon) : (s.icon && !s.trail ? svgHtml(s.icon) : '') + '<span class="ctl-label">' + esc(s.label) + '</span>' + (s.icon && s.trail ? svgHtml(s.icon) : '');
-    var aria = s.aria ? ' aria-label="' + esc(s.aria) + '"' : '', title = s.title ? ' title="' + esc(s.title) + '"' : '';
+    var aria = (s.aria ? ' aria-label="' + esc(s.aria) + '"' : '') + (s.rank != null ? ' data-rank="' + s.rank + '"' : ''), title = s.title ? ' title="' + esc(s.title) + '"' : '';
     if (o.href) return '<a class="' + s.cls + '" href="' + esc(o.href) + '"' + (o.newTab ? ' target="_blank" rel="noopener"' : '') + aria + title + (at ? ' ' + at : '') + '>' + inner + '</a>';
     return '<button class="' + s.cls + '" type="' + (o.type || 'button') + '"' + aria + title + (at ? ' ' + at : '') + '>' + inner + '</button>';
   }
 
-  var lib = { ICONS: ICONS, PATTERNS: PATTERNS, VARIANTS: VARIANTS, iconFor: iconFor, parse: parse, spec: spec, html: html, SPRITE: SPRITE };
+  // Which visible primary stays filled: the highest rank, the first on ties.
+  // A primary with no rank counts as a tool's action (1).
+  function rankOf(r) { return r == null || r === '' || isNaN(Number(r)) ? 1 : Number(r); }
+  function pick(ranks) {
+    var best = -1;
+    ranks.forEach(function (r, i) { if (best < 0 || rankOf(r) > rankOf(ranks[best])) best = i; });
+    return best;
+  }
+  var SETTLE_MS = 700;
+
+  var lib = { ICONS: ICONS, PATTERNS: PATTERNS, VARIANTS: VARIANTS, iconFor: iconFor, parse: parse, spec: spec, html: html, SPRITE: SPRITE, rankOf: rankOf, pick: pick, SETTLE_MS: SETTLE_MS };
 
   if (typeof document !== 'undefined' && document.createElement) {
     var svgNS = 'http://www.w3.org/2000/svg';
@@ -147,6 +165,7 @@
       }
       if (s.aria) n.setAttribute('aria-label', s.aria); else n.removeAttribute('aria-label');
       if (s.title) n.title = s.title; else n.removeAttribute('title');
+      if (s.rank != null) n.setAttribute('data-rank', String(s.rank)); else n.removeAttribute('data-rank');
       n.__ctl = s;
       return n;
     };
@@ -157,6 +176,7 @@
       else n.type = o.type || 'button';
       paint(n, spec(o));
       n.__ctlOpts = o;
+      n.__born = Date.now();
       if (o.onClick) n.addEventListener('click', o.onClick);
       if (o.disabled) n.disabled = true;
       if (o.pressed != null) n.setAttribute('aria-pressed', String(!!o.pressed));
@@ -202,17 +222,16 @@
       return d;
     };
     // A stepper for time: minus and plus buttons around a value.
-    // o: { value (words), label (what it changes, for aria), steps: [-1, 1, 5], unit, onStep(n) }.
+    // o: { value (words), label (what it changes, for aria), steps: [-1, 1, 5], unit, onStep(n), ticking (a clock, not read aloud each second) }.
     lib.stepper = function (o) {
       var g = document.createElement('div'); g.className = 'ctl-stepper'; g.setAttribute('role', 'group'); if (o.label) g.setAttribute('aria-label', o.label);
-      var unit = o.unit || 'minute', val = document.createElement('span'); val.className = 'ctl-step-value'; val.setAttribute('aria-live', 'polite');
+      var unit = o.unit || 'minute', val = document.createElement('span'); val.className = 'ctl-step-value'; val.setAttribute('aria-live', o.ticking ? 'off' : 'polite');
       var steps = o.steps || [-1, 1, 5];
+      // Each step is the minus or plus icon and its amount, its words in the
+      // tooltip and aria-label (rule 16).
       steps.forEach(function (n, i) {
         var words = (n < 0 ? 'Take ' : 'Add ') + Math.abs(n) + ' ' + unit + (Math.abs(n) === 1 ? '' : 's') + (n < 0 ? ' off' : '');
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'ctl ctl-step';
-        b.textContent = (n < 0 ? '−' : '+') + Math.abs(n);
-        b.setAttribute('aria-label', words); b.title = words;
-        b.addEventListener('click', function () { o.onStep(n); });
+        var b = lib.button({ label: String(Math.abs(n)), icon: n < 0 ? 'minus' : 'plus', variant: 'text ctl-step', aria: words, title: words, onClick: function () { o.onStep(n); } });
         if (n > 0 && i > 0 && steps[i - 1] < 0) g.appendChild(val);
         g.appendChild(b);
       });
@@ -246,6 +265,84 @@
       });
       return g;
     };
+
+    // A section that opens in place (rule 17): a row with a leading icon, its
+    // title (and a line under it), and a chevron at its end that turns when
+    // it opens. Native <details>; what it holds is appended to it as before.
+    // o: { title, icon, sub, cls, open }.
+    lib.disclosure = function (o) {
+      var d = document.createElement('details'); d.className = 'ctl-disc' + (o.cls ? ' ' + o.cls : '');
+      var sum = document.createElement('summary'); sum.className = 'ctl-disc-row';
+      if (o.icon) { var lead = icon(o.icon); lead.setAttribute('class', 'ctl-disc-icon'); sum.appendChild(lead); }
+      var text = document.createElement('span'); text.className = 'ctl-disc-text';
+      var t = document.createElement('span'); t.className = 'ctl-disc-title'; t.textContent = o.title || ''; text.appendChild(t);
+      var sb = document.createElement('span'); sb.className = 'ctl-disc-sub'; sb.textContent = o.sub || ''; sb.hidden = !o.sub; text.appendChild(sb);
+      sum.appendChild(text);
+      var chev = icon('caret-down'); chev.setAttribute('class', 'ctl-disc-chev'); sum.appendChild(chev);
+      d.appendChild(sum);
+      if (o.open) d.open = true;
+      d.retitle = function (words, sub) { if (t.textContent !== words) t.textContent = words; sb.textContent = sub || ''; sb.hidden = !sub; };
+      d.row = sum;
+      return d;
+    };
+    // A choice of one, as a row (rule 18): a radio mark, the choice's icon and
+    // words. o: { label, icon, checked, onClick }.
+    lib.radio = function (o) {
+      var b = lib.button({ label: o.label, icon: o.icon, variant: 'text ctl-radio', onClick: o.onClick });
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(!!o.checked));
+      var mark = document.createElement('span'); mark.className = 'ctl-radio-mark'; mark.setAttribute('aria-hidden', 'true');
+      b.insertBefore(mark, b.firstChild);
+      return b;
+    };
+    // One filled button in view (rule 12): the highest rank stays filled and
+    // every other visible primary is drawn tonal until it is alone again.
+    var yieldTo = function (b, on) {
+      if (on) { b.classList.remove('ctl-primary', 'btn-primary'); b.classList.add('ctl-tonal', 'btn-secondary', 'ctl-yield'); }
+      else { b.classList.remove('ctl-tonal', 'btn-secondary', 'ctl-yield'); b.classList.add('ctl-primary', 'btn-primary'); }
+    };
+    // In view: drawn, and not inside a closed <details> (Chrome lays out a
+    // closed details' contents, so a box alone does not say it shows).
+    var inView = function (n) {
+      if (n.checkVisibility && !n.checkVisibility({ visibilityProperty: true })) return false;
+      for (var p = n; p && p.nodeType === 1; p = p.parentNode) {
+        var d = p.parentNode;
+        if (d && d.localName === 'details' && !d.open && p.localName !== 'summary') return false;
+      }
+      return n.getClientRects().length > 0;
+    };
+    lib.inView = inView;
+    lib.settle = function (scope) {
+      var all = Array.prototype.slice.call(scope.querySelectorAll('.ctl-primary, .ctl-yield'));
+      var seen = all.filter(inView);
+      var keep = seen[pick(seen.map(function (b) { return b.getAttribute('data-rank'); }))] || null;
+      all.forEach(function (b) {
+        var want = seen.indexOf(b) >= 0 && b !== keep;
+        if (want !== b.classList.contains('ctl-yield')) yieldTo(b, want);
+      });
+      return keep;
+    };
+    // Settles a panel whenever what is in view changes.
+    lib.watch = function (scope) {
+      if (scope.__ctlWatch) return;
+      var soon = null;
+      var go = function () { soon = null; lib.settle(scope); };
+      scope.__ctlWatch = typeof MutationObserver === 'function' ? new MutationObserver(function () {
+        if (soon == null) soon = (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(go);
+      }) : true;
+      if (scope.__ctlWatch.observe) scope.__ctlWatch.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class', 'style'] });
+      lib.settle(scope);
+    };
+
+    // Nothing moves under the pointer (rule 14): a control drawn after a press
+    // ignores a click within SETTLE_MS of that press. Only a person's own
+    // presses count; a click the code makes is never held.
+    var lastPress = 0;
+    document.addEventListener('click', function (e) {
+      if (e.isTrusted === false) return;
+      var now = Date.now(), t = e.target && e.target.closest ? e.target.closest('button, a, summary') : null;
+      if (t && t.__born && lastPress && t.__born >= lastPress && now - lastPress < SETTLE_MS) { e.stopPropagation(); e.preventDefault(); return; }
+      lastPress = now;
+    }, true);
 
     // One listener closes any open menu on a press outside it, or Escape.
     document.addEventListener('click', function (e) {

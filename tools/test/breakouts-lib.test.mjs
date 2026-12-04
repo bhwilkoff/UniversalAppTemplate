@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const lib = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
 
 test('about four to a room, and never fewer than two rooms', () => {
@@ -114,4 +115,20 @@ test('a room’s last activity says what and when, and a room is quiet after a s
   assert.deepEqual(lib.roomActivity(ev, T, T + 10 * min, 5 * min), { text: 'Asked for help, 6 minutes ago', quiet: true, quietText: 'Nothing new for 6 minutes' });
   assert.deepEqual(lib.roomActivity([], T, T + 3 * min, 5 * min), { text: null, quiet: false, quietText: null });
   assert.equal(lib.roomActivity([ev[2]], T, T + 6 * min, 5 * min).quietText, 'Nothing yet after 6 minutes', 'activity before the launch does not count');
+});
+
+// The room-open notice stayed on learners' and guests' main stages after a
+// normal call back (real call, December 4, 2026): that call back is the
+// rooms' clock running out, with no together signal, so the rooms signal
+// alone said the rooms were still open. It cleared only on Call everyone back
+// now, which sends together.
+test('the rooms are open only while their clock runs, not after a call back by the clock', () => {
+  const t = Date.parse('2026-12-04T16:15:00Z');
+  const rooms = (ends) => ({ rooms: { id: 'r1', ends_at: new Date(ends).toISOString() }, together: null });
+  assert.equal(lib.roomsOpen(rooms(t + 60000), t), true);
+  assert.equal(lib.roomsOpen(rooms(t - 1000), t), false, 'the clock ran out: everyone is called back');
+  assert.equal(lib.roomsOpen({ rooms: null, together: { id: 'b1' } }, t), false, 'Call everyone back now');
+  assert.equal(lib.roomsOpen({}, t), false);
+  const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
+  assert.match(src, /BL\.roomsOpen\(S\.signals\.state\(\), Date\.now\(\)\)/, 'the learner’s stage message asks roomsOpen, not whether a rooms signal exists');
 });

@@ -241,7 +241,20 @@
       read = function () { return { body: input.value }; };
     }
     var acts = el('div', 'actions');
-    var send = PC.submit(given ? 'Change my answer' : 'Send my answer', 'outline');
+    // Outlined until there is an answer to send, then the learner's filled
+    // button (ADDON-DESIGN.md, Controls in the panel, rule 12; real call,
+    // December 4, 2026: it stayed outlined with an answer typed).
+    var label = given ? 'Change my answer' : 'Send my answer';
+    var send = PC.submit(label, 'outline', { rank: 2 });
+    var changed = !!draft;
+    function weigh() {
+      var ready = changed && !L.answerRow(check, read()).error;
+      if (ready === (send.classList.contains('ctl-primary') || send.classList.contains('ctl-yield'))) return;
+      PC.relabel(send, label, { variant: ready ? 'primary' : 'outline' });
+    }
+    form.addEventListener('input', function () { changed = true; weigh(); });
+    form.addEventListener('change', function () { changed = true; weigh(); });
+    form.addEventListener('click', function (e) { if (e.target !== send && !send.contains(e.target)) setTimeout(function () { changed = true; weigh(); }, 0); });
     var status = el('span', 'small'); status.setAttribute('role', 'status');
     acts.appendChild(send);
     if (kind === 'mark') acts.appendChild(btn('Clear my marks', 'text-button', function () { drawn = []; mfield.set([], opts.all || []); keep({ marks: [] }); status.textContent = ''; }));
@@ -258,6 +271,7 @@
       Promise.resolve(opts.onSend(row)).then(function (err) {
         send.disabled = false;
         status.textContent = err ? 'Not sent: ' + err : 'Sent.';
+        if (!err) { changed = false; weigh(); }
       });
     });
     return form;

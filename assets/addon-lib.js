@@ -744,9 +744,19 @@
   }
 
   // What a stage view shows, in a few words, for the leader's top frame.
-  function stageSays(v) {
+  // short: the few words the panel's header has room for, never cut (ADDON-
+  // DESIGN.md, Controls in the panel, rule 20); the full words are its tooltip.
+  function stageSays(v, short) {
     if (!v) return 'Nothing yet';
     function q(t) { t = String(t || ''); return '\u201c' + (t.length > 60 ? t.slice(0, 59) + '\u2026' : t) + '\u201d'; }
+    if (short) {
+      if (v.mode === 'card') return 'A card';
+      if (v.mode === 'check') return v.shown ? 'One answer' : v.count && !v.count.early ? 'The answers' : 'The question';
+      if (v.mode === 'video') return 'A video';
+      if (v.mode === 'page' && v.page && /^https:\/\/ideasatplay\.org\/play\//.test(v.page.url || '')) return 'A model';
+      if (v.mode === 'part' && v.roomClock) return 'A clock';
+      if (v.mode === 'apps') return 'Apps side by side';
+    }
     switch (v.mode) {
       case 'studio': return 'Your slide editor, on your stage only';
       case 'welcome': return 'The welcome';

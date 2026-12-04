@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const lib = createRequire(import.meta.url)('../../assets/addon-lib.js');
+import { readFileSync } from 'node:fs';
+const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 
 test('a room put up at the debrief shows what it marked: its app, its board, or its answers', () => {
   const app = lib.stageView({ onStage: { kind: 'room', id: 'r1' }, onStageDetail: { kind: 'room', name: 'Room 1', people: [], items: [], app: { who: 'Ana’s app', url: 'https://ana.github.io/pantry/' } } });
@@ -567,4 +569,18 @@ test('beside a slide, the question half says it is the question', () => {
   assert.equal(lib.checkKicker({ kind: 'short', answerable: true }), '');
   assert.equal(lib.checkKicker({ kind: 'short', answerable: true, slide, doc: { url: 'https://a.b/' } }), '');
   assert.equal(lib.checkKicker({ kind: 'choice', rerun: true, answerable: true }), 'Asked again: how have the answers moved?');
+});
+
+// The header's stage line was cut to "The question “(te…" in the real call of
+// December 4, 2026 (ADDON-DESIGN.md, Controls in the panel, rule 20): its
+// short words name what is up and fit, never with an ellipsis.
+test('the header’s short stage words name what is up, never cut', () => {
+  const long = 'What did you notice first about the way the film tells children to protect themselves?';
+  assert.equal(lib.stageSays({ mode: 'check', prompt: long }, true), 'The question');
+  assert.equal(lib.stageSays({ mode: 'check', prompt: long, count: { total: 2 } }, true), 'The answers');
+  assert.equal(lib.stageSays({ mode: 'card', card: { body: long } }, true), 'A card');
+  assert.equal(lib.stageSays({ mode: 'video', video: { name: long } }, true), 'A video');
+  assert.equal(lib.stageSays({ mode: 'rooms' }, true), 'The rooms');
+  for (const v of [{ mode: 'check', prompt: long }, { mode: 'card', card: { body: long } }, { mode: 'video', video: { name: long } }]) assert.doesNotMatch(lib.stageSays(v, true), /…/);
+  assert.match(read('assets/addon.js'), /what: A\.stageSays\(view, true\), full: A\.stageSays\(view\)/);
 });
