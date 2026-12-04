@@ -279,3 +279,21 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 **Also seen live:** Each room's work now lists each room once ("Room 1 (0), Room 2 (2)").
 **Not measured:** drift with correction switched off, and drift on YouTube over ten minutes.
 **B3, Put a dot on it:** being built by an agent in a worktree (both question systems, the stage's field of dots, the editors, a migration to apply). Merged and tested in a later tick.
+
+### 2026-12-03, tick 14: Put a dot on it (B3), merged and seen working in a real call
+**Merged:** the agent's worktree build (78c354c3), with one stamp conflict on `addon/stage/index.html`. Migration `20261203040000_dot_questions.sql` applied, after checking the live bodies of `question_shape_ok`, `answer_fits`, and `check_results` against the repository (only the dot lines and formatting differ; `scene_config_ok` keeps video parts). Probed: dot with 1 to 3 points passes, 4 is refused, choice and video scenes are unchanged.
+**Deployed:** the rooms Worker, and the `mcp` Edge Function (version 33, through the Management API). `tools/deploy-mcp.sh`'s CLI deploy failed with `TransportError`, as earlier today. Tests 880/880.
+**Real call** (leader Browser 1, @benhstest1 Browser 4):
+- Ask a question offers **Put a dot on it**, with "Each person places: One dot".
+- The learner's stage reads "Put your dot on it"; the panel says "Press the picture to place your dot. Press again to move it."
+- **Pressing the learner's own stage reached the panel through Meet and saved:** `live_answers.value = [{x: 0.3002, y: 0.283}]`. The panel read "You answered: A dot placed", and the stage "Your answer is in."
+- The leader's room read "1 of 1 placed dots". Only the leader's panel field showed the dot before the reveal; the stages stayed empty.
+- **Show everyone the results** drew the dot at the same place on the main stage and the learner's stage, with "1 person placed dots so far, with no names."
+- Pressing again moved the dot (`x: 0.7735, y: 0.7845`), and the field followed.
+**Not yet seen:**
+- Many dots at once, and a part with a real picture (this part had no picture, so the plain field was used).
+- An open room on the relay.
+- The Drive editor's option, and the cohort Plan page's option.
+**Notes:**
+- "Show everyone the results as answers come in" is offered for dot questions too. Checking it would show dots before the reveal, which undercuts "nobody sees anyone else's until you reveal". Hide it for dots? A small call for Ben, or a design-doc fix: I recommend hiding it.
+- The agent's design choices are in its report: no remove (press to move), the open-room host sees dots early, sorting drops answer order, and rerun and Course Builder import don't take dot questions.
