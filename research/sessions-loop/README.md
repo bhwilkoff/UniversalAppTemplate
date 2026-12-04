@@ -302,3 +302,16 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 - **Put a dot on it: no live results (654f0203).** The ask form hides "Show everyone the results as answers come in" while the dot kind is chosen, and every dot question is saved with `show_tally` off whatever the box says (in `ask()`, where every question is inserted). The rule is now in ADDON-DESIGN.md, under the dot section's rule 3. Seen in the real call: with "In their own words" the box shows; with "Put a dot on it" it's gone. No test questions are left open.
 - **`tools/deploy-mcp.sh` (06d57ee4)** now posts to the Management API's deploy endpoint itself, because the Supabase CLI's deploy failed twice today. Ran it: `mcp` version 34 is active.
 **Next on Track 1 (R3's order):** 2, **Pick for discussion / Show in order** (extends the stage pin); 3, **Questions for everyone** (Propose and vote, preset and ordered); 4, **Mark it up** on slides and pictures.
+
+### 2026-12-03, tick 16: Pick for discussion (B3, R3's second item), seen working in a real call
+**Built (9a5345e0, 2568b7d4).** ADDON-DESIGN.md has a new "Pick for discussion" section.
+- In Read the answers each written answer gets **Pick** ("Picked 1", "Picked 2" in pick order, the leader's own list).
+- With answers picked, **Show in order (N)** puts the first on every stage, unnamed, through the existing one-answer pin; **Previous answer** and **Next answer** step through them, and the panel says "1 of 2".
+- Show the name stays a press per answer. Nothing new is drawn on the stage.
+**Real call** (leader Browser 1; @benhstest1 answered in their panel; acr reviewer answered on their own stage):
+- Both answers listed with names hidden, each with Put on stage and Pick.
+- I picked the second answer, then the first: they read "Picked 1" and "Picked 2" in that order, and Show in order (2) appeared.
+- Show in order put pick 1 ("Let the kids ask their own questions on screen.") on the main stage and the learner's stage, unnamed, with "1 of 2". The next press brought up pick 2 with "2 of 2", and the last item offered only the step back.
+- Found and fixed: the answers' "Back" and "Next" sat in the same panel as the part bar's Back and Next. They're now "Previous answer" and "Next answer". Seen in the code and stamped, not yet in a call.
+**Not covered:** picks of dots, choices, or board notes (only written answers can go on the stage now); side by side; open rooms (their host card has no Read the answers list with Put on stage yet, so ⏳ there).
+**Next on Track 1:** R3's 3, **Questions for everyone** (Propose and vote, preset as questions, ordered by votes, Answer now / Later), then 4, **Mark it up**.
