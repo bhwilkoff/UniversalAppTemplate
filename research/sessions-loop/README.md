@@ -113,6 +113,16 @@ Build (each: design rule first, build, test in a real call, log):
       debrief, a real room recording (needs a person at Chrome's picker),
       and two leaders at once.
 
+### Decided by Ben (Dec 4, Drive session records)
+- **Drive sessions keep a record in the .humanshaped file** (Ben, December 4, 2026). Asked whether the file could "capture everything (other than the recording itself) from the non-cohort session":
+  - **Where:** "I'd like to be able to have a record within the single .humanshaped file for each time that the session has been run. However, I'm not sure how big those files could get as a result (my guess is not that big, but I'd want to test that). Also, I'm sure we can work out how to do versioning control and collaboration via the built-in tools/APIs from Google Drive that do this for other types of files."
+  - **Telling people:** a line in the lobby ("The host keeps this session's answers in their Google Drive").
+  - **Plan:**
+    - (1) Measure the size of a full run's record: a long session, 30 people, breakouts, and boards.
+    - (2) Research Drive's revisions and concurrency for a file co-edited during a run: `headRevisionId` checks, `keepForever`, and merging the plan and a run's record without clobbering.
+    - (3) Build it once open-room breakouts (row 22) land, written by the host's panel about once a minute and again at the end, with a replay view.
+    - Same `drive.file` grant, $0.
+
 ## Waiting on Ben
 
 (none open)
