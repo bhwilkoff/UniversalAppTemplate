@@ -192,3 +192,18 @@ test('a room with no Meet record has no reading, not an empty call', async () =>
   assert.match(src, /R\.inCall\) : undefined;/);
   assert.match(src, /if \(people !== undefined\) next\[g\.id\] = people;/);
 });
+
+// Meet's notifyMainStage takes fewer than 1,000,000 characters
+// (research/drive-content-type/research-meet-launch.md). The rooms view is
+// capped at every level, so even forty rooms with every field at its cap
+// stays far below it (measured December 4, 2026: 100,194 characters).
+test('the rooms view always fits one stage message', async () => {
+  const { createRequire } = await import('node:module');
+  const A = createRequire(import.meta.url)('../../assets/addon-lib.js');
+  const L = (n) => 'é'.repeat(n);
+  const big = { phase: 'running', endsAt: 1, rooms: Array.from({ length: 60 }, () => ({ id: L(80), name: L(200), prompt: L(2000),
+    people: Array.from({ length: 50 }, () => ({ name: L(200), state: 'notOpened' })), answers: Array.from({ length: 20 }, () => ({ q: L(500), a: L(5000) })),
+    more: 500, board: L(500), asking: true, pick: L(500) })), questions: Array.from({ length: 30 }, () => ({ label: L(200), q: L(1000), n: 3, of: 8 })) };
+  const msg = A.stageMessage({ mode: 'rooms', part: null, rooms: A.roomsOf(big) }, false, false, null, false, null);
+  assert.ok(msg.length < 200000, msg.length + ' characters');
+});

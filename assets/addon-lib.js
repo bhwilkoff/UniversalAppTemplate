@@ -854,7 +854,7 @@
     return (r.people || []).filter(function (p) { return p.id !== r.host && open.indexOf(p.id) < 0; }).map(function (p) { return p.name || 'A guest'; });
   }
 
-  var lib = {
+  var lib = { roomsOf: roomsOf,
     meetingCode: meetingCode, findRoom: findRoom, panelPlan: panelPlan, timeLeft: timeLeft,
     stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks,
