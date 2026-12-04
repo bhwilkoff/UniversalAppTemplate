@@ -292,6 +292,9 @@
         var to = el('select'); to.setAttribute('aria-label', 'Which room');
         rooms.forEach(function (g) { var op = el('option', null, g.name); op.value = g.id; to.appendChild(op); });
         var go = el('button', 'btn-secondary small', 'Move'); go.type = 'submit';
+        // The room picker starts on a room the person is not in, so a move is one press.
+        function elsewhere() { var m = members.filter(function (x) { return x.id === who.value; })[0]; var r = rooms.filter(function (g) { return !m || g.id !== m.room; })[0]; if (r) to.value = r.id; }
+        who.addEventListener('change', elsewhere); elsewhere();
         f.appendChild(who); f.appendChild(to); f.appendChild(go);
         f.addEventListener('submit', function (e) {
           e.preventDefault();
