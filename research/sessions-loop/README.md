@@ -682,3 +682,16 @@ Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 7:27 to 7:31 AM, site with the 90/2
   - does Meet's user id match the Google `sub`?
   - does an 8-room view fit Meet's stage message?
   - the room marking and the Next walk-through.
+
+### 2026-12-04, tick 29: "The rooms" works on the stage; Meet presence still untested; a click landed in Ben's Calendar
+Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 9:17 to 9:25 AM, site 2efdb9e0.
+- **The rooms, passed:**
+  - Launching switched the stage to "The rooms": a Room 1 card with benhstest1, "Nothing saved yet", the clock, and the "not here yet" key. The panel's stage line read "The rooms".
+  - After Call everyone back now, the stage became **"The rooms, back together"**: "Nothing marked to show · 0 of 1 room marked something to show".
+- **First launch, a new failure:** "Making a call for each room…" waited the **full 90 seconds with no Google window at all**. Chrome most likely blocked the window, and a blocked window calls nothing back. Then it fell back to the saved links.
+  - **Fixed (8bb90b6d):** while the calls are being made, the leader has **Use the saved links now**. Test seen failing; 993/993.
+- **Meet presence: not tested yet.** Every launch fell back to pool links, which the app didn't create, so there was no Meet reading. It needs a fresh-call launch.
+- **My mistake:** Ben moved the Chrome windows to his second display. Google's window opened at x = −176, straddling both displays, and its main-display part sat **behind Ben's Calendar app**, which was in front. My raise-and-click on the banner landed on **his Calendar window** (near the "December" heading).
+  - I deleted the capture (it showed his calendar list) and stopped desktop clicks. I closed Google's window through its own close button, not a screen click.
+  - **Rule:** before any `cliclick`, check that Chrome is the frontmost app and that the target window's whole rectangle lies on one display. Otherwise move the window fully onto the second display first, or skip.
+- **Cleanup:** called back, End breakouts, stage cleared, activity ended, left, my tab closed, diagnostics off.
