@@ -345,3 +345,17 @@ Ben asked: "Have you made it so Breakouts are a content type that you can add to
 - A fresh question: the learner answered "Dated", the leader put it on the stage, then **Close it** brought the stage back to the part's slide, answer gone.
 **Left as is:** a pin set before this fix stays until Clear, which happened once here (tick 16's answer).
 **Next on Track 1:** R3's 4, **Mark it up** (annotating slides and pictures together). It's a bigger build (shared strokes on the stage), so I'll scope a first slice: marks drawn over the part's slide, revealed like dots.
+
+### 2026-12-03, tick 19: Mark it up started (agent); D4, the leader panel's room to work
+**B3, Mark it up:** an agent in a worktree is building it as a question kind modeled on Put a dot on it: up to three freehand marks over the part's picture, hidden until revealed, overlaid with no names, with editors, relay rules, and a migration (not applied). Merged and tested in a later tick.
+**D4 (observed, not changed, because the agent is editing addon.js).** Leader panel in a real call (window 1456 × 838; my resize to 1100 × 700 didn't take on the full-screen window):
+- The scrolling area holds about **374 of the panel's ~620 pixels**. The rest is fixed:
+  - the header (part title, clock, "On the stage …" with Open it or Clear, and the tabs): about 190 px;
+  - the footer ("Bookmark this moment" on its own row, then Back and the main button): about 120 px.
+- On a 700-high laptop window, that leaves roughly 240 px for This part and The room. D3's own target was Say and This part above the fold at 500 high.
+- "Each room's work" stays in The room on every later part once a session has had breakouts (here, on a video part). Rule 7 meant it for the debrief.
+**Proposals (design-doc first, after the merge):**
+1. "Bookmark this moment" moves into the header beside "?" as an icon button with a label, freeing a full row.
+2. "On the stage …" and its Open it or Clear button share the title row when they fit.
+3. "Each room's work" shows on the part right after the rooms, and on demand later, rather than on every part.
+None of these change what a leader can do, only where it sits.
