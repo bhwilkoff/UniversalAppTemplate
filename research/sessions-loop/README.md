@@ -1003,3 +1003,7 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - The board zoom, Return, and "b." bugs go to a fix agent.
 - **Pushed:** the room-stage commit, with rooms Worker 6947e789 deployed first.
 - **OAuth video v3** (5:23, no cuts inside scenes, fixed crops, crossfades; transition gate 107 jumps, all explained) is on Ben's Desktop for review.
+- **OAuth video v3 approved by Ben** ("The video looks good to me to get uploaded and added to the draft reply").
+  - Uploaded unlisted to the Ben Wilkoff channel: https://youtu.be/RSf9CApOcWk. It was re-encoded to 9.4 MB, and the consent text checked sharp.
+  - Reply drafted on Google's thread in ben@learningischange.com. Links restored, read-back clean. **Ben sends it.**
+  - Not done: the Cloud console Data Access page still holds v1's link and justification. Waiting on Ben's OK to update it.
