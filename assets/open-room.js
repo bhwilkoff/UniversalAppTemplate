@@ -659,6 +659,10 @@
         var vb = el('div'); part.appendChild(vb);
         window.VideoPart.panelActions(vb, { part: vpart || {}, leading: true, room: function () { return room; }, send: function (t, d) { send(Object.assign({ t: t }, d || {})); } });
       }
+      // A planned In groups part: everyone to a room in one press, with the
+      // plan's links (or links pasted now) and its minutes on the clock.
+      var gpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups' ? plan.parts[plan.at] : null;
+      if (gpart && !room.groups) part.appendChild(groupsLaunch(gpart));
       if (room.workbook) workbookHost(part);
       if (room.groups) groupsNow(part, true);
       if (room.clock) part.appendChild(btn('Stop the clock', 'btn-secondary', function () { send({ t: 'clock', seconds: 0 }); }));
@@ -1012,6 +1016,23 @@
     function drawTool(pane) {
       pane.appendChild(btn(room && room.show === 'draw' ? 'The drawing is up' : 'Put the drawing up', 'btn-primary', function () { send({ t: 'draw' }); done(); }));
       pane.appendChild(btn('Start a new drawing', 'btn-secondary', function () { send({ t: 'draw', clear: true }); done(); }));
+    }
+    function groupsLaunch(gp) {
+      var box = el('div', 'p2-group open-groups-launch');
+      box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
+      var t = field('textarea', 'A Meet link for each room, one per line'); t.rows = 3;
+      t.value = (gp.links || []).join('\n');
+      var said = el('p', 'small'); said.setAttribute('role', 'status');
+      box.appendChild(t);
+      if (!(gp.links || []).length) box.appendChild(out('Make a Meet link', 'https://meet.new', 'link-button'));
+      box.appendChild(btn('Send everyone to a room', 'btn-primary', function () {
+        var links = window.SessionPlan.meetLinks(t.value);
+        if (links.length < 2) { said.textContent = 'Add at least two Meet links.'; return; }
+        send({ t: 'groups', links: links });
+        send({ t: 'clock', seconds: gp.minutes * 60, label: gp.title });
+      }));
+      box.appendChild(said);
+      return box;
     }
     function groupsTool(pane, line) {
       if (room && room.groups) return pane.appendChild(btn('Bring everyone back', 'btn-secondary', function () { send({ t: 'groups', open: false }); done(); }));

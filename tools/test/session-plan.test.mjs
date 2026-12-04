@@ -36,7 +36,7 @@ test('a cohort session plan becomes a file a room can run', () => {
     { id: 's5', kind: 'break', title: 'Break', minutes: 5, config: {} }
   ];
   const parts = P.fromScenes(scenes, { s1: '# Leaves\n> say hi' });
-  assert.deepEqual(parts.map(p => p.kind), ['talk', 'question', 'card', 'model', 'clock']);
+  assert.deepEqual(parts.map(p => p.kind), ['talk', 'question', 'groups', 'model', 'clock']);
   assert.equal(parts[1].ask, 'choice');
   assert.equal(P.session('', parts).title, 'A session');
 });
@@ -72,7 +72,7 @@ test('a cohort session brings its workbooks: a room part’s just after it, the 
     { id: 'i1', kind: 'individual', title: 'Exit ticket', blocks: [{ key: 'b1', type: 'text', text: 'Look:\n![](i1.png)\nthen answer.' }, { key: 'b2', type: 'free', text: 'One thing you learned' }, { key: 'b3', type: 'file', text: 'Upload' }] }
   ];
   const parts = P.fromScenes(scenes, {}, workbooks);
-  assert.deepEqual(parts.map((p) => p.kind + ':' + p.title), ['card:Rooms', 'workbook:Group notes', 'question:Check', 'workbook:Exit ticket']);
+  assert.deepEqual(parts.map((p) => p.kind + ':' + p.title), ['groups:Rooms', 'workbook:Group notes', 'question:Check', 'workbook:Exit ticket']);
   assert.deepEqual(parts[3].blocks, [{ key: 'b1', type: 'text', text: 'Look:\nthen answer.' }, { key: 'b2', type: 'free', text: 'One thing you learned' }]);
 });
 
@@ -120,4 +120,23 @@ test('a Video part keeps a link the room can play and runs as one paused video m
 test('a cohort’s video part becomes a video part in the plan', () => {
   const out = P.fromScenes([{ id: 'v1', kind: 'video', title: 'Duck and Cover', minutes: 10, config: { video: 'https://archive.org/details/DuckandC1951' } }], {}, []);
   assert.ok(out.some((p) => p.kind === 'video' && p.url === 'https://archive.org/details/DuckandC1951' && p.title === 'Duck and Cover'));
+});
+
+test('an In groups part keeps its minutes, what the rooms are for, and only real Meet links', () => {
+  const [g] = P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, prompt: 'Compare drafts', links: ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/abc-defg-hij?authuser=0', 'https://example.com/x', 'https://meet.google.com/xyz-abcd-efg'] }]);
+  assert.deepEqual(g, { kind: 'groups', title: 'Pairs', minutes: 10, prompt: 'Compare drafts', links: ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/xyz-abcd-efg'] });
+  assert.deepEqual(P.clean([{ kind: 'groups', minutes: 0 }]), []);
+  assert.deepEqual(P.clean([{ kind: 'groups', minutes: 5 }]), [{ kind: 'groups', title: 'In groups', minutes: 5 }]);
+  assert.equal(P.meetLinks(Array.from({ length: 25 }, (_, i) => 'https://meet.google.com/aaa-aaaa-a' + String.fromCharCode(97 + (i % 26)) + String.fromCharCode(97 + Math.floor(i / 26)))).length, 20);
+});
+
+test('starting an In groups part shows what the rooms are for; sending people is the host’s press', () => {
+  assert.deepEqual(P.messages({ kind: 'groups', minutes: 5, prompt: 'Find one surprise' }), [{ t: 'card', body: 'Find one surprise' }]);
+  assert.deepEqual(P.messages({ kind: 'groups', minutes: 5 }), []);
+});
+
+test('a cohort’s In groups part exports as an In groups part, not a card', () => {
+  const out = P.fromScenes([{ id: 'r', kind: 'rooms', title: 'Trios', minutes: 12, config: { prompt: 'Each shows their app' } }], {}, []);
+  assert.deepEqual(out.filter((p) => p.kind === 'groups'), [{ kind: 'groups', title: 'Trios', minutes: 12, prompt: 'Each shows their app' }]);
+  assert.equal(out.filter((p) => p.kind === 'card').length, 0);
 });

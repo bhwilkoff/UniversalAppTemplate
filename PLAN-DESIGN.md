@@ -101,6 +101,9 @@ newcomer cannot see by looking, so it earns its sentence).
 | Timer | A countdown on the main stage while people work. | Clock |
 | Workbook | Questions and tables each person fills in, and you can read everyone's. | Workbook |
 | Video | Everyone watches one video together, and you play and pause it for everyone. | (new, December 3, 2026) |
+| In groups | Everyone goes to a small group's own Meet call for a set time, then comes back. | (new, December 3, 2026; Ben: breakouts should be "a content type that you can add to a session … that you can plan breakouts ahead of time") |
+
+**In groups, planned (December 3, 2026).** The part keeps its minutes, what the rooms are for, and one Meet link per room. Links made ahead with Make a Meet link keep working, so a plan can hold them; without them the host pastes links when the part comes up. Starting the part shows what the rooms are for on every panel. The host's card offers Send everyone to a room, filled from the plan: one press deals everyone into the rooms and starts the rooms' clock. A cohort session's In groups part keeps its rooms when it becomes a file.
 
 Every part also keeps its **minutes** (how long it should take) and **Your
 notes** (only the people who can edit the file see them; they never reach

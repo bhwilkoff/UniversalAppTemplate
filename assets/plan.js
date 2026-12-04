@@ -25,7 +25,8 @@
     { key: 'card', name: 'Instructions', icon: 'megaphone-simple', fam: 'say', what: 'A few words stay on everyone’s screen while they work.' },
     { key: 'clock', name: 'Timer', icon: 'clock', fam: 'rest', what: 'A countdown on the main stage while people work.' },
     { key: 'workbook', name: 'Workbook', icon: 'book-open-text', fam: 'do', what: 'Questions and tables each person fills in, and you can read everyone’s.' },
-    { key: 'video', name: 'Video', icon: 'play', fam: 'say', what: 'Everyone watches one video together, and you play and pause it for everyone.' }
+    { key: 'video', name: 'Video', icon: 'play', fam: 'say', what: 'Everyone watches one video together, and you play and pause it for everyone.' },
+    { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
   var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order']];
@@ -38,7 +39,7 @@
     fetch(ROOMS + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
       .then(function (c) { framing[url] = c; then(c); }, function () { then(null); });
   }
-  var DEFAULT_MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10, video: 5 };
+  var DEFAULT_MIN = { talk: 5, question: 4, vote: 8, draw: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10, video: 5, groups: 10 };
 
   var plan = null, sel = 'about', studio = null, fileId = null, files = null;
   var drive = null, timer = null, saving = null, again = false, quiet = false, last = null;
@@ -91,7 +92,7 @@
   function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && K[p.kind]; }).slice(0, 60); }
   function about(a) { a = a && typeof a === 'object' ? a : {}; return { outcomes: (Array.isArray(a.outcomes) ? a.outcomes : []).map(String).slice(0, 12), before: String(a.before || ''), notes: String(a.notes || '') }; }
   function partIndex(id) { for (var i = 0; i < plan.parts.length; i++) if (plan.parts[i].id === id) return i; return -1; }
-  function minutes(p) { var m = Math.round(Number(p.kind === 'clock' ? p.minutes : p.mins)); return m > 0 ? m : 0; }
+  function minutes(p) { var m = Math.round(Number(p.kind === 'clock' || p.kind === 'groups' ? p.minutes : p.mins)); return m > 0 ? m : 0; }
 
   // ---- the file -------------------------------------------------------------
   function keep() { if (!quiet && drive && plan && fileId) { edits += 1; saveState('saving'); broadcast(); autosave(true); } }
@@ -311,6 +312,7 @@
     if (p.kind === 'clock') return 'Needs minutes';
     if (p.kind === 'workbook') return 'Needs a block';
     if (p.kind === 'video') return 'Needs a video';
+    if (p.kind === 'groups') return 'Needs minutes';
     if (p.kind === 'talk') return 'Needs a slide';
     return 'Not finished';
   }
@@ -424,7 +426,7 @@
       b.addEventListener('click', function () {
         menu.remove();
         var p = { kind: k.key, title: '' };
-        if (k.key === 'clock') p.minutes = 5; else p.mins = DEFAULT_MIN[k.key];
+        if (k.key === 'clock') p.minutes = 5; else if (k.key === 'groups') p.minutes = 10; else p.mins = DEFAULT_MIN[k.key];
         if (k.key === 'talk') p.slides = '# A title\n\n- What you will say';
         plan.parts.push(p); ensureIds(); keep(); select(p.id);
       });
@@ -532,7 +534,7 @@
     var kind = el('span', 'plan-kind'); kind.appendChild(U.icon(k.icon)); kind.appendChild(el('span', null, k.name));
     head.appendChild(kind);
     var tools = el('div', 'plan-part-tools');
-    if (p.kind !== 'clock') {
+    if (p.kind !== 'clock' && p.kind !== 'groups') {
       var mins = el('input', 'plan-mins'); mins.type = 'number'; mins.min = 1; mins.max = 120; mins.value = p.mins || ''; mins.placeholder = String(DEFAULT_MIN[p.kind] || 5);
       mins.setAttribute('aria-label', 'Minutes');
       mins.addEventListener('input', function () { var n = Math.round(Number(mins.value)); p.mins = n > 0 ? Math.min(n, 120) : undefined; keep(); drawRail(); });
@@ -623,6 +625,10 @@
       panelPreview(box, p);
     } else if (p.kind === 'video') {
       videoPreview(box, p, big);
+    } else if (p.kind === 'groups') {
+      big(p.prompt, 'What the rooms are for appears here');
+      var n = P.meetLinks(p.links).length;
+      box.appendChild(el('p', 'plan-stage-line', (minutes(p) || 0) + ' minutes in ' + (n >= 2 ? n + ' rooms' : 'rooms') + ', then everyone comes back'));
     }
   }
 
@@ -730,6 +736,19 @@
       if (window.ModelPicker) window.ModelPicker.mount(pick, { together: p.together === true, current: p.url, how: function (t) { p.together = t; keep(); changed(); draw(); }, send: function (mm) { p.url = mm.url; if (!p.title || p.title === K.model.name) p.title = mm.name; p.together = mm.together === true; keep(); changed(); draw(); } });
     } else if (p.kind === 'workbook') {
       workbookFields(p, box, changed);
+    } else if (p.kind === 'groups') {
+      var gm = el('input'); gm.type = 'number'; gm.min = 1; gm.max = 120; gm.value = p.minutes || 10;
+      gm.addEventListener('input', function () { p.minutes = Number(gm.value); keep(); changed(); });
+      box.appendChild(field('Minutes in the rooms', gm, 'plan-field-short'));
+      t('What the rooms are for', 'prompt', 300, { long: true, rows: 2, placeholder: 'Show your partner your app and ask one question' });
+      var links = el('textarea'); links.rows = 3; links.placeholder = 'https://meet.google.com/…';
+      links.value = (Array.isArray(p.links) ? p.links : []).join('\n');
+      var lsaid = el('p', 'plan-warn'); lsaid.setAttribute('role', 'status');
+      function countLinks() { var ok = P.meetLinks(links.value); lsaid.textContent = !links.value.trim() ? 'Or paste them when you send everyone.' : ok.length + (ok.length === 1 ? ' room' : ' rooms') + (ok.length < 2 ? ': add at least two Meet links' : ''); }
+      links.addEventListener('input', function () { p.links = P.meetLinks(links.value); keep(); changed(); countLinks(); });
+      box.appendChild(field('A Meet link for each room, one per line', links));
+      var mk = el('a', 'link-button', 'Make a Meet link'); mk.href = 'https://meet.new'; mk.target = '_blank'; mk.rel = 'noopener';
+      box.appendChild(mk); box.appendChild(lsaid); countLinks();
     } else if (p.kind === 'video') {
       t('Video', 'url', 2000, { type: 'url', placeholder: 'A YouTube, archive.org, or video file link' });
       var vwarn = el('p', 'plan-warn'); vwarn.setAttribute('role', 'status');

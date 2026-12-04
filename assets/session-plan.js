@@ -15,6 +15,9 @@
 //                                                        set up ahead with Excalidraw elements
 //   { kind: 'video', title, url }                        Video together: a YouTube, archive.org,
 //                                                        or video file link (VideoSyncLib.parseSource)
+//   { kind: 'groups', title, minutes, prompt?, links? }  In groups: everyone goes to a Meet room for
+//                                                        the minutes; links, one per room (2 to 20),
+//                                                        may be planned here or pasted at the launch
 //   Any part may also keep minutes (how long it should take) and notes (for
 //   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
@@ -90,6 +93,15 @@
       if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
       if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
       if (p.kind === 'draw') { var d = { kind: 'draw', title: title || 'Draw together' }, els = drawing(p.elements); if (els.length) d.elements = els; return d; }
+      if (p.kind === 'groups') {
+        var gm = Math.round(Number(p.minutes));
+        if (!(gm >= 1 && gm <= 120)) return null;
+        var g = { kind: 'groups', title: title || 'In groups', minutes: gm }, gp = str(p.prompt, 300);
+        if (gp) g.prompt = gp;
+        var gl = meetLinks(p.links);
+        if (gl.length) g.links = gl;
+        return g;
+      }
       if (p.kind === 'video') return videoOf(p.url) ? { kind: 'video', title: title || 'Video', url: String(p.url).trim() } : null;
       return null;
     }).filter(Boolean);
@@ -98,6 +110,18 @@
   function session(title, parts) { return { kind: KIND, version: 1, title: str(title, 120) || 'A session', parts: clean(parts) }; }
 
   // What the room is sent to run a part, in order.
+  // Meet links as the room takes them (tools/rooms/room-logic.js meetOk):
+  // each call once, at most twenty.
+  var MEETLINK = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/;
+  function meetLinks(list) {
+    var out = [];
+    (Array.isArray(list) ? list : String(list || '').split(/\s+/)).forEach(function (u) {
+      var x = MEETLINK.exec(String(u || '').trim()), link = x && 'https://meet.google.com/' + x[1];
+      if (link && out.indexOf(link) < 0 && out.length < 20) out.push(link);
+    });
+    return out;
+  }
+
   function messages(p) {
     if (!p) return [];
     if (p.kind === 'talk') return [{ t: 'talk', text: p.slides, title: p.title, show: true, at: 0, shown: 0 }];
@@ -109,6 +133,9 @@
     if (p.kind === 'workbook') return [{ t: 'workbook', title: p.title, blocks: p.blocks }];
     if (p.kind === 'vote') return [{ t: 'board', prompt: p.prompt }];
     // Paused at the start: the leader presses Play once everyone has joined it.
+    // A groups part puts what the rooms are for in front of everyone; the
+    // host sends people to rooms with one press on the part's card.
+    if (p.kind === 'groups') return p.prompt ? [{ t: 'card', body: p.prompt }] : [];
     if (p.kind === 'video') { var src = videoOf(p.url); return src ? [{ t: 'video', src: src, name: p.title, playing: false, pos: 0 }] : []; }
     if (p.kind === 'draw') {
       var m = [{ t: 'draw', clear: true }], els = p.elements || [];
@@ -138,7 +165,8 @@
       if (deck && String(deck).trim()) out.push({ kind: 'talk', title: s.title, slides: deck });
       if (s.kind === 'question' && c.prompt) out.push({ kind: 'question', title: s.title, prompt: c.prompt, ask: c.kind || (c.options && c.options.length ? 'choice' : 'short'), choices: c.options || [] });
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
-      else if (['rooms', 'design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
+      else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '' });
+      else if (['design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
       else if (s.kind === 'break') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
       else if (s.kind === 'video' && c.video) out.push({ kind: 'video', title: s.title, url: c.video });
       (Array.isArray(c.workbooks) ? c.workbooks : []).forEach(function (id) { if (byId[id] && !used[id]) { used[id] = true; out.push(wbPart(byId[id])); } });
@@ -190,7 +218,7 @@
     return out.join('\n');
   }
 
-  var lib = { drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes };
+  var lib = { drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionPlan = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
