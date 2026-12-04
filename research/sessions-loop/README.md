@@ -1117,3 +1117,18 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Tests:** 1090/1090; the 7 new tests fail on the old code.
 - **Next:** a real-call recheck of all five, then the breakout demo video.
 - **OAuth, December 4:** Ben sent the reply. The Data Access page stays unchanged: an edit there must be saved and submitted again, which could restart the review, and the reply already carries the new video and every operation. Revisit only if Google asks.
+
+### 2026-12-04, tick 48: room-stage recheck in real calls
+- **Pass:**
+  - The running list before Start (Before you start, then In breakouts).
+  - The guest board: acr reviewer, a call guest, puts the board on stage and adds a note, and the enrolled learner sees it.
+  - The stage stays on "The rooms" through Start, and the call back shows "back together".
+  - Relaunch onto the same link: the new card and new board appear within about 10 s, without ending the activity.
+- **Partial:** the room line reads "2 people, nothing marked yet" but never drops "yet" at the debrief.
+- **New bugs (fix agent running):**
+  - End breakouts after the clock runs out leaves the leader stuck in breakouts: the rooms signal is never cleared.
+  - Learners' main stages say "back together" while the rooms still run.
+  - Leader presence shows 0 after a relaunch.
+  - A guest chip reads "Someone".
+  - "Nothing saved yet" despite a board note.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-roomstage2/`, 13 screenshots.
