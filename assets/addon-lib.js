@@ -734,7 +734,9 @@
       case 'studio': return 'Your slide editor, on your stage only';
       case 'welcome': return 'The welcome';
       case 'card': return 'A card: ' + q(v.card && v.card.body);
-      case 'check': return v.shown ? 'One answer, under the open question' : (v.count ? 'Answers to ' : 'The question ') + q(v.prompt) + (v.doc ? ', beside its document' : '');
+      // Answers are on the stage only once they are shown to everyone: counts
+      // one person sees after answering (early) leave the stage's question as it was.
+      case 'check': return v.shown ? 'One answer, under the open question' : (v.count && !v.count.early ? 'Answers to ' : 'The question ') + q(v.prompt) + (v.doc ? ', beside its document' : '');
       case 'app': return (v.who || 'Someone') + (/\/share\/\?screen=/.test(v.url || '') ? '\u2019s screen' : '\u2019s app');
       case 'apps': return 'Apps side by side: ' + (v.apps || []).map(function (a) { return a.who; }).join(', ');
       case 'item': return (v.who || 'Someone') + '\u2019s link';
@@ -767,13 +769,18 @@
     if (!c || c.ok || c.why === 'address') return { ok: true };
     return { ok: false, why: c.why === 'unreachable' ? 'unreachable' : 'refuses' };
   }
-  // whose: a name, for the leader; none, for the learner's own app.
-  function siteWords(v, whose) {
+  // The words for the kind of session (PanelWords): 'cohort', or anything
+  // else for an open room.
+  function words(kind) {
+    var P = root.PanelWords || (typeof require === 'function' ? require('./panel-words.js') : null);
+    return P.words(kind);
+  }
+  // whose: a name, for the leader; none, for the learner's own link.
+  function siteWords(v, whose, kind) {
     if (!v || v.ok) return '';
-    if (!whose) return v.why === 'unreachable' ? 'Your app’s address says not found right now, so check that it opens in a new tab, or share your screen instead.'
-      : 'Your app will not open inside another page, so share your screen instead.';
-    return v.why === 'unreachable' ? whose + '’s address says not found. Ask them to check it opens, or to share their screen.'
-      : whose + '’s app will not open inside another page. Use Open in a new tab, or ask them to share their screen.';
+    var w = words(kind || 'cohort');
+    if (!whose) return v.why === 'unreachable' ? w.workUnreachable : w.workRefused;
+    return v.why === 'unreachable' ? w.theirUnreachable(whose) : w.theirRefused(whose);
   }
   function windowBlocked(w) { return !w || !!w.closed; }
   // The line over a question on the stage. Beside a slide it says which half
@@ -811,11 +818,15 @@
   }
   function writes(kind) { return kind === 'short' || kind === 'words'; }
   function questionSection(q) {
-    var w = writes(q.kind);
-    return { kind: 'question', title: String(q.prompt || ''), choices: w ? null : (q.labels || q.choices || []).map(String), writes: w, full: true };
+    var w = writes(q.kind), list = w ? null : (q.labels || q.choices || []).map(String);
+    // A sort keeps its piles first and its cards after (points: how many are
+    // piles); the two are named apart, never one row of buttons.
+    if (q.kind === 'sort' && q.points > 0 && list) return { kind: 'question', title: String(q.prompt || ''), choices: null, piles: list.slice(0, q.points), cards: list.slice(q.points), writes: false, full: true };
+    return { kind: 'question', title: String(q.prompt || ''), choices: list, writes: w, full: true };
   }
-  function workSection(full, refused) {
-    return { kind: 'work', title: 'Show your work', full: full, choices: [{ label: 'Show my app to everyone', filled: !refused }, { label: 'Share my screen', filled: !!refused }] };
+  function workSection(full, refused, kind) {
+    var w = words(kind);
+    return { kind: 'work', title: w.work, full: full, choices: [{ label: w.workLink, filled: !refused }, { label: w.workScreen, filled: !!refused }] };
   }
   // A leader editing slides sees them on their own stage only; everyone else
   // keeps the part's slide.
@@ -834,8 +845,10 @@
     if (s.rooms) sections.push({ kind: 'room', title: 'Go to your room', button: 'Join your room', full: true });
     if (q) sections.push(questionSection(q));
     if (s.showing === 'board') sections.push({ kind: 'board', title: s.questions ? 'Ask a question' : 'Propose an idea', button: s.questions ? 'Ask' : 'Propose', full: true });
-    if (s.presenter) sections.push(workSection(true));
-    else if (!s.custom) sections.push(workSection(false));
+    // A cohort of its own shape (custom) is any course, not app building.
+    var kind = s.custom ? 'open' : 'cohort';
+    if (s.presenter) sections.push(workSection(true, false, kind));
+    else if (!s.custom) sections.push(workSection(false, false, kind));
     sections.push({ kind: 'ask', title: 'Ask your leader', full: false });
     if (!sections.some(function (x) { return x.full; })) sections[0].full = true;
     var st = s.stage || {};
@@ -886,7 +899,7 @@
   // screen first, and no address yet puts the address field first. Someone
   // already waiting to show is listed with the leader's Show it, not here.
   // people: [{ id, name, app }]; verdict(url): the check's answer, or null.
-  function workVariants(people, queued, verdict) {
+  function workVariants(people, queued, verdict, kind) {
     var share = [], address = [];
     (people || []).forEach(function (p) {
       if (queued && queued[p.id]) return;
@@ -896,7 +909,7 @@
     });
     var out = [];
     if (share.length) out.push({ label: 'Told to share their screen', names: share });
-    if (address.length) out.push({ label: 'Asked for their app’s address', names: address });
+    if (address.length) out.push({ label: words(kind || 'cohort').askedAddress, names: address });
     return out;
   }
   // An open room's one view for everyone but the host, in the order guestNow
@@ -919,8 +932,8 @@
     var sections = guestParts(r).map(function (k) {
       if (k === 'groups') return { kind: 'room', title: 'Your room', button: 'Join your room', full: true };
       if (k === 'workbook') return { kind: 'workbook', title: r.workbook.title || 'The workbook', full: true };
-      if (k === 'works') return workSection(true);
-      if (k === 'question') return questionSection({ prompt: r.question.prompt, kind: r.question.kind, labels: o.labels || r.question.choices });
+      if (k === 'works') return workSection(true, false, 'open');
+      if (k === 'question') return questionSection({ prompt: r.question.prompt, kind: r.question.kind, labels: o.labels || r.question.choices, points: r.question.points });
       if (k === 'board') return { kind: 'board', title: r.board || 'Propose an idea', button: 'Propose', full: true };
       return { kind: 'follow', title: followLine(r), full: true };
     });

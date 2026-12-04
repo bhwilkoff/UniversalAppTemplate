@@ -89,7 +89,7 @@
         <h1 class="stage-title" data-rw-title></h1>
         <p class="stage-what" data-rw-host></p>
         <div class="rw-goals" data-rw-goals hidden><p class="rw-goals-head">In this session, you will be able to</p><ul data-rw-goal-list></ul></div>
-        <div class="room-phone" data-rw-phone hidden><div class="room-phone-qr" data-rw-qr></div><p>On a phone, open <strong data-rw-link></strong></p></div>
+        <div class="room-phone" data-rw-phone hidden><div class="room-phone-qr" data-rw-qr></div><p><span data-w="withoutAddonOpen"></span> <strong data-rw-link></strong></p></div>
       </div>
       <div class="open-board" data-view="roomboard" hidden>
         <h1 class="stage-title" data-rb-prompt></h1>
@@ -103,10 +103,11 @@
       <div class="stage-app stage-video" data-view="video" hidden><div class="stage-app-frame vt-frame" data-video-frame></div></div>
       <div class="stage-app stage-draw" data-view="roomdraw" hidden><div class="stage-app-frame" data-draw-frame></div></div>
       <div class="stage-body stage-welcome" data-view="roomend" hidden>
-        <p class="kicker">Made with Human Shaped</p>
-        <h1 class="stage-title">Thank you for being here.</h1>
-        <p class="stage-what">These tools are free in any Google Meet&trade; call, and our free cohorts teach people to build their own app.</p>
-        <p class="room-links"><a href="/meet/" target="_blank" rel="noopener">Use it in your own call</a> <a href="/cohorts/" target="_blank" rel="noopener">Learn to build this way</a></p>
+        <!-- Words from PanelWords' open room table (ADDON-DESIGN.md, "Words for the session in the call"). -->
+        <p class="kicker" data-w="endKicker"></p>
+        <h1 class="stage-title" data-w="endTitle"></h1>
+        <p class="stage-what" data-w="endLine"></p>
+        <p class="room-links"><a href="/meet/" target="_blank" rel="noopener" data-w="endLink"></a></p>
       </div>
 
       <!-- The current scene of the run of show, as the teacher wrote it (R3). -->
@@ -222,8 +223,9 @@
   <script src="https://www.gstatic.com/meetjs/addons/1.2.0/meet.addons.js" defer></script>
   <script src="/assets/vendor/deck-kit.js?v=20261112v" defer></script>
   <script src="/assets/addon-config.js" defer></script>
-  <script src="/assets/live-lib.js?v=20261204si" defer></script>
-  <script src="/assets/addon-lib.js?v=20261204rt" defer></script>
+  <script src="/assets/live-lib.js?v=20261204pw" defer></script>
+  <script src="/assets/panel-words.js?v=20261204pw" defer></script>
+  <script src="/assets/addon-lib.js?v=20261204pw" defer></script>
   <script src="/assets/question-view.js?v=20261204sh" defer></script>
   <script src="/assets/react-lib.js?v=20261106j" defer></script>
   <script src="/assets/code-lib.js" defer></script>
@@ -236,7 +238,7 @@
   <script src="/assets/rooms-view-lib.js?v=20261204yo" defer></script>
   <script src="/assets/room-lib.js?v=20261204rt" defer></script>
   <script src="/assets/room-client.js?v=20261204ot" defer></script>
-  <script src="/assets/coach-lib.js?v=20261203a" defer></script>
+  <script src="/assets/coach-lib.js?v=20261204pw" defer></script>
   <script src="/assets/coach.js?v=20261112x" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261202b" defer></script>
@@ -246,6 +248,6 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
   <script src="/assets/video-stage.js?v=20261203c" defer></script>
-  <script src="/assets/addon-stage.js?v=20261204rt" defer></script>
+  <script src="/assets/addon-stage.js?v=20261204pw" defer></script>
 </body>
 </html>

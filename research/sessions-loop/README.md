@@ -1007,3 +1007,21 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Uploaded unlisted to the Ben Wilkoff channel: https://youtu.be/RSf9CApOcWk. It was re-encoded to 9.4 MB, and the consent text checked sharp.
   - Reply drafted on Google's thread in ben@learningischange.com. Links restored, read-back clean. **Ben sends it.**
   - Not done: the Cloud console Data Access page still holds v1's link and justification. Waiting on Ben's OK to update it.
+
+### 2026-12-04, tick 44: panel words audited by meaning (D6)
+- **Ben's ask:** "make sure that they make sense for the people who would actually be clicking them."
+- **Scope:** 1,517 strings read; 51 changed (table in `D6-panel-words.md`). A new `assets/panel-words.js` holds every session-aware word, with keys `cohort` and `open`.
+- **Key changes:**
+  - In open rooms (and custom-schedule cohorts, which can be any course), "Show my app to everyone" becomes "Share a link", under Show your work.
+  - The "Learn to build" pitch and the GitHub and talk.md lines are gone from open rooms.
+  - "host" becomes "leader" on screen.
+  - No "phone".
+  - Tool names match the cohort panel's ("Ask a question", "Start a timer", "Put up instructions", "Ask for work").
+- **Real-call findings fixed:**
+  - One choice / Several choices everywhere.
+  - Piles and Cards named apart.
+  - "Answers to…" only once answers are on everyone's stage.
+  - The see-after box applies to one question at a time.
+- **Rules:** ADDON-DESIGN "Words for the session in the call" (9 rules) and three DESIGN-KIT lexicon rows.
+- **Tests:** 1080/1080. The new panel-words tests failed 4 of 7 on the old code.
+- **Held:** committed locally; the push waits for the room-stage real-call test to finish.

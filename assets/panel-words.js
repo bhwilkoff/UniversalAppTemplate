@@ -1,0 +1,81 @@
+// The panel's and the stage's words that depend on the kind of session
+// (ADDON-DESIGN.md, "Words for the session in the call", December 4, 2026).
+// Ben, December 4, 2026: "I don't know why we continue to use the language of
+// 'show my app' in non-cohort sessions that likely have nothing to do with app
+// development." One panel, one set of code: each place that says something
+// different in a cohort's session and in an open room (any other call, a
+// session from Drive included) takes its words from here, never from a
+// conditional of its own.
+//
+// cohort: a weekly cohort's session on humanshaped.org, where learners build
+// an app with AI. open: any teacher or facilitator, any subject, any group,
+// with no accounts. An open room's words never name an app, GitHub, a
+// cohort, or a repository; its "show" is about work, or a link to it.
+// Tested in tools/test/panel-words.test.mjs.
+(function (root) {
+  var WORDS = {
+    cohort: {
+      // Show your work, for a learner (addon.js drawMyApp, AddonLib.workSection).
+      work: 'Show your work',
+      workLink: 'Show my app to everyone',
+      workLinkLine: 'Everyone gets their own copy to click in, when your site lets itself be shown inside another page.',
+      workAddress: 'Your app’s address',
+      workScreen: 'Share my screen',
+      workRefused: 'Your app will not open inside another page, so share your screen instead.',
+      workUnreachable: 'Your app’s address says not found right now, so check that it opens in a new tab, or share your screen instead.',
+      workShown: 'Everyone is seeing your app.',
+      // For the leader, about one person's link.
+      theirRefused: function (whose) { return whose + '’s app will not open inside another page. Use Open in a new tab, or ask them to share their screen.'; },
+      theirUnreachable: function (whose) { return whose + '’s address says not found. Ask them to check it opens, or to share their screen.'; },
+      askedAddress: 'Asked for their app’s address'
+    },
+    open: {
+      work: 'Show your work',
+      workLink: 'Share a link',
+      workLinkLine: 'Everyone gets their own copy to click in.',
+      workAddress: 'A link to your work',
+      workScreen: 'Share my screen',
+      workRefused: 'That link will not open inside another page, so share your screen instead.',
+      workUnreachable: 'That link says not found right now, so check that it opens in a new tab, or share your screen instead.',
+      workShown: 'Everyone is seeing your work.',
+      workOffer: 'Offer it',
+      workChange: 'Change it',
+      workOffered: 'Offered. Your leader chooses what goes on the stage.',
+      theirRefused: function (whose) { return whose + '’s link will not open inside another page. Use Open in a new tab, or ask them to share their screen.'; },
+      theirUnreachable: function (whose) { return whose + '’s link says not found. Ask them to check it opens, or to share their screen.'; },
+      askedAddress: 'Asked for a link to their work',
+      // The leader's tool that asks everyone for their work, and its button.
+      askWork: 'Ask for work',
+      askWorkButton: 'Ask everyone for their work',
+      // Who runs the session (lexicon: leader, never host on screen).
+      takeOver: 'Take over as leader',
+      makeLeader: 'Make leader',
+      pageFrom: 'A page from the leader',
+      pageFailed: 'This page could not be loaded.',
+      // Before anyone starts.
+      lobbyLine: 'Slides, questions, votes, websites, videos, and breakout rooms, for everyone here.',
+      lobbyFree: 'Free, with no account. Nothing is kept after the call.',
+      home: 'Your home',
+      // A link pasted into Show a website that could not be shown.
+      linkNotFound: 'That link cannot be found. It needs to be public.',
+      linkNoAnswer: 'That site did not answer. Try again in a minute.',
+      linkNoSite: 'That link has no website yet.',
+      linkNoFile: function (file) { return 'That link has no ' + file + '.'; },
+      noSites: 'No sites yet.',
+      // People who open the room's page instead of the add-on.
+      withoutAddon: 'Without the add-on',
+      withoutAddonOpen: 'Without the add-on, open',
+      // The stage when the session ends.
+      endKicker: 'Made with Human Shaped',
+      endTitle: 'Thank you for being here.',
+      endLine: 'These tools are free in any Google Meet call.',
+      endLink: 'Use it in your own call'
+    }
+  };
+  function words(kind) { return WORDS[kind === 'cohort' ? 'cohort' : 'open']; }
+  // The words an open room never shows (the rule in ADDON-DESIGN.md).
+  var NEVER_OPEN = /\b(apps?|github|repositor(?:y|ies)|cohorts?)\b/i;
+  var lib = { WORDS: WORDS, words: words, NEVER_OPEN: NEVER_OPEN };
+  if (typeof module !== 'undefined' && module.exports) module.exports = lib;
+  else root.PanelWords = lib;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

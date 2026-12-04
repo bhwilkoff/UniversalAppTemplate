@@ -83,8 +83,8 @@
   // ------------------------------------------------------------------
 
   var QUESTION_KINDS = [
-    { key: 'choice', name: 'Choose one', line: 'Everyone picks one of a few choices.', choices: true },
-    { key: 'multi', name: 'Choose any', line: 'Everyone picks as many of the choices as fit.', choices: true },
+    { key: 'choice', name: 'One choice', line: 'Everyone picks one of a few choices.', choices: true },
+    { key: 'multi', name: 'Several choices', line: 'Everyone picks as many of the choices as fit.', choices: true },
     { key: 'scale', name: 'A scale', line: 'Everyone picks a point on a scale, from three to ten points long.', points: true },
     { key: 'words', name: 'A few words', line: 'Everyone gives a word or a few, and the words show together, largest where most people agree.' },
     { key: 'rank', name: 'Put in order', line: 'Everyone puts the choices in their own order, first to last.', choices: true },

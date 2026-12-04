@@ -23,7 +23,7 @@
   // The kind's word in the run of show: short, one per kind.
   var KIND_WORD = {
     slides: 'Slides', writing: 'Writing', question: 'Question', board: 'Board', rooms: 'Rooms', show: 'Showing',
-    'break': 'Break', video: 'Video', vote: 'Vote', page: 'Website', card: 'Card', clock: 'Timer', workbook: 'Workbook', other: 'Part'
+    'break': 'Break', video: 'Video', vote: 'Vote', page: 'Website', card: 'Instructions', clock: 'Timer', workbook: 'Workbook', other: 'Part'
   };
   // A model shares a website's card but is named for what it is.
   function kindWord(part) { return part && part.kind === 'model' ? 'Model' : KIND_WORD[cardKind(part)] || 'Part'; }

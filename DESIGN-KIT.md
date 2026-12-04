@@ -77,6 +77,9 @@ light and dark.
 | Human Shaped, humanshaped.org | the hub (a metaphor, not a label; Ben, October 22, 2026) |
 | Admin, Roles | Running the hub |
 | A session's parts (PLAN-DESIGN.md, December 2, 2026): Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook; the list of them is the run of show | card (now Instructions), clock (now Timer), model (now Interactive model), scene (in the editor), Put it away |
+| Show your work, Share a link, Ask for work (an open room's showing; ADDON-DESIGN.md, Words for the session in the call) | Show my app, Your app, Try my app (app words are a weekly cohort's only) |
+| leader (whoever runs an open room's session) | host |
+| One choice, Several choices (ways to answer, on the Plan page and in the panel) | Choose one, Choose any, Any choices, Sentences |
 | Overview (an area's first page) | desk, dashboard (the site's metaphors are teaching and performance: run of show, scenes, main stage, rehearsal, the showing; Ben, October 21, 2026) |
 
 ## The parts

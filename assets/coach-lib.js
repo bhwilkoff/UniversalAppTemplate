@@ -20,7 +20,7 @@
     leader: [
       { key: 'now', where: 'panel', target: 'tab:now', text: 'Session is the part that is happening, with your notes for it, then the whole plan. Learners never see your notes.' },
       { key: 'next', where: 'panel', target: 'next', text: 'Next moves everyone’s stage: the next slide, then the next part.', closed: 'Until the main stage is open, this button opens it. Then it moves everyone: the next slide, then the next part.' },
-      { key: 'tools', where: 'panel', target: 'tab:tools', text: 'Tools put things on the stage: a question, someone’s app, the board, or rooms.' }
+      { key: 'tools', where: 'panel', target: 'tab:tools', text: 'Tools put things on the stage: a question, a website, the board, or rooms.' }
     ]
   };
 

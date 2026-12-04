@@ -30,6 +30,10 @@
   var root = document.querySelector('[data-addon]');
   if (!root) return;
   var A = window.AddonLib, lib = window.CohortLib, L = window.LiveLib;
+  // The words for this kind of session (PanelWords): a weekly cohort builds
+  // apps; a cohort of its own shape is any course, and takes the open room's.
+  function sessionKind() { return S.cohort && S.cohort.schedule === 'custom' ? 'open' : 'cohort'; }
+  function W() { return window.PanelWords.words(sessionKind()); }
   var cfg = window.MEET_ADDON || {};
   var POLL = 15000;
 
@@ -1560,7 +1564,7 @@
     var g = A.learnerSees({
       title: part ? part.name : lib.sessionTitle(S.session, S.cohort),
       what: A.learnerWhat(part, (S.list || [])[0]),
-      question: k ? { prompt: k.prompt, kind: kind, labels: kind === 'scale' ? L.scaleLabels(k) : k.choices } : null,
+      question: k ? { prompt: k.prompt, kind: kind, labels: kind === 'scale' ? L.scaleLabels(k) : k.choices, points: k.points } : null,
       reflection: !!(part && part.kind === 'reflection'),
       showing: S.svc && S.svc.showing ? S.svc.showing() : null, questions: svcQuestions(), model: svcModelUse(),
       rooms: !!st.rooms, presenter: presenter, custom: !!(S.cohort && S.cohort.schedule === 'custom'),
@@ -1577,7 +1581,7 @@
         L.queue(S.items || []).waiting.forEach(function (x) { queued[x.user_id] = true; });
         var people = r.here.map(function (x) { return { id: x.id, name: x.name, app: (S.people.filter(function (p) { return p.user_id === x.id; })[0] || {}).app_url || null }; });
         people.forEach(function (p) { if (p.app && !queued[p.id] && !(S.siteVerdicts && S.siteVerdicts[p.app])) siteVerdict(p.app); });
-        who = who.concat(A.workVariants(people, queued, knownVerdict));
+        who = who.concat(A.workVariants(people, queued, knownVerdict, sessionKind()));
       }
     }
     window.LearnerGlance.draw(S.glance, g, who);
@@ -2995,7 +2999,7 @@
       go.disabled = true;
       said.textContent = A.needsSiteCheck(c.url) ? 'Checking the address…' : '';
       siteVerdict(c.url).then(function (v) {
-        if (!v.ok) { go.disabled = false; said.textContent = A.siteWords(v); return; }
+        if (!v.ok) { go.disabled = false; said.textContent = A.siteWords(v, null, sessionKind()); return; }
         return db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: c.kind, url: c.url, note: note.value.trim() || null }).then(function (r) {
           go.disabled = false;
           if (r.error) { said.textContent = 'Not added: ' + r.error.message; return; }
@@ -3106,12 +3110,12 @@
     // opens up for everybody"). Folded to one line until it is wanted.
     if (S.appSection) {
       S.appSum.hidden = lead;
-      S.appSum.replaceChildren(el('span', 'p2-work-name', 'Show your work'));
+      S.appSum.replaceChildren(el('span', 'p2-work-name', W().work));
       if (app) S.appSum.appendChild(el('span', 'p2-work-app', app.label));
       if (S.appSection.open !== (work !== 'folded')) S.appSection.open = work !== 'folded';
     }
-    if (lead || !S.appSection) box.appendChild(el('h3', 'p2-label', 'Show your work'));
-    if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : 'Everyone is seeing your app.')); return; }
+    if (lead || !S.appSection) box.appendChild(el('h3', 'p2-label', W().work));
+    if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : W().workShown)); return; }
     if (queued) {
       box.appendChild(el('p', 'p2-state', isScreen ? 'Your leader sees your screen is ready.' : 'Your leader sees you are ready.'));
       box.appendChild(button('Take it back', 'btn-secondary small', function () { db.from('live_queue').delete().eq('id', queued.id).then(function () { refreshLive(); }); }));
@@ -3124,12 +3128,12 @@
     if (!app) {
       // No address yet: add it here, without leaving the call.
       var f = el('form', 'p2-ask-form'), input = el('input'), said = el('span', 'small');
-      input.type = 'url'; input.placeholder = 'https://'; input.setAttribute('aria-label', 'Your app’s address');
+      input.type = 'url'; input.placeholder = 'https://'; input.setAttribute('aria-label', W().workAddress);
       if (S.editApp && S.myApp) input.value = S.myApp;
       var go = el('button', 'btn-secondary small', 'Save'); go.type = 'submit';
       said.setAttribute('role', 'status');
       f.appendChild(input); f.appendChild(go);
-      page.appendChild(el('p', 'p2-label', 'Your app’s address'));
+      page.appendChild(el('p', 'p2-label', W().workAddress));
       page.appendChild(f); page.appendChild(said);
       f.addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -3155,9 +3159,9 @@
       });
     } else {
       var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
-      var show = button('Show my app to everyone', lead && !refused ? 'btn-primary' : 'btn-secondary', function () {
+      var show = button(W().workLink, lead && !refused ? 'btn-primary' : 'btn-secondary', function () {
         show.disabled = true;
-        psaid.textContent = A.needsSiteCheck(app.url) ? 'Checking your app…' : '';
+        psaid.textContent = A.needsSiteCheck(app.url) ? 'Checking that it can be shown…' : '';
         siteVerdict(app.url).then(function (v) {
           if (!v.ok) { drawMyApp(); return; }
           db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: app.kind, url: app.url }).then(function (r) {
@@ -3169,16 +3173,16 @@
       });
       show.disabled = refused;
       page.appendChild(show);
-      page.appendChild(el('p', 'small', 'Everyone gets their own copy to click in, when your site lets itself be shown inside another page.'));
+      page.appendChild(el('p', 'small', W().workLinkLine));
       var addr = el('p', 'small p2-my-address');
       addr.appendChild(document.createTextNode(app.label + ' '));
       addr.appendChild(button('Change it', 'link-button', function () { S.editApp = true; drawMyApp(); }));
       page.appendChild(addr);
-      if (refused) psaid.textContent = A.siteWords(verdict);
+      if (refused) psaid.textContent = A.siteWords(verdict, null, sessionKind());
       page.appendChild(psaid);
     }
     var screen = el('div', 'p2-choice');
-    screen.appendChild(button('Share my screen', lead && refused ? 'btn-primary' : 'btn-secondary', function () { openShare(); drawMyApp(); }));
+    screen.appendChild(button(W().workScreen, lead && refused ? 'btn-primary' : 'btn-secondary', function () { openShare(); drawMyApp(); }));
     screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click.'));
     if (S.shareBlocked) screen.appendChild(shareBlockedNote());
     box.appendChild(screen);
@@ -3275,7 +3279,7 @@
     var v = S.siteVerdicts && S.siteVerdicts[url];
     return v && typeof v.then !== 'function' ? v : null;
   }
-  function siteProblem(c, who) { return A.siteWords(c, who); }
+  function siteProblem(c, who) { return A.siteWords(c, who, sessionKind()); }
   function showChecked(url, who, said, go) {
     said.textContent = A.needsSiteCheck(url) ? 'Checking the address…' : '';
     return checkSite(url).then(function (c) { said.textContent = siteProblem(c, who); if (c.ok) go(); });
@@ -3938,7 +3942,8 @@
     var parsed = L.parseQuestion(f);
     if (parsed.error) { $('[data-ask-status]').textContent = parsed.error; return; }
     ask([Object.assign({ question_id: f.question_id, show_tally: $('[data-ask-tally]').checked, see_after: $('[data-ask-after]').checked }, parsed)]).then(function (ok) {
-      if (ok) { askFields.reset(); if (S.fitTally) S.fitTally(); }
+      // See the answers after answering is chosen for one question; the next starts unticked (ADDON-DESIGN.md).
+      if (ok) { askFields.reset(); $('[data-ask-after]').checked = false; if (S.fitTally) S.fitTally(); }
     });
   });
   $('[data-ask-closing]').addEventListener('click', function () {
@@ -4001,7 +4006,7 @@
       });
     }));
     else acts.appendChild(button('Ask it now', 'btn-primary', function () {
-      ask([Object.assign({ show_tally: $('[data-ask-tally]').checked, see_after: $('[data-ask-after]').checked || !!q.see_after }, q)], status);
+      ask([Object.assign({ show_tally: $('[data-ask-tally]').checked, see_after: !!q.see_after }, q)], status);
     }));
     acts.appendChild(status);
     box.appendChild(acts);
@@ -4337,7 +4342,7 @@
     return n;
   }
   function showMineButton() {
-    return S.mineApp ? Array.prototype.filter.call(S.mineApp.querySelectorAll('button'), function (b) { return /^Show my app/.test(b.textContent || ''); })[0] || null : null;
+    return S.mineApp ? Array.prototype.filter.call(S.mineApp.querySelectorAll('button'), function (b) { return (b.textContent || '') === W().workLink; })[0] || null : null;
   }
   function toStage(step) {
     if (!stageThere() || !CL) return;

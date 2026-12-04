@@ -11,6 +11,9 @@
   if (root) root.classList.add('has-strip');
   if (!root) return;
   var A = window.AddonLib, L = window.LiveLib;
+  // An open room's words on its stage (PanelWords): its welcome and its end.
+  var W = window.PanelWords.words('open');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-w]'), function (n) { var t = W[n.getAttribute('data-w')]; if (typeof t === 'string') n.textContent = t; });
   var cfg = window.MEET_ADDON || {};
   var view = null, last = '', heard = false;
 
@@ -1197,7 +1200,7 @@
     pageKey = key;
     flushCopy(model); model = null;
     var f = document.createElement('iframe');
-    f.title = p.name || 'A page from the host';
+    f.title = p.name || W.pageFrom;
     box.replaceChildren(f);
     // A model from Ideas at Play is CC BY 4.0: its title, author, version,
     // source, and license (linked) show with it on every stage, and a copy
@@ -1249,7 +1252,7 @@
       if (!r.ok) throw new Error(String(r.status));
       return r.text();
     }).then(function (h) { f.srcdoc = RL.withBase(h, RL.assetBase(p, p.sha, file)); }, function () {
-      box.replaceChildren(el('p', 'stage-quiet', 'This page could not be loaded from its repository.'));
+      box.replaceChildren(el('p', 'stage-quiet', W.pageFailed));
     });
   }
 

@@ -14,6 +14,17 @@
     if (s.kind === 'follow') { box.appendChild(el('p', 'p2-glance-what', s.title)); return box; }
     box.appendChild(el('p', s.kind === 'question' ? 'p2-glance-q' : 'p2-glance-sub', s.title));
     var row = el('div', 'p2-glance-row');
+    if (s.kind === 'question' && s.piles) {
+      // A sort: its piles as the buttons, and how many cards go into them.
+      row.appendChild(el('span', 'p2-glance-key', 'Piles'));
+      s.piles.forEach(function (c) { row.appendChild(mock(c, false)); });
+      box.appendChild(row);
+      var cards = el('p', 'p2-glance-line');
+      cards.appendChild(el('span', 'p2-glance-key', 'Cards'));
+      cards.appendChild(el('span', null, s.cards.length + ' to sort: ' + s.cards.slice(0, 3).join(', ') + (s.cards.length > 3 ? ', and ' + (s.cards.length - 3) + ' more' : '')));
+      box.appendChild(cards);
+      return box;
+    }
     if (s.kind === 'question' && s.writes) row.appendChild(el('span', 'p2-glance-field', 'Your answer'));
     else if (s.kind === 'question') {
       s.choices.slice(0, MAX_CHOICES).forEach(function (c) { row.appendChild(mock(c, false)); });

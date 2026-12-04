@@ -4,6 +4,8 @@
 // stays here is the host's own talk, notes, and repository, in this browser.
 (function () {
   var R = window.RoomLib, SL = window.SlidesLib, L = window.LiveLib, RX = window.ReactLib, A = window.AddonLib;
+  // The open room's words (PanelWords): no app, GitHub, cohort, or repository.
+  var W = window.PanelWords.words('open');
   var TALK = 'hs-room-talk', REPO = 'hs-room-repo', EDIT = 'hs-room-edit', GH = 'hs-room-github', DRIVE = 'hs-room-drive', PLAN = 'hs-room-plan', AUTO = 'hs-room-start';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function btn(label, cls, fn) { var b = el('button', cls || 'btn-secondary', label); b.type = 'button'; b.addEventListener('click', fn); return b; }
@@ -238,12 +240,12 @@
       var joining = !!o.stageHere && !ended;
       s.appendChild(el('h1', null, ended ? 'That session has ended.' : joining ? 'The session has not started yet.' : 'Teach this call together.'));
       if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
-      s.appendChild(el('p', 'small', joining ? 'It appears here when someone in the call starts it.' : 'Slides, questions, a vote on ideas, and websites you build, for everyone here.'));
+      s.appendChild(el('p', 'small', joining ? 'It appears here when someone in the call starts it.' : W.lobbyLine));
       var input = field('input', 'Your name', client.name());
       input.maxLength = 60; input.autocomplete = 'name';
       s.appendChild(input);
       s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'btn-secondary' : 'btn-primary', startRoom));
-      s.appendChild(el('p', 'small', 'Free, with no account. The room is erased when the call ends.'));
+      s.appendChild(el('p', 'small', W.lobbyFree));
       s.appendChild(status);
       s.appendChild(sessionsPick());
       s.appendChild(links());
@@ -337,8 +339,7 @@
     }
     function links() {
       var p = el('p', 'open-links small');
-      p.appendChild(out('Learn to build this way', '/cohorts/'));
-      if (person.member) p.appendChild(out('Your cohorts', '/'));
+      if (person.member) p.appendChild(out(W.home, '/'));
       else if (o.signIn) { var b = btn('Sign in', 'link-button', o.signIn); p.appendChild(b); }
       return p;
     }
@@ -453,14 +454,14 @@
     var workRefused = false;
     function offerWork(pane) {
       var box = el('section', 'p2-group open-works');
-      box.appendChild(el('h2', null, 'Show your work'));
+      box.appendChild(el('h2', null, W.work));
       var page = el('div', 'open-work-choice');
-      page.appendChild(el('h3', null, 'Show my app to everyone'));
-      page.appendChild(el('p', 'small', 'Everyone gets their own copy to click in, when your site lets itself be shown inside another page.'));
-      var f = el('form', 'open-add'), i = field('input', 'Its address', myWork || '');
+      page.appendChild(el('h3', null, W.workLink));
+      page.appendChild(el('p', 'small', W.workLinkLine));
+      var f = el('form', 'open-add'), i = field('input', W.workAddress, myWork || '');
       i.type = 'url'; i.placeholder = 'https://'; i.maxLength = 2000;
       f.appendChild(i);
-      var s = el('button', workRefused ? 'btn-secondary' : 'btn-primary', myWork ? 'Change it' : 'Offer it'); s.type = 'submit'; f.appendChild(s);
+      var s = el('button', workRefused ? 'btn-secondary' : 'btn-primary', myWork ? W.workChange : W.workOffer); s.type = 'submit'; f.appendChild(s);
       var said = el('p', 'small'); said.setAttribute('role', 'status');
       f.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -470,7 +471,7 @@
         canFrame(href).then(function (c) {
           if (!c.ok) {
             workRefused = c.text.indexOf('does not allow') >= 0;
-            said.textContent = workRefused ? 'Your app will not open inside another page, so share your screen instead.' : c.text;
+            said.textContent = workRefused ? W.workRefused : c.text;
             screen.classList.toggle('is-next', workRefused);
             return;
           }
@@ -481,12 +482,12 @@
       page.appendChild(f);
       page.appendChild(said);
       if (myWork) {
-        page.appendChild(el('p', 'small', 'Offered. The host chooses what goes on the stage.'));
+        page.appendChild(el('p', 'small', W.workOffered));
         page.appendChild(btn('Take it back', 'link-button', function () { send({ t: 'work', url: '' }); }));
       }
       box.appendChild(page);
       var screen = el('div', 'open-work-choice' + (workRefused ? ' is-next' : ''));
-      screen.appendChild(el('h3', null, 'Share my screen'));
+      screen.appendChild(el('h3', null, W.workScreen));
       screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click. Use Share screen at the foot of the Meet window.'));
       box.appendChild(screen);
       pane.appendChild(box);
@@ -1016,7 +1017,7 @@
         nameField(who);
         pane.appendChild(who);
       }
-      if (room.canTakeOver) pane.appendChild(btn('Take over as host', 'btn-secondary', function () { send({ t: 'claim' }); }));
+      if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'btn-secondary', function () { send({ t: 'claim' }); }));
       // The host's Everyone else sees card is drawn from the same list.
       var parts = A.guestParts(room);
       function has(k) { return parts.indexOf(k) >= 0; }
@@ -1134,8 +1135,8 @@
 
     function latest(r) {
       return fetch(R.commitUrl(r), { cache: 'no-cache', headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
-        if (res.status === 404) throw new Error('GitHub cannot find that repository. It needs to be public.');
-        if (!res.ok) throw new Error('GitHub did not answer. Try again in a minute.');
+        if (res.status === 404) throw new Error(W.linkNotFound);
+        if (!res.ok) throw new Error(W.linkNoAnswer);
         return res.json();
       }).then(function (c) { return c.sha; });
     }
@@ -1208,9 +1209,7 @@
       if (pics.length) pane.appendChild(grid);
       pane.appendChild(slideLine);
       if (window.MyDrive) { var mine2 = el('div', 'p2-group'); pane.appendChild(mine2); drawDrive(mine2); }
-      var keep = el('div', 'p2-group');
-      pane.appendChild(keep);
-      drawKeep(keep);
+      if (!get(DRIVE)) pane.appendChild(el('p', 'small', 'Until you keep them in your Drive, they stay in this browser.'));
     }
     // Keep them in your Drive (MyDrive): a file you own in a "Human Shaped
     // sessions" folder, through the Google account you already use in Meet.
@@ -1257,46 +1256,11 @@
         box.appendChild(ul);
       }
     }
-    function drawKeep(keep) {
-      var line = slideLine;
-      keep.appendChild(el('h2', null, 'Or keep them in GitHub'));
-      if (repo) {
-        keep.appendChild(el('p', 'small', repo.name));
-        var acts = el('div', 'open-acts');
-        acts.appendChild(btn('Load talk.md', 'btn-secondary', function () {
-          line.textContent = 'Loading…';
-          latest(repo).then(function (sha) { return fetch(R.rawUrl(repo, sha, 'talk.md')); }).then(function (r) {
-            if (!r.ok) throw new Error('That repository has no talk.md.');
-            return r.text();
-          }).then(function (t) { talk = t; put(TALK, t); sendTalk(room.show === 'slides'); line.textContent = 'Loaded.'; slidesKey = null; drawSlides(); }, function (e) { line.textContent = e.message; });
-        }));
-        acts.appendChild(btn('Copy as text', 'btn-secondary', function () {
-          Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(talk) : Promise.reject()).then(function () { line.textContent = 'Copied. Paste them into talk.md on GitHub.'; }, function () { line.textContent = 'This browser would not copy. Use Edit as text on your stage.'; });
-        }));
-        keep.appendChild(acts);
-        keep.appendChild(out('Edit talk.md on GitHub', R.editUrl(repo, 'talk.md')));
-        keep.appendChild(btn('Use a different repository', 'link-button', function () { repo = null; put(REPO, ''); slidesKey = null; drawSlides(); }));
-        return;
-      }
-      if (!get(DRIVE)) keep.appendChild(el('p', 'small', 'Until then, they stay in this browser.'));
-      keep.appendChild(out('Make my repository', R.TEMPLATE, 'btn-secondary'));
-      var f = el('form', 'open-add'), i = field('input', 'yourname/repository');
-      f.appendChild(i);
-      var s = el('button', 'btn-secondary', 'Connect'); s.type = 'submit'; f.appendChild(s);
-      f.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var r = R.repoOf(i.value);
-        if (!r) return (line.textContent = 'Write it as yourname/repository.');
-        latest(r).then(function () { repo = r; put(REPO, r.name); line.textContent = ''; slidesKey = null; drawSlides(); }, function (x) { line.textContent = x.message; });
-      });
-      keep.appendChild(f);
-    }
-
     // --------------------------------------------------------------
     // Tools
     // --------------------------------------------------------------
 
-    var TOOLS = [['question', 'Question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['video', 'Show a video', 'play'], ['work', 'Show your work', 'app-window'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Timer', 'clock'], ['message', 'Instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
+    var TOOLS = [['question', 'Ask a question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['video', 'Show a video', 'play'], ['work', 'Ask for work', 'hand-tap'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Start a timer', 'clock'], ['message', 'Put up instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
     function drawTools() {
       var pane = paneFor('kit');
       if (!pane) return;
@@ -1451,7 +1415,7 @@
     }
     function workTool(pane) {
       if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'btn-secondary', function () { send({ t: 'works', open: false }); done(); }));
-      pane.appendChild(btn('Ask everyone for their work', 'btn-primary', function () { send({ t: 'works', open: true }); done(); }));
+      pane.appendChild(btn(W.askWorkButton, 'btn-primary', function () { send({ t: 'works', open: true }); done(); }));
     }
     // A model from Ideas at Play on every stage, used one of three ways (ModelPicker, ModelModes).
     // While a model is up its radios show how it is used now; before, the host's last pick.
@@ -1475,7 +1439,8 @@
     }
 
     function questionTool(pane, line) {
-      var kinds = [['choice', 'One choice'], ['multi', 'Any choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'Sentences'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups']], kind = 'choice';
+      // One name for each way to answer, the Plan page's and the panel's (LiveLib.QUESTION_KINDS).
+      var kinds = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort'].map(function (k) { return [k, L.questionKind(k).name]; }), kind = 'choice';
       var prompt = field('textarea', 'Your question'); prompt.rows = 2; prompt.maxLength = 500;
       var choices = field('textarea', 'Choices, one on each line'); choices.rows = 3;
       var low = field('input', 'Low end, optional'), high = field('input', 'High end, optional');
@@ -1527,8 +1492,8 @@
     var sites = { owner: null, list: null, error: '' };
     function api(path) {
       return fetch('https://api.github.com/' + path, { headers: { Accept: 'application/vnd.github+json' } }).then(function (res) {
-        if (res.status === 404) throw new Error('GitHub cannot find that. It needs to be public.');
-        if (!res.ok) throw new Error('GitHub did not answer. Try again in a minute.');
+        if (res.status === 404) throw new Error(W.linkNotFound);
+        if (!res.ok) throw new Error(W.linkNoAnswer);
         return res.json();
       });
     }
@@ -1568,7 +1533,7 @@
         var file = R.pageFile(x.path);
         return latest(x).then(function (sha) {
           return fetch(R.rawUrl(x, sha, file), { method: 'HEAD' }).then(function (h) {
-            if (!h.ok) throw new Error(x.path ? 'That repository has no ' + file + '.' : 'That repository has no website yet: no GitHub Pages site and no index.html.');
+            if (!h.ok) throw new Error(x.path ? W.linkNoFile(file) : W.linkNoSite);
             newSha = null; send({ t: 'page', owner: x.owner, repo: x.repo, sha: sha, path: file }); done();
           });
         });
@@ -1590,9 +1555,10 @@
       var g = el('div', 'p2-group');
       var owner = githubName();
       if (owner && sites.owner !== owner && !sites.error) { loadSites(owner, function () { if (tool === 'site') drawTools(); }); }
-      g.appendChild(el('h2', null, owner ? 'Sites by ' + owner : 'Your sites'));
-      if (owner && sites.owner === owner && sites.list) {
-        if (!sites.list.length) g.appendChild(el('p', 'small', 'No GitHub Pages sites yet.'));
+      if (!owner) return;
+      g.appendChild(el('h2', null, owner === person.github ? 'Your sites' : 'Sites by ' + owner));
+      if (sites.owner === owner && sites.list) {
+        if (!sites.list.length) g.appendChild(el('p', 'small', W.noSites));
         var ul = el('ul', 'open-sites');
         sites.list.forEach(function (x) {
           var li = el('li'), b = el('button', 'open-site'); b.type = 'button';
@@ -1602,24 +1568,10 @@
           li.appendChild(b); ul.appendChild(li);
         });
         g.appendChild(ul);
-      } else if (owner && !sites.error) {
-        g.appendChild(el('p', 'small', 'Looking on GitHub…'));
+      } else if (!sites.error) {
+        g.appendChild(el('p', 'small', 'Looking…'));
       }
       if (sites.error) g.appendChild(el('p', 'small', sites.error));
-      var who = el('form', 'open-add'), n = field('input', 'Your GitHub username'); n.autocomplete = 'off';
-      var find = el('button', 'btn-secondary', owner ? 'Change' : 'Find'); find.type = 'submit';
-      who.appendChild(n); who.appendChild(find);
-      who.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var v = n.value.trim().replace(/^@/, '');
-        if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(v)) return (line.textContent = 'Write just the username.');
-        loadSites(v, function () { drawTools(); });
-      });
-      if (!owner || sites.error) g.appendChild(who);
-      else {
-        var change = btn('Someone else’s sites', 'link-button', function () { g.replaceChildren(el('h2', null, 'Your sites')); g.appendChild(who); n.focus(); });
-        g.appendChild(change);
-      }
       pane.appendChild(g);
     }
     function clockTool(pane) {
@@ -1689,13 +1641,13 @@
       room.people.forEach(function (p) {
         var li = el('li');
         li.appendChild(el('span', null, (p.name || 'Guest') + (p.id === you ? ' (you)' : '')));
-        if (p.id !== you) li.appendChild(btn('Make host', 'link-button', function () { send({ t: 'hand', to: p.id, name: p.name }); }));
+        if (p.id !== you) li.appendChild(btn(W.makeLeader, 'link-button', function () { send({ t: 'hand', to: p.id, name: p.name }); }));
         ul.appendChild(li);
       });
       inRoom.appendChild(ul);
       pane.appendChild(inRoom);
       var g = el('div', 'p2-group');
-      g.appendChild(el('h2', null, 'On a phone, or without the add-on'));
+      g.appendChild(el('h2', null, W.withoutAddon));
       var url = R.link(location.origin, o.code);
       g.appendChild(el('p', 'small open-link', url));
       var copy = btn('Copy the link', 'btn-secondary', function () {
@@ -1710,7 +1662,7 @@
         end.appendChild(el('p', 'small', L.counted(room.wbCount, 'person’s', 'people’s') + ' answers to ' + wb.title + ' are not saved. Ending erases them.'));
         end.appendChild(btn('Save everyone’s answers to my Drive', 'btn-secondary', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
       }
-      end.appendChild(btn(confirmEnd ? 'Yes, end it and erase the room' : 'End the session', 'btn-secondary', function () {
+      end.appendChild(btn(confirmEnd ? 'Yes, end it and erase everything' : 'End the session', 'btn-secondary', function () {
         if (!confirmEnd) { confirmEnd = true; return drawPeople(); }
         confirmEnd = false; send({ t: 'end' });
       }));
@@ -1724,10 +1676,6 @@
       g.appendChild(el('h2', null, 'Run your own'));
       g.appendChild(el('p', 'small', 'Free in any Google Meet call, from Activities.'));
       pane.appendChild(g);
-      var c = el('div', 'p2-group');
-      c.appendChild(el('h2', null, 'Learn to build'));
-      c.appendChild(el('p', 'small', 'Our free cohorts teach people to build their own app.'));
-      pane.appendChild(c);
       pane.appendChild(links());
     }
     function buildReactions() {

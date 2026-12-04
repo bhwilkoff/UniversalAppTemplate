@@ -55,8 +55,11 @@ test('on a showing part, Show your work leads with its two named choices, and th
   const g = lib.learnerSees({ presenter: true, custom: true, stage: { on: true, view: { mode: 'scene', scene: {} } } });
   assert.equal(g.sections[0].kind, 'work');
   assert.equal(g.sections[0].full, true);
-  assert.deepEqual(g.sections[0].choices, [{ label: 'Show my app to everyone', filled: true }, { label: 'Share my screen', filled: false }]);
+  // A cohort of its own shape is any course, so its link is to work, not an app (PanelWords).
+  assert.deepEqual(g.sections[0].choices, [{ label: 'Share a link', filled: true }, { label: 'Share my screen', filled: false }]);
   assert.equal(g.sections.filter((s) => s.kind === 'work').length, 1);
+  const weekly = lib.learnerSees({ presenter: true, stage: { on: true, view: { mode: 'scene', scene: {} } } });
+  assert.deepEqual(weekly.sections[0].choices, [{ label: 'Show my app to everyone', filled: true }, { label: 'Share my screen', filled: false }]);
 });
 
 test('with nothing asked, the top section is drawn whole: Show your work, or Ask your leader without an app section', () => {
