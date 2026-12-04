@@ -121,6 +121,8 @@ Build (each: design rule first, build, test in a real call, log):
   - In a room call, only "Ask your leader to come", with the leader's room list reading both signals.
   - Once a name is set, the panel shows nothing about it (the account page changes it).
   - Show your work stays folded except on its part.
+- **Fresh calls for breakouts (Dec 4), Ben's words:** "I want new google meet calls to be generated for breakouts whenever breakouts are added to a session either from the plan page or from a human shaped session that is being developed on the fly (with the tools in the add-on)." So: no switch, on everywhere, the pool only as a silent fallback, for cohort rooms and open rooms alike.
+- **Room presence (Dec 4):** add-on presence only; no Pub/Sub.
 - **Done earlier:** six Chrome test profiles (Dec 3). Not now: a Chrome extension that moves people between calls.
 
 ## Tick log
