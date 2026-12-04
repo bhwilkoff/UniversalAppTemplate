@@ -15,6 +15,14 @@
 // aloud and posted it in the chat, and while it runs everyone sees
 // "recording" in the panel (the same signal the cue used to send by hand).
 //
+// Room mode (/record/?c=…&s=…&g=<room>, K5 route a; Ben, December 4, 2026):
+// someone in a breakout room records that room's own Meet tab, after its
+// leader asked at launch. It needs the person signed in and in the room,
+// because start_room_recording is what lets a Not this time pressed first
+// stop it; it sends no cohort-wide recording notice (the room's panels show
+// their own line from room_recordings), and the file goes to that room's
+// row, never to the session's recording, so nothing reads it.
+//
 // Signing in: this window's own humanshaped.org sign-in, or the panel's,
 // handed over with postMessage from the window that opened it (the same
 // handoff as /account/?handoff=meet, in the other direction). Without
@@ -29,9 +37,9 @@
   function show(state) { root.querySelectorAll('[data-state]').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
 
   var params = new URLSearchParams(location.search);
-  var slug = params.get('c') || '', number = Number(params.get('s'));
+  var slug = params.get('c') || '', number = Number(params.get('s')), room = params.get('g') || '';
   var db = window.HUB.client ? window.HUB.client() : window.supabase.createClient(window.HUB.url, window.HUB.key);
-  var K = { me: null, email: null, cohort: null, session: null, leading: false };
+  var K = { me: null, email: null, cohort: null, session: null, leading: false, group: null };
   var rec = null;   // the recording in progress
 
   // ------------------------------------------------------------------
@@ -74,20 +82,39 @@
         K.cohort = c.data;
         return Promise.all([
           db.from('sessions').select('id, number, title, recording_url').eq('cohort_id', c.data.id).eq('number', number).maybeSingle(),
-          db.from('cohort_teachers').select('user_id').eq('cohort_id', c.data.id).eq('user_id', K.me.id)
+          db.from('cohort_teachers').select('user_id').eq('cohort_id', c.data.id).eq('user_id', K.me.id),
+          room ? db.from('groups').select('id, cohort_id, name, breakout, ended_at, record_asked').eq('id', room).maybeSingle() : null
         ]).then(function (res) {
           K.session = res[0].data || null;
           K.leading = !!(res[1].data && res[1].data.length);
+          K.group = res[2] && res[2].data && res[2].data.cohort_id === c.data.id ? res[2].data : null;
         });
       });
     }).catch(function () { return null; });
   }
 
+  function sessionName() { return K.cohort.schedule === 'custom' ? 'Session ' + number : number === 0 ? 'Prep' : 'Week ' + number; }
+  // In room mode nothing records until this room can: its leader asked, it
+  // is still open, and this person is signed in.
+  var roomBlocked = '';
   function drawReady() {
     var title = K.cohort ? K.cohort.title : '';
-    $('[data-where]').textContent = K.cohort ? (K.cohort.schedule === 'custom' ? 'Session ' + number : number === 0 ? 'Prep' : 'Week ' + number) + ', ' + title : 'Record the session';
-    $('[data-notice]').textContent = R.notice(title);
     var note = $('[data-signin-note]');
+    if (room) {
+      document.title = 'Record this room | Human Shaped';
+      $('[data-heading]').textContent = 'Record this room';
+      $('[data-where]').textContent = K.group && K.cohort ? K.group.name + ', ' + sessionName() : 'Record this room';
+      $('[data-notice]').textContent = R.roomNotice(K.group ? K.group.name : '');
+      $('[data-pick]').textContent = 'Then choose this room’s Meet tab, with “Also share tab audio” on.';
+      roomBlocked = !K.me ? 'Sign in from your panel in Meet first, so that anyone in this room can still say Not this time.'
+        : !K.group || !K.group.breakout || K.group.ended_at ? 'This room is not open any more, so there is nothing to record.'
+        : !K.group.record_asked ? 'Your leader has not asked for this room to be recorded.' : '';
+      if (roomBlocked) { note.hidden = false; note.textContent = roomBlocked; $('[data-told]').disabled = true; }
+      show('ready');
+      return;
+    }
+    $('[data-where]').textContent = K.cohort ? sessionName() + ', ' + title : 'Record the session';
+    $('[data-notice]').textContent = R.notice(title);
     if (!K.me) { note.hidden = false; note.textContent = 'Not signed in: this records and saves, but cannot show everyone the recording notice or link it from the session page.'; }
     else if (!K.leading || !K.session) { note.hidden = false; note.textContent = 'You do not lead this session: this records and saves, but cannot show everyone the notice or link it.'; }
     show('ready');
@@ -99,13 +126,13 @@
       status.textContent = 'Copied. Paste it into the Meet chat.';
     }, function () { status.textContent = 'Copying did not work here; select the notice and copy it.'; });
   });
-  $('[data-told]').addEventListener('change', function (e) { $('[data-start]').disabled = !e.target.checked; });
+  $('[data-told]').addEventListener('change', function (e) { $('[data-start]').disabled = !e.target.checked || !!roomBlocked; });
 
   // ------------------------------------------------------------------
   // "Recording" for everyone, in the panel and on the main stage
   // ------------------------------------------------------------------
 
-  function canSignal() { return !!(K.me && K.leading && K.session && K.cohort); }
+  function canSignal() { return !room && !!(K.me && K.leading && K.session && K.cohort); }
   function signal(on) {
     if (!canSignal()) return Promise.resolve();
     var now = new Date().toISOString();
@@ -152,8 +179,9 @@
     if (!mime || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { status.textContent = 'This browser cannot record a tab. Use Chrome on a computer.'; return; }
     var audio = new AudioContext();
     var controller = window.CaptureController ? new CaptureController() : null;
-    var screen = null, mic = null;
-    status.textContent = 'Choose the Meet tab in the window that opens.';
+    var screen = null, mic = null, recId = null;
+    if (room && roomBlocked) { status.textContent = roomBlocked; return; }
+    status.textContent = room ? 'Choose this room’s Meet tab in the window that opens.' : 'Choose the Meet tab in the window that opens.';
     var options = {
       video: { displaySurface: 'browser', frameRate: 30, width: { max: 1920 }, height: { max: 1080 } },
       audio: { suppressLocalAudioPlayback: false },
@@ -168,6 +196,14 @@
       var video = s.getVideoTracks()[0], settings = video ? video.getSettings() : {};
       var wrong = R.checkCapture(settings.displaySurface, s.getAudioTracks().length);
       if (wrong) { s.getTracks().forEach(function (t) { t.stop(); }); throw new Error(wrong); }
+      // A room's row is made only now, once there is something to record, and
+      // a Not this time pressed before this refuses it.
+      if (!room) return null;
+      return db.rpc('start_room_recording', { room: room }).then(function (r) {
+        if (r.error) throw new Error(r.error.message);
+        recId = r.data;
+      });
+    }).then(function () {
       return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (m) { mic = m; }, function () { mic = null; });
     }).then(function () {
       return audio.resume();
@@ -178,7 +214,8 @@
       var mixed = new MediaStream([screen.getVideoTracks()[0], out.stream.getAudioTracks()[0]]);
       return store().then(function (top) {
         var started = Date.now(), id = String(started);
-        var meta = { id: id, slug: slug, number: number, cohortTitle: K.cohort ? K.cohort.title : '', schedule: K.cohort ? K.cohort.schedule : null, sessionId: K.session ? K.session.id : null, started: started, mime: mime, seconds: 0, bytes: 0, stopped: false, mic: !!mic };
+        var meta = { id: id, slug: slug, number: number, cohortTitle: K.cohort ? K.cohort.title : '', schedule: K.cohort ? K.cohort.schedule : null, sessionId: K.session ? K.session.id : null, started: started, mime: mime, seconds: 0, bytes: 0, stopped: false, mic: !!mic,
+          groupId: room || null, roomName: room && K.group ? K.group.name : null, recId: recId };
         return (top ? top.getDirectoryHandle(id, { create: true }) : Promise.resolve(null)).then(function (dir) {
           begin({ dir: dir, meta: meta, screen: screen, mic: mic, audio: audio, mixed: mixed });
         });
@@ -187,6 +224,7 @@
       if (screen) screen.getTracks().forEach(function (t) { t.stop(); });
       if (mic) mic.getTracks().forEach(function (t) { t.stop(); });
       audio.close();
+      if (recId) db.rpc('finish_room_recording', { recording: recId });
       status.textContent = e && e.name === 'NotAllowedError' ? 'Nothing was chosen, so nothing is recording.' : (e && e.message ? e.message : 'The recording could not start.');
     });
   });
@@ -233,6 +271,7 @@
     r.meta.seconds = (Date.now() - r.meta.started) / 1000;
     rec = null;
     signal(false);
+    if (r.meta.recId) db.rpc('finish_room_recording', { recording: r.meta.recId }).then(function () {}, function () {});
     $('[data-stop-notice]').textContent = R.stopNotice() + ' (Say this aloud.)';
     show('done');
     r.queue.then(function () { return withDuration(r); }).then(function () { return r.dir ? saveMeta(r.dir, r.meta) : null; }).then(function () {
@@ -263,6 +302,12 @@
       return writeFile(r.dir, name, fixed);
     }).catch(function () { return null; });
   }
+
+  // The room's panel asks the recorder to stop when the leader calls
+  // everyone back, so a room is never recorded on the way out.
+  window.addEventListener('message', function (e) {
+    if (room && e.source === window.opener && e.origin === location.origin && e.data && e.data.type === 'hs-record-stop') stop();
+  });
 
   window.addEventListener('beforeunload', function (e) {
     if (rec) { e.preventDefault(); e.returnValue = ''; }
@@ -298,7 +343,7 @@
 
   function drawItem(it, memoryOnly) {
     var m = it.meta, li = el('li', 'record-item');
-    var title = R.fileName(m.cohortTitle, m.number, m.started, m.mime, m.schedule);
+    var title = R.fileName(m.cohortTitle, m.number, m.started, m.mime, m.schedule, m.roomName);
     li.appendChild(el('p', null, title));
     li.appendChild(el('p', 'small', R.duration(m.seconds) + ', ' + R.size(m.bytes) + (m.stopped ? '' : ', stopped early when the window closed') + (m.driveId ? ', in Drive' : '')));
     var acts = el('div', 'actions'), status = el('p', 'small'), bar = el('progress');
@@ -316,7 +361,7 @@
     });
     acts.appendChild(save);
 
-    var up = button('btn-primary', m.driveId ? 'Put it in Drive again' : 'Put it in Drive and on the session page');
+    var up = button('btn-primary', m.driveId ? 'Put it in Drive again' : m.groupId ? 'Put it in Drive for your leaders and this room' : 'Put it in Drive and on the session page');
     up.addEventListener('click', function () {
       if (!D) { status.textContent = 'Drive is not available on this page.'; return; }
       up.disabled = true; status.textContent = 'Connecting Drive…';
@@ -330,20 +375,23 @@
       }).then(function (blob) {
         bar.hidden = false; status.textContent = 'Uploading ' + R.size(blob.size) + '…';
         return D.save(token, blob, {
-          name: title, mime: blob.type, kind: 'session-recording',
-          description: 'A Human Shaped session recording, linked from the cohort’s session page.',
+          name: title, mime: blob.type, kind: m.groupId ? 'room-recording' : 'session-recording',
+          description: m.groupId ? 'A Human Shaped breakout room recording, for the cohort’s leaders and the people in that room.' : 'A Human Shaped session recording, linked from the cohort’s session page.',
           folder: { key: 'recordings', name: 'Human Shaped recordings', description: 'Session recordings from humanshaped.org. Each is linked from its cohort’s session page, and anyone with a recording’s link can watch it.' }
         }, function (p) { bar.value = p; });
       }).then(function (fileId) {
         // Already there when the recorder is meet@ itself; a leader's copy
         // stays theirs and on the session page either way.
-        return D.shareWith(token, fileId, 'meet@humanshaped.org').catch(function (e) { console.log('[record] meet@ not added:', e && e.message); }).then(function () { return fileId; });
+        return D.shareWith(token, fileId, 'meet@humanshaped.org').catch(function (e) { console.log('[record] meet@ not added:', e && e.message); }).then(function () {
+          return m.groupId && m.recId ? shareWithLeaders(token, fileId, m.recId) : null;
+        }).then(function () { return fileId; });
       }).then(function (fileId) {
         m.driveId = fileId;
         var link = R.driveUrl(fileId);
         if (it.dir) saveMeta(it.dir, m);
         status.replaceChildren(document.createTextNode('In Drive: '));
         var a = el('a', null, 'open it'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; status.appendChild(a);
+        if (m.groupId) return roomFile(m, link, status);
         if (!(K.me && K.leading && K.cohort)) { status.appendChild(document.createTextNode('. Sign in as a leader to put it on the session page, or paste the link there.')); return; }
         return db.from('sessions').update({ recording_url: link, recording_started_at: m.started ? new Date(m.started).toISOString() : null }).eq('cohort_id', K.cohort.id).eq('number', m.number).select('id').then(function (r) {
           status.appendChild(document.createTextNode(r.error || !r.data || !r.data.length ? '. It is not on the session page yet; paste the link there.' : ', and it is on the session page.'));
@@ -365,6 +413,24 @@
     li.appendChild(acts); li.appendChild(bar); li.appendChild(status);
     $('[data-list]').appendChild(li);
     $('[data-saved]').hidden = false;
+  }
+
+  // A room's recording goes to the cohort's leaders as well as meet@, as
+  // readers, from the addresses only its recorder may ask for.
+  function shareWithLeaders(token, fileId, recId) {
+    return db.rpc('room_recording_leaders', { recording: recId }).then(function (r) {
+      return Promise.all((r.data || []).map(function (email) {
+        return D.shareWith(token, fileId, email, 'reader').catch(function (e) { console.log('[record] a leader not added:', e && e.message); });
+      }));
+    }, function () { return null; });
+  }
+  // The link goes on the room's own row, which only the cohort's leaders and
+  // that room's members can read on the session page.
+  function roomFile(m, link, status) {
+    if (!m.recId) { status.appendChild(document.createTextNode('. Sign in to put it on the session page for your leaders and this room.')); return null; }
+    return db.rpc('finish_room_recording', { recording: m.recId, link: link }).then(function (r) {
+      status.appendChild(document.createTextNode(r.error ? '. It is not on the session page yet: ' + r.error.message : ', and it is on the session page for your leaders and this room.'));
+    });
   }
 
   load().then(function () { drawReady(); return list(); });

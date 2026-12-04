@@ -3387,6 +3387,80 @@ def main():
     check("and the room's learners read that", b.fetchall() == [(False,)])
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
 
+    # Recording breakout rooms (migration 20261204010000; Ben, December 4, 2026:
+    # the leader turns it on, anyone in the room can say Not this time before it
+    # starts, the leaders and that room watch, and nothing reads it).
+    rae = str(uuid.uuid4())
+    su.execute("reset role")
+    su.execute("insert into auth.users (id, raw_user_meta_data) values (%s, '{\"user_name\": \"rae\", \"provider_id\": \"424242\"}')", (rae,))
+    people["rae"] = rae
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (cc, rae))
+    su.execute("update auth.users set email = 'ben@example.org' where id = %s", (people["ben"],))
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb)", (ss, json.dumps([[people["bea"], rae], [gid]]), json.dumps(["Pricing", "Onboarding"])))
+    su.execute("reset role")
+    su.execute("select name, id from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    rr = dict(su.fetchall())
+    r_pricing, r_onboard = rr["Pricing"], rr["Onboarding"]
+    b = as_user("bea"); b.execute("select record_asked from public.groups where id = %s", (r_pricing,))
+    check("a launched room is not asked to record by default", b.fetchall() == [(False,)])
+    check("nobody records a room the leader did not ask for", not attempt(as_user("bea"), "select public.start_room_recording(%s)", (r_pricing,)))
+    check("a learner cannot ask for the rooms to be recorded",
+          attempt(as_user("bea"), "update public.groups set record_asked = true where id = %s returning id", (r_pricing,)) and last_rows == [])
+    check("a leader asks for this launch's rooms to be recorded",
+          attempt(as_user("ben"), "update public.groups set record_asked = true where cohort_id = %s and breakout and ended_at is null returning id", (cc,)) and len(last_rows) == 2)
+    check("someone in another room cannot decline for this one", not attempt(as_user("gus"), "select public.decline_room_recording(%s)", (r_pricing,)))
+    check("nor start recording it", not attempt(as_user("gus"), "select public.start_room_recording(%s)", (r_pricing,)))
+    check("nor can the leader, who is not in it", not attempt(as_user("ben"), "select public.start_room_recording(%s)", (r_pricing,)))
+    check("an agent cannot start one", not attempt(as_agent("bea"), "select public.start_room_recording(%s)", (r_pricing,)))
+    check("an agent cannot decline", not attempt(as_agent("bea"), "select public.decline_room_recording(%s)", (r_pricing,)))
+    check("no one writes a recording row directly",
+          not attempt(as_user("bea"), "insert into public.room_recordings (cohort_id, session_id, group_id, created_by) values (%s, %s, %s, %s)", (cc, ss, r_pricing, people["bea"])))
+    check("anyone in the room can choose Not this time", attempt(as_user("rae"), "select public.decline_room_recording(%s)", (r_pricing,)))
+    check("then nobody can start recording that room", not attempt(as_user("bea"), "select public.start_room_recording(%s)", (r_pricing,)) and "Not this time" in last_reason[0])
+    check("and the leader cannot take the Not this time back",
+          attempt(as_user("ben"), "delete from public.room_recording_declines where group_id = %s returning 1", (r_pricing,)) and last_rows == [])
+    b = as_user("bea"); b.execute("select count(*) from public.room_recording_declines where group_id = %s", (r_pricing,))
+    check("the room reads that it declined", b.fetchall() == [(1,)])
+    b = as_user("gus"); b.execute("select count(*) from public.room_recording_declines where group_id = %s", (r_pricing,))
+    check("another room does not", b.fetchall() == [(0,)])
+    ok = attempt(as_user("gus"), "select public.start_room_recording(%s)", (r_onboard,))
+    rec1 = last_rows[0][0] if ok else None
+    check("someone in a room that did not decline starts recording it", ok and rec1 is not None)
+    check("a second recorder waits until the first stops", not attempt(as_user("gus"), "select public.start_room_recording(%s)", (r_onboard,)))
+    check("once it has started, Not this time is too late", not attempt(as_user("gus"), "select public.decline_room_recording(%s)", (r_onboard,)))
+    seen = {}
+    for who in ["ben", "gus", "bea", "cal"]:
+        x = as_user(who); x.execute("select count(*) from public.room_recordings where id = %s", (rec1,)); seen[who] = x.fetchall()[0][0]
+    check("the leaders and that room read the recording, and nobody else", seen == {"ben": 1, "gus": 1, "bea": 0, "cal": 0})
+    check("only the recorder stops it", not attempt(as_user("ben"), "select public.finish_room_recording(%s)", (rec1,)))
+    check("the recorder stops it", attempt(as_user("gus"), "select public.finish_room_recording(%s)", (rec1,)))
+    check("only the recorder learns whom to share it with", attempt(as_user("bea"), "select * from public.room_recording_leaders(%s)", (rec1,)) and last_rows == [])
+    check("the recorder learns the leaders' addresses", attempt(as_user("gus"), "select * from public.room_recording_leaders(%s)", (rec1,)) and last_rows == [("ben@example.org",)])
+    check("a link that is not a Drive file is refused",
+          not attempt(as_user("gus"), "select public.finish_room_recording(%s, 'https://example.org/v')", (rec1,)))
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    check("the recorder adds its Drive link after the rooms end",
+          attempt(as_user("gus"), "select public.finish_room_recording(%s, 'https://drive.google.com/file/d/roomrecording0001/view')", (rec1,)))
+    a = as_user(None); a.execute("select public.exchange_video_known('roomrecording0001')")
+    check("the video relay plays a room's recording", a.fetchall() == [(True,)])
+    su.execute("reset role")
+    su.execute("select recording_url from public.sessions where id = %s", (ss,))
+    check("a room's recording never becomes the session's recording, so nothing reads it", su.fetchall() == [(None,)])
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb)", (ss, json.dumps([[rae]])))
+    su.execute("reset role")
+    su.execute("select id from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    r_rae = su.fetchone()[0]
+    b = as_user("rae"); b.execute("select record_asked from public.groups where id = %s", (r_rae,))
+    check("the next launch is not recorded unless asked again", b.fetchall() == [(False,)])
+    attempt(as_user("ben"), "update public.groups set record_asked = true where id = %s returning id", (r_rae,))
+    ok = attempt(as_user("rae"), "select public.start_room_recording(%s)", (r_rae,))
+    rec2 = last_rows[0][0] if ok else None
+    check("the recorder can delete their account", ok and attempt(as_user("rae"), "select public.delete_my_account()"))
+    su.execute("reset role")
+    su.execute("select r.created_by, (select count(*) from auth.users where id = %s) from public.room_recordings r where r.id = %s", (rae, rec2))
+    check("and the room keeps its recording, forgetting only who made it", su.fetchall() == [(None, 0)])
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+
     # A learner's saved model copy, read by leaders like workbook answers
     # (migrations 20261203060000 and 20261203080000; Ben: "Yes, like workbooks").
     su.execute("reset role")

@@ -5,14 +5,30 @@ const lib = createRequire(import.meta.url)('../../assets/record-lib.js');
 
 test('the recorder opens for one cohort and session', () => {
   assert.equal(lib.recordUrl('https://humanshaped.org', 'minerva-admissions-ai-research', 0), 'https://humanshaped.org/record/?c=minerva-admissions-ai-research&s=0');
+  assert.equal(lib.recordUrl('', 'demo', 2, 'g-1'), '/record/?c=demo&s=2&g=g-1', 'a breakout room opens it in room mode');
 });
 
 test('the notice names the cohort and where the recording goes', () => {
   const n = lib.notice('Cohort 1');
   assert.match(n, /^I am recording this session for Cohort 1 now/);
   assert.match(n, /linked only from this cohort’s session page/);
-  assert.match(n, /Breakout rooms are not recorded/);
+  assert.match(n, /A breakout room is recorded only if the room agrees/);
   assert.doesNotMatch(lib.notice(''), / for  /);
+});
+
+test('a room hears who watches, that nothing is worked out, and how to say no first', () => {
+  const n = lib.roomNotice('Pricing');
+  assert.match(n, /^Our leader has asked for our room, Pricing, to be recorded/);
+  assert.match(n, /only our leaders, Human Shaped, and the people in this room can watch it/);
+  assert.match(n, /no talk time, no transcript/);
+  assert.match(n, /Not this time/);
+  assert.match(lib.roomNotice(''), /^Our leader has asked for our room to be recorded/);
+});
+
+test('only a computer offers Record this room', () => {
+  assert.equal(lib.canCapture(true, false), true);
+  assert.equal(lib.canCapture(true, true), false, 'a phone or tablet');
+  assert.equal(lib.canCapture(false, false), false);
 });
 
 test('the best format this browser records is chosen', () => {
@@ -26,6 +42,7 @@ test('the file is named for the session, the cohort, and the day', () => {
   const at = new Date(2026, 9, 28, 13, 0).getTime();
   assert.equal(lib.fileName('Team: 2026/2027', 0, at, 'video/webm;codecs=vp9,opus'), 'Prep, Team 2026 2027, 2026-10-28.webm');
   assert.equal(lib.fileName('', 3, at, 'video/mp4'), 'Week 3, 2026-10-28.mp4');
+  assert.equal(lib.fileName('Cohort 1', 2, at, 'video/webm', 'weekly', 'Room: 2'), 'Week 2, Room 2, Cohort 1, 2026-10-28.webm');
 });
 
 test('pieces sort in recording order and nothing else counts as one', () => {

@@ -617,8 +617,8 @@
       });
     }
     S.keeping = row;
-    // A row names the room, so time in a breakout is kept even though
-    // rooms are not recorded and so have no talk time.
+    // A row names the room, so time in a breakout is kept, though no room
+    // has talk time, not even one that agreed to be recorded.
     function here() { row('here', S.room && S.room.groupId ? 'room:' + S.room.groupId : null); send(); }
     here();
     setInterval(here, 60000);

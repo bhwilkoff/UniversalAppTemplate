@@ -150,6 +150,36 @@
   // choice existed has no answer, and keeps the way back.
   function wayBack(group) { return !(group && group.back_on_own === false); }
 
+  // Where a breakout room's recording stands (ADDON-DESIGN.md, breakouts
+  // rule 14), from the room's rows alone: off unless the leader asked at
+  // launch; a recording running wins; a Not this time means it never
+  // started; pieces that all stopped are recorded; otherwise it is asked and
+  // waiting for someone to press Record this room.
+  //   group: { id, record_asked }; recordings: room_recordings rows (any
+  //   rooms); declined: room_recording_declines rows (any rooms)
+  function roomRecording(group, recordings, declined) {
+    if (!group || !group.record_asked) return { kind: 'off', by: null, id: null };
+    var mine = (recordings || []).filter(function (r) { return r.group_id === group.id; })
+      .sort(function (a, b) { return (ms(b.started_at) || 0) - (ms(a.started_at) || 0); });
+    var running = mine.filter(function (r) { return !r.stopped_at; })[0];
+    if (running) return { kind: 'recording', by: running.created_by || null, id: running.id };
+    if ((declined || []).some(function (d) { return d.group_id === group.id; })) return { kind: 'declined', by: null, id: null };
+    if (mine.length) return { kind: 'recorded', by: mine[0].created_by || null, id: mine[0].id };
+    return { kind: 'asked', by: null, id: null };
+  }
+  // The line every panel in the room shows while it records, naming who.
+  function roomRecordingLine(rs, nameOf, meId) {
+    if (!rs || rs.kind !== 'recording') return '';
+    if (rs.by && rs.by === meId) return 'You are recording this room, for your leaders and this room.';
+    return 'This room is being recorded by ' + (rs.by ? nameOf(rs.by) : 'someone in it') + ', for your leaders and this room.';
+  }
+  // Each room's state in the leader's running list.
+  function roomRecordingStatus(rs, nameOf) {
+    if (!rs) return '';
+    return { off: '', asked: 'Not recorded', declined: 'Recording declined', recorded: 'Recorded',
+      recording: 'Recording' + (rs.by ? ', by ' + nameOf(rs.by) : '') }[rs.kind] || '';
+  }
+
   // Who is on stage: the first person presents, and the rest respond.
   function stageRoles(signal) {
     return ((signal && signal.people) || []).map(function (id, i) { return { id: id, role: i ? 'responding' : 'presenting' }; });
@@ -382,7 +412,7 @@
   var lib = {
     STALE_MS: STALE_MS, BACK_FOR_MS: BACK_FOR_MS, WARN_S: WARN_S, POLL_MS: POLL_MS, DEFAULT_CARDS: DEFAULT_CARDS,
     state: state, countdown: countdown, clock: clock, where: where, screen: screen, nextTick: nextTick,
-    roomsFor: roomsFor, notesFor: notesFor, wayBack: wayBack, stageRoles: stageRoles, stageText: stageText, stagePeople: stagePeople, list: list,
+    roomsFor: roomsFor, notesFor: notesFor, wayBack: wayBack, roomRecording: roomRecording, roomRecordingLine: roomRecordingLine, roomRecordingStatus: roomRecordingStatus, stageRoles: stageRoles, stageText: stageText, stagePeople: stagePeople, list: list,
     parseMinutes: parseMinutes, parseCard: parseCard, endsAt: endsAt, extend: extend,
     presets: presets, isSaved: isSaved, presetLabel: presetLabel, sessionFor: sessionFor,
     parseShare: parseShare, percent: percent, shareText: shareText, controlsHtml: controlsHtml

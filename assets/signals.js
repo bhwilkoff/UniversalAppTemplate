@@ -30,7 +30,7 @@
   // left out; /card/ uses only screen).
   function start(opts) {
     var db = opts.db, m = opts.mounts || {};
-    var rows = [], saved = [], note = null, seen = null, st = K.state([], Date.now()), sig = '', tickTimer = null, channel = null, poller = null, nudgeTimer = null;
+    var rows = [], saved = [], note = null, seen = null, roomRec = { recs: [], declined: [] }, st = K.state([], Date.now()), sig = '', tickTimer = null, channel = null, poller = null, nudgeTimer = null;
     var mainUrl = safe(opts.session.meet_url);
     // /live/ and the add-on's panel each leave an empty body for the
     // controls, and both fill it from the same markup (SignalsLib.controlsHtml).
@@ -47,13 +47,22 @@
         // On its own: before the table exists, this fails quietly.
         db.from('session_notes').select('teacher_talk_share, saved_at').eq('session_id', opts.session.id).maybeSingle()];
       if (C) reads.push(db.from('card_presets').select('*').order('created_at'));
-      return Promise.all(reads).then(function (res) {
+      // Inside a breakout room, where its recording stands (breakouts rule 14).
+      var here = opts.roomGroup ? opts.roomGroup() : null;
+      var roomReads = here ? Promise.all([
+        db.from('room_recordings').select('id, group_id, created_by, started_at, stopped_at').eq('group_id', here.id),
+        db.from('room_recording_declines').select('group_id').eq('group_id', here.id)
+      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [] }; }, function () { return { recs: [], declined: [] }; })
+        : Promise.resolve({ recs: [], declined: [] });
+      return Promise.all([Promise.all(reads), roomReads]).then(function (both) {
+        var res = both[0];
         if (res[0].error) return;
         var before = seen;
         rows = res[0].data || [];
         note = res[1].error ? undefined : res[1].data;
         if (res[2] && !res[2].error) saved = res[2].data || [];
-        seen = JSON.stringify([rows, saved, note]);
+        roomRec = both[1];
+        seen = JSON.stringify([rows, saved, note, roomRec]);
         // Redraw in full only when something changed, so a nudge that
         // changed nothing never moves anyone's focus.
         draw(seen !== before);
@@ -71,7 +80,7 @@
       st = K.state(rows, now);
       var w = K.where(st, now, coarse), sc = K.screen(st, now, coarse);
       var next = [w && w.kind, w && w.because, w && w.warn, w && w.signal.id, st.card && st.card.id, st.note && st.note.id, Object.keys(st.roomNotes || {}).map(function (k) { return st.roomNotes[k].id; }).join(','), asked && asked.id, st.stage && st.stage.id,
-        st.recording && st.recording.id, st.talk && st.talk.id, note && note.teacher_talk_share, sc && sc.kind, sc && sc.clock && sc.clock.done, coarse].join('|');
+        st.recording && st.recording.id, st.talk && st.talk.id, note && note.teacher_talk_share, sc && sc.kind, sc && sc.clock && sc.clock.done, coarse, roomRecSig()].join('|');
       if (force || next !== sig) {
         sig = next;
         if (m.recording) drawRecording();
@@ -138,6 +147,65 @@
       }));
       return wrap;
     }
+    // A breakout room's recording (ADDON-DESIGN.md, breakouts rule 14; Ben,
+    // December 4, 2026): when the leader asked at launch, everyone in the room
+    // sees Not this time, and anyone on a computer sees Record this room, until
+    // it starts; then every panel in the room names who is recording. A phone
+    // cannot record a Meet tab, so it only offers Not this time.
+    var roomRecWin = null;
+    function roomRecState() { return K.roomRecording(opts.roomGroup ? opts.roomGroup() : null, roomRec.recs, roomRec.declined); }
+    function roomRecSig() { var rs = roomRecState(); return rs.kind + ':' + (rs.by || '') + ':' + (rs.id || ''); }
+    function canCapture() {
+      var coarse = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+      return window.RecordLib ? window.RecordLib.canCapture(!!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), coarse) : false;
+    }
+    function roomRecordControl(group) {
+      var rs = roomRecState(), wrap = el('div', 'signal-room-record');
+      if (rs.kind === 'off') return wrap;
+      var said = el('p', 'small'); said.setAttribute('role', 'status');
+      function record() {
+        var url = window.RecordLib.recordUrl(location.origin, opts.cohort.slug, opts.session.number, group.id);
+        roomRecWin = window.open(url, 'hs-record-room', 'popup,width=480,height=760');
+        said.textContent = roomRecWin ? 'The recorder is open in its own window. Read its notice aloud before you start.' : 'Your browser blocked the recorder’s window.';
+      }
+      if (rs.kind === 'recording') {
+        wrap.appendChild(el('p', 'signal-room-record-line', K.roomRecordingLine(rs, opts.nameOf, opts.meId)));
+        return wrap;
+      }
+      if (rs.kind === 'declined') { wrap.appendChild(el('p', 'small', 'Not recorded: someone in this room chose Not this time.')); return wrap; }
+      var acts = el('div', 'actions');
+      if (rs.kind === 'recorded') {
+        wrap.appendChild(el('p', 'small', 'Recorded by ' + (rs.by === opts.meId ? 'you' : rs.by ? opts.nameOf(rs.by) : 'someone in this room') + ', for your leaders and this room.'));
+        if (canCapture()) acts.appendChild(button('Record again', 'btn-secondary small', record));
+      } else {
+        wrap.appendChild(el('p', null, 'Your leader has asked for this room to be recorded, for your leaders and this room only.'));
+        if (canCapture()) acts.appendChild(button('Record this room', 'btn-secondary small', record));
+        acts.appendChild(button('Not this time', 'btn-secondary small', function (e) {
+          var b = e.currentTarget; b.disabled = true;
+          db.rpc('decline_room_recording', { room: group.id }).then(function (r) {
+            if (r.error) { b.disabled = false; said.textContent = r.error.message; return; }
+            return refresh();
+          });
+        }));
+      }
+      if (acts.childElementCount) wrap.appendChild(acts);
+      wrap.appendChild(said);
+      return wrap;
+    }
+    // The recorder asks this panel for its sign-in, as the leader's does.
+    window.addEventListener('message', function (event) {
+      if (!roomRecWin || !window.GoogleSignInLib || !window.GoogleSignInLib.isWant(event, location.origin, roomRecWin)) return;
+      db.auth.getSession().then(function (s) {
+        var se = s.data && s.data.session;
+        if (se && window.AddonLib) roomRecWin.postMessage(window.AddonLib.handoff(se), location.origin);
+      });
+    });
+    // When everyone is called back, a room's recorder stops on its own.
+    function stopRoomRecorder() {
+      if (!roomRecWin || roomRecWin.closed) return;
+      try { roomRecWin.postMessage({ type: 'hs-record-stop' }, location.origin); } catch (e) { /* the window went away */ }
+    }
+
     function findAsked() {
       var group = opts.roomGroup ? opts.roomGroup() : null;
       if (!group || opts.teaching) return;
@@ -156,6 +224,7 @@
       if (!w) return;
       var now = Date.now(), coarse = reduced();
       if (w.kind === 'back') {
+        stopRoomRecorder();
         box.appendChild(el('p', 'signal-title', 'Come back to the main room'));
         box.appendChild(el('p', null, w.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
         var acts = el('div', 'actions');
@@ -181,6 +250,7 @@
           n.appendChild(el('p', null, note.body));
           box.appendChild(n);
         });
+        if (here) box.appendChild(roomRecordControl(here));
         box.appendChild(helpControl());
         if (mainUrl && K.wayBack(here)) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', mainUrl)); box.appendChild(way); }
         return;
@@ -504,6 +574,8 @@
       function nudge() { clearTimeout(nudgeTimer); nudgeTimer = setTimeout(refresh, 200); }
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'live_signals', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'session_notes', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recordings', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recording_declines', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       poll(true);
       channel.subscribe(function (s) {
         if (s === 'SUBSCRIBED') { poll(false); refresh(); }

@@ -116,6 +116,7 @@
     var play = window.RecordLib && safe(session.recording_url) ? window.RecordLib.playUrl(session.recording_url, window.HUB.videoRelay) : null;
     if (!play && safe(session.recording_url)) acts.appendChild(link('Watch the recording', session.recording_url, finished ? 'btn-primary' : 'btn-secondary', true));
     drawRecording(session.recording_url, play);
+    var roomsReady = drawRooms(session);
     acts.hidden = !acts.children.length;
 
     // Every session in the cohort, this one marked.
@@ -153,7 +154,7 @@
     var wbReady = db.from('workbooks').select('id, kind').eq('session_id', session.id).then(function (r) {
       K.hasWorkbooks = (r.data || []).some(function (w) { return leading || w.kind === 'individual'; });
     }, function () {});
-    return Promise.all([bringReady, wbReady]).then(function (got) { drawViews(session, leading, finished, !!play, got[0]); show('ready'); });
+    return Promise.all([bringReady, wbReady, roomsReady]).then(function (got) { drawViews(session, leading, finished, !!play || got[2] > 0, got[0]); show('ready'); });
   }
 
   // One view at a time (SESSION-DESIGN.md), opening where this person is needed.
@@ -188,6 +189,42 @@
     $('[data-recording-note]').hidden = true;
     v.onerror = function () { $('[data-recording-note]').hidden = false; };
     if (v.getAttribute('src') !== play) v.src = play;
+  }
+
+  // Breakout rooms that agreed to be recorded (Ben, December 4, 2026): each
+  // listed only for the cohort's leaders and that room's members, which
+  // room_recordings_read decides, and kept for watching only, so nothing is
+  // worked out from them. Resolves to how many there are.
+  function drawRooms(session) {
+    var sec = $('[data-rooms-section]'), list = $('[data-rooms-list]');
+    sec.hidden = true; list.replaceChildren();
+    var R = window.RecordLib;
+    if (!R) return Promise.resolve(0);
+    return db.from('room_recordings').select('id, started_at, stopped_at, drive_url, groups(name)').eq('session_id', session.id)
+      .not('drive_url', 'is', null).order('started_at').then(function (r) {
+        var rows = r.error ? [] : (r.data || []).filter(function (x) { return R.driveId(x.drive_url); });
+        rows.forEach(function (x) {
+          var li = el('li', 'session-room-recording');
+          var name = (x.groups && x.groups.name) || 'A room';
+          li.appendChild(el('h3', null, name));
+          var started = Date.parse(x.started_at), stopped = Date.parse(x.stopped_at);
+          var when = new Date(started).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+          li.appendChild(el('p', 'small', when + (stopped > started ? ', ' + R.duration((stopped - started) / 1000) : '')));
+          var play = R.playUrl(x.drive_url, window.HUB.videoRelay);
+          if (play) {
+            var v = el('video'); v.controls = true; v.playsInline = true; v.preload = 'none'; v.src = play;
+            v.setAttribute('aria-label', 'The recording of ' + name);
+            var miss = el('p', 'small'); miss.hidden = true;
+            miss.appendChild(document.createTextNode('It did not play here. '));
+            miss.appendChild(link('Open it in Drive', x.drive_url, null, true));
+            v.onerror = function () { miss.hidden = false; };
+            li.appendChild(v); li.appendChild(miss);
+          } else li.appendChild(link('Watch it in Drive', x.drive_url, 'btn-secondary', true));
+          list.appendChild(li);
+        });
+        sec.hidden = !rows.length;
+        return rows.length;
+      }, function () { return 0; });
   }
 
   // A leader starts a workbook here and makes it on its own page.
@@ -714,7 +751,7 @@
       }
       box.appendChild(el('h3', null, leading ? 'What was kept, by person' : 'What was kept about you'));
       // Talk covers only what was recorded, and rooms never are.
-      if (read && read.read_seconds) box.appendChild(el('p', 'small', 'Speaking is from ' + L.spoken(read.read_seconds) + ' of recording. Breakout rooms are not recorded.'));
+      if (read && read.read_seconds) box.appendChild(el('p', 'small', 'Speaking is from ' + L.spoken(read.read_seconds) + ' of recording. Breakout rooms are never counted.'));
       // A leader's own share of the talking, as a mirror for them alone.
       var mine = leading && window.ReplayLib ? window.ReplayLib.share(talk, K.me.id) : null;
       if (mine != null) {

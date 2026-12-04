@@ -3044,6 +3044,12 @@ html:has(.p2-panel), body:has(.p2-panel) { background: #fff; overflow: hidden; }
 .session-before-next { margin-top: 2rem; }
 .is-part .session-before-next { display: none; }
 .session-recording-link { margin-top: 1.5rem; }
+.session-rooms { margin-top: 1.5rem; }
+.session-rooms h2 { margin: 0 0 0.25rem; }
+.session-rooms-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 1.25rem; }
+.session-room-recording h3 { margin: 0; font-size: 1.05rem; }
+.session-room-recording p { margin: 0.15rem 0 0.4rem; }
+.session-room-recording video { display: block; width: 100%; border-radius: 0.75rem; background: #000; }
 .session-after h4 { margin: 0 0 0.25rem; }
 .session-who { margin-top: 0.75rem; max-width: 18rem; }
 .session-said { margin-top: 1.5rem; }
@@ -3747,6 +3753,13 @@ a.person-name:hover { text-decoration: underline; }
 .breakouts-quiet { font-weight: 600; }
 .breakouts-note-send { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .breakouts-note-send select { min-height: 32px; font: inherit; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink); max-width: 60%; }
+/* Recording a breakout room (2026-12-04): the room's card and the leader's list. */
+.signal-room-record p { margin: 0.4rem 0 0; }
+.signal-room-record .actions { margin-top: 0.4rem; }
+.signal-room-record-line { font-weight: 600; padding-left: 1.25rem; position: relative; }
+.signal-room-record-line::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--accent); }
+.breakouts-recording.is-on { font-weight: 600; padding-left: 0.9rem; position: relative; }
+.breakouts-recording.is-on::before { content: ""; position: absolute; left: 0; top: 0.45em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
 .p2-mini-stage.is-video { aspect-ratio: auto; height: 320px; max-height: none; }
 .p2-mini-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
 html.stage-in-panel .stage-reacts, html.stage-in-panel .stage-ask, html.stage-in-panel .stage-rooms { display: none !important; }

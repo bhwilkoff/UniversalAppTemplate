@@ -222,8 +222,9 @@
   // One person can also edit it, without an email about it: Human Shaped's
   // own account, so a recording outlives a leader's leaving (Ben, November 4,
   // 2026: "shared with meet@ so that permissions still work cleanly").
-  function shareWith(token, id, email) {
-    return call(token, 'POST', API + '/files/' + id + '/permissions?fields=id&sendNotificationEmail=false', { role: 'writer', type: 'user', emailAddress: email }).then(function () { return id; });
+  // A breakout room's recording goes to the cohort's leaders as readers.
+  function shareWith(token, id, email, role) {
+    return call(token, 'POST', API + '/files/' + id + '/permissions?fields=id&sendNotificationEmail=false', { role: role === 'reader' ? 'reader' : 'writer', type: 'user', emailAddress: email }).then(function () { return id; });
   }
 
   window.ExchangeDrive = { connect: connect, save: save, share: share, shareWith: shareWith, frame: frame };

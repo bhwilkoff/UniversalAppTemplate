@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261203cv">
+  <link rel="stylesheet" href="/assets/site.css?v=20261204rr">
   <script>
     (function () {
       try { var saved = localStorage.getItem('hs-theme'); if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved); } catch (e) {}
@@ -40,7 +40,7 @@
     <section data-state="loading"><p>Loading</p></section>
 
     <section data-state="ready" hidden>
-      <h1>Record this session</h1>
+      <h1 data-heading>Record this session</h1>
       <p class="small" data-signin-note hidden></p>
       <ol>
         <li>Read this aloud, then copy it into the Meet chat.</li>
@@ -49,7 +49,7 @@
       <div class="actions"><button class="btn-secondary" type="button" data-copy>Copy the notice</button></div>
       <p class="small" role="status" data-copy-status></p>
       <label><input type="checkbox" data-told> I have said it aloud and posted it in the chat</label>
-      <p>Then choose the Meet tab, with “Also share tab audio” on.</p>
+      <p data-pick>Then choose the Meet tab, with “Also share tab audio” on.</p>
       <div class="actions"><button class="btn-primary" type="button" data-start disabled>Choose the Meet tab and start</button></div>
       <p class="small" role="status" data-start-status></p>
     </section>
@@ -79,8 +79,8 @@
   <script src="/assets/google-signin-lib.js" defer></script>
   <script src="/assets/addon-lib.js?v=20261203cv" defer></script>
   <script src="/assets/exchange-lib.js" defer></script>
-  <script src="/assets/exchange-drive.js?v=20261104a" defer></script>
-  <script src="/assets/record-lib.js?v=20261111i" defer></script>
-  <script src="/assets/record.js?v=20261112b" defer></script>
+  <script src="/assets/exchange-drive.js?v=20261204rr" defer></script>
+  <script src="/assets/record-lib.js?v=20261204rr" defer></script>
+  <script src="/assets/record.js?v=20261204rr" defer></script>
 </body>
 </html>

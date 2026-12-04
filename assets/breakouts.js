@@ -13,7 +13,8 @@
 
   function start(o) {
     var overTimer = null, workTimer = null;
-    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true;
+    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true, recordRooms = false;
+    var S = window.SignalsLib;
     var QUIET_MS = 5 * 60000;
 
     function everyone() { return o.people(); }
@@ -68,12 +69,12 @@
       var lab = L.labels(rooms.length, given ? given.names : roomNames, roomPrompts);
       var args = { session: o.session.id, rooms: rooms, names: lab.names };
       if (lab.prompts) args.prompts = lab.prompts;
-      var ready = stable().length ? Promise.resolve({}) : o.db.rpc('launch_breakouts', args), back = backOnOwn, missed = '';
+      var fixedRooms = !!stable().length, ready = fixedRooms ? Promise.resolve({}) : o.db.rpc('launch_breakouts', args), back = backOnOwn, rec = recordRooms && !fixedRooms, missed = '';
       Promise.resolve(ready).then(function (r) {
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
-        return setBack(back).then(function (e) { missed = e; return o.reload(); }).then(function () {
+        return setBack(back).then(function (e) { missed = e; return rec ? setRecord() : ''; }).then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return o.reload(); }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
-        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; status(missed); draw(); });
+        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; status(missed); draw(); });
       });
     }
     // Whether learners see Back to the main room before a call back (rule
@@ -85,6 +86,28 @@
       if (fixed.length) { if (!on || fixed.some(function (g) { return g.back_on_own === false; })) q = o.db.from('groups').update({ back_on_own: on }).in('id', fixed.map(function (g) { return g.id; })); }
       else if (!on) q = o.db.from('groups').update({ back_on_own: false }).eq('cohort_id', o.cohort.id).eq('breakout', true).is('ended_at', null);
       return q ? q.then(function (r) { return r.error ? 'Learners can still come back early: ' + r.error.message : ''; }) : Promise.resolve('');
+    }
+    // Record the rooms (rule 14): asked on each newly launched room before the
+    // rooms signal goes, so a room's card asks from its first moment. Only
+    // rooms lent for this launch, whose Not this time starts fresh.
+    function setRecord() {
+      return o.db.from('groups').update({ record_asked: true }).eq('cohort_id', o.cohort.id).eq('breakout', true).is('ended_at', null)
+        .then(function (r) { return r.error ? 'The rooms are not asked to record: ' + r.error.message : ''; });
+    }
+    // Where each asked room's recording stands, read with the room's work.
+    var recs = { recs: [], declined: [] };
+    function readRecordings(ids) {
+      if (!ids.length) return;
+      Promise.all([
+        o.db.from('room_recordings').select('id, group_id, created_by, started_at, stopped_at').in('group_id', ids),
+        o.db.from('room_recording_declines').select('group_id').in('group_id', ids)
+      ]).then(function (r) {
+        if (r[0].error || r[1].error) return;
+        var next = { recs: r[0].data || [], declined: r[1].data || [] };
+        var changed = JSON.stringify(next) !== JSON.stringify(recs);
+        recs = next;
+        if (changed && !box.querySelector('input:focus, select:focus')) draw();
+      }, function () {});
     }
     // Call everyone back gives the rooms thirty seconds to finish (Meet's own
     // breakouts do the same): the rooms' clock moves to thirty seconds from
@@ -112,6 +135,7 @@
       var ids = o.groups().filter(function (g) { return g.breakout; }).map(function (g) { return g.id; });
       if (!ids.length || Date.now() - workAt < 10000) return;
       workAt = Date.now();
+      readRecordings(o.groups().filter(function (g) { return g.breakout && g.record_asked; }).map(function (g) { return g.id; }));
       o.db.from('workbook_answers').select('group_id, value, updated_at').in('group_id', ids).then(function (r) {
         if (r.error) return;
         var next = {};
@@ -164,6 +188,12 @@
       bc.addEventListener('change', function () { backOnOwn = bc.checked; });
       bl.appendChild(bc); bl.appendChild(document.createTextNode(' Learners can come back early'));
       d.appendChild(bl);
+      if (!fixed.length) {
+        var rl = el('label', 'check breakouts-record'), rc = el('input'); rc.type = 'checkbox'; rc.checked = recordRooms;
+        rc.addEventListener('change', function () { recordRooms = rc.checked; });
+        rl.appendChild(rc); rl.appendChild(document.createTextNode(' Record the rooms'));
+        d.appendChild(rl);
+      }
       if (fixed.length) {
         var fl = el('ul', 'breakouts-rooms');
         fixed.forEach(function (g) { fl.appendChild(el('li', null, g.name)); });
@@ -310,6 +340,10 @@
         if (a.back.length) li.appendChild(el('span', 'small breakouts-back', 'Back in the main room: ' + a.back.map(o.nameOf).join(', ')));
         var w = work[g.id];
         if (g.breakout && w) li.appendChild(el('span', 'small', w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook'));
+        if (g.breakout && g.record_asked && S) {
+          var rs = S.roomRecording(g, recs.recs, recs.declined);
+          li.appendChild(el('span', 'small breakouts-recording' + (rs.kind === 'recording' ? ' is-on' : ''), S.roomRecordingStatus(rs, o.nameOf)));
+        }
         if (g.breakout && st && st.rooms) {
           var act = activityOf(g, st);
           if (act.text) li.appendChild(el('span', 'small breakouts-activity', act.text));

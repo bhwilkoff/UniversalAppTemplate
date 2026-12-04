@@ -6,8 +6,9 @@
   // Meet frames the add-on without camera, microphone, or screen capture
   // (measured in a live call as meet@, October 28, 2026), so the add-on
   // opens this page in its own window, where the browser allows them.
-  function recordUrl(origin, slug, number) {
-    return String(origin || '') + '/record/?c=' + encodeURIComponent(slug) + '&s=' + Number(number);
+  // room: a breakout room's id, for its room mode (K5, route a).
+  function recordUrl(origin, slug, number, room) {
+    return String(origin || '') + '/record/?c=' + encodeURIComponent(slug) + '&s=' + Number(number) + (room ? '&g=' + encodeURIComponent(room) : '');
   }
 
   function notice(cohortTitle) {
@@ -17,7 +18,17 @@
       'Human Shaped also keeps what happens in the add-on and uses this recording to show how the session went. ' +
       'That includes who spoke and for how long, and it is never a grade. ' +
       'If you would rather not appear, turn your camera off and use the chat, or tell me and I will trim your part. ' +
-      'Breakout rooms are not recorded, and I will stop the recording before we split up.';
+      'A breakout room is recorded only if the room agrees, and I will stop this recording before we split up.';
+  }
+  // What the person recording a breakout room reads aloud first (Ben,
+  // December 4, 2026: the leaders and that room watch it, and nothing is
+  // worked out from it). Anyone can still press Not this time until it starts.
+  function roomNotice(roomName) {
+    var room = roomName ? ', ' + roomName + ',' : '';
+    return 'Our leader has asked for our room' + room + ' to be recorded, and I am about to start. ' +
+      'It is kept in my Google Drive, and only our leaders, Human Shaped, and the people in this room can watch it. ' +
+      'Nothing is worked out from it: no talk time, no transcript, and no grade. ' +
+      'If you would rather we did not record, say so, or press Not this time in your panel before I start.';
   }
   function stopNotice() { return 'I have stopped recording. Anything from here on is not recorded.'; }
 
@@ -35,12 +46,19 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   // "Prep, Minerva University Admissions ... 2026-10-28.webm", from the
   // local date the recording started.
-  function fileName(cohortTitle, sessionNumber, started, mime, schedule) {
+  // A breakout room's recording names its room after the session.
+  function fileName(cohortTitle, sessionNumber, started, mime, schedule, roomName) {
     var d = new Date(started), day = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     var n = Number(sessionNumber), name = isNaN(n) ? 'Session' : schedule === 'custom' ? 'Session ' + n : n === 0 ? 'Prep' : 'Week ' + n;
-    var title = String(cohortTitle || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
-    return name + ', ' + (title ? title + ', ' : '') + day + '.' + extension(mime);
+    function clean(t) { return String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+    var title = clean(cohortTitle), room = clean(roomName);
+    return name + ', ' + (room ? room + ', ' : '') + (title ? title + ', ' : '') + day + '.' + extension(mime);
   }
+
+  // Whether this device can record a Meet tab: Chrome on a computer. Phones
+  // cannot (Chrome on Android has no getDisplayMedia, and no phone browser
+  // captures Meet's app), so a phone in a room can decline but not record.
+  function canCapture(hasDisplayMedia, coarsePointer) { return !!hasDisplayMedia && !coarsePointer; }
 
   // Each ten-second piece is kept as its own file while recording, so a
   // crash or a closed window keeps everything up to that moment.
@@ -141,7 +159,7 @@
   }
 
   var lib = {
-    recordUrl: recordUrl, notice: notice, stopNotice: stopNotice, pickMime: pickMime, extension: extension,
+    recordUrl: recordUrl, notice: notice, roomNotice: roomNotice, canCapture: canCapture, stopNotice: stopNotice, pickMime: pickMime, extension: extension,
     fileName: fileName, pieceName: pieceName, isPiece: isPiece, duration: duration, size: size,
     driveUrl: driveUrl, fixDuration: fixDuration, driveId: driveId, playUrl: playUrl, checkCapture: checkCapture, MIMES: MIMES
   };

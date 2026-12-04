@@ -266,3 +266,23 @@ test('the way back shows in a room the whole time, unless the leader hid it for 
   assert.equal(lib.wayBack({ id: 'g1' }), true, 'a room from before the choice keeps the way back');
   assert.equal(lib.wayBack(null), true);
 });
+
+test('a room is recorded only when asked, a Not this time wins until someone starts, and the leader sees which', () => {
+  const g = { id: 'g1', record_asked: true };
+  const nameOf = (id) => ({ u1: 'Ana', u2: 'Bo' })[id] || 'Someone';
+  const rec = (x) => ({ id: 'r' + (++n), group_id: 'g1', created_by: 'u1', started_at: iso(T0), stopped_at: null, ...x });
+  assert.equal(lib.roomRecording({ id: 'g1', record_asked: false }, [rec()], []).kind, 'off', 'never without the leader asking');
+  assert.equal(lib.roomRecording(null, [], []).kind, 'off');
+  assert.equal(lib.roomRecording(g, [], []).kind, 'asked');
+  assert.equal(lib.roomRecording(g, [rec({ group_id: 'g2' })], [{ group_id: 'g2' }]).kind, 'asked', 'another room counts for nothing');
+  assert.equal(lib.roomRecording(g, [], [{ group_id: 'g1' }]).kind, 'declined');
+  const on = lib.roomRecording(g, [rec({ stopped_at: iso(T0 + min(2)) }), rec({ created_by: 'u2', started_at: iso(T0 + min(3)) })], []);
+  assert.deepEqual([on.kind, on.by], ['recording', 'u2']);
+  assert.equal(lib.roomRecording(g, [rec({ stopped_at: iso(T0 + min(2)) })], []).kind, 'recorded');
+  assert.equal(lib.roomRecordingLine(on, nameOf, 'u1'), 'This room is being recorded by Bo, for your leaders and this room.');
+  assert.equal(lib.roomRecordingLine(on, nameOf, 'u2'), 'You are recording this room, for your leaders and this room.');
+  assert.equal(lib.roomRecordingLine({ kind: 'recording', by: null }, nameOf, 'u1'), 'This room is being recorded by someone in it, for your leaders and this room.');
+  assert.equal(lib.roomRecordingLine({ kind: 'asked' }, nameOf, 'u1'), '');
+  assert.deepEqual(['off', 'asked', 'declined', 'recorded'].map((kind) => lib.roomRecordingStatus({ kind }, nameOf)), ['', 'Not recorded', 'Recording declined', 'Recorded']);
+  assert.equal(lib.roomRecordingStatus(on, nameOf), 'Recording, by Bo');
+});
