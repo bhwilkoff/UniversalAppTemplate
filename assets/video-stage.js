@@ -222,6 +222,9 @@
       var d = V.steer(player.kind, local, w, state.rate, nudging, seekLead);
       // Right after the leader moved the room, half a second off is a jump.
       if (fresh && d.act !== 'seek' && Math.abs(lastOff) > 0.5) d = { act: 'seek', to: w + (seekLead == null ? V.POLICY.lead : seekLead) * state.rate };
+      // A seek takes a moment to show in the player's time; a second one in
+      // that moment jumped twice (seen with YouTube in the real call).
+      if (d.act === 'seek' && seekAt && now() - seekAt < 1000) return draw();
       if (d.act === 'seek') { seekAt = now(); player.seek(d.to); nudging = false; rateNow = state.rate; player.setRate(state.rate); if (window.console) console.log('[video] jumped ' + lastOff.toFixed(2) + ' s to ' + d.to.toFixed(2)); }
       else if (d.act === 'rate') { player.setRate(d.rate); rateNow = d.rate; nudging = d.nudging; }
       else if (Math.abs(rateNow - state.rate) > 0.001) { player.setRate(state.rate); rateNow = state.rate; }
