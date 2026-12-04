@@ -460,3 +460,21 @@ Leader Browser 2 at 1044 × 653 and @benhstest1, call gzg-fwhb-qtz, 9:31 to 9:42
 - **Migration** `20261203080000_leaders_read_model_copies.sql` applied after the code shipped, so the marker goes out with the switch: the switch is true and back_on_own defaults to true.
 - **Tests:** 918/918, and the policy suite +16 checks.
 **Next real call:** the copy count (with diagnostics), opening a learner's copy, Back to yours, the unchecked "come back early" box, and the learner's marker in Meet's stage frame.
+
+### 2026-12-03, tick 23: model copies and the back switch pass in a real call; readiness check and recording note with agents
+Leader Browser 2 at 1044 × 653, @benhstest1, call gzg-fwhb-qtz, 10:20 to 10:27 PM, site at 1b87d9a6 (stamps `cv`).
+**Models, passed:**
+- With A copy for each person, the leader's row read **"1 has their own copy saved"**, which last tick's call never showed.
+- The header said **A model: "Praise o…"**, and the learner's panel said **"Try the model on your screen"**.
+- The learner's restored copy came back at step 3. Its credit ends **"changed. Your copy: You and your leaders"**.
+- **Everyone's copies**, with the Only leaders marker, listed benhstest1. Pressing the name put their copy (step 3) on the leader's stage only, credited "benhstest1's copy.".
+- **Back to yours** returned the leader to their own step 1, and the learner's stage stayed on step 3 throughout.
+- Diagnostics caught only two entries, none from the learner's panel, so the `[model]` lines weren't read. The count's earlier failure stays unexplained, though the 20-second retell showed it this time.
+**Breakouts, passed:**
+- With **Learners can come back early** unchecked, the room row had `back_on_own = false`, and the learner's room card showed no Back to the main room.
+- After **Call everyone back now**, the card became "Come back to the main room / Your leader is calling everyone back" with the button.
+- **Leftover rooms:** last tick's "Pricing" room was still open, because I ended the activity without "End breakouts". The next Send to breakouts showed "Breakouts are over / End breakouts" first, which cleared it. End breakouts was pressed this time, and no rooms are open.
+**Small findings:**
+- After End breakouts, the setup reopened folded under a bare "Breakouts" heading, so it looks empty until it's opened.
+- The "Show a website" tile once showed its icon without its label, while a model was up. The code always writes the label, so I'll check again next call rather than guess.
+**Agents:** the readiness check before Session 1 (Track 1, B4) is building. The breakout recording note (Track 3, K5) is written: `research/sessions-loop/K5-breakout-recording.md`, with three questions put to Ben as multiple choice.
