@@ -182,3 +182,13 @@ test('the panel and the stage read Meet only through this library', () => {
   assert.doesNotMatch(read('assets/addon-stage.js'), /meet\.googleapis\.com/);
   assert.doesNotMatch(read('assets/addon.js'), /meet\.googleapis\.com/);
 });
+
+// Real call, December 4, 2026: a guest sat in a saved-link room while the
+// leader's list said "0 of 1 in the call". Meet shows only the calls this app
+// created, so no conference record is no reading, never an empty room.
+test('a room with no Meet record has no reading, not an empty call', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../assets/meet-presence.js', import.meta.url), 'utf8');
+  assert.match(src, /R\.inCall\) : undefined;/);
+  assert.match(src, /if \(people !== undefined\) next\[g\.id\] = people;/);
+});

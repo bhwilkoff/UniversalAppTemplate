@@ -29,8 +29,11 @@
     function readRoom(g, token) {
       return get(R.recordsUrl(R.meetCode(g.meet_url)), token).then(function (b) {
         var rec = R.liveRecord(b);
-        // No conference yet: nobody has joined the room's call.
-        return rec ? get(R.participantsUrl(rec), token).then(R.inCall) : [];
+        // No record is not "nobody here": Meet shows only calls this app
+        // created, so a saved link's room (or one not yet joined) has no
+        // reading and the panel keeps the add-on's own presence (real call,
+        // December 4, 2026: a guest in a saved-link room read as absent).
+        return rec ? get(R.participantsUrl(rec), token).then(R.inCall) : undefined;
       });
     }
     // Google accounts tied to members of this cohort, asked once each.
@@ -61,7 +64,7 @@
       busy = true;
       var next = {}, failed = false;
       Promise.all(list.map(function (g) {
-        return readRoom(g, token).then(function (people) { next[g.id] = people; }, function (e) {
+        return readRoom(g, token).then(function (people) { if (people !== undefined) next[g.id] = people; else if (readings) delete readings[g.id]; }, function (e) {
           failed = true;
           if (R.afterError(e && e.status) === 'stop') stopped = true;
         });
