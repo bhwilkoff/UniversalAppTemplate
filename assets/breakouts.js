@@ -83,7 +83,7 @@
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
         return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; }).then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return o.reload(); }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
-        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; status(missed); draw(); });
+        }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
       });
     }
     // One Meet call per room in the leader's own Google account (rule 15),
@@ -352,8 +352,13 @@
         var names = (g.group_members || []).map(function (m) { return o.nameOf(m.user_id); }).join(', ');
         li.appendChild(el('span', 'breakouts-room-name', g.name));
         if (g.prompt) li.appendChild(el('span', 'small breakouts-prompt', g.prompt));
-        li.appendChild(el('span', 'small', a.here.length + ' of ' + a.total + ' there'));
+        // Who is in the room's call, from Meet's own list when the panel can
+        // read it (rule 16), else from who has Human Shaped open there.
+        var RV = window.RoomsViewLib, meet = st && st.rooms && o.meet ? o.meet() : null;
+        var pw = RV ? RV.presenceWords(RV.presenceOf(g, presence, meet && meet.readings ? meet.readings[g.id] : null, meet ? meet.google : null), o.nameOf) : { line: a.here.length + ' of ' + a.total + ' there', notes: [] };
+        li.appendChild(el('span', 'small', pw.line));
         if (names) li.appendChild(el('span', 'small breakouts-names', names));
+        pw.notes.forEach(function (n) { li.appendChild(el('span', 'small breakouts-presence-note is-' + n.kind, n.text)); });
         if (a.back.length) li.appendChild(el('span', 'small breakouts-back', 'Back in the main room: ' + a.back.map(o.nameOf).join(', ')));
         var w = work[g.id];
         if (g.breakout && w) li.appendChild(el('span', 'small', w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook'));

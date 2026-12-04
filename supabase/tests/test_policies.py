@@ -3475,6 +3475,89 @@ def main():
     check("and the room keeps its recording, forgetting only who made it", su.fetchall() == [(None, 0)])
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
 
+    # The rooms on the main call's stage, and the one thing each room marks to
+    # show (migration 20261204050000; Ben, December 4, 2026).
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb)", (ss, json.dumps([[people["bea"]], [gid]]), json.dumps(["Pricing", "Onboarding"])))
+    su.execute("reset role")
+    su.execute("select name, id from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    rv = dict(su.fetchall())
+    rv_p, rv_o = rv["Pricing"], rv["Onboarding"]
+    su.execute("insert into public.workbooks (cohort_id, session_id, kind, title, blocks) values (%s, %s, 'group', 'Pricing work', '[]'::jsonb) returning id", (cc, ss))
+    rv_wb = su.fetchone()[0]
+    su.execute("insert into public.workbook_answers (workbook_id, cohort_id, group_id, block, value) values (%s, %s, %s, 'b1', '{\"text\": \"Per seat\"}')", (rv_wb, cc, rv_p))
+    pick_sql = "select public.pick_room_show(%s, %s::jsonb)"
+    rv_ans = json.dumps({"kind": "answer", "workbook": str(rv_wb), "block": "b1"})
+    board = json.dumps({"kind": "board"})
+    su.execute("insert into public.live_signals (cohort_id, session_id, created_by, kind, created_at) values (%s, %s, %s, 'together', now() - interval '1 minute')", (cc, ss, people["ben"]))
+    check("with no rooms running, a room cannot mark what it shows", not attempt(as_user("bea"), pick_sql, (rv_p, rv_ans)))
+    su.execute("reset role")
+    su.execute("insert into public.live_signals (cohort_id, session_id, created_by, kind, ends_at) values (%s, %s, %s, 'rooms', now() + interval '10 minutes')", (cc, ss, people["ben"]))
+    check("someone in a room marks one of its answers to show", attempt(as_user("bea"), pick_sql, (rv_p, rv_ans)))
+    b = as_user("bea"); b.execute("select show_pick from public.groups where id = %s", (rv_p,))
+    check("and the room reads its mark", b.fetchall() == [(json.loads(rv_ans),)])
+    check("someone in another room cannot mark this one", not attempt(as_user("gus"), pick_sql, (rv_p, board)))
+    check("nor can the leader", not attempt(as_user("ben"), pick_sql, (rv_p, board)))
+    check("nor an agent", not attempt(as_agent("bea"), pick_sql, (rv_p, board)))
+    check("an answer the room has not saved cannot be marked",
+          not attempt(as_user("bea"), pick_sql, (rv_p, json.dumps({"kind": "answer", "workbook": str(rv_wb), "block": "b9"}))))
+    check("only the app of someone in the room", not attempt(as_user("bea"), pick_sql, (rv_p, json.dumps({"kind": "app", "user": gid}))))
+    check("anything but the four kinds is refused", not attempt(as_user("bea"), pick_sql, (rv_p, json.dumps({"kind": "board", "url": "https://example.org"}))))
+    check("the app of someone in the room can be marked instead", attempt(as_user("bea"), pick_sql, (rv_p, json.dumps({"kind": "app", "user": people["bea"]}))))
+    check("no one writes the mark directly",
+          attempt(as_user("bea"), "update public.groups set show_pick = '{\"kind\": \"board\"}' where id = %s returning id", (rv_p,)) and last_rows == [])
+    su.execute("reset role")
+    check("the table refuses a mark of the wrong shape", not attempt(su, "update public.groups set show_pick = '{\"kind\": \"video\"}' where id = %s", (rv_p,)))
+    check("a guest marks their own room's board", attempt(as_user("gus"), pick_sql, (rv_o, board)))
+    check("and can unmark it", attempt(as_user("gus"), pick_sql, (rv_o, None)))
+    attempt(as_user("gus"), pick_sql, (rv_o, board))
+    show_rooms = "insert into public.show_state (session_id, cohort_id, stage) values (%s, %s, 'rooms') on conflict (session_id) do update set stage = 'rooms', stage_ref = null returning stage"
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    before = b.fetchall()[0][0]
+    check("the rooms are not read for the stage until a leader puts them up", not before or before.get("kind") != "rooms")
+    check("a leader puts the rooms on the stage", attempt(as_user("ben"), show_rooms, (ss, cc)))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    out = b.fetchall()[0][0]
+    check("everyone in the cohort reads every open room for the stage", out["kind"] == "rooms" and sorted(r["name"] for r in out["rooms"]) == ["Onboarding", "Pricing"])
+    pr = [r for r in out["rooms"] if r["name"] == "Pricing"][0]
+    check("with its people, its answers, and its mark",
+          pr["pick"] == {"kind": "app", "user": people["bea"]} and pr["answers"][0]["value"] == {"text": "Per seat"} and [x["id"] for x in pr["people"]] == [people["bea"]])
+    d = as_user("dee"); d.execute("select public.on_stage(%s)", (ss,))
+    check("someone outside the cohort reads nothing", d.fetchall() == [(None,)])
+    su.execute("reset role")
+    su.execute("update public.live_signals set cleared_at = now() where cohort_id = %s and kind = 'rooms' and cleared_at is null", (cc,))
+    check("after the call back the mark is set", not attempt(as_user("bea"), pick_sql, (rv_p, board)) and "called back" in last_reason[0])
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    out = b.fetchall()[0][0]
+    # Every launch in this test ends in one transaction, so at one time; in a
+    # class a launch's rooms are the ones that ended last.
+    check("once the rooms end, the stage reads the rooms that ended last, for the debrief",
+          {"Onboarding", "Pricing"} <= {r["name"] for r in out["rooms"]} and all(r["ended"] for r in out["rooms"]))
+    check("an ended room cannot be marked", not attempt(as_user("bea"), pick_sql, (rv_p, None)))
+    attempt(as_user("ben"), "update public.show_state set stage = 'room', stage_ref = %s where session_id = %s returning 1", (rv_p, ss))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    out = b.fetchall()[0][0]
+    check("one room put up at the debrief carries its mark", out["kind"] == "room" and out["pick"] == {"kind": "app", "user": people["bea"]} and out["id"] == str(rv_p))
+    attempt(as_user("ben"), "update public.show_state set stage = 'scene', stage_ref = null where session_id = %s returning 1", (ss,))
+    # Matching Meet's participants to members by the Google accounts they tied.
+    su.execute("reset role")
+    su.execute("insert into auth.identities (user_id, provider, provider_id) values (%s, 'google', 'g-bea-1'), (%s, 'google', 'g-dee-1'), (%s, 'google', 'g-gus-1')",
+               (people["bea"], people["dee"], gid))
+    gp = "select google_id, user_id::text from public.google_people(%s, %s) order by 1"
+    check("a learner cannot ask whose Google accounts are in a call", not attempt(as_user("bea"), gp, (cc, ["g-bea-1"])))
+    check("nor can a leader's agent", not attempt(as_agent("ben"), gp, (cc, ["g-bea-1"])))
+    check("nor a leader of another cohort", not attempt(as_user("dee"), gp, (cc, ["g-bea-1"])))
+    ok = attempt(as_user("ben"), gp, (cc, ["g-bea-1", "g-dee-1", "g-gus-1", "g-nobody"]))
+    check("a leader learns which Google accounts are this cohort's people, and nothing about anyone else",
+          ok and last_rows == [("g-bea-1", people["bea"]), ("g-gus-1", gid)])
+    attempt(as_user("ben"), "select public.tie_call_guest(%s, %s, %s)", (cc, gid, people["bea"]))
+    ok = attempt(as_user("ben"), gp, (cc, ["g-gus-1"]))
+    check("a guest tied to a member is that member", ok and last_rows == [("g-gus-1", people["bea"])])
+    attempt(as_user("ben"), "select public.tie_call_guest(%s, %s, null)", (cc, gid))
+    check("at most 300 accounts at once", not attempt(as_user("ben"), gp, (cc, ["x%d" % i for i in range(301)])))
+    su.execute("reset role")
+    su.execute("delete from auth.identities where provider = 'google' and provider_id in ('g-bea-1', 'g-dee-1', 'g-gus-1')")
+
     # A learner's saved model copy, read by leaders like workbook answers
     # (migrations 20261203060000 and 20261203080000; Ben: "Yes, like workbooks").
     su.execute("reset role")

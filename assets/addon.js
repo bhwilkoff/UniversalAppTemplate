@@ -921,6 +921,7 @@
       inRoom: function () { return !!S.room.groupId; },
       roomGroup: function () { return S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })[0] || null : null; },
       memberId: function () { return S.asMember || S.me.id; },
+      roomShows: roomShowsBox,
       // A card a leader shows goes on the main stage too, the one place
       // the whole call is looking (found in the loop's live Meet test: it
       // reached learners' panels and nowhere else).
@@ -941,6 +942,63 @@
     // Each cue group sits in the scene it belongs to (ShowViewLib.SLOTS).
     // Inside Meet the card goes on the main stage itself, so no card page.
     if (S.teaching) S.show.cues($('[data-sig-controls-body]'), { cardHref: standalone ? '/card/?c=' + encodeURIComponent(S.cohort.slug) : null });
+  }
+
+  // A room marks the one thing it will show when everyone is back (ADDON-
+  // DESIGN.md, The rooms, rule 5): one press on any answer it saved, its
+  // board, or a member's app, and another press on the marked one unmarks
+  // it. It can change until the call back; the database refuses after.
+  function roomShowsBox(g) {
+    var RV = window.RoomsViewLib;
+    if (!RV || S.teaching || !g || !g.breakout) return null;
+    if (!S.roomShows) S.roomShows = el('div', 'room-shows');
+    readRoomItems(g);
+    drawRoomShows(g);
+    return S.roomShows;
+  }
+  function readRoomItems(g) {
+    if (S.roomItemsFor === g.id && Date.now() - (S.roomItemsAt || 0) < 10000) return;
+    S.roomItemsFor = g.id; S.roomItemsAt = Date.now();
+    db.from('workbook_answers').select('workbook_id, block, value').eq('group_id', g.id).then(function (r) {
+      if (r.error) return;
+      var answers = (r.data || []).map(function (x) { return { workbook: x.workbook_id, block: x.block, value: x.value }; });
+      return needWorkbooks(answers.map(function (x) { return x.workbook; })).then(function () {
+        var items = answerItems(answers);
+        if (JSON.stringify(items) === JSON.stringify(S.roomItems || [])) return;
+        S.roomItems = items;
+        drawRoomShows(g);
+      });
+    });
+  }
+  function drawRoomShows(g) {
+    var RV = window.RoomsViewLib, box = S.roomShows;
+    if (!RV || !box) return;
+    var now = (S.groups || []).filter(function (x) { return x.id === g.id; })[0] || g;
+    var members = (now.group_members || []).map(function (m) { return m.user_id; });
+    var choices = RV.pickChoices({ items: S.roomItems || [], board: !!A.boardLinks(S.cohort, S.session, g.id), members: members, apps: appUrls(), you: who(), nameOf: function (id) { return S.names[id] || 'Someone'; } });
+    var pick = now.show_pick || null, said = box.querySelector('[role="status"]');
+    var keep = said ? said.textContent : '';
+    box.replaceChildren();
+    box.appendChild(el('p', 'p2-label', 'What your room shows when everyone is back'));
+    var ul = el('ul', 'room-shows-list');
+    choices.forEach(function (c) {
+      var on = RV.samePick(c.pick, pick);
+      var b = button(c.label, 'btn-secondary small', function () {
+        b.disabled = true;
+        var next = on ? null : c.pick;
+        db.rpc('pick_room_show', { room: g.id, pick: next }).then(function (r) {
+          var st = S.roomShows.querySelector('[role="status"]');
+          if (r.error) { b.disabled = false; if (st) st.textContent = r.error.message; return; }
+          if (st) st.textContent = ''; now.show_pick = next;
+          drawRoomShows(g);
+        });
+      });
+      b.setAttribute('aria-pressed', String(on));
+      ul.appendChild(el('li')).appendChild(b);
+    });
+    box.appendChild(ul);
+    var status = el('p', 'small'); status.setAttribute('role', 'status'); status.textContent = keep;
+    box.appendChild(status);
   }
 
   // ------------------------------------------------------------------
@@ -2054,11 +2112,13 @@
       S.groups.splice.apply(S.groups, [0, S.groups.length].concat(r.data.filter(function (g) { return !g.ended_at; })));
       if (S.signals) S.signals.redraw();
       if (S.breakouts) S.breakouts.draw();
+      if (S.meetPresence) S.meetPresence.wake();
     });
   }
   // A launch reaches a learner as a signal, with rooms this panel has never
   // read, so it reads them, and brings the way to the room into view.
   function breakoutsChanged(st) {
+    startMeetPresence(st);
     var now = st ? (st.rooms ? 'rooms:' + st.rooms.id : st.together ? 'back:' + st.together.id : '') : '';
     if (now === S.breakoutSeen) return;
     var first = S.breakoutSeen === undefined;
@@ -2089,6 +2149,9 @@
       meId: S.me.id, requests: function () { return S.requests || []; },
       groups: function () { return S.groups; }, presence: function () { return S.presence || {}; }, reload: reloadGroups,
       allGroups: function () { return S.allGroups || []; }, roomPlaces: function () { return S.roomPlaces || {}; },
+      meet: function () { return S.meetPresence ? { readings: S.meetPresence.readings(), google: S.meetPresence.google() } : null; },
+      // The main call's stage becomes The rooms the moment rooms launch.
+      onLaunched: function () { S.roomsShown = {}; S.roomsDetail = null; setPin({ kind: 'rooms' }); },
       sessionName: function (id) {
         var s = (S.sessions || []).filter(function (x) { return x.id === id; })[0];
         return s ? (window.CohortLib ? window.CohortLib.sessionName(s.number, S.cohort) : 'Week ' + s.number) : 'an earlier session';
@@ -2133,7 +2196,7 @@
     if (box.nextSibling !== list) list.parentNode.insertBefore(box, list);
     box.hidden = !(S.teaching && S.rooms && !S.room.groupId);
     box.replaceChildren();
-    if (!box.hidden) box.appendChild(stageToggle('rooms', undefined, 'Put every room on the main stage', 'Take the rooms off the main stage'));
+    if (!box.hidden) box.appendChild(stageToggle('rooms', undefined, 'Put the rooms on the main stage', 'Take the rooms off the main stage'));
   }
 
   // The rooms scene the rehearsal rooms run (R6): the current scene when
@@ -2247,7 +2310,9 @@
   // written answer, through on_stage().
   function loadStageDetail() {
     var on = S.onStage;
+    if (on && on.kind === 'rooms') { readRoomsDetail(); return; }
     if (!on || (on.kind !== 'room' && on.kind !== 'answer' && on.kind !== 'work')) { if (S.onStageDetail) { S.onStageDetail = null; sendStage(); } return; }
+    if (on.kind === 'room') { S.roomsShown = S.roomsShown || {}; S.roomsShown[on.id] = true; }
     var want = on.kind + ':' + on.id + ':' + !!on.named;
     db.rpc('on_stage', { s: S.session.id }).then(function (r) {
       var d = r && r.data;
@@ -2258,14 +2323,8 @@
         var need = ids.filter(function (id) { return !S.workbooks[id]; });
         var ready = need.length ? db.from('workbooks').select('*').in('id', need).then(function (w) { (w.data || []).forEach(function (x) { S.workbooks[x.id] = x; }); }) : Promise.resolve();
         return ready.then(function () {
-          d.items = (d.answers || []).map(function (x) {
-            var wb = S.workbooks[x.workbook], b = wb ? (wb.blocks || []).filter(function (y) { return y.key === x.block; })[0] : null;
-            var v = x.value || {}, a = v.text || '';
-            if (b && b.type === 'choice') a = (v.picks || []).map(function (i) { return (b.choices || [])[i]; }).filter(Boolean).join(', ');
-            if (v.cells) a = v.cells.map(function (row) { return row.filter(Boolean).join(' / '); }).filter(Boolean).join('; ');
-            var said = b ? window.WorkbookLib.parts(b.text).filter(function (p) { return p.text; })[0] : null;
-            return { q: said ? said.text.replace(/[*_#]/g, '').split('\n')[0] : '', a: a };
-          });
+          d.items = answerItems(d.answers);
+          withRoomPick(d, on.id);
           S.onStageDetail = d; sendStage();
         });
       }
@@ -2275,6 +2334,150 @@
       S.onStageDetail = d; sendStage();
     });
   }
+  // A room's workbook answers as words: the question's first line and the
+  // answer, with where it came from (workbook, block) for The rooms.
+  function answerItems(answers) {
+    S.workbooks = S.workbooks || {};
+    return (answers || []).map(function (x) {
+      var wb = S.workbooks[x.workbook], b = wb ? (wb.blocks || []).filter(function (y) { return y.key === x.block; })[0] : null;
+      var v = x.value || {}, a = v.text || '';
+      if (b && b.type === 'choice') a = (v.picks || []).map(function (i) { return (b.choices || [])[i]; }).filter(Boolean).join(', ');
+      if (v.cells) a = v.cells.map(function (row) { return row.filter(Boolean).join(' / '); }).filter(Boolean).join('; ');
+      var said = b && window.WorkbookLib ? window.WorkbookLib.parts(b.text).filter(function (p) { return p.text; })[0] : null;
+      return { workbook: x.workbook, block: x.block, q: said ? said.text.replace(/[*_#]/g, '').split('\n')[0] : '', a: a };
+    });
+  }
+  function needWorkbooks(ids) {
+    S.workbooks = S.workbooks || {};
+    var need = (ids || []).filter(function (id, i, a) { return id && !S.workbooks[id] && a.indexOf(id) === i; });
+    return need.length ? db.from('workbooks').select('*').in('id', need).then(function (w) { (w.data || []).forEach(function (x) { S.workbooks[x.id] = x; }); }) : Promise.resolve();
+  }
+  // What a room put up at the debrief shows: the one thing it marked
+  // (ADDON-DESIGN.md, The rooms, rule 5). An app that will not open inside
+  // another page, or a pick from before the database knew picks, shows the
+  // room's answers, as before.
+  function withRoomPick(d, gid) {
+    var RV = window.RoomsViewLib, pk = d.pick, id = d.id || gid;
+    if (!RV || !pk || !RV.pickOk(pk)) return d;
+    d.shows = RV.pickLabel(pk, d.items, nameOf) || null;
+    if (pk.kind === 'answer') d.items = d.items.filter(function (x) { return x.workbook === pk.workbook && x.block === pk.block; });
+    if (pk.kind === 'board') { var l = A.boardLinks(S.cohort, S.session, id); if (l) d.board = l.stage; }
+    if (pk.kind === 'app') { var u = appUrls()[pk.user]; if (u && A.frameable(u)) d.app = { who: (S.names[pk.user] || 'Someone') + '\u2019s app', url: u }; }
+    return d;
+  }
+  // The rooms (ADDON-DESIGN.md, "The rooms"): every room of the latest
+  // launch, read through on_stage() while the rooms are on the stage, again
+  // every fifteen seconds so saved answers and marks reach every stage.
+  function readRoomsDetail() {
+    clearTimeout(S.roomsDetailTimer);
+    if (!S.session || !S.onStage || S.onStage.kind !== 'rooms') return;
+    // A panel inside a room draws the room's own stage, not the main call's.
+    if (!S.teaching && S.room && S.room.groupId) return;
+    // One read at a time; the one in flight sets the next.
+    if (S.roomsDetailBusy) return;
+    S.roomsDetailBusy = true;
+    var sid = S.session.id;
+    db.rpc('on_stage', { s: sid }).then(function (r) {
+      var d = r && r.data;
+      if (!S.onStage || S.onStage.kind !== 'rooms' || !S.session || S.session.id !== sid) return;
+      var list = d && d.kind === 'rooms' && Array.isArray(d.rooms) ? d.rooms : null;
+      var ids = [];
+      (list || []).forEach(function (x) { (x.answers || []).forEach(function (a) { ids.push(a.workbook); }); });
+      return needWorkbooks(ids.concat(roomsWorkbooks())).then(function () {
+        var next = list ? list.map(function (x) { return { id: x.id, name: x.name, prompt: x.prompt, pick: x.pick, people: x.people || [], items: answerItems(x.answers) }; }) : null;
+        var changed = JSON.stringify(next) !== JSON.stringify(S.roomsDetail || null);
+        S.roomsDetail = next;
+        // A leader's stage also carries who is where, which changes without
+        // the rooms changing, so it is sent on every read.
+        if (changed || S.teaching) sendStage();
+        if (changed && S.teaching) drawPartTools();
+      });
+    }).then(null, function () {}).then(function () {
+      S.roomsDetailBusy = false;
+      if (S.onStage && S.onStage.kind === 'rooms') S.roomsDetailTimer = setTimeout(readRoomsDetail, 15000);
+    });
+  }
+  // The rooms part's workbooks: the part on now if it is one, else the one
+  // just before it, for the debrief.
+  function roomsPart() {
+    var list = S.list || S.parts || [], part = partNow(), at = part ? list.indexOf(part) : -1;
+    if (part && part.kind === 'rooms') return part;
+    return at > 0 && list[at - 1] && list[at - 1].kind === 'rooms' ? list[at - 1] : null;
+  }
+  function roomsWorkbooks() {
+    var p = roomsPart(), c = p && p.own ? p.config || {} : {};
+    return Array.isArray(c.workbooks) ? c.workbooks : [];
+  }
+  function roomsRunning() {
+    var st = S.signals ? S.signals.state() : null;
+    return !!(st && st.rooms && !(Date.parse(st.rooms.ends_at) <= Date.now()));
+  }
+  // The cards the stage draws (RoomsViewLib.cards). Who is where, a call for
+  // the leader, and Meet's list come only from a leader's own panel, so they
+  // reach only that leader's stage; every other stage draws the work alone.
+  function roomsCards() {
+    var RV = window.RoomsViewLib, BL = window.BreakoutsLib;
+    if (!RV) return null;
+    var open = (S.groups || []).filter(function (g) { return g.breakout; });
+    var detail = S.roomsDetail, byId = {};
+    open.forEach(function (g) { byId[g.id] = g; });
+    var wbs = roomsWorkbooks();
+    function dealt(name) {
+      if (wbs.length === 1) return wbs[0];
+      var n = /(\d+)\s*$/.exec(name || '');
+      return n && wbs.length ? wbs[(Number(n[1]) - 1) % wbs.length] : null;
+    }
+    var names = {};
+    var rooms = (detail || open.map(function (g) { return { id: g.id, name: g.name, prompt: g.prompt, pick: g.show_pick || null, people: (g.group_members || []).map(function (m) { return { id: m.user_id, name: S.names[m.user_id] }; }), items: [] }; }))
+      .map(function (x) {
+        (x.people || []).forEach(function (p) { if (p.name) names[p.id] = p.name; });
+        var g = byId[x.id];
+        return { id: x.id, name: x.name, prompt: x.prompt, pick: (detail ? x.pick : g && g.show_pick) || null, members: (x.people || []).map(function (p) { return p.id; }), items: x.items || [], workbook: dealt(x.name) };
+      });
+    var running = roomsRunning(), st = S.signals ? S.signals.state() : null, who = null, help = null;
+    if (S.teaching && running) {
+      var mp = S.meetPresence, readings = mp ? mp.readings() : null, google = mp ? mp.google() : {};
+      who = {}; help = {};
+      rooms.forEach(function (r) {
+        var g = byId[r.id] || { id: r.id, group_members: r.members.map(function (id) { return { user_id: id }; }) };
+        who[r.id] = RV.presenceOf(g, S.presence || {}, readings ? readings[r.id] : null, google);
+      });
+      if (BL) BL.helpAsks(open, S.requests, S.roomPlaces).forEach(function (h) { help[h.group.id] = true; });
+    }
+    var questions = [];
+    wbs.concat(rooms.reduce(function (a, r) { return a.concat(r.items.map(function (x) { return x.workbook; })); }, [])).filter(function (id, i, a) { return a.indexOf(id) === i; }).forEach(function (id) {
+      var w = (S.workbooks || {})[id];
+      (w ? w.blocks || [] : []).forEach(function (b) {
+        if (b.type === 'text') return;
+        var said = window.WorkbookLib ? window.WorkbookLib.parts(b.text).filter(function (p) { return p.text; })[0] : null;
+        questions.push({ workbook: id, block: b.key, q: said ? said.text.replace(/[*_#]/g, '').split('\n')[0] : '', title: w.title });
+      });
+    });
+    return RV.cards({ phase: running ? 'running' : 'debrief', endsAt: running ? Date.parse(st.rooms.ends_at) : null, rooms: rooms, who: who, help: help,
+      nameOf: function (id) { return S.names[id] || names[id] || 'Someone'; }, places: boardSteps(), shown: S.roomsShown || {}, questions: questions });
+  }
+  // The room board's step, only for a room that has taken a turn, so a room
+  // that never used the board carries no line about it.
+  function boardSteps() {
+    var out = {}, all = S.roomPlaces || {};
+    Object.keys(all).forEach(function (k) { var p = all[k]; if (p && p.stepAt && p.text) out[k] = { text: p.text }; });
+    return out;
+  }
+  // Who Meet says is in each room's call (assets/meet-presence.js), read
+  // only in a leader's panel while rooms run.
+  function startMeetPresence(st) {
+    if (!S.teaching || !window.MeetPresence || !window.MyDrive || !window.MyDrive.held) return;
+    if (!S.meetPresence) S.meetPresence = window.MeetPresence.start({
+      db: db, cohort: S.cohort, groups: function () { return S.groups || []; }, running: roomsRunning,
+      token: function () { return window.MyDrive.held({ meet: true }); },
+      onChange: function () {
+        if (S.breakouts) S.breakouts.draw();
+        if (S.onStage && S.onStage.kind === 'rooms') sendStage();
+      }
+    });
+    S.meetPresence.wake(st && st.rooms ? st.rooms.id : null);
+  }
+
   function setPin(v) {
     S.onStage = v;
     if (S.svc && S.teaching && S.svc.showing()) S.svc.takeDown();
@@ -2578,11 +2781,34 @@
       fold.appendChild(ul);
       box.appendChild(fold);
     }
+    // At the debrief each room's line says what it marked to show, rooms that
+    // marked something come first, and Put on stage puts that one thing up
+    // (The rooms, rule 5); Next puts up the next room not yet shown, and Back
+    // to the rooms returns the stage to every card.
+    var RV = window.RoomsViewLib, debrief = !open.length || !roomsRunning();
+    var detail = {};
+    (S.roomsDetail || []).forEach(function (x) { detail[x.id] = x; });
+    // The newest marks come with the rooms read through on_stage().
+    function pickOf(g) { return (detail[g.id] ? detail[g.id].pick : g.show_pick) || null; }
+    if (RV && debrief) {
+      var order = RV.debriefOrder(rooms.map(function (g) { return { id: g.id, name: g.name, pick: pickOf(g) }; }));
+      rooms = order.map(function (id) { return rooms.filter(function (g) { return g.id === id; })[0]; });
+      var upNow = S.onStage && S.onStage.kind === 'room' ? S.onStage.id : null, nx = RV.nextRoom(order, S.roomsShown || {}, upNow);
+      var nav = el('div', 'actions');
+      if (!S.onStage || S.onStage.kind !== 'rooms') nav.appendChild(button(upNow ? 'Back to the rooms' : 'Put up the rooms', 'btn-secondary small', function () { setPin({ kind: 'rooms' }); }));
+      var nxg = nx ? rooms.filter(function (g) { return g.id === nx; })[0] : null;
+      if (nxg) nav.appendChild(button((upNow ? 'Next: ' : 'Put up ') + nxg.name, 'btn-secondary small', function () { setPin({ kind: 'room', id: nxg.id }); }));
+      if (nav.childElementCount && near) box.appendChild(nav);
+    }
     rooms.forEach(function (g) {
       var up = S.onStage && S.onStage.kind === 'room' && S.onStage.id === g.id;
       var li = el('li', 'p2-room-row');
       li.appendChild(el('span', null, g.name + ' (' + (g.group_members || []).length + ')'));
-      li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? null : { kind: 'room', id: g.id }); }));
+      if (RV && debrief) {
+        var items = detail[g.id] ? detail[g.id].items : [];
+        li.appendChild(el('span', 'small p2-room-shows', pickOf(g) ? RV.pickLabel(pickOf(g), items, function (id) { return S.names[id] || 'Someone'; }) : 'Nothing marked'));
+      }
+      li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'link-button', function () { setPin(up ? { kind: 'rooms' } : { kind: 'room', id: g.id }); }));
       ul.appendChild(li);
     });
     if (near) box.appendChild(ul);
@@ -3907,7 +4133,7 @@
       cornerSlides: part && part.own && part.slides ? slidesView(part) : null,
       onStageDetail: S.onStageDetail || null,
       path: window.RosterLib && S.onStage && S.onStage.kind === 'path' ? window.RosterLib.pathView(rosterNow()) : null,
-      rooms: S.onStage && S.onStage.kind === 'rooms' ? Object.keys(S.roomPlaces).map(function (k) { return S.roomPlaces[k]; }) : null
+      rooms: S.onStage && S.onStage.kind === 'rooms' ? roomsCards() : null
     });
   }
   // The part's document for the stage. A PDF never draws inside Meet's frames

@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/site.css?v=20261204mf">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
+  <link rel="stylesheet" href="/assets/rooms-view.css?v=20261204rv">
   <!-- Diagnostics for building and testing, off unless switched on for a call (tools/diag.sh). First, so it hears everything. -->
   <script src="/assets/diag.js?v=20261130j"></script>
   <script>
@@ -136,10 +137,12 @@
         <p class="stage-quiet" data-path-note></p>
       </div>
 
-      <!-- Every rehearsal room at a glance (R12). -->
-      <div class="stage-body" data-view="rooms" hidden>
-        <p class="kicker">Every room</p>
-        <ul class="stage-rooms" data-rooms-grid></ul>
+      <!-- The rooms (K7): every breakout room while rooms run, the same
+           cards as the debrief once everyone is back. -->
+      <div class="stage-body rv" data-view="rooms" hidden>
+        <div class="rv-head"><p class="kicker" data-rv-kicker>The rooms</p><p class="rv-clock" data-rv-ends role="timer" aria-live="off"></p></div>
+        <ul class="rv-grid" data-rooms-grid></ul>
+        <div class="rv-foot" data-rv-foot></div>
       </div>
 
       <!-- The teacher cleared the stage. -->
@@ -187,6 +190,7 @@
       <div class="stage-body" data-view="room" hidden>
         <p class="kicker" data-room-people></p>
         <h1 class="stage-title" data-room-name></h1>
+        <p class="stage-what" data-room-shows hidden></p>
         <dl class="stage-room-answers" data-room-answers></dl>
       </div>
       <div class="stage-body" data-view="answer" hidden>
@@ -218,7 +222,7 @@
   <script src="/assets/vendor/deck-kit.js?v=20261112v" defer></script>
   <script src="/assets/addon-config.js" defer></script>
   <script src="/assets/live-lib.js?v=20261203mk" defer></script>
-  <script src="/assets/addon-lib.js?v=20261204b3" defer></script>
+  <script src="/assets/addon-lib.js?v=20261204rv" defer></script>
   <script src="/assets/question-view.js?v=20261203mk" defer></script>
   <script src="/assets/react-lib.js?v=20261106j" defer></script>
   <script src="/assets/code-lib.js" defer></script>
@@ -240,6 +244,6 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
   <script src="/assets/video-stage.js?v=20261203c" defer></script>
-  <script src="/assets/addon-stage.js?v=20261203cv" defer></script>
+  <script src="/assets/addon-stage.js?v=20261204rv" defer></script>
 </body>
 </html>

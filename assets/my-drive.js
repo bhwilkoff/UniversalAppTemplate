@@ -21,6 +21,7 @@
 //   MyDrive.session(title, talk)      -> a session in the file's own shape
 //   MyDrive.space(token, body)        -> Promise<Meet space>   (breakout rooms' fresh calls)
 //   MyDrive.prepare()                 -> loads Google's sign-in early, so a later click opens its window at once
+//   MyDrive.held({ meet: true })      -> the kept token, or null; never asks
 (function (root) {
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
   // Making a Meet call for Run in Meet (research-run-in-meet.md): asked for
@@ -120,6 +121,9 @@
   // Whether Drive is connected right now, so a page can ask for the click
   // that connects it before an action that cannot open Google's window.
   function connected(opt) { return usable(opt); }
+  // The kept token itself, only while it is valid, never asking Google: the
+  // breakout rooms' presence reads Meet with it (assets/meet-presence.js).
+  function heldToken(opt) { return usable(opt) ? recall().token : null; }
   // Asks Google whether the kept token still works (a disconnect in Drive's
   // Manage apps revokes it within its hour) and forgets it if not.
   function check() {
@@ -384,5 +388,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

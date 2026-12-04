@@ -252,6 +252,10 @@
         });
         if (here) box.appendChild(roomRecordControl(here));
         box.appendChild(helpControl());
+        // What the room will show at the debrief (ADDON-DESIGN.md, The rooms):
+        // the panel that mounted this view draws it and keeps it current.
+        var shows = here && opts.roomShows ? opts.roomShows(here) : null;
+        if (shows) box.appendChild(shows);
         if (mainUrl && K.wayBack(here)) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'btn-secondary', mainUrl)); box.appendChild(way); }
         return;
       }

@@ -117,11 +117,14 @@
     return u.href.length > 500 ? null : u.href;
   }
   function roomOf(d) {
-    return {
+    var r = {
       name: cut(d.name || 'A room', 60),
       people: (Array.isArray(d.people) ? d.people : []).slice(0, 12).map(function (x) { return cut(x, 60); }),
       items: (Array.isArray(d.items) ? d.items : []).slice(0, 12).filter(function (x) { return x && typeof x.a === 'string' && x.a; }).map(function (x) { return { q: cut(x.q || '', 200), a: cut(x.a, 400) }; })
     };
+    // What the room marked to show (The rooms, debrief), in a few words.
+    if (typeof d.shows === 'string' && d.shows) r.shows = cut(d.shows, 120);
+    return r;
   }
   function answerOf(d) {
     return { prompt: cut(d.prompt || '', 300), text: cut(d.text || '', 1000), who: typeof d.who === 'string' && d.who ? cut(d.who, 80) : null };
@@ -310,7 +313,14 @@
     }
     // One room's people and workbook answers, for its debrief, and one written
     // answer: both read through on_stage(), which only gives what a leader put up.
-    if (on && on.kind === 'room' && state.onStageDetail && state.onStageDetail.kind === 'room') return { mode: 'room', part: part, room: roomOf(state.onStageDetail) };
+    // A room's marked thing at the debrief (The rooms): its app, framed for
+    // everyone, or its board, or else its answers.
+    if (on && on.kind === 'room' && state.onStageDetail && state.onStageDetail.kind === 'room') {
+      var rd = state.onStageDetail, rapp = rd.app && frameable(rd.app.url);
+      if (rapp) return { mode: 'app', part: part, who: cut((rd.name || 'A room') + ': ' + (rd.app.who || 'Someone'), 80), url: rapp, note: null };
+      if (typeof rd.board === 'string' && STAGE_BOARD.test(rd.board)) return { mode: 'scene', part: part, scene: { eyebrow: cut(rd.name || 'A room', 60), title: cut(rd.name || 'A room', 60) + '\u2019s board', lines: [], items: [], note: null, board: rd.board } };
+      return { mode: 'room', part: part, room: roomOf(rd) };
+    }
     if (on && (on.kind === 'answer' || on.kind === 'work') && state.onStageDetail && state.onStageDetail.kind === on.kind) {
       // Beside a question still open, so everyone else can keep answering
       // (Week 2: one answer on the stage took the question away).
@@ -549,11 +559,26 @@
     return { rows: rows, sharing: Math.max(0, Number(p && p.sharing) | 0) };
   }
 
-  // The rooms view's rows, from RoomBoard's onChange: at most twelve.
-  function roomsOf(list) {
-    return (Array.isArray(list) ? list : []).slice(0, 12).filter(function (r) { return r && typeof r.name === 'string'; }).map(function (r) {
-      return { name: cut(r.name, 60), text: cut(r.text || '', 160), endsAt: num(r.endsAt), asking: !!r.asking, done: !!r.done };
+  // The rooms (ADDON-DESIGN.md, "The rooms"): RoomsViewLib.cards' shape, a
+  // card per room with who is where (the leader's stage only), the newest
+  // answers while rooms run, the marked thing at the debrief, and how many
+  // rooms answered each question. An older panel's list of rehearsal rooms
+  // (name, where its turns are, asking) becomes the same cards.
+  var PEOPLE_STATES = ['in', 'notopen', 'missing', 'visiting', 'other'];
+  function roomsOf(x) {
+    if (Array.isArray(x)) x = { phase: 'running', rooms: x.map(function (r) { return r && { name: r.name, board: r.text, asking: r.asking }; }) };
+    x = x && typeof x === 'object' ? x : {};
+    var rooms = (Array.isArray(x.rooms) ? x.rooms : []).slice(0, 40).filter(function (r) { return r && typeof r.name === 'string'; }).map(function (r) {
+      return { id: cut(r.id || '', 40), name: cut(r.name, 60), prompt: cut(r.prompt || '', 160),
+        people: (Array.isArray(r.people) ? r.people : []).slice(0, 14).filter(function (p) { return p && typeof p.name === 'string'; }).map(function (p) { return { name: cut(p.name, 40), state: PEOPLE_STATES.indexOf(p.state) >= 0 ? p.state : null }; }),
+        answers: (Array.isArray(r.answers) ? r.answers : []).slice(0, 3).filter(function (a) { return a && typeof a.a === 'string' && a.a; }).map(function (a) { return { q: cut(a.q || '', 90), a: cut(a.a, 220) }; }),
+        more: Math.max(0, Math.min(99, Math.floor(num(r.more) || 0))), board: r.board ? cut(r.board, 80) : null, asking: r.asking === true,
+        pick: typeof r.pick === 'string' && r.pick ? cut(r.pick, 120) : null, shown: r.shown === true };
     });
+    return { phase: x.phase === 'debrief' ? 'debrief' : 'running', endsAt: num(x.endsAt), rooms: rooms,
+      questions: (Array.isArray(x.questions) ? x.questions : []).slice(0, 8).filter(function (q) { return q && typeof q.label === 'string'; }).map(function (q) {
+        return { label: cut(q.label, 40), q: cut(q.q || '', 120), n: Math.max(0, Math.floor(num(q.n) || 0)), of: Math.max(0, Math.floor(num(q.of) || 0)) };
+      }) };
   }
 
   // The stage asks the panel for what to show when it opens, because a
@@ -638,7 +663,7 @@
       case 'slides': return 'This part\u2019s slides';
       case 'doc': return 'This part\u2019s document';
       case 'path': return 'Where everyone is on the path';
-      case 'rooms': return 'Every room';
+      case 'rooms': return 'The rooms';
       case 'people': return (v.who || []).join(', ') || 'People';
       case 'person': return v.who || 'Someone';
       case 'room': return 'A room\u2019s work';

@@ -1,0 +1,83 @@
+/* The rooms, on the main stage (ADDON-DESIGN.md, "The rooms"). The view
+   fills the stage and never grows past it: the grid's rows share what is
+   left above the reactions' strip, and each card clips its answers, so two,
+   four, or eight rooms read beside a tile (about 765 by 430) and full. */
+.stage-ready:has(.rv:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); height: 100vh; min-height: 0; }
+.stage-ready:has(.rv:not([hidden])) .stage-head { padding: 0; }
+.stage-body.rv:not([hidden]) { max-width: none; height: 100%; min-height: 0; align-content: stretch; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.2vmin; }
+.rv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.rv-clock { margin: 0; font-size: clamp(0.9rem, 2.6vmin, 1.75rem); font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rv-clock.is-over { color: var(--accent); }
+
+.rv-grid { --rv-f: 2.2; list-style: none; margin: 0; padding: 0; min-height: 0; display: grid; gap: 1.2vmin; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(var(--rv-cols, 2), minmax(0, 1fr)); font-size: max(11px, calc(var(--rv-f) * 1vmin)); line-height: 1.3; }
+.rv-grid[data-n="1"] { --rv-cols: 1; --rv-f: 3.2; }
+.rv-grid[data-n="2"] { --rv-cols: 2; --rv-f: 3; }
+.rv-grid[data-n="3"] { --rv-cols: 3; --rv-f: 2.6; }
+.rv-grid[data-n="4"] { --rv-cols: 2; --rv-f: 2.6; }
+.rv-grid[data-n="5"], .rv-grid[data-n="6"] { --rv-cols: 3; --rv-f: 2.3; }
+.rv-grid[data-n="7"], .rv-grid[data-n="8"] { --rv-cols: 4; --rv-f: 2.1; }
+.rv-grid[data-n="many"] { --rv-cols: 5; --rv-f: 1.8; }
+/* A wide, short stage puts four rooms in one row. */
+@media (min-aspect-ratio: 16/9) { .rv-grid[data-n="4"] { --rv-cols: 4; --rv-f: 2.3; } }
+
+.rv-card { container-type: size; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 0.45em; padding: 0.7em 0.85em; background: var(--card); border: 1px solid var(--rule); border-radius: var(--radius); }
+.rv-card.is-asking { border: 2px solid var(--accent); }
+.rv-card.is-shown { background: var(--surface); }
+.rv-card.is-unmarked { opacity: 0.75; }
+.rv-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5em; min-width: 0; }
+.rv-card h2 { margin: 0; font-size: 1.2em; line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rv-flag { flex: none; font-size: 0.82em; font-weight: 680; color: var(--accent); }
+.rv-flag.is-quiet { color: var(--muted); font-weight: 600; }
+.rv-prompt { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
+
+/* People as chips: in the call is filled; in it without Human Shaped is an
+   outline; not here yet is dashed and muted; a visitor is italic; a name
+   Meet gave someone tied to no one here is dotted. */
+.rv-people { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3em; flex: none; max-height: 3.4em; overflow: hidden; }
+.rv-people li, .rv-legend span { font-size: 0.85em; line-height: 1.2; padding: 0.12em 0.5em; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); white-space: nowrap; }
+.rv-people li.is-in, .rv-legend .is-in { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.rv-people li.is-notopen, .rv-legend .is-notopen { background: transparent; border: 1.5px solid var(--accent); color: var(--ink); }
+.rv-people li.is-missing, .rv-legend .is-missing { background: transparent; border: 1.5px dashed var(--edge); color: var(--muted); }
+.rv-people li.is-visiting, .rv-legend .is-visiting { background: transparent; font-style: italic; color: var(--muted); }
+.rv-people li.is-other, .rv-legend .is-other { background: transparent; border: 1.5px dotted var(--edge); color: var(--ink); }
+
+.rv-pick { margin: 0; font-weight: 650; flex: none; }
+.rv-card.is-unmarked .rv-pick { font-weight: 400; color: var(--muted); }
+.rv-answers { margin: 0; min-height: 0; flex: 1 1 auto; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent); }
+.rv-answers dt { margin: 0.25em 0 0; font-size: 0.85em; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-answers dt:first-child { margin-top: 0; }
+.rv-answers dd { margin: 0; }
+.rv-more, .rv-none, .rv-board { margin: 0; font-size: 0.85em; color: var(--muted); flex: none; }
+.rv-board { order: 1; }
+.rv-none { flex: 1 1 auto; }
+
+/* A small card keeps the room's words and drops what the footer and the
+   prompt already say: the questions, which the footer counts. */
+@container (max-height: 11em) {
+  .rv-prompt, .rv-more, .rv-answers dt { display: none; }
+  .rv-answers dd + dd { margin-top: 0.3em; }
+}
+
+.rv-foot:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; font-size: max(11px, 1.9vmin); color: var(--muted); }
+.rv-foot p { margin: 0; }
+.rv-counts { display: flex; flex-wrap: wrap; gap: 0.3em 0.9em; align-items: baseline; }
+.rv-counts-label { font-weight: 650; color: var(--ink); }
+.rv-count { font-variant-numeric: tabular-nums; }
+.rv-count.is-all { color: var(--ink); font-weight: 600; }
+.rv-legend { display: flex; flex-wrap: wrap; gap: 0.35em; }
+.rv-legend span { font-size: 1em; }
+
+/* The leader's panel: the same presence in the running list. */
+.breakouts-presence { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.1rem 0; padding: 0; list-style: none; }
+.breakouts-presence li { font-size: 0.78rem; line-height: 1.2; padding: 0.1rem 0.45rem; border-radius: 999px; border: 1px solid var(--rule); white-space: nowrap; }
+.breakouts-presence li.is-in { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+.breakouts-presence li.is-notopen { border: 1.5px solid var(--accent); }
+.breakouts-presence li.is-missing { border: 1.5px dashed var(--edge); color: var(--muted); }
+.breakouts-presence li.is-visiting { font-style: italic; color: var(--muted); }
+.breakouts-presence li.is-other { border: 1.5px dotted var(--edge); }
+
+/* A room's one thing to show, in the room's own card. */
+.room-shows { display: grid; gap: 0.35rem; margin-top: 0.5rem; }
+.room-shows-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.room-shows-list button { width: 100%; min-height: 32px; height: auto; text-align: left; justify-content: flex-start; border-radius: 12px; padding: 0.4rem 0.85rem; line-height: 1.25; white-space: normal; }
+.room-shows-list button[aria-pressed="true"], .addon-panel .room-shows-list .btn-secondary[aria-pressed="true"], .p2-panel .room-shows-list .btn-secondary[aria-pressed="true"] { background: var(--card); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); font-weight: 650; }

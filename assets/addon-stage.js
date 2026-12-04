@@ -87,7 +87,7 @@
     $('[data-stage-rec]').hidden = !view.recording;
     // Meet can fold a learner's panel away (seen after Join activity on
     // 2026-11-18), and the panel holds Join your room.
-    $('[data-stage-rooms]').hidden = !(view.rooms && stageClient && stageClient.loadSidePanel);
+    $('[data-stage-rooms]').hidden = !(view.rooms === true && stageClient && stageClient.loadSidePanel);
     var part = view.part;
     // The part sits small at the top when something else has the stage.
     // A clock the leader started shows over whatever the stage shows (found
@@ -213,18 +213,7 @@
         : view.kind === 'mark' ? L.counted(count.total, 'person', 'people') + ' marked so far, with no names.' + (count.more ? ' Showing ' + count.marks.length + ' of ' + (count.marks.length + count.more) + ' marks.' : '')
         : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
     } else drawDots(null);
-    if (view.mode === 'rooms') {
-      var grid = $('[data-rooms-grid]'); grid.replaceChildren();
-      if (!view.rooms.length) grid.appendChild(el('li', 'stage-quiet', 'No room has started its turns yet.'));
-      view.rooms.forEach(function (r) {
-        var li = el('li', 'stage-room' + (r.asking ? ' is-asking' : '') + (r.done ? ' is-done' : ''));
-        li.appendChild(el('h2', null, r.name));
-        li.appendChild(el('p', 'stage-room-place', r.text));
-        var c = el('p', 'stage-room-clock'); c.setAttribute('data-ends', r.endsAt == null ? '' : String(r.endsAt)); li.appendChild(c);
-        if (r.asking) li.appendChild(el('p', 'stage-room-asking', 'Would like the leader'));
-        grid.appendChild(li);
-      });
-    }
+    if (view.mode === 'rooms') drawRooms(view.rooms);
     if (view.mode === 'path') {
       var pr = $('[data-path-rows]'); pr.replaceChildren();
       view.path.rows.forEach(function (row) {
@@ -264,6 +253,8 @@
     if (view.mode === 'room') {
       $('[data-room-name]').textContent = view.room.name;
       $('[data-room-people]').textContent = view.room.people.join(', ');
+      $('[data-room-shows]').hidden = !view.room.shows;
+      $('[data-room-shows]').textContent = view.room.shows || '';
       var dl = $('[data-room-answers]'); dl.replaceChildren();
       view.room.items.forEach(function (x) { if (x.q) dl.appendChild(el('dt', null, x.q)); dl.appendChild(el('dd', null, x.a)); });
     }
@@ -295,6 +286,80 @@
       $('[data-audience]').textContent = view.audience ? 'What to show: ' + view.audience : '';
     }
     tick();
+  }
+
+  // The rooms (ADDON-DESIGN.md, "The rooms"): a card per breakout room that
+  // fills the stage, so eight rooms still read beside a tile. While rooms run,
+  // who is where (the leader's stage only), the newest answers, the room
+  // board's step, and a call for the leader; at the debrief, the thing each
+  // room marked to show, and which have been up.
+  var PEOPLE_WORDS = { notopen: 'no Human Shaped', missing: 'not here yet', visiting: 'visiting', other: 'Meet name' };
+  function drawRooms(v) {
+    var grid = $('[data-rooms-grid]'), foot = $('[data-rv-foot]'), debrief = v.phase === 'debrief';
+    grid.replaceChildren(); foot.replaceChildren();
+    var n = v.rooms.length;
+    grid.setAttribute('data-n', String(n > 8 ? 'many' : n));
+    grid.classList.toggle('is-debrief', debrief);
+    $('[data-rv-kicker]').textContent = debrief ? 'The rooms, back together' : 'The rooms';
+    var ends = $('[data-rv-ends]');
+    ends.setAttribute('data-rooms-ends', !debrief && v.endsAt ? String(v.endsAt) : '');
+    if (!n) grid.appendChild(el('li', 'stage-quiet', 'No room has opened yet.'));
+    var states = {};
+    v.rooms.forEach(function (r) {
+      var li = el('li', 'rv-card' + (r.asking ? ' is-asking' : '') + (r.shown ? ' is-shown' : '') + (debrief && !r.pick ? ' is-unmarked' : ''));
+      var head = el('div', 'rv-card-head');
+      head.appendChild(el('h2', null, r.name));
+      if (r.asking) head.appendChild(el('span', 'rv-flag', 'Asks for the leader'));
+      else if (r.shown) head.appendChild(el('span', 'rv-flag is-quiet', 'Shown'));
+      li.appendChild(head);
+      if (r.prompt) li.appendChild(el('p', 'rv-prompt', r.prompt));
+      if (r.people.length) {
+        var ul = el('ul', 'rv-people');
+        r.people.forEach(function (p) {
+          var chip = el('li', p.state ? 'is-' + p.state : null, p.name);
+          if (p.state && PEOPLE_WORDS[p.state]) { states[p.state] = true; chip.setAttribute('aria-label', p.name + ', ' + PEOPLE_WORDS[p.state]); }
+          else if (p.state === 'in') states.in = true;
+          ul.appendChild(chip);
+        });
+        li.appendChild(ul);
+      }
+      if (debrief) li.appendChild(el('p', 'rv-pick', r.pick || 'Nothing marked to show'));
+      var answers = r.answers;
+      if (answers.length) {
+        var dl = el('dl', 'rv-answers');
+        // A marked answer's label already names its question.
+        var named = debrief && /^Their answer to/.test(r.pick || '');
+        answers.forEach(function (x) { if (x.q && !named) dl.appendChild(el('dt', null, x.q)); dl.appendChild(el('dd', null, x.a)); });
+        li.appendChild(dl);
+        if (r.more && !debrief) li.appendChild(el('p', 'rv-more', '+' + r.more + (r.more === 1 ? ' more answer' : ' more answers')));
+      } else if (!debrief) li.appendChild(el('p', 'rv-none', 'Nothing saved yet'));
+      if (r.board) li.appendChild(el('p', 'rv-board', 'Board: ' + r.board));
+      grid.appendChild(li);
+    });
+    // The footer: how many rooms answered each question, or, at the debrief,
+    // how many marked something; and, on the leader's stage, what each kind
+    // of name means, because a chip's outline cannot say it.
+    if (debrief) {
+      var marked = v.rooms.filter(function (r) { return r.pick; }).length;
+      if (n) foot.appendChild(el('p', null, marked + ' of ' + n + (n === 1 ? ' room' : ' rooms') + ' marked something to show'));
+    } else if (v.questions.length) {
+      var q = el('p', 'rv-counts');
+      q.appendChild(el('span', 'rv-counts-label', 'Answered'));
+      v.questions.forEach(function (x) {
+        var s = el('span', 'rv-count' + (x.of && x.n >= x.of ? ' is-all' : ''), x.label + ' ' + x.n + ' of ' + x.of);
+        if (x.q) s.title = x.q;
+        q.appendChild(s);
+      });
+      foot.appendChild(q);
+    }
+    var keys = ['notopen', 'missing', 'visiting', 'other'].filter(function (k) { return states[k]; });
+    if (keys.length) {
+      var lg = el('p', 'rv-legend');
+      if (states.in) lg.appendChild(el('span', 'is-in', 'in the call'));
+      keys.forEach(function (k) { lg.appendChild(el('span', 'is-' + k, PEOPLE_WORDS[k])); });
+      foot.appendChild(lg);
+    }
+    foot.hidden = !foot.childElementCount;
   }
 
   // A slide, drawn from the deck's text by the deck kit (tools/deck-kit). The
@@ -745,6 +810,11 @@
       var ends = Number(p.getAttribute('data-ends'));
       var left = p.getAttribute('data-ends') ? A.timeLeft(ends, Date.now()) : null;
       p.textContent = left == null ? '' : left ? L.clock(left) + ' left in this part' : 'Time is up';
+      p.classList.toggle('is-over', left === 0);
+    });
+    root.querySelectorAll('[data-rooms-ends]').forEach(function (p) {
+      var e = p.getAttribute('data-rooms-ends'), left = e ? A.timeLeft(Number(e), Date.now()) : null;
+      p.textContent = left == null ? '' : left ? L.clock(left) + ' left' : 'Time is up';
       p.classList.toggle('is-over', left === 0);
     });
     if (view.mode === 'card') {
