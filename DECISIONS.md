@@ -1277,6 +1277,15 @@ breakouts rule 15; Ben: "the eight-link pool stays as a fallback until it
 passes"). The leader's panel makes the calls with the Meet API and passes them to
 `launch_breakouts(..., links)`; every failure launches from the pool, so the pool
 is never removed while any cohort may fall back to it.
+**December 4, 2026, later:** no switch; every launch makes fresh calls. Ben: "I
+want new google meet calls to be generated for breakouts whenever breakouts are
+added to a session either from the plan page or from a human shaped session that
+is being developed on the fly (with the tools in the add-on)." Open rooms make
+them too, and a planned In groups part keeps a room count, not links. Getting the
+token and making the calls has a twenty-second limit: in the first real call
+Google's window opened behind Meet, nobody answered it, and the launch waited
+with no end. A later answer is ignored, and the pool (or, in an open room, the
+paste box) takes over.
 
 ## One panel, shaped like Meet, for every cohort
 

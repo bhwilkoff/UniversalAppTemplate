@@ -1022,13 +1022,17 @@
         pane.appendChild(grid);
         return;
       }
+      // In one .is-tool box: the shared frame hides anything else on a pane
+      // with data-tool (site.css), which left every open tool blank.
+      var box = el('div', 'is-tool open-tool');
+      pane.appendChild(box);
       var head = el('div', 'open-toolback');
       head.appendChild(btn('All tools', 'btn-secondary small', function () { tool = null; drawTools(); }));
       head.appendChild(el('h2', null, TOOLS.filter(function (t) { return t[0] === tool; })[0][1]));
-      pane.appendChild(head);
+      box.appendChild(head);
       var line = el('p', 'small'); line.setAttribute('role', 'status');
-      ({ workbook: workbookTool, draw: drawTool, groups: groupsTool, work: workTool, question: questionTool, board: boardTool, site: siteTool, model: modelTool, clock: clockTool, message: messageTool, video: videoTool })[tool](pane, line);
-      pane.appendChild(line);
+      ({ workbook: workbookTool, draw: drawTool, groups: groupsTool, work: workTool, question: questionTool, board: boardTool, site: siteTool, model: modelTool, clock: clockTool, message: messageTool, video: videoTool })[tool](box, line);
+      box.appendChild(line);
     }
     function done() { tool = null; drawTools(); F.show('now'); }
     // Show a video: any link, played for everyone from the room's one clock
@@ -1040,8 +1044,6 @@
     }
     // Everyone gets a box for the address of something they made; the offers
     // come to the host's Now, by name, and the host puts one on the stage.
-    // The host makes a Meet call for each room (meet.new) and pastes the
-    // links; everyone here but the host is dealt into them.
     // A workbook from the session in hand, or a quick one written here: a
     // question per line, each answered in words.
     function workbookTool(pane, line) {
@@ -1070,37 +1072,48 @@
       pane.appendChild(btn(room && room.show === 'draw' ? 'The drawing is up' : 'Put the drawing up', 'btn-primary', function () { send({ t: 'draw' }); done(); }));
       pane.appendChild(btn('Start a new drawing', 'btn-secondary', function () { send({ t: 'draw', clear: true }); done(); }));
     }
+    // Breakout rooms are fresh Meet calls (ADDON-DESIGN.md, open rooms rule
+    // 11): the press makes one call per room in the host's Google account and
+    // everyone here but the host is dealt into them. An older plan's links
+    // win; with no pool behind an open room, a failure shows the paste box.
+    function roomsSender(o) {
+      var B = window.BreakoutsLib, box = el('div', 'open-add is-stack open-groups-send');
+      var paste = field('textarea', 'A Meet link for each room, one per line'); paste.rows = 3; paste.hidden = true;
+      var said = el('p', 'small'); said.setAttribute('role', 'status');
+      if (o.count) box.appendChild(o.count);
+      box.appendChild(paste);
+      var go = btn('Send everyone to a room', 'btn-primary', function () {
+        var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(paste.value);
+        if (planned.length >= 2) return o.sent(planned);
+        if (!paste.hidden && pasted.length >= 2) return o.sent(pasted);
+        var n = o.rooms();
+        said.textContent = 'Making a call for each room…'; go.disabled = true;
+        (B && window.MyDrive ? B.makeCalls(window.MyDrive, n) : Promise.resolve(null)).then(function (links) {
+          go.disabled = false;
+          if (links) { said.textContent = ''; return o.sent(links); }
+          paste.hidden = false; said.textContent = B ? B.NO_CALLS : 'Paste a Meet link for each room.';
+        });
+      });
+      box.appendChild(go); box.appendChild(said);
+      if (window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
+      return box;
+    }
+    function hereNow() { return Math.max(0, (room && room.here || 1) - 1); }
+    function roomsFor(planned) { var B = window.BreakoutsLib; return B ? B.openRooms(planned, hereNow()) : 2; }
     function groupsLaunch(gp) {
       var box = el('div', 'p2-group open-groups-launch');
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
-      var t = field('textarea', 'A Meet link for each room, one per line'); t.rows = 3;
-      t.value = (gp.links || []).join('\n');
-      var said = el('p', 'small'); said.setAttribute('role', 'status');
-      box.appendChild(t);
-      if (!(gp.links || []).length) box.appendChild(out('Make a Meet link', 'https://meet.new', 'link-button'));
-      box.appendChild(btn('Send everyone to a room', 'btn-primary', function () {
-        var links = window.SessionPlan.meetLinks(t.value);
-        if (links.length < 2) { said.textContent = 'Add at least two Meet links.'; return; }
+      box.appendChild(roomsSender({ links: gp.links, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
         send({ t: 'groups', links: links });
         send({ t: 'clock', seconds: gp.minutes * 60, label: gp.title });
-      }));
-      box.appendChild(said);
+      } }));
       return box;
     }
-    function groupsTool(pane, line) {
+    function groupsTool(pane) {
       if (room && room.groups) return pane.appendChild(btn('Bring everyone back', 'btn-secondary', function () { send({ t: 'groups', open: false }); done(); }));
-      var f = el('form', 'open-add is-stack'), t = field('textarea', 'A Meet link for each room, one per line');
-      t.rows = 4;
-      f.appendChild(t);
-      f.appendChild(out('Make a Meet link', 'https://meet.new', 'link-button'));
-      var s = el('button', 'btn-primary', 'Send everyone to a room'); s.type = 'submit'; f.appendChild(s);
-      f.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var links = t.value.split(/\s+/).filter(Boolean);
-        if (links.length < 2) return (line.textContent = 'Add at least two Meet links.');
-        send({ t: 'groups', links: links }); done();
-      });
-      pane.appendChild(f);
+      var n = el('input'); n.type = 'number'; n.min = 2; n.max = 20; n.value = roomsFor(null); n.setAttribute('aria-label', 'Rooms');
+      var count = el('label', 'open-groups-count', 'Rooms '); count.appendChild(n);
+      pane.appendChild(roomsSender({ count: count, rooms: function () { return roomsFor(n.value); }, sent: function (links) { send({ t: 'groups', links: links }); done(); } }));
     }
     function workTool(pane) {
       if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'btn-secondary', function () { send({ t: 'works', open: false }); done(); }));

@@ -627,8 +627,9 @@
       videoPreview(box, p, big);
     } else if (p.kind === 'groups') {
       big(p.prompt, 'What the rooms are for appears here');
-      var n = P.meetLinks(p.links).length;
-      box.appendChild(el('p', 'plan-stage-line', (minutes(p) || 0) + ' minutes in ' + (n >= 2 ? n + ' rooms' : 'rooms') + ', then everyone comes back'));
+      var n = P.meetLinks(p.links).length, r = Math.round(Number(p.rooms));
+      if (n < 2) n = r >= 2 && r <= 20 ? r : 0;
+      box.appendChild(el('p', 'plan-stage-line', (minutes(p) || 0) + ' minutes in ' + (n ? n + ' rooms' : 'rooms') + ', then everyone comes back'));
     }
   }
 
@@ -753,14 +754,12 @@
       gm.addEventListener('input', function () { p.minutes = Number(gm.value); keep(); changed(); });
       box.appendChild(field('Minutes in the rooms', gm, 'plan-field-short'));
       t('What the rooms are for', 'prompt', 300, { long: true, rows: 2, placeholder: 'Show your partner your app and ask one question' });
-      var links = el('textarea'); links.rows = 3; links.placeholder = 'https://meet.google.com/…';
-      links.value = (Array.isArray(p.links) ? p.links : []).join('\n');
-      var lsaid = el('p', 'plan-warn'); lsaid.setAttribute('role', 'status');
-      function countLinks() { var ok = P.meetLinks(links.value); lsaid.textContent = !links.value.trim() ? 'Or paste them when you send everyone.' : ok.length + (ok.length === 1 ? ' room' : ' rooms') + (ok.length < 2 ? ': add at least two Meet links' : ''); }
-      links.addEventListener('input', function () { p.links = P.meetLinks(links.value); keep(); changed(); countLinks(); });
-      box.appendChild(field('A Meet link for each room, one per line', links));
-      var mk = el('a', 'link-button', 'Make a Meet link'); mk.href = 'https://meet.new'; mk.target = '_blank'; mk.rel = 'noopener';
-      box.appendChild(mk); box.appendChild(lsaid); countLinks();
+      // Each room is a fresh call made at the launch (PLAN-DESIGN.md, In
+      // groups); an older file's links stay in p.links untouched.
+      var gr = el('input'); gr.type = 'number'; gr.min = 2; gr.max = 20;
+      if (p.rooms) gr.value = p.rooms;
+      gr.addEventListener('input', function () { var v = Math.round(Number(gr.value)); if (v >= 2 && v <= 20) p.rooms = v; else delete p.rooms; keep(); changed(); });
+      box.appendChild(field('Rooms', gr, 'plan-field-short'));
     } else if (p.kind === 'video') {
       t('Video', 'url', 2000, { type: 'url', placeholder: 'A YouTube, archive.org, or video file link' });
       var vwarn = el('p', 'plan-warn'); vwarn.setAttribute('role', 'status');

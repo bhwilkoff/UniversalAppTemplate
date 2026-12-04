@@ -6,24 +6,6 @@ const lib = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
 const root = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 
-test('fresh calls are off unless the cohort turned them on, and never for standing rooms', () => {
-  assert.equal(lib.freshRooms({ details: {} }, false), false);
-  assert.equal(lib.freshRooms({}, false), false);
-  assert.equal(lib.freshRooms(null, false), false);
-  assert.equal(lib.freshRooms({ details: { fresh_rooms: 'yes' } }, false), false);
-  assert.equal(lib.freshRooms({ details: { fresh_rooms: true } }, false), true);
-  assert.equal(lib.freshRooms({ details: { fresh_rooms: true } }, true), false);
-});
-
-test('the switch keeps every other cohort setting', () => {
-  assert.deepEqual(lib.withFresh({ panel: 'old' }, true), { panel: 'old', fresh_rooms: true });
-  assert.deepEqual(lib.withFresh({ panel: 'old', fresh_rooms: true }, false), { panel: 'old' });
-  assert.deepEqual(lib.withFresh(null, true), { fresh_rooms: true });
-  const d = { any_call: true };
-  lib.withFresh(d, true);
-  assert.deepEqual(d, { any_call: true });
-});
-
 test('each room asks Google for an open call', () => {
   assert.deepEqual(lib.spaceRequest(), { config: { accessType: 'OPEN' } });
 });
@@ -53,12 +35,82 @@ test('the launch carries links only when there are fresh calls', () => {
   assert.equal('links' in base, false);
 });
 
-test('the leader panel offers the switch and falls back to the saved links in one line', () => {
+const A = 'https://meet.google.com/aaa-bbbb-ccc', B = 'https://meet.google.com/ddd-eeee-fff';
+function fakeDrive(over) {
+  let i = 0; const asked = [];
+  return Object.assign({ asked, connect: (opt) => { asked.push(opt); return Promise.resolve('tok'); }, space: () => Promise.resolve({ meetingUri: [A, B][i++] }) }, over || {});
+}
+
+test('every launch makes one open call per room with a Meet token', async () => {
+  const d = fakeDrive();
+  assert.deepEqual(await lib.makeCalls(d, 2), [A, B]);
+  assert.deepEqual(d.asked, [{ meet: true }]);
+});
+
+test('any failure to make the calls resolves null, never a mix', async () => {
+  assert.equal(await lib.makeCalls(null, 2), null);
+  assert.equal(await lib.makeCalls(fakeDrive({ connect: () => Promise.reject(new Error('closed')) }), 2), null);
+  assert.equal(await lib.makeCalls(fakeDrive({ connect: () => { throw new Error('no Google'); } }), 2), null);
+  assert.equal(await lib.makeCalls(fakeDrive({ space: () => Promise.reject(new Error('quota')) }), 2), null);
+  assert.equal(await lib.makeCalls(fakeDrive({ space: () => Promise.resolve({ meetingUri: A }) }), 2), null);
+});
+
+test('a Google window nobody answers ends at the time limit, and a later answer is ignored', async () => {
+  // Raced against a second clock, so a launch with no limit fails here instead of hanging.
+  const within = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r('still waiting'), 1000))]);
+  let answer;
+  const late = lib.makeCalls(fakeDrive({ connect: () => new Promise((r) => { answer = r; }) }), 2, 40);
+  assert.equal(await within(late), null);
+  answer('tok');
+  assert.equal(await late, null);
+  assert.equal(await within(lib.makeCalls(fakeDrive({ space: () => new Promise(() => {}) }), 2, 40)), null);
+  assert.equal(lib.CALLS_MS, 20000);
+});
+
+test('an open room makes the part\'s rooms, or one for every four here, between two and the people here', () => {
+  assert.equal(lib.openRooms(3, 12), 3);
+  assert.equal(lib.openRooms(null, 12), 3);
+  assert.equal(lib.openRooms(undefined, 5), 2);
+  assert.equal(lib.openRooms(5, 3), 3);
+  assert.equal(lib.openRooms(5, 0), 2);
+  assert.equal(lib.openRooms(30, 100), 20);
+  assert.equal(lib.openRooms(null, 200), 20);
+  assert.equal(lib.openRooms(1, 12), 3);
+});
+
+test('the leader panel has no switch, always makes calls, and falls back to the saved links in one line', () => {
   const src = read('assets/breakouts.js');
-  assert.match(src, /Fresh calls for each room/);
+  assert.doesNotMatch(src, /Fresh calls for each room/);
+  assert.doesNotMatch(src, /fresh_rooms|freshRooms|withFresh/);
+  assert.match(src, /L\.makeCalls\(window\.MyDrive, n\)/);
   assert.match(src, /L\.SAVED_LINKS/);
-  assert.match(src, /L\.freshRooms\(/);
+  assert.match(src, /fellBack = true/);
   assert.equal(lib.SAVED_LINKS, 'The rooms used the saved links.');
+});
+
+test('open rooms make the calls on the press and show the paste box only when Google cannot', () => {
+  const src = read('assets/open-room.js');
+  assert.doesNotMatch(src, /meet\.new|Make a Meet link/);
+  assert.match(src, /B\.makeCalls\(window\.MyDrive, n\)/);
+  assert.match(src, /paste\.hidden = true/);
+  assert.match(src, /paste\.hidden = false; said\.textContent = B \? B\.NO_CALLS/);
+  assert.match(read('room/index.html'), /breakouts-lib\.js\?v=[^"]+" defer><\/script>\s*<script src="\/assets\/open-room\.js/);
+  assert.equal(lib.NO_CALLS, 'Google could not make the calls. Paste a Meet link for each room.');
+});
+
+test('an open room\'s open tool sits in the one box the shared frame shows', () => {
+  assert.match(read('assets/open-room.js'), /var box = el\('div', 'is-tool open-tool'\);[\s\S]{0,1200}\[tool\]\(box, line\)/);
+  assert.match(read('assets/site.css'), /\[data-pane="tools"\]\[data-tool\] > :not\(\.p2-toolback\):not\(\.is-tool\)/);
+});
+
+test('a Meet token asks only when a grant is missing', () => {
+  assert.match(read('assets/my-drive.js'), /requestAccessToken\(opt\.meet \? \{ prompt: '' \} : undefined\)/);
+});
+
+test('the plan editor asks for rooms and minutes, never Meet links', () => {
+  const src = read('assets/plan.js');
+  assert.doesNotMatch(src, /meet\.new|Make a Meet link|A Meet link for each room/);
+  assert.match(src, /field\('Rooms', gr/);
 });
 
 test('the migration takes links and keeps the pool path and its guards', () => {

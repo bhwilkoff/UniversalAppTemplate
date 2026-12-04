@@ -159,4 +159,13 @@ test('a cohort’s In groups part exports as an In groups part, not a card', () 
   const out = P.fromScenes([{ id: 'r', kind: 'rooms', title: 'Trios', minutes: 12, config: { prompt: 'Each shows their app' } }], {}, []);
   assert.deepEqual(out.filter((p) => p.kind === 'groups'), [{ kind: 'groups', title: 'Trios', minutes: 12, prompt: 'Each shows their app' }]);
   assert.equal(out.filter((p) => p.kind === 'card').length, 0);
+  const [r] = P.fromScenes([{ id: 'r', kind: 'rooms', title: 'Trios', minutes: 12, config: { groups: 4 } }], {}, []);
+  assert.equal(r.rooms, 4);
+});
+
+test('an In groups part keeps its number of rooms, two to twenty, and needs no links', () => {
+  assert.deepEqual(P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: '3' }]), [{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: 3 }]);
+  assert.deepEqual(P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: 1 }]), [{ kind: 'groups', title: 'Pairs', minutes: 10 }]);
+  assert.deepEqual(P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: 21 }]), [{ kind: 'groups', title: 'Pairs', minutes: 10 }]);
+  assert.deepEqual(P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: 'many' }]), [{ kind: 'groups', title: 'Pairs', minutes: 10 }]);
 });

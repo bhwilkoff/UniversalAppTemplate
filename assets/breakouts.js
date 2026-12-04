@@ -69,12 +69,12 @@
       var lab = L.labels(rooms.length, given ? given.names : roomNames, roomPrompts);
       var args = { session: o.session.id, rooms: rooms, names: lab.names };
       if (lab.prompts) args.prompts = lab.prompts;
-      var fixedRooms = !!stable().length, fresh = L.freshRooms(o.cohort, fixedRooms), fellBack = false;
-      var ready = fixedRooms ? Promise.resolve({}) : (fresh ? freshCalls(rooms.length) : Promise.resolve(null)).then(function (links) {
+      var fixedRooms = !!stable().length, fellBack = false;
+      var ready = fixedRooms ? Promise.resolve({}) : freshCalls(rooms.length).then(function (links) {
         // Anything short of a launch in fresh calls launches from the pool.
         return Promise.resolve(links ? o.db.rpc('launch_breakouts', L.launchArgs(args, links)) : null).then(function (r) {
           if (r && !r.error) return r;
-          fellBack = fresh;
+          fellBack = true;
           return o.db.rpc('launch_breakouts', args);
         });
       });
@@ -86,30 +86,12 @@
         }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; status(missed); draw(); });
       });
     }
-    // One Meet call per room in the leader's own Google account (rule 15).
-    // Resolves the links, or null for any failure: no Google, a closed or
-    // refused window, an error, or a call without a Meet address.
+    // One Meet call per room in the leader's own Google account (rule 15),
+    // or null within the time limit for any failure.
     function freshCalls(n) {
-      var M = window.MyDrive;
-      if (!M || !M.connect || !M.space) return Promise.resolve(null);
+      if (!window.MyDrive) return Promise.resolve(null);
       status('Making a call for each room…');
-      return M.connect({ meet: true }).then(function (token) {
-        var made = [];
-        for (var i = 0; i < n; i++) made.push(M.space(token, L.spaceRequest()));
-        return Promise.all(made);
-      }).then(function (spaces) { return L.freshLinks(spaces, n); }, function () { return null; });
-    }
-    // The cohort's switch, kept with its other settings (cohorts.details).
-    function setFresh(on, input) {
-      return o.db.from('cohorts').select('details').eq('id', o.cohort.id).single().then(function (r) {
-        if (r.error) throw r.error;
-        var details = L.withFresh(r.data && r.data.details, on);
-        return o.db.from('cohorts').update({ details: details }).eq('id', o.cohort.id).select('details').single();
-      }).then(function (r) {
-        if (r.error) throw r.error;
-        o.cohort.details = r.data.details;
-        if (on && window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
-      }).catch(function (e) { input.checked = L.freshRooms(o.cohort, false); status('Not saved: ' + (e && e.message || 'try again')); });
+      return L.makeCalls(window.MyDrive, n);
     }
     // Whether learners see Back to the main room before a call back (rule
     // 11), kept on each launched room before the rooms signal goes, so a
@@ -226,12 +208,8 @@
         rc.addEventListener('change', function () { recordRooms = rc.checked; });
         rl.appendChild(rc); rl.appendChild(document.createTextNode(' Record the rooms'));
         d.appendChild(rl);
-        var xl = el('label', 'check breakouts-fresh'), xc = el('input'); xc.type = 'checkbox'; xc.checked = L.freshRooms(o.cohort, false);
-        xc.addEventListener('change', function () { setFresh(xc.checked, xc); });
-        xl.appendChild(xc); xl.appendChild(document.createTextNode(' Fresh calls for each room'));
-        d.appendChild(xl);
         // Google's window must open from the Launch press itself.
-        if (xc.checked && window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
+        if (window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
       }
       if (fixed.length) {
         var fl = el('ul', 'breakouts-rooms');

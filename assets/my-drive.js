@@ -98,6 +98,8 @@
     var email = opt.hint;
     if (usable(opt)) return Promise.resolve(held.token);
     if (!root.HUB || !root.HUB.googleClientId) return Promise.reject(new Error('Google is not set up on this site'));
+    // For Meet calls (breakout rooms), prompt '' asks only when a grant is
+    // missing, so a leader who granted it before sees the window close itself.
     return loadGoogle().then(function (oauth) {
       return new Promise(function (resolve, reject) {
         oauth.initTokenClient({
@@ -110,7 +112,7 @@
           error_callback: function (e) {
             reject(new Error(e && e.type === 'popup_closed' ? 'The Google window closed before Drive was connected.' : e && e.type === 'popup_failed_to_open' ? 'The Google window could not open here.' : 'Google did not connect Drive.'));
           }
-        }).requestAccessToken();
+        }).requestAccessToken(opt.meet ? { prompt: '' } : undefined);
       });
     });
   }

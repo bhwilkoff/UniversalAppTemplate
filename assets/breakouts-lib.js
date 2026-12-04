@@ -210,19 +210,11 @@
     return out;
   }
 
-  // Fresh Meet calls for each room (ADDON-DESIGN.md, breakouts rule 15). The
-  // cohort's switch is details.fresh_rooms, off unless set true; a cohort's
-  // standing rooms keep their own links.
+  // Fresh Meet calls for every room (ADDON-DESIGN.md, breakouts rule 15;
+  // open rooms rule 11). A cohort's old details.fresh_rooms is ignored.
   var MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
   var SAVED_LINKS = 'The rooms used the saved links.';
-  function freshRooms(cohort, fixedRooms) {
-    return !fixedRooms && !!(cohort && cohort.details && cohort.details.fresh_rooms === true);
-  }
-  function withFresh(details, on) {
-    var d = Object.assign({}, details && typeof details === 'object' ? details : {});
-    if (on) d.fresh_rooms = true; else delete d.fresh_rooms;
-    return d;
-  }
+  var NO_CALLS = 'Google could not make the calls. Paste a Meet link for each room.';
   // OPEN, so learners and guests from any Google account join without
   // knocking while the leader stays in the main call.
   function spaceRequest() { return { config: { accessType: 'OPEN' } }; }
@@ -240,8 +232,37 @@
     return links;
   }
   function launchArgs(base, links) { return links ? Object.assign({}, base, { links: links }) : base; }
+  // One call per room in the signed-in Google account (MyDrive, passed in),
+  // resolving the links or null for any failure. connect() must be reached
+  // in the same turn as the press, so Google's window may open. Twenty
+  // seconds in all: a Google window hidden behind Meet, blocked, or never
+  // answered left a real launch waiting with no end (December 4, 2026), so
+  // the time limit resolves null and an answer that comes later is ignored.
+  var CALLS_MS = 20000;
+  function makeCalls(drive, n, ms) {
+    if (!drive || !drive.connect || !drive.space || !(n >= 1)) return Promise.resolve(null);
+    var asked;
+    try { asked = drive.connect({ meet: true }); } catch (e) { return Promise.resolve(null); }
+    var made = Promise.resolve(asked).then(function (token) {
+      var all = [];
+      for (var i = 0; i < n; i++) all.push(drive.space(token, spaceRequest()));
+      return Promise.all(all);
+    }).then(function (spaces) { return freshLinks(spaces, n); }, function () { return null; });
+    return new Promise(function (resolve) {
+      var t = setTimeout(function () { resolve(null); }, ms > 0 ? ms : CALLS_MS);
+      made.then(function (links) { clearTimeout(t); resolve(links); });
+    });
+  }
+  // An open room's rooms: the part's count, or one for every four people
+  // here, at least two (the room takes no fewer), at most twenty, and no more
+  // than the people here.
+  function openRooms(planned, here) {
+    var h = Math.max(0, Math.floor(Number(here) || 0)), p = Math.round(Number(planned));
+    var n = p >= 2 && p <= 20 ? p : roomCount(h);
+    return Math.max(2, Math.min(20, n, h));
+  }
 
-  var lib = { freshRooms: freshRooms, withFresh: withFresh, spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, SAVED_LINKS: SAVED_LINKS,
+  var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

@@ -19,9 +19,11 @@
 //                                                        set up ahead with Excalidraw elements
 //   { kind: 'video', title, url }                        Video together: a YouTube, archive.org,
 //                                                        or video file link (VideoSyncLib.parseSource)
-//   { kind: 'groups', title, minutes, prompt?, links? }  In groups: everyone goes to a Meet room for
-//                                                        the minutes; links, one per room (2 to 20),
-//                                                        may be planned here or pasted at the launch
+//   { kind: 'groups', title, minutes, prompt?, rooms?, links? }  In groups: everyone goes to a Meet
+//                                                        room for the minutes; rooms (2 to 20) or one
+//                                                        for every four people. Each room is a fresh
+//                                                        call made at the launch; links (older files
+//                                                        only, one per room) still win
 //   Any part may also keep minutes (how long it should take) and notes (for
 //   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
@@ -109,6 +111,8 @@
         if (!(gm >= 1 && gm <= 120)) return null;
         var g = { kind: 'groups', title: title || 'In groups', minutes: gm }, gp = str(p.prompt, 300);
         if (gp) g.prompt = gp;
+        var gr = Math.round(Number(p.rooms));
+        if (gr >= 2 && gr <= 20) g.rooms = gr;
         var gl = meetLinks(p.links);
         if (gl.length) g.links = gl;
         return g;
@@ -185,7 +189,7 @@
         out.push(q);
       }
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
-      else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '' });
+      else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '', rooms: c.groups });
       else if (['design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
       else if (s.kind === 'break') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
       else if (s.kind === 'video' && c.video) out.push({ kind: 'video', title: s.title, url: c.video });
