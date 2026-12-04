@@ -1182,3 +1182,10 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Past runs:** a list in the plan editor.
 - **Deploy order:** rooms Worker deployed first (`keeps` flag). Tests 1116/1116.
 - **Needs a real-Drive run:** the agent's 7 steps.
+
+### 2026-12-04, tick 52: learners' "back together" while rooms run, root cause found by reproducing it
+- **The cause was a field-name clash,** not the phase logic. A learner's panel sends the "Your breakout room is open" flag as `rooms: true`, and `AddonLib.readStageMessage` wrote it over the view's room cards (`v.rooms`). `drawRooms(true)` then threw before setting the heading or clock, so the stage kept an old debrief heading. The leader never gets the flag, so the leader's stage was right.
+- **Fix:** the flag travels as `roomsOpen`. Two tests drive both learner paths and failed on the old code. Side-by-side renders show both stages at "The rooms 9:54 left".
+- **Rule:** ADDON-DESIGN The rooms rule 13 now says where the phase comes from.
+- **Lesson:** the first fix (1fe89c59) was made from reading code and missed. Reproducing the real message found the cause in one pass.
+- **Held:** committed locally; the push waits for the Drive real check to leave Meet. Then a real-call recheck.

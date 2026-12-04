@@ -136,3 +136,49 @@ test('a room’s board counts as saved work while the rooms run', () => {
   assert.match(src('addon-stage.js'), /!debrief && r\.drawn\) li\.appendChild\(el\('p', 'rv-drawn', 'Work on their board'\)\)/);
   assert.match(src('breakouts.js'), /'Worked on their board'/, 'and in the leader’s last activity, so a drawing room is not quiet');
 });
+
+// What one panel sends its main stage, built the way addon.js builds it
+// (roomsCards, then stageView, then stageMessage), and what that stage reads
+// back. A learner's panel adds "your breakout room is open" while rooms run.
+function stageOf(rows, pinned, learner, now) {
+  const st = K.state(rows, now), running = BL.phase(st, now) === 'running';
+  const cards = RV.cards({ phase: running ? 'running' : 'debrief', endsAt: running && st.rooms ? Date.parse(st.rooms.ends_at) : null, rooms: [{ id: 'g1', name: 'Room 1', members: ['a', 'b'], items: [] }] });
+  const view = A.stageView({ part: { key: 'p1', name: 'Duck and Cover, together', endsAt: null }, onStage: pinned ? { kind: 'rooms' } : null, rooms: pinned ? cards : null });
+  return A.readStageMessage(A.stageMessage(view, false, learner, null, learner && !!st.rooms));
+}
+
+test('a learner’s main stage reads the same phase and clock as the leader’s while rooms run (real call, December 4, 2026)', () => {
+  const ends = NOW + 9 * 60000 + 54000;
+  const launch = [sig('r1', 'rooms', { ends_at: iso(ends), created_at: iso(NOW - 6000) })];
+  // Pin first: before the rooms signal reaches the learner, their stage is the debrief.
+  const early = stageOf([], true, true, NOW);
+  assert.equal(early.rooms.phase, 'debrief');
+  assert.equal(early.roomsOpen, undefined);
+  // Signals first: the pin finds the rooms already up. Pin first: the signal then arrives.
+  const orders = [['signals first, then pin', stageOf(launch, false, true, NOW) && stageOf(launch, true, true, NOW)], ['pin first, then signals', stageOf(launch, true, true, NOW + 1500)]];
+  for (const [order, learner] of orders) {
+    const leader = stageOf(launch, true, false, NOW);
+    assert.equal(typeof learner.rooms, 'object', order + ': the rooms-open notice never replaces the rooms the stage draws');
+    assert.equal(learner.rooms.phase, 'running', order);
+    assert.equal(learner.rooms.phase, leader.rooms.phase, order + ': one phase for everyone');
+    assert.equal(learner.rooms.endsAt, ends, order + ': the clock is the rooms signal’s ends_at');
+    assert.equal(learner.rooms.endsAt, leader.rooms.endsAt);
+    assert.equal(learner.rooms.rooms.length, 1, order + ': and the cards are there');
+    assert.equal(learner.roomsOpen, true, order + ': the learner still hears their room is open');
+    assert.equal(leader.roomsOpen, undefined);
+  }
+  // The call back: the debrief, with no clock, for both.
+  const back = launch.concat([sig('t1', 'together', { created_at: iso(NOW + 60000) })]);
+  for (const learner of [true, false]) {
+    const v = stageOf(back, true, learner, NOW + 61000);
+    assert.equal(v.rooms.phase, 'debrief');
+    assert.ok(!v.rooms.endsAt, 'no clock at the debrief');
+    assert.equal(v.roomsOpen, undefined);
+  }
+});
+
+test('the stage shows its rooms-open notice from roomsOpen, never from the rooms it draws', () => {
+  const s = src('addon-stage.js');
+  assert.match(s, /\$\('\[data-stage-rooms\]'\)\.hidden = !\(view\.roomsOpen === true/);
+  assert.doesNotMatch(s, /view\.rooms === true/);
+});

@@ -466,7 +466,10 @@
     try { m = typeof payload === 'string' ? JSON.parse(payload) : payload; } catch (e) { m = null; }
     if (m && m.recording === true) v.recording = true;
     if (m && m.learner === true) v.learner = true;
-    if (m && m.rooms === true) v.rooms = true;
+    // Read as roomsOpen: the view's own `rooms` is the rooms the stage draws,
+    // and a learner's notice put over it drew the rooms as the debrief with
+    // no clock (The rooms, rule 13; real call, December 4, 2026).
+    if (m && m.rooms === true) v.roomsOpen = true;
     if (m && m.pics && typeof m.pics === 'object') {
       var pics = {};
       Object.keys(m.pics).slice(0, 80).forEach(function (k) {

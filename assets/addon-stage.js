@@ -90,7 +90,7 @@
     $('[data-stage-rec]').hidden = !view.recording;
     // Meet can fold a learner's panel away (seen after Join activity on
     // 2026-11-18), and the panel holds Join your room.
-    $('[data-stage-rooms]').hidden = !(view.rooms === true && stageClient && stageClient.loadSidePanel);
+    $('[data-stage-rooms]').hidden = !(view.roomsOpen === true && stageClient && stageClient.loadSidePanel);
     var part = view.part;
     // The part sits small at the top when something else has the stage.
     // A clock the leader started shows over whatever the stage shows (found
