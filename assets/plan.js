@@ -128,31 +128,48 @@
     timer = setTimeout(saveNow, local || !live || !live.up() ? 3000 : 10000);
   }
   function saveState(state) { var b = $('[data-plan-save]'); b.replaceChildren(U.status('file', state)); b.hidden = false; }
+  // One save through MyDrive.save (PLAN-DESIGN.md, The file): it downloads
+  // the file only when someone saved since `known`, and merges any copy it
+  // meets here, including one that slipped in while this tab was writing.
+  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); }
+  var CONFLICT = 'Someone else saved at the same moment, so this did not save. Your changes are kept and save again in ten seconds.';
   function saveNow() {
     if (saving) { again = true; return; }
     var s = whole(), json = JSON.stringify(s), note = '', at = edits;
     if (json === last) { savedEdits = at; saveState('saved'); return; }
     saveState('saving');
     saving = token().then(function (token) {
-      return D.meta(token, fileId).then(function (m) {
-        if (!Merge || known == null || m.headRevisionId === known && !stale) return token;
-        var onlyStale = m.headRevisionId === known;
-        return D.open(token, fileId).then(function (theirs) {
-          known = m.headRevisionId; stale = false; extra = extraOf(theirs);
-          s = whole(); json = JSON.stringify(s);
-          if (onlyStale || Merge.samePlan(theirs, base)) return token;
-          var r = Merge.merge(base, whole(), theirs), u = m.lastModifyingUser || {};
+      return D.save(token, fileId, s, {
+        knownRevision: stale ? null : known, base: base,
+        merge: function (theirs, info) {
+          takeExtra(theirs);
+          var from = info.base || base;
+          // A copy that only refreshes what a relay save already brought, or
+          // whose plan matches ours, is taken in quietly (only `runs` moved).
+          if (info.revision === known || Merge.samePlan(theirs, from)) return whole();
+          var r = Merge.merge(from, whole(), theirs), u = info.user || {};
           note = (u.me || !u.displayName ? 'This session was saved in another window too, and those changes are in.' : u.displayName + ' saved too, and their changes are in.') +
             (r.both.length ? ' Where you both changed ' + r.both.join(', ') + ', yours was kept.' : '');
           var f = fromFile(r.session); plan.title = f.title; plan.parts = f.parts; plan.about = f.about; plan.length = f.length;
           draw();
-          s = whole(); json = JSON.stringify(s);
-          return token;
-        });
-      }).then(function (token) { return D.save(token, s, fileId).then(function () { return D.meta(token, fileId); }); });
+          return whole();
+        }
+      });
     })
-      .then(function (m) { known = m.headRevisionId; base = s; last = json; savedEdits = Math.max(savedEdits, at); saveState(edits > savedEdits ? 'saving' : 'saved'); if (note) said(note); if (live) live.saved(known); },
-        function (e) { if (e && e.reconnect) return showReconnect(); saveState('unsaved'); said(e.message, 'problem'); })
+      .then(function (r) { known = r.revision; stale = false; base = r.file; last = JSON.stringify(r.file); savedEdits = Math.max(savedEdits, at); saveState(edits > savedEdits ? 'saving' : 'saved'); if (note) said(note); if (live) live.saved(known); },
+        function (e) {
+          if (e && e.reconnect) return showReconnect();
+          saveState('unsaved');
+          if (e && e.conflict) {
+            // What this tab wrote last is in Drive; the other copies are merged
+            // into this page and kept in Drive's history, so the next save has all.
+            known = e.revision; stale = false; base = e.written;
+            said(CONFLICT, 'problem');
+            clearTimeout(timer); timer = setTimeout(saveNow, 10000);
+            return;
+          }
+          said(e.message, 'problem');
+        })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
   window.addEventListener('beforeunload', function (e) { if (plan && fileId && (saving || timer && JSON.stringify(whole()) !== last)) { e.preventDefault(); e.returnValue = ''; } });
@@ -163,7 +180,7 @@
       if (drive.action === 'create') {
         var fresh = { title: '', length: 60, about: about(), parts: [] };
         extra = {};
-        return D.save(token, { kind: P.KIND, version: 1, title: 'Untitled session', length: 60, about: about(), parts: [] }, null, drive.folderId).then(function (id) {
+        return D.put(token, { kind: P.KIND, version: 1, title: 'Untitled session', length: 60, about: about(), parts: [] }, null, drive.folderId).then(function (id) {
           return D.meta(token, id).then(function (m) { return { id: id, plan: fresh, version: m.headRevisionId }; });
         });
       }

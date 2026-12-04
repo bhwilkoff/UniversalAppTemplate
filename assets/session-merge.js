@@ -16,8 +16,9 @@
 //   SessionMerge.planOf(file)              -> the plan fields alone (what the rooms Worker needs)
 //   SessionMerge.runs(mine, theirs)        -> runs by id, later updatedAt wins
 //   SessionMerge.saveOver(drive, token, body, id) -> Promise of the file id:
-//     replaces file `id` with `body` (MyDrive.save), keeping the file's other
-//     keys; a file that cannot be read is left alone and `body` saved anew
+//     replaces file `id`'s plan with `body` through MyDrive.save, keeping the
+//     file's other keys and runs; a file that cannot be read or written is
+//     left alone and `body` saved anew (MyDrive.put); a conflict is reported
 (function (root) {
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function newId() { return 'p' + Math.random().toString(36).slice(2, 10); }
@@ -48,10 +49,11 @@
     return out;
   }
   function saveOver(drive, token, body, id) {
-    if (!id) return drive.save(token, body);
-    return drive.open(token, id).then(function (old) {
-      return drive.save(token, Object.assign({}, extra(old), body), id).catch(function () { return drive.save(token, body); });
-    }, function () { return drive.save(token, body); });
+    if (!id) return drive.put(token, body);
+    return drive.save(token, id, body).then(function () { return id; }, function (e) {
+      if (e && e.conflict) throw e;
+      return drive.put(token, body);
+    });
   }
   function byId(parts) { var m = {}; (parts || []).forEach(function (p) { if (p && p.id) m[p.id] = p; }); return m; }
 

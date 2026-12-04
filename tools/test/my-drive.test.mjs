@@ -13,7 +13,7 @@ function metaOf(body) { return JSON.parse(body.split('\r\n\r\n')[1].split('\r\n-
 
 test('a new session file is the session type, named .humanshaped, in the folder Drive gave', async () => {
   const calls = []; globalThis.fetch = fakeFetch(calls);
-  const id = await D.save('t', { kind: 'human-shaped-session', version: 1, title: 'Leaves', parts: [{ kind: 'card', title: 'Pair', body: 'Pair up' }] }, null, 'folder9');
+  const id = await D.put('t', { kind: 'human-shaped-session', version: 1, title: 'Leaves', parts: [{ kind: 'card', title: 'Pair', body: 'Pair up' }] }, null, 'folder9');
   assert.equal(id, 'f1');
   assert.equal(calls.length, 1, 'no sessions-folder lookup when Drive names the folder');
   const meta = metaOf(calls[0].init.body);
@@ -26,7 +26,7 @@ test('a new session file is the session type, named .humanshaped, in the folder 
 
 test('saving an old .json session again makes it the session type', async () => {
   const calls = []; globalThis.fetch = fakeFetch(calls);
-  await D.save('t', { title: 'Old', parts: [] }, 'old1');
+  await D.put('t', { title: 'Old', parts: [] }, 'old1');
   assert.equal(calls[0].init.method, 'PATCH');
   const meta = metaOf(calls[0].init.body);
   assert.equal(meta.mimeType, D.TYPE);

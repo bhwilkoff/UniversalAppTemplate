@@ -10,25 +10,22 @@ const req = createRequire(import.meta.url);
 const M = req('../../assets/session-merge.js');
 const src = readFileSync(new URL('../../assets/plan.js', import.meta.url), 'utf8');
 
+const { MyDrive } = req('../../assets/my-drive.js');
+const { fakeDrive: drive } = await import('./fixtures/fake-drive.mjs');
 const KIND = 'human-shaped-session';
 const card = (id, body) => ({ id, kind: 'card', title: 'Card', body });
 const run = (id, updatedAt, extra = {}) => ({ id, startedAt: '2026-12-04T10:00:00Z', updatedAt, ...extra });
 const file = (title, parts, more = {}) => ({ kind: KIND, version: 1, title, length: 60, about: { outcomes: [], before: '', notes: '' }, parts, ...more });
 const tick = () => new Promise(r => setImmediate(r));
-async function settle() { for (let i = 0; i < 20; i++) await tick(); }
+async function settle() { for (let i = 0; i < 300; i++) await tick(); }
 
-// A Drive holding one file: each save is a new revision.
+// A Drive holding one file behind fetch (fixtures/fake-drive.mjs), reached
+// through the real MyDrive: each save is a new revision.
 function fakeDrive(start, who = { displayName: 'Ada' }) {
-  const d = { file: structuredClone(start), rev: 1, saves: [], who };
-  Object.assign(d, {
-    connected: () => true,
-    connect: () => Promise.resolve('tok'),
-    meta: () => Promise.resolve({ headRevisionId: 'r' + d.rev, lastModifyingUser: d.who }),
-    open: () => Promise.resolve(structuredClone(d.file)),
-    save: (t, s, id) => { d.file = structuredClone(s); d.rev += 1; d.saves.push(structuredClone(s)); return Promise.resolve(id || 'new'); },
-    // Someone else (the add-on's panel, or a co-editor) writes the file.
-    write: (f, by) => { d.file = structuredClone(f); d.rev += 1; d.who = by || { displayName: 'Ada' }; }
-  });
+  const d = drive(start);
+  d.revs[0].by = who;
+  globalThis.fetch = d.fetch;
+  d.api = Object.assign(Object.create(MyDrive), { connected: () => true, connect: () => Promise.resolve('tok') });
   return d;
 }
 
@@ -49,7 +46,7 @@ function editor(D, { live = false } = {}) {
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     fetch: () => Promise.resolve({ json: () => ({}) }),
     setTimeout: () => 0, clearTimeout() {},
-    P: { KIND }, D, U: { say: (b, t) => { if (t) said.push(t); }, status() { return {}; }, button() { return {}; }, el: node },
+    P: { KIND }, D: D.api, U: { say: (b, t) => { if (t) said.push(t); }, status() { return {}; }, button() { return {}; }, el: node },
     el: node, root: node(), draw() {}, tour() {}, refresh() {}, readyCall() {}
   };
   const body = src.slice(from, to) + '\n;var callAfterOpen = false;\nreturn { fromDrive: fromDrive, saveNow: saveNow, whole: whole, plan: function () { return plan; }, busy: function () { return saving; } };';
@@ -99,7 +96,7 @@ test('after a co-editor\'s relay save, this tab\'s save still keeps runs written
   ed.fromDrive(); await settle();
   // The panel writes a run; then the keeper saves it with the plan and tells us.
   D.write(file('A', [card('a', 'one')], { runs: [run('r1', '2026-12-04T10:05:00Z')] }));
-  ed.live().onSaved('r' + D.rev);
+  ed.live().onSaved(D.head.id);
   ed.plan().parts[0].body = 'ONE';
   ed.saveNow(); await settle();
   assert.equal(D.file.parts[0].body, 'ONE');
@@ -109,7 +106,7 @@ test('after a co-editor\'s relay save, this tab\'s save still keeps runs written
 
 test('Save to my Drive keeps runs', async () => {
   const D = fakeDrive(file('A', [card('a', 'one')], { runs: [run('r1', '2026-12-04T10:05:00Z')], notes2: 'x' }));
-  const id = await M.saveOver(D, 'tok', { kind: KIND, version: 1, title: 'A', parts: [card('a', 'fresh')] }, 'held');
+  const id = await M.saveOver(D.api, 'tok', { kind: KIND, version: 1, title: 'A', parts: [card('a', 'fresh')] }, 'held');
   assert.equal(id, 'held');
   assert.equal(D.file.parts[0].body, 'fresh');
   assert.deepEqual(D.file.runs, [run('r1', '2026-12-04T10:05:00Z')]);
@@ -125,7 +122,51 @@ test('Save to my Drive keeps runs', async () => {
 
 test('Save to my Drive leaves a file it cannot read alone and saves anew', async () => {
   const D = fakeDrive(file('A', [], { runs: [run('r1', '2026-12-04T10:05:00Z')] }));
-  D.open = () => Promise.reject(new Error('offline'));
-  const id = await M.saveOver(D, 'tok', { kind: KIND, version: 1, title: 'A', parts: [] }, 'held');
+  D.failRead = true;
+  const id = await M.saveOver(D.api, 'tok', { kind: KIND, version: 1, title: 'A', parts: [] }, 'held');
   assert.equal(id, 'new');
+  assert.equal(D.saves.length, 0, 'the file it could not read is left alone');
+  assert.equal(D.created.length, 1);
+});
+
+test('a run written between the editor\'s check and its write survives, quietly', async () => {
+  const Runs = req('../../assets/session-runs.js'); Runs.forget();
+  const D = fakeDrive(file('A', [card('a', 'one')]));
+  const ed = editor(D);
+  ed.fromDrive(); await settle();
+  D.beforeWrite = async n => { if (n === 1) await Runs.write('tok', D.id, { id: 'run1', startedAt: '2026-12-04T10:00:00Z' }); };
+  ed.plan().parts[0].body = 'ONE';
+  ed.saveNow(); await settle();
+  assert.equal(D.file.parts[0].body, 'ONE');
+  assert.deepEqual(D.file.runs.map(r => r.id), ['run1']);
+  assert.doesNotMatch(ed.said.join(' '), /saved too|another window|did not save/);
+  // A co-editor's plan change that slips in is named by who made it.
+  const was = D.patches;
+  D.beforeWrite = async n => { if (n === was + 1) { const f = D.file; f.title = 'B'; D.write(f, { displayName: 'Ada' }); } };
+  ed.plan().parts[0].body = 'ONE!';
+  ed.saveNow(); await settle();
+  assert.match(ed.said.join(' '), /Ada saved too/);
+  assert.equal(D.file.title, 'B');
+  assert.equal(D.file.parts[0].body, 'ONE!');
+  // The editor now knows the file as it stands: a save of nothing new is skipped.
+  const n = D.patches;
+  ed.saveNow(); await settle();
+  assert.equal(D.patches, n);
+});
+
+test('a conflict tells the editor, keeps every change on the page, and the next save has them all', async () => {
+  const D = fakeDrive(file('A', [card('a', 'one')]));
+  const ed = editor(D);
+  ed.fromDrive(); await settle();
+  let k = 0;
+  D.beforeWrite = async () => { k += 1; const f = D.file; f.parts.push(card('x' + k, 'theirs ' + k)); D.write(f, { displayName: 'Ada' }); };
+  ed.plan().parts[0].body = 'ONE';
+  ed.saveNow(); await settle();
+  assert.equal(D.patches, 3);
+  assert.match(ed.said.join(' '), /did not save\. Your changes are kept/);
+  assert.doesNotMatch(ed.said.join(' '), /saved too/);
+  assert.deepEqual(ed.plan().parts.map(p => p.body), ['ONE', 'theirs 1', 'theirs 2', 'theirs 3']);
+  D.beforeWrite = null;
+  ed.saveNow(); await settle();
+  assert.deepEqual(D.file.parts.map(p => p.body), ['ONE', 'theirs 1', 'theirs 2', 'theirs 3']);
 });

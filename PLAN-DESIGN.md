@@ -199,6 +199,35 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
 - **Someone else saving only keys the editor does not own is not news.**
   The editor says "saved too" only when the other copy's plan changed; a
   new or updated run is taken in quietly.
+- **Every writer saves through one save, `MyDrive.save`.** Drive has no way
+  to refuse a write made from an old copy, so the save works like this. It
+  asks Drive which revision is current and downloads the file only if that
+  revision is newer than the one the writer last read or wrote. It merges
+  that copy in: the editor merges plans (`SessionMerge.merge`), and a run's
+  writer only puts its own run into whatever plan is there. It writes the
+  whole file. Then it lists the file's revisions, and if the one just before
+  its own is not the one it started from, someone wrote in between: it reads
+  that revision, merges it, and writes again. After three tries it stops and
+  calls it a conflict. Only the `drive.file` permission is used.
+- **What a conflict shows the editor.** The save status reads Not saved and
+  one line says "Someone else saved at the same moment, so this did not
+  save. Your changes are kept and save again in ten seconds." Nothing is lost: the other copies are already merged into the
+  page, the revisions that were not merged into Drive are kept forever in
+  Drive's version history, and the editor saves again by itself ten seconds
+  later. A co-editor whose plan change is merged in this way is named, as
+  with any other merge ("Ada saved too, and their changes are in").
+- **Only a final save keeps a revision forever.** Drive drops ordinary
+  revisions after 30 days or 100 newer ones, and the editor and the panel
+  save often, so Drive's history is a short undo trail. A run's last save
+  (`keep`) asks Drive to keep that revision forever, so each run leaves one
+  restore point in the owner's version history; every other save is
+  ordinary. When a final save has to try again, only the revision that
+  stands stays kept.
+- **A run's writer is `SessionRuns.write`.** It puts one run into `runs` by
+  `id` with a fresh `updatedAt`, never touches the plan, writes the contents
+  alone (not the name or Drive's picture), and is safe to call once a
+  minute: an unchanged run makes no call at all, and an unchanged file is
+  not downloaded again.
 
 ## Rules
 

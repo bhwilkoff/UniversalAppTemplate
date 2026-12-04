@@ -8,7 +8,11 @@
 //
 //   MyDrive.connect(email | { hint, install }) -> Promise<token>   (from a click)
 //   MyDrive.list(token)               -> Promise<[{ id, name, modifiedTime }]>
-//   MyDrive.save(token, session, id?, folderId?) -> Promise<id>  (a new file, or that file)
+//   MyDrive.put(token, session, id?, folderId?) -> Promise<id>  (a new file, or replaces that file blind)
+//   MyDrive.save(token, fileId, mine, opts) -> Promise<{ revision, md5, file }>
+//     the one save every writer of an existing file uses: read, merge, write,
+//     check afterward (PLAN-DESIGN.md, The file). opts: knownRevision, base,
+//     merge(theirs, info) -> the file to write, keep, media.
 //   MyDrive.open(token, id)           -> Promise<session>
 //   MyDrive.title(file)               -> the file's name without its extension
 //
@@ -240,7 +244,7 @@
   // A new file goes in the folder given (Drive's New, from inside a folder)
   // or the sessions folder; saving a file again replaces its contents and
   // makes it the session type if it was saved before there was one.
-  function save(token, s, id, folderId) {
+  function put(token, s, id, folderId) {
     var name = (String(s.title || '').trim() || 'A session').slice(0, 120) + EXT;
     var meta = { name: name, mimeType: TYPE, contentHints: hints(s) };
     if (id) {
@@ -257,7 +261,101 @@
   // Drive drawing its picture) and who saved it last,
   // so an editor can tell whether someone else saved since it last looked.
   function meta(token, id) {
-    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=headRevisionId,lastModifyingUser(displayName,me)');
+    return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=headRevisionId,md5Checksum,lastModifyingUser(displayName,me)');
+  }
+
+  // ---- one safe save for a shared file ---------------------------------------
+  // Drive takes no If-Match on a write (research/sessions-loop/R5), so a save
+  // reads, merges, writes, and then checks afterward: if the revision before
+  // ours is not the one we started from, another writer slipped in between,
+  // so their copy is merged and written again. Three tries, then a conflict:
+  // the other writers' revisions are kept forever in Drive's version history
+  // and merged into the writer's copy, so its next save carries them.
+  var TRIES = 3;
+  function merger() { return root.SessionMerge || (typeof globalThis !== 'undefined' && globalThis.SessionMerge) || (typeof require === 'function' ? require('./session-merge.js') : null); }
+  function tagged(e, k) { e = e instanceof Error ? e : new Error(String(e)); e[k] = true; return e; }
+  function revisionsOf(token, id) {
+    var out = [];
+    function page(t) {
+      return call(token, 'GET', API + '/files/' + encodeURIComponent(id) + '/revisions?pageSize=1000&fields=nextPageToken,revisions(id,lastModifyingUser(displayName,me))' + (t ? '&pageToken=' + encodeURIComponent(t) : '')).then(function (r) {
+        out = out.concat((r && r.revisions) || []);
+        return r && r.nextPageToken ? page(r.nextPageToken) : out;
+      });
+    }
+    return page(null);
+  }
+  function pin(token, id, rev, on) {
+    return call(token, 'PATCH', API + '/files/' + encodeURIComponent(id) + '/revisions/' + encodeURIComponent(rev) + '?fields=id', JSON.stringify({ keepForever: !!on }));
+  }
+  // An older revision's contents. Drive's guide says only revisions kept
+  // forever can be downloaded, so on a refusal it is pinned, read, and
+  // (unless `keepPinned`) unpinned again.
+  function revisionFile(token, id, rev, keepPinned) {
+    var url = API + '/files/' + encodeURIComponent(id) + '/revisions/' + encodeURIComponent(rev) + '?alt=media';
+    function read() { return call(token, 'GET', url).then(function (f) { if (!f || f.kind !== KIND || !Array.isArray(f.parts)) throw new Error('That revision is not a Human Shaped session.'); return f; }); }
+    if (keepPinned) return pin(token, id, rev, true).then(read);
+    return read().catch(function () {
+      return pin(token, id, rev, true).then(read).then(function (f) {
+        return pin(token, id, rev, false).then(function () { return f; }, function () { return f; });
+      });
+    });
+  }
+  // A write of the whole file. `media` sends the contents alone (a run's
+  // writer, which never changes the name or the plan); otherwise the name,
+  // type, and Drive's search words and picture go with it.
+  function patch(token, id, file, opt) {
+    var q = '?fields=id,headRevisionId,md5Checksum&supportsAllDrives=true' + (opt.keep ? '&keepRevisionForever=true' : '');
+    if (opt.media) return call(token, 'PATCH', UPLOAD + '/' + encodeURIComponent(id) + q + '&uploadType=media', JSON.stringify(file), TYPE);
+    var name = (String(file.title || '').trim() || 'A session').slice(0, 120) + EXT;
+    var m = multipart({ name: name, mimeType: TYPE, contentHints: hints(file) }, file);
+    return call(token, 'PATCH', UPLOAD + '/' + encodeURIComponent(id) + q + '&uploadType=multipart', m.body, m.type);
+  }
+  // `mine` is what this writer wants in the file. With `knownRevision`, the
+  // writer says `mine` already holds that revision, so an unchanged file is
+  // not downloaded. `merge(theirs, { revision, user, base, mine })` returns
+  // the file to write from another writer's copy; the default keeps mine's
+  // plan, theirs's other keys, and both sides' runs (SessionMerge.merge).
+  function save(token, id, mine, opts) {
+    opts = opts || {};
+    if (!id) return Promise.reject(new Error('MyDrive.save needs a file id; MyDrive.put makes a new file'));
+    var merge = opts.merge || function (theirs, info) { return merger().merge(info.base || theirs, info.mine, theirs).session; };
+    var current = mine, known = opts.knownRevision || null, atKnown = opts.base || null;
+    var pending = [], tries = 0, superseded = null;
+    function take(theirs, info) { current = merge(theirs, Object.assign({ mine: current }, info)); }
+    function attempt() {
+      tries += 1;
+      return meta(token, id).catch(function (e) { throw tagged(e, 'unreadable'); }).then(function (m) {
+        var start = m.headRevisionId, atStart = atKnown;
+        pending.forEach(function (p) { take(p.file, p.info); });
+        pending = [];
+        var ready = start === known && current ? Promise.resolve() : open(token, id).then(function (theirs) {
+          take(theirs, { revision: start, user: m.lastModifyingUser || null, base: atKnown });
+          atStart = theirs;
+        }, function (e) { throw tagged(e, 'unreadable'); });
+        return ready.then(function () {
+          var written = current;
+          return patch(token, id, written, opts).catch(function (e) { throw tagged(e, 'unwritable'); }).then(function (w) {
+            var ours = w && w.headRevisionId;
+            if (superseded && opts.keep) pin(token, id, superseded, false).catch(function () {});
+            known = ours; atKnown = written;
+            return revisionsOf(token, id).then(function (revs) {
+              var list = revs.map(function (x) { return x.id; }), i = list.indexOf(ours), from = list.indexOf(start);
+              var between = i < 0 ? [] : from >= 0 && from < i ? list.slice(from + 1, i) : i > 0 && list[i - 1] !== start ? [list[i - 1]] : [];
+              if (!between.length) return { revision: ours, md5: w.md5Checksum, file: written };
+              var last = tries >= TRIES;
+              return Promise.all(between.map(function (rev) { return revisionFile(token, id, rev, last); })).then(function (files) {
+                files.forEach(function (f, n) { pending.push({ file: f, info: { revision: between[n], user: revs[list.indexOf(between[n])].lastModifyingUser || null, base: atStart } }); });
+                if (!last) { superseded = ours; return attempt(); }
+                pending.forEach(function (p) { take(p.file, p.info); });
+                throw Object.assign(new Error('Someone else was saving this session at the same moment, so it did not save. Nothing is lost; try again in a moment.'),
+                  { conflict: true, revision: ours, written: written, file: current, kept: between });
+              });
+            });
+          });
+        });
+      });
+    }
+    return attempt();
   }
   // Google's file picker, showing sessions shared with you and your own.
   // Under drive.file, Human Shaped reaches a file someone shared only once
@@ -388,5 +486,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, save: save, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

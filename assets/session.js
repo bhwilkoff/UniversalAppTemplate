@@ -386,7 +386,7 @@
         return Promise.all(jobs).then(function () {
           var file = window.SessionPlan.session(lib.sessionTitle(session, cohort), window.SessionPlan.fromScenes(scenes, decks, r[3].data || []));
           if (!file.parts.length) throw new Error('This plan has nothing a call can run yet.');
-          return window.MyDrive.save(token2, file).then(function () { return file; });
+          return window.MyDrive.put(token2, file).then(function () { return file; });
         });
       }).then(function (file) { U.say(said, 'Saved in your Drive, ' + file.parts.length + (file.parts.length === 1 ? ' part.' : ' parts.') + ' Open it from Slides in any call.'); },
         function (e) { U.say(said, e.message, 'problem'); });

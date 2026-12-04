@@ -1142,3 +1142,9 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Board work counts as the room's work:** "Work on their board" and "Worked on their board". The new `board_at` in `on_stage` was applied after the live body matched `20261204050000`.
 - **Tests:** 1100/1100. The policy suite in the agent's run was 1390/1390; 10 new JS tests fail on the old code.
 - **Next:** a real-call recheck of these six, then the breakout demo video.
+- **Drive records, step 2 merged: `MyDrive.save`, one safe save.**
+  - How it saves: compare the revision; download only if it changed; merge; PATCH; check the revisions after writing; merge what slipped in; up to 3 tries. A conflict keeps everything and pins the unmerged revisions.
+  - The editor and Save to my Drive both use it. The editor shows "saved too" only for a real plan change, and retries a conflict after 10 s.
+  - `SessionRuns.write` is built for step 3, not loaded yet.
+  - A fake Drive interleaves a second writer in the tests. Tests 1107/1107.
+  - **Needs a real-Drive check** (steps in the agent's report): old-revision download, a forced interleave in two windows, a run write beside typing, a kept final save, and the file type surviving media-only uploads.
