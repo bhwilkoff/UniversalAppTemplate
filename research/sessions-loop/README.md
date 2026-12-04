@@ -605,3 +605,14 @@ Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 6:14 to 6:19 AM, site at 5b
 - the 20-second fallback, with nobody answering Google's window;
 - a room call showing only Ask your leader to come;
 - an open-room tool showing its content.
+
+### 2026-12-04, tick 26 (cont.): fresh calls pass in a real call
+Leader benwilkoff@gmail.com in gzg-fwhb-qtz, 6:50 to 7:03 AM, site 165821da. I worked Google's window myself (osascript to find and raise it, `screencapture -R` of its area only, `cliclick`).
+- **The add-on couldn't start** on the first open after the deploy. Retry loaded it; probably Pages mid-deploy. Watch for a repeat.
+- **20-second fallback, passed:** with Google's window unanswered, the room launched from the saved link (`cit-vxty-ywa`), and the leader's panel said "The rooms used the saved links."
+- **Account picks:** twice the consent screen came up for **ben.wilkoff@minerva.edu**. Google's "Claude started debugging this browser" banner vanishes and shifts the rows, as the Nov 28 note says. Both times I closed the window **without pressing Allow**, so nothing was granted to Minerva.
+- **Third try:** banner closed first, then one click on the gmail row. The window closed by itself (the gmail grant already existed), but after the 20-second limit, so that launch fell back too. **Finding:** a first-time choice needs more than 20 s.
+- **Next launch, passed:** no Google window, rooms in about 6 s, and `Room 1` on **`qgy-tdoi-chg`, a fresh call, not a pool link**. No saved-links line.
+- **The deciding fact:** **acr-reviewer@learningischange.com** (another domain) opened the link while the owner stayed in the main call. Meet said "No one else is here · This call is open to anyone · **Join now**", not Ask to join, and it joined. **Fresh OPEN calls work for guests without the owner present.**
+- **Fixed (this commit):** Google's answer now gets 90 s and making the calls 20 s; a closed or blocked window still falls back at once. New test seen failing under the old single limit; 958/958.
+- **Cleanup:** called back, End breakouts, stage cleared, activity ended, all left, my tabs closed. The fresh call `qgy-tdoi-chg` stays in benwilkoff@gmail.com's Meet, empty and harmless.
