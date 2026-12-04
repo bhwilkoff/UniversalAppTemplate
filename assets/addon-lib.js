@@ -738,6 +738,43 @@
       stage: { where: st.on ? 'main' : 'panel', says: learnerStageSays(st.view || null) }, sections: sections
     };
   }
+  // The learner's panel is the class in order, one thing open at a time
+  // (ADDON-DESIGN.md, December 4, 2026). s.work: learnerWork's answer;
+  // s.begun: the session has a part on.
+  function learnerOrder(s) {
+    s = s || {};
+    var lead = s.work === 'lead', first = !s.begun;
+    return ['head', 'back', 'where', 'recording', 'vote', 'questions'].concat(
+      lead ? ['work'] : [], first ? ['name'] : [],
+      ['card', 'signal-stage', 'video-mark', 'what', 'part-tools', 'mini-stage', 'slots'],
+      lead ? [] : ['work'], ['ask'], first ? [] : ['name'], ['anytime', 'guest-signin', 'recognize', 'foot']);
+  }
+  // s: presenter (a part where people show their work), queued (waiting to
+  // show), onStage (being shown now), opened (the learner unfolded it).
+  function learnerWork(s) {
+    s = s || {};
+    if (s.presenter || s.queued || s.onStage) return 'lead';
+    return s.opened ? 'open' : 'folded';
+  }
+  // s: name (what the class sees, or empty), login (shown instead), begun,
+  // opened (pressed Add your name), changeHere (no account page to do it),
+  // group (who sees it: the class, or an open room's room).
+  function nameAsk(s) {
+    s = s || {};
+    if (!s.name) return !s.begun || s.opened ? { kind: 'form' } : { kind: 'prompt', text: 'The ' + (s.group || 'class') + (s.login ? ' sees you as ' + s.login + '.' : ' sees no name for you.'), button: 'Add your name' };
+    if (!s.changeHere) return { kind: 'none' };
+    return s.opened ? { kind: 'form' } : { kind: 'line', text: s.name, button: 'Change' };
+  }
+  // A learner's own asks worth showing: those still waiting, and those
+  // answered since this part began. Help to a room is the room card's.
+  function myAsks(requests, me, since) {
+    var t = since ? Date.parse(since) : NaN;
+    return (requests || []).filter(function (r) {
+      if (!r || r.user_id !== me || r.kind === 'help') return false;
+      if (r.state === 'waiting') return true;
+      return isFinite(t) && Date.parse(r.created_at) >= t;
+    }).slice(-3).reverse();
+  }
   // Which version of Show your work each person here has, by name, from what
   // is recorded: a page that will not open inside another page puts Share my
   // screen first, and no address yet puts the address field first. Someone
@@ -797,7 +834,7 @@
     stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
-    learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
+    learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.AddonLib = lib;

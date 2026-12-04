@@ -3211,6 +3211,14 @@ html .excalidraw h2, html .excalidraw .ImageExportModal h3, html .excalidraw .Im
 .stage-rooms p { margin: 0; font-weight: 600; }
 .p2-myapp { margin-bottom: 0.75rem; }
 .p2-myapp[hidden], .p2-asks[hidden] { display: none; }
+/* Show your work folded to one line until it is wanted (ADDON-DESIGN.md, December 4, 2026). */
+.addon-panel .p2-learn-app > .p2-work-sum { display: list-item; min-height: 40px; padding: 8px 0; font-weight: 600; }
+.addon-panel .p2-learn-app > .p2-work-sum[hidden] { display: none; }
+.p2-work-sum .p2-work-app { display: block; margin-left: 1.1em; font-size: 0.85rem; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.p2-learn-app[open] > .p2-work-sum:not([hidden]) { margin-bottom: 4px; }
+.p2-learn-app[open] > .p2-work-sum .p2-work-app { display: none; }
+.p2-my-name[hidden] { display: none; }
+.p2-name-line { margin: 0.25rem 0 0.75rem; }
 /* Show your work: two choices, each a button over the one fact it needs. */
 .p2-choice { display: grid; justify-items: start; gap: 0.25rem; margin-bottom: 0.75rem; }
 .p2-choice > p { margin: 0; }

@@ -1173,15 +1173,25 @@
       // matter if it is happening 'now'?"): what the class is doing and the
       // question, then their app, then asking their leader.
       S.backBox = el('div', 'actions p2-back'); S.backBox.hidden = true; now.insertBefore(S.backBox, now.firstChild);
-      S.appSection = el('section', 'p2-group p2-learn-app'); S.appSection.setAttribute('aria-label', 'Your app');
+      // Show your work folds to one line until it is wanted (ADDON-DESIGN.md,
+      // December 4, 2026); only the learner's own press opens it by choice.
+      S.appSection = el('details', 'p2-group p2-learn-app'); S.appSection.setAttribute('aria-label', 'Show your work');
+      S.appSum = el('summary', 'p2-work-sum'); S.appSection.appendChild(S.appSum);
+      S.appSum.addEventListener('click', function () { S.workOpened = !S.appSection.open; });
       S.mineApp = el('div', 'p2-myapp'); S.appSection.appendChild(S.mineApp);
       S.classApps = el('div', 'p2-class-apps'); S.appSection.appendChild(S.classApps);
       S.appSection.hidden = S.cohort && S.cohort.schedule === 'custom';
       now.appendChild(S.appSection);
       S.mineAsk = el('section', 'p2-group p2-mine-ask'); S.mineAsk.setAttribute('aria-label', 'Ask your leader'); now.appendChild(S.mineAsk);
+      S.nameBox = el('section', 'p2-group p2-my-name'); S.nameBox.hidden = true; now.appendChild(S.nameBox);
       now.appendChild(S.frameTools);
       now.appendChild($('[data-guest-signin]').parentNode);
       now.appendChild($('[data-recognize]'));
+      // Parts of the panel are drawn by several hands (the run of show's
+      // slots, the room's signals, the call's room), each inserting where it
+      // likes; one order puts them back as a class happens, footer last.
+      var soon = false;
+      new MutationObserver(function () { if (soon) return; soon = true; Promise.resolve().then(function () { soon = false; arrangeLearner(); }); }).observe(now, { childList: true });
     }
     root.querySelector('.addon-more').hidden = true;
     F.put(S.teaching ? mine : 'now', root.querySelector('.addon-foot'));
@@ -1333,18 +1343,52 @@
     if (!S.frame) return;
     var now = S.frame.pane('now');
     if (!S.nowHead) { S.nowHead = el('h2', 'p2-now-head'); now.insertBefore(S.nowHead, now.firstChild); }
-    var showing = !!(part && part.kind === 'presenter');
     var room = S.svc && S.svc.showing ? S.svc.showing() : null;
     var head = A.learnerHead({ waiting: questionWaiting(), reflection: !!(part && part.kind === 'reflection'), showing: room, questions: svcQuestions(), model: svcModelUse() });
     if (S.nowHead.textContent !== head) S.nowHead.textContent = head;
     S.nowHead.hidden = !head;
-    if (now.firstChild !== S.nowHead) now.insertBefore(S.nowHead, now.firstChild);
-    if (room === 'board' && S.svcNow && S.svcNow.previousSibling !== S.nowHead) now.insertBefore(S.svcNow, S.nowHead.nextSibling);
-    // On a part where people show their app, its button leads Now.
-    if (S.mineApp) {
-      if (showing && S.mineApp.previousSibling !== S.nowHead) now.insertBefore(S.mineApp, S.nowHead.nextSibling);
-      else if (!showing && S.appSection && S.mineApp.parentNode !== S.appSection) S.appSection.insertBefore(S.mineApp, S.appSection.firstChild);
+    // A new part folds Show your work again, or leads with it on its own
+    // part, and starts Ask your leader's list afresh.
+    var key = part ? part.key : '';
+    if (S.partSeen !== key) {
+      S.partSeen = key; S.partSince = part ? new Date().toISOString() : null; S.workOpened = false; S.nameOpened = false;
+      if (S.mineApp) drawMyApp();
+      drawMyRequests();
     }
+    arrangeLearner();
+  }
+  // The learner's panel in the order a class happens (ADDON-DESIGN.md,
+  // December 4, 2026). Only a section out of place is moved, so a box being
+  // typed in keeps its focus.
+  function arrangeLearner() {
+    if (S.teaching || !S.frame || !S.newPanel) return;
+    var pane = S.frame.pane('now');
+    if (!pane) return;
+    function wrapOf(k) { var n = pane.querySelector('[data-show-slot="' + k + '"]'); return n && n.parentNode && n.parentNode.classList.contains('show-slot') ? n.parentNode : n; }
+    var st = S.signals && S.signals.state ? S.signals.state() || {} : {};
+    // The room card already offers Join while breakouts run, and Show your
+    // work already says where a learner stands in the line to show.
+    var rooms = wrapOf('rooms'), lead = wrapOf('lead'), wings = wrapOf('wings'), q = wrapOf('questions');
+    var cardLeads = !!(st.rooms || st.together) && !S.room.groupId;
+    if (wings) wings.style.display = 'none';
+    if (rooms) rooms.style.display = cardLeads ? 'none' : '';
+    if (lead) lead.style.display = cardLeads ? 'none' : '';
+    var foot = root.querySelector('.addon-foot'), signin = $('[data-guest-signin]');
+    var map = {
+      head: S.nowHead, back: S.backBox, where: $('[data-sig-where]'), recording: $('[data-sig-recording]'), vote: S.svcNow, questions: q,
+      work: S.appSection, name: S.nameBox, card: $('[data-sig-card]'), 'signal-stage': $('[data-sig-stage]'), 'video-mark': S.markVideo,
+      what: S.nowWhat, 'part-tools': S.partTools, 'mini-stage': S.mini && S.mini.box,
+      slots: Array.prototype.filter.call(pane.children, function (n) { return n.classList.contains('show-slot') && n !== q; }),
+      ask: S.mineAsk, anytime: S.frameTools, 'guest-signin': signin && signin.parentNode, recognize: $('[data-recognize]'), foot: foot
+    };
+    var prev = null;
+    A.learnerOrder({ begun: !!partNow(), work: S.workMode }).forEach(function (k) {
+      [].concat(map[k] || []).forEach(function (n) {
+        if (!n || n.parentNode !== pane) return;
+        if (prev && (prev.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING)) pane.insertBefore(n, prev.nextSibling);
+        prev = n;
+      });
+    });
   }
   // For a leader: what the next part will need, before pressing Next (Ben,
   // end of Week 2: "What I can do to prep for the next step").
@@ -1570,9 +1614,9 @@
     if (b && !here && b.parentNode === pane) S.frame.pane('tools').insertBefore(b, S.frameTools);
     if (S.pc) S.pc.sync();
     // A learner's room, and the call back, come before the question (found in
-    // the breakout test, 2026-11-18: Join your room sat below the question).
-    var w = $('[data-sig-where]');
-    if (w && !S.teaching && running && w.parentNode && w.parentNode.firstChild !== w) w.parentNode.insertBefore(w, w.parentNode.firstChild);
+    // the breakout test, 2026-11-18: Join your room sat below the question);
+    // AddonLib.learnerOrder keeps that order.
+    if (!S.teaching) arrangeLearner();
   }
 
   // ------------------------------------------------------------------
@@ -2724,7 +2768,8 @@
     box.appendChild(el('h3', 'p2-label', 'Ask your leader'));
     var row = el('div', 'p2-asks-row'), form = el('form', 'p2-ask-form');
     var input = el('input'); input.maxLength = 500; input.setAttribute('aria-label', 'Your question for your leader'); input.placeholder = 'Your question';
-    var go = el('button', 'btn-primary small', 'Send'); go.type = 'submit';
+    // Never filled: always there, so never the one thing to do now.
+    var go = el('button', 'btn-secondary small', 'Send'); go.type = 'submit';
     var said = el('span', 'small'); said.setAttribute('role', 'status');
     form.appendChild(input); form.appendChild(go);
     var chosen = 'other';
@@ -2735,10 +2780,11 @@
       sendRequest(chosen, text).then(function (err) { said.textContent = err ? 'Not sent: ' + err : ''; if (!err) { input.value = ''; input.blur(); drawMyRequests(); } });
     });
     box.appendChild(row); box.appendChild(form); box.appendChild(said);
-    var mine = (S.requests || []).filter(function (r) { return r.user_id === who(); }).slice(-3).reverse();
-    mine.forEach(function (r) {
+    // Only what is live: waiting, or answered in this part. A room's call
+    // for its leader is the room card's to show.
+    A.myAsks(S.requests, who(), S.partSince).forEach(function (r) {
       var line = el('div', 'p2-ask');
-      line.appendChild(el('span', null, r.kind === 'help' ? 'You asked your leader to come to ' + (r.body || 'your room') : r.body || (ASKS[r.kind] || '')));
+      line.appendChild(el('span', null, r.body || (ASKS[r.kind] || '')));
       if (r.state === 'waiting') line.appendChild(button('Take it back', 'btn-secondary small', function () { db.from('live_requests').delete().eq('id', r.id).then(function () { refreshLive(); }); }));
       else line.appendChild(el('span', 'p2-state', r.state === 'done' ? 'Answered' : 'Not now'));
       box.appendChild(line);
@@ -2751,37 +2797,26 @@
     if (!box) return;
     if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
     box.replaceChildren();
-    // Without a name the leader's lists show a GitHub login (Week 3, 2026-11-18:
-    // "fakiyaaa" beside full names). Asked once, here, and kept on the profile.
-    var mine = S.people.filter(function (p) { return p.user_id === S.me.id; })[0];
-    if (mine && mine.profiles && !mine.profiles.display_name && !S.asMember) {
-      var nf = el('form', 'p2-ask-form'), ni = el('input'), nsaid = el('span', 'small');
-      ni.type = 'text'; ni.maxLength = 80; ni.setAttribute('aria-label', 'Your name');
-      var ngo = el('button', 'btn-secondary small', 'Save'); ngo.type = 'submit';
-      nf.appendChild(ni); nf.appendChild(ngo);
-      box.appendChild(el('p', 'p2-label', 'Your name, as the class sees it'));
-      box.appendChild(nf); box.appendChild(nsaid);
-      nf.addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        var v = ni.value.replace(/\s+/g, ' ').trim();
-        if (!v) { nsaid.textContent = 'Write your name first.'; return; }
-        db.from('profiles').update({ display_name: v }).eq('id', S.me.id).select('display_name').single().then(function (r) {
-          if (r.error) { nsaid.textContent = 'Not saved: ' + r.error.message; return; }
-          mine.profiles.display_name = r.data.display_name; S.names[S.me.id] = r.data.display_name;
-          ni.blur(); drawMyApp();
-        });
-      });
-    }
+    drawMyName();
     drawClassApps(); drawBack();
     var app = S.myApp && !S.editApp ? L.classifyLink(S.myApp) : null;
     box.hidden = false;
+    var queued = L.queue(S.items).waiting.filter(function (x) { return x.user_id === who(); })[0];
+    var isScreen = queued && queued.kind === 'screen';
+    var part = partNow();
+    var work = S.workMode = A.learnerWork({ presenter: !!(part && part.kind === 'presenter'), queued: !!queued, onStage: !!(queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id), opened: S.workOpened || !!S.editApp });
+    var lead = work === 'lead';
     // Show your work, in one place, as two choices that each say what they
     // do and when they work (Ben, December 3, 2026, after Week 4: "so that
     // they understand one is a screen share and one is sharing a URL that
-    // opens up for everybody").
-    box.appendChild(el('h3', 'p2-label', 'Show your work'));
-    var queued = L.queue(S.items).waiting.filter(function (x) { return x.user_id === who(); })[0];
-    var isScreen = queued && queued.kind === 'screen';
+    // opens up for everybody"). Folded to one line until it is wanted.
+    if (S.appSection) {
+      S.appSum.hidden = lead;
+      S.appSum.replaceChildren(el('span', 'p2-work-name', 'Show your work'));
+      if (app) S.appSum.appendChild(el('span', 'p2-work-app', app.label));
+      if (S.appSection.open !== (work !== 'folded')) S.appSection.open = work !== 'folded';
+    }
+    if (lead || !S.appSection) box.appendChild(el('h3', 'p2-label', 'Show your work'));
     if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : 'Everyone is seeing your app.')); return; }
     if (queued) {
       box.appendChild(el('p', 'p2-state', isScreen ? 'Your leader sees your screen is ready.' : 'Your leader sees you are ready.'));
@@ -2797,7 +2832,7 @@
       var f = el('form', 'p2-ask-form'), input = el('input'), said = el('span', 'small');
       input.type = 'url'; input.placeholder = 'https://'; input.setAttribute('aria-label', 'Your app’s address');
       if (S.editApp && S.myApp) input.value = S.myApp;
-      var go = el('button', 'btn-primary small', 'Save'); go.type = 'submit';
+      var go = el('button', 'btn-secondary small', 'Save'); go.type = 'submit';
       said.setAttribute('role', 'status');
       f.appendChild(input); f.appendChild(go);
       page.appendChild(el('p', 'p2-label', 'Your app’s address'));
@@ -2826,7 +2861,7 @@
       });
     } else {
       var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
-      var show = button('Show my app to everyone', refused ? 'btn-secondary' : 'btn-primary', function () {
+      var show = button('Show my app to everyone', lead && !refused ? 'btn-primary' : 'btn-secondary', function () {
         show.disabled = true;
         psaid.textContent = A.needsSiteCheck(app.url) ? 'Checking your app…' : '';
         siteVerdict(app.url).then(function (v) {
@@ -2849,10 +2884,45 @@
       page.appendChild(psaid);
     }
     var screen = el('div', 'p2-choice');
-    screen.appendChild(button('Share my screen', refused ? 'btn-primary' : 'btn-secondary', function () { openShare(); drawMyApp(); }));
+    screen.appendChild(button('Share my screen', lead && refused ? 'btn-primary' : 'btn-secondary', function () { openShare(); drawMyApp(); }));
     screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click.'));
     if (S.shareBlocked) screen.appendChild(shareBlockedNote());
     box.appendChild(screen);
+  }
+  // Without a name the leader's lists show a GitHub login (Week 3, 2026-11-18:
+  // "fakiyaaa" beside full names). Kept on the profile. Before the session it
+  // is a box near the top; during it, one line near the foot (AddonLib.nameAsk).
+  function drawMyName() {
+    var box = S.nameBox;
+    if (!box || (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) return;
+    box.replaceChildren();
+    var mine = S.people.filter(function (p) { return p.user_id === S.me.id; })[0];
+    var ask = mine && mine.profiles && !S.asMember ? A.nameAsk({ name: mine.profiles.display_name, login: mine.profiles.github_login, begun: !!partNow(), opened: S.nameOpened }) : { kind: 'none' };
+    box.hidden = ask.kind === 'none';
+    if (ask.kind === 'prompt') {
+      var p = el('p', 'small p2-name-line');
+      p.appendChild(document.createTextNode(ask.text + ' '));
+      p.appendChild(button(ask.button, 'link-button', function () { S.nameOpened = true; drawMyName(); var i = box.querySelector('input'); if (i) i.focus(); }));
+      box.appendChild(p);
+      return;
+    }
+    if (ask.kind !== 'form') return;
+    var nf = el('form', 'p2-ask-form'), ni = el('input'), nsaid = el('span', 'small');
+    ni.type = 'text'; ni.maxLength = 80; ni.setAttribute('aria-label', 'Your name'); ni.autocomplete = 'name';
+    var ngo = el('button', 'btn-secondary small', 'Save'); ngo.type = 'submit';
+    nf.appendChild(ni); nf.appendChild(ngo);
+    box.appendChild(el('p', 'p2-label', 'Your name, as the class sees it'));
+    box.appendChild(nf); box.appendChild(nsaid);
+    nf.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = ni.value.replace(/\s+/g, ' ').trim();
+      if (!v) { nsaid.textContent = 'Write your name first.'; return; }
+      db.from('profiles').update({ display_name: v }).eq('id', S.me.id).select('display_name').single().then(function (r) {
+        if (r.error) { nsaid.textContent = 'Not saved: ' + r.error.message; return; }
+        mine.profiles.display_name = r.data.display_name; S.names[S.me.id] = r.data.display_name;
+        ni.blur(); drawMyName();
+      });
+    });
   }
   // Everyone in the call with an app: members, and guests who are not tied
   // to a member (a tied guest's app is that member's).

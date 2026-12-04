@@ -69,7 +69,7 @@ Leader, Session tab
 5. **Before the session**, the card is "Before you start": the stage (on or off), recording (on or off), and the bar's one button, Start the session. No count of who has the panel open until someone does.
 6. **Tools holds only what belongs to no part**, grouped, in this order: *Stage* (open or close the main stage, put up instructions), *Unplanned* (ask a question now, put up the board now, feature someone), *Session* (record). Its tiles are not all the same weight: the group heading says what kind of thing it is.
 7. **People** is who is here, guests and who they are, and recognition, unchanged.
-8. **The learner panel keeps its one column** (below, "The learner's panel says what a learner does"): the one thing to do now first, Ask your leader last.
+8. **The learner panel keeps its one column** (below, "The learner's panel says what a learner does", and "The learner's panel is the class in order, one thing open at a time", December 4, 2026): the one thing to do now first, Ask your leader last.
 
 How it was built (December 3, 2026): `assets/part-card-lib.js` decides what the card holds (each kind's actions, the run of show, the room's lines, Before you start, the Plan page link, the Tools groups) and `assets/part-card.js` draws it, for a cohort's panel and an open room's host alike (One panel everywhere, step 2). *Check: `tools/test/part-card-lib.test.mjs`.* What the build settled:
 
@@ -84,6 +84,40 @@ Measured in a real call at 1044 × 653 (sessions loop, tick 20): the frame's fix
 1. **Bookmark this moment is an icon in the title row,** beside "?", with its name as its label, for leaders and learners alike. What it says back ("Bookmarked 8:41 PM.") and the word to find it by appear under the header only after a press. *Check: `tools/test/one-panel.test.mjs`.*
 2. **Where the session is and what the stage shows share one line:** "Part 3 of 7" and then "On the stage …" with its one button, the stage's words shortened before anything wraps.
 3. **Each room's work shows while rooms are open, on the rooms part, and on the part right after it,** for the debrief. On later parts it folds to one line a leader opens when they want it.
+
+## The learner's panel is the class in order, one thing open at a time (December 4, 2026)
+
+Ben, December 3, 2026: "Each element/button/interface design should be intentional and it should be cohesive and intuitive for what the actions are that a leader would take in their sidebar and what a learner would do within theirs." The audit behind this: `research/sessions-loop/D5-learner-panel.md`. Rendered at 320 by 500, every part of a session showed the same three open forms (a name box, an app address with a filled Save, and Ask your leader with a filled Send) whatever the class was doing, leftover sections from the old panel under the footer (a second and third Join button for a room, "No one is waiting yet."), and a help request still reading "Answered" two parts after its room closed.
+
+```
+Learner, during a part
++------------------------+
+| Who would you build for|   the frame: the part, Bookmark, ?
+| Part 2 of 6            |
+|------------------------|
+| Answer the question    |   the one thing now, the only filled
+|  ( ) A friend          |   button: a room, a question, a vote,
+|  ( ) A classmate       |   or Show your work on its part
+|  [Send my answer]      |
+| what the stage shows   |   the leader's card, the part's line,
+|                        |   the stage when no main stage is open
+| > Show your work       |   folded to one line until its part,
+|   ada.github.io/pantry |   or until the learner opens it
+| Ask your leader        |   always there; only this part's asks
+|  [Your question][Send] |
+| The class sees you as  |   only while there is no name; a rare
+|  adal. Add your name   |   job, so it sits last
+| The session's page     |   the footer, always last
++------------------------+
+```
+
+1. **One order, the order a class happens,** decided once (`AddonLib.learnerOrder`) and kept however the parts above it are drawn: the heading, Back to the class, the room card, Propose and vote, the open question, Show your work when its part is on, then what the stage and the leader say, the panel's own stage, the part's own section (the board), Show your work folded, Ask your leader, the name, and the footer last. Nothing sits under the footer. *Check: `tools/test/learner-panel.test.mjs`.*
+2. **One filled button, for the one thing now.** Joining your room, answering, proposing, and, on a part where people show their work, Show my app to everyone (or Share my screen when the app refuses). Save and Send are never filled in a learner's panel, because a form that is always there is never the thing to do now.
+3. **Show your work is one line until it is wanted** (`AddonLib.learnerWork`): it leads the panel on a part where people show their work, and while the learner is waiting to show or being shown; otherwise it is folded under its name, with the app's address on the line when there is one, and opens with one press. Nothing in it is removed.
+4. **Ask your leader shows only what is live** (`AddonLib.myAsks`): questions still waiting, with Take it back, and those answered since this part began. A request for the leader to come to a room belongs to the room card, which says it, and never shows here.
+5. **A name is asked where it costs least** (`AddonLib.nameAsk`). Before the session, with no name, the box comes first, because getting ready is the thing to do. During the session it is one line, "The class sees you as adal", with Add your name, above the footer. With a name, a cohort's panel shows nothing (the account page changes it); an open room, which has no account, shows the name with Change.
+6. **What the panel's room card already offers is not offered twice.** While breakout rooms run, the old group rooms section, whose Join repeats the card's, stays out of a learner's main-room panel, and Waiting to show work stays out of every learner's panel (Show your work says where they stand).
+7. **An open room's guest view follows rules 2, 3, and 5,** in the same words: Show your work appears when the host asks for work, as before, and the name box is a line once a name is set.
 
 ## Rules
 

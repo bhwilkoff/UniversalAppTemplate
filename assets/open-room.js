@@ -723,8 +723,7 @@
       // box under Yours waits until then (it showed twice on the room page).
       if (yoursName) {
         yoursName.hidden = !!(o.stageHere && !client.name());
-        var ni = yoursName.querySelector('input');
-        if (ni && !ni.value && document.activeElement !== ni) ni.value = client.name() || '';
+        drawYoursName();
       }
       if (o.stageHere && !client.name()) {
         var who = el('div', 'p2-group');
@@ -1302,12 +1301,28 @@
     // People, Yours, and reactions
     // --------------------------------------------------------------
 
-    function nameField(pane) {
+    function nameField(pane, saved) {
       var f = el('form', 'open-add'), i = field('input', 'Your name', client.name()); i.maxLength = 60; i.autocomplete = 'name';
       var s = el('button', 'btn-secondary', 'Save'); s.type = 'submit';
       f.appendChild(i); f.appendChild(s);
-      f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; i.blur(); });
+      f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; i.blur(); if (saved) saved(); });
       pane.appendChild(f);
+      return i;
+    }
+    // A guest's name is a box until it is set, then the name with Change
+    // (ADDON-DESIGN.md, December 4, 2026; AddonLib.nameAsk, as in a cohort's panel).
+    var nameOpen = false;
+    function drawYoursName() {
+      var typing = yoursName.querySelector('input');
+      if (typing && document.activeElement === typing) return;
+      yoursName.replaceChildren();
+      var ask = A.nameAsk({ name: client.name(), begun: true, opened: nameOpen, changeHere: true, group: 'room' });
+      if (ask.kind === 'form') { nameField(yoursName, function () { nameOpen = false; drawYoursName(); }); return; }
+      var p = el('p', 'small p2-name-line');
+      if (ask.kind === 'line') { p.appendChild(el('strong', null, ask.text)); p.appendChild(document.createTextNode(' ')); }
+      else p.appendChild(document.createTextNode(ask.text + ' '));
+      p.appendChild(btn(ask.button, 'link-button', function () { nameOpen = true; drawYoursName(); var i = yoursName.querySelector('input'); if (i) i.focus(); }));
+      yoursName.appendChild(p);
     }
     function drawPeople() {
       var pane = paneFor('people');
@@ -1355,7 +1370,7 @@
     var yoursName = null;
     function buildYours() {
       var pane = paneFor('yours');
-      yoursName = el('div'); nameField(yoursName); pane.appendChild(yoursName);
+      yoursName = el('div'); pane.appendChild(yoursName); drawYoursName();
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, 'Run your own'));
       g.appendChild(el('p', 'small', 'Free in any Google Meet call, from Activities.'));
