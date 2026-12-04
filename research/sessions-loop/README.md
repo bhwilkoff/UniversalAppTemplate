@@ -112,6 +112,7 @@ Build (each: design rule first, build, test in a real call, log):
 6. **Names for a part's model choices.** Proposed: "The leader shows it" (new, locked for learners), "One model everyone shares" (built), "A copy for each person" (each learner's own, saved as their work). (R2)
 7. **Whether leaders can read a learner's own model work.** Recommendation: yes, shown with the privacy component like workbook answers. (R2)
 8. **A panel in breakout rooms for learners who haven't installed Human Shaped** (tick 10). In the main call they use the leader's activity; in a room nobody starts one, so they have no panel, the leader's "there" count misses them, and the room gets no help button or workbook. Options: (a) ask every learner to install the add-on before the first session (one Google permission screen, which is an OAuth grant each person makes); (b) have the first person in a room who *has* it start the activity there, so others can join it, which needs an installed person in each room; (c) leave rooms as plain Meet and keep everything else in the main call. Recommendation: (a), added to the readiness check before Session 1 (R1's B4), with (b) as the fallback rule for leaders' room assignments.
+9. **Drive access on a test account, to run a session file end to end in Meet** (tick 11). The editor's Build a session asks Google for Drive access (its own files only, plus being a Drive app). Recommendation: grant it once on benwilkoff@gmail.com or meet@, so file-based sessions (In groups, video, everything else) can be tested from the editor through Run in Meet.
 3. **Fresh Meet calls per room instead of the pool of eight links.** No longer a scope question: `meetings.space.created` is already in the verification request, and it covers join and leave events for calls the app created. Recommendation: build it behind the existing pool, test in a real call, and switch once it passes. (K1, corrected)
 
 ## Tick log
@@ -239,3 +240,22 @@ Leader only (Browser 6, benwilkoff), test call gzg-fwhb-qtz, `tools/diag.sh` on.
 4. "Call everyone back" didn't change to "Call everyone back now" at 28 s left. The label only updates on a redraw.
 5. "Each room's work" listed "Room 1 (1)" twice: ended rooms from earlier in this session share the names. Same-named rooms need telling apart (launch time), or only the latest launch's rooms should show.
 6. After an End activity, learners' panels spin until the leader opens the main stage again. Only the stage starts Meet's activity.
+
+### 2026-12-03, tick 11: In groups as a planned part in session files
+Ben asked: "Have you made it so Breakouts are a content type that you can add to a session and not just a tool that you access from the addon (I.e., that you can plan breakouts ahead of time)?" Cohort sessions already had **In groups** parts (Plan page; the card holds the rooms ready to launch). Session files (Drive, open rooms) had none, and a cohort export flattened the part to a card. "Please proceed."
+**Built (84779d3b, 6cd37cc2):**
+- `session-plan.js` part `{ kind: 'groups', title, minutes, prompt?, links? }`. Links are checked as the room checks Meet links, de-duplicated, at most 20, and may be planned or pasted at the launch.
+- Starting the part puts what the rooms are for on every panel.
+- The Drive editor offers **In groups**: minutes, what the rooms are for, one Meet link per room, Make a Meet link, and a room count.
+- The open room's host card offers **Send everyone to a room**, filled from the plan. One press sends `groups` and starts the rooms' clock. Bring everyone back also stops that clock.
+- A cohort's In groups part now exports as one. PLAN-DESIGN.md has the rule. Tests 872/872; the link rule was seen failing when broken, and two old tests that pinned rooms-to-card were updated.
+**Seen:**
+- **The editor**, headless at 1280 and 390 wide, with Drive stubbed (the real page asks for Drive access, an OAuth grant, so not done live): In groups in the add-part menu and the run of show; the stage preview reads "10 minutes in 2 rooms, then everyone comes back"; the fields are filled from the file.
+- **The host card, live on the room page** (leader Browser 1 as host, @benhstest1 Browser 4 as guest, room `hsg-test-grp`, plan put in the room page's own storage):
+  - Going to the part put the prompt on the stage, and the card held the launch with the plan's two links.
+  - Send everyone to a room put the learner in Room 1, with a 10-minute clock on both stages. The learner's panel read "Your room: Room 1, Just you, Join room 1".
+  - Bring everyone back returned the card to the launch. On the first try the clock kept running; that's fixed and was seen fixed after a reload.
+**Gaps:**
+- The real Drive path (a file made in the editor, Run in Meet) needs the Drive grant on a test account (Waiting on Ben item 9).
+- The room page shows a guest two "Your name" boxes.
+- In the open room, "Bring everyone back" reaches panels only; as in cohort rooms, people change calls themselves.
