@@ -1044,3 +1044,49 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
 - **Next:** a fix agent is on all of it, including a migration for the guest branch.
 - **Pushed:** the words audit (D6), Show a website, and the real-call fixes (board refit, Return, stray name).
 - **Test data:** session 0dc66fc2 is now started, and two test notes are on room boards.
+
+## Handoff, December 4, 2026, about 2:05 PM
+**State:**
+- Site at the tick 45 commit (pushed). Tests 1081/1081; policy suite 1377/1377.
+- All migrations through `20261204080000` are applied.
+- Rooms Worker 6947e789.
+
+**Agents running** (merge with the patch, 3-way, stamp-resolve pattern; apply migrations only after diffing live function bodies):
+1. **Add-on and session-building page:** the new public page; may consolidate `/meet/` pages, only if designed. Repoints the open room's "Use it in your own call" to it.
+2. **Room-stage fixes:**
+   - call guests see their room's board (migration `20261204090000_room_board_guests.sql`, apply before push);
+   - the running list before Start;
+   - Start not replacing "The rooms";
+   - a relaunch onto the same link refreshing the room call's panel and stage;
+   - the "Room 1 (2)" row.
+
+   Then a real-call recheck.
+
+**OAuth (Google):**
+- v3 video is at https://youtu.be/RSf9CApOcWk (unlisted).
+- The reply is drafted in ben@learningischange.com on Google's thread, links verified. **Ben sends it.**
+- **Waiting on Ben's OK:** updating the Cloud console Data Access page (new link, plus the breakout calls and participant reads in the justification).
+- **Clean up after Google approves:**
+  - the "(delete me) OAuth calendar demo" cohort 98a964be;
+  - its events in the Calendar trash;
+  - the "(delete me) OAuth demo session" Drive file;
+  - the empty Meet spaces mnh-bxyf-jkm, wku-onzd-kck, ggk-oyww-yuc, jth-qkry-tri, and cmw-gqrc-zgh.
+
+**Breakout demo video (Ben's standing ask):**
+- Film once the room-stage fixes pass.
+- Use `video-v3/build3.py` and `gate.py` in `~/.humanshaped/oauth-verification/` as the pipeline:
+  - no cuts inside a scene, fixed crops, crossfades;
+  - an 8 fps transition gate;
+  - one `awrec` at a time, with no extension calls during a take;
+  - the result goes on Ben's Desktop.
+
+**Waiting on Ben** (recommendations built):
+- the board template choice for later parts (keep earlier work);
+- the clock pill over the board's Library button (keep top right).
+
+**Open items:**
+- See-after has no "take back" control for learners.
+- Open rooms' room boards get no template.
+- `/room/` misses the clock in open rooms.
+- Drive records: the shared `MyDrive` save with a check after writing and retries; the panel writing runs; a real-Drive check.
+- Board templates and see-after in open rooms are untested in a real call.
