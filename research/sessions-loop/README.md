@@ -127,6 +127,10 @@ Build (each: design rule first, build, test in a real call, log):
   - A learner's reply reaches the leader beside the note, on What waits for you, and through GitHub.
   - Each workbook answer is a moment.
   - One reply, fixed once sent.
+- **Breakout control center (K7), Dec 4:**
+  - It lives on the main call's stage, and becomes the debrief.
+  - Each room's card counts who is in its Meet call from Meet's own participant list. Ben: "As long as it doesn't cost us anything, knowing who is in the call but hasn't opened the add-on yet is valuable information (it shows who is following instructions and participating)."
+  - At the debrief, each room marks one thing to show and the leader puts it up.
 - **Done earlier:** six Chrome test profiles (Dec 3). Not now: a Chrome extension that moves people between calls.
 
 ## Tick log
