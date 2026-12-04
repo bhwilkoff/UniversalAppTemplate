@@ -592,3 +592,16 @@ Leader Browser 4 and @benhstest1, call gzg-fwhb-qtz, 6:14 to 6:19 AM, site at 5b
 - Sent to the agent: a time limit of about 20 s that falls back to the saved links (or, in open rooms, the paste box) and ignores a late answer; try a silent token before any window; and a test for the time limit.
 - The cohort's `details.fresh_rooms` is still true; the agent's build ignores the key.
 **Still unknown, and the deciding fact:** can learners join an OPEN space created by benwilkoff@gmail.com while he stays in the main call? It needs the Google window answered once by a person.
+**Merged 165821da (agent): new Meet calls for every breakout, as Ben asked.**
+- No switch; `details.fresh_rooms` is ignored.
+- `makeCalls` asks Google from the press, then makes one OPEN space per room, within **20 seconds**. Otherwise it launches from the saved links with one line, and a late answer is ignored.
+- The token request passes `prompt: ''` (Google still flashes a window, with no chooser if already granted).
+- **Open rooms** make their own calls (the Rooms field in the tool, or the part's room count); on failure, one line and the paste box. meet.new buttons are gone.
+- **The editor's In groups part** asks for minutes, what the rooms are for, and a room count, never links.
+- **Also fixed:** every open-room tool opened to a blank pane, because the `.is-tool` rule wasn't met by the Dec 3 fix.
+- **Tests:** 957/957, including a time-limit test seen failing.
+- **Live for every cohort now:** leaders will see Google's window flash at launch, and with no answer the rooms launch from the saved links after 20 s.
+**Real call next:**
+- the 20-second fallback, with nobody answering Google's window;
+- a room call showing only Ask your leader to come;
+- an open-room tool showing its content.
