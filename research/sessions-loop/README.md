@@ -909,3 +909,7 @@ Leader benwilkoff@gmail.com and @benhstest1, call gzg-fwhb-qtz, 10:16 to 10:21 A
   - Film parts 1 and 2 with grants revoked.
   - Update the Data Access justification and video link.
   - Put the reply in Gmail as a draft with real links (Ben sends).
+- **Decided by Ben (OAuth video, Dec 4): "Remove, film, then restore."**
+  - Remove all of Human Shaped's access on benwilkoff@gmail.com for a fresh consent screen, then film.
+  - Then reinstall the add-on and re-pick the 7 session files and the folder.
+  - The filming agent lists what to restore before removing, and moves the throwaway cohort's guest to the acr-reviewer test address, so no real inbox shows on event pages.
