@@ -480,7 +480,12 @@
         ol.appendChild(li);
       });
       box.appendChild(ol);
-      if (host) box.appendChild(btn('Bring everyone back', 'btn-secondary', function () { send({ t: 'groups', open: false }); }));
+      if (host) box.appendChild(btn('Bring everyone back', 'btn-secondary', function () {
+        send({ t: 'groups', open: false });
+        // A planned In groups part started the rooms' clock; coming back ends it.
+        var gp = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups';
+        if (gp && room.clock) send({ t: 'clock', seconds: 0 });
+      }));
       pane.appendChild(box);
     }
     // A workbook (room-logic.js 'workbook'): each person answers in their own
