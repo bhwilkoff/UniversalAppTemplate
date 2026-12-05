@@ -54,9 +54,12 @@ export function openRoomHost(o) {
   function deliver(s, m) { w.setTimeout(() => { if (s.onmessage) s.onmessage({ data: JSON.stringify(m) }); }, 0); }
   function flush() {
     const rooms = relay.room.breakout ? RL.hostRooms(relay.room, { rooms: {}, main: relay.sockets.map((s) => s.pid) }) : null;
+    // The answers behind the counts go to the host alone, as the Worker's flush sends them.
+    const words = RL.hostAnswers(relay.room);
     relay.sockets.forEach((s) => {
       deliver(s, { t: 'room', room: pub() });
       if (rooms && s.pid === relay.room.host) deliver(s, { t: 'rooms', rooms });
+      if (words && s.pid === relay.room.host) deliver(s, Object.assign({ t: 'words' }, words));
     });
   }
   relay.flush = flush;
@@ -70,6 +73,12 @@ export function openRoomHost(o) {
     flush();
   };
   if (o.guest) relay.guests.unshift(relay.leader);
+  // A learner here with no panel (relay.guests) answers from their stage.
+  relay.answer = (pid, m) => {
+    const did = RL.apply(relay.room, { pid, name: '', hostHere: true, isHere: () => true, present: here().people }, Object.assign({ t: 'answer' }, m), clock.t, { shuffle: (x) => x });
+    if (did.error) throw new Error(did.error);
+    flush();
+  };
   function onMessage(s, data) {
     const m = JSON.parse(data);
     relay.sent.push(m);

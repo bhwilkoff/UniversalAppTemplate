@@ -1026,6 +1026,24 @@
     var answersOpen = null;
     var SHOWN = ['slides', 'question', 'answer','board', 'page', 'workbook', 'draw', 'card', 'blank'];
     var SHOW_KIND = { slides: 'slides', question: 'question', answer: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
+    // Pick for discussion (ADDON-DESIGN.md, rule 4): the same rows as a
+    // cohort's, with no names; the relay holds the picks for the call. The
+    // question just closed keeps them until the next one is asked.
+    function readAnswers(box, q) {
+      if (!(words && words.id === q.id && words.answers && words.answers.length && window.PickList)) return;
+      var rd = PC.disclosure({ title: 'Read the answers', icon: 'chat-centered-text', sub: words.answers.length + (words.answers.length === 1 ? ' answer' : ' answers'), cls: 'addon-answers', open: answersOpen === q.id });
+      rd.addEventListener('toggle', function () { answersOpen = rd.open ? q.id : null; });
+      window.PickList.draw(rd, {
+        check: q, picks: words.picks || [], canName: false,
+        field: q.kind === 'dot' || q.kind === 'mark' ? { svg: roomSlide() } : null,
+        up: room.show === 'answer' && room.pin ? { id: room.pin.id, named: false } : null,
+        rows: words.answers.map(function (a) { return { id: a.id, who: null, answer: a, pickable: !!L.pickedView(q, a) }; }),
+        onPin: function (id) { send({ t: 'pin', id: id }); },
+        onPick: function (id, on) { send({ t: 'pick', id: id, on: on }); }
+      });
+      if (words.answersMore) rd.appendChild(el('p', 'small', L.counted(words.answersMore, 'more answer is', 'more answers are') + ' too long to list here.'));
+      box.appendChild(rd);
+    }
     function hostNow(pane) {
       sessionBar(pane);
       keepBox(pane);
@@ -1046,7 +1064,8 @@
       if (kind === 'slides') st.slide = { at: at, count: list.length, last: at >= list.length - 1 };
       if (kind === 'question') st = { asked: true, open: true, revealed: !!(q && q.reveal), short: !!(q && q.kind === 'short') };
       if (kind === 'board') st.boardUp = true;
-      C.actions(K.actions(kind, st), function (id) {
+      // A closed question's answer on the stage: no Close or Reveal answers.
+      C.actions(kind === 'question' && q && !q.open ? [] : K.actions(kind, st), function (id) {
         if (id === 'back') return back();
         if (id === 'forward' && list[at + 1]) return send({ t: 'go', at: list[at + 1].slide, shown: list[at + 1].shown });
         if (id === 'reveal') return send({ t: 'reveal', on: !q.reveal });
@@ -1064,22 +1083,7 @@
           words.words.slice(-50).reverse().forEach(function (w) { ul.appendChild(el('li', null, w)); });
           roomBox.appendChild(ul);
         }
-        // Pick for discussion (ADDON-DESIGN.md, rule 4): the same rows as a
-        // cohort's, with no names; the relay holds the picks for the call.
-        if (words && words.id === q.id && words.answers && words.answers.length && window.PickList) {
-          var rd = PC.disclosure({ title: 'Read the answers', icon: 'chat-centered-text', sub: words.answers.length + (words.answers.length === 1 ? ' answer' : ' answers'), cls: 'addon-answers', open: answersOpen === q.id });
-          rd.addEventListener('toggle', function () { answersOpen = rd.open ? q.id : null; });
-          window.PickList.draw(rd, {
-            check: q, picks: words.picks || [], canName: false,
-            field: q.kind === 'dot' || q.kind === 'mark' ? { svg: roomSlide() } : null,
-            up: room.show === 'answer' && room.pin ? { id: room.pin.id, named: false } : null,
-            rows: words.answers.map(function (a) { return { id: a.id, who: null, answer: a, pickable: !!L.pickedView(q, a) }; }),
-            onPin: function (id) { send({ t: 'pin', id: id }); },
-            onPick: function (id, on) { send({ t: 'pick', id: id, on: on }); }
-          });
-          if (words.answersMore) rd.appendChild(el('p', 'small', L.counted(words.answersMore, 'more answer is', 'more answers are') + ' too long to list here.'));
-          roomBox.appendChild(rd);
-        }
+        readAnswers(roomBox, q);
       } else if (room.show === 'board') {
         part.appendChild(el('p', 'open-q', room.board));
         if (room.notes.length) part.appendChild(btn(R.isQuestions(room.board) ? 'Remove every question' : 'Remove every idea', 'outline', function () { send({ t: 'clear' }); }));
@@ -1104,6 +1108,7 @@
       } else if (started) {
         if (room.show !== 'rooms') roomBox.appendChild(el('p', 'small', window.PanelWords.stageLine(room.show, stageUp())));
       }
+      if (!asking() && q && !q.open) readAnswers(roomBox, q);
       // Video together: the host's controls (VideoPart), for a planned video
       // part or a video already up.
       var vpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'video' ? plan.parts[plan.at] : null;

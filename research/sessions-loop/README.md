@@ -1501,3 +1501,8 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - **Tests:** 1211/1211.
 - **Follow-up:** the part card's ranked primary ("Send everyone to a room") is still drawn outlined by an older card rule, so that view has no filled button. Next tick.
 - **Tick 71: the part card's primary is filled.** The old `.p2-panel .pc .btn-primary` outline rule is scoped to non-PanelControls buttons, so a card's ranked primary keeps its fill: an open room's "Send everyone to a room" and a cohort's "Launch breakouts" each had zero filled buttons before. New tests failed on the old CSS. Contrast checks still pass. Tests green.
+- **Tick 72: open rooms pick after a question closes.**
+  - The relay already kept a closed question's answers. Only the panel stopped drawing Read the answers.
+  - The host's card now keeps Read the answers and the picks for the question just closed, until the next question is asked, with no Close or Reveal on a closed one.
+  - The harness now sends `words` to the host as the Worker does. Two tests failed first.
+  - Tests green. No Worker change.
