@@ -111,12 +111,10 @@ The debrief order (rooms that answered first) stays as it is.
 - The leader's message arrives in the room as a designed card with an
   icon, "From <leader name>", and the time. Its words stay at 200
   characters.
-- A room can send one short message up, such as "We need five more
+- A room can send messages up, as many as it wants (Ben, December 5), such as "We need five more
   minutes" or "Is the second question about X?". It appears as an M3 row
   with Reply. The reply goes to that room alone.
-- Keep it light. This is a note between a leader and a room, not a chat
-  log. Show the latest message each way, and keep earlier ones only in the
-  Rooms report.
+- Each room's messages form a thread in its section of the control center, newest first, with an unread count. The Rooms report keeps every message.
 
 ### M5. Sending session content into the rooms
 
@@ -126,8 +124,7 @@ The debrief order (rooms that answered first) stays as it is.
   room's stage, the same as a leader's main stage.
 - The room stage already exists (Put our board on the stage), so this adds
   the other stage kinds to it. It does not build a second stage.
-- This is the largest item. Do it after M1 to M4 pass in a real call, and
-  ask Ben before starting it (see the questions below).
+- This is the largest item, and it is in this scope (Ben, December 5). Build it after M1 to M4 pass in a real call.
 
 ## Where it lands in the code
 
