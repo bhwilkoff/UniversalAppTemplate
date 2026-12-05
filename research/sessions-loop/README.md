@@ -1369,3 +1369,10 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
 - **The guest menu** opens upward near the fold.
 - **Tests:** 1172/1172; the 10 new or extended tests fail on the old code.
 - **Next:** a short real-call recheck, then the breakout demo video.
+
+### 2026-12-04, tick 62: final fixes pass in a real call; breakout demo video started
+- **All 5 checks pass:** the open tool's action is filled; the pick pager stays put with no title flash; "Everyone comes back at zero" with "Call everyone back now" below; guests counted and the menu opens upward; report rows designed and the heading only where earned. Evidence: `~/.humanshaped/realcall-2026-12-04-final2/`.
+- **Not regressions:**
+  - a ‹ within about 1 s of › is ignored, by the 0.7 s guard;
+  - Call everyone back shows its change after 1 to 2 s.
+- **Breakout demo video (Ben's standing ask):** filming started with the v3 pipeline and the updated storyboard. The result goes on Ben's Desktop.
