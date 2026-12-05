@@ -3104,7 +3104,7 @@ html:has(.p2-panel), body:has(.p2-panel) { background: #fff; overflow: hidden; }
 .session-rooms-older { margin-top: 1.25rem; }
 .session-rooms-fold { border-top: 1px solid var(--rule); }
 .session-rooms-fold:last-child { border-bottom: 1px solid var(--rule); }
-.session-rooms-fold > summary { cursor: pointer; padding: 0.6rem 0; font-variant-numeric: tabular-nums; }
+.session-rooms-fold > summary { font-variant-numeric: tabular-nums; }
 .session-rooms-fold[open] > summary { font-weight: 600; }
 .session-rooms-fold > .session-rooms-grid { padding-bottom: 0.85rem; }
 .session-rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.75rem; }
@@ -4556,6 +4556,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .ctl-menu > summary::-webkit-details-marker { display: none; }
 .ctl-pop { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; display: grid; gap: 8px; width: max-content; min-width: 200px; max-width: min(288px, calc(100vw - 32px));
   padding: 12px; border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2), 0 4px 12px rgb(0 0 0 / 0.16); }
+.ctl-menu.ctl-up > .ctl-pop { top: auto; bottom: calc(100% + 4px); }
 .ctl-pop-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 .ctl-pop-items { display: grid; margin: 0 -8px -4px; }
 .ctl-pop-items[hidden] { display: none; }
@@ -4803,6 +4804,18 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-panel .breakouts-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .p2-panel .breakouts-acts.is-back { flex-wrap: nowrap; justify-content: space-between; }
 .p2-panel .breakouts-acts.is-back > p { margin: 0; }
+/* Call everyone back's place keeps its width as words at thirty seconds, and
+   Call everyone back now comes on a line of its own (Controls, rule 14). */
+.p2-panel .breakouts-acts > .breakouts-slot { flex: 0 0 13.5rem; box-sizing: border-box; width: 13.5rem; }
+.p2-panel .breakouts-acts > p.breakouts-slot { display: flex; align-items: center; min-height: 36px; margin: 0; padding: 0 8px; color: var(--muted); }
+.p2-panel .breakouts-now { margin: 0 0 8px; }
+/* Read the answers: each answer's actions in fixed places, and Show in order
+   as a pager whose Previous and Next never trade places (Controls, rule 14). */
+.pick-acts { display: grid; grid-template-columns: minmax(8.5rem, max-content) max-content; align-items: center; column-gap: 4px; margin: 2px 0 0 -8px; }
+.pick-acts > .pick-name { grid-column: 1 / -1; justify-self: start; }
+.addon-picks, .p2-panel .p2-pane .actions.addon-picks { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 36px; margin: 4px 0 8px; }
+.addon-picks > .pick-mid { justify-self: center; text-align: center; font-variant-numeric: tabular-nums; }
+.addon-picks > span.pick-mid { display: flex; align-items: center; min-height: 36px; }
 .p2-panel .breakouts-setup > .actions { margin-top: 12px; }
 /* People: Who is here is the tab's heading; a guest is a row like a member. */
 .p2-panel .roster-head, .addon-panel .p2-rooms-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 500; }

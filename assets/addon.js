@@ -169,7 +169,7 @@
   // The page's own buttons in the session wear the panel's controls too.
   [['[data-open-stage]', 'tonal'], ['[data-close-stage]', 'outline'], ['[data-open-panels]', 'outline'], ['[data-welcome-toggle]', 'outline'],
     ['[data-start-session]', 'primary'], ['[data-timer]', 'outline'], ['[data-next-part]', 'outline'], ['[data-ask-closing]', 'outline'],
-    ['[data-ask] button[type="submit"]', 'tonal'], ['[data-guest-form] button[type="submit"]', 'outline small'], ['[data-full-link]', 'text'],
+    ['[data-ask] button[type="submit"]', 'primary'], ['[data-guest-form] button[type="submit"]', 'outline small'], ['[data-full-link]', 'text'],
     ['[data-state="ready"] [data-sign-out]', 'text']].forEach(function (x) { var n = $(x[0]); if (n) PC.upgrade(n, x[1]); });
   root.querySelectorAll('[data-sign-out]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -766,6 +766,11 @@
     }
   }
 
+  // Call guests here with Human Shaped open who are tied to no member and are
+  // not a leader: a guest tied to a member is that member, here.
+  function guestsOpen() {
+    return (S.guests || []).filter(function (g) { return !g.member_id && (S.presence || {})[g.user_id] && (S.teacherIds || []).indexOf(g.user_id) < 0; }).length;
+  }
   function rosterNow() {
     var RL = window.RosterLib;
     if (!RL) return null;
@@ -886,11 +891,11 @@
     box.hidden = false;
     var open = box.querySelector('details') && box.querySelector('details').open;
     box.replaceChildren();
-    var guests = (S.guests || []).filter(function (g) { return !g.member_id && (S.presence || {})[g.user_id] && (S.teacherIds || []).indexOf(g.user_id) < 0; }).length;
-    // No count of who has the panel open until someone does (D1).
-    var openNow = PK ? PK.openLine(r.counts, asking) : RL.summary(r, asking).replace(/\.$/, '');
-    var guestWords = guests ? guests + (guests === 1 ? ' guest' : ' guests') : '';
-    var heading = openNow ? openNow + (guestWords ? ', ' + guestWords : '') + '.' : guestWords ? guestWords + ' here.' : 'Who is here';
+    var guests = guestsOpen();
+    // No count of who has the panel open until someone does (D1); a guest
+    // with it open is counted in the same words (Controls in the panel, rule 11).
+    var openNow = PK ? PK.openLine(r.counts, asking, guests) : RL.summary(r, asking).replace(/\.$/, '');
+    var heading = openNow ? openNow + '.' : 'Who is here';
     // In the panel, Who is here is the People tab's whole subject, so it is
     // the tab's heading, an icon and the count, and does not fold
     // (Controls in the panel, rule 17).
@@ -1628,7 +1633,7 @@
       // On the card these are Everyone's status above it (Controls in the
       // panel, rule 11), so the card is only the preview.
       if (!S.pc) {
-        var openNow = PK ? PK.openLine(r.counts, RL.askingNow(S.checks, S.onStage)) : RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '');
+        var openNow = PK ? PK.openLine(r.counts, RL.askingNow(S.checks, S.onStage), guestsOpen()) : RL.summary(r, RL.askingNow(S.checks, S.onStage)).replace(/\.$/, '');
         if (openNow) who.push({ text: openNow });
         if (r.missing.length) who.push({ label: 'Not open yet', names: r.missing.map(function (x) { return x.name; }) });
       }
@@ -1993,7 +1998,7 @@
     var r = rosterNow(), RL = window.RosterLib, asking = RL ? RL.askingNow(S.checks, S.onStage) : null;
     var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
     S.pc.lines(PK.roomLines({
-      open: r ? r.counts.here : 0, total: r ? r.counts.total : 0, missing: r ? r.missing.map(function (x) { return x.name; }) : [],
+      open: r ? r.counts.here : 0, total: r ? r.counts.total : 0, guests: guestsOpen(), missing: r ? r.missing.map(function (x) { return x.name; }) : [],
       asking: !!asking, answered: r ? r.counts.answered : 0, here: r ? r.counts.here : 0,
       dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
       marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),
@@ -2495,10 +2500,14 @@
     if (on && on.kind === 'rooms') { readRoomsDetail(); return; }
     if (!on || (on.kind !== 'room' && on.kind !== 'answer' && on.kind !== 'work')) { if (S.onStageDetail) { S.onStageDetail = null; sendStage(); } return; }
     if (on.kind === 'room') { S.roomsShown = S.roomsShown || {}; S.roomsShown[on.id] = true; }
-    var want = on.kind + ':' + on.id + ':' + !!on.named;
+    var want = A.detailKey(on);
+    // Until the read is in, every stage keeps what it showed (AddonLib.stageWaits);
+    // a read that fails or finds nothing lets the stage go on without it.
+    function settled(d) { if (A.detailKey(S.onStage) !== want) return; S.onStageDetail = d; S.onStageDetailFor = want; sendStage(); }
     db.rpc('on_stage', { s: S.session.id }).then(function (r) {
       var d = r && r.data;
-      if (!d || !S.onStage || S.onStage.kind + ':' + S.onStage.id + ':' + !!S.onStage.named !== want) return;
+      if (!S.onStage || A.detailKey(S.onStage) !== want) return;
+      if (!d) return settled(null);
       if (d.kind === 'room') {
         var ids = (d.answers || []).map(function (x) { return x.workbook; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
         S.workbooks = S.workbooks || {};
@@ -2507,8 +2516,8 @@
         return ready.then(function () {
           d.items = answerItems(d.answers);
           withRoomPick(d, on.id);
-          S.onStageDetail = d; sendStage();
-        });
+          settled(d);
+        }, function () { settled(null); });
       }
       // Pre-class work shows as one answer: its question, the words, and the
       // name only when shown.
@@ -2518,8 +2527,8 @@
       var pic = ck ? dotPicture(ck) : null;
       if (pic && pic.url) d.doc = { url: pic.url, name: pic.alt };
       else if (pic && pic.svg) d.slide = slidesView(partNow());
-      S.onStageDetail = d; sendStage();
-    });
+      settled(d);
+    }, function () { settled(null); });
   }
   // A room's workbook answers as words: the question's first line and the
   // answer, with where it came from (workbook, block) for The rooms.
@@ -4544,6 +4553,9 @@
     // the clock running out sends no together signal, and the notice stayed
     // on learners' stages (real call, December 4, 2026).
     var BL = window.BreakoutsLib, roomsOpen = !!(BL && S.signals && BL.roomsOpen(S.signals.state(), Date.now()));
+    // One answer, a room, or pre-class work put up goes out with its own
+    // words, never the part's title first (Pick for discussion, rule 3).
+    if (A.stageWaits(S.onStage, S.onStageDetailFor)) return;
     stageSend(A.stageMessage(view, !!S.recording, !S.teaching, S.svc ? S.svc.stance() : null, !S.teaching && !(S.room && S.room.groupId) && roomsOpen && !!S.stageOn, pics));
   }
   // The stage in the panel (Ben, November 18, 2026: the activity should "flow

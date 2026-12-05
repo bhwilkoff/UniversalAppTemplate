@@ -805,11 +805,10 @@
         // The actions sit under the heading, above the rooms, in one order
         // (ADDON-DESIGN.md, Controls in the panel, rule 14), as in a cohort's.
         var leftMs = bk.endsAt ? bk.endsAt - now : Infinity;
-        var acts = el('div', 'actions breakouts-acts');
-        acts.appendChild(btn(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { send({ t: 'roomsBack' }); }));
-        acts.appendChild(btn('Add 5 minutes', 'outline', function () { send({ t: 'roomsMore' }); }));
-        box.appendChild(acts);
-        if (leftMs <= 31000) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
+        // At thirty seconds Call everyone back now comes on a line of its own,
+        // never where the pressed button was (Open rooms, rule 14).
+        var rows = BR.callBackRows(leftMs, function () { send({ t: 'roomsBack' }); }, [btn('Add 5 minutes', 'outline', function () { send({ t: 'roomsMore' }); })]);
+        box.appendChild(rows[0]); if (rows[1]) box.appendChild(rows[1]);
         helpRows(box);
         var ul = el('ul', 'breakouts-rooms');
         roomRowsNow().forEach(function (r) { ul.appendChild(BR.roomRow(r)); });
@@ -1601,7 +1600,7 @@
       g.appendChild(choose(kinds, kind, fit));
       fit(kind);
       [prompt, g, choices, ends, dotRow, markRow, piles, cards, lab, afterLab].forEach(function (n) { pane.appendChild(n); });
-      pane.appendChild(btn('Ask everyone', 'outline', function () {
+      pane.appendChild(btn('Ask everyone', 'primary', function () {
         var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: kind === 'dot' ? dots : kind === 'mark' ? marks : 5, low: low.value, high: high.value, piles: piles.value, cards: cards.value });
         if (q.error) return (line.textContent = q.error);
         send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked && q.kind !== 'mark' && q.kind !== 'dot', seeAfter: after.checked && q.kind !== 'short' });
@@ -1614,7 +1613,7 @@
     function boardTool(pane, line) {
       var p = field('input', 'What should everyone propose?', room.board || ''); p.maxLength = 500;
       pane.appendChild(p);
-      pane.appendChild(btn(room.board && p.value === room.board ? 'Put it back on the stage' : 'Ask for ideas', 'outline', function () {
+      pane.appendChild(btn(room.board && p.value === room.board ? 'Put it back on the stage' : 'Ask for ideas', 'primary', function () {
         if (!p.value.trim()) return (line.textContent = 'Say what everyone should propose first.');
         send({ t: 'board', prompt: p.value }); done();
       }));
@@ -1727,7 +1726,7 @@
     function messageTool(pane, line) {
       var m = field('textarea', 'What everyone should see'); m.rows = 3; m.maxLength = 400;
       pane.appendChild(m);
-      pane.appendChild(btn('Put it on the stage', 'outline', function () {
+      pane.appendChild(btn('Put it on the stage', 'primary', function () {
         if (!m.value.trim()) return (line.textContent = 'Write it first.');
         send({ t: 'card', body: m.value }); done();
       }));

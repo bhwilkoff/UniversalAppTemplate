@@ -1355,3 +1355,17 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - The guest menu opens below the fold.
 - **Incident:** the agent region-captured where Google's window had been, after it closed, and caught Ben's Minerva grading page. The file was deleted at once and never kept. Ben was told. Rule added to memory: confirm the window exists and prefer per-window capture.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-final/`.
+
+### 2026-12-04, tick 61: final fixes merged
+- **Tools:** the open tool's action is filled in cohort and open rooms, and Next gives way.
+- **Picks:**
+  - Previous and Next are a fixed pager (‹ count ›), always present.
+  - Row actions sit in fixed places, and the pager row exists from the first pickable answer.
+  - The stage holds its view until the picked answer is read: no title flash.
+- **"Call everyone back now"** has its own line below the countdown. The pressed spot reads "Everyone comes back at zero". Controls rule 14 and Open rooms rule 14 now agree.
+- **Rows instead of disclosures:** "Keep these rooms…" and the report's earlier launches.
+- **The report's minutes heading** shows only where that room's own rows name someone.
+- **The People line counts guests:** "1 of 1 members and 1 guest have Human Shaped open".
+- **The guest menu** opens upward near the fold.
+- **Tests:** 1172/1172; the 10 new or extended tests fail on the old code.
+- **Next:** a short real-call recheck, then the breakout demo video.

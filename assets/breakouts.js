@@ -12,6 +12,20 @@
   // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
   var PC = window.PanelControls;
   function button(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
+  // Call everyone back and the rooms' time, in one row under the heading.
+  // At thirty seconds the button's place becomes words of the same width, so
+  // what sits beside it stays put, and Call everyone back now comes on a line
+  // of its own under the countdown, never where the pressed button was
+  // (ADDON-DESIGN.md, Controls in the panel, rule 14; final real-call
+  // recheck, December 4, 2026). -> [the row, the line for now or null]
+  function callBackRows(leftMs, onCall, extras) {
+    var acts = el('div', 'actions breakouts-acts'), soon = leftMs <= 31000, now = null;
+    var words = el('p', 'small breakouts-slot', 'Everyone comes back at zero');
+    acts.appendChild(soon ? words : button('Call everyone back', 'tonal breakouts-slot', onCall));
+    (extras || []).forEach(function (n) { if (n) acts.appendChild(n); });
+    if (soon) { now = el('div', 'actions breakouts-now'); now.appendChild(button('Call everyone back now', 'tonal', onCall)); }
+    return [acts, now];
+  }
 
   // One room in the leader's running list, drawn the same for a cohort's
   // rooms and an open room's (ADDON-DESIGN.md, breakouts rules 10 to 17).
@@ -404,8 +418,8 @@
     // These rooms, kept as the cohort's groups, each with a name, so the
     // same people can build together week to week.
     function keepForm(rooms, d) {
-      var wrap = el('details', 'breakouts-keep');
-      wrap.appendChild(el('summary', null, saved().length ? 'Change the cohort’s groups' : 'Keep these rooms as the cohort’s groups'));
+      // A row with its icon and a chevron, never a bare triangle (rule 17).
+      var wrap = PC.disclosure({ title: saved().length ? 'Change the cohort’s groups' : 'Keep these rooms as the cohort’s groups', icon: 'floppy-disk', cls: 'breakouts-keep' });
       var f = el('form', 'cohort-form');
       var inputs = rooms.map(function (room, i) {
         var lab = el('label', null, 'Room ' + (i + 1) + ': ' + room.map(function (id) { var w = everyone().filter(function (p) { return p.id === id; })[0]; return w ? w.name : 'Someone'; }).join(', '));
@@ -611,16 +625,16 @@
         ul.appendChild(li);
       });
       box.appendChild(ul);
-      var acts = el('div', 'actions');
+      var endIt = button('End practice', 'outline', function () { practice = null; clearInterval(practiceTimer); draw(true); });
       if (!over) {
-        acts.appendChild(button(left <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', function () { practice.ends = left <= 31000 ? Date.now() : Date.now() + 30000; draw(); }));
         var pstep = PC.stepper({ label: 'Time in the rooms', value: S.clock(Math.ceil(left / 1000)) + ' left', steps: [-1, 1, 5], ticking: true, onStep: function (n) { practice.ends = Math.max(Date.now() + 60000, practice.ends + n * 60000); draw(); } });
-        acts.appendChild(pstep);
+        var prow = callBackRows(left, function () { practice.ends = practice.ends - Date.now() <= 31000 ? Date.now() : Date.now() + 30000; draw(); }, [pstep, endIt]);
+        box.appendChild(prow[0]); if (prow[1]) box.appendChild(prow[1]);
         clearInterval(stepTimer);
         stepTimer = setInterval(function () { if (!pstep.isConnected || !practice) { clearInterval(stepTimer); return; } pstep.value(S.clock(Math.max(0, Math.ceil((practice.ends - Date.now()) / 1000))) + ' left'); }, 1000);
+      } else {
+        var pacts = el('div', 'actions'); pacts.appendChild(endIt); box.appendChild(pacts);
       }
-      acts.appendChild(button('End practice', 'outline', function () { practice = null; clearInterval(practiceTimer); draw(true); }));
-      box.appendChild(acts);
       if (!over) {
         var f = el('form', 'cohort-form breakouts-note');
         var lab = el('label', null, 'Message every room'), inp = el('input'); inp.type = 'text'; inp.maxLength = 200;
@@ -648,22 +662,19 @@
       if (st.rooms && !over) {
         box.appendChild(el('h3', null, 'In breakouts'));
         track(st, presence);
-        var acts = el('div', 'actions breakouts-acts');
         var leftMs = (Date.parse(st.rooms.ends_at) || Infinity) - Date.now();
         // At thirty seconds left the call back becomes immediate; draw again then
         // (found in the breakout call: the label stayed "Call everyone back").
         clearTimeout(nowTimer);
         if (leftMs > 31000 && leftMs < Infinity) nowTimer = setTimeout(function () { if (!box.querySelector('select:focus, input:focus')) draw(); }, leftMs - 31000 + 300);
-        acts.appendChild(button(leftMs <= 31000 ? 'Call everyone back now' : 'Call everyone back', 'tonal', callBack));
         // The stepper shows the time left, ticking, never the word Time (rule 16).
         var ends = Date.parse(st.rooms.ends_at);
         var leftText = function () { return isFinite(ends) ? S.clock(Math.max(0, Math.ceil((ends - Date.now()) / 1000))) + ' left' : 'No end set'; };
         var step = PC.stepper({ label: 'Time in the rooms', value: leftText(), steps: [-1, 1, 5], onStep: more, ticking: true });
-        acts.appendChild(step);
         clearInterval(stepTimer);
         stepTimer = setInterval(function () { if (!step.isConnected) { clearInterval(stepTimer); return; } step.value(leftText()); }, 1000);
-        box.appendChild(acts);
-        if (leftMs <= 31000 && leftMs > 0) box.appendChild(el('p', 'small', 'Everyone comes back when the rooms’ clock reaches zero.'));
+        var rows = callBackRows(leftMs, callBack, [step]);
+        box.appendChild(rows[0]); if (rows[1]) box.appendChild(rows[1]);
         box.appendChild(list(presence, st));
         box.appendChild(placeBox(presence));
         box.appendChild(statusLine());
@@ -698,5 +709,5 @@
     readSetup(); listenSetup();
     return { draw: function () { if (!box.querySelector('select:focus, input:focus')) draw(!!box.querySelector('details[open]')); } };
   }
-  window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm };
+  window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm, callBackRows: callBackRows };
 })();

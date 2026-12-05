@@ -150,3 +150,17 @@ test('running rooms are always on the card, before the session starts as after',
   assert.match(src, /PK\.roomsHome\(\{ running: running, started: begun\(part\)/, 'the cohort panel asks PartCardLib');
   assert.match(src, /home === 'before' \? S\.pc\.before/, 'and puts the rooms under Before you start before the session');
 });
+
+// Final real-call recheck, December 4, 2026: "1 of 1 have Human Shaped open,
+// 1 answered, 1 guest." while the guest had it open too.
+test('who has Human Shaped open counts a call guest in the same words, apart from the members', () => {
+  assert.equal(K.openLine({ here: 1, total: 1, answered: 1 }, true, 1), '1 of 1 members and 1 guest have Human Shaped open, 1 answered');
+  assert.equal(K.openLine({ here: 3, total: 12 }, false, 2), '3 of 12 members and 2 guests have Human Shaped open');
+  assert.equal(K.openLine({ here: 0, total: 3 }, false, 1), '1 guest has Human Shaped open');
+  assert.equal(K.openLine({ here: 0, total: 3 }, false, 2), '2 guests have Human Shaped open');
+  assert.equal(K.openLine({ here: 3, total: 12 }, false, 0), '3 of 12 have Human Shaped open', 'no guests: as before');
+  const src = read('assets/addon.js');
+  const roster = src.slice(src.indexOf('  function drawRoster() {'), src.indexOf('  function drawCounts() {'));
+  assert.match(roster, /PK\.openLine\(r\.counts, asking, guests\)/, 'the People tab’s heading counts the guests with it open');
+  assert.doesNotMatch(roster, /guestWords/, 'never a separate “, 1 guest” after the members');
+});

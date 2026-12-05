@@ -155,7 +155,15 @@
     return (l && l.startedAt && clock ? 'Launched at ' + clock(l.startedAt) : 'Rooms') + ', ' + n + (n === 1 ? ' room' : ' rooms');
   }
 
-  var lib = { newestFirst: newestFirst, launchLine: launchLine, minutesByRoom: minutesByRoom, launchesOf: launchesOf, roomOfRequest: roomOfRequest, recordingOf: recordingOf, report: report, pickWords: pickWords, helpLine: helpLine };
+  // The heading over a room's minutes, only where that room's own 'here'
+  // rows name someone (SESSION-DESIGN.md, The rooms afterward; final real-call
+  // recheck, December 4, 2026: every card read "Add-on open" though nobody
+  // went into a room's call). Time in the main call names no room.
+  function peopleHead(room) {
+    return (room && room.people || []).some(function (p) { return p.minutes > 0; }) ? 'Human Shaped open in this room' : null;
+  }
+
+  var lib = { peopleHead: peopleHead, newestFirst: newestFirst, launchLine: launchLine, minutesByRoom: minutesByRoom, launchesOf: launchesOf, roomOfRequest: roomOfRequest, recordingOf: recordingOf, report: report, pickWords: pickWords, helpLine: helpLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomsReportLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

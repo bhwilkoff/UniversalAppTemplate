@@ -117,3 +117,20 @@ test('many launches: newest first, the newest open, each folded one named by its
   assert.equal(lib.launchLine(shown[26], clock), 'Launched at 13:00, 1 room');
   assert.equal(lib.launchLine({ startedAt: null, rooms: [{}, {}, {}] }, clock), 'Rooms, 3 rooms');
 });
+
+// Final real-call recheck, December 4, 2026: every card read "Add-on open"
+// although nobody went into a room's call.
+test('a room’s card heads its minutes only when that room’s own rows name it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const groups = [{ id: 'r1', name: 'Pricing', breakout: true, ended_at: null, group_members: [{ user_id: A }] }, { id: 'r2', name: 'Room 2', breakout: true, ended_at: null, group_members: [{ user_id: B }] }];
+  // Time in the main call names no room, and counts for none.
+  const events = [{ kind: 'here', user_id: A, detail: null, at: '2026-12-04T13:01:00Z' }, { kind: 'here', user_id: B, detail: null, at: '2026-12-04T13:01:00Z' }, here(B, 'r2', '2026-12-04T13:02:00Z')];
+  const [launch] = lib.report({ groups, events, nameOf });
+  const [r1, r2] = launch.rooms;
+  assert.equal(lib.peopleHead(r1), null, 'nobody opened Human Shaped in Pricing’s call: no heading');
+  assert.equal(lib.peopleHead(r2), 'Human Shaped open in this room');
+  assert.equal(lib.peopleHead({ people: [] }), null);
+  const src = readFileSync(new URL('../../assets/session.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /session-room-people-head[\s\S]{0,120}'Add-on open'/, 'the report never heads a card with Add-on open');
+  assert.match(src, /RoomsReportLib\.peopleHead\(r\)/);
+});

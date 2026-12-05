@@ -584,3 +584,21 @@ test('the header’s short stage words name what is up, never cut', () => {
   for (const v of [{ mode: 'check', prompt: long }, { mode: 'card', card: { body: long } }, { mode: 'video', video: { name: long } }]) assert.doesNotMatch(lib.stageSays(v, true), /…/);
   assert.match(read('assets/addon.js'), /what: A\.stageSays\(view, true\), full: A\.stageSays\(view\)/);
 });
+
+// Final real-call recheck, December 4, 2026: after Show in order every stage
+// showed the part's title for one to four seconds before the answer.
+test('a stage keeps what it showed until the answer put up has been read, never the part’s title in between', () => {
+  const on = { kind: 'answer', id: 'a1', named: false };
+  assert.equal(lib.detailKey(on), 'answer:a1:false');
+  assert.equal(lib.stageWaits(on, null), true, 'nothing read yet: keep the stage as it was');
+  assert.equal(lib.stageWaits(on, 'answer:a2:false'), true, 'the answer before it: still waiting for this one');
+  assert.equal(lib.stageWaits(on, 'answer:a1:false'), false);
+  assert.equal(lib.stageWaits({ kind: 'answer', id: 'a1', named: true }, 'answer:a1:false'), true, 'Show the name waits for the name');
+  for (const k of ['work', 'room']) assert.equal(lib.stageWaits({ kind: k, id: 'x' }, null), true, k + ' is read through on_stage() too');
+  for (const o of [null, { kind: 'check', id: 'k1' }, { kind: 'board' }, { kind: 'rooms' }]) assert.equal(lib.stageWaits(o, null), false, 'nothing to read: send at once');
+  const src = read('assets/addon.js');
+  const send = src.slice(src.indexOf('  function sendStage() {'), src.indexOf('  function stageThere()'));
+  assert.match(send, /A\.stageWaits\(S\.onStage, S\.onStageDetailFor\)/, 'sendStage holds the stage while the answer is read');
+  const load = src.slice(src.indexOf('  function loadStageDetail() {'), src.indexOf('  function answerItems('));
+  assert.match(load, /S\.onStageDetailFor = /, 'reading the answer says which pin it was read for');
+});

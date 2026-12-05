@@ -187,7 +187,7 @@ test('no bare disclosure triangle in a panel: each section that opens in place i
   const found = [];
   for (const f of PANEL) read(f).split('\n').forEach((line, i) => {
     if (/^\s*\/\//.test(line)) return;
-    for (const words of ['Change the question', 'Read the answers', 'Each room’s work', 'Recognize someone', 'Who is here']) {
+    for (const words of ['Change the question', 'Read the answers', 'Each room’s work', 'Recognize someone', 'Who is here', 'Keep these rooms as the cohort’s groups']) {
       if (line.includes("el('summary'") && line.includes(words)) found.push(f + ':' + (i + 1) + ' ' + words);
     }
   });
@@ -196,6 +196,29 @@ test('no bare disclosure triangle in a panel: each section that opens in place i
   assert.match(read('assets/addon.js'), /PC\.disclosure\(\{ title: W\(\)\.work/);
   // Who is here is the People tab's heading in the panel, not a fold.
   assert.match(read('assets/addon.js'), /roster-head/);
+  // Keep these rooms as the cohort's groups is a row under Launch breakouts
+  // (final real-call recheck, December 4, 2026: a bare ▸).
+  assert.match(read('assets/breakouts.js'), /PC\.disclosure\(\{ title: saved\(\)\.length \? 'Change the cohort’s groups' : 'Keep these rooms as the cohort’s groups'/);
+  // The Rooms report's earlier launches are the same rows on the session page
+  // (SESSION-DESIGN.md, The rooms afterward).
+  const session = read('assets/session.js');
+  assert.doesNotMatch(session, /el\('summary', null, window\.RoomsReportLib\.launchLine/);
+  assert.match(session, /PanelControls\.disclosure\(\{ title: window\.RoomsReportLib\.launchLine\(l, clock\)/);
+});
+
+// Final real-call recheck, December 4, 2026: a guest's Who is this? opened
+// under the panel's fold, its members out of sight.
+test('a menu opens under its icon when there is room, above it when there is not, and scrolls into view otherwise', () => {
+  // anchor: the icon's box; card: the menu's height; clip: what the panel shows.
+  const clip = { top: 100, bottom: 700 };
+  assert.equal(C.menuSide({ top: 200, bottom: 236 }, 180, clip), 'down');
+  assert.equal(C.menuSide({ top: 600, bottom: 636 }, 180, clip), 'up', 'near the fold, the card opens upward');
+  assert.equal(C.menuSide({ top: 150, bottom: 186 }, 560, clip), 'scroll', 'no room either way: scroll it into view');
+  assert.equal(C.menuSide({ top: 500, bottom: 536 }, 300, clip), 'up', 'more room above than below');
+  const src = read('assets/panel-controls.js');
+  assert.match(src, /menuSide\(/);
+  assert.match(src, /'ctl-up'/);
+  assert.match(read('assets/site.css'), /\.ctl-menu\.ctl-up > \.ctl-pop \{[^}]*bottom: calc\(100% \+ 4px\)/);
 });
 
 test('a choice of one is radio rows, and a guest is a row with a trailing menu', () => {

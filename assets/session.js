@@ -301,8 +301,9 @@
       if (i === 0) { if (launches.length > 1 || l.startedAt) box.appendChild(el('h3', 'session-rooms-launch', l.startedAt ? 'Launched at ' + clock(l.startedAt) : 'Rooms')); }
       else {
         if (!older) { older = el('div', 'session-rooms-older'); older.appendChild(el('h3', 'session-rooms-launch', launches.length === 2 ? 'The launch before' : 'Earlier launches, ' + (launches.length - 1))); box.appendChild(older); }
-        into = el('details', 'session-rooms-fold');
-        into.appendChild(el('summary', null, window.RoomsReportLib.launchLine(l, clock)));
+        // The panel's designed row, never a bare triangle (SESSION-DESIGN.md,
+        // The rooms afterward; Controls in the panel, rule 17).
+        into = window.PanelControls.disclosure({ title: window.RoomsReportLib.launchLine(l, clock), icon: 'users-three', cls: 'session-rooms-fold' });
         older.appendChild(into);
       }
       var grid = el('div', 'session-rooms-grid');
@@ -316,9 +317,14 @@
         card.appendChild(top);
         if (r.prompt) card.appendChild(el('p', 'small session-room-prompt', r.prompt));
         var ul = el('ul', 'session-room-people');
-        var lab = el('li', 'session-room-people-head');
-        lab.appendChild(el('span')); lab.appendChild(el('span', null, 'Add-on open'));
-        ul.appendChild(lab);
+        // Only where this room's own rows name someone: never a room nobody
+        // opened Human Shaped in, and never time in the main call.
+        var headWords = window.RoomsReportLib.peopleHead(r);
+        if (headWords) {
+          var lab = el('li', 'session-room-people-head');
+          lab.appendChild(el('span')); lab.appendChild(el('span', null, headWords));
+          ul.appendChild(lab);
+        }
         r.people.forEach(function (p) {
           var li = el('li');
           li.appendChild(el('span', null, o.nameOf(p.id)));

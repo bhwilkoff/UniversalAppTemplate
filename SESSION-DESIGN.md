@@ -104,8 +104,8 @@ Rooms                                  Only leaders
 Launched at 1:14 PM
 +---------------------------------+ +---------------------------+
 | Pricing                Recorded | | Onboarding  Not recorded  |
-| Agree on one price for a seat   | |                Add-on open|
-|                     Add-on open | | Mei                 9 min |
+| Agree on one price for a seat   | | Human Shaped open in this room |
+| Human Shaped open in this room  | | Mei                 9 min |
 | Ana                      12 min | | Sam                 8 min |
 | Kofi                      9 min | +---------------------------+
 | Lee                             |
@@ -117,9 +117,9 @@ Launched at 1:14 PM
 ```
 
 - On After, for leaders, once a session has had breakout rooms: each launch by when it started, and a card for each of its rooms. Having had rooms is what opens it, never the session's date, so a rerun, a test, or Run it in any call before the session's scheduled time shows its rooms too (real call, December 4, 2026: a session set for later had 27 launches and no Rooms at all).
-- Many launches are a long list (universal-feature-states): the newest launch is open, and every earlier one is a folded line, *Launched at 1:14 PM, 3 rooms*, that opens its cards in place. Newest first, so the launch a leader just ran is the one in view.
+- Many launches are a long list (universal-feature-states): the newest launch is open, and every earlier one is a folded line, *Launched at 1:14 PM, 3 rooms*, that opens its cards in place. Newest first, so the launch a leader just ran is the one in view. Each folded line is the same designed row as the panel's (ADDON-DESIGN.md, Controls in the panel, rule 17, `PanelControls.disclosure`): a leading icon, its words, and a chevron at its end that turns when it opens, never a bare triangle (final real-call recheck, December 4, 2026). The site page draws it with the panel's own call, so the two never differ.
 - A cohort's leader is never one of a room's people, even when an earlier call put them in a room as a guest: their minutes there are a visit.
-- A room's people are everyone put in it, and anyone moved out of it after time there; beside each, the minutes their Human Shaped was open in the room's call (a `session_events` row each minute names the room). Someone with no minutes kept shows their name alone, never marked absent, since Human Shaped may simply have been closed (say only what the site knows). A leader who came by, or was dealt in, is a visit, apart from the room's people. Meet's own list of who was in the call is read live and never kept, so it is not here. This is who was put where, not a list of who attended.
+- A room's people are everyone put in it, and anyone moved out of it after time there; beside each, the minutes their Human Shaped was open in the room's call (a `session_events` row each minute names the room). Someone with no minutes kept shows their name alone, never marked absent, since Human Shaped may simply have been closed (say only what the site knows). The minutes' heading, *Human Shaped open in this room*, shows only on a card where at least one of those rows names that room, so a room nobody opened Human Shaped in never reads as if someone had: only that room's own rows count, never time in the main call (final real-call recheck, December 4, 2026: every card read *Add-on open* although nobody went into a room's call and the add-on was open only in the main call). *Check: `tools/test/rooms-report-lib.test.mjs`.* A leader who came by, or was dealt in, is a visit, apart from the room's people. Meet's own list of who was in the call is read live and never kept, so it is not here. This is who was put where, not a list of who attended.
 - Never talk time, words, captions, or anything from a recording: rooms have no talk time, by decision (ADDON-DESIGN.md, breakouts rule 14), even a room that was recorded.
 - Each call for a leader, as one line: who asked and when, which leader went, and Answered once a leader marked it done.
 - What the room marked to show at the debrief (`groups.show_pick`), in the debrief's words.

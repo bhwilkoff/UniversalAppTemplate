@@ -143,7 +143,19 @@
   }
   var SETTLE_MS = 700;
 
-  var lib = { ICONS: ICONS, PATTERNS: PATTERNS, VARIANTS: VARIANTS, iconFor: iconFor, parse: parse, spec: spec, html: html, SPRITE: SPRITE, rankOf: rankOf, pick: pick, SETTLE_MS: SETTLE_MS };
+  // Where a menu's card opens (rule 4; final real-call recheck, December 4,
+  // 2026: Who is this? opened under the panel's fold): under its icon when it
+  // fits, above it when it does not and there is room there, else under it,
+  // scrolled into view. anchor: the icon's box; cardH: the card's height;
+  // clip: { top, bottom } of what the panel shows.
+  function menuSide(anchor, cardH, clip) {
+    var gap = 4;
+    if (anchor.bottom + gap + cardH <= clip.bottom) return 'down';
+    if (anchor.top - gap - cardH >= clip.top) return 'up';
+    return 'scroll';
+  }
+
+  var lib = { ICONS: ICONS, PATTERNS: PATTERNS, VARIANTS: VARIANTS, iconFor: iconFor, parse: parse, spec: spec, html: html, SPRITE: SPRITE, rankOf: rankOf, pick: pick, SETTLE_MS: SETTLE_MS, menuSide: menuSide };
 
   if (typeof document !== 'undefined' && document.createElement) {
     var svgNS = 'http://www.w3.org/2000/svg';
@@ -219,7 +231,23 @@
       d.items(o.items);
       card.appendChild(list);
       d.appendChild(card);
+      d.addEventListener('toggle', function () {
+        d.classList.remove('ctl-up');
+        if (!d.open || typeof getComputedStyle !== 'function') return;
+        var side = menuSide(sum.getBoundingClientRect(), card.getBoundingClientRect().height, clipOf(d));
+        if (side === 'up') d.classList.add('ctl-up');
+        else if (side === 'scroll' && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
+      });
       return d;
+    };
+    // What the panel shows of a node: the window, cut by every scrolling box around it.
+    var clipOf = function (n) {
+      var top = 0, bottom = window.innerHeight || document.documentElement.clientHeight;
+      for (var p = n.parentElement; p; p = p.parentElement) {
+        var oy = getComputedStyle(p).overflowY;
+        if (oy === 'auto' || oy === 'scroll' || oy === 'hidden') { var r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); }
+      }
+      return { top: top, bottom: bottom };
     };
     // A stepper for time: minus and plus buttons around a value.
     // o: { value (words), label (what it changes, for aria), steps: [-1, 1, 5], unit, onStep(n), ticking (a clock, not read aloud each second) }.

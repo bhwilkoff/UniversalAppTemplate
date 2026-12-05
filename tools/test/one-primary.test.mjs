@@ -16,7 +16,7 @@ const at = (p) => new URL('../../' + p, import.meta.url).pathname;
 const read = (p) => readFileSync(at(p), 'utf8');
 const FILES = ['assets/panel-controls.js', 'assets/live-lib.js', 'assets/part-card-lib.js', 'assets/part-card.js', 'assets/panel-frame.js',
   'assets/video-sync-lib.js', 'assets/video-part.js', 'assets/signals-lib.js', 'assets/breakouts-lib.js', 'assets/rooms-view-lib.js', 'assets/breakouts.js',
-  'assets/question-view.js'];
+  'assets/question-view.js', 'assets/pick-list.js'];
 
 function panel() {
   const w = makeWindow();
@@ -227,4 +227,134 @@ test('the header keeps its height: the stage line keeps Clear’s room, and a le
   const css = read('assets/site.css');
   assert.match(css, /\.p2-panel \.p2-stage \{[^}]*min-height: 36px/);
   assert.match(css, /\.p2-panel \.p2-chips\.is-empty \{[^}]*min-height/);
+});
+
+// The final real-call recheck, December 4, 2026
+// (~/.humanshaped/realcall-2026-12-04-final/): the Tools tab had no filled
+// button, Pick for discussion moved its controls under the pointer, and Call
+// everyone back became Call everyone back now where it was pressed.
+
+test('the cohort’s Tools tab: Ask everyone is the filled button, and Next yields, with or without a question typed', () => {
+  const { w, root, ready } = panel();
+  const { F } = leader(w, ready);
+  // The form as addon/index.html writes it, upgraded as addon.js upgrades it.
+  const variant = /\['\[data-ask\] button\[type="submit"\]', '([^']+)'(?:, (\{[^}]*\}))?\]/.exec(read('assets/addon.js'));
+  assert.ok(variant, 'addon.js gives Ask everyone its weight');
+  const d = w.document.createElement('details'); d.className = 'addon-ask'; d.open = true;
+  const f = w.document.createElement('form'); d.appendChild(f);
+  const b = w.document.createElement('button'); b.type = 'submit'; b.textContent = 'Ask everyone'; f.appendChild(b);
+  F.pane('tools').appendChild(d);
+  w.PanelControls.upgrade(b, variant[1], variant[2] ? { rank: Number(/rank: (\d)/.exec(variant[2])[1]) } : undefined);
+  F.show('tools');
+  assert.deepEqual(filled(w, root), ['Ask everyone']);
+  assert.ok(F.nextButton().classList.contains('ctl-tonal'), 'Next yields while Ask everyone is in view');
+  F.show('now');
+  assert.deepEqual(filled(w, root), ['Next part'], 'back on the Session tab, Next is filled again');
+});
+
+test('an open room’s tools: Ask everyone, Ask for ideas, and Put it on the stage are filled, and Next: Question yields', () => {
+  const src = read('assets/open-room.js');
+  for (const words of ['Ask everyone', 'Ask for ideas', 'Put it on the stage']) {
+    const at = src.indexOf("'" + words + "', '");
+    assert.ok(at > 0, words + ' is drawn');
+    assert.match(src.slice(at, at + words.length + 14), /', 'primary'/, words + ' is the open tool’s filled button');
+  }
+  const { w, root, ready } = panel();
+  const { F } = leader(w, ready);
+  F.draw({ title: 'x', chips: [], next: { label: 'Next: Question' } });
+  F.pane('tools').appendChild(w.PanelControls.b('Ask everyone', 'primary', null));
+  F.show('tools');
+  assert.deepEqual(filled(w, root), ['Ask everyone']);
+  assert.ok(F.nextButton().classList.contains('ctl-tonal'));
+});
+
+function picks(w, box, o) {
+  box.replaceChildren();
+  const check = { id: 'k1', kind: 'short', prompt: 'One word for the film?' };
+  w.PickList.draw(box, Object.assign({
+    check, canName: true, field: null, picks: [], up: null,
+    rows: [{ id: 'a1', who: 'Ana', answer: { body: 'Scary' }, pickable: true }, { id: 'a2', who: 'Kofi', answer: { body: 'Calm' }, pickable: true }],
+    onPin() {}, onPick() {}
+  }, o));
+  return box;
+}
+// Each row's actions, as places: what sits in each, and whether it shows.
+const places = (li) => li.querySelector('.pick-acts').children.map((n) => ({ cls: n.className.split(' ').filter((c) => /^pick-/.test(c)).join(' '), seen: n.style.visibility !== 'hidden' && !n.hidden }));
+
+test('Read the answers keeps every row’s actions in fixed places, so putting one answer up moves no other row', () => {
+  const { w, root } = panel();
+  const box = w.document.createElement('div'); root.appendChild(box);
+  picks(w, box, {});
+  const before = box.querySelectorAll('.live-answers > li').map(places);
+  assert.deepEqual(before[0].map((p) => p.cls), ['pick-pin', 'pick-pick', 'pick-name'], 'Put on stage, Pick, and the place for Show the name');
+  assert.equal(before[0][2].seen, false, 'Show the name’s place is kept, unseen, while the answer is not up');
+  picks(w, box, { picks: ['a1', 'a2'], up: { id: 'a1', named: false } });
+  const lis = box.querySelectorAll('.live-answers > li');
+  assert.deepEqual(lis.map(places).map((r) => r.map((p) => p.cls)), before.map((r) => r.map((p) => p.cls)), 'the same places in every row, up or not');
+  assert.equal(places(lis[0])[2].seen, true, 'the answer up shows Show the name in its place');
+  assert.equal(places(lis[1])[2].seen, false);
+  assert.match(lis[0].querySelector('.pick-pin').textContent, /Take it down/);
+  assert.match(lis[1].querySelector('.pick-pin').textContent, /Put on stage/);
+  // An open room has no names to show, so no place is kept for them.
+  picks(w, box, { canName: false });
+  assert.deepEqual(places(box.querySelector('.live-answers > li')).map((p) => p.cls), ['pick-pin', 'pick-pick']);
+});
+
+test('Show in order is a pager with fixed places, there from the first answer that can be picked', () => {
+  const { w, root } = panel();
+  const box = w.document.createElement('div'); root.appendChild(box);
+  const pager = () => {
+    const row = box.querySelector('.addon-picks');
+    assert.ok(row, 'the row is there');
+    return row.children.map((n) => ({ cls: n.className.split(' ').filter((c) => /^pick-/.test(c)).join(' '), text: n.textContent.trim(), aria: n.getAttribute('aria-label'), off: !!n.disabled }));
+  };
+  // Before any pick the row keeps its place, so the first Pick moves nothing under it.
+  picks(w, box, {});
+  let p = pager();
+  assert.deepEqual(p.map((x) => x.cls), ['pick-prev', 'pick-mid', 'pick-next']);
+  assert.deepEqual(p.map((x) => x.off), [true, true, true], 'nothing to step through, and nothing to show in order yet');
+  picks(w, box, { picks: ['a1', 'a2'] });
+  p = pager();
+  assert.deepEqual(p.map((x) => x.off), [true, false, true]);
+  assert.match(p[1].text, /^Show in order \(2\)$/);
+  // Stepping: Previous answer and Next answer never trade places.
+  picks(w, box, { picks: ['a1', 'a2'], up: { id: 'a1' } });
+  p = pager();
+  assert.deepEqual(p.map((x) => x.cls), ['pick-prev', 'pick-mid', 'pick-next']);
+  assert.deepEqual([p[0].aria, p[1].text, p[2].aria], ['Previous answer', '1 of 2', 'Next answer']);
+  assert.deepEqual(p.map((x) => x.off), [true, false, false].map((v, i) => (i === 1 ? p[1].off : v)), 'at 1 of 2, Previous answer is there and disabled');
+  assert.equal(p[2].off, false);
+  picks(w, box, { picks: ['a1', 'a2'], up: { id: 'a2' } });
+  p = pager();
+  assert.deepEqual([p[0].aria, p[1].text, p[2].aria], ['Previous answer', '2 of 2', 'Next answer'], 'the same places at 2 of 2');
+  assert.deepEqual([p[0].off, p[2].off], [false, true]);
+  // No answer that can be picked: no row at all.
+  box.replaceChildren();
+  w.PickList.draw(box, { check: { id: 'k1', kind: 'short', prompt: 'x' }, rows: [{ id: 'a1', who: 'Ana', answer: { body: 'x' }, pickable: false }], picks: [], up: null, onPin() {}, onPick() {} });
+  assert.equal(box.querySelector('.addon-picks'), null);
+});
+
+test('at thirty seconds left, Call everyone back now comes on a line of its own, never where Call everyone back was', () => {
+  const soon = () => ({ rooms: { id: 'sig1', ends_at: new Date(Date.now() + 20000).toISOString(), created_at: new Date(Date.now() - 60000).toISOString() } });
+  const { w, root } = panel();
+  const box = w.document.createElement('div'); box.className = 'breakouts'; root.appendChild(box);
+  rooms(w, box, running());
+  const first = box.querySelector('.breakouts-acts').firstElementChild;
+  assert.equal(first.localName, 'button');
+  assert.match(first.textContent, /^Call everyone back$/);
+  assert.ok(first.classList.contains('breakouts-slot'), 'the button sits in the row’s first place, of a fixed width');
+  box.replaceChildren();
+  rooms(w, box, soon());
+  const acts = box.querySelector('.breakouts-acts');
+  const slot = acts.firstElementChild;
+  assert.notEqual(slot.localName, 'button', 'where Call everyone back was, words');
+  assert.ok(slot.classList.contains('breakouts-slot'), 'the words keep the button’s width, so the stepper beside them stays put');
+  assert.match(slot.textContent, /Everyone comes back at zero/);
+  assert.ok(!acts.querySelectorAll('button').some((b) => /Call everyone back now/.test(b.textContent)), 'not in the row that was pressed');
+  const now = box.children[box.children.indexOf(acts) + 1];
+  assert.ok(now && now.classList.contains('breakouts-now'), 'a line of its own, right under the countdown');
+  assert.match(now.textContent, /Call everyone back now/);
+  for (const f of ['assets/breakouts.js', 'assets/open-room.js']) {
+    assert.doesNotMatch(read(f), /leftMs <= 31000 \? 'Call everyone back now'|left <= 31000 \? 'Call everyone back now'/, f + ' never relabels the pressed button');
+  }
 });

@@ -4,6 +4,12 @@
 // picture with only that person's dots or marks, Put on stage and Pick beside
 // it, then Show in order with Previous answer, Next answer, and "2 of 3".
 // It draws what it is given; the panel decides who may see a name.
+//
+// Nothing moves under the pointer (Controls in the panel, rule 14; final
+// real-call recheck, December 4, 2026): each row's actions sit in fixed
+// places, Show the name's kept unseen while its answer is not up, and the
+// pager is there from the first answer that can be picked, Previous answer
+// at its start and Next answer at its end, disabled rather than removed.
 (function (root) {
   var L, PC;
   function libs() { L = root.LiveLib; PC = root.PanelControls; }
@@ -47,28 +53,35 @@
         li.appendChild(pic.el);
       }
       if (r.pickable) {
-        var isUp = !!up && up.id === r.id;
-        li.appendChild(document.createTextNode(' '));
-        li.appendChild(PC.b(isUp ? 'Take it down' : 'Put on stage', 'text', function () { o.onPin(isUp ? null : r.id, false); }));
-        if (isUp && o.canName) li.appendChild(PC.b(up.named ? 'Hide the name' : 'Show the name', 'text', function () { o.onPin(r.id, !up.named); }));
-        var at = picks.indexOf(r.id);
-        var pb = PC.b(at >= 0 ? 'Picked ' + (at + 1) : 'Pick', 'text', function () { o.onPick(r.id, at < 0); });
+        var isUp = !!up && up.id === r.id, at = picks.indexOf(r.id);
+        var acts = el('div', 'pick-acts');
+        acts.appendChild(PC.b(isUp ? 'Take it down' : 'Put on stage', 'text pick-pin', function () { o.onPin(isUp ? null : r.id, false); }));
+        var pb = PC.b(at >= 0 ? 'Picked ' + (at + 1) : 'Pick', 'text pick-pick', function () { o.onPick(r.id, at < 0); });
         pb.setAttribute('aria-pressed', String(at >= 0));
-        li.appendChild(pb);
+        acts.appendChild(pb);
+        if (o.canName) {
+          var named = isUp && up.named;
+          var nb = PC.b(named ? 'Hide the name' : 'Show the name', 'text pick-name', function () { o.onPin(r.id, !named); });
+          // Kept in its place, unseen, while this answer is not up.
+          if (!isUp) { nb.style.visibility = 'hidden'; nb.disabled = true; nb.tabIndex = -1; nb.setAttribute('aria-hidden', 'true'); }
+          acts.appendChild(nb);
+        }
+        li.appendChild(acts);
       }
       ul.appendChild(li);
     });
     box.appendChild(ul);
-    var steps = L.pickSteps(picks, o.rows.filter(function (r) { return r.pickable; }).map(function (r) { return r.id; }), up ? up.id : null);
-    if (!steps.of) return;
+    var pickable = o.rows.filter(function (r) { return r.pickable; }).map(function (r) { return r.id; });
+    if (!pickable.length) return;
+    var steps = L.pickSteps(picks, pickable, up ? up.id : null);
+    // A pager: Previous answer, Show in order or "2 of 3", Next answer, each
+    // in its own place whatever is up. Named for the answers: the panel's own
+    // Back and Next move between parts.
     var row = el('div', 'actions addon-picks');
-    if (steps.at < 0) row.appendChild(PC.b('Show in order (' + steps.of + ')', 'outline small', function () { o.onPin(steps.first, false); }));
-    else {
-      row.appendChild(el('span', 'small', steps.label));
-      // Named for the answers: the panel's own Back and Next move between parts.
-      if (steps.prev) row.appendChild(PC.b('Previous answer', 'outline small', function () { o.onPin(steps.prev, false); }));
-      if (steps.next) row.appendChild(PC.b('Next answer', 'outline small', function () { o.onPin(steps.next, false); }));
-    }
+    row.appendChild(PC.b('Previous answer', 'icon pick-prev', function () { if (steps.prev) o.onPin(steps.prev, false); }, { disabled: !steps.prev }));
+    if (steps.at < 0) row.appendChild(PC.b('Show in order' + (steps.of ? ' (' + steps.of + ')' : ''), 'outline small pick-mid', function () { if (steps.first) o.onPin(steps.first, false); }, { disabled: !steps.of }));
+    else { var mid = el('span', 'small pick-mid', steps.label); mid.setAttribute('role', 'status'); row.appendChild(mid); }
+    row.appendChild(PC.b('Next answer', 'icon pick-next', function () { if (steps.next) o.onPin(steps.next, false); }, { disabled: !steps.next }));
     box.appendChild(row);
   }
 

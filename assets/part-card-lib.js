@@ -92,11 +92,16 @@
 
   // How many have Human Shaped open, said only once someone does (D1: "0 of
   // 0 have Human Shaped open" before anyone arrived read as broken).
-  function openLine(counts, asking) {
-    var c = counts || {};
-    if (!c.here) return '';
-    var line = c.here + ' of ' + c.total + ' have Human Shaped open';
-    if (asking) line += ', ' + (c.answered || 0) + ' answered';
+  // A call guest with it open is counted in the same words, apart from the
+  // members (Controls in the panel, rule 11; final real-call recheck,
+  // December 4, 2026: "1 of 1 have Human Shaped open, 1 answered, 1 guest.").
+  function openLine(counts, asking, guests) {
+    var c = counts || {}, g = Number(guests) || 0;
+    var gw = g + (g === 1 ? ' guest' : ' guests');
+    if (!c.here && !g) return '';
+    var line = !c.here ? gw + (g === 1 ? ' has' : ' have') + ' Human Shaped open'
+      : c.here + ' of ' + c.total + (g ? ' members and ' + gw : '') + ' have Human Shaped open';
+    if (asking && c.here) line += ', ' + (c.answered || 0) + ' answered';
     return line;
   }
 
@@ -104,13 +109,13 @@
   // the panel, rule 11): each count a meter (n of `of`, drawn with a bar), who
   // has not opened it as faces, and ready and help as badges whose words are
   // their tooltip, since each person is a row of their own below.
-  // r: { open, total, missing (names), asking, answered, here, ready, help,
+  // r: { open, total, guests (call guests with it open), missing (names), asking, answered, here, ready, help,
   // dots (the question is Put a dot on it), marks (Mark it up), sorts (Sort
   // into groups) }.
   function roomLines(r) {
     r = r || {};
     var out = [];
-    if (r.open) out.push({ key: 'open', as: 'meter', icon: 'sidebar-simple', n: r.open, of: r.total || r.open, text: openLine({ here: r.open, total: r.total || r.open }) });
+    if (r.open) out.push({ key: 'open', as: 'meter', icon: 'sidebar-simple', n: r.open, of: r.total || r.open, text: openLine({ here: r.open, total: r.total || r.open }, false, r.guests) });
     if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : ' answered') });
     if (r.open && r.missing && r.missing.length) out.push({ key: 'missing', as: 'faces', icon: null, names: r.missing.slice(), text: 'Not open yet' });
     if (r.ready) out.push({ key: 'ready', as: 'badge', icon: 'hand-palm', n: r.ready, text: 'Ready to show: ' + r.ready });

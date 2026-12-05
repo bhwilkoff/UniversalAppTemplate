@@ -1008,7 +1008,18 @@
     return (r.people || []).filter(function (p) { return p.id !== r.host && open.indexOf(p.id) < 0; }).map(function (p) { return p.name || 'A guest'; });
   }
 
-  var lib = { roomsOf: roomsOf,
+  // What on_stage() was read for: a pin's kind, id, and whether its name shows.
+  function detailKey(on) { return on ? on.kind + ':' + on.id + ':' + !!on.named : null; }
+  // A pin only on_stage() can fill (one answer, a room, pre-class work) waits
+  // until that read is in, so every stage keeps what it showed rather than
+  // the part's title in between (Pick for discussion, rule 3; final real-call
+  // recheck, December 4, 2026).
+  function stageWaits(on, readFor) {
+    if (!on || (on.kind !== 'answer' && on.kind !== 'room' && on.kind !== 'work')) return false;
+    return readFor !== detailKey(on);
+  }
+
+  var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft,
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
