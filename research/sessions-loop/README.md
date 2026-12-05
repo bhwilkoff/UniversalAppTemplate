@@ -1376,3 +1376,20 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - a ‹ within about 1 s of › is ignored, by the 0.7 s guard;
   - Call everyone back shows its change after 1 to 2 s.
 - **Breakout demo video (Ben's standing ask):** filming started with the v3 pipeline and the updated storyboard. The result goes on Ben's Desktop.
+
+### 2026-12-04, tick 63: breakout demo video made
+- **The video:** `~/Desktop/Human Shaped breakouts demo.mp4`, 3:49, five parts.
+  1. Launch setup.
+  2. Inside a room: the room's own call, the room's board on its stage, a note and a mark, Ask your leader to come, and a call guest's room.
+  3. The control center: the running list, Go to the room, the stepper.
+  4. Back together: call back and the debrief with Put up and Next, then the Rooms report.
+  5. Breakouts in a Drive session.
+- **Process:** one take per scene, windows only, no extension overlay. The gate found 75 spikes, all explained. Scene list and gate are in `~/.humanshaped/breakout-video/`.
+- **Couldn't show:**
+  - Meet's own presence list: Google's chooser was closed, so the rooms used saved links, which Meet doesn't report on.
+  - Part 5's launch: pasting a saved link still said "Google could not make the calls", and Rooms 1 showed two rows.
+- **Product findings (fix agent next):**
+  - the room board flashes white about 0.5 s before its dark theme;
+  - the setup's room dropdown keeps an old room name after a rename;
+  - the open room's paste-a-link fallback and room count.
+- **Ben's windows:** the agent resized his three test Chrome windows to fill the second display.
