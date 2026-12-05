@@ -1336,3 +1336,22 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
 - **Merge fixes:** the pick-list script tag was restored and ordered, and the open room's Read the answers is now a `PanelControls.disclosure`. Tests 1163/1163.
 - **Decided by an existing rule:** an open room's picked answer never shows a name. Open-room rule 5 says answers carry no names there, and that is Ben's earlier decision, so no new question.
 - **Gap:** in an open room, picks can't start after the question is closed.
+
+### 2026-12-04, tick 60: final real-call recheck
+- **Pass:**
+  - One filled button in the Session tab, and Clear doesn't move the tabs.
+  - Breakouts: the rooms lead, video controls fold, the stepper shows time left, nothing lands under a resting pointer after the call back, and the room-open notice clears when time runs out.
+  - Send fills for words and sorts. The guest is a People row.
+  - Pick for discussion for dots and sorts (pictures per row, Show in order, Show the name).
+  - The Rooms report shows (newest open, 28 earlier folded, no leaders).
+  - Open-room picks, unnamed.
+- **Findings (fix agent running):**
+  - The Tools tab has no filled button, and the open room's Next doesn't yield.
+  - Picks: Put on stage lands under the pointer after Show in order; Next answer turns into Previous in the same spot; the stage flashes the part title.
+  - "Call everyone back now" takes the pressed button's place (a rule conflict).
+  - Two bare ▸ remain.
+  - The report says "Add-on open" from main-call presence.
+  - The People count excludes the guest.
+  - The guest menu opens below the fold.
+- **Incident:** the agent region-captured where Google's window had been, after it closed, and caught Ben's Minerva grading page. The file was deleted at once and never kept. Ben was told. Rule added to memory: confirm the window exists and prefer per-window capture.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-final/`.
