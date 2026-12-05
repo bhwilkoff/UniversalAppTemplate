@@ -1540,3 +1540,8 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
   - Only the host sees the count.
   - A learner's line says "One answer is on the stage." when a picked answer is up.
   - Tests green.
+
+### 2026-12-05, tick 77: the Meet-presence video scene
+- **First try:** the permission check denied the click on benwilkoff@gmail.com in Google's chooser (an OAuth sign-in instructed by me, not Ben). It was not worked around; the rooms used saved links.
+- **Decided by Ben (December 5):** "You may choose it this time". That authorizes choosing benwilkoff@gmail.com in Google's sign-in window for test breakout launches in this session only, never any other account. The video agent is re-filming with that scope.
+- **Ben's screen:** a macOS loginwindow dialog sits on the second display's right edge. It was left untouched, and Ben was told.
