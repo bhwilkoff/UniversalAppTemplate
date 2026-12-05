@@ -345,13 +345,31 @@
       return within(Promise.all(all).then(function (spaces) { return freshLinks(spaces, n); }), callsMs);
     });
   }
-  // An open room's rooms: the part's count, or one for every four people
-  // here, at least two (the room takes no fewer), at most twenty, and no more
-  // than the people here.
+  // An open room's rooms, the cohort's rule (breakouts.js): the part's or the
+  // Rooms field's count, or one for every four people here, at least one, at
+  // most twenty, and no more than the people here.
   function openRooms(planned, here) {
     var h = Math.max(0, Math.floor(Number(here) || 0)), p = Math.round(Number(planned));
-    var n = p >= 2 && p <= 20 ? p : roomCount(h);
-    return Math.max(2, Math.min(20, n, h));
+    var n = p >= 1 && p <= 20 ? p : roomCount(h);
+    return Math.max(1, Math.min(20, n, h));
+  }
+  // What the paste box's links do on the next press (open rooms rule 11):
+  // one link for each room launches, extra links go unused, and too few say
+  // how many more, so Google is not asked again. null: nothing pasted.
+  function pastedRooms(links, n) {
+    var list = Array.isArray(links) ? links : [];
+    if (!list.length) return null;
+    if (list.length >= n) return { links: list.slice(0, n) };
+    var more = n - list.length;
+    return { line: 'Paste ' + more + ' more Meet link' + (more === 1 ? '' : 's') + ', one for each room.' };
+  }
+  // A room's name in the setup's room choices, and every choice relabeled as
+  // a name is typed, so a renamed room never keeps its old name there.
+  function roomChoiceName(names, k) { return String((names || [])[k] || '').trim() || 'Room ' + (k + 1); }
+  function relabelRooms(selects, names) {
+    Array.prototype.forEach.call(selects || [], function (sel) {
+      Array.prototype.forEach.call(sel.options || [], function (op, k) { op.text = roomChoiceName(names, k); });
+    });
   }
 
   // Where the rooms are, read the same way by every panel and every stage
@@ -384,7 +402,7 @@
       .eq('session_id', sessionId).in('kind', END_CLEARS).is('cleared_at', null);
   }
 
-  var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
+  var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, pastedRooms: pastedRooms, roomChoiceName: roomChoiceName, relabelRooms: relabelRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
     going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,

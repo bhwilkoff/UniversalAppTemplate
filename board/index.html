@@ -17,6 +17,14 @@
   <meta property="og:image:alt" content="The human-shaped wordmark, with its hyphen drawn as an arch, above the line: apps that wear the builder&#x27;s values on their sleeves.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <!-- The board's paper from the first frame, before any stylesheet or script
+       (it flashed white on the main stage, December 4, 2026). -->
+  <style>
+    html { background: #FFFFFF; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { background: #131916; } }
+    html[data-theme="dark"] { background: #131916; }
+  </style>
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131916" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/assets/favicon.svg?v=20261006q" type="image/svg+xml">
@@ -25,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/vendor/excalidraw-0.18.1/excalidraw.css">
-  <link rel="stylesheet" href="/assets/site.css?v=20261204so">
+  <link rel="stylesheet" href="/assets/site.css?v=20261204fg">
   <link rel="modulepreload" href="/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261124f">
   <script>
     (function () {

@@ -67,15 +67,15 @@ test('a Google window nobody answers ends at the time limit, and a later answer 
   assert.equal(lib.CALLS_MS, 20000);
 });
 
-test('an open room makes the part\'s rooms, or one for every four here, between two and the people here', () => {
+test('an open room makes the part\'s rooms, or one for every four here, between one and the people here', () => {
   assert.equal(lib.openRooms(3, 12), 3);
   assert.equal(lib.openRooms(null, 12), 3);
   assert.equal(lib.openRooms(undefined, 5), 2);
   assert.equal(lib.openRooms(5, 3), 3);
-  assert.equal(lib.openRooms(5, 0), 2);
+  assert.equal(lib.openRooms(5, 0), 1);
   assert.equal(lib.openRooms(30, 100), 20);
   assert.equal(lib.openRooms(null, 200), 20);
-  assert.equal(lib.openRooms(1, 12), 3);
+  assert.equal(lib.openRooms(1, 12), 1);
 });
 
 test('the leader panel has no switch, always makes calls, and falls back to the saved links in one line', () => {

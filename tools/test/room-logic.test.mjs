@@ -331,9 +331,8 @@ test('the host features one offer on the stage under its maker’s name, and sto
 test('breakout rooms deal everyone but the host into the Meet links, and the host brings them back', () => {
   const r = started(), same = (a) => a;
   const who = { ...A, present: ['a', 'b', 'c', 'd'] };
-  assert.match(apply(r, who, { t: 'groups', links: ['https://meet.google.com/abc-defg-hij'] }, 2).error, /at least two/);
-  assert.match(apply(r, who, { t: 'groups', links: ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/abc-defg-hij?authuser=1'] }, 2).error, /at least two/);
-  assert.match(apply(r, who, { t: 'groups', links: ['https://zoom.us/j/1', 'https://example.org/'] }, 2).error, /at least two/);
+  assert.match(apply(r, who, { t: 'groups', links: [] }, 2).error, /a Meet link for each room/);
+  assert.match(apply(r, who, { t: 'groups', links: ['https://zoom.us/j/1', 'https://example.org/'] }, 2).error, /a Meet link for each room/);
   assert.deepEqual(apply(r, who, { t: 'groups', links: ['https://meet.google.com/abc-defg-hij?pli=1', 'meet.google.com/xyz', 'https://meet.google.com/klm-nopq-rst'] }, 3, { shuffle: same }), { room: true });
   assert.deepEqual(publicRoom(r).groups, [
     { link: 'https://meet.google.com/abc-defg-hij', members: ['b', 'd'], names: ['', ''] },

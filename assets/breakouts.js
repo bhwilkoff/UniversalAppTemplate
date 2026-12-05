@@ -377,7 +377,7 @@
           var nm = el('input', 'breakouts-room-input'); nm.type = 'text'; nm.maxLength = 60;
           nm.value = roomNames[i] != null ? roomNames[i] : 'Room ' + (i + 1);
           nm.setAttribute('aria-label', 'Name of room ' + (i + 1));
-          nm.addEventListener('input', function () { roomNames[i] = nm.value; keepSetup(); });
+          nm.addEventListener('input', function () { roomNames[i] = nm.value; L.relabelRooms(list.querySelectorAll('.breakouts-people select'), roomNames); keepSetup(); });
           var pr = el('input', 'breakouts-room-prompt'); pr.type = 'text'; pr.maxLength = 300;
           pr.value = roomPrompts[i] || ''; pr.placeholder = 'Prompt for this room';
           pr.setAttribute('aria-label', 'Prompt for room ' + (i + 1));
@@ -390,7 +390,7 @@
             li.appendChild(el('span', null, who ? who.name : 'Someone'));
             var sel = el('select');
             sel.setAttribute('aria-label', 'Room for ' + (who ? who.name : 'this person'));
-            rooms.forEach(function (_, k) { sel.appendChild(new Option(String(roomNames[k] || '').trim() || 'Room ' + (k + 1), String(k))); });
+            rooms.forEach(function (_, k) { sel.appendChild(new Option(L.roomChoiceName(roomNames, k), String(k))); });
             sel.value = String(i);
             sel.addEventListener('change', function () { placed[id] = Number(sel.value); keepSetup(true); d.open = true; draw(true); });
             li.appendChild(sel);

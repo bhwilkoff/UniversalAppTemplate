@@ -1505,10 +1505,11 @@
       if (o.count) box.appendChild(o.count);
       box.appendChild(paste);
       var go = btn('Send everyone to a room', 'primary', function () {
-        var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(paste.value);
-        if (planned.length >= 2) return o.sent(planned);
-        if (!paste.hidden && pasted.length >= 2) return o.sent(pasted);
-        var n = o.rooms();
+        var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(paste.value), n = o.rooms();
+        if (planned.length) return o.sent(planned);
+        var got = !paste.hidden && B ? B.pastedRooms(pasted, n) : null;
+        if (got && got.links) return o.sent(got.links);
+        if (got) { said.textContent = got.line; return; }
         said.textContent = 'Making a call for each room…'; go.disabled = true;
         (B && window.MyDrive ? B.makeCalls(window.MyDrive, n) : Promise.resolve(null)).then(function (links) {
           go.disabled = false;
@@ -1545,7 +1546,7 @@
       var bk = room && room.breakout;
       if (bk && R.roomsPhase(bk, Date.now()).phase !== 'ended') { breakoutHost(pane); return; }
       var form = el('div', 'open-groups-setup');
-      var n = el('input'); n.type = 'number'; n.min = 2; n.max = 20; n.value = roomsFor(null); n.setAttribute('aria-label', 'Rooms');
+      var n = el('input'); n.type = 'number'; n.min = 1; n.max = 20; n.value = roomsFor(null); n.setAttribute('aria-label', 'Rooms');
       var count = el('label', 'open-groups-count', 'Rooms '); count.appendChild(n);
       var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = 10; m.setAttribute('aria-label', 'Minutes');
       var mins = el('label', 'open-groups-count', 'Minutes '); mins.appendChild(m);
@@ -1561,7 +1562,7 @@
           li.appendChild(nm); li.appendChild(pr); boxes.appendChild(li);
         })(i);
       }
-      n.addEventListener('change', drawBoxes); drawBoxes();
+      n.addEventListener('change', function () { n.value = roomsFor(n.value); drawBoxes(); }); drawBoxes();
       [count, mins, boxes, back.label].forEach(function (x) { form.appendChild(x); });
       pane.appendChild(roomsSender({ count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
         var c = links.length;

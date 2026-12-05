@@ -1403,3 +1403,11 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
 - **Open rooms' room boards:** they get the In groups part's template through the relay (`breakoutBoard`, `lay`), laid only on an empty board. The Drive editor's In groups part has "Board starts as". The room board refits until the person moves the view.
 - **`/room/`:** it shows the rooms' clock and call back in open rooms, and the size button moved under the stage on narrow screens.
 - **Deploy order:** rooms Worker deployed first. Tests 1187/1187. Not yet tried in a real call.
+
+### 2026-12-04, tick 65: filming fixes merged
+- **The white board flash:** caused by the stage box's hard-coded white (`.stage-board`). The board page now paints in its theme from the first frame; measured never white in dark mode.
+- **"Room for" menus** relabel as a room is renamed (`BreakoutsLib.relabelRooms`).
+- **The open room's paste fallback:** one pasted link per room launches (`pastedRooms`). Rooms goes down to 1, and the field and rows agree. The relay accepts one link.
+- **Decided by consistency:** open rooms allow a single room, matching cohort breakouts and how Ben used it while filming (Open rooms rule 11 rewritten).
+- **Deploy order:** rooms Worker deployed first. Tests 1192/1192.
+- **Next:** re-film the video's Part 5 (a Drive-session launch).

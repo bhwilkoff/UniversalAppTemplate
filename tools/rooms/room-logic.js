@@ -644,7 +644,7 @@ export function apply(room, who, m, now, opts) {
     case 'groups': {
       if (m.open === false) { room.groups = null; endBreakout(room, now); return { room: true }; }
       const links = [...new Set((Array.isArray(m.links) ? m.links : []).map(meetOk).filter(Boolean))].slice(0, 20);
-      if (links.length < 2) return { error: 'Add at least two Meet links.' };
+      if (!links.length) return { error: 'Add a Meet link for each room.' };
       // Names are kept from this moment: once people leave for their rooms
       // they are no longer here to be named (found in a real call).
       const present = (who.present || []).map((p) => (typeof p === 'string' ? { id: p, name: '' } : p)).filter((p) => p && p.id && p.id !== room.host);
