@@ -1427,3 +1427,16 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - The open room's board paints its theme from the first frame: `board/room` inline background, the drawing box's `--paper`, and frame `color-scheme`. Measured 0 white samples in dark mode, against about 0.5 s before.
   - Bare `meet.google.com/…` links are accepted and normalized everywhere (paste box, planned parts, relay).
   - Push and Worker deploy are held until the small-items real check leaves Meet.
+
+### 2026-12-04, tick 67: small items pass in a real call; last fixes pushed
+- **Pass:**
+  - See-after hides on change and shows again on undo or send.
+  - The open room's room board lays its template once.
+  - `/room/` shows the rooms' clock and call back on the main call's room page, and "Come back" on the room call's page.
+- **Bugs (fix agent running):**
+  - The paste box vanishes on a second launch, and the chooser reopened by itself.
+  - The room page's "Go to your room" card is stale (frozen clock, stays after the end, Meet-call words).
+  - Wrong parts ("Slides 1 of 3") after closing a Question in a Drive session.
+  - "Change my answer" stays filled after an undo.
+- **Pushed:** the open-room board paints its theme from the first frame, and bare Meet links are accepted. Rooms Worker deployed first.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-small/`.
