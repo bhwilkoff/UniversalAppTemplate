@@ -1411,3 +1411,15 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
 - **Decided by consistency:** open rooms allow a single room, matching cohort breakouts and how Ben used it while filming (Open rooms rule 11 rewritten).
 - **Deploy order:** rooms Worker deployed first. Tests 1192/1192.
 - **Next:** re-film the video's Part 5 (a Drive-session launch).
+
+### 2026-12-04, tick 66: breakout demo video rebuilt (4:10)
+- **`~/Desktop/Human Shaped breakouts demo.mp4`, rebuilt:**
+  - the white board flash is gone from the cohort board scenes;
+  - the setup shows the renamed room menus;
+  - Parts 2 to 4 come from one launch, so notes and clocks match;
+  - Part 5 is complete: a pasted link launches the room, the learner works in the room's call with the board on stage, and the call back ends on "back together, Their words".
+- **Gate:** 98 spikes, all explained. Scenes are in `~/.humanshaped/breakout-video/SCENES.md`.
+- **Left in:** the open-room board's 0.4 s white flash at 3:37 (fix agent running).
+- **Next fix:** the paste box rejected a bare `meet.google.com` link (same agent).
+- **Not shown:** Meet's own presence list, because the rooms used saved or pasted links.
+- **Storyboard:** the "Rebuilt" note is committed.

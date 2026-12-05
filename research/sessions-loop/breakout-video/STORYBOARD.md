@@ -130,3 +130,7 @@ Cut: `~/.humanshaped/breakout-video/Human Shaped breakouts demo.mp4` (3:49), sce
 - Part 5 launch: after Google's window was closed, the open room's paste box with one saved link still answered "Google could not make the calls" (Rooms set to 1 while the list kept two room rows). Needs a look.
 - Message to one room, Visit, Same rooms, rejoin, and Record the rooms: closing card only.
 Product findings from the takes: the room board loads white for about half a second before its dark theme; the setup's room dropdown kept the old name "Pricing" after the room was renamed "Message".
+
+## Rebuilt, December 4, 2026, about 8 PM (after 91e5b2a5)
+
+Re-filmed in the same call flow: the setup with the room menus following the rename (s12, cropped to the panel), and a later launch for every Part 2 to 4 board and leader scene (no white board flash in cohort rooms). Part 5 is now complete: a Drive session's room launches from one pasted saved link, the learner gets the room card in the room's own call, puts the board on that call's stage, marks the room's words, and Call everyone back shows them back together. Still in: the open-room room board loads white for about 0.4 s (s55); the fix didn't reach that path. Also found: the paste box needs `https://` on a Meet link.
