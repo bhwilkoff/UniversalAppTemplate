@@ -299,7 +299,22 @@
     return out.join('\n');
   }
 
-  var lib = { drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
+  // Whether the plan page's "Your session is waiting in the call." still
+  // holds (real call, December 4, 2026: it stayed after the activity ended
+  // and everyone left). st: the rooms Worker's GET /room/<code>/ready,
+  // { on, here, ready }. It ends once a session that ran has ended, once a
+  // room people came to is empty, or when the wait ran out with no session.
+  function callWaiting(w, st) {
+    w = { ran: !!(w && w.ran), came: !!(w && w.came), done: false };
+    if (!st) return w;
+    var on = !!st.on, here = Number(st.here) || 0;
+    if (on) w.ran = true;
+    if (here > 0) w.came = true;
+    w.done = (w.ran && !on) || (w.came && !here) || (!w.ran && !on && !st.ready);
+    return w;
+  }
+
+  var lib = { callWaiting: callWaiting, drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionPlan = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

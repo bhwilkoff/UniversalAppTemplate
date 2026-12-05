@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { openRoomHost } from './fixtures/open-room-harness.mjs';
 const W = createRequire(import.meta.url)('../../assets/panel-words.js');
+const A = createRequire(import.meta.url)('../../assets/addon-lib.js');
+const L = createRequire(import.meta.url)('../../assets/live-lib.js');
 
 async function inRooms() {
   const h = openRoomHost({ guest: true, storage: { 'hs-room-name': 'Test learner' } });
@@ -27,13 +29,22 @@ test('the Go to your room card’s clock ticks from the rooms’ own end time', 
   assert.ok(card(h), 'the card is up');
   assert.equal(left(h), '10:00');
   await h.advance(9900);
-  assert.equal(left(h), '9:50', 'ten seconds on, the card says what the stage says');
+  assert.equal(left(h), stageSays(h), 'ten seconds on, the card says what the stage says');
+  assert.equal(left(h), '9:51', 'rounded up, as at the last second the clocks redrew');
   h.relay.lead({ t: 'roomsBack' });
   await h.advance(100);
   assert.equal(left(h), '0:30', 'the call back gives the rooms thirty seconds');
   await h.advance(10000);
-  assert.equal(left(h), '0:20');
+  assert.equal(left(h), stageSays(h));
+  assert.equal(left(h), '0:21');
 });
+// What the stage beside it says at the same moment: the one clock rule
+// (AddonLib.timeLeft), read on the wall clock's last whole second, when both
+// redraw (AddonLib.everySecond).
+function stageSays(h) {
+  const ends = h.relay.room.breakout.endsAt;
+  return L.clock(A.timeLeft(ends, Math.floor(h.clock.t / 1000) * 1000));
+}
 
 test('the card follows the call back and the end', async () => {
   const h = await inRooms();

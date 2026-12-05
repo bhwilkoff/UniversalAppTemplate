@@ -1492,3 +1492,11 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
   - "Your slides are in Slides" with no slides;
   - the room card's clock rounds one second ahead.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-relaunch/`.
+
+### 2026-12-04, tick 70: polish merged
+- **The lost label was a hover, not focus:** the card's outlined primary filled with the accent on hover without setting the text color. Fixed. A new `control-states.test.mjs` checks every control variant and state for contrast of at least 3:1 in headless Chrome; it found 24 failures before the fix.
+- **"Your session is waiting in the call."** clears when the session ends, the room empties, or the wait runs out (`SessionPlan.callWaiting`, polling the relay every 5 s).
+- **`PanelWords.stageLine`:** no "Your slides are in Slides" without slides.
+- **One clock rule:** `timeLeft` rounds up everywhere, and `everySecond` aligns the panel and stage ticks, so the card and stage read the same.
+- **Tests:** 1211/1211.
+- **Follow-up:** the part card's ranked primary ("Send everyone to a room") is still drawn outlined by an older card rule, so that view has no filled button. Next tick.

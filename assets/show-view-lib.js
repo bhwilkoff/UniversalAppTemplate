@@ -144,7 +144,7 @@
     if (!state || !state.scene_started_at || !scene || !scene.minutes) return null;
     var started = Date.parse(state.scene_started_at);
     if (!isFinite(started)) return null;
-    return Math.max(0, Math.round((started + scene.minutes * 60000 - nowMs) / 1000));
+    return Math.max(0, Math.ceil((started + scene.minutes * 60000 - nowMs) / 1000));
   }
 
   // When the current scene's clock runs out, in milliseconds, or null.

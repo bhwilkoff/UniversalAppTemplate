@@ -1765,7 +1765,7 @@
     var BLk = window.BreakoutsLib, roomsRun = !!(S.teaching && BLk && BLk.roomsOpen(st, Date.now()));
     var clockText = '', clockOver = false, clockLabel = null;
     if (S.teaching && roomsRun) {
-      clockText = window.LiveLib.clock(Math.max(0, Math.ceil((Date.parse(st.rooms.ends_at) - Date.now()) / 1000)));
+      clockText = window.LiveLib.clock(A.timeLeft(Date.parse(st.rooms.ends_at), Date.now()) || 0);
       clockLabel = 'Time left in the rooms';
     } else if (S.teaching && left === 0) {
       var endedAt = endsNow();

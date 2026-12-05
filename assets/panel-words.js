@@ -93,7 +93,14 @@
   function words(kind) { return WORDS[kind === 'cohort' ? 'cohort' : 'open']; }
   // The words an open room never shows (the rule in ADDON-DESIGN.md).
   var NEVER_OPEN = /\b(apps?|github|repositor(?:y|ies)|cohorts?)\b/i;
-  var lib = { WORDS: WORDS, words: words, NEVER_OPEN: NEVER_OPEN };
+  // The open room's line about its stage when no part is up: only what is on
+  // it (real call, December 4, 2026: a session with no slides was told its
+  // slides were in Slides).
+  function stageLine(show, stageUp) {
+    if (show === 'blank') return 'The stage is clear.';
+    return stageUp ? 'The welcome is on the stage.' : 'The main stage is closed.';
+  }
+  var lib = { WORDS: WORDS, words: words, NEVER_OPEN: NEVER_OPEN, stageLine: stageLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.PanelWords = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

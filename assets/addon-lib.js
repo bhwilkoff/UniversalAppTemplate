@@ -86,10 +86,25 @@
   }
 
   // Seconds left on a timer that ends at endsAt (milliseconds), or null
-  // when no timer is running.
+  // when no timer is running. The one clock rule (real call, December 4,
+  // 2026: the room page's card said 9:40 beside a stage that said 9:39):
+  // rounded up, so a clock reads 0 only when its time is up, and every
+  // countdown on the panel and the stage says its seconds with this.
   function timeLeft(endsAt, now) {
     if (num(endsAt) == null) return null;
-    return Math.max(0, Math.round((endsAt - now) / 1000));
+    return Math.max(0, Math.ceil((endsAt - now) / 1000));
+  }
+  // Clocks redraw just after each wall-clock second, so the panel and the
+  // stage (separate frames, separate timers) read the same end time at the
+  // same moment. everySecond returns a function that stops it.
+  function msToNextSecond(now) { return 1000 - (now % 1000); }
+  function everySecond(fn, timers) {
+    var T = timers || { now: function () { return Date.now(); }, setTimeout: function (f, ms) { return setTimeout(f, ms); }, clearTimeout: function (h) { clearTimeout(h); } };
+    var h = null, on = true;
+    function next() { if (on) h = T.setTimeout(beat, msToNextSecond(T.now())); }
+    function beat() { if (!on) return; try { fn(); } finally { next(); } }
+    next();
+    return function () { on = false; T.clearTimeout(h); };
   }
 
   // LiveLib is loaded beside this file on the page, and required in node.
@@ -1020,7 +1035,7 @@
   }
 
   var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
-    meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft,
+    meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,

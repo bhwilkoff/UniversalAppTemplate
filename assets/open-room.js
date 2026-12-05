@@ -298,11 +298,11 @@
         canBack: host && room.show === 'slides' && R.stopAt(stops(), room.at, room.shown) > 0
       });
     }
-    setInterval(function () {
+    A.everySecond(function () {
       if (room && (room.clock || room.breakout)) drawTop();
       if (frameRole === 'breakout' && bview) drawBreakout();
       breakoutBeat();
-    }, 1000);
+    });
 
     // A planned session's next part, for the button at the foot.
     function planNext() {
@@ -1102,7 +1102,7 @@
         // A question from Questions for everyone, answered now: the list stays.
         if (room.notes.some(function (n) { return n.text === room.card; })) noteList(roomBox, true);
       } else if (started) {
-        if (room.show !== 'rooms') roomBox.appendChild(el('p', 'small', room.show === 'blank' ? 'The stage is clear.' : !stageUp() ? 'The main stage is closed.' : list.length ? 'The welcome is on the stage.' : 'The welcome is on the stage. Your slides are in Slides.'));
+        if (room.show !== 'rooms') roomBox.appendChild(el('p', 'small', window.PanelWords.stageLine(room.show, stageUp())));
       }
       // Video together: the host's controls (VideoPart), for a planned video
       // part or a video already up.

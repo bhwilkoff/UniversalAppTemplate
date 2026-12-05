@@ -184,3 +184,19 @@ test('an In groups part keeps its number of rooms, two to twenty, and needs no l
   assert.deepEqual(P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: 21 }]), [{ kind: 'groups', title: 'Pairs', minutes: 10 }]);
   assert.deepEqual(P.clean([{ kind: 'groups', title: 'Pairs', minutes: 10, rooms: 'many' }]), [{ kind: 'groups', title: 'Pairs', minutes: 10 }]);
 });
+
+// Real call, December 4, 2026: the plan page still said "Your session is
+// waiting in the call." after the activity ended and everyone had left.
+test('callWaiting keeps the line while the call is ahead or running, and ends it when the session ends or the room empties', () => {
+  const ready = { on: false, here: 0, ready: true };
+  let w = P.callWaiting(null, ready);
+  assert.deepEqual(w, { ran: false, came: false, done: false });
+  w = P.callWaiting(w, { on: false, here: 1, ready: true });
+  assert.deepEqual(w, { ran: false, came: true, done: false });
+  w = P.callWaiting(w, { on: true, here: 3, ready: false });
+  assert.deepEqual(w, { ran: true, came: true, done: false });
+  assert.equal(P.callWaiting(w, { on: false, here: 3, ready: false }).done, true, 'the activity ended');
+  assert.equal(P.callWaiting(w, { on: true, here: 0, ready: false }).done, true, 'everyone left');
+  assert.equal(P.callWaiting(null, { on: false, here: 0, ready: false }).done, true, 'the wait ran out before anyone came');
+  assert.equal(P.callWaiting(null, null).done, false, 'an unread answer changes nothing');
+});

@@ -134,3 +134,12 @@ test('/meet/ offers Build a session and Get the add-on, and keeps the anchors ot
   assert.match(page, /href="\/meet\/before\/"/);
   assert.doesNotMatch(page.replace(/<!--[\s\S]*?-->/g, ''), /share a link|\bhost\b|\bjust\b|\beasy\b|\bquick\b|—/i);
 });
+
+// Real call, December 4, 2026: a Drive session with no slides said "The
+// welcome is on the stage. Your slides are in Slides." Only what is true.
+test('the stage line says what is on the stage and never claims slides', () => {
+  assert.equal(W.stageLine('blank', true), 'The stage is clear.');
+  assert.equal(W.stageLine('welcome', false), 'The main stage is closed.');
+  assert.equal(W.stageLine('welcome', true), 'The welcome is on the stage.');
+  assert.doesNotMatch(read('assets/open-room.js'), /Your slides are in Slides/);
+});

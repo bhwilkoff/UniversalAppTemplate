@@ -1147,10 +1147,26 @@
   try { makeCalls = makeCalls || localStorage.getItem('hs-meet-create') === '1'; } catch (e) {}
   var callAfterOpen = false;
   function who() { return drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''; }
-  function afterRun(ready) {
+  var WAITING = 'Your session is waiting in the call.', waitTimer = null;
+  function afterRun(ready, code) {
     clearTimeout(timer); saveNow();
     token().then(function (t) { return D.markRun(t, fileId); })
-      .then(function () { said(ready ? 'Your session is waiting in the call.' : 'In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); }, function (e) { said(e.message, 'problem'); });
+      .then(function () { said(ready ? WAITING : 'In the call, open Human Shaped from Activities, then Show my Drive sessions: this one is first, Ready to run.'); if (ready && code) watchCall(code); }, function (e) { said(e.message, 'problem'); });
+  }
+  // The waiting line lasts only while it is true: it goes when the call's
+  // session ends or its room empties (SessionPlan.callWaiting).
+  function watchCall(code) {
+    clearInterval(waitTimer);
+    var w = null, t0 = Date.now(), status = $('[data-plan-status]');
+    waitTimer = setInterval(function () {
+      if (status.textContent !== WAITING || Date.now() - t0 > 6 * 3600000) return clearInterval(waitTimer);
+      fetch(ROOMS + '/room/' + code + '/ready', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+        w = window.SessionPlan.callWaiting(w, st);
+        if (!w.done) return;
+        clearInterval(waitTimer);
+        if (status.textContent === WAITING) said('');
+      }, function () {});
+    }, 5000);
   }
   if (makeCalls) {
     $('[data-plan-run-new] .plan-run-sub').textContent = 'Meet lets you choose camera and microphone before you join.';
@@ -1184,7 +1200,7 @@
     guideWin = w;
     var d = w.document;
     d.open(); d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Run in Google Meet</title></head><body></body></html>'); d.close();
-    [location.origin + '/assets/site.css?v=20261204lt', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
+    [location.origin + '/assets/site.css?v=20261204p4', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
     var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
     d.body.className = 'hs-guide';
     w.addEventListener('pagehide', function () { guideWin = null; });
@@ -1269,7 +1285,7 @@
     return prepare(code).then(function () {
       var m = openMeet(w, uri + who());
       if (!m) { line.textContent = 'The call was blocked. Allow pop-ups for humanshaped.org, then press again.'; again(); return; }
-      afterRun(true);
+      afterRun(true, code);
       guideInCall(w.document, w, code);
     }, function (e) { line.textContent = e.message; again(); });
   }

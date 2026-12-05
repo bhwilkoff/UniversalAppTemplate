@@ -4529,6 +4529,11 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .pc-run { margin-top: 12px; }
 /* One filled button per view: on the card, only the bar's Next is filled. */
 .p2-panel .pc .btn-primary { background: transparent; color: var(--accent); border: 1px solid var(--accent); box-shadow: none; }
+/* Its hover and press tint it and keep the accent words (real call, December
+   4, 2026: the panel's filled hover drew the accent words on an accent fill,
+   a blank light-blue pill). tools/test/control-states.test.mjs checks every
+   control in every state. */
+.p2-panel .pc .btn-primary:hover, .p2-panel .pc .btn-primary:active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); border-color: var(--accent); box-shadow: none; }
 
 /* Sessions in Google Meet (/meet/): a small picture keeps its own size, the
    band's steps are named in bold, and the page's last line sits apart. */
@@ -4607,7 +4612,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-panel .ctl-tonal:hover { background: var(--tonal-hover); border-color: var(--tonal-hover); }
 .p2-panel .ctl-outline { background: transparent; border-color: var(--edge); color: var(--accent); }
 .p2-panel .ctl-outline:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: var(--edge); }
-.p2-panel .ctl-primary:hover { background: var(--accent); border-color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
+.p2-panel .ctl-primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
 .p2-panel .ctl-text, .p2-panel .ctl-item { font-weight: 500; }
 .p2-panel .ctl-tonal[aria-pressed="true"], .p2-panel .ctl-outline[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
 .p2-panel .p2-pane .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }

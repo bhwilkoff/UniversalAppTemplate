@@ -94,7 +94,7 @@
     if (!row || !row.step_started_at || !seconds) return null;
     var t = Date.parse(row.step_started_at);
     if (!isFinite(t)) return null;
-    return Math.max(0, Math.round((t + seconds * 1000 - now) / 1000));
+    return Math.max(0, Math.ceil((t + seconds * 1000 - now) / 1000));
   }
 
   // How long ago a group asked, in whole minutes, in words.
