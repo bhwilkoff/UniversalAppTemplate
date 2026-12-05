@@ -135,19 +135,13 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
-- **Open rooms' head count wording.** The relay can only count browser tabs: a learner with Meet's panel and the `/room/` page open is two keys, and there are no accounts to match. It now says "2 tabs open" and "1 of 2 tabs answered" (learners' tabs only, shown to the host only). Honest, but "tabs" may read oddly. Built and recommended as is; the alternative is plain "2 open" with a tooltip saying it counts tabs.
+(none open)
 
-- **See-after, rethinking a sent answer.**
-  - Built and recommended: "Change my answer" hides the class's answers until the new one is sent (commit, then compare, every time).
-  - Alternatives: add a separate "Take back my answer" that deletes the answer, or do both.
-
-- **Room stage: the rooms' clock pill sits over the board's top-right Library button.**
-  - Recommended: keep it top right on every stage, as ADDON-DESIGN Open rooms rule 10 says.
-  - Alternatives: move it bottom left on a board, or keep the clock only on the room card.
-
-- **Board templates: when a later On the board part has a different template, what happens to the earlier part's work on the session's one board?**
-  - **Recommended, and built:** the board keeps it, and the leader presses Clear the board to start the next template.
-  - The alternatives: lay the next template beside the earlier work, or give each part its own board.
+### Decided by Ben, December 5, 2026 (multiple choice)
+- **The open rooms' count:** "2 open", with a tooltip saying it counts tabs, not "2 tabs open".
+- **See-after rethinking:** hide the class's answers while changing, as built.
+- **The room board's clock:** keep it top right, as built.
+- **Board parts:** "Each part its own board". Every On the board part starts fresh on its own board, replacing "keep it; leader clears".
 
 ## Decided by Ben, December 3, 2026 (multiple choice)
 - **Leaders may open a learner's saved model copy, like workbook answers,** with the same privacy marker. To build: leader view plus the learner's "your leader can see this" marker, shipped together with the switch (`private.leaders_read_model_copies()` to true).
