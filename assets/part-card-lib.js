@@ -104,8 +104,9 @@
     return !!(st.open && st.here > 0 && (st.answered || 0) < st.here);
   }
   function leaveWords(st, title) {
-    return (st.answered || 0) + ' of ' + st.here + (st.tabs ? ' tabs' : '') + ' answered. Go to ' + (title || 'that part') + '?';
+    return (st.answered || 0) + ' of ' + st.here + tabWord(st) + ' answered. Go to ' + (title || 'that part') + '?';
   }
+  function tabWord(st) { return st.tabs ? (st.here === 1 ? ' tab' : ' tabs') : ''; }
 
   // How many have Human Shaped open, said only once someone does (D1: "0 of
   // 0 have Human Shaped open" before anyone arrived read as broken).
@@ -134,7 +135,7 @@
     r = r || {};
     var out = [];
     if (r.open) out.push({ key: 'open', as: 'meter', icon: 'sidebar-simple', n: r.open, of: r.total || r.open, text: openLine({ here: r.open, total: r.total || r.open }, false, r.guests) });
-    if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + (r.tabs ? ' tabs' : '') + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : ' answered') });
+    if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + tabWord(r) + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : ' answered') });
     if (r.open && r.missing && r.missing.length) out.push({ key: 'missing', as: 'faces', icon: null, names: r.missing.slice(), text: 'Not open yet' });
     if (r.ready) out.push({ key: 'ready', as: 'badge', icon: 'hand-palm', n: r.ready, text: 'Ready to show: ' + r.ready });
     if (r.help) out.push({ key: 'help', as: 'badge', icon: 'hand-waving', n: r.help, text: 'Asking for help: ' + r.help });

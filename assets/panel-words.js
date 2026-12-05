@@ -100,7 +100,14 @@
     if (show === 'blank') return 'The stage is clear.';
     return stageUp ? 'The welcome is on the stage.' : 'The main stage is closed.';
   }
-  var lib = { WORDS: WORDS, words: words, NEVER_OPEN: NEVER_OPEN, stageLine: stageLine };
+  // A learner's line under what to do when nothing asks them for anything:
+  // what is on the stage when that is not the leader's own (real call,
+  // December 4, 2026: a picked answer was up and the panel still said "With
+  // Ben Wilkoff, on the main stage."). Empty means the welcome's line holds.
+  function followLine(show) {
+    return show === 'answer' ? 'One answer is on the stage.' : '';
+  }
+  var lib = { WORDS: WORDS, words: words, NEVER_OPEN: NEVER_OPEN, stageLine: stageLine, followLine: followLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.PanelWords = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

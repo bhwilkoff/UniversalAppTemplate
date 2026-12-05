@@ -135,7 +135,7 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
-- **Open rooms' head count wording.** The relay can only count browser tabs: a learner with Meet's panel and the `/room/` page open is two keys, and there are no accounts to match. It now says "Open in 3 tabs" and "1 of 2 tabs answered", which is honest but may read oddly. Built and recommended as is; the alternative is plain "3 open" with a tooltip saying it counts tabs.
+- **Open rooms' head count wording.** The relay can only count browser tabs: a learner with Meet's panel and the `/room/` page open is two keys, and there are no accounts to match. It now says "2 tabs open" and "1 of 2 tabs answered" (learners' tabs only, shown to the host only). Honest, but "tabs" may read oddly. Built and recommended as is; the alternative is plain "2 open" with a tooltip saying it counts tabs.
 
 - **See-after, rethinking a sent answer.**
   - Built and recommended: "Change my answer" hides the class's answers until the new one is sent (commit, then compare, every time).
@@ -1535,3 +1535,8 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
   - learners see the chip;
   - after a closed answer is up, the learner's line still says the welcome.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-l2/`.
+- **Tick 76: tab wording tidied.**
+  - The chip and the meter count the same learner tabs ("2 tabs open", "1 of 2 tabs answered"), with a singular "1 tab".
+  - Only the host sees the count.
+  - A learner's line says "One answer is on the stage." when a picked answer is up.
+  - Tests green.

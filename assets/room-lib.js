@@ -260,12 +260,15 @@
     return { mode: 'rooms', part: null, rooms: v };
   }
   // How many have the room open, in words that say what the relay counts
-  // (ADDON-DESIGN.md, Open rooms, "Open in 3 tabs"). The relay knows a browser
+  // (ADDON-DESIGN.md, Open rooms, rule 20). The relay knows a browser
   // by the room key in its storage, and Chrome keeps a Meet panel's storage
   // apart from humanshaped.org's own, so one person with Meet's panel and
   // /room/ open is two keys, under two names (real call, December 4, 2026:
   // "3 here" for two people). A tab is what it can count; a person it cannot.
-  function here(n) { return 'Open in ' + n + (n === 1 ? ' tab' : ' tabs'); }
+  // n is the learners' tabs, the host's own left out, as the answer meter
+  // counts them ("Open in 2 tabs" beside "1 of 1 tabs answered", same call),
+  // and nothing is said until there is one.
+  function here(n) { return n > 0 ? n + (n === 1 ? ' tab' : ' tabs') + ' open' : ''; }
 
   // What a stage draws for a room. A person who has not answered sees no count
   // until they have, so nobody answers with the crowd; the host always sees it.
