@@ -358,7 +358,19 @@
   // this prompt; with it, nobody's name shows and the words say question.
   var QUESTIONS = 'What would you like to ask?';
   function isQuestions(prompt) { return String(prompt || '').trim() === QUESTIONS; }
-  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame,
+  // The room page (/room/) holds its stage in a frame, with no Meet to carry
+  // the panel's frame messages, so the page hands one on itself: the rooms'
+  // clock and call back ('room') and nothing else (ADDON-DESIGN.md, The
+  // rooms, rule 8). toRoomPage makes the page's message, or null for any other
+  // kind; fromRoomPage reads it on the stage, or gives null.
+  function toRoomPage(k, data) { return k === 'room' ? { hsRoomPage: 'frame', payload: frameMessage(k, data) } : null; }
+  function fromRoomPage(d) {
+    if (!d || d.hsRoomPage !== 'frame' || typeof d.payload !== 'string') return null;
+    var f = readFrame(d.payload);
+    return f && f.k === 'room' ? f : null;
+  }
+
+  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

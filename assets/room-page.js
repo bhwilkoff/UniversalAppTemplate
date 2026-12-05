@@ -26,15 +26,23 @@
   // The panel first: it makes this browser's room key, which the stage in
   // the frame then reads, so the room counts one person and not two.
   root.querySelector('[data-state="open"]').hidden = false;
-  window.OpenRoom.mount({ root: root, code: code, side: null, stageHere: true, name: '' });
+  // In a breakout room's call, the panel's word on the rooms' clock and the
+  // call back reaches the stage in the frame through this page, since there
+  // is no Meet here to carry it; a stage that loads later hears the last one.
+  var f = document.createElement('iframe'), lastRoom = null;
+  function toFrame() { if (lastRoom && f.contentWindow) try { f.contentWindow.postMessage(lastRoom, location.origin); } catch (e) {} }
+  window.OpenRoom.mount({ root: root, code: code, side: null, stageHere: true, name: '', toStage: function (k, data) {
+    var m = R.toRoomPage(k, data);
+    if (m) { lastRoom = m; toFrame(); }
+  } });
 
   var box = document.querySelector('[data-room-stage]');
-  var f = document.createElement('iframe');
+  f.addEventListener('load', toFrame);
   f.className = 'room-stage-frame';
   f.title = 'The main stage';
   // The stage's own stamp, bumped with addon-stage.js, so a browser that
   // kept an older stage page (Pages lets it for ten minutes) loads this one.
-  f.src = '/addon/stage/?room=' + code + '&v=20261130i';
+  f.src = '/addon/stage/?room=' + code + '&v=20261204so';
   f.allow = 'fullscreen; clipboard-write';
   box.insertBefore(f, box.firstChild);
 
@@ -66,7 +74,9 @@
   size.addEventListener('click', function () { chose = true; grew = false; setBig(!page.classList.contains('is-big')); });
   window.addEventListener('message', function (e) {
     var d = e.data;
-    if (e.source !== f.contentWindow || e.origin !== location.origin || !d || d.hsRoomPage !== 'mode' || d.mode === mode) return;
+    if (e.source !== f.contentWindow || e.origin !== location.origin || !d || d.hsRoomPage !== 'mode') return;
+    toFrame();
+    if (d.mode === mode) return;
     mode = d.mode;
     if (box.clientWidth >= W && !page.classList.contains('is-big')) return;
     var hands = HANDS.indexOf(mode) >= 0;

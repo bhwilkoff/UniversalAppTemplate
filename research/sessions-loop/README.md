@@ -135,6 +135,10 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
+- **See-after, rethinking a sent answer.**
+  - Built and recommended: "Change my answer" hides the class's answers until the new one is sent (commit, then compare, every time).
+  - Alternatives: add a separate "Take back my answer" that deletes the answer, or do both.
+
 - **Room stage: the rooms' clock pill sits over the board's top-right Library button.**
   - Recommended: keep it top right on every stage, as ADDON-DESIGN Open rooms rule 10 says.
   - Alternatives: move it bottom left on a board, or keep the clock only on the room card.
@@ -1393,3 +1397,9 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - the setup's room dropdown keeps an old room name after a rename;
   - the open room's paste-a-link fallback and room count.
 - **Ben's windows:** the agent resized his three test Chrome windows to fill the second display.
+
+### 2026-12-04, tick 64: three small open items merged
+- **See-after:** "Change my answer" hides the results again until the changed answer is sent (rule 7). No take-back button, which is a choice for Ben.
+- **Open rooms' room boards:** they get the In groups part's template through the relay (`breakoutBoard`, `lay`), laid only on an empty board. The Drive editor's In groups part has "Board starts as". The room board refits until the person moves the view.
+- **`/room/`:** it shows the rooms' clock and call back in open rooms, and the size button moved under the stage on narrow screens.
+- **Deploy order:** rooms Worker deployed first. Tests 1187/1187. Not yet tried in a real call.

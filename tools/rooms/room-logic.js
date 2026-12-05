@@ -388,7 +388,7 @@ function cleanAnswer(q, m) {
   return body ? { body } : null;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video', 'muse']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -401,7 +401,7 @@ export function apply(room, who, m, now, opts) {
   // its own: anyone in it puts the room's drawing on its stage (ADDON-DESIGN.md,
   // The rooms, rule 8), and nobody can clear it.
   const roomCall = opts.linked === true && !room.on;
-  if (HOST_ONLY.has(t) && !isHost && !(t === 'draw' && roomCall)) return { error: 'Only the host can do that.' };
+  if (HOST_ONLY.has(t) && !isHost && !((t === 'draw' || t === 'lay') && roomCall)) return { error: 'Only the host can do that.' };
 
   switch (t) {
     case 'start': {
@@ -665,6 +665,19 @@ export function apply(room, who, m, now, opts) {
       room.show = 'draw';
       return { room: true, drawing: clear };
     }
+    // A board template (ADDON-DESIGN.md, Board templates, rules 3 and 7): its
+    // pieces alone, laid only on a drawing nothing was ever on, erased pieces
+    // included, so nothing anyone drew is ever drawn over. It puts the
+    // drawing up either way, as draw does.
+    case 'lay': {
+      const list = Array.isArray(m.elements) ? m.elements.slice(0, LIMITS.strokes) : [];
+      if (!list.length || list.some((e) => !e || typeof e !== 'object' || typeof e.id !== 'string' || !TEMPLATE_PIECE.test(e.id))) return { error: 'Only a board template can be laid.' };
+      room.drawing = room.drawing || {};
+      room.show = 'draw';
+      if (Object.keys(room.drawing).length) return { room: true };
+      const laid = apply(room, who, { t: 'strokes', elements: list }, now, opts);
+      return laid.strokes ? { room: true, strokes: laid.strokes } : { room: true };
+    }
     case 'strokes': {
       if ((!room.on && !roomCall) || room.show !== 'draw') return { error: 'Nothing is being drawn right now.' };
       const list = Array.isArray(m.elements) ? m.elements.slice(0, LIMITS.strokes) : [];
@@ -782,6 +795,23 @@ export function apply(room, who, m, now, opts) {
 // role 'breakout', naming its own call, and gets breakoutView() alone.
 // ----------------------------------------------------------------------
 
+// A launch's board template (assets/board-templates-lib.js clean(), the same
+// shapes and limits): what every room's drawing starts from, or null for a
+// blank board.
+const BOARD_SHAPES = { columns: 2, timeline: 2, map: 4, parts: 4 };
+const TEMPLATE_PIECE = /^tpl-[A-Za-z0-9_-]{1,60}$/;
+export function breakoutBoard(v) {
+  if (!v || typeof v !== 'object' || typeof v.shape !== 'string' || !Object.prototype.hasOwnProperty.call(BOARD_SHAPES, v.shape)) return null;
+  const given = Array.isArray(v.labels) ? v.labels : [];
+  const labels = Array.from({ length: BOARD_SHAPES[v.shape] }, (_, i) => line(given[i], 60));
+  const out = { shape: v.shape };
+  if (labels.some(Boolean)) out.labels = labels;
+  if (v.shape === 'timeline') { const n = Math.round(Number(v.marks)); out.marks = n >= 2 && n <= 12 ? n : 5; }
+  const p = line(v.prompt, 300);
+  if (p) out.prompt = p;
+  return out;
+}
+
 export const BREAKOUT = { minutes: 120, note: 200, mark: 400, callBackMs: 30000, nowMs: 31000, moreS: 300, name: 60, prompt: 300 };
 const CODE_OF = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})$/;
 
@@ -794,7 +824,7 @@ export function startBreakout(room, m, now) {
   room.breakout = {
     at: now, endsAt: min ? now + min * 60000 : null, called: null, ended: null, back: m.back !== false,
     rooms: (room.groups || []).map((g, i) => ({ code: CODE_OF.exec(g.link)[1], link: g.link, name: line(names[i], BREAKOUT.name) || 'Room ' + (i + 1), prompt: line(prompts[i], BREAKOUT.prompt), members: g.members.slice(), names: (g.names || []).slice() })),
-    notes: { all: null, each: {} }, help: {}, marks: {}, seen: {}, up: null, shown: {}
+    notes: { all: null, each: {} }, help: {}, marks: {}, seen: {}, up: null, shown: {}, board: breakoutBoard(m.board)
   };
   room.show = 'rooms';
 }
@@ -869,7 +899,7 @@ export function breakoutView(room, code, pid, now) {
     on: true, at, name: r.name, prompt: r.prompt, endsAt: b.endsAt, phase: p.phase, because: p.because, back: b.back,
     with: r.names.filter((n, k) => r.members[k] !== pid && n), mine: i >= 0, host: room.hostName || '', title: room.title || '',
     notes, help: h ? { mine: h.by === pid, going: h.going ? h.going.name || 'Your leader' : null } : null,
-    mark: markOut(b.marks[at]), canMark: p.phase === 'running'
+    mark: markOut(b.marks[at]), canMark: p.phase === 'running', board: b.board || null
   };
 }
 

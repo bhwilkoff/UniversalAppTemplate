@@ -676,6 +676,8 @@
       var n = P.meetLinks(p.links).length, r = Math.round(Number(p.rooms));
       if (n < 2) n = r >= 2 && r <= 20 ? r : 0;
       box.appendChild(el('p', 'plan-stage-line', (minutes(p) || 0) + ' minutes in ' + (n ? n + ' rooms' : 'rooms') + ', then everyone comes back'));
+      var says = window.BoardTemplates ? window.BoardTemplates.says(p.board) : null;
+      if (says) box.appendChild(el('p', 'plan-stage-line', 'Each room’s board: ' + says));
     }
   }
 
@@ -830,6 +832,8 @@
       if (p.rooms) gr.value = p.rooms;
       gr.addEventListener('input', function () { var v = Math.round(Number(gr.value)); if (v >= 2 && v <= 20) p.rooms = v; else delete p.rooms; keep(); changed(); });
       box.appendChild(field('Rooms', gr, 'plan-field-short'));
+      // Each room's board starts from it in the call (ADDON-DESIGN.md, Board templates, rule 7).
+      if (window.BoardTemplates) box.appendChild(boardStart(p, changed));
     } else if (p.kind === 'video') {
       t('Video', 'url', 2000, { type: 'url', placeholder: 'A YouTube, archive.org, or video file link' });
       var vwarn = el('p', 'plan-warn'); vwarn.setAttribute('role', 'status');

@@ -146,8 +146,8 @@ the leader reveals them or without that. A cohort part keeps it with the
 part's other settings for the call, beside "Everyone sees the counts", and a
 file keeps it on the question.
 
-**Board templates (December 4, 2026).** Draw together here, and On the
-board and In groups on a cohort's Plan page, have **Board starts as**:
+**Board templates (December 4, 2026).** Draw together and In groups here,
+and On the board and In groups on a cohort's Plan page, have **Board starts as**:
 Blank, Two columns, Timeline, Map (2×2), or Four parts (On the board also
 lists the course's own templates). Choosing a shape shows only the fields it
 needs, each named for what it holds: Left column and Right column; Start, End,
@@ -159,7 +159,9 @@ change. **Heading** is the board's prompt; a breakout part uses what the rooms
 are for. The board in the Drive editor, and a small picture on the Plan page,
 show it as it will open; what a host draws ahead goes on top of it. The part
 keeps it as `board` ({ shape, labels, marks, prompt }), and a cohort's On the
-board part with one becomes Draw together when it goes into a file. How the
+board part with one becomes Draw together when it goes into a file; a
+breakout part keeps it as its In groups part's, which every room's board
+starts from in an open room (ADDON-DESIGN.md, Board templates, rule 7). How the
 board behaves in the call is ADDON-DESIGN.md, "Board templates".
 
 Every part also keeps its **minutes** (how long it should take) and **Your

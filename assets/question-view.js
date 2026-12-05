@@ -178,7 +178,22 @@
     var form = el('form', 'inline-form question-answer');
     var name = 'answer-' + check.id;
     var draft = opts.draft || null;
-    function keep(input) { draft = input; if (opts.onDraft) opts.onDraft(input); }
+    // A change to a sent answer hides what was seen only by answering until
+    // it is sent (ADDON-DESIGN.md, See the answers after answering, rule 7):
+    // opts.hideWhileChanging takes everyone's dots or marks off the field,
+    // and opts.onChanging(true | false) tells the panel each time it flips.
+    var hideAll = !!opts.hideWhileChanging, isChanging = L.changing(check, given, draft);
+    function othersNow() { return hideAll && isChanging ? [] : (opts.all || []); }
+    function keep(input) {
+      draft = input;
+      if (opts.onDraft) opts.onDraft(input);
+      var c = L.changing(check, given, draft);
+      if (c === isChanging) return;
+      isChanging = c;
+      if (hideAll && field) field.set(placed, othersNow());
+      if (hideAll && mfield) mfield.set(drawn, othersNow());
+      if (opts.onChanging) opts.onChanging(c);
+    }
     var read;
     if (kind === 'choice' || kind === 'scale' || kind === 'multi') {
       var fs = el('fieldset', 'live-mode' + (kind === 'scale' ? ' question-scale-points' : ''));
@@ -212,7 +227,7 @@
       var max = L.dotCount(check.points);
       form.appendChild(el('p', 'small', max > 1 ? 'Press the picture to place up to ' + max + ' dots. Press again to move the nearest.' : 'Press the picture to place your dot. Press again to move it.'));
       var pic = opts.field || {};
-      var field = dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, mine: placed, all: opts.all || [], max: max, onChange: function (d) { placed = d; keep({ dots: d }); } });
+      var field = dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, mine: placed, all: othersNow(), max: max, onChange: function (d) { placed = d; keep({ dots: d }); } });
       form.appendChild(field.el);
       read = function () { return { dots: placed.slice() }; };
     } else if (kind === 'mark') {
@@ -220,7 +235,7 @@
       var most = L.markCount(check.points);
       form.appendChild(el('p', 'small', most > 1 ? 'Draw on the picture, up to ' + most + ' marks. Another replaces your oldest.' : 'Draw your mark on the picture. Drawing again replaces it.'));
       var mpic = opts.field || {};
-      var mfield = markField({ svg: mpic.svg, url: mpic.url, alt: mpic.alt, mine: drawn, all: opts.all || [], max: most, onChange: function (m) { drawn = m; keep({ marks: m }); } });
+      var mfield = markField({ svg: mpic.svg, url: mpic.url, alt: mpic.alt, mine: drawn, all: othersNow(), max: most, onChange: function (m) { drawn = m; keep({ marks: m }); } });
       form.appendChild(mfield.el);
       read = function () { return { marks: drawn.slice() }; };
     } else if (kind === 'sort') {
@@ -257,7 +272,7 @@
     form.addEventListener('click', function (e) { if (e.target !== send && !send.contains(e.target)) setTimeout(function () { changed = true; weigh(); }, 0); });
     var status = el('span', 'small'); status.setAttribute('role', 'status');
     acts.appendChild(send);
-    if (kind === 'mark') acts.appendChild(btn('Clear my marks', 'text-button', function () { drawn = []; mfield.set([], opts.all || []); keep({ marks: [] }); status.textContent = ''; }));
+    if (kind === 'mark') acts.appendChild(btn('Clear my marks', 'text-button', function () { drawn = []; keep({ marks: [] }); mfield.set([], othersNow()); status.textContent = ''; }));
     acts.appendChild(status);
     form.appendChild(acts);
     form.addEventListener('submit', function (ev) {

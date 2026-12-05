@@ -26,11 +26,12 @@
 //                                                        marks, prompt }), laid under them
 //   { kind: 'video', title, url }                        Video together: a YouTube, archive.org,
 //                                                        or video file link (VideoSyncLib.parseSource)
-//   { kind: 'groups', title, minutes, prompt?, rooms?, links? }  In groups: everyone goes to a Meet
+//   { kind: 'groups', title, minutes, prompt?, rooms?, links?, board? }  In groups: everyone goes to a Meet
 //                                                        room for the minutes; rooms (2 to 20) or one
 //                                                        for every four people. Each room is a fresh
 //                                                        call made at the launch; links (older files
-//                                                        only, one per room) still win
+//                                                        only, one per room) still win; board: the
+//                                                        template every room's drawing starts from
 //   Any part may also keep minutes (how long it should take) and notes (for
 //   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
@@ -139,6 +140,8 @@
         if (gr >= 2 && gr <= 20) g.rooms = gr;
         var gl = meetLinks(p.links);
         if (gl.length) g.links = gl;
+        var GT = boardTemplates(), gb = GT ? GT.clean(p.board) : null;
+        if (gb) g.board = gb;
         return g;
       }
       if (p.kind === 'video') return videoOf(p.url) ? { kind: 'video', title: title || 'Video', url: String(p.url).trim() } : null;
@@ -159,6 +162,29 @@
       if (link && out.indexOf(link) < 0 && out.length < 20) out.push(link);
     });
     return out;
+  }
+
+  // An In groups part's board as its launch carries it to every room
+  // (ADDON-DESIGN.md, Board templates, rule 7): its setting, headed by its
+  // own heading or else by what the rooms are for; null for a blank board.
+  function launchBoard(p) {
+    var BT = boardTemplates(), b = p && BT ? BT.clean(p.board) : null;
+    if (!b) return null;
+    var head = str(p.prompt, 300);
+    if (!b.prompt && head) b.prompt = head;
+    return b;
+  }
+  // What a breakout room's panel sends to lay that board on its own call's
+  // drawing ('lay' in tools/rooms/room-logic.js, which lays it only on a
+  // drawing nothing was ever on), headed by the room's own prompt when the
+  // launch's board has no heading.
+  function layMessages(board, roomPrompt) {
+    var BT = boardTemplates(), b = BT ? BT.clean(board) : null;
+    if (!b) return [];
+    var head = str(roomPrompt, 300);
+    if (!b.prompt && head) b.prompt = head;
+    var els = BT.elements(b);
+    return els.length ? [{ t: 'lay', elements: els }] : [];
   }
 
   function messages(p) {
@@ -219,7 +245,7 @@
         out.push(q);
       }
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
-      else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '', rooms: c.groups });
+      else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '', rooms: c.groups, board: c.board });
       else if (s.kind === 'design' && c.board) out.push({ kind: 'draw', title: s.title, board: c.board });
       else if (['design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
       else if (s.kind === 'break') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
@@ -273,7 +299,7 @@
     return out.join('\n');
   }
 
-  var lib = { drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks };
+  var lib = { drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionPlan = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

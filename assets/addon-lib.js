@@ -276,7 +276,7 @@
         // See the answers after answering: each person's own stage shows the
         // results once their answer is in, before the leader shows everyone.
         if (k.see_after) view.seeAfter = true;
-        var sees = L ? L.seesResults(k, view.mine, showing) : (k.show_tally || showing) && kind !== 'short';
+        var sees = L ? L.seesResults(k, view.mine, showing, !!(state.changingOf && state.changingOf(k))) : (k.show_tally || showing) && kind !== 'short';
         if (sees && kind !== 'short' && L) {
           var summary = (state.results || {})[k.id];
           if (!summary && state.tallies) {

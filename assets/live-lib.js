@@ -198,9 +198,29 @@
     var results = !!(v.count && Array.isArray(v.count.cards) && v.count.cards.length);
     return { field: !results || !!(v.answerable && hasAnswer(v.mine)), results: results };
   }
-  function seesResults(check, mine, showing) {
+  // changing: their sent answer has a change not sent yet (changing below),
+  // which hides what they saw only by answering until it is sent (ADDON-
+  // DESIGN.md, See the answers after answering, rule 7). A reveal never hides.
+  function seesResults(check, mine, showing, changing) {
     if (!check || kindOf(check) === 'short') return false;
-    return !!(check.show_tally || showing || (check.see_after && hasAnswer(mine)));
+    return !!(check.show_tally || showing || (check.see_after && hasAnswer(mine) && !changing));
+  }
+  // Whether a sent answer (given: a saved row, or an open room's answer) has
+  // a change not sent yet (draft: what the form holds now). Both are read as
+  // the row they would save, so a change that ends where it started is none.
+  function changing(check, given, draft) {
+    if (!hasAnswer(given) || draft == null) return false;
+    return savedAs(check, given) !== savedAs(check, draft);
+  }
+  function savedAs(check, a) {
+    var input = a;
+    if (a && Array.isArray(a.value)) {
+      var k = kindOf(check);
+      input = {};
+      input[{ rank: 'order', dot: 'dots', mark: 'marks', sort: 'sorted' }[k] || 'picks'] = a.value;
+    }
+    var r = answerRow(check, input);
+    return r.error ? '!' : JSON.stringify([r.choice || null, r.body || null, r.value || null]);
   }
 
   // A question's kind, for one asked before there were kinds too.
@@ -571,7 +591,7 @@
     QUESTION_KINDS: QUESTION_KINDS, questionKind: questionKind, kindOf: kindOf, parseQuestion: parseQuestion, questionFields: questionFields,
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,
-    PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort, hasAnswer: hasAnswer, seesResults: seesResults, sortStage: sortStage,
+    PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort, hasAnswer: hasAnswer, seesResults: seesResults, changing: changing, sortStage: sortStage,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

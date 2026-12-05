@@ -16,6 +16,21 @@
   // for five seconds is taken away. This page's own is sent at most every
   // 150 ms.
   var others = new Map(), seenAt = {}, lastPointer = 0;
+  // The stage fits everything on the drawing when it opens, when the first
+  // thing arrives on an empty one (a room's board template), and each time
+  // the stage changes size, until this person moves the view themselves
+  // (ADDON-DESIGN.md, Board templates, rule 6).
+  var autoFit = true, fitTimer = null;
+  function fitSoon() {
+    if (!autoFit) return;
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () {
+      var shown = api && api.scrollToContent ? api.getSceneElements() : [];
+      if (autoFit && shown.length) api.scrollToContent(shown, { fitToViewport: true, maxZoom: 1, viewportZoomFactor: 0.9, canvasOffsets: { top: 70, right: 20, bottom: 70, left: 20 } });
+    }, 150);
+  }
+  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(function (ev) { mount.addEventListener(ev, function () { autoFit = false; clearTimeout(fitTimer); }, { capture: true, passive: true }); });
+  if (window.ResizeObserver) new ResizeObserver(fitSoon).observe(mount);
   function showOthers() { if (api) api.updateScene({ collaborators: new Map(others) }); }
   setInterval(function () {
     var now = Date.now(), gone = false;
@@ -73,6 +88,7 @@
     }
     remote = clean(remote);
     markSeen(remote);
+    var wasEmpty = !api.getSceneElements().length;
     var merged;
     try { merged = X.reconcileElements(api.getSceneElementsIncludingDeleted(), X.restoreElements(remote, null), api.getAppState()); }
     catch (e) {
@@ -81,7 +97,7 @@
     }
     last = X.getSceneVersion(merged);
     api.updateScene({ elements: merged, captureUpdate: X.CaptureUpdateAction.NEVER });
-    if (whole) setTimeout(function () { if (api.scrollToContent) api.scrollToContent(undefined, { fitToContent: true }); }, 50);
+    if (whole || wasEmpty) fitSoon();
     if (unsent().length && !timer) timer = setTimeout(send, EVERY);
   }
   window.addEventListener('message', function (e) {

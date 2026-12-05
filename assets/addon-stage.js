@@ -221,6 +221,7 @@
         : view.kind === 'mark' ? L.counted(count.total, 'person', 'people') + ' marked so far, with no names.' + (count.more ? ' Showing ' + count.marks.length + ' of ' + (count.marks.length + count.more) + ' marks.' : '')
         : view.kind === 'sort' ? L.counted(count.total, 'person', 'people') + ' sorted so far, with no names.'
         : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
+      hideWhileWriting();
     } else { drawDots(null); drawSort(null); }
     if (view.mode === 'rooms') drawRooms(view.rooms);
     if (view.mode === 'path') {
@@ -781,7 +782,18 @@
     input.value = (view.mine && view.mine.body) || '';
     var send = el('button', 'stage-send', view.mine && view.mine.body ? 'Change my answer' : 'Send my answer');
     box.appendChild(input); box.appendChild(send);
+    input.addEventListener('input', hideWhileWriting);
     box.onsubmit = function (ev) { ev.preventDefault(); if (input.value.trim()) { act({ a: 'answer', id: view.id, body: input.value }); send.textContent = 'Sent'; } };
+  }
+
+  // Words being changed on the stage hide the answers this person sees only
+  // by having answered, until the change is sent (See the answers after
+  // answering, rule 7); a reveal (no early) never hides.
+  function hideWhileWriting() {
+    var count = view && view.mode === 'check' ? view.count : null, input = $('[data-stage-write] input, [data-stage-write] textarea');
+    var c = !!(count && count.early && input && L.changing({ kind: view.kind }, view.mine, { body: input.value }));
+    $('[data-words]').hidden = c || !(count && count.words.length);
+    $('[data-count-total]').hidden = c || !count;
   }
 
   var stageClient = null;
@@ -1320,7 +1332,12 @@
 
   var lastStance = null; var stageStance = null;
   function open() {
-    if (roomPage) { useRoom(); return; }
+    if (roomPage) {
+      // The room page hands on its panel's word on the rooms' clock and the
+      // call back (RoomLib.toRoomPage), as Meet's frame messages do elsewhere.
+      if (embedded) window.addEventListener('message', function (e) { var f = e.source === window.parent && e.origin === location.origin ? RL.fromRoomPage(e.data) : null; if (f && room) heardFrame(f); });
+      useRoom(); return;
+    }
     if (!cfg.cloudProjectNumber) { $('[data-error-text]').textContent = 'This add-on is not set up yet.'; return show('error'); }
     // In the panel (?inpanel=1): the same stage, small, with the panel that
     // holds it standing in for Meet's messages.

@@ -716,7 +716,9 @@
       if (o.side && !o.stageHere) {
         try { started = o.side.startActivity({ mainStageUrl: location.origin + '/addon/stage/?room=' + o.code, sidePanelUrl: location.origin + '/addon/' }); } catch (e) { started = Promise.reject(e); }
       }
-      send({ t: 'draw' });
+      // The launch's board template, laid only on a drawing nothing was ever on (Board templates, rule 7).
+      var lay = bview && window.SessionPlan ? window.SessionPlan.layMessages(bview.board, bview.prompt) : [];
+      if (lay.length) lay.forEach(function (m) { send(m); }); else send({ t: 'draw' });
       if (!started) { nowKey = null; draw(); return; }
       Promise.resolve(started).then(function () {
         stageOn = true; nowKey = null; draw();
@@ -1172,6 +1174,16 @@
       // The results, once revealed, or once this person has answered a
       // question that lets each person see the answers after answering.
       var sees = !!a && (q.reveal || q.seeAfter === true);
+      // A change not sent yet hides what answering showed until it is sent
+      // (See the answers after answering, rule 7). Choices, dots, and marks
+      // send as they are pressed, so only words, an order, and a sort hold one.
+      var afterOnly = sees && !q.reveal, shown = [], held = null, isChanging = false;
+      function changed() {
+        var c = !!held && L.changing(q, a, held());
+        if (c === isChanging) return;
+        isChanging = c;
+        shown.forEach(function (n) { n.hidden = c; });
+      }
       if (kind === 'dot' && window.QuestionView) {
         var most = L.dotCount(q.points);
         pane.appendChild(el('p', 'small', most > 1 ? 'Press the slide to place up to ' + most + ' dots. Press again to move the nearest.' : 'Press the slide to place your dot. Press again to move it.'));
@@ -1193,7 +1205,8 @@
         var cardsN = L.sortCards(q).length;
         if (!sortDraft || sortDraft.id !== q.id) sortDraft = { id: q.id, sorted: a && a.sorted ? a.sorted.slice() : [] };
         pane.appendChild(el('p', 'small', 'Choose a pile for each card.'));
-        pane.appendChild(window.QuestionView.sortField({ piles: L.sortPiles(q), cards: L.sortCards(q), mine: sortDraft.sorted, layout: 'rows', onChange: function (s) { sortDraft.sorted = s; } }).el);
+        held = function () { return { sorted: sortDraft.sorted }; };
+        pane.appendChild(window.QuestionView.sortField({ piles: L.sortPiles(q), cards: L.sortCards(q), mine: sortDraft.sorted, layout: 'rows', onChange: function (s) { sortDraft.sorted = s; if (afterOnly) changed(); } }).el);
         var sortLine = el('p', 'small'); sortLine.setAttribute('role', 'status');
         pane.appendChild(btn(a ? 'Change my answer' : 'Send my answer', 'outline', function () {
           var s = L.cleanSort(sortDraft.sorted, L.sortSize(q), cardsN);
@@ -1207,7 +1220,8 @@
         var n = q.choices.length;
         if (!rankDraft || rankDraft.id !== q.id) rankDraft = { id: q.id, order: a && a.order && a.order.length === n ? a.order.slice() : q.choices.map(function (c, i) { return i + 1; }) };
         var order = rankDraft.order;
-        pane.appendChild(window.QuestionView.rankList(q, order.slice(), function (o) { order = o; rankDraft.order = o; }));
+        held = function () { return { order: rankDraft.order }; };
+        pane.appendChild(window.QuestionView.rankList(q, order.slice(), function (o) { order = o; rankDraft.order = o; if (afterOnly) changed(); }));
         pane.appendChild(btn(a ? 'Change my order' : 'Send my order', 'outline', function () { send({ t: 'answer', id: q.id, order: order }); }));
       } else if (kind === 'short' || kind === 'words') {
         var f = el('form', 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
@@ -1216,7 +1230,9 @@
         // Outlined until there is a new answer to send, then filled (Controls in the panel, rule 12).
         var sendLabel = a ? 'Change my answer' : 'Send my answer';
         var s = PC.submit(sendLabel, 'outline', { rank: 2 }); f.appendChild(s);
+        held = function () { return { body: i.value }; };
         i.addEventListener('input', function () {
+          if (afterOnly) changed();
           var ready = !!i.value.trim() && i.value !== (a ? a.body : '');
           if (ready !== (s.classList.contains('ctl-primary') || s.classList.contains('ctl-yield'))) PC.relabel(s, sendLabel, { variant: ready ? 'primary' : 'outline' });
         });
@@ -1236,7 +1252,12 @@
         });
         pane.appendChild(wrap);
       }
-      if (sees) bars(pane);
+      if (sees) {
+        var before = pane.childNodes.length;
+        bars(pane);
+        shown = Array.prototype.slice.call(pane.childNodes, before);
+        if (afterOnly) changed();
+      }
     }
     function noteList(pane, host) {
       var ul = el('ul', 'open-notes');
@@ -1279,7 +1300,8 @@
     // Meet's frame messages (RoomLib.frameMessage); two plain tabs share
     // storage, and the storage events below cover them.
     function editing() { return get(EDIT) === o.code; }
-    function toStage(k, data) { if (o.side) try { Promise.resolve(o.side.notifyMainStage(R.frameMessage(k, data))).catch(function () {}); } catch (e) {} }
+    // With no Meet (the room page), the page that holds the stage hands it on (o.toStage).
+    function toStage(k, data) { if (o.side) try { Promise.resolve(o.side.notifyMainStage(R.frameMessage(k, data))).catch(function () {}); } catch (e) {} else if (o.toStage) o.toStage(k, data); }
     function fromStage(payload) {
       var f = R.readFrame(payload);
       if (!f) return false;
@@ -1505,7 +1527,8 @@
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
       var back = backCheck();
       box.appendChild(roomsSender({ links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
-        send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked });
+        // The part's board goes with it, for every room's drawing to start from (Board templates, rule 7).
+        send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp) });
       } }));
       return box;
     }

@@ -3990,17 +3990,23 @@
     if (said) card.appendChild(el('p', 'small', 'You answered: ' + said));
     // A dot or mark question's results are its own field, with everyone's dots or marks on it.
     // With See the answers after answering, they show once this person's answer is in.
-    var sees = L.seesResults(k, answer);
+    // A change not sent yet hides them again until it is (rule 7), here and
+    // on this person's stage; a reveal to everyone never hides.
+    var sees = L.seesResults(k, answer), afterOnly = sees && !k.show_tally;
     var dotted = onPicture(k), shownDots = dotted && sees ? L.results(k, S.results[k.id]) : null;
+    var shown = null;
     card.appendChild(Q.answer(k, answer, {
       draft: drafts[k.id],
       field: dotted ? dotPicture(k) : null,
       all: shownDots ? (shownDots.kind === 'mark' ? shownDots.marks : shownDots.dots) : null,
+      hideWhileChanging: afterOnly,
       onDraft: function (input) { drafts[k.id] = input; },
+      onChanging: function (c) { if (shown && afterOnly) shown.hidden = c; if (afterOnly) sendStage(); },
       onSend: function (row) { return sendAnswer(k, row); }
     }));
-    if (shownDots) card.appendChild(el('p', 'small', L.counted(shownDots.total, 'person', 'people') + (shownDots.kind === 'mark' ? ' marked, with no names' : ' placed dots, with no names')));
-    else if (sees) card.appendChild(resultsOf(k));
+    if (shownDots) shown = card.appendChild(el('p', 'small', L.counted(shownDots.total, 'person', 'people') + (shownDots.kind === 'mark' ? ' marked, with no names' : ' placed dots, with no names')));
+    else if (sees) shown = card.appendChild(resultsOf(k));
+    if (shown && afterOnly && L.changing(k, answer, drafts[k.id])) shown.hidden = true;
     return card;
   }
 
@@ -4337,6 +4343,7 @@
       answerable: !S.teaching,
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null)) || {}).stage,
+      changingOf: function (k) { return L.changing(k, myAnswer(k), drafts[k.id]); },
       mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),
