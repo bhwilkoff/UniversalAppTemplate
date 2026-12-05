@@ -1440,3 +1440,34 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
   - "Change my answer" stays filled after an undo.
 - **Pushed:** the open-room board paints its theme from the first frame, and bare Meet links are accepted. Rooms Worker deployed first.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-small/`.
+
+## Handoff, December 4, 2026, about 8:30 PM
+**State:**
+- Site at the tick 67 commit (pushed). Tests 1198/1198.
+- Migrations through `20261204110000` are applied. Rooms Worker a8686896.
+
+**Running:** the open-room relaunch and room-page fix agent:
+- the paste box surviving a relaunch, and no chooser reopening by itself;
+- the `/room/` "Go to your room" card's clock, end, and words;
+- wrong "Slides" parts after closing a Question in a Drive session;
+- the `weigh()` sticky flag.
+
+After it merges, deploy the Worker if `room-logic.js` changed, then push and recheck in a real call.
+
+**Deliverables Ben has:**
+- **Breakout demo video:** `~/Desktop/Human Shaped breakouts demo.mp4` (4:10). The open-room board flash at 3:37 is fixed in the product since; re-take that scene if Ben asks.
+- **OAuth v3:** sent by Ben (https://youtu.be/RSf9CApOcWk). The Data Access page is untouched unless Google asks.
+- **Panel sheets:** `~/Desktop/Panel controls before and after{,2,3}.png`.
+
+**Waiting on Ben:**
+- the see-after take-back (built: "Change my answer" re-hides);
+- the board template for later parts (keep earlier work);
+- the clock pill over the board's Library button (keep top right).
+
+**Open, lower priority:**
+- Meet presence in the video (needs fresh calls, not saved links);
+- the near-limit warning untested live;
+- picks can't start after a question closes in open rooms;
+- the Rooms report at 375 px is untested live.
+
+**Clean up after Google approves:** the OAuth test cohort, trashed events, the Drive test file (unpin its kept revision), and the empty Meet spaces.
