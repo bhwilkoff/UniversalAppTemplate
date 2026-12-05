@@ -163,17 +163,32 @@ The debrief order (rooms that answered first) stays as it is.
   review-demo-video skill, so the video shows a question reaching a room
   and its answer coming back.
 
-## Questions for Ben (to ask with recommendations when the work starts)
+## Decided by Ben, December 5, 2026
 
-1. **M2: should a room answer a choice, rank, or sort question as one group
-   answer, or should each person answer on their own and the room's
-   answers be shown together?** Recommendation: one group answer. Agreeing
-   on it is the room's work, and individual answers already happen in the
-   main call.
-2. **M4: may a room send messages up at all, or only ask for help and give
-   its answer?** Recommendation: allow one short message. "Is the question
-   about X?" is the most common thing a room needs, and today the only
-   route is calling the leader in.
-3. **M5: is sending session content into the rooms in this scope or the
-   next?** Recommendation: the next. M1 to M4 fix what Ben saw in the
-   video, and M5 is a larger build.
+> "Rooms should be able to send as many messages back as they want. The
+> session question should be answered in the way that it has been asked.
+> I'd really like to be able to launch any kind of content into a
+> breakout, including workbooks, boards, or other question types."
+
+- **M4:** a room can send as many messages up as it wants. Keep every
+  message in the room's thread on the leader's panel (newest first, with a
+  count of unread), not only the latest. The leader's reply goes to that
+  room alone.
+- **M2:** a session question is answered the way it was asked. If it was
+  asked of each person, each person in the room answers. If it was asked
+  of the group, the room gives one answer. The kind (choice, scale, words,
+  rank, sort, dot, or mark) and its settings (reveal, see-after) carry
+  over unchanged. The room's answers appear beside the class's in the
+  debrief.
+- **M5 is in this scope:** any kind of content can be launched into a
+  breakout, including a workbook, a board (blank or from a template), any
+  question type, a slide, a website, or a model. It can go to every room
+  or to one room, at launch or while the rooms run, and it appears on the
+  room's stage and panel the way it does in the main call.
+
+**What exists today:** a cohort room has its own group workbook and its
+own board, which can start from a board template. That is the whole list.
+A leader can't send a question, a slide, a website, a model, or a
+different workbook into a room, and a Drive session's open rooms get only
+the board. M5 is the build that closes that gap. Do it last, after M1 to
+M4, because it reuses their room stage, answer rows, and debrief.
