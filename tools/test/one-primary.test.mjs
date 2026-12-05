@@ -34,6 +34,26 @@ function filled(w, root) {
   w.PanelControls.settle(root);
   return root.querySelectorAll('.ctl-primary').filter(vis).map((b) => b.textContent.trim());
 }
+// What site.css leaves filled: a primary that a rule at rest draws with no
+// background (the old card rule outlined every .btn-primary on a part card,
+// so a view could show no filled button at all) is not filled, whatever its
+// class says. Rules for a state (:hover, :active ...) are left out.
+const UNFILL = (() => {
+  const css = read('assets/site.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/(?:^|;)\s*background(?:-color)?:\s*(?:transparent|none)\b/.test(m[2])) continue;
+    m[1].split(',').map((x) => x.trim()).forEach((sel) => {
+      const last = sel.split(/\s+|>/).filter(Boolean).pop() || '';
+      if (/(?:btn|ctl)-primary/.test(last) && !/:(?!not\()[\w-]+|::|\[aria-pressed/.test(sel)) out.push(sel);
+    });
+  }
+  return out;
+})();
+function drawnFilled(w, root) {
+  w.PanelControls.settle(root);
+  return root.querySelectorAll('.ctl-primary').filter(vis).filter((b) => !UNFILL.some((sel) => b.matches(sel))).map((b) => b.textContent.trim());
+}
 const chain = () => {
   const p = Promise.resolve({ data: [], error: null });
   const b = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? p.then.bind(p) : k === 'catch' ? p.catch.bind(p) : () => b), apply: () => b });
@@ -356,5 +376,52 @@ test('at thirty seconds left, Call everyone back now comes on a line of its own,
   assert.match(now.textContent, /Call everyone back now/);
   for (const f of ['assets/breakouts.js', 'assets/open-room.js']) {
     assert.doesNotMatch(read(f), /leftMs <= 31000 \? 'Call everyone back now'|left <= 31000 \? 'Call everyone back now'/, f + ' never relabels the pressed button');
+  }
+});
+
+// A ranked primary on a part card keeps its fill (December 4, 2026: an open
+// room's In groups card drew Send everyone to a room outlined under the old
+// card rule, settle drew Last part tonal, and the view had no filled button).
+test('an open room’s In groups card: Send everyone to a room is the one filled button as drawn, and Last part yields', () => {
+  const src = read('assets/open-room.js');
+  assert.match(src, /btn\('Send everyone to a room', 'primary'/, 'the open room draws it as a primary');
+  assert.match(src, /el\('div', 'open-add is-stack open-groups-send'\)/);
+  const { w, root, ready } = panel();
+  const F = w.PanelFrame.mount({ root: ready.parentNode, into: ready, teaching: true });
+  F.draw({ title: 'Duck and Cover, together', step: 'Part 3 of 3', chips: [], next: { label: 'Last part' }, canBack: true });
+  const pc = w.PartCard.mount(F.pane('now'));
+  pc.phase('part');
+  pc.kind('rooms');
+  // The card as open-room.js groupsLaunch and roomsSender build it.
+  const launch = w.document.createElement('div'); launch.className = 'p2-group open-groups-launch';
+  const send = w.document.createElement('div'); send.className = 'open-add is-stack open-groups-send';
+  send.appendChild(w.PanelControls.b('Send everyone to a room', 'primary', null));
+  launch.appendChild(send); pc.part.appendChild(launch);
+  pc.sync();
+  assert.ok(root.classList.contains('p2-panel'), 'drawn in Meet’s panel, where the card rules apply');
+  assert.deepEqual(drawnFilled(w, root), ['Send everyone to a room']);
+  assert.ok(F.nextButton().classList.contains('ctl-tonal'), 'Last part is tonal while Send everyone to a room is in view');
+});
+
+test('a cohort’s rooms part before launch: Launch breakouts on the card is filled as drawn, and Next yields', () => {
+  const { w, root, ready } = panel();
+  const { F, pc } = leader(w, ready);
+  const box = w.document.createElement('div'); pc.part.appendChild(box);
+  pc.kind('rooms');
+  rooms(w, box, {}, { groupList: [] });
+  box.querySelector('details.breakouts-setup').open = true;
+  pc.sync();
+  assert.deepEqual(drawnFilled(w, root), ['Launch breakouts']);
+  assert.ok(F.nextButton().classList.contains('ctl-tonal'));
+});
+
+test('no card rule outlines a PanelControls primary, so settle alone decides what is filled', () => {
+  const { w, root } = panel();
+  root.classList.add('p2-panel');
+  for (const ctx of ['pc', 'pc room-panel']) {
+    const card = w.document.createElement('div'); card.className = ctx;
+    const b = w.PanelControls.b('Ask everyone', 'primary', null);
+    card.appendChild(b); root.replaceChildren(card);
+    assert.ok(!UNFILL.some((sel) => b.matches(sel)), ctx + ': ' + UNFILL.filter((sel) => b.matches(sel)).join(', '));
   }
 });

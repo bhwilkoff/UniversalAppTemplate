@@ -4527,13 +4527,20 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .addon-panel .pc-minutes label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
 .addon-panel .pc-minutes input { width: 4.5em; min-height: 32px; margin: 0; }
 .pc-run { margin-top: 12px; }
-/* One filled button per view: on the card, only the bar's Next is filled. */
-.p2-panel .pc .btn-primary { background: transparent; color: var(--accent); border: 1px solid var(--accent); box-shadow: none; }
+/* One filled button per view (Controls in the panel, rule 12). A PanelControls
+   primary on the card is ranked by PanelControls.settle, which keeps the one
+   that matters filled and draws the bar's Next tonal, so it keeps its fill
+   here (December 4, 2026: an open room's In groups card drew Send everyone to
+   a room outlined while settle had demoted Last part, and the view had no
+   filled button). An older plain .btn-primary on the card, which settle does
+   not rank, is still outlined. tools/test/one-primary.test.mjs counts what
+   the CSS leaves filled. */
+.p2-panel .pc .btn-primary:not(.ctl-primary) { background: transparent; color: var(--accent); border: 1px solid var(--accent); box-shadow: none; }
 /* Its hover and press tint it and keep the accent words (real call, December
    4, 2026: the panel's filled hover drew the accent words on an accent fill,
    a blank light-blue pill). tools/test/control-states.test.mjs checks every
    control in every state. */
-.p2-panel .pc .btn-primary:hover, .p2-panel .pc .btn-primary:active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); border-color: var(--accent); box-shadow: none; }
+.p2-panel .pc .btn-primary:not(.ctl-primary):hover, .p2-panel .pc .btn-primary:not(.ctl-primary):active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); border-color: var(--accent); box-shadow: none; }
 
 /* Sessions in Google Meet (/meet/): a small picture keeps its own size, the
    band's steps are named in bold, and the page's last line sits apart. */
