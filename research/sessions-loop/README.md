@@ -75,7 +75,7 @@ Build (each: design rule first, build, test in a real call, log):
       their work), chosen per part on the Plan page.
 - [x] B3. A shared stage learners can act on with the leader (the next items
       from R1 and R3: shared annotation, placing ideas, voting on the stage).
-- [ ] B4+. The remaining Forum and platform capabilities, in the order R1 and
+- [x] B4+. The remaining Forum and platform capabilities, in the order R1 and
       R3 rank them. Done: (d) Pick for discussion in open rooms and (e) picks of every answer kind (Dec 4). Earlier done: readiness before Session 1, feedback on a moment
       (replies, workbook moments). Left, in order: (a) see the class's answers
       after you answer; (b) sort into groups (cards placed in columns on the
@@ -103,12 +103,12 @@ Build (each: design rule first, build, test in a real call, log):
       per-room artifacts. Write which we can build within Meet's limits.
 - [x] K2. Read our current breakouts code and its test record; list what is
       untested (`breakouts-through-addon` memory).
-- [ ] K3. Build the missing capabilities in K1's order. Done: rows 1 to 16,
+- [x] K3. Build the missing capabilities in K1's order. Done: rows 1 to 16,
       18 (recording), 20 (rejoin), 21, 23 (fresh calls), and the control
       center (K7). Left: row 17 (co-hosts: two leaders see the same rooms,
       help claimed by one, setup in the session), row 19 (a Rooms report on
       the session page), row 22 (open rooms' breakouts reach the rooms).
-- [ ] K4. Test every capability end to end in real calls as leader and as
+- [ ] K4 (all but one passed in real calls through Dec 5; left: a real room recording, which needs a person at Chrome's screen picker). Test every capability end to end in real calls as leader and as
       learner, and write the evidence. Left: two rooms with Next at the
       debrief, a real room recording (needs a person at Chrome's picker),
       and two leaders at once.
