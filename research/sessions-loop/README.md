@@ -1547,3 +1547,12 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - **Ben's screen:** a macOS loginwindow dialog sits on the second display's right edge. It was left untouched, and Ben was told.
 - **Tick 77, continued:** the permission check denied the chooser click again: Ben's in-chat consent relayed through me isn't accepted for a subagent. Not worked around, and I won't click it myself after a subagent's denial. Ben was told the simple route: pick benwilkoff@gmail.com in the chooser once himself during a test launch, after which no Google window opens and the scene can be filmed. The video is unchanged.
 - **Tick 78:** Ben chose benwilkoff@gmail.com in Google's chooser himself (about 6:45 AM). My cliclicks reached the window but only raised it while Ben was working in Chrome; earlier successes came when Chrome was frontmost. The video agent is filming the Meet-presence scene in the same leader tab, which holds the token, so the next launch opens no chooser.
+
+### 2026-12-05, tick 79: breakout demo video complete (4:58)
+- **The Meet-presence scenes are in** (1:46 to 2:19), filmed with fresh calls after Ben chose the account himself:
+  - "1 of 2 in the call · acr reviewer has not opened Human Shaped";
+  - "acr reviewer arrived, just now";
+  - "2 of 2 in the call", with a caption explaining why benhstest1 shows as the leader.
+- **Gate:** 105 spikes, all explained. `~/Desktop/Human Shaped breakouts demo.mp4` replaced.
+- **Known in the footage:** the open-room board's white flash at about 4:36 predates the product fix (now live). Re-take only if Ben asks.
+- **Cleanup:** the leader's tab is closed. Test launch at about 6:51 AM; empty Meet space obq-oeeg-ovi.
