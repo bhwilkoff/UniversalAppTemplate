@@ -1550,3 +1550,40 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - **Gate:** 105 spikes, all explained. `~/Desktop/Human Shaped breakouts demo.mp4` replaced.
 - **Known in the footage:** the open-room board's white flash at about 4:36 predates the product fix (now live). Re-take only if Ben asks.
 - **Cleanup:** the leader's tab is closed. Test launch at about 6:51 AM; empty Meet space obq-oeeg-ovi.
+
+## Handoff, December 5, 2026, about 7:45 AM (Ben taking his computer; loop stopped)
+**Live and pushed:**
+- Site at the tick 79 commit plus the checklist and decision commits. Tests 1229/1229.
+- Migrations through `20261204110000` are applied. Rooms Worker a8686896.
+- No agents are running; no worktrees remain.
+
+**Undone, in order:**
+1. **Build Ben's two December 5 decisions.** An agent was started and then stopped before writing any code.
+   - **"Each part its own board":** every On the board part opens its own board.
+     - Cohort: key the session board by part, via migration `20261205010000_board_per_part.sql`. Copy any changed function exactly; add policy checks (the suite is at 1393/1393).
+     - Open rooms: the relay keeps one drawing per part for the call, which also fixes a re-run Draw together part clearing the room's drawing.
+     - Rewrite Board templates rule 5, quoting Ben.
+   - **The open rooms' count reads "2 open"** (and "1 of 2 answered"), with a tooltip saying it counts browser tabs. Leader only. Update Open rooms rule 20, `RoomLib.here`, and `roomLines`/`leaveWords` with `tabs: true`.
+
+   Then a real-call check of both.
+2. **Real-call checks not yet run on the latest pushes:** the tab-count wording (tick 76) and its "One answer is on the stage." line.
+3. **K4's last item:** a real room recording. It needs a person at Chrome's screen picker, so do it during a real session with a room that agrees.
+4. **Only if Ben asks:** re-take the breakout video's Part 5 board scene (a white flash at about 4:36 that predates the product fix).
+5. **Untested live:** Drive records' near-limit warning (the add-on frame's console isn't reachable; it needs a test hook or 180 real runs).
+
+**Deliverables Ben has:**
+- `~/Desktop/Human Shaped breakouts demo.mp4` (4:58, with Meet presence).
+- The OAuth v3 reply, sent (https://youtu.be/RSf9CApOcWk). The Data Access page is untouched unless Google asks.
+- Panel sheets 1 to 3 on the Desktop.
+
+**Clean up after Google approves the OAuth review:**
+- the "(delete me) OAuth calendar demo" cohort 98a964be;
+- its trashed Calendar events;
+- the "(delete me) OAuth demo session" Drive file (unpin its kept revision);
+- the empty Meet spaces from tests (listed in ticks 41 to 79).
+
+**Rules learned today** (also in memory):
+- Never capture a screen area; capture windows by id after confirming they exist.
+- Agents get at most one retry per step, for a new reason.
+- Reproduce a bug with a harness before fixing.
+- An account choice in Google's sign-in needs Ben's own click, or must happen while Chrome is frontmost; a subagent's relayed consent is refused by the permission check.
