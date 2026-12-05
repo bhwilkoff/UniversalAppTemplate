@@ -1479,3 +1479,16 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - **The leaked starter slides** ("What are we building today?") are gone: a Drive session runs only its file's parts. `nextStep` names the next part, or says "Last part".
 - **See-after:** "Change my answer" goes back to outlined after an undo.
 - **Rules:** ADDON-DESIGN Open rooms rules 17 to 19. Tests 1203/1203. No Worker change.
+
+### 2026-12-04, tick 69: open-room relaunch fixes pass in a real call
+- **All 4 pass:**
+  - A Drive session runs only its file's parts ("Next: In groups", then "Last part").
+  - The paste box survives 20+ s of waiting and typing on a relaunch, with no second chooser.
+  - The `/room/` card ticks with the stage, has no call line, and leaves at the call back and the end.
+  - "Change my answer" goes back to outlined after an undo.
+- **Polish (agent running):**
+  - a focused filled button loses its label;
+  - the plan page's stale "Your session is waiting in the call.";
+  - "Your slides are in Slides" with no slides;
+  - the room card's clock rounds one second ahead.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-relaunch/`.
