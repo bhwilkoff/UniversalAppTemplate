@@ -22,7 +22,7 @@ const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8')
 // parts both use.
 const PANEL = ['assets/addon.js', 'assets/open-room.js', 'assets/part-card.js', 'assets/panel-frame.js', 'assets/breakouts.js', 'assets/signals.js',
   'assets/signals-lib.js', 'assets/cohort-room.js', 'assets/video-part.js', 'assets/rooms.js', 'assets/question-view.js', 'assets/show-view.js',
-  'assets/model-picker.js', 'assets/chat-view.js'];
+  'assets/model-picker.js', 'assets/chat-view.js', 'assets/pick-list.js'];
 const SPRITE = new Set([...read('assets/icons.svg').matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1]));
 
 // A class string that makes a button by hand: 'btn-secondary small', or

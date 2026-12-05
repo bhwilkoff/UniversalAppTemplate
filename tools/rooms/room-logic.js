@@ -269,6 +269,12 @@ export function stanceCounts(room) {
 
 function goalsOf(v) { return (Array.isArray(v) ? v : []).map((g) => line(g, 200)).filter(Boolean).slice(0, 8); }
 
+// The one answer up on every stage (Pick for discussion): what it says, never who.
+function publicPin(room) {
+  const a = room.show === 'answer' && room.pin ? answerOfId(room, room.pin) : null;
+  return a ? { id: room.pin, answer: Object.assign({}, a) } : null;
+}
+
 export function publicRoom(room, here, now) {
   here = here || { people: [], count: 0, hostHere: false, stages: [] };
   const q = room.question;
@@ -278,6 +284,7 @@ export function publicRoom(room, here, now) {
     on: room.on, host: room.host, hostName: room.hostName, title: room.title, goals: room.goals || [], keeps: room.keeps === true, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
     question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}) : null,
     summary: summary(room),
+    pin: publicPin(room),
     notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead') && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
     people: here.people.slice(0, LIMITS.people), here: here.count, hostHere: here.hostHere, stages: here.stages,
     canTakeOver: room.on && !here.hostHere && room.hostLeft != null, worksOpen: room.worksOpen === true,
@@ -305,6 +312,46 @@ export function hostWords(room) {
   if (q && q.kind === 'mark') return Object.assign({ id: q.id, words: [] }, allMarks(Object.values(room.answers)));
   if (!q || (q.kind !== 'short' && q.kind !== 'words')) return null;
   return { id: q.id, words: Object.values(room.answers).map((a) => a.body).filter(Boolean) };
+}
+
+// Pick for discussion (ADDON-DESIGN.md, rule 4): each answer to the question
+// has an id of its own, never the person's device id, kept while the question
+// is up; the host's picks and the answer up are held only for the call.
+function answerId(room, pid) {
+  room.aids = room.aids || {};
+  if (!room.aids[pid]) { room.aseq = (room.aseq || 0) + 1; room.aids[pid] = 'a' + room.aseq; }
+  return room.aids[pid];
+}
+function answerOfId(room, id) {
+  const aids = room.aids || {};
+  const pid = Object.keys(aids).find((p) => aids[p] === id);
+  return pid && room.answers[pid] ? room.answers[pid] : null;
+}
+function clearPicks(room) { room.picks = []; room.pin = null; room.aids = {}; }
+
+// Every answer to the question up, for the host to read and pick from: its id
+// and what it says, in the order people first answered, with no names. The
+// words and dots the host already reads come with it (hostWords). A mark
+// question's strokes stop at the stage's limit, and say how many more.
+export function hostAnswers(room) {
+  const q = room.question;
+  if (!q) return null;
+  const answers = [];
+  let points = 0, more = 0;
+  Object.keys(room.answers).forEach((pid) => {
+    const a = room.answers[pid], id = room.aids && room.aids[pid];
+    if (!id) return;
+    if (a.marks) {
+      const n = a.marks.reduce((s, m) => s + m.pts.length, 0);
+      if (points + n > LIMITS.markPointsShown) { more += 1; return; }
+      points += n;
+    }
+    answers.push(Object.assign({ id }, a));
+  });
+  const ids = answers.map((a) => a.id);
+  const out = Object.assign({ id: q.id, words: [] }, hostWords(room) || {}, { answers, picks: (room.picks || []).filter((id) => ids.includes(id)) });
+  if (more) out.answersMore = more;
+  return out;
 }
 
 function cleanAnswer(q, m) {
@@ -341,7 +388,7 @@ function cleanAnswer(q, m) {
   return body ? { body } : null;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video', 'muse']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'workbook', 'wbCollect', 'video', 'muse']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -414,7 +461,7 @@ export function apply(room, who, m, now, opts) {
       room.question = { id: 'q' + room.seq, kind, prompt, choices: sort ? sort.choices : kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices, points: sort ? sort.points : kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' || kind === 'mark' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
       // See the answers after answering: each person's page shows the results once they have answered.
       if (m.seeAfter === true && kind !== 'short') room.question.seeAfter = true;
-      room.answers = {}; room.show = 'question';
+      room.answers = {}; room.show = 'question'; clearPicks(room);
       return { room: true };
     }
     case 'reveal':
@@ -425,6 +472,7 @@ export function apply(room, who, m, now, opts) {
       if (!room.question) return {};
       room.question.open = false;
       room.show = room.talk ? 'slides' : 'welcome';
+      room.pin = null;
       return { room: true };
     case 'answer': {
       const q = room.question;
@@ -432,7 +480,27 @@ export function apply(room, who, m, now, opts) {
       const a = cleanAnswer(q, m);
       if (!a) return { error: 'That answer could not be read.' };
       room.answers[who.pid] = a;
+      answerId(room, who.pid);
       return { room: true, mine: { id: q.id, answer: a } };
+    }
+    // Pick for discussion: the host's own list, in the order picked.
+    case 'pick': {
+      if (!room.question || !answerOfId(room, m.id)) return { error: 'That answer is no longer there.' };
+      const picks = (room.picks || []).filter((id) => id !== m.id);
+      room.picks = m.on === true ? picks.concat([m.id]) : picks;
+      return { room: true };
+    }
+    // One answer alone on every stage, with no name; null takes it down.
+    case 'pin': {
+      const q = room.question;
+      if (m.id == null) {
+        if (room.show === 'answer') room.show = q && q.open ? 'question' : room.talk ? 'slides' : 'welcome';
+        room.pin = null;
+        return { room: true };
+      }
+      if (!q || !answerOfId(room, m.id)) return { error: 'That answer is no longer there.' };
+      room.pin = m.id; room.show = 'answer';
+      return { room: true };
     }
     case 'note': {
       const body = line(m.text, LIMITS.note);

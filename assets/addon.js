@@ -2513,6 +2513,11 @@
       // Pre-class work shows as one answer: its question, the words, and the
       // name only when shown.
       if (d.kind === 'work') d = { kind: 'work', prompt: workQuestion(d.block) || d.title || '', text: workText(d.block, d.value), who: d.who || null };
+      // A picked dot or mark answer goes up on the picture its question was answered on.
+      var ck = d.kind === 'answer' && (d.qkind === 'dot' || d.qkind === 'mark') ? (S.checks || []).filter(function (x) { return x.id === d.check; })[0] : null;
+      var pic = ck ? dotPicture(ck) : null;
+      if (pic && pic.url) d.doc = { url: pic.url, name: pic.alt };
+      else if (pic && pic.svg) d.slide = slidesView(partNow());
       S.onStageDetail = d; sendStage();
     });
   }
@@ -3823,42 +3828,21 @@
       hb.addEventListener('change', function () { try { localStorage.setItem('hs-hide-names', hb.checked ? '1' : '0'); } catch (e) {} drawChecks(); });
       hide.appendChild(hb); hide.appendChild(document.createTextNode(' Hide names'));
       details.appendChild(hide);
-      var ul = el('ul', 'live-answers');
-      mine.sort(function (a, b) { return a.updated_at.localeCompare(b.updated_at); }).forEach(function (a) {
-        var li = el('li'); if (!hidingNames()) li.appendChild(el('strong', null, nameOf(a.user_id) + ': ')); li.appendChild(document.createTextNode(L.answerText(k, a) || ''));
-        // A written answer can go on every stage, without its author's name
-        // until the leader shows it (on_stage, migration 20261111070000).
-        if (a.body && S.run && S.run.shared) {
-          var up = S.onStage && S.onStage.kind === 'answer' && S.onStage.id === a.id;
-          li.appendChild(document.createTextNode(' '));
-          li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'text', function () { setPin(up ? null : { kind: 'answer', id: a.id, named: false }); }));
-          if (up) li.appendChild(button(S.onStage.named ? 'Hide the name' : 'Show the name', 'text', function () { setPin({ kind: 'answer', id: a.id, named: !S.onStage.named }); }));
-          // Pick for discussion (ADDON-DESIGN.md): the leader's own list, in pick order.
-          var picks = S.picks[k.id] = S.picks[k.id] || [], picked = picks.indexOf(a.id) >= 0;
-          var pb = button(picked ? 'Picked ' + (picks.indexOf(a.id) + 1) : 'Pick', 'text', function () {
-            if (picked) picks.splice(picks.indexOf(a.id), 1); else picks.push(a.id);
-            drawChecks();
-          });
-          pb.setAttribute('aria-pressed', String(picked));
-          li.appendChild(pb);
-        }
-        ul.appendChild(li);
+      // Pick for discussion (ADDON-DESIGN.md), drawn by PickList as in an open
+      // room: any answer can go on every stage, without its author's name
+      // until the leader shows it (on_stage, migrations 20261111070000 and
+      // 20261204110000), and the leader's picks stay in this panel.
+      var picks = S.picks[k.id] = S.picks[k.id] || [];
+      var pic = onPicture(k) ? dotPicture(k) : null;
+      window.PickList.draw(details, {
+        check: k, picks: picks, canName: true, field: pic,
+        up: S.onStage && S.onStage.kind === 'answer' ? { id: S.onStage.id, named: !!S.onStage.named } : null,
+        rows: mine.sort(function (a, b) { return a.updated_at.localeCompare(b.updated_at); }).map(function (a) {
+          return { id: a.id, who: hidingNames() ? null : nameOf(a.user_id), answer: a, pickable: !!(S.run && S.run.shared && L.pickedView(k, a)) };
+        }),
+        onPin: function (id, named) { setPin(id ? { kind: 'answer', id: id, named: named } : null); },
+        onPick: function (id, on) { var at = picks.indexOf(id); if (at >= 0) picks.splice(at, 1); if (on) picks.push(id); drawChecks(); }
       });
-      details.appendChild(ul);
-      var chosen = (S.picks[k.id] || []).filter(function (id) { return mine.some(function (a) { return a.id === id; }); });
-      if (chosen.length) {
-        var at = S.onStage && S.onStage.kind === 'answer' ? chosen.indexOf(S.onStage.id) : -1;
-        var row = el('div', 'actions addon-picks');
-        var goTo = function (n) { setPin({ kind: 'answer', id: chosen[n], named: false }); };
-        if (at < 0) row.appendChild(button('Show in order (' + chosen.length + ')', 'outline small', function () { goTo(0); }));
-        else {
-          row.appendChild(el('span', 'small', (at + 1) + ' of ' + chosen.length));
-          // Named for the answers: the panel's own Back and Next move between parts.
-          if (at > 0) row.appendChild(button('Previous answer', 'outline small', function () { goTo(at - 1); }));
-          if (at < chosen.length - 1) row.appendChild(button('Next answer', 'outline small', function () { goTo(at + 1); }));
-        }
-        details.appendChild(row);
-      }
       card.appendChild(details);
     }
     // A question asked again (R17): who changed their answer, for the

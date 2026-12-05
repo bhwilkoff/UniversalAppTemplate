@@ -456,7 +456,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), keepKey(), room.keeps]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), keepKey(), room.keeps]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -521,7 +521,7 @@
       C.runOfShow(rows, {
         onPick: function (key) { runPart(Number(key)); },
         ask: function (row) {
-          var st = { open: room.show === 'question', here: here, answered: total };
+          var st = { open: asking(), here: here, answered: total };
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
       });
@@ -999,8 +999,11 @@
     // cohort's leader (PartCard; ADDON-DESIGN.md, "The leader's Session tab is
     // the part on now"): Before you start, or Speaker notes, the part under its kind, and Everyone,
     // then the run of show. What the room shows now decides the part's kind.
-    var SHOWN = ['slides', 'question', 'board', 'page', 'workbook', 'draw', 'card', 'blank'];
-    var SHOW_KIND = { slides: 'slides', question: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
+    // A question is the part while it is up, and while one of its answers is (Pick for discussion).
+    function asking() { return room.show === 'question' || room.show === 'answer'; }
+    var answersOpen = null;
+    var SHOWN = ['slides', 'question', 'answer','board', 'page', 'workbook', 'draw', 'card', 'blank'];
+    var SHOW_KIND = { slides: 'slides', question: 'question', answer: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
     function hostNow(pane) {
       sessionBar(pane);
       keepBox(pane);
@@ -1012,7 +1015,7 @@
       var kind = SHOW_KIND[room.show] || null, q = room.question;
       C.kind(kind, room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url) ? { kind: 'model' } : null);
       var here = Math.max(0, (room.here || 1) - 1), total = 0;
-      if (room.show === 'question' && q) total = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {}).total;
+      if (asking() && q) total = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {}).total;
       // Speaker notes: this slide's notes, which never leave the panel.
       var notes = room.show === 'slides' && mineOnStage() ? SL.notes(talk) : [];
       C.say(notes[room.at] || '');
@@ -1031,13 +1034,29 @@
       var part = C.part, roomBox = C.room;
       if (editing()) part.appendChild(editRow());
       if (room.show === 'slides') part.appendChild(el('p', 'small', 'Slide ' + (room.at + 1) + ' of ' + SL.count(shown())));
-      else if (room.show === 'question' && q) {
+      else if (asking() && q) {
         roomBox.appendChild(el('h3', 'open-q', q.prompt));
         bars(roomBox);
         if (words && words.id === q.id && words.words.length) {
           var ul = el('ul', 'open-words');
           words.words.slice(-50).reverse().forEach(function (w) { ul.appendChild(el('li', null, w)); });
           roomBox.appendChild(ul);
+        }
+        // Pick for discussion (ADDON-DESIGN.md, rule 4): the same rows as a
+        // cohort's, with no names; the relay holds the picks for the call.
+        if (words && words.id === q.id && words.answers && words.answers.length && window.PickList) {
+          var rd = PC.disclosure({ title: 'Read the answers', icon: 'chat-centered-text', sub: words.answers.length + (words.answers.length === 1 ? ' answer' : ' answers'), cls: 'addon-answers', open: answersOpen === q.id });
+          rd.addEventListener('toggle', function () { answersOpen = rd.open ? q.id : null; });
+          window.PickList.draw(rd, {
+            check: q, picks: words.picks || [], canName: false,
+            field: q.kind === 'dot' || q.kind === 'mark' ? { svg: roomSlide() } : null,
+            up: room.show === 'answer' && room.pin ? { id: room.pin.id, named: false } : null,
+            rows: words.answers.map(function (a) { return { id: a.id, who: null, answer: a, pickable: !!L.pickedView(q, a) }; }),
+            onPin: function (id) { send({ t: 'pin', id: id }); },
+            onPick: function (id, on) { send({ t: 'pick', id: id, on: on }); }
+          });
+          if (words.answersMore) rd.appendChild(el('p', 'small', L.counted(words.answersMore, 'more answer is', 'more answers are') + ' too long to list here.'));
+          roomBox.appendChild(rd);
         }
       } else if (room.show === 'board') {
         part.appendChild(el('p', 'open-q', room.board));
@@ -1085,7 +1104,7 @@
       if (room.clock) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
       // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
-      C.lines(K.roomLines({ asking: room.show === 'question', dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
+      C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
       everyoneSees(roomBox);
       C.adjustBox.hidden = true;

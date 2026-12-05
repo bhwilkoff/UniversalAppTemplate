@@ -76,7 +76,7 @@ Build (each: design rule first, build, test in a real call, log):
 - [x] B3. A shared stage learners can act on with the leader (the next items
       from R1 and R3: shared annotation, placing ideas, voting on the stage).
 - [ ] B4+. The remaining Forum and platform capabilities, in the order R1 and
-      R3 rank them. Done: readiness before Session 1, feedback on a moment
+      R3 rank them. Done: (d) Pick for discussion in open rooms and (e) picks of every answer kind (Dec 4). Earlier done: readiness before Session 1, feedback on a moment
       (replies, workbook moments). Left, in order: (a) see the class's answers
       after you answer; (b) sort into groups (cards placed in columns on the
       stage); (c) board templates per part; (d) Pick for discussion in open
@@ -1325,3 +1325,14 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
 - **Rules:** ADDON-DESIGN "Controls in the panel" rules 12 to 21. Sheet 3 on the Desktop.
 - **Tests:** 1154/1154 (the new `one-primary.test.mjs` failed 10/10 on the old code).
 - **Merge:** one conflict with the co-leader fix in the guest count; kept the leader filter and the agent's removal of the fold.
+
+### 2026-12-04, tick 59: Pick for discussion for every answer kind, and in open rooms (B4+ d, e)
+- **Every answer kind gets Pick:** words, a choice with its reason, a scale, several choices, an order, dots, marks, and a sort. A dot or mark row shows that person's own picture.
+- **On the stage:** a dot, mark, or sort answer takes the stage alone, unnamed; the question comes back when it's taken down.
+- **One shared module** (`assets/pick-list.js`) draws both panels.
+- **Open rooms:** the relay holds the picks only for the call, sends them to the host alone, and clears them on the next question.
+- **Database:** migration `20261204110000` applied after the live `on_stage` matched `20261204100000`. Policy suite 1393/1393 in the agent's run.
+- **Deploy order:** rooms Worker first, then the site.
+- **Merge fixes:** the pick-list script tag was restored and ordered, and the open room's Read the answers is now a `PanelControls.disclosure`. Tests 1163/1163.
+- **Decided by an existing rule:** an open room's picked answer never shows a name. Open-room rule 5 says answers carry no names there, and that is Ben's earlier decision, so no new question.
+- **Gap:** in an open room, picks can't start after the question is closed.

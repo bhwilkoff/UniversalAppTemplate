@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostWords, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -259,7 +259,7 @@ export class Room extends DurableObject {
   }
   flush() {
     const out = JSON.stringify({ t: 'room', room: this.pub() });
-    const words = hostWords(this.room), works = hostWorks(this.room), now = Date.now();
+    const words = hostAnswers(this.room), works = hostWorks(this.room), now = Date.now();
     const rooms = this.room.breakout ? hostRooms(this.room, this.presence()) : null;
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
@@ -340,7 +340,7 @@ export class Room extends DurableObject {
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
       this.send(ws, { t: 'room', room: this.pub() });
-      const words = hostWords(this.room);
+      const words = hostAnswers(this.room);
       if (words && me.pid === this.room.host) this.send(ws, Object.assign({ t: 'words' }, words));
       const works = hostWorks(this.room);
       if (works && me.pid === this.room.host) this.send(ws, Object.assign({ t: 'works' }, works));

@@ -3906,6 +3906,21 @@ def main():
     attempt(as_user("ben"), "update public.show_state set named = true where session_id = %s", (ss,))
     g = as_user("gus"); g.execute("select public.on_stage(%s) ->> 'who' is not null", (ss,))
     check("and the name once the leader shows it", g.fetchall() == [(True,)])
+    # Any kind of answer on the stage (migration 20261204110000; ADDON-DESIGN.md,
+    # Pick for discussion, rule 3): one person's dots, unnamed until shown.
+    su.execute("reset role")
+    su.execute("insert into public.live_checks (cohort_id, session_id, created_by, kind, prompt, points) values (%s, %s, %s, 'dot', 'Where is the bug?', 2) returning id", (cc, ss, people["ben"]))
+    k_pick = su.fetchone()[0]
+    su.execute("insert into public.live_answers (check_id, cohort_id, user_id, value) values (%s, %s, %s, '[{\"x\": 0.25, \"y\": 0.5}]'::jsonb) returning id", (k_pick, cc, gid))
+    a_pick = su.fetchone()[0]
+    check("a leader puts one person's dots on the stage", attempt(as_user("ben"), "update public.show_state set stage = 'answer', stage_ref = %s, named = false where session_id = %s", (a_pick, ss)))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    out = b.fetchall()[0][0]
+    check("everyone in the cohort reads its question's kind and the dots, with no name",
+          out.get("qkind") == "dot" and out.get("points") == 2 and out.get("check") == str(k_pick) and out.get("value") == [{"x": 0.25, "y": 0.5}] and out.get("who") is None)
+    d = as_user("dee"); d.execute("select public.on_stage(%s)", (ss,))
+    check("someone outside the cohort reads nothing of it", d.fetchall() == [(None,)])
+    su.execute("reset role")
     # A pre-class answer on the stage (migration 20261111100000).
     su.execute("reset role")
     su.execute("select id from public.workbook_answers where workbook_id = %s and user_id = %s", (wbi, people["bea"]))

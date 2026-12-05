@@ -266,7 +266,14 @@
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
     if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null);
     if (room.show === 'slides' && c.talk) return { mode: 'slides', part: part, slides: { text: c.talk, at: room.at, shown: room.shown } };
-    if (room.show === 'question' && room.question && room.question.open && A) {
+    // Pick for discussion: one answer the host put up, with no name, on the
+    // slide the room is on when it is a dot or a mark. Words or a choice sit
+    // above the question while it is open; anything else is alone.
+    var pinned = room.show === 'answer' && room.pin && room.question && A && A.pickedAnswer
+      ? A.pickedAnswer(room.question, room.pin.answer, { slide: (room.question.kind === 'dot' || room.question.kind === 'mark') && c.talk ? { text: c.talk, at: room.at, shown: room.shown } : null })
+      : null;
+    if (pinned && (pinned.kind || !room.question.open)) return { mode: 'answer', part: part, answer: pinned };
+    if ((room.show === 'question' || pinned) && room.question && room.question.open && A) {
       var q = room.question, isHost = room.host === c.you;
       var hide = !isHost && !c.mine;
       var results = {}; results[q.id] = room.summary || { total: 0 };
@@ -278,6 +285,7 @@
         checks: [{ id: q.id, state: 'open', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true }]
       });
       v.host = isHost;
+      if (pinned && v.mode === 'check') v.shown = pinned;
       return v;
     }
     if (room.show === 'draw') return { mode: 'roomdraw', part: part };

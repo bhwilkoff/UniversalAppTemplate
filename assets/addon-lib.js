@@ -139,7 +139,32 @@
     return r;
   }
   function answerOf(d) {
-    return { prompt: cut(d.prompt || '', 300), text: cut(d.text || '', 1000), who: typeof d.who === 'string' && d.who ? cut(d.who, 80) : null };
+    var out = { prompt: cut(d.prompt || '', 300), text: cut(d.text || '', 1000), who: typeof d.who === 'string' && d.who ? cut(d.who, 80) : null };
+    // Pick for discussion (ADDON-DESIGN.md, rule 3): a choice's typed reason,
+    // one person's dots or marks on the question's picture, or their piles.
+    if (typeof d.reason === 'string' && d.reason) out.reason = cut(d.reason, 1000);
+    if (d.kind === 'dot') { var dots = dotsOf(d.dots, 3); if (dots.length) { out.kind = 'dot'; out.dots = dots; } }
+    if (d.kind === 'mark') { var marks = marksOf(d.marks, 3).marks; if (marks.length) { out.kind = 'mark'; out.marks = marks; } }
+    if (d.kind === 'sort') {
+      var piles = pilesOf(d.piles);
+      var cards = (Array.isArray(d.cards) ? d.cards : []).slice(0, 12).filter(function (c) { return typeof c === 'string' && c; }).map(function (c) { return cut(c, 120); });
+      var sorted = Array.isArray(d.sorted) && piles && d.sorted.length === cards.length ? d.sorted.map(function (x) { return Number.isInteger(x) && x >= 1 && x <= piles.length ? x : 0; }) : null;
+      if (piles && cards.length >= 2 && sorted && sorted.every(Boolean)) { out.kind = 'sort'; out.piles = piles; out.cards = cards; out.sorted = sorted; }
+    }
+    if (out.kind === 'dot' || out.kind === 'mark') {
+      var pic = d.doc ? docOf(d.doc) : null;
+      if (pic) out.doc = pic;
+      else if (d.slide) { var sl = slidesOf(d.slide); if (sl) out.slide = sl; }
+    }
+    return out;
+  }
+  // One answer to a question as the stage shows it alone (LiveLib.pickedView),
+  // with extra: { who, doc, slide } (the name only once the leader shows it,
+  // and the picture a dot or mark question was answered on).
+  function pickedAnswer(check, answer, extra) {
+    var L = live(), x = extra || {};
+    var p = L && check ? L.pickedView(check, answer) : null;
+    return answerOf(Object.assign({ prompt: (check && check.prompt) || '', text: '', who: x.who || null, doc: x.doc || null, slide: x.slide || null }, p || {}));
   }
   // A part's document as the stage frames it: a Google file opens in its
   // preview, which allows being framed; anything else framable as it is.
@@ -360,13 +385,20 @@
       return { mode: 'room', part: part, room: roomOf(rd) };
     }
     if (on && (on.kind === 'answer' || on.kind === 'work') && state.onStageDetail && state.onStageDetail.kind === on.kind) {
+      // An answer of any kind (on_stage() from migration 20261204110000 says
+      // its question's kind); an older row carries its words alone.
+      var od = state.onStageDetail;
+      var one = on.kind === 'answer' && od.qkind
+        ? pickedAnswer({ kind: od.qkind, prompt: od.prompt, choices: od.choices, points: od.points }, { choice: od.choice, body: od.text, value: od.value }, { who: od.who, doc: od.doc, slide: od.slide })
+        : answerOf(od);
       // Beside a question still open, so everyone else can keep answering
-      // (Week 2: one answer on the stage took the question away).
-      if (state.beside && state.beside.kind === 'check') {
+      // (Week 2: one answer on the stage took the question away). A dot, mark,
+      // or sort answer needs the whole picture or every pile, so it is alone.
+      if (state.beside && state.beside.kind === 'check' && !one.kind) {
         var withQ = stageView(Object.assign({}, state, { onStage: state.beside, card: null, beside: null }));
-        if (withQ.mode === 'check') { withQ.shown = answerOf(state.onStageDetail); return withQ; }
+        if (withQ.mode === 'check') { withQ.shown = one; return withQ; }
       }
-      return { mode: 'answer', part: part, answer: answerOf(state.onStageDetail) };
+      return { mode: 'answer', part: part, answer: one };
     }
     // Two or three people's apps side by side, to compare builds.
     if (on && on.kind === 'apps') {
@@ -946,7 +978,8 @@
     if (r.groups) out.push('groups');
     if (r.workbook && r.workbook.open) out.push('workbook');
     if (r.worksOpen) out.push('works');
-    if (r.show === 'question' && r.question && r.question.open) out.push('question');
+    // With one answer up (Pick for discussion), everyone else keeps answering.
+    if ((r.show === 'question' || r.show === 'answer') && r.question && r.question.open) out.push('question');
     else if (r.show === 'board') out.push('board');
     else out.push('follow');
     return out;
@@ -977,7 +1010,7 @@
 
   var lib = { roomsOf: roomsOf,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft,
-    stageView: stageView, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
+    stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen

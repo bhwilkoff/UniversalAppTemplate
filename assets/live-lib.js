@@ -397,6 +397,39 @@
     return answer.body || null;
   }
 
+  // Pick for discussion (ADDON-DESIGN.md): one person's answer as the stage
+  // shows it alone, with nothing about who gave it. answer is a live_answers
+  // row ({ choice, body, value }) or an open room's ({ choice, picks, order,
+  // dots, marks, sorted, body }). Null when it is not an answer to check.
+  //   { kind, text?, reason?, dots?, marks?, piles?, cards?, sorted? }
+  function pickedView(check, answer) {
+    if (!check || !answer) return null;
+    var kind = kindOf(check);
+    var value = Array.isArray(answer.value) ? answer.value
+      : [answer.dots, answer.marks, answer.sorted, answer.picks, answer.order].filter(Array.isArray)[0] || null;
+    var body = typeof answer.body === 'string' ? answer.body.trim() : '';
+    if (kind === 'dot') { var d = cleanDots(value, dotCount(check.points)); return d ? { kind: kind, dots: d } : null; }
+    if (kind === 'mark') { var m = cleanMarks(value, markCount(check.points)); return m ? { kind: kind, marks: m } : null; }
+    if (kind === 'sort') {
+      var piles = sortPiles(check), cards = sortCards(check), s = cleanSort(value, piles.length, cards.length);
+      return s ? { kind: kind, piles: piles, cards: cards, sorted: s } : null;
+    }
+    if (kind === 'short' || kind === 'words') return body ? { kind: kind, text: body } : null;
+    var text = answerText(check, { choice: answer.choice, value: value });
+    if (!text) return null;
+    var out = { kind: kind, text: text };
+    // A choice with the reason typed beside it.
+    if (body) out.reason = body;
+    return out;
+  }
+  // Show in order: the picks still among the answers, in pick order, and
+  // where the answer up now falls among them (at -1 when it is none of them).
+  function pickSteps(picks, present, up) {
+    var chosen = (picks || []).filter(function (id) { return (present || []).indexOf(id) >= 0; });
+    var at = up == null ? -1 : chosen.indexOf(up), n = chosen.length;
+    return { chosen: chosen, at: at, of: n, label: at >= 0 ? (at + 1) + ' of ' + n : '', prev: at > 0 ? chosen[at - 1] : null, next: at >= 0 && at < n - 1 ? chosen[at + 1] : null, first: chosen[0] || null };
+  }
+
   // The results with no names, from check_results, ready to draw:
   //   { kind, total, rows: [{ label, count, share, text }], words:
   //     [{ word, count, size }], dots: [{ x, y }], marks: [{ pts }], note }
@@ -534,7 +567,7 @@
   }
 
   var lib = {
-    classifyLink: classifyLink, itemLabel: itemLabel, queue: queue, canManage: canManage, parseCheck: parseCheck, tally: tally, answerText: answerText, counted: counted,
+    classifyLink: classifyLink, itemLabel: itemLabel, queue: queue, canManage: canManage, parseCheck: parseCheck, tally: tally, answerText: answerText, counted: counted, pickedView: pickedView, pickSteps: pickSteps,
     QUESTION_KINDS: QUESTION_KINDS, questionKind: questionKind, kindOf: kindOf, parseQuestion: parseQuestion, questionFields: questionFields,
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,

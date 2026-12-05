@@ -135,6 +135,8 @@
       $('[data-prompt]').textContent = view.prompt;
       $('[data-shown]').hidden = !view.shown;
       $('[data-shown-text]').textContent = view.shown ? view.shown.text : '';
+      $('[data-shown-reason]').hidden = !(view.shown && view.shown.reason);
+      $('[data-shown-reason]').textContent = view.shown && view.shown.reason ? view.shown.reason : '';
       $('[data-shown-who]').hidden = !(view.shown && view.shown.who);
       $('[data-shown-who]').textContent = view.shown && view.shown.who ? '\u2014 ' + view.shown.who : '';
       // A learner who can answer reads what to do; everyone else, what it is.
@@ -268,9 +270,13 @@
     if (view.mode === 'answer') {
       $('[data-answer-prompt]').textContent = view.answer.prompt;
       $('[data-answer-text]').textContent = view.answer.text;
+      $('[data-answer-text]').hidden = !view.answer.text;
+      $('[data-answer-reason]').hidden = !view.answer.reason;
+      $('[data-answer-reason]').textContent = view.answer.reason || '';
       $('[data-answer-who]').hidden = !view.answer.who;
       $('[data-answer-who]').textContent = view.answer.who ? '— ' + view.answer.who : '';
     }
+    drawPicked(view.mode === 'answer' ? view.answer : null);
     if (view.mode === 'person') {
       $('[data-person-who]').textContent = view.who;
       $('[data-person-say]').hidden = !view.say;
@@ -590,6 +596,29 @@
     var wrap = document.createElement('div'); wrap.className = 'sort-compare';
     wrap.append(side('Yours', want[0]), side('Everyone', want[1]));
     box.replaceChildren(wrap);
+  }
+  // Pick for discussion (ADDON-DESIGN.md, rule 3): one person's dots or marks
+  // alone on the question's picture, or their piles with their cards in them.
+  var pickedKey = null;
+  function drawPicked(a) {
+    var field = $('[data-answer-field]'), piles = $('[data-answer-sort]'), QV = window.QuestionView;
+    if (!field || !piles) return;
+    var key = a && QV ? JSON.stringify([a.kind, a.dots, a.marks, a.sorted, a.cards, a.doc && a.doc.url, a.slide && [a.slide.at, a.slide.shown, a.slide.text.length]]) : null;
+    if (key === pickedKey) return;
+    pickedKey = key;
+    var onPic = !!key && (a.kind === 'dot' || a.kind === 'mark'), sorted = !!key && a.kind === 'sort';
+    field.hidden = !onPic; piles.hidden = !sorted;
+    field.replaceChildren(); piles.replaceChildren();
+    if (onPic) {
+      var svg = '';
+      if (!a.doc && a.slide) { try { svg = a.slide.shown ? kit().frame(a.slide.text, a.slide.at, a.slide.shown) : (window.SlidesLib.render(kit(), a.slide.text)[a.slide.at] || ''); } catch (e) {} }
+      var make = a.kind === 'mark' ? QV.markField : QV.dotField;
+      field.appendChild(make({ svg: svg, url: a.doc ? a.doc.url : null, alt: a.doc ? a.doc.name : '', mine: a.kind === 'mark' ? a.marks : a.dots, all: [], max: 3 }).el);
+    }
+    if (sorted) {
+      piles.classList.toggle('many', a.cards.length > 6);
+      piles.appendChild(QV.sortField({ piles: a.piles, cards: a.cards, mine: a.sorted, layout: 'columns', onChange: null }).el);
+    }
   }
   var dotKey = null, dotApi = null, dotPending = null;
   function drawDots(v) {
