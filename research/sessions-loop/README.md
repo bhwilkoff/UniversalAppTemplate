@@ -1506,3 +1506,15 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
   - The host's card now keeps Read the answers and the picks for the question just closed, until the next question is asked, with no Close or Reveal on a closed one.
   - The harness now sends `words` to the host as the Worker does. Two tests failed first.
   - Tests green. No Worker change.
+
+### 2026-12-04, tick 73: late fixes pass in a real call
+- **All 5 pass:**
+  - Pick after close: the answer goes up unnamed, with no Close or Reveal.
+  - The card primary is filled and readable on hover.
+  - No slides line.
+  - Room page and stage clocks change in the same 50 ms poll at the second.
+  - The plan page's waiting line cleared within about 15 s.
+- **New:** the In groups card is headed "Question" after a closed question (the kept question's kind).
+- **Note:** `/room/` counts as an extra "here".
+- **Next:** a fix agent is on both.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-late/`.
