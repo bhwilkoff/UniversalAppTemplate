@@ -1471,3 +1471,11 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - the Rooms report at 375 px is untested live.
 
 **Clean up after Google approves:** the OAuth test cohort, trashed events, the Drive test file (unpin its kept revision), and the empty Meet spaces.
+
+### 2026-12-04, tick 68: open-room relaunch and room page fixes merged
+- **Reproduced first** in a new node harness that runs the real `open-room.js` against a stand-in relay on the real `room-logic.js`.
+- **The paste box:** its state lives outside the card per launch, so it survives the 15-second rebuilds. Only a press asks Google, never twice at once.
+- **The room page's "Go to your room" card:** it ticks from `endsAt`, leaves at the call back, time-up, and End, and shows no Meet-call line on the room page (`roomGoPage: ''`).
+- **The leaked starter slides** ("What are we building today?") are gone: a Drive session runs only its file's parts. `nextStep` names the next part, or says "Last part".
+- **See-after:** "Change my answer" goes back to outlined after an undo.
+- **Rules:** ADDON-DESIGN Open rooms rules 17 to 19. Tests 1203/1203. No Worker change.

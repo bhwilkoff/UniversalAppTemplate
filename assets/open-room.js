@@ -46,7 +46,9 @@
     var room = null, you = null, F = null, frameRole = null, online = true, ended = false, stageOn = false;
     var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
-    var talk = get(TALK) || R.STARTER, repo = R.repoOf(get(REPO) || ''), lobby = null, person = { name: o.name, member: o.member, github: o.github || '' };
+    // The starter slides are for a room with no session in hand; a session's
+    // file has only its own (Open rooms, rule 17; real call, December 4, 2026).
+    var talk = get(TALK) || (plan ? '' : R.STARTER), repo = R.repoOf(get(REPO) || ''), lobby = null, person = { name: o.name, member: o.member, github: o.github || '' };
     var status = el('p', 'small'); status.setAttribute('role', 'status');
     var name = o.name || window.RoomClient.savedName();
     // A session handed over to start here, a moment ago (keep()).
@@ -75,7 +77,7 @@
       ready: function (sess, file) {
         if (!sess || (room && room.on)) return;
         var k = keep(sess, file || { id: '', name: sess.title || '' }, false);
-        plan = k.plan; talk = k.talk || R.STARTER; slidesKey = null; nowKey = null;
+        plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null; nowKey = null;
         if (you) startRoom(); else auto = { t: Date.now() };
       },
       words: function (w) { words = w; observe(); drawNow(); },
@@ -134,7 +136,7 @@
       if (plan) {
         plan.at = null; put(PLAN, JSON.stringify(plan));
         var first = plan.parts.filter(function (p) { return p.kind === 'talk'; })[0];
-        if (first) { talk = first.slides; put(TALK, talk); slidesKey = null; }
+        talk = first ? first.slides : ''; put(TALK, talk); slidesKey = null;
       }
       var chosen = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
       send({ t: 'start', title: (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk), goals: (plan && plan.goals) || [], keeps: !!runFile() && canKeep() });
@@ -285,7 +287,7 @@
       if (!F || !room || !room.on) return;
       var bk = room.breakout, bEnds = bk && R.roomsPhase(bk, Date.now()).phase === 'running' ? bk.endsAt : null;
       var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
-      var on = stageUp(), step = host ? R.nextStep(room, { stageOn: on, stops: stops(), planNext: planNext() }) : null;
+      var on = stageUp(), step = host ? stepNow(on) : null;
       var chips = [];
       if (host) chips.push({ text: on ? 'Stage on' : 'Stage off', on: on });
       chips.push({ text: R.here(room.here), on: false });
@@ -308,8 +310,13 @@
       var n = plan.at == null ? 0 : plan.at + 1;
       return n < plan.parts.length ? { title: plan.parts[n].title, part: n } : null;
     }
+    // The host's one button. A session in hand follows its own parts.
+    function stepNow(on) {
+      var p = plan && plan.at != null ? plan.parts[plan.at] : null;
+      return R.nextStep(room, { stageOn: on, stops: stops(), planNext: planNext(), planned: !!plan, partKind: p ? p.kind : null });
+    }
     function next() {
-      var step = R.nextStep(room, { stageOn: stageUp(), stops: stops(), planNext: planNext() });
+      var step = stepNow(stageUp());
       if (step.act === 'part') return runPart(step.part);
       if (step.act === 'stage') return openStage();
       if (step.act === 'close') return send({ t: 'close' });
@@ -382,7 +389,7 @@
           said.textContent = 'Opening ' + title + '…';
           window.MyDrive.open(drive.token, f.id).then(function (sess) {
             var k = keep(sess, f, false);
-            plan = k.plan; talk = k.talk || R.STARTER; slidesKey = null;
+            plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null;
             said.textContent = '';
             begin();
           }, function (e) { said.textContent = e.message; });
@@ -465,10 +472,13 @@
       // So does a mark being drawn, and the room is drawn again once it is done.
       if (pane.querySelector('.mark-field.is-drawing')) { window.addEventListener('pointerup', function () { setTimeout(drawNow, 0); }, { once: true }); return; }
       nowKey = key;
+      // A box that keeps its state across a redraw keeps the cursor too.
+      var keepFocus = active && pane.contains(active) && active.getAttribute ? active.getAttribute('data-keep-focus') : null;
       pane.replaceChildren();
       if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else guestNow(pane);
       pane.appendChild(status);
+      if (keepFocus) { var kf = pane.querySelector('[data-keep-focus="' + keepFocus + '"]'); if (kf && !kf.hidden) kf.focus(); }
     }
     function bars(pane) {
       var q = room.question, r = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {});
@@ -612,8 +622,13 @@
         box.appendChild(named);
         if (mineRoom.prompt) box.appendChild(el('p', 'signal-prompt', mineRoom.prompt));
       }
-      if (!host && bk && bk.endsAt) { var tl = A.timeLeft(bk.endsAt, Date.now()); box.appendChild(el('p', 'signal-time', L.clock(tl) + ' left')); }
-      if (!host) box.appendChild(el('p', 'small', 'Then leave this call, and open Human Shaped in your room.'));
+      // The card's clock ticks from the rooms' own end time, as the stage's
+      // does (Open rooms, rule 19; real call, December 4, 2026: it froze at
+      // 9:59 while the stage said 9:50). The words suit where it is drawn:
+      // the room's own page is not a call (PanelWords roomGoPage).
+      if (!host && bk && bk.endsAt) { var tl = el('p', 'signal-time'); tl.setAttribute('data-ends-at', String(bk.endsAt)); tickLeft(tl); box.appendChild(tl); }
+      var goLine = o.stageHere ? W.roomGoPage : W.roomGo;
+      if (!host && goLine) box.appendChild(el('p', 'small', goLine));
       var ol = el('ol', 'open-group-list');
       room.groups.forEach(function (g, i) {
         if (!host && mineAt >= 0 && i !== mineAt) return;
@@ -772,11 +787,17 @@
     // Once a second: clocks move, and the card or list is drawn again when the
     // two-minute or thirty-second words, the call back, or Call everyone back
     // now are due, and every fifteen seconds so how long ago stays true.
+    // A room clock drawn in the panel, said again each second.
+    function tickLeft(n) { n.textContent = L.clock(A.timeLeft(Number(n.getAttribute('data-ends-at')), Date.now())) + ' left'; }
     function breakoutBeat() {
       var now = Date.now(), k = '';
+      if (F && frameRole === 'guest') Array.prototype.forEach.call(F.el.querySelectorAll('[data-ends-at]'), tickLeft);
       if (inBreakout()) { var ph = bPhase(now), left = bview.endsAt ? bview.endsAt - now : Infinity; k = ph.phase + (left <= 30000 ? 't' : left <= 120000 ? 'w' : ''); }
       var bk = room && room.breakout;
       if (bk && isHost()) { var l2 = bk.endsAt ? bk.endsAt - now : Infinity; k += '|' + R.roomsPhase(bk, now).phase + (l2 <= 31000 ? 'n' : '') + Math.floor(now / 15000); }
+      // Everyone else's card follows the rooms coming back when their time
+      // runs out, which no message from the room says.
+      else if (bk && room.on) k += '|' + R.roomsPhase(bk, now).phase;
       if (k !== bTick) { bTick = k; nowKey = null; draw(); return; }
       if (window.LiveSignals && F) window.LiveSignals.tick(F.el, now, false);
     }
@@ -1399,9 +1420,10 @@
           b.addEventListener('click', function () {
             line.textContent = 'Opening…';
             D.open(driveFiles.token, f.id).then(function (sess) {
-              talk = D.talkOf(sess) || R.STARTER; put(TALK, D.talkOf(sess) || ''); put(DRIVE, JSON.stringify({ id: f.id, name: sess.title || f.name }));
+              put(TALK, D.talkOf(sess) || ''); put(DRIVE, JSON.stringify({ id: f.id, name: sess.title || f.name }));
               var parts = window.SessionPlan ? window.SessionPlan.clean(sess.parts) : [];
               plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
+              talk = D.talkOf(sess) || (plan ? '' : R.STARTER);
               put(PLAN, plan ? JSON.stringify(plan) : ''); nowKey = null; drawNow();
               if (room && room.on && isHost()) { send({ t: 'title', title: (plan && plan.title) || sess.title || '' }); send({ t: 'goals', goals: (plan && plan.goals) || [] }); }
               driveFiles = null; sendTalk(room && room.show === 'slides'); line.textContent = 'Opened.'; slidesKey = null; drawSlides();
@@ -1498,26 +1520,50 @@
     // 11): the press makes one call per room in the host's Google account and
     // everyone here but the host is dealt into them. An older plan's links
     // win; with no pool behind an open room, a failure shows the paste box.
+    // A launch's own state lives outside its card (Open rooms, rule 18): the
+    // card is drawn again whenever the room changes, and a card drawn again
+    // keeps the paste box, its words, what is typed in it, and a wait on
+    // Google's chooser (real call, December 4, 2026: the box vanished when
+    // clicked into, and the plain button came back where it had been).
+    // Only a press asks Google, and never while it is already asking.
+    var senders = {};
     function roomsSender(o) {
       var B = window.BreakoutsLib, box = el('div', 'open-add is-stack open-groups-send');
-      var paste = field('textarea', 'A Meet link for each room, one per line'); paste.rows = 3; paste.hidden = true;
+      var st = senders[o.key] || (senders[o.key] = { open: false, text: '', said: '', busy: false, view: null });
+      var paste = field('textarea', 'A Meet link for each room, one per line'); paste.rows = 3;
+      paste.setAttribute('data-keep-focus', 'rooms-paste-' + o.key);
+      paste.value = st.text;
+      paste.addEventListener('input', function () { st.text = paste.value; });
       var said = el('p', 'small'); said.setAttribute('role', 'status');
       if (o.count) box.appendChild(o.count);
       box.appendChild(paste);
+      // What the state says, on the card drawn last.
+      function paint() {
+        var v = st.view;
+        if (!v) return;
+        v.paste.hidden = !st.open; v.said.textContent = st.said; v.go.disabled = st.busy;
+      }
       var go = btn('Send everyone to a room', 'primary', function () {
-        var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(paste.value), n = o.rooms();
-        if (planned.length) return o.sent(planned);
-        var got = !paste.hidden && B ? B.pastedRooms(pasted, n) : null;
-        if (got && got.links) return o.sent(got.links);
-        if (got) { said.textContent = got.line; return; }
-        said.textContent = 'Making a call for each room…'; go.disabled = true;
+        if (st.busy) return;
+        var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(st.text), n = o.rooms();
+        if (planned.length) return launch(planned);
+        var got = st.open && B ? B.pastedRooms(pasted, n) : null;
+        if (got && got.links) return launch(got.links);
+        if (got) { st.said = got.line; return paint(); }
+        st.said = 'Making a call for each room…'; st.busy = true; paint();
         (B && window.MyDrive ? B.makeCalls(window.MyDrive, n) : Promise.resolve(null)).then(function (links) {
-          go.disabled = false;
-          if (links) { said.textContent = ''; return o.sent(links); }
-          paste.hidden = false; said.textContent = B ? B.NO_CALLS : 'Paste a Meet link for each room.';
+          st.busy = false;
+          // A launch that went some other way meanwhile is not sent again.
+          if (senders[o.key] !== st || (room && room.groups)) return;
+          if (links) return launch(links);
+          st.open = true; st.said = B ? B.NO_CALLS : 'Paste a Meet link for each room.';
+          paint();
         });
       });
+      function launch(links) { delete senders[o.key]; st.said = ''; st.view = null; o.sent(links); }
       box.appendChild(go); box.appendChild(said);
+      st.view = { paste: paste, said: said, go: go };
+      paint();
       if (window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
       return box;
     }
@@ -1527,7 +1573,7 @@
       var box = el('div', 'p2-group open-groups-launch');
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
       var back = backCheck();
-      box.appendChild(roomsSender({ links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
+      box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
         // The part's board goes with it, for every room's drawing to start from (Board templates, rule 7).
         send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp) });
       } }));
@@ -1564,7 +1610,7 @@
       }
       n.addEventListener('change', function () { n.value = roomsFor(n.value); drawBoxes(); }); drawBoxes();
       [count, mins, boxes, back.label].forEach(function (x) { form.appendChild(x); });
-      pane.appendChild(roomsSender({ count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
+      pane.appendChild(roomsSender({ key: 'tool', count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
         var c = links.length;
         send({ t: 'groups', links: links, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c) });
         setupPrompts = [];

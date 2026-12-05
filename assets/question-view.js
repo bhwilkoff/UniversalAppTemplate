@@ -261,9 +261,13 @@
     // December 4, 2026: it stayed outlined with an answer typed).
     var label = given ? 'Change my answer' : 'Send my answer';
     var send = PC.submit(label, 'outline', { rank: 2 });
-    var changed = !!draft;
+    // A sent answer weighs the change itself, so undoing it back to the
+    // sent answer outlines the button again (real call, December 4, 2026);
+    // a first answer weighs whether anything was touched.
+    var changed = !!draft, sent = given;
     function weigh() {
-      var ready = changed && !L.answerRow(check, read()).error;
+      var now = read();
+      var ready = (L.hasAnswer(sent) ? L.changing(check, sent, now) : changed) && !L.answerRow(check, now).error;
       if (ready === (send.classList.contains('ctl-primary') || send.classList.contains('ctl-yield'))) return;
       PC.relabel(send, label, { variant: ready ? 'primary' : 'outline' });
     }
@@ -286,7 +290,7 @@
       Promise.resolve(opts.onSend(row)).then(function (err) {
         send.disabled = false;
         status.textContent = err ? 'Not sent: ' + err : 'Sent.';
-        if (!err) { changed = false; weigh(); }
+        if (!err) { changed = false; sent = row; weigh(); }
       });
     });
     return form;

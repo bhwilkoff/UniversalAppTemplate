@@ -75,6 +75,11 @@
       // People who open the room's page instead of the add-on.
       withoutAddon: 'Without the add-on',
       withoutAddonOpen: 'Without the add-on, open',
+      // The Go to your room card: in Meet's panel, the way to the room's own
+      // call; on the room's own page (/room/), which is not a call, nothing
+      // about leaving one (real call, December 4, 2026).
+      roomGo: 'Then leave this call, and open Human Shaped in your room.',
+      roomGoPage: '',
       // The stage when the session ends.
       endKicker: 'Made with Human Shaped',
       endTitle: 'Thank you for being here.',

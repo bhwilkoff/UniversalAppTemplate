@@ -109,10 +109,15 @@
   // button offers once there is no slide left to move to here (found
   // rehearsing a demo: the last slide read "Last slide" and a model on the
   // stage offered "Back to the slides" while the next part waited in the list).
+  // s.planned: a session from a file is in hand, and s.partKind is the kind
+  // of the part on now. Its button follows the file's parts alone (ADDON-
+  // DESIGN.md, Open rooms, rule 17): slides are a step only in a part that
+  // is slides, and a last part that is not says Last part.
   function nextStep(room, s) {
     s = s || {};
     if (!s.stageOn) return { label: 'Open the main stage', act: 'stage' };
     if (room.show === 'question') return { label: 'Close the question', act: 'close' };
+    if (s.planned && s.partKind && s.partKind !== 'talk') return s.planNext ? { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part } : { label: 'Last part', act: null, disabled: true };
     var step = slideStep(room, s);
     if (s.planNext && step.act !== 'next') return { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part };
     return step;

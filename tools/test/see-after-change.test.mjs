@@ -99,3 +99,20 @@ test('the learner’s panel and stage both follow the change', () => {
   const room = read('assets/open-room.js');
   assert.match(room, /L\.changing\(/, 'an open room’s panel hides them too');
 });
+
+// Real call, December 4, 2026: undoing a change back to the sent answer
+// left Change my answer filled. The button weighs the change itself
+// (L.changing), not whether anything was ever touched.
+test('Change my answer fills only while the answer differs from the one sent', () => {
+  const words = { id: 'k4', state: 'open', kind: 'words', prompt: 'One word', choices: null, see_after: true, show_tally: false };
+  const { w, f } = form(words, { choice: null, body: 'calm', value: null });
+  const input = f.querySelector('input');
+  const send = f.querySelectorAll('button').find((b) => b.textContent.trim() === 'Change my answer');
+  const filled = () => send.classList.contains('ctl-primary') || send.classList.contains('ctl-yield');
+  const type = (v) => { input.value = v; input.dispatchEvent(new w.Event('input', { bubbles: true })); };
+  assert.equal(filled(), false, 'nothing changed yet');
+  type('calmer');
+  assert.equal(filled(), true, 'a change to send');
+  type('calm');
+  assert.equal(filled(), false, 'back to the sent answer: outlined again');
+});

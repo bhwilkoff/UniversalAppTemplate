@@ -92,8 +92,11 @@ test('open rooms make the calls on the press and show the paste box only when Go
   const src = read('assets/open-room.js');
   assert.doesNotMatch(src, /meet\.new|Make a Meet link/);
   assert.match(src, /B\.makeCalls\(window\.MyDrive, n\)/);
-  assert.match(src, /paste\.hidden = true/);
-  assert.match(src, /paste\.hidden = false; said\.textContent = B \? B\.NO_CALLS/);
+  // The box starts hidden and opens only when Google cannot; its state
+  // outlives the card's redraws (open-room-relaunch.test.mjs drives it).
+  assert.match(src, /\{ open: false, text: '', said: '', busy: false, view: null \}/);
+  assert.match(src, /v\.paste\.hidden = !st\.open/);
+  assert.match(src, /st\.open = true; st\.said = B \? B\.NO_CALLS/);
   assert.match(read('room/index.html'), /breakouts-lib\.js\?v=[^"]+" defer><\/script>\s*<script src="\/assets\/open-room\.js/);
   assert.equal(lib.NO_CALLS, 'Google could not make the calls. Paste a Meet link for each room.');
 });
