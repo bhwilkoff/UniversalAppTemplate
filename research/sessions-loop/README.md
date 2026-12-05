@@ -1587,3 +1587,5 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - Agents get at most one retry per step, for a new reason.
 - Reproduce a bug with a harness before fixing.
 - An account choice in Google's sign-in needs Ben's own click, or must happen while Chrome is frontmost; a subagent's relayed consent is refused by the permission check.
+
+- **Next scope, written December 5:** what travels between the main call and the rooms (questions down, answers and messages up, with context). See `BREAKOUT-MESSAGES.md`. Not started.
