@@ -259,7 +259,13 @@
     v.rooms.forEach(function (c) { var r = b.rooms[Number(c.id)]; if (debrief && r && r.mark) c.pick = markLink(r.mark.text) ? 'Their link' : 'Their words'; });
     return { mode: 'rooms', part: null, rooms: v };
   }
-  function here(n) { return n + ' here'; }
+  // How many have the room open, in words that say what the relay counts
+  // (ADDON-DESIGN.md, Open rooms, "Open in 3 tabs"). The relay knows a browser
+  // by the room key in its storage, and Chrome keeps a Meet panel's storage
+  // apart from humanshaped.org's own, so one person with Meet's panel and
+  // /room/ open is two keys, under two names (real call, December 4, 2026:
+  // "3 here" for two people). A tab is what it can count; a person it cannot.
+  function here(n) { return 'Open in ' + n + (n === 1 ? ' tab' : ' tabs'); }
 
   // What a stage draws for a room. A person who has not answered sees no count
   // until they have, so nobody answers with the crowd; the host always sees it.

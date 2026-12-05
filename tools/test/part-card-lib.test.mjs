@@ -164,3 +164,17 @@ test('who has Human Shaped open counts a call guest in the same words, apart fro
   assert.match(roster, /PK\.openLine\(r\.counts, asking, guests\)/, 'the People tab’s heading counts the guests with it open');
   assert.doesNotMatch(roster, /guestWords/, 'never a separate “, 1 guest” after the members');
 });
+
+// Real call, December 4, 2026 (late): Next: In groups after a closed question
+// left the card headed "Question" (open-room-card-heading.test.mjs).
+test('the card is headed by the part on now, not what an earlier part left on the stage', () => {
+  const groups = { kind: 'groups', title: 'In groups', minutes: 10 };
+  assert.equal(K.nowKind('question', groups, { closed: true }), 'rooms', 'a closed answer up during In groups');
+  assert.equal(K.nowKind('card', groups, {}), 'rooms', 'In groups’ own instructions on the stage');
+  assert.equal(K.nowKind(null, null, { rooms: true }), 'rooms', 'rooms running with no plan');
+  assert.equal(K.nowKind('question', { kind: 'question' }, { closed: true }), 'question', 'its own part keeps the closed question');
+  assert.equal(K.nowKind('question', { kind: 'talk', slides: 'x' }, { closed: true }), 'slides');
+  assert.equal(K.nowKind('question', { kind: 'talk', slides: 'x' }, { closed: false }), 'question', 'an open question asked during slides heads the card');
+  assert.equal(K.nowKind('vote', null, {}), 'vote');
+  assert.equal(K.nowKind(null, null, {}), null);
+});

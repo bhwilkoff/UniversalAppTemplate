@@ -44,6 +44,23 @@
     return h ? { text: h[0], icon: h[1] } : { text: 'On now', icon: 'play' };
   }
 
+  // Which kind heads the card: the part on now, never what an earlier part
+  // left behind (Ben's real call, December 4, 2026: after a closed question,
+  // In groups was headed "Question"). shown: the kind of what the room shows
+  // (or null); part: the planned part on now, if any; o.rooms: rooms or groups
+  // are running; o.closed: the question shown has closed. Rooms head the card
+  // through their whole part, whatever the stage holds (a closed question's
+  // answer, the part's own instructions). A closed question's answer heads it
+  // only in its own part; in another part, that part's kind does, and Read the
+  // answers stays below.
+  function nowKind(shown, part, o) {
+    o = o || {};
+    var pk = part ? cardKind(part) : null;
+    if (o.rooms || pk === 'rooms') return 'rooms';
+    if (shown === 'question' && o.closed && pk && pk !== 'question' && pk !== 'writing' && KIND_HEAD[pk]) return pk;
+    return shown || null;
+  }
+
   // A part's own actions, by its kind and where it stands now.
   // st: { asked, open, revealed, short, boardUp, slide: { at, count } }.
   // Each action: { id, label }. Ids the panel does not know are skipped there.
@@ -87,7 +104,7 @@
     return !!(st.open && st.here > 0 && (st.answered || 0) < st.here);
   }
   function leaveWords(st, title) {
-    return (st.answered || 0) + ' of ' + st.here + ' answered. Go to ' + (title || 'that part') + '?';
+    return (st.answered || 0) + ' of ' + st.here + (st.tabs ? ' tabs' : '') + ' answered. Go to ' + (title || 'that part') + '?';
   }
 
   // How many have Human Shaped open, said only once someone does (D1: "0 of
@@ -111,12 +128,13 @@
   // their tooltip, since each person is a row of their own below.
   // r: { open, total, guests (call guests with it open), missing (names), asking, answered, here, ready, help,
   // dots (the question is Put a dot on it), marks (Mark it up), sorts (Sort
-  // into groups) }.
+  // into groups), tabs (an open room: here counts tabs, not people; see
+  // RoomLib.here) }.
   function roomLines(r) {
     r = r || {};
     var out = [];
     if (r.open) out.push({ key: 'open', as: 'meter', icon: 'sidebar-simple', n: r.open, of: r.total || r.open, text: openLine({ here: r.open, total: r.total || r.open }, false, r.guests) });
-    if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : ' answered') });
+    if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + (r.tabs ? ' tabs' : '') + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : ' answered') });
     if (r.open && r.missing && r.missing.length) out.push({ key: 'missing', as: 'faces', icon: null, names: r.missing.slice(), text: 'Not open yet' });
     if (r.ready) out.push({ key: 'ready', as: 'badge', icon: 'hand-palm', n: r.ready, text: 'Ready to show: ' + r.ready });
     if (r.help) out.push({ key: 'help', as: 'badge', icon: 'hand-waving', n: r.help, text: 'Asking for help: ' + r.help });
@@ -176,7 +194,7 @@
   }
 
   var lib = {
-    cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
+    cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, nowKind: nowKind, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
     openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
     sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS
   };

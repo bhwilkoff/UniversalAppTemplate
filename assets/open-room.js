@@ -531,7 +531,7 @@
       C.runOfShow(rows, {
         onPick: function (key) { runPart(Number(key)); },
         ask: function (row) {
-          var st = { open: asking(), here: here, answered: total };
+          var st = { open: asking(), here: here, answered: total, tabs: true };
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
       });
@@ -1052,7 +1052,8 @@
       var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0 || !!room.breakout;
       C.phase(started ? 'part' : 'before');
       C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side, canRecord: false }), function (id) { if (id === 'stage') openStage(); });
-      var kind = SHOW_KIND[room.show] || null, q = room.question;
+      var q = room.question, pnow = plan && plan.at != null ? plan.parts[plan.at] : null;
+      var kind = K.nowKind(SHOW_KIND[room.show] || null, pnow, { rooms: !!(room.breakout || room.groups), closed: !!(q && !q.open) });
       C.kind(kind, room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url) ? { kind: 'model' } : null);
       var here = Math.max(0, (room.here || 1) - 1), total = 0;
       if (asking() && q) total = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {}).total;
@@ -1065,7 +1066,8 @@
       if (kind === 'question') st = { asked: true, open: true, revealed: !!(q && q.reveal), short: !!(q && q.kind === 'short') };
       if (kind === 'board') st.boardUp = true;
       // A closed question's answer on the stage: no Close or Reveal answers.
-      C.actions(kind === 'question' && q && !q.open ? [] : K.actions(kind, st), function (id) {
+      // A kind the stage does not hold (the part's, over a closed answer) brings no stage actions.
+      C.actions((kind === 'question' && q && !q.open) || kind !== (SHOW_KIND[room.show] || null) ? [] : K.actions(kind, st), function (id) {
         if (id === 'back') return back();
         if (id === 'forward' && list[at + 1]) return send({ t: 'go', at: list[at + 1].slide, shown: list[at + 1].shown });
         if (id === 'reveal') return send({ t: 'reveal', on: !q.reveal });
@@ -1131,7 +1133,7 @@
       if (room.clock) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
       // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
-      C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
+      C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, tabs: true, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
       everyoneSees(roomBox);
       C.adjustBox.hidden = true;

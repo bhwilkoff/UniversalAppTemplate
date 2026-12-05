@@ -135,6 +135,8 @@ Build (each: design rule first, build, test in a real call, log):
 
 ## Waiting on Ben
 
+- **Open rooms' head count wording.** The relay can only count browser tabs: a learner with Meet's panel and the `/room/` page open is two keys, and there are no accounts to match. It now says "Open in 3 tabs" and "1 of 2 tabs answered", which is honest but may read oddly. Built and recommended as is; the alternative is plain "3 open" with a tooltip saying it counts tabs.
+
 - **See-after, rethinking a sent answer.**
   - Built and recommended: "Change my answer" hides the class's answers until the new one is sent (commit, then compare, every time).
   - Alternatives: add a separate "Take back my answer" that deletes the answer, or do both.
@@ -1518,3 +1520,7 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - **Note:** `/room/` counts as an extra "here".
 - **Next:** a fix agent is on both.
 - **Evidence:** `~/.humanshaped/realcall-2026-12-04-late/`.
+- **Tick 74: the In groups card heading and honest counts merged.**
+  - The heading follows the part on now (`PartCardLib.nowKind`). Breakout rooms always heads In groups; a closed question's answer heads only its own part.
+  - Open rooms count tabs honestly ("Open in 3 tabs", "1 of 2 tabs answered"), since the relay can't tie Meet and `/room/` to one person. The wording is a choice for Ben.
+  - Tests 1225/1225, with 5 new tests that failed first. No Worker change.
