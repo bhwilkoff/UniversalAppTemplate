@@ -1524,3 +1524,14 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
   - The heading follows the part on now (`PartCardLib.nowKind`). Breakout rooms always heads In groups; a closed question's answer heads only its own part.
   - Open rooms count tabs honestly ("Open in 3 tabs", "1 of 2 tabs answered"), since the relay can't tie Meet and `/room/` to one person. The wording is a choice for Ben.
   - Tests 1225/1225, with 5 new tests that failed first. No Worker change.
+
+### 2026-12-04, tick 75: card heading and tab counts pass in a real call
+- **Pass:**
+  - "Breakout rooms" heads the In groups card after a closed answer, and Read the answers stays below.
+  - The counts read "Open in 3 tabs" and "1 of 2 tabs answered" with a learner on Meet and `/room/`.
+- **Wording found odd (fix agent running):**
+  - the header includes the leader's tab but the meter doesn't;
+  - "1 of 1 tabs" should be singular;
+  - learners see the chip;
+  - after a closed answer is up, the learner's line still says the welcome.
+- **Evidence:** `~/.humanshaped/realcall-2026-12-04-l2/`.
