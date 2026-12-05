@@ -189,3 +189,7 @@ A leader can't send a question, a slide, a website, a model, or a
 different workbook into a room, and a Drive session's open rooms get only
 the board. M5 is the build that closes that gap. Do it last, after M1 to
 M4, because it reuses their room stage, answer rows, and debrief.
+
+## Research, December 5, 2026
+
+What Google lets us carry between calls, the two-calls problem, and five ranked additions to this scope: see `BREAKOUT-CONNECTIONS.md`. Its claims are from official sources unless marked unverified; the two replace-the-call routes and personal-account call creation still need a real test.
