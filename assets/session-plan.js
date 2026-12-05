@@ -153,8 +153,8 @@
 
   // What the room is sent to run a part, in order.
   // Meet links as the room takes them (tools/rooms/room-logic.js meetOk):
-  // each call once, at most twenty.
-  var MEETLINK = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/;
+  // each call once, at most twenty, a bare meet.google.com/… read as https.
+  var MEETLINK = /^(?:https:\/\/)?(?:www\.)?meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/;
   function meetLinks(list) {
     var out = [];
     (Array.isArray(list) ? list : String(list || '').split(/\s+/)).forEach(function (u) {

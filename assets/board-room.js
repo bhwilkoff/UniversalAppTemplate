@@ -112,7 +112,7 @@
     }
   });
 
-  function theme() { return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+  function theme() { var t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || t === 'light' ? t : window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
   import(VENDOR).then(function (lib) {
     X = lib;
     var root = X.createRoot(mount);

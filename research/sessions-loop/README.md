@@ -1423,3 +1423,7 @@ Sheet 3 goes on the Desktop. After it merges, recheck in a real call.
 - **Next fix:** the paste box rejected a bare `meet.google.com` link (same agent).
 - **Not shown:** Meet's own presence list, because the rooms used saved or pasted links.
 - **Storyboard:** the "Rebuilt" note is committed.
+- **Tick 66, continued: last two fixes merged locally.**
+  - The open room's board paints its theme from the first frame: `board/room` inline background, the drawing box's `--paper`, and frame `color-scheme`. Measured 0 white samples in dark mode, against about 0.5 s before.
+  - Bare `meet.google.com/…` links are accepted and normalized everywhere (paste box, planned parts, relay).
+  - Push and Worker deploy are held until the small-items real check leaves Meet.

@@ -41,7 +41,7 @@ export function siteOk(u) {
 }
 
 // A Meet call's own address, the only place a breakout room can send people.
-const MEETLINK = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/;
+const MEETLINK = /^(?:https:\/\/)?(?:www\.)?meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/;
 export function meetOk(u) { const x = MEETLINK.exec(String(u || '').trim()); return x ? 'https://meet.google.com/' + x[1] : null; }
 
 // A workbook's blocks as a room carries them (session-plan.js blocks() makes

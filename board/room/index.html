@@ -6,14 +6,27 @@
   <title>Drawing together | Human Shaped</title>
   <meta name="robots" content="noindex">
   <meta name="description" content="A drawing everyone in a Google Meet call shares on their main stage, with Human Shaped and no account.">
+  <meta name="color-scheme" content="light dark">
+  <!-- The drawing's paper from the first frame, before any stylesheet or
+       script, in the stage's theme (it flashed white on an open room's stage,
+       December 4, 2026). -->
+  <script>
+    (function () {
+      var q = location.search, t = /[?&]dark\b/.test(q) ? 'dark' : /[?&]light\b/.test(q) ? 'light' : null;
+      if (t) document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <style>
+    html { background: #FFFFFF; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { background: #131916; } }
+    html[data-theme="dark"] { background: #131916; }
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    .board-room { position: fixed; inset: 0; }
+  </style>
   <link rel="icon" href="/assets/favicon.svg?v=20261006q" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/vendor/excalidraw-0.18.1/excalidraw.css">
   <link rel="modulepreload" href="/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261124f">
-  <style>
-    html, body { margin: 0; height: 100%; background: #fff; font-family: system-ui, sans-serif; }
-    .board-room { position: fixed; inset: 0; }
-  </style>
-  <script src="/assets/board-room.js?v=20261204so" defer></script>
+  <script src="/assets/board-room.js?v=20261204lt" defer></script>
 </head>
 <body>
   <div class="board-room" data-board-room></div>

@@ -1091,7 +1091,8 @@
     if (!on || !room) { if (drawFrame) { drawFrame = null; box.replaceChildren(); } return; }
     if (drawFrame) return;
     drawFrame = document.createElement('iframe');
-    drawFrame.src = '/board/room/';
+    var th = document.documentElement.getAttribute('data-theme');
+    drawFrame.src = '/board/room/' + (th === 'dark' || th === 'light' ? '?' + th : '');
     drawFrame.title = 'Drawing together';
     drawFrame.setAttribute('allow', 'clipboard-read; clipboard-write');
     box.replaceChildren(drawFrame);
