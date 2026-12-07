@@ -4,7 +4,7 @@
 // filter): nothing else on the owner's screen can reach the file, which is
 // the rule after a full-screen capture once caught personal documents.
 //
-//   swiftc -O .claude/skills/review-demo-video/tools/window_record.swift -o "$TMPDIR/awrec"
+//   swiftc -O -parse-as-library .claude/skills/review-demo-video/tools/window_record.swift -o "$TMPDIR/awrec"
 //   "$TMPDIR/awrec" list                       # window ids, owning app, title, size
 //   "$TMPDIR/awrec" record <windowID> <out.mp4> <stopfile>
 //

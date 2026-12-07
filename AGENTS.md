@@ -46,7 +46,6 @@ values stay here and platform detail lives in the docs linked below.
 `.agents/skills/` (Gemini CLI, Antigravity) holds the three skills a
 learner asks for by name and a pointer skill, `template-skills`. With no
 skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
-Rows follow the `docs/path/` stages.
 
 | When | Skill |
 |---|---|
@@ -106,7 +105,7 @@ Rows follow the `docs/path/` stages.
 | Shutting an app down, or making sure it can end well | `app-sunset-playbook` |
 | **07 Raising the ceiling** | |
 | Video/audio streaming from hosts you don't control | `resilient-media-streaming` |
-| SharePlay / Group Activities | `shareplay-activities` |
+| SharePlay / Group Activities | `shareplay-activities` + `shareplay-production-lessons` |
 | Capturing camera, mic, or another app's audio, mixing sources, or publishing live (RTMP) | `live-capture-and-broadcast` |
 | Social posts, video edits, publishing photos of people | `social-post-craft` + `short-video-editing` + `media-privacy-review` |
 | Real-time multiplayer, or a $0 watch party | `cross-platform-multiplayer` + `zero-cost-hosted-backend` |
@@ -115,7 +114,7 @@ Rows follow the `docs/path/` stages.
 | A value identical on every platform (daily pick, hash) | `cross-platform-determinism` |
 | Any algorithmic feed / discovery / "for you" surface | `values-based-feed-ranking` |
 | Reader mode or link-preview cards | `web-content-extraction` |
-| Third-party sign-in from an installed app, a per-app API quota, or ANY key/token/password | `authentication` + `third-party-revocation-resilience` + `secrets-without-bookkeeping` |
+| Third-party sign-in from an installed app, a per-app quota, or ANY key/token/password | `installed-app-oauth` + `third-party-revocation-resilience` + `secrets-without-bookkeeping` |
 | Identifying physical objects with the live camera | `camera-recognition-pipeline` |
 | 3D card rendering in RealityKit | `realitykit-3d-card-rendering` |
 | **08 Working with AI, and hard choices** | |

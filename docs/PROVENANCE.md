@@ -214,6 +214,9 @@ nobody rediscovers an exclusion.
 | Phones in a Meet add-on session: Meet's phone apps run no web add-on, so the call's room gets a page holding the stage and the panel together, the stage scaled down whole on a phone, one device secret for both, a way in by code or a code to scan (humanshaped.org, 2026-11-28) | `google-meet-addon` "Phones: the call's room on its own page" |
 | Several sessions in one Meet call: one activity at a time, so the stage switches pages in place, keeping Meet's own query parameters (meet_sdk, frame type, control channel), and never asks for a second activity (humanshaped.org, 2026-11-30) | `google-meet-addon` "One activity, many sessions" |
 | Deploying Workers without a login that runs out: one Workers-scoped Cloudflare API token in the Keychain (cloudflare:CLOUDFLARE_API_TOKEN), handed to wrangler by tools/cf.sh in every repository on the account (humanshaped.org, 2026-11-30) | `tools/cf.sh`, `secrets-without-bookkeeping` one-time steps |
+| SharePlay in production and OAuth from an installed app (moved out of the vendored `shareplay-activities` and `authentication`, where they never reached the plugins, 2026-12-07) | `shareplay-production-lessons` + `installed-app-oauth` skills |
+| An agent-drafted email through the Gmail connector (wrapped links restored and proved by read-back, send-as address, real HTML formatting; from a user-level skill, 2026-11-23) | `connector-drafted-email-links` skill |
+| A multi-clip AVFoundation editing engine (preview equals export, rebuild and swap, grade and overlay as two passes, caption-validated word timing; from Archive Watch's Creation Studio skill) | `macos-platform-patterns` Rule 11 |
 
 ## Deliberate exclusions (do not "rediscover" these)
 

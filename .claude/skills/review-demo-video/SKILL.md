@@ -1,6 +1,6 @@
 ---
 name: review-demo-video
-description: Use before recording ANY screencast or demo video that a reviewer or a viewer will judge, such as a Google OAuth verification video, a Google Workspace Marketplace review screencast, an App Store or Play review video, or a product demo. Carries the process that works on the first upload (checklist first, storyboard with one caption per scene, revoke the test account's grants, one continuous take per part, window-only capture, pop-ups shown over their own page, the agent's browser overlay removed, reading-hold pacing, a frame-by-frame review gate) and the five ways a video failed before it. Tools in tools/ record one window, photograph pop-ups, and build the whole video from a storyboard file. Triggers on demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, consent screen video, "show all services", YouTube unlisted, Data Access YouTube link, app review video, "record the flow".
+description: Use before recording ANY screencast or demo video that a reviewer or a viewer will judge, such as a Google OAuth verification video, a Google Workspace Marketplace review screencast, an App Store or Play review video, or a product demo. Carries the process that works on the first upload (checklist first, storyboard with one caption per scene, revoke the test account's grants, one continuous take per part, window-only capture, pop-ups shown over their own page, the agent's browser overlay removed, one continuous range and one fixed crop per scene joined by crossfades, a frame-difference review gate) and the six ways a video failed before it. Tools in tools/ record one window, photograph pop-ups, and build the whole video from a storyboard file. Triggers on demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, consent screen video, "show all services", YouTube unlisted, Data Access YouTube link, app review video, "record the flow".
 ---
 
 # Review and demo videos
@@ -81,7 +81,7 @@ goes away, and comes back.
 ### 4. Film each part as one continuous take
 
 - **Windows only, never the display.** Build the recorder once
-  (`swiftc -O tools/window_record.swift -o "$TMPDIR/awrec"`), find the
+  (`swiftc -O -parse-as-library tools/window_record.swift -o "$TMPDIR/awrec"`), find the
   agent's own window with `awrec list`, and record that window id. Check
   the window's title is the agent's tab before every take: window ids
   are reused, and a remembered id once photographed the owner's own
@@ -108,27 +108,59 @@ Write `storyboard.json` (see `tools/storyboard.example.json`) with each
 scene's source, time ranges or frame range, caption, and hold, then run
 `python3 tools/build_video.py storyboard.json`. It:
 
-- removes the agent's browser overlay: crops off the orange glow, fills
-  the "Claude is working here" badge with `delogo` (a blur leaves an
-  orange smear), and follows Chrome's debugging bar, which comes and goes
-  and pushes the page down 112 px at 2x;
+- removes the agent's browser overlay: crops off the orange glow and
+  fills the "Claude is working here" badge with `delogo` (a blur leaves
+  an orange smear);
 - shows each pop-up centered over a dimmed still of the page that opened
-  it, so the path reads as one place;
-- adds the caption bar to every scene;
-- paces each scene: any still is cut to a reading hold (3 s for an
-  ordinary screen, 5 s for a consent screen or instructions), every
-  scene lasts at least 4.5 s, cards 6 to 8 s;
-- writes a one-frame-per-second review sheet.
+  it, so the path reads as one place: the still fades in, then the
+  pop-up, then it holds;
+- adds the caption bar to every scene, and cards 6 to 8 s.
 
-Choose ranges by hand where the automatic hold can't see a still (small
-cursor labels like "Finding on page" count as motion). Cut every account
-chooser (it lists the owner's other addresses), every app loading page
-that flashes back to an earlier screen, and every notification bubble.
+**A scene is one continuous range of one take, with one fixed crop**
+(the owner, December 4, 2026: "flashes of screens that don't make sense
+and interface elements moving around for no reason"):
+
+- **No cuts inside a scene.** No frozen-frame removal, no multi-range
+  scenes. A long wait is sped up evenly (`setpts`) or the range starts
+  later; never a jump cut.
+- **One fixed crop, never moving.** Chrome's debugging bar comes and goes
+  and pushes the page down 112 px at 2x; a crop that follows it makes the
+  page jump. Pick a range where the bar is steadily absent or steadily
+  present, and crop for that. If it toggles, split into two scenes.
+- **No zoom switch inside a scene.** A zoomed panel is its own scene,
+  zoomed from start to end.
+- **No mixing takes inside a scene.** A step from another take is its own
+  scene with its own caption, and captions state what differs (room
+  count, a later run).
+- **0.4 s crossfades** between every scene and card (`xfade`), never a
+  hard cut; nothing under 1.5 s on screen outside continuous motion.
+- Find the ranges first: sample each take at 4 fps for the debugging bar
+  (a gray pixel) and frame-to-frame difference spikes (page loads, jumps),
+  and end each range before a spike rather than cutting around it.
+- Convert window recordings to constant frame rate first
+  (`ffmpeg -vf fps=30`): the recorder writes frames only on change, and
+  time-based cuts on the raw file drift.
+
+Note: `tools/build_video.py` still trims stills and follows the bar,
+which these rules forbid; until it is updated, use its card and caption
+code with a per-scene builder: one ffmpeg range per scene, one crop per
+scene, `xfade` between them, and a separate gate script that samples the
+boundaries (the shape that passed on December 4, 2026, for a Google
+OAuth verification video).
+
+Cut every account chooser (it lists the owner's other addresses), every
+app loading page that flashes back to an earlier screen, and every
+notification bubble, by ending or starting a scene there.
 
 ### 6. The review gate, before any upload
 
 Look at the review sheet one frame per second, in order, and write down
-for each scene what it shows. Upload only when all of these hold:
+for each scene what it shows. **A 1 fps sheet cannot catch flashes or
+jumps**: also extract frames at 8 fps for 2 s either side of every scene
+boundary and at 4 fps inside each scene, compute the pixel difference
+between consecutive frames, and check every spike by eye. Write the list
+of spikes and how each was resolved (`gate.md`); zero unexplained spikes.
+Upload only when all of these hold:
 
 - every checklist row has a scene and a timestamp;
 - every scene shows what its caption says, and nothing else;
@@ -137,7 +169,8 @@ for each scene what it shows. Upload only when all of these hold:
 - no overlay, badge, glow, debugging bar, or account chooser;
 - no personal data: other accounts, other calendar items, other files,
   notifications;
-- no still longer than its reading hold, no flash shorter than a second;
+- no flash: nothing on screen under 1.5 s outside continuous motion, no
+  layout jump, no unrelated screen between scenes;
 - consent screens are fully expanded and readable at 1080p.
 
 Fixing a video after the owner finds a problem costs a whole iteration;
@@ -154,13 +187,14 @@ this gate is where those problems are cheapest.
   and delete the test events, files, meetings, and records the takes
   created.
 
-## The five failures this replaced
+## The six failures this replaced
 
 1. **The agent's overlay on screen.** Recordings of the agent's tab carry
    a "Claude is working here" badge and an orange glow. Fixed by step 5,
    or by stills taken 25 s after the last action, when it fades.
 2. **Long frozen stretches.** Waits of 10 to 15 s on unchanged screens
-   read as a frozen demo. Fixed by reading-hold pacing.
+   read as a frozen demo. Fixed by speeding a wait up evenly or starting
+   the range later, never by cutting inside it.
 3. **A collapsed consent screen.** "See the 5 services" was left
    unclicked because the account already had grants, and was mentioned
    as a risk instead of re-filmed. Fixed by steps 1 and 3.
@@ -170,3 +204,8 @@ this gate is where those problems are cheapest.
    steps 2, 4, and 5.
 5. **No frame-by-frame check before handing it over.** Every one of the
    above was visible in a one-frame-per-second sheet. Fixed by step 6.
+6. **Flashes and a jumping page** (the owner, December 4, 2026). Trimmed
+   stills, multi-range scenes, and a crop that followed Chrome's debugging
+   bar put screens on for a fraction of a second and moved the page for no
+   reason, and a 1 fps sheet could not see it. Fixed by one range and one
+   fixed crop per scene, crossfades, and the frame-difference gate.

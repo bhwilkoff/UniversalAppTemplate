@@ -28,6 +28,15 @@ only as far as needed to see the bug.
 - Reachability: `python3 tools/hook_coverage.py`. A surface nothing can
   drive reads as a pass (section 3).
 - Entry point: `python3 tools/qa_suite.py [--devices a,b]`.
+- A door must create the precondition, not just open the screen. A
+  control that renders only in one backend state cannot be photographed
+  until something produces that state, and the hook that does is often on
+  the host side, not the screen's.
+- Where the platform blocks scripting, seam the platform edge. A modal
+  file panel cannot be driven, so in debug the function that returns the
+  panel's answer accepts the harness's answer instead. Under a sandbox, a
+  path the harness made up was never granted: resolve a bare filename
+  inside the app's own container.
 
 ## During a run (sections 6 to 8)
 
@@ -56,13 +65,27 @@ only as far as needed to see the bug.
 - Grade the wire and the glass separately for networked features.
 - Calibrate thresholds on a real capture; never copy one.
 - Read the version back off the device after install (section 10).
+- Assert the artifact, not the app's opinion of it. Where a feature
+  writes a file, grade the file: `pdftotext` over a printed pack showed
+  the answers on the host sheet ten times and on the team sheet zero
+  times, which no assertion on the view could see (Tidbits Trivia,
+  2026-09). Export and import run as a round trip through the real
+  panels. A missing or wrong extraction tool is a FAIL: the first version
+  searched compressed PDF bytes and cleared both files.
+- An assertion that depends on scroll position is asserting the window
+  size. Pin the window, or assert what cannot move: the file, the bytes,
+  the wire.
 
 ## When stuck
 
 - Surface cannot be automated: harness app hosting the real views, or an
   in-app self-audit (section 11).
 - Same symptom after three fixes: stop, build the control experiment.
-- Long campaign: keep an audit ledger (section 13).
+- Long campaign: keep an audit ledger (section 13). Make coverage state:
+  record each surface's last-verified run and take never-run surfaces
+  first, then the stalest, so every lap does new work. A probe whose
+  verdict disagrees with its own evidence string drops a platform without
+  a sound, because a SKIP is quiet.
 
 See also: `device-observation-harness` (which tool per platform),
 `concurrent-agent-device-leases` (sharing the bench).

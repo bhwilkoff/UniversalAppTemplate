@@ -114,6 +114,6 @@ deploys (`clasp`) expire; editing in the web editor is the fallback.
 ## See also
 
 - `google-meet-addon` and `live-learning-sessions`, which this serves.
-- `authentication` and `third-party-revocation-resilience` for sign-in in
+- `installed-app-oauth` and `third-party-revocation-resilience` for sign-in in
   installed apps and surviving a partner's change.
 - `zero-cost-hosted-backend` for the database, workers, and RLS.

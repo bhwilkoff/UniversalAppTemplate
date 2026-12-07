@@ -164,8 +164,8 @@ build.
 
 ## The skills for this stage
 
-- `shareplay-activities` for SharePlay, with what shipping it on three
-  Apple platforms actually taught.
+- `shareplay-activities` for SharePlay, and `shareplay-production-lessons`
+  for what shipping it on three Apple platforms actually taught.
 - `resilient-media-streaming` for video from hosts you do not control.
 - `cross-platform-multiplayer` and `cross-platform-determinism` for
   anything live or shared across platforms.

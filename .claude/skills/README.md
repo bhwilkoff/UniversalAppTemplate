@@ -1,6 +1,6 @@
 # The skills
 
-There are 166 folders in this directory. 76 of them I wrote, one lesson
+There are 170 folders in this directory. 80 of them I wrote, one lesson
 at a time, while building BOBA Playbook, Bsky Dreams, Tidbits Trivia,
 Archive Watch, and humanshaped.org, and while running social media for
 Yes on 4A, a school-funding campaign. The other 90 came from people who wrote good skills
@@ -88,7 +88,7 @@ them. "From" names the app where the lesson was learned.
 | `per-ecosystem-sync-islands` | Sync each person's data on their own cloud (CloudKit on Apple, Google Drive on Android and web), with no server to run. | Archive Watch |
 | `zero-cost-hosted-backend` | When people need to see one another's data: a hosted database for accounts and user data only, and everything else static. | BOBA Playbook |
 | `image-cdn-discipline` | Two sizes of every image on a CDN, never in git, and never a box that reshapes art you did not make. | BOBA Playbook, Archive Watch, Ear Drama |
-| `artwork-presentation-design` | Pictures of any shape in one slot: the slot takes the picture's shape, crops only around a face found once in the pipeline, a typographic card when there is no picture, and never blur-and-bars. | Ear Drama |
+| `artwork-presentation-design` | Pictures of any shape in one slot: the slot takes the picture's shape, crops only around a face found once in the pipeline, a mark drawn from the item's own facts when there is no picture, and never blur-and-bars. | Ear Drama |
 | `uniform-imagery-design` | Making photos, scans, and cartoons you did not make read as one set: one crop, one tonal grade, one mount, one size floor, and never changing what a picture shows. | Ear Drama |
 | `content-corpus-derivation` | Deriving a shipped set of facts or questions from a messy source, at build time. | Tidbits Trivia |
 | `evidence-gated-catalog-curation` | Deciding what a catalog you did not make may show, hide, recommend, or say: a claim a reader can open, an uploader's word is not evidence, restore by evidence, never recommended but always findable, provenance on every field. | Archive Watch |
@@ -131,7 +131,8 @@ them. "From" names the app where the lesson was learned.
 | Skill | What it is for | From |
 |---|---|---|
 | `store-submission-playbook` | Every store (App Store, Mac App Store, Play, Amazon, Roku, Microsoft), with the expensive mistakes already paid for. | all four apps |
-| `review-demo-video` | A screencast or demo video a reviewer judges (Google OAuth, Workspace Marketplace, app review): checklist first, a storyboard with one caption per scene, fresh grants so every scope shows, one continuous take per part, the agent's browser overlay removed, reading-hold pacing, and a frame-by-frame gate before upload. Tools build the video from a storyboard file. | A Google OAuth verification video that took five versions |
+| `review-demo-video` | A screencast or demo video a reviewer judges (Google OAuth, Workspace Marketplace, app review): checklist first, a storyboard with one caption per scene, fresh grants so every scope shows, one continuous take per part, the agent's browser overlay removed, one range and one fixed crop per scene with crossfades, and a frame-difference gate before upload. Tools build the video from a storyboard file. | A Google OAuth verification video that took five versions, and the owner's corrections to the sixth |
+| `connector-drafted-email-links` | An email an agent drafts through the Gmail connector: the connector wraps every link in a redirect, so restore the real links in Gmail's own window and prove it by reading the stored draft back. Also the send-as address and real HTML formatting. | Replies to a Google verification reviewer |
 | `cloud-appstore-submission` | Building, signing and uploading every Apple platform from a GitHub runner, so a beta OS on your own Mac never blocks a release. | Archive Watch, Tidbits Trivia |
 | `apple-app-store-cli-submission` | Creating the version, attaching the build and submitting for review from the command line. | Archive Watch |
 | `play-cli-submission` | Publishing to Google Play from the command line and from CI. | Archive Watch |
@@ -157,6 +158,8 @@ them. "From" names the app where the lesson was learned.
 | `short-video-editing` | Cutting a short video by hand from real footage: cuts that land in pauses so no word is clipped, montages under building text, supercuts, dissolves that keep caption timing, a caption checked by hearing it, one premise per video, and a check sheet read before handing it off. | A school-funding campaign |
 | `social-post-craft` | Posts a person makes and posts by hand: one generated posting document, native posts over links, a line under a photo that asks or says something, nostalgia that carries the ask on the image, claims checked at the source, and whose mark goes on what. | A school-funding campaign |
 | `media-privacy-review` | Before pictures of people go public: decide the rule first (children judged by their age today), scan to know where to look, then look at everything, publish only from an allowlist, strip metadata and check it, and remember a scanner can lie. | A school-funding campaign |
+| `shareplay-production-lessons` | What shipping SharePlay on tvOS, iOS and macOS broke: content identity, listening from launch, stall suspension, Watch Together with no call, and verifying with two Apple IDs. Read `shareplay-activities` for the API first. | Archive Watch |
+| `installed-app-oauth` | Signing in to Google, YouTube or Twitch from an installed app, which can keep no secret: the flow each provider offers, the redirect scheme, clients bound to a platform, refresh tokens, and a missing credential as a state. | Archive Watch |
 | `cross-platform-multiplayer` | Real-time play across native apps and the web, in the same room or online. | Tidbits Trivia |
 | `cross-platform-determinism` | A value (a daily pick, a shuffle) that must come out identical on every platform. | Tidbits Trivia |
 | `values-based-feed-ranking` | A feed or "for you" surface that passes the four questions as a ranking function. | Bsky Dreams |
@@ -221,9 +224,12 @@ still differs from `swift-security` and `metrickit`. Twelve other older
 copies were identical to their newer twins and were removed on
 2026-09-30.
 
-`shareplay-activities` is vendored from the collection and then amended
-with what shipping SharePlay across tvOS, iOS and macOS actually taught
-Archive Watch.
+`shareplay-activities` and `authentication` are vendored from the
+collection. What shipping SharePlay and third-party sign-in actually
+taught Archive Watch used to be amended into them; since 2026-12-07 it
+lives in skills of my own, `shareplay-production-lessons` and
+`installed-app-oauth`, so it reaches the plugins, and the vendored copies
+point there.
 
 ### Android
 
@@ -250,4 +256,4 @@ The first one you write will feel small. Write it anyway.
 
 ## Published as plugins
 
-Every skill written here is published as a Claude plugin in [universal-app-skills](https://github.com/bhwilkoff/universal-app-skills), for Claude Code, the desktop app, and claude.ai. A GitHub Action there rebuilds the plugins from this folder every hour. Edit skills here, never there. A new skill needs a line in that repository's `groups.json`, and the Action opens an issue to ask for it.
+Every skill written here is published as a Claude plugin in [universal-app-skills](https://github.com/bhwilkoff/universal-app-skills), for Claude Code, the desktop app, and claude.ai. A GitHub Action there rebuilds the plugins from this folder once a day, or on demand. Edit skills here, never there. A new skill needs a line in that repository's `groups.json`, and the Action opens an issue to ask for it.

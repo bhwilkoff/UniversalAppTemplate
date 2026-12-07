@@ -184,8 +184,8 @@ break the back-to-app hop:
 When a provider lets you choose, use the bundle identifier as the
 redirect scheme (`com.example.appname://oauth/callback`). Prefer PKCE
 where the provider offers it and a Device Code flow where it does not,
-which also covers the TV. The `authentication` skill carries the rest
-("Installed-app OAuth to third-party providers").
+which also covers the TV. The `installed-app-oauth` skill carries the
+rest.
 
 Don't try to unify the mobile and web callback URLs. The OAuth
 spec doesn't, and the providers don't.

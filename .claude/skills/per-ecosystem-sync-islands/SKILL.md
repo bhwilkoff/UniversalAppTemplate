@@ -163,4 +163,4 @@ Traps:
 
 Sign-in flows themselves (PKCE vs Device Code, redirect scheme,
 refresh-token persistence, the missing-credential state): see
-`authentication` "Installed-app OAuth to third-party providers".
+`installed-app-oauth`.
