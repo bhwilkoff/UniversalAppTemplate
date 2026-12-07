@@ -77,3 +77,4 @@ plays it — gate on it in the build.
 
 - [[shared-data-plane-contract]] — publish-once, every-client-a-consumer (the producer half)
 - [[cross-platform-determinism]] — stable IDs + deterministic selection over the corpus
+- [[wikipedia-fact-extraction]] — these rules applied to Wikipedia and Wikidata: the API surface, the infobox oracle, the reject funnel

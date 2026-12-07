@@ -1,6 +1,6 @@
 ---
 name: review-demo-video
-description: Use before recording ANY screencast or demo video that a reviewer or a viewer will judge, such as a Google OAuth verification video, a Google Workspace Marketplace review screencast, an App Store or Play review video, or a product demo. Carries the process that works on the first upload (checklist first, storyboard with one caption per scene, revoke the test account's grants, one continuous take per part, window-only capture, pop-ups shown over their own page, the agent's browser overlay removed, one continuous range and one fixed crop per scene joined by crossfades, a frame-difference review gate) and the six ways a video failed before it. Tools in tools/ record one window, photograph pop-ups, and build the whole video from a storyboard file. Triggers on demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, consent screen video, "show all services", YouTube unlisted, Data Access YouTube link, app review video, "record the flow".
+description: Use before recording ANY screencast or demo video that a reviewer or a viewer will judge, such as a Google OAuth verification video, a Google Workspace Marketplace review screencast, an App Store or Play review video, or a product demo. Carries the process that works on the first upload (checklist first, storyboard with one caption per scene, revoke the test account's grants, one continuous take per part, window-only capture, pop-ups shown over their own page, the agent's browser overlay removed, one continuous range and one fixed crop per scene joined by crossfades, a frame-difference review gate) and the six ways a video failed before it. Tools in tools/ record one window, photograph pop-ups, and build the whole video from a storyboard file, and run the frame-difference gate. Triggers on demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, consent screen video, "show all services", YouTube unlisted, Data Access YouTube link, app review video, "record the flow".
 ---
 
 # Review and demo videos
@@ -105,48 +105,53 @@ goes away, and comes back.
 ### 5. Build it from the storyboard
 
 Write `storyboard.json` (see `tools/storyboard.example.json`) with each
-scene's source, time ranges or frame range, caption, and hold, then run
+scene's take, its one time range (or a pop-up's frame range), whether
+Chrome's debugging bar shows in that range, caption, and hold, then run
 `python3 tools/build_video.py storyboard.json`. It:
 
+- converts every take to constant frame rate first (`raw/cfr/`): the
+  window recorder writes frames only on change, and time-based ranges on
+  the raw file drift;
 - removes the agent's browser overlay: crops off the orange glow and
   fills the "Claude is working here" badge with `delogo` (a blur leaves
   an orange smear);
 - shows each pop-up centered over a dimmed still of the page that opened
-  it, so the path reads as one place: the still fades in, then the
-  pop-up, then it holds;
-- adds the caption bar to every scene, and cards 6 to 8 s.
+  it, so the path reads as one place: the still, then the pop-up fades
+  in, every photographed frame in order, then a hold;
+- adds the caption bar to every scene, and cards 6 to 8 s;
+- joins everything with 0.4 s crossfades and writes `starts.json` (each
+  clip's start in the final video) and a 1 fps contact sheet.
 
 **A scene is one continuous range of one take, with one fixed crop**
 (the owner, December 4, 2026: "flashes of screens that don't make sense
-and interface elements moving around for no reason"):
+and interface elements moving around for no reason"). The tool holds to
+this and refuses a storyboard that breaks it:
 
-- **No cuts inside a scene.** No frozen-frame removal, no multi-range
-  scenes. A long wait is sped up evenly (`setpts`) or the range starts
-  later; never a jump cut.
+- **No cuts inside a scene.** A scene has one `range`; a list of several
+  ranges is refused. Nothing is trimmed: no frozen-frame removal, no
+  dropped pop-up stills. A long wait is sped up evenly (`"speed": 1.5`)
+  or the range starts later; never a jump cut.
 - **One fixed crop, never moving.** Chrome's debugging bar comes and goes
   and pushes the page down 112 px at 2x; a crop that follows it makes the
-  page jump. Pick a range where the bar is steadily absent or steadily
-  present, and crop for that. If it toggles, split into two scenes.
-- **No zoom switch inside a scene.** A zoomed panel is its own scene,
-  zoomed from start to end.
+  page jump. The tool samples the bar at 4 fps across the range, crops
+  once for the bar steadily absent or steadily present (`"bar"` in the
+  storyboard is checked against what it sees), and refuses a range where
+  the bar toggles, naming the second it changes, so you split the scene
+  there. A scene may instead give its own fixed `"crop": [x, y, w, h]`.
+- **No zoom switch inside a scene.** A zoomed panel is its own scene with
+  its own fixed crop, zoomed from start to end.
 - **No mixing takes inside a scene.** A step from another take is its own
   scene with its own caption, and captions state what differs (room
   count, a later run).
+- **Reading-hold pacing by holding, never trimming.** The last frame is
+  held for the scene's `hold` (default 1 s), and longer when the scene is
+  shorter than its caption takes to read (1.5 s plus three words a
+  second, or the scene's `minimum`); nothing is on screen under 1.5 s.
 - **0.4 s crossfades** between every scene and card (`xfade`), never a
-  hard cut; nothing under 1.5 s on screen outside continuous motion.
+  hard cut.
 - Find the ranges first: sample each take at 4 fps for the debugging bar
-  (a gray pixel) and frame-to-frame difference spikes (page loads, jumps),
-  and end each range before a spike rather than cutting around it.
-- Convert window recordings to constant frame rate first
-  (`ffmpeg -vf fps=30`): the recorder writes frames only on change, and
-  time-based cuts on the raw file drift.
-
-Note: `tools/build_video.py` still trims stills and follows the bar,
-which these rules forbid; until it is updated, use its card and caption
-code with a per-scene builder: one ffmpeg range per scene, one crop per
-scene, `xfade` between them, and a separate gate script that samples the
-boundaries (the shape that passed on December 4, 2026, for a Google
-OAuth verification video).
+  and frame-to-frame difference spikes (page loads, jumps), and end each
+  range before a spike rather than cutting around it.
 
 Cut every account chooser (it lists the owner's other addresses), every
 app loading page that flashes back to an earlier screen, and every
@@ -158,8 +163,12 @@ Look at the review sheet one frame per second, in order, and write down
 for each scene what it shows. **A 1 fps sheet cannot catch flashes or
 jumps**: also extract frames at 8 fps for 2 s either side of every scene
 boundary and at 4 fps inside each scene, compute the pixel difference
-between consecutive frames, and check every spike by eye. Write the list
-of spikes and how each was resolved (`gate.md`); zero unexplained spikes.
+between consecutive frames, and check every spike by eye.
+`python3 tools/gate.py demo.mp4` does the sampling: it confirms a
+constant frame rate, confirms every boundary is a crossfade rather than a
+hard cut (it exits 1 on either failure), lists every spike outside a
+crossfade, and saves a frame pair for each in `gate/`. Write the list of
+spikes and how each was resolved (`gate.md`); zero unexplained spikes.
 Upload only when all of these hold:
 
 - every checklist row has a scene and a timestamp;

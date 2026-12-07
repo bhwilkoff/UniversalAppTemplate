@@ -2,25 +2,41 @@
 """Build a review or demo video from a storyboard (review-demo-video skill).
 
     python3 build_video.py storyboard.json
+    python3 gate.py demo.mp4            # then the frame-difference gate
 
-One clip per scene, each with a caption bar naming the step. Pop-up windows
-are shown over a dimmed still of the page that opened them. The agent's
-browser overlay is removed: the orange glow is cropped off, the "Claude is
-working here" badge is filled in with delogo, and the crop follows Chrome's
-"started debugging" bar, which comes and goes and pushes the page down. Every
-scene is paced on its own (stills capped at a reading hold), then the cards
-and scenes are joined in storyboard order and a contact sheet is written for
-the frame-by-frame review.
+A scene is ONE continuous range of one take with ONE fixed crop. The tool
+never cuts inside a scene: no frozen-frame removal, no multi-range scenes, no
+crop that follows Chrome's debugging bar, no dropping of pop-up stills. What
+it does instead:
+
+- converts every take to constant frame rate first (raw/cfr/<take>.mp4), so
+  time-based ranges do not drift on a recorder that writes frames on change;
+- crops each scene once: the agent's Chrome window with the debugging bar
+  steadily absent or steadily present (it refuses a range where the bar
+  toggles and tells you to split the scene), or a fixed "crop" you give;
+- fills the "Claude is working here" badge with delogo (a blur leaves a smear);
+- speeds a long wait up evenly ("speed") instead of cutting it;
+- paces by holding: the last frame is held for "hold" seconds, and a scene
+  shorter than its reading time is held longer, never trimmed;
+- shows each pop-up over a dimmed still of the page that opened it: the
+  still, then the pop-up fades in, every photographed frame in order, then
+  a hold;
+- joins cards and scenes with 0.4 s crossfades (xfade), never a hard cut,
+  and writes starts.json (each clip's start in the final video) for gate.py
+  and a 1 fps contact sheet.
 
 Needs ffmpeg/ffprobe and Google Chrome (to render cards and captions).
 See storyboard.example.json for every field.
 """
-import glob, html, json, os, re, subprocess, sys
+import html, json, os, re, subprocess, sys
 
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 W, H, CAP = 1920, 1080, 150
 BOX = H - CAP
-ENC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-an', '-r', '30', '-pix_fmt', 'yuv420p']
+FPS = 30
+XF = 0.4
+MIN_ON_SCREEN = 1.5
+ENC = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-an', '-r', str(FPS), '-pix_fmt', 'yuv420p']
 
 
 def run(args):
@@ -34,12 +50,19 @@ def duration(path):
                                 capture_output=True, text=True).stdout)
 
 
+def reading_seconds(caption):
+    words = len(re.sub(r'<[^>]+>', ' ', caption).split())
+    return 1.5 + words / 3.0  # about three words a second, plus a moment to find the caption
+
+
 class Build:
     def __init__(self, sb, here):
         self.sb, self.here = sb, here
         self.raw = os.path.join(here, sb.get('raw', 'raw'))
+        self.cfr = os.path.join(self.raw, 'cfr')
         self.work = os.path.join(here, sb.get('work', 'work'))
         os.makedirs(self.work, exist_ok=True)
+        os.makedirs(self.cfr, exist_ok=True)
         st = sb.get('style', {})
         self.green = st.get('background', '0x1F4D3A')
         self.band = st.get('caption_background', '#163829')
@@ -50,42 +73,63 @@ class Build:
         ov = sb.get('overlay', {})
         self.top_h = ov.get('address_bar_px', 92)      # address bar kept above the page
         self.left = ov.get('page_left_px', 150)        # crops the tab strip and the left glow
-        self.width = ov.get('page_width_px', 2230)
+        self.width = ov.get('page_width_px', 2210)
         self.page_y = ov.get('page_top_px', 112)       # page top without the debugging bar
         self.bar_h = ov.get('debug_bar_px', 112)       # how far the bar pushes the page down
         self.page_h = ov.get('page_height_px', 1448)
         self.badge = ov.get('badge_box', [1022, 93, 572, 100])  # x, y, w, h of the badge, no bar
         self.bar_pixel = ov.get('debug_bar_probe', [1700, 150, '373536'])
 
-    # -- the overlay -------------------------------------------------------
-    def bar_expr(self, src):
-        """Time expression that is 1 while Chrome's debugging bar shows."""
-        path = os.path.join(self.work, src + '.bar')
-        x, y, gray = self.bar_pixel
-        if not os.path.exists(path):
-            out = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', os.path.join(self.raw, src + '.mp4'), '-vf',
-                                  f'fps=4,crop=2:2:{x}:{y},scale=1:1,format=rgb24', '-f', 'rawvideo', '-'],
-                                 capture_output=True).stdout
-            open(path, 'w').write(' '.join(out[i:i + 3].hex() for i in range(0, len(out), 3)))
-        v = [p == gray for p in open(path).read().split()]
-        spans, s = [], None
-        for i, b in enumerate(v + [False]):
-            if b and s is None:
-                s = i
-            if not b and s is not None:
-                spans.append((max(0, s / 4 - 0.25), i / 4)); s = None
-        return spans
+    # -- takes -------------------------------------------------------------
+    def take(self, src):
+        """The take at constant frame rate (converted once, then cached)."""
+        out = os.path.join(self.cfr, src + '.mp4')
+        if not os.path.exists(out):
+            run(['ffmpeg', '-y', '-i', os.path.join(self.raw, src + '.mp4'), '-vf', f'fps={FPS}', *ENC, out])
+        return out
 
-    def page(self, spans, shift=0.0, const=None):
-        def ex(sp):
-            return '+'.join(f'between(t\\,{a - shift:.2f}\\,{b - shift:.2f})' for a, b in sp) or '0'
-        e = ex(spans) if const is None else ('1' if const else '0')
-        bx, by, bw, bh = self.badge
-        return (f"delogo=x={bx}:y={by}:w={bw}:h={bh}:enable='not({e})',"
-                f"delogo=x={bx}:y={by + self.bar_h}:w={bw}:h={bh}:enable='{e}',"
-                f"split[s][c];[s]crop={self.width}:{self.top_h}:{self.left}:0[top];"
-                f"[c]crop=w={self.width}:h={self.page_h}:x={self.left}:y='{self.page_y}+{self.bar_h}*({e})'[mid];"
-                f"[top][mid]vstack")
+    def bar_states(self, src, a, b):
+        """Whether Chrome's debugging bar shows, sampled at 4 fps over [a, b]."""
+        x, y, gray = self.bar_pixel
+        out = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', str(a), '-to', str(b), '-i', self.take(src), '-vf',
+                              f'fps=4,crop=2:2:{x}:{y},scale=1:1,format=rgb24', '-f', 'rawvideo', '-'],
+                             capture_output=True).stdout
+        want = bytes.fromhex(gray)
+        return [all(abs(out[i + c] - want[c]) < 6 for c in range(3)) for i in range(0, len(out) - 2, 3)]
+
+    def steady_bar(self, name, src, a, b, declared):
+        states = self.bar_states(src, a, b)
+        if states and any(states) and not all(states):
+            flips = [round(a + i / 4, 2) for i in range(1, len(states)) if states[i] != states[i - 1]]
+            sys.exit(f'{name}: Chrome\'s debugging bar comes or goes at {flips} s in {src}. A scene keeps one crop: '
+                     f'start or end the range there, or split it into two scenes.')
+        seen = bool(states and states[0])
+        if declared is not None and bool(declared) != seen:
+            sys.exit(f'{name}: the storyboard says bar={declared}, but the bar is {"present" if seen else "absent"} '
+                     f'in {src} from {a} to {b} s.')
+        return seen
+
+    # -- one fixed crop ----------------------------------------------------
+    def page_crop(self, bar, badge=True):
+        y = self.page_y + (self.bar_h if bar else 0)
+        f = []
+        if badge:
+            bx, by, bw, bh = self.badge
+            f.append(f'delogo=x={bx}:y={by + (self.bar_h if bar else 0)}:w={bw}:h={bh}')
+        f.append(f'split[s][c];[s]crop={self.width}:{self.top_h}:{self.left}:0[top];'
+                 f'[c]crop={self.width}:{self.page_h}:{self.left}:{y}[mid];[top][mid]vstack')
+        return ','.join(f)
+
+    def fixed_crop(self, s, src, a, b):
+        if 'crop' in s:
+            x, y, w, h = s['crop']
+            return f'crop={w}:{h}:{x}:{y}'
+        bar = self.steady_bar(s['name'], src, a, b, s.get('bar'))
+        return self.page_crop(bar, s.get('badge', True))
+
+    def fit(self):
+        return (f'scale={W}:{BOX}:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,'
+                f'pad={W}:{BOX}:(ow-iw)/2:(oh-ih)/2:color={self.green}')
 
     # -- text --------------------------------------------------------------
     def render(self, name, body_html, w, h, css):
@@ -121,65 +165,65 @@ class Build:
         png = self.render(name, doc, W, H, css)
         out = os.path.join(self.work, name + '.mp4')
         run(['ffmpeg', '-y', '-loop', '1', '-t', str(c.get('seconds', 7)), '-i', png, '-vf',
-             f'scale={W}:{H},format=yuv420p', *ENC, out])
+             f'scale={W}:{H},format=yuv420p,fps={FPS}', *ENC, out])
         return out
 
     # -- scenes ------------------------------------------------------------
-    def fit(self):
-        return f"scale=-2:{BOX},pad={W}:{BOX}:(ow-iw)/2:0:color={self.green}"
+    def length(self, s, moving):
+        """Seconds of held last frame: at least the scene's hold, and enough to read the caption."""
+        need = max(MIN_ON_SCREEN, s.get('minimum', reading_seconds(s['caption'])))
+        return max(s.get('hold', 1.0), need - moving)
 
     def main_scene(self, s, cap):
+        if 'ranges' in s:
+            if len(s['ranges']) != 1:
+                sys.exit(f"{s['name']}: a scene is one continuous range. Split {s['ranges']} into one scene per "
+                         f"range, each with its own caption, or use \"speed\" to shorten a wait.")
+            s['range'] = s['ranges'][0]
         src = s['source']
-        rng = s['ranges']
-        a, b = min(r[0] for r in rng), max(r[1] for r in rng)
-        sel = '+'.join(f'between(t,{x - a:.3f},{y - a:.3f})' for x, y in rng)
-        out = os.path.join(self.work, s['name'] + '-raw.mp4')
-        run(['ffmpeg', '-y', '-ss', str(a), '-to', str(b), '-i', os.path.join(self.raw, src + '.mp4'), '-i', cap,
-             '-filter_complex', f"[0:v]setpts=PTS-STARTPTS,{self.page(self.bar_expr(src), shift=a)},select='{sel}',"
-             f"setpts=N/FRAME_RATE/TB,{self.fit()}[v];[v][1:v]vstack", *ENC, out])
+        a, b = s['range']
+        speed = s.get('speed', 1.0)
+        moving = (b - a) / speed
+        hold = self.length(s, moving)
+        vf = self.fixed_crop(s, src, a, b)
+        out = os.path.join(self.work, s['name'] + '.mp4')
+        run(['ffmpeg', '-y', '-ss', str(a), '-to', str(b), '-i', self.take(src), '-i', cap, '-filter_complex',
+             f'[0:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},{vf},{self.fit()},'
+             f'tpad=stop_mode=clone:stop_duration={hold:.3f}[v];[v][1:v]vstack,setsar=1', *ENC, out])
+        print(f"{s['name']}: {a}-{b} s of {src} at {speed}x, held {hold:.1f} s -> {duration(out):.1f} s")
         return out
 
     def pop_scene(self, s, cap):
         bg = s['background']
         still = os.path.join(self.work, s['name'] + '-bg.png')
-        spans = self.bar_expr(bg['source'])
-        on = any(x <= bg['t'] <= y for x, y in spans)
-        run(['ffmpeg', '-y', '-ss', str(bg['t']), '-i', os.path.join(self.raw, bg['source'] + '.mp4'), '-frames:v', '1',
-             '-filter_complex', self.page(spans, const=on) + f",scale=-2:{BOX},eq=brightness=-0.28:saturation=0.6", still])
+        t = bg['t']
+        vf = self.fixed_crop({**bg, 'name': s['name'] + ' background'}, bg['source'], t, t + 0.25)
+        run(['ffmpeg', '-y', '-ss', str(t), '-i', self.take(bg['source']), '-frames:v', '1', '-filter_complex',
+             f'{vf},{self.fit()},eq=brightness=-0.28:saturation=0.6', still])
         lo, hi = s['frames']
-        min_bytes = s.get('min_bytes', 50000)  # drops blank or loading frames
-        frames = [p for p in sorted(glob.glob(os.path.join(self.raw, s['source'], '*.png')))
-                  if lo <= int(os.path.basename(p)[:5]) <= hi and os.path.getsize(p) > min_bytes]
+        folder = os.path.join(self.raw, s['source'])
+        frames = sorted(os.path.join(folder, p) for p in os.listdir(folder)
+                        if p.endswith('.png') and lo <= int(p[:5]) <= hi)
         if not frames:
-            sys.exit(f"{s['name']}: no frames between {lo} and {hi}")
-        lst = os.path.join(self.work, s['name'] + '-frames.txt')
+            sys.exit(f"{s['name']}: no frames between {lo} and {hi} in {folder}")
         rate = s.get('rate', 2.5)
+        lst = os.path.join(self.work, s['name'] + '-frames.txt')
         with open(lst, 'w') as o:
             for p in frames:
                 o.write(f"file '{os.path.abspath(p)}'\nduration {1 / rate:.4f}\n")
-        out = os.path.join(self.work, s['name'] + '-raw.mp4')
-        run(['ffmpeg', '-y', '-loop', '1', '-i', still, '-f', 'concat', '-safe', '0', '-i', lst, '-i', cap,
-             '-filter_complex', f"[0:v]pad={W}:{BOX}:(ow-iw)/2:0:color={self.green}[bg];[1:v]scale=-2:{s.get('height', 880)},"
-             f"format=rgba[p];[bg][p]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p[v];[v][2:v]vstack", *ENC, out])
-        return out
-
-    def pace(self, name, src, hold, minimum):
-        crop = f'crop={W * 8 // 10}:{int(BOX * 0.8)}:{W // 10}:{int(BOX * 0.1)}'  # ignores the pulsing edge glow
-        log = subprocess.run(['ffmpeg', '-hide_banner', '-i', src, '-vf', f'{crop},freezedetect=n=0.003:d=1.5', '-map', '0:v',
-                              '-f', 'null', '-'], capture_output=True, text=True).stderr
-        dur = duration(src)
-        st = [float(x) for x in re.findall(r'freeze_start: ([0-9.]+)', log)]
-        en = [float(x) for x in re.findall(r'freeze_end: ([0-9.]+)', log)]
-        en += [dur] * (len(st) - len(en))
-        cut = [(a + hold, b) for a, b in zip(st, en) if b - a > hold + 0.3]
-        ex = '+'.join(f'between(t,{a:.3f},{b:.3f})' for a, b in cut) or '0'
-        tmp = os.path.join(self.work, name + '-tmp.mp4')
-        run(['ffmpeg', '-y', '-i', src, '-vf', f"select='not({ex})',setpts=N/FRAME_RATE/TB,"
-             f"tpad=stop_mode=clone:stop_duration={minimum}", *ENC, tmp])
-        keep = max(minimum, duration(tmp) - minimum)
-        out = os.path.join(self.work, name + '.mp4')
-        run(['ffmpeg', '-y', '-i', tmp, '-t', f'{keep:.3f}', *ENC, out])
-        print(f'{name}: {dur:.1f}s -> {keep:.1f}s')
+            o.write(f"file '{os.path.abspath(frames[-1])}'\n")
+        lead = s.get('lead', 0.8)
+        moving = lead + len(frames) / rate
+        hold = self.length(s, moving)
+        total = moving + hold
+        out = os.path.join(self.work, s['name'] + '.mp4')
+        run(['ffmpeg', '-y', '-loop', '1', '-t', f'{total:.3f}', '-i', still, '-f', 'concat', '-safe', '0', '-i', lst,
+             '-i', cap, '-filter_complex',
+             f"[1:v]fps={FPS},scale=-2:{s.get('height', 880)},format=rgba,tpad=start_duration={lead}:start_mode=add:"
+             f"color=black@0.0:stop_mode=clone:stop_duration={hold:.3f},fade=t=in:st={lead}:d=0.4:alpha=1[p];"
+             f"[0:v]fps={FPS},format=rgba[bg];[bg][p]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p[v];"
+             f"[v][2:v]vstack,setsar=1", '-t', f'{total:.3f}', *ENC, out])
+        print(f"{s['name']}: {len(frames)} pop-up frames at {rate}/s over its page, held {hold:.1f} s -> {duration(out):.1f} s")
         return out
 
     def go(self):
@@ -190,15 +234,29 @@ class Build:
                 continue
             s = item['scene']
             cap = self.caption(s['name'], s.get('kicker', ''), s['caption'])
-            raw = self.main_scene(s, cap) if s['kind'] == 'main' else self.pop_scene(s, cap)
-            clips.append(self.pace(s['name'], raw, s.get('hold', 3), s.get('minimum', 4.5)))
-        lst = os.path.join(self.work, 'list.txt')
-        open(lst, 'w').write(''.join(f"file '{os.path.abspath(c)}'\n" for c in clips))
+            clips.append(self.main_scene(s, cap) if s.get('kind', 'main') == 'main' else self.pop_scene(s, cap))
+        durs = [duration(c) for c in clips]
         out = os.path.join(self.here, self.sb.get('out', 'demo.mp4'))
-        run(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', lst, *ENC, out])
+        args, chain, prev, off = [], [], '[0:v]', 0.0
+        for c in clips:
+            args += ['-i', c]
+        for k in range(1, len(clips)):
+            off += durs[k - 1] - XF
+            chain.append(f'{prev}[{k}:v]xfade=transition=fade:duration={XF}:offset={off:.3f}[x{k}]')
+            prev = f'[x{k}]'
+        if chain:
+            run(['ffmpeg', '-y', *args, '-filter_complex', ';'.join(chain), '-map', prev, *ENC, out])
+        else:
+            run(['ffmpeg', '-y', *args, *ENC, out])
+        starts, t = [], 0.0
+        for c, d in zip(clips, durs):
+            starts.append([os.path.basename(c)[:-4], round(t, 3), round(d, 3)])
+            t += d - XF
+        json.dump({'video': os.path.basename(out), 'crossfade': XF, 'clips': starts},
+                  open(os.path.join(self.here, 'starts.json'), 'w'), indent=1)
         sheet = out[:-4] + '-review.png'
         run(['ffmpeg', '-y', '-i', out, '-vf', 'fps=1,scale=320:-1,tile=10x14', '-frames:v', '1', sheet])
-        print(f'wrote {out} ({duration(out):.1f}s) and the 1 fps review sheet {sheet}')
+        print(f'wrote {out} ({duration(out):.1f} s), starts.json, and the 1 fps review sheet {sheet}')
 
 
 if __name__ == '__main__':
