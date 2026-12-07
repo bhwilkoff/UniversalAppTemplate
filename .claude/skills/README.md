@@ -247,3 +247,7 @@ learn again, write it down as a skill:
    fire before anyone thinks to ask.
 
 The first one you write will feel small. Write it anyway.
+
+## Published as plugins
+
+Every skill written here is published as a Claude plugin in [universal-app-skills](https://github.com/bhwilkoff/universal-app-skills), for Claude Code, the desktop app, and claude.ai. A GitHub Action there rebuilds the plugins from this folder every hour. Edit skills here, never there. A new skill needs a line in that repository's `groups.json`, and the Action opens an issue to ask for it.
