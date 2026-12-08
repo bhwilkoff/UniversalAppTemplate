@@ -29,10 +29,11 @@ test('a setting that cannot be kept says why, in a sentence', () => {
   assert.match(T.problem({ shape: 'parts', prompt: 'x'.repeat(301) }), /300/);
 });
 
-test('four parts take the plan’s own four parts, or else the routine’s', () => {
+test('four parts take the plan’s other four parts, or else the leader names them', () => {
   assert.deepEqual(T.routineHeadings(['Plans', 'Apps', 'Next round', 'Questions']), ['Plans', 'Apps', 'Next round', 'Questions']);
-  assert.deepEqual(T.routineHeadings(['Only', 'three', 'parts']), T.ROUTINE);
-  assert.deepEqual(T.routineHeadings([]), ['Your plans from last week', 'Try each app', 'Write your next round', 'Your questions']);
+  assert.equal(T.routineHeadings(['Only', 'three', 'parts']), null);
+  assert.equal(T.routineHeadings([]), null);
+  assert.equal(T.ROUTINE, undefined, 'no fixed list of four stands in for the five-part hour');
 });
 
 test('a part’s board takes its own prompt, or what its rooms are for', () => {
@@ -104,11 +105,12 @@ test('a map is two crossing axes with a label at each end', () => {
 });
 
 test('four parts are four frames in two rows, and a note starts in the first', () => {
-  const els = T.elements({ shape: 'parts', labels: T.ROUTINE, prompt: 'This week' });
+  const four = ['Your plans from last week', 'One move from the method', 'Write your next round', 'Your questions'];
+  const els = T.elements({ shape: 'parts', labels: four, prompt: 'This week' });
   const r = rects(els);
   assert.equal(r.length, 4);
   assert.equal(new Set(r.map((e) => e.y)).size, 2);
-  assert.deepEqual(texts(els).slice(1), T.ROUTINE);
+  assert.deepEqual(texts(els).slice(1), four);
   const spot = B.noteSpot(els, null);
   assert.ok(spot.x >= r[0].x && spot.x + spot.w <= r[0].x + r[0].width && spot.y >= r[0].y && spot.y + spot.h <= r[0].y + r[0].height, 'BoardLib places a note inside the first part');
 });

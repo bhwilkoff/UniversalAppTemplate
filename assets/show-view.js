@@ -181,14 +181,14 @@
     // stage shows, and, for the kinds that have them, the prompt and a
     // question's choices. The teacher's own main stage shows the words as
     // they type; saving shows them to everyone at once. A session running
-    // on the six parts first makes a run of show of its own.
+    // on the five-part hour first makes a run of show of its own.
     function editor(s) {
       var mode = run.canEdit(s.key);
       if (!mode) return null;
       var d = el('details', 'show-edit');
       d.appendChild(el('summary', null, 'Edit this part'));
       if (mode === 'parts') {
-        d.appendChild(el('p', 'small', 'Running on the six parts.'));
+        d.appendChild(el('p', 'small', 'Running on the five-part hour.'));
         var msg0 = el('p', 'small'); msg0.setAttribute('role', 'status');
         var make = btn('Give this week its own run of show', 'outline', function () {
           make.disabled = true; msg0.textContent = 'Making it…';

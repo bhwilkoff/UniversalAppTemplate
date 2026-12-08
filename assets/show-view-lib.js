@@ -5,9 +5,9 @@
 // parts, and which part of the view sits in which scene. assets/show-view.js
 // draws it, and tools/test/show-lib.test.mjs tests it.
 //
-// Each word means one thing everywhere. Until the class builder (R2)
-// keeps scenes of their own, a session's scenes are COURSE.md's six
-// parts (CohortLib.agenda), each given the kind of scene it is.
+// Each word means one thing everywhere. A session with no run of show of
+// its own runs on the five-part hour (CohortLib.agenda), each part given
+// the kind of scene it is.
 // Words by Claude, awaiting Ben's review.
 (function (root) {
   var WORDS = [
@@ -34,8 +34,8 @@
     video: { name: 'Video', line: 'Everyone watches one video together, and the leader plays and pauses it for everyone.' }
   };
 
-  // COURSE.md's six parts (and the break), as scenes.
-  var PART_KIND = { arrive: 'talk', show: 'rooms', 'break': 'break', value: 'presenter', prompt: 'design', start: 'reflection', check: 'question' };
+  // The five-part hour's parts, as scenes (the same as ShowLib.PART_KIND).
+  var PART_KIND = { arrive: 'talk', move: 'talk', show: 'presenter', start: 'reflection', check: 'question' };
 
   // The parts of a view. Each has its name and one plain line for each
   // side, who may see it (teacher: true means the teacher's view alone),
@@ -106,16 +106,17 @@
     });
   }
 
-  // The part each scene stands in for, so the code that knows COURSE.md's
-  // six parts (last week's notes while people arrive, the trios' order,
-  // the closing questions) knows a scene of the teacher's own too: a
-  // part's own key; the first scene, if it is a talk, as arriving; and
-  // otherwise by its kind.
+  // The part each scene stands in for, so the code that knows the hour's
+  // parts (what the leader heard while people share their plans, the
+  // groups' order, the closing questions) knows a scene of the teacher's
+  // own too: a part's own key; the first scene, if it is a talk, as the
+  // plans; and otherwise by its kind. Showing work and In groups are both
+  // trying each app; the panel tells them apart by kind (AddonLib.panelPlan).
   function partKeyOf(scene, index) {
     if (!scene) return null;
     if (!scene.own) return scene.key;
     if (index === 0 && scene.kind === 'talk') return 'arrive';
-    return { rooms: 'show', question: 'check', presenter: 'value', reflection: 'start', 'break': 'break', design: 'prompt', talk: 'prompt' }[scene.kind] || null;
+    return { rooms: 'show', presenter: 'show', question: 'check', reflection: 'start', 'break': 'break', design: 'move', talk: 'move', video: 'move' }[scene.kind] || null;
   }
 
   // The scene happening now, from the show everyone follows: its key, or

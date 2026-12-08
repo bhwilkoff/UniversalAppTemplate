@@ -1,9 +1,8 @@
 // The course's plan for each week, as the run of show a new cohort is
-// made with (curriculum milestone C6). The plan is the template's
-// docs/research/curriculum/00-curriculum-design.md, "The live session
-// for each week": the six parts and a break as scenes, with each week's
-// prepared questions, design stage template, room prompt, and what the
-// teacher watches for. Once the template publishes
+// made with (curriculum milestone C6): the five-part hour (CohortLib.PARTS)
+// as scenes, with each week's own words in it: what each builder shows
+// while everyone tries each app, what the leader watches for then, and the
+// week's prepared questions. Once the template publishes
 // docs/teaching/runs-of-show.json, that file wins over what is written
 // here, scene by scene checked with ShowLib.problem; until then, and
 // whenever the file is missing or does not fit, these defaults are used.
@@ -14,9 +13,10 @@
 
   // Each week, as the template's docs/teaching/runs-of-show.json
   // publishes it (COURSE.md's week table and research note 06, which Ben
-  // approved on October 7, 2026): the design stage's board, the rehearsal
-  // rooms' prompt and the teacher's note, and the week's questions. This is
-  // only the fallback for when that file cannot be read, so it is copied
+  // approved on October 7, 2026): the board its plan names (which the
+  // five-part hour no longer places), what each builder shows while everyone
+  // tries each app (`room`) and the leader's note on it (`watch`), and the
+  // week's questions. This is only the fallback for when that file cannot be read, so it is copied
   // from it by tools/sync_curriculum_fallback.py, never written by hand;
   // tools/test/curriculum-lib.test.mjs checks the two still agree. The
   // questions' first is the one the closing question scene asks; every one
@@ -124,9 +124,14 @@
 
   // One week's run of show from the plan. agendaParts: CohortLib.agenda
   // (session minutes), so it fits the cohort's own length; turn: the trio
-  // steps (LiveLib.TURN). SL is ShowLib. Each scene is
-  // { kind, title, minutes, body, config }, with the week's watch note
-  // on the rooms scene as `note` (the teacher's own, never a student's).
+  // steps (LiveLib.TURN), for a part that runs in groups. SL is ShowLib.
+  // Each scene is { kind, title, minutes, body, config }. Try each app asks
+  // each builder to show what the week's `room` names, with the week's watch
+  // note as `note` (the leader's own, never a learner's); Your questions asks
+  // the week's first question. The week's board (`template`) was the old
+  // hour's own part, so the five-part hour has none: One move from the
+  // method is the leader's talk, with the moment on a slide, and a leader
+  // who wants the board adds an On the board part.
   function weekShow(week, agendaParts, turn, SL) {
     var plan = WEEKS[week];
     if (!plan || !SL) return null;
@@ -134,8 +139,7 @@
     return SL.defaultShow(agendaParts, turn).map(function (s, i) {
       var key = (agendaParts[i] || {}).key;
       var scene = { kind: s.kind, title: s.title, minutes: s.minutes, body: s.body, config: Object.assign({}, s.config) };
-      if (key === 'prompt') { scene.kind = 'design'; scene.config = { template: plan.template }; }
-      if (key === 'show') { scene.config.prompt = plan.room; scene.note = plan.watch; }
+      if (key === 'show') { if (plan.room) scene.config.prompt = plan.room; if (plan.watch) scene.note = plan.watch; }
       if (key === 'check' && first) scene.config = questionConfig(first);
       scene.config = SL.cleanConfig(scene.kind, scene.config);
       return scene;
@@ -174,7 +178,7 @@
   }
 
   // What to seed for one week: the published plan if it fits, else the
-  // defaults written here, else null (the six parts are then the
+  // defaults written here, else null (the five-part hour is then the
   // builder's own fallback).
   function plan(week, agendaParts, turn, SL, published, minutes) {
     var got = published ? fromPublished(published, week, SL, minutes) : null;

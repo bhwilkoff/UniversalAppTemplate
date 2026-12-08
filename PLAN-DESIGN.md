@@ -152,10 +152,10 @@ Blank, Two columns, Timeline, Map (2×2), or Four parts (On the board also
 lists the course's own templates). Choosing a shape shows only the fields it
 needs, each named for what it holds: Left column and Right column; Start, End,
 and Marks (two to twelve); Left, Right, Bottom, and Top; or First part through
-Fourth part, which start filled with the plan's own four parts when it has
-exactly four besides breaks, or else the routine's (Your plans from last week,
-Try each app, Write your next round, Your questions), for the leader to
-change. **Heading** is the board's prompt; a breakout part uses what the rooms
+Fourth part, which start filled with the plan's other four parts when it has
+exactly four besides breaks (as it does when one part of the five-part hour
+becomes the board), or else empty for the leader to name, since no fixed list
+of four stands in for the five-part hour (December 8, 2026). **Heading** is the board's prompt; a breakout part uses what the rooms
 are for. The board in the Drive editor, and a small picture on the Plan page,
 show it as it will open; what a host draws ahead goes on top of it. The part
 keeps it as `board` ({ shape, labels, marks, prompt }), and a cohort's On the

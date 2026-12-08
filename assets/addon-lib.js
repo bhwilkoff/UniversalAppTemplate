@@ -73,14 +73,15 @@
   // and what "the session now" leads with. The panel is narrow, so it
   // shows one activity at a time and never hides the others.
   //   arrive  the session now, with the teacher's "what I heard"
-  //   show    the session now, with each group's order
-  //   check   the checks, with the two closing questions ready to ask
+  //   show    in groups, the session now, with each group's order; the
+  //           whole call trying each app (kind 'presenter'), the queue
+  //   check   the checks, with the closing question ready to ask
   //   others  the queue
   // In a group's room, that group's order leads whatever the clock says.
-  function panelPlan(partKey, room) {
+  function panelPlan(partKey, room, kind) {
     if (room === 'group') return { open: 'now', lead: 'groups', closingFirst: false };
     if (partKey === 'arrive') return { open: 'now', lead: 'heard', closingFirst: false };
-    if (partKey === 'show') return { open: 'now', lead: 'groups', closingFirst: false };
+    if (partKey === 'show' && kind !== 'presenter') return { open: 'now', lead: 'groups', closingFirst: false };
     if (partKey === 'check') return { open: 'checks', lead: null, closingFirst: true };
     return { open: 'queue', lead: null, closingFirst: false };
   }

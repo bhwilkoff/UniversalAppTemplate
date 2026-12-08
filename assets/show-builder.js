@@ -1,6 +1,6 @@
 // The class builder (research/notes/run-of-show-design.md, milestone R2):
 // each session's run of show on /teach/, as scenes in order, made from
-// COURSE.md's six parts or copied from last week, and edited, reordered,
+// the five-part hour or copied from last week, and edited, reordered,
 // previewed, or removed here before the session runs in Meet. The rules
 // are in ShowLib (show-lib.js) and in the database (migration
 // 20261004050000), which also keeps students from editing and keeps the
@@ -103,7 +103,7 @@
       if (!scenes.length && !readOnly) {
         var C = window.CurriculumLib, week = C && cohort.schedule !== 'custom' ? C.weekOf(session.number) : null;
         if (week != null && window.CurriculumSeed) start.appendChild(button(C.startLabel(week), 'btn-primary', startPlan));
-        if (cohort.schedule !== 'custom') start.appendChild(button('Start from the six parts', 'btn-secondary', startDefault));
+        if (cohort.schedule !== 'custom') start.appendChild(button('Start from the five parts', 'btn-secondary', startDefault));
         var from = S.copySource(opts.sessions, session, withScenes);
         if (from) start.appendChild(button('Copy ' + (cohort.schedule === 'custom' ? 'session ' : 'week ') + from.number + '’s run of show', 'btn-secondary', function () { copyFrom(from); }));
       }
@@ -505,10 +505,10 @@
           draw();
         }
         start.addEventListener('change', function () {
-          // Four parts start with the plan's own four parts, or the routine's.
+          // Four parts start with the plan's other four parts, when it has four.
           if (shapeKey() === 'parts' && inputs.every(function (x) { return !x.input.value.trim(); })) {
             var titles = scenes.filter(function (x) { return (!scene || x.id !== scene.id) && x.kind !== 'break'; }).map(function (x) { return x.title; });
-            BT.routineHeadings(titles).forEach(function (h, i) { inputs[i].input.value = h; });
+            (BT.routineHeadings(titles) || []).forEach(function (h, i) { inputs[i].input.value = h; });
           }
           fit(kindNow, false);
         });
@@ -654,10 +654,10 @@
       var rows = S.defaultShow(opts.agenda, opts.turn).map(function (x, i) {
         return Object.assign({ cohort_id: cohort.id, session_id: session.id, position: i }, x);
       });
-      say('Adding the six parts…');
+      say('Adding the five parts…');
       db.from('scenes').insert(rows).then(function (r) {
         if (r.error) { say('Not added: ' + r.error.message); return; }
-        say((window.CohortLib ? window.CohortLib.sessionName(session.number, cohort) : 'Week ' + session.number) + ' starts from the six parts. Change anything.');
+        say((window.CohortLib ? window.CohortLib.sessionName(session.number, cohort) : 'Week ' + session.number) + ' starts from the five parts. Change anything.');
         load();
       });
     }

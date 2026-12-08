@@ -69,11 +69,12 @@
   // ------------------------------------------------------------------
   // Templates for the design stage (R5): a few frames with the course's
   // own words in them, laid on an empty board when a design scene opens
-  // it. Each comes from the template repository: the fourth part of a
-  // session (COURSE.md, "Read one real prompt together, trying it
-  // first"), the three moves, write, play, publish (docs/path/
-  // 00-why-we-build.md, renamed October 5, 2026), and the
-  // three questions partners answer (COURSE.md, "Showing your work").
+  // it. Each comes from the template repository: reading one real prompt,
+  // trying it first (docs/path/talking-to-your-agent.md), an exercise a
+  // leader can choose for One move from the method, though it is no longer
+  // a part of the hour; the three moves, write, play, publish (docs/path/
+  // 00-why-we-build.md, renamed October 5, 2026); and the three questions
+  // partners answer (docs/path/showing-your-work.md).
   // Words by Claude, awaiting Ben's review.
   // ------------------------------------------------------------------
 

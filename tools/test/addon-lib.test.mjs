@@ -92,12 +92,17 @@ test('when two cohorts share a code, the one this person teaches wins, and it sa
 
 test('the panel opens the activity each part of the session needs', () => {
   assert.deepEqual(lib.panelPlan('arrive', 'main'), { open: 'now', lead: 'heard', closingFirst: false });
+  assert.deepEqual(lib.panelPlan('show', 'main', 'rooms'), { open: 'now', lead: 'groups', closingFirst: false });
   assert.deepEqual(lib.panelPlan('show', 'main'), { open: 'now', lead: 'groups', closingFirst: false });
+  // Try each app as the whole call opens the queue, with no groups' order.
+  assert.deepEqual(lib.panelPlan('show', 'main', 'presenter'), { open: 'queue', lead: null, closingFirst: false });
   assert.deepEqual(lib.panelPlan('check', 'main'), { open: 'checks', lead: null, closingFirst: true });
-  assert.equal(lib.panelPlan('prompt', 'main').open, 'queue');
+  assert.equal(lib.panelPlan('move', 'main').open, 'queue');
+  assert.equal(lib.panelPlan('start', 'main').open, 'queue');
   assert.equal(lib.panelPlan(null, 'main').open, 'queue');
   // In a group's room, the group's order leads whatever the clock says.
-  assert.deepEqual(lib.panelPlan('prompt', 'group'), { open: 'now', lead: 'groups', closingFirst: false });
+  assert.deepEqual(lib.panelPlan('move', 'group'), { open: 'now', lead: 'groups', closingFirst: false });
+  assert.deepEqual(lib.panelPlan('show', 'group', 'presenter'), { open: 'now', lead: 'groups', closingFirst: false });
 });
 
 test('a timer counts down to zero, and no timer is null', () => {
@@ -110,7 +115,7 @@ const check = { id: 'k1', state: 'open', prompt: 'Which stage are you on?', choi
 const words = { id: 'k2', state: 'open', prompt: 'What is still unclear?', choices: null, show_tally: false };
 const closed = { id: 'k3', state: 'closed', prompt: 'Old', choices: null, show_tally: false };
 const tallies = { k1: [{ choice: 1, answers: 3 }, { choice: 2, answers: 1 }] };
-const part = { key: 'value', name: 'One value at work', endsAt: 1000 };
+const part = { key: 'move', name: 'One move from the method', endsAt: 1000 };
 
 test('a part with no timer running has no end, never a timer that already ran out', () => {
   const v = lib.stageView({ part: { key: 'show', name: 'Show', endsAt: null } });
@@ -244,8 +249,8 @@ test('a part’s board setting rides along as the part’s id, and reaches the s
 
 test('a presenter on the main stage carries the audience’s part (R7)', () => {
   const items = [{ id: 'i1', user_id: 'u1', kind: 'app', url: 'https://bea.github.io/swap', note: null }];
-  const v = lib.stageView({ onStage: { kind: 'item', id: 'i1' }, items, names: { u1: 'Bea' }, audience: 'Listen for the value at work.' });
-  assert.equal(v.audience, 'Listen for the value at work.');
+  const v = lib.stageView({ onStage: { kind: 'item', id: 'i1' }, items, names: { u1: 'Bea' }, audience: 'Try it as the person it is for.' });
+  assert.equal(v.audience, 'Try it as the person it is for.');
   assert.deepEqual(lib.readStageMessage(lib.stageMessage(v)), v);
   assert.equal(lib.stageView({ onStage: { kind: 'item', id: 'i1' }, items, names: { u1: 'Bea' } }).audience, undefined);
 });

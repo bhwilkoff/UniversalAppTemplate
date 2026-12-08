@@ -14,7 +14,7 @@
     '/assets/teach-lib.js?v=20261022c',
     '/assets/path-lib.js',
     '/assets/home-lib.js?v=20261128a',
-    '/assets/cohort-lib.js?v=20261203rd',
+    '/assets/cohort-lib.js?v=20261208b',
     '/assets/exchange-lib.js?v=20261022a',
     '/assets/moment-feedback-lib.js?v=20261204m2'
   ];

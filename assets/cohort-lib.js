@@ -39,30 +39,28 @@
     return m ? m[1] + '/' + m[2] : null;
   }
 
-  // The live session's agenda, from the session shape Ben adopted from the
-  // teaching research (research/notes/facilitation-assessment-social-
-  // learning-notes.md, 6.1): arrive, show what you brought back in your
-  // group, one decision your values changed, read one real prompt trying
-  // first, and start, then check. Built for 75 minutes and scaled to the
-  // cohort's own session length. The page finds its tools by each part's
-  // key, never by its name or place, so the names, minutes, and order can
-  // change here alone (COURSE.md is the source; awaiting Ben's review).
-  // The six parts of every session and the break between them, as
-  // COURSE.md and docs/teaching/README.md in the template describe them,
-  // with that guide's minutes for 75. Sessions of an hour or less drop
-  // the break, as the guide says.
+  // The live session's agenda: the five-part hour the site teaches
+  // everywhere (/meet/#show, /teach/guide/, Ben's approval of the December 7
+  // audit on December 8, 2026; DECISIONS.md, "The default session is the
+  // five-part hour"). Built for 60 minutes and scaled to the cohort's own
+  // session length. The page finds its tools by each part's key, never by
+  // its name or place, so names, minutes, and order can change here alone:
+  //   arrive  your plans from last week (the panel leads with what the
+  //           leader heard)
+  //   move    one move from the method, this week's stage
+  //   show    try each app, the whole call with the queue (a cohort's leader
+  //           can make it In groups for groups of three)
+  //   start   write your next round, which the clock protects
+  //   check   your questions, in the panel
   var PARTS = [
-    { key: 'arrive', name: 'Arrive', minutes: 7, what: 'One line each in the chat: what you shipped this week, or where you are stuck. Then your leader says what they read in last week\u2019s checks, and what they changed because of it. Cameras are welcome, and never required.' }, // kit: content
-    { key: 'show', name: 'Show what you built', minutes: 25, what: 'In your group of three, about eight minutes each: say what you want to know, show it on the real device, and explain one decision with the agent closed. Partners ask one clarifying question, then answer three: where is it going, how is it going, and what is next. End by saying what you will do next, and whether the stage is ready or not yet.' }, // kit: content
-    { key: 'break', name: 'A short break', minutes: 3, what: 'Stretch, refill, and come back to the main session.' },
-    { key: 'value', name: 'One value at work', minutes: 6, what: 'Back together, one person shares a decision their values changed this week and what it cost them, and your leader names one thing they heard across the groups.' }, // kit: content
-    { key: 'prompt', name: 'Read one real prompt, trying first', minutes: 22, what: 'Write the prompt you would send for the situation on screen, compare it with a partner, and then see the real one and talk about the difference.' }, // kit: content
-    { key: 'start', name: 'Start', minutes: 9, what: 'Send this week\u2019s first prompt to your agent before you leave, with a room open for anyone who is stuck.' },
-    { key: 'check', name: 'Check for understanding', minutes: 3, what: 'Answer your leader\u2019s two questions privately, in your panel: this week\u2019s question, and what is still unclear.' }
+    { key: 'arrive', name: 'Your plans from last week', minutes: 6, what: 'Each person says what they set out to do and what actually happened. Your commits already know, so this part stays short.' }, // kit: content
+    { key: 'move', name: 'One move from the method', minutes: 8, what: 'Your leader teaches the move from this week\u2019s stage of the method, with one real moment from an app that taught it, and ends on the week\u2019s challenge.' }, // kit: content
+    { key: 'show', name: 'Try each app', minutes: 30, what: 'Open one another\u2019s apps on your own devices, as the person each one is for. The builder says the one thing they want to know, and you say what you did before you say what you think.' }, // kit: content
+    { key: 'start', name: 'Write your next round', minutes: 10, what: 'Before the call ends, write what you will try, what you will change, and how you will know it worked, in your own words, and then hand it to your agent. The clock protects this part.' }, // kit: content
+    { key: 'check', name: 'Your questions', minutes: 6, what: 'Whatever is still muddy, out loud or in your panel, with no grade attached.' }
   ];
   function agenda(minutes, parts) {
     parts = parts || PARTS;
-    if (minutes && minutes <= 60) parts = parts.filter(function (p) { return p.key !== 'break'; });
     var total = parts.reduce(function (n, p) { return n + p.minutes; }, 0);
     var want = minutes || total, scale = want / total, start = 0;
     return parts.map(function (p, i) {
@@ -174,7 +172,7 @@
   // the Meet add-on, which the hub cannot see either.
   // Whether a cohort runs the Human Shaped course (weekly) rather than its
   // leaders' own course on any subject (custom), where nothing assumes an
-  // app, the path's stages, or the course's six parts.
+  // app, the path's stages, or the course's five-part hour.
   function course(cohort) { return !cohort || cohort.schedule !== 'custom'; }
 
   // `more` carries what the site has recorded beyond the enrollment, each

@@ -24,9 +24,10 @@
 
   function kind(key) { return BY_KEY[key] || null; }
 
-  // COURSE.md's six parts (and the break) as the default run of show: the
-  // design's mapping from each part to a kind of scene.
-  var PART_KIND = { arrive: 'talk', show: 'rooms', 'break': 'break', value: 'presenter', prompt: 'talk', start: 'reflection', check: 'question' };
+  // The five-part hour (CohortLib.PARTS) as the default run of show: each
+  // part's kind of scene. Try each app is the whole call, with the queue;
+  // a leader who wants groups of three makes it In groups.
+  var PART_KIND = { arrive: 'talk', move: 'talk', show: 'presenter', start: 'reflection', check: 'question' };
 
   // The room's own scenes for the trio protocol: each builder's turn, in
   // its steps, with whole minutes that add up to about the rooms scene.
@@ -41,20 +42,20 @@
   }
 
   // agendaParts: CohortLib.agenda(session minutes), so the default fits
-  // the cohort's own session length. turn: LiveLib's trio steps, if the
-  // page has them.
+  // the cohort's own session length. turn: LiveLib's trio steps, for a part
+  // that runs in groups.
   function defaultShow(agendaParts, turn) {
     return (agendaParts || []).map(function (p) {
       var k = PART_KIND[p.key] || 'talk';
       var config = {};
       if (k === 'rooms') {
-        config.prompt = 'Show what you built on the real device, and explain one decision with the agent closed.';
+        config.prompt = 'Try each app as the person it is for, and say what you did before you say what you think.';
         var rs = roomScenes(turn, p.minutes, 3);
         if (rs.length) config.room_scenes = rs;
       }
-      if (k === 'presenter') config.prompt = 'Listen for the value at work, and what it cost.';
-      if (k === 'reflection') config.prompt = 'What is the first prompt you will send this week?';
-      if (k === 'question') config.prompt = 'What is still unclear for you?';
+      if (k === 'presenter') config.prompt = 'Try it as the person it is for, and say what you did before you say what you think.';
+      if (k === 'reflection') config.prompt = 'What will you try, what will you change, and how will you know it worked?';
+      if (k === 'question') config.prompt = 'What questions do you still have?';
       return { kind: k, title: p.name, minutes: p.minutes, body: p.what || null, config: config };
     });
   }

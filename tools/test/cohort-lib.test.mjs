@@ -50,11 +50,15 @@ test('the agenda fills exactly the session length', () => {
     assert.equal(a[0].start, 0);
   }
 });
-test('a 75 minute session keeps the course shape', () => {
-  assert.deepEqual(lib.agenda(75).map(p => p.minutes), [7, 25, 3, 6, 22, 9, 3]);
-  assert.deepEqual(lib.agenda(75).map(p => p.key), ['arrive', 'show', 'break', 'value', 'prompt', 'start', 'check']);
-  assert.ok(!lib.agenda(60).some(p => p.key === 'break'), 'an hour-long session has no break');
+test('the hour is five parts, and a 75 minute session keeps the same shape', () => {
+  assert.deepEqual(lib.agenda(60).map(p => p.minutes), [6, 8, 30, 10, 6]);
+  assert.deepEqual(lib.agenda(60).map(p => p.key), ['arrive', 'move', 'show', 'start', 'check']);
+  assert.deepEqual(lib.agenda(60).map(p => p.name), ['Your plans from last week', 'One move from the method', 'Try each app', 'Write your next round', 'Your questions']);
+  assert.deepEqual(lib.agenda(75).map(p => p.minutes), [8, 10, 38, 13, 6]);
+  assert.deepEqual(lib.agenda(75).map(p => p.key), lib.agenda(60).map(p => p.key), 'a longer session scales the same five parts');
+  assert.ok(!lib.agenda(90).some(p => p.key === 'break'), 'the hour has no break at any length');
   assert.equal(lib.agenda(75).reduce((n, p) => n + p.minutes, 0), 75);
+  assert.equal(lib.agenda().reduce((n, p) => n + p.minutes, 0), 60, 'built for sixty minutes');
 });
 test('each week points at its stages of the path', () => {
   assert.deepEqual(lib.stagesForWeek(1), ['00', '01']);
@@ -91,8 +95,9 @@ test('the part of the session comes from the clock, and a started timer wins', (
   assert.equal(lib.partNow(parts, start, at(-30)).key, 'arrive');
   assert.equal(lib.partNow(parts, start, at(-90)), null);
   assert.equal(lib.partNow(parts, start, at(3)).key, 'arrive');
-  assert.equal(lib.partNow(parts, start, at(7)).key, 'show');
-  assert.equal(lib.partNow(parts, start, at(31.9)).key, 'show');
+  assert.equal(lib.partNow(parts, start, at(8)).key, 'move');
+  assert.equal(lib.partNow(parts, start, at(18)).key, 'show');
+  assert.equal(lib.partNow(parts, start, at(55.9)).key, 'show');
   assert.equal(lib.partNow(parts, start, at(74)).key, 'check');
   assert.equal(lib.partNow(parts, start, at(65)).key, 'start');
   assert.equal(lib.partNow(parts, start, at(75)), null);

@@ -217,7 +217,7 @@ Deno.serve(
           if (st.error || !st.data || !st.data.current_scene) return null;
           const key = st.data.current_scene;
           // A scene the teacher wrote is named by its id; otherwise the
-          // show runs the six parts of the agenda, named by their keys.
+          // show runs the five-part hour of the agenda, named by its keys.
           const sc = await supabase.from('scenes').select('id, title, kind, minutes').eq('session_id', sessionId);
           // deno-lint-ignore no-explicit-any
           const own = sc.error ? null : (sc.data || []).find((x: any) => x.id === key) || null;

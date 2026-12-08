@@ -8,9 +8,9 @@
 // gives a teacher the moves: go to a scene, back and next, start or stop
 // the scene's clock, pin something on the main stage or follow the scene
 // again, edit a scene's words, and start a run of show of the session's
-// own from COURSE.md's six parts.
+// own from the five-part hour.
 //
-// A session with no run of show of its own runs on the six parts
+// A session with no run of show of its own runs on the five-part hour
 // (CohortLib.agenda), keyed by part. Before the show_state table exists,
 // `shared` is false and the page keeps its own place, as before R3.
 //
@@ -120,7 +120,7 @@
       });
     }
 
-    // A run of show of the session's own, from the six parts it is
+    // A run of show of the session's own, from the five parts it is
     // running on, so its scenes can be changed. Where the show is moves
     // to the same scene in the new run of show.
     function startOwn() {

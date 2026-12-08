@@ -34,6 +34,20 @@ There is no Details view (Ben, November 6, 2026: "It seems like all of that is l
 
 The page opens where the person is needed: a leader on Plan, a learner on Before, and anyone on Recording once it exists.
 
+## The default hour
+
+A session with no plan of its own, and the plan that **Start from the five parts** adds on Plan, is the five-part hour the site teaches on /meet/#show and in the leader's guide (Ben, December 8, 2026; DECISIONS.md, "The default session is the five-part hour"). Built for 60 minutes and scaled to the cohort's own length, with no break:
+
+| Part | Minutes in 60 | Kind |
+|---|---|---|
+| Your plans from last week | 6 | Talk |
+| One move from the method | 8 | Talk |
+| Try each app | 30 | Showing work, the whole call with the queue |
+| Write your next round | 10 | Writing |
+| Your questions | 6 | Question |
+
+The course's plan for a week (Start from the course's plan) fills the same five parts with that week's words: what each builder shows in Try each app and what the leader watches for, and the week's first question in Your questions. A leader with groups of three makes Try each app In groups; nothing else changes.
+
 ## The slide studio
 
 A part's slides are edited on the slide itself. Redesigned November 30, 2026 (Ben: "It should look like a highly polished presentation editor and text, icons, and other elements should be well chosen and not just there because we need the functionality"), after Keynote, Google Slides, Pitch, Beautiful.ai, Gamma, iA Presenter, and Notion, and measured in a real call: Meet's stage beside one video tile is about 765 by 430.

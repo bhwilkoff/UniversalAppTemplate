@@ -26,15 +26,26 @@ test('a session’s own run of show becomes the scenes, in order, each starting 
   assert.deepEqual(sc.map((s) => s.kind), ['talk', 'rooms', 'question'], 'a scene keeps its own kind');
   assert.equal(sc[1].kindName, 'In groups');
   assert.ok(S.layout(list, 'b').now.includes('rooms'), 'a scene of its own holds what its kind needs');
-  assert.deepEqual(S.scenes(parts).map((s) => s.kind), ['talk', 'rooms', 'break', 'presenter', 'design', 'reflection', 'question'], 'the six parts are unchanged');
+  assert.deepEqual(S.scenes(parts).map((s) => s.kind), ['talk', 'talk', 'presenter', 'reflection', 'question'], 'the five-part hour is unchanged');
 });
 
 test('each scene stands in for the part whose code it needs', () => {
   const list = S.fromRows(rows);
   assert.deepEqual(list.map((s, i) => S.partKeyOf(s, i)), ['arrive', 'show', 'check']);
   const p = S.scenes(parts);
-  assert.equal(S.partKeyOf(p[3], 3), 'value', 'a part is itself');
+  assert.equal(S.partKeyOf(p[1], 1), 'move', 'a part is itself');
   assert.equal(S.partKeyOf(null, 0), null);
+  // A plan like the live cohort's own: plans, Try each app as Showing work,
+  // the next round, and questions. Showing work stands in for Try each app,
+  // as In groups does; the panel tells them apart by kind.
+  const own = S.fromRows([
+    { id: 'p', position: 0, kind: 'talk', title: 'Your rounds from last week', minutes: 5 },
+    { id: 'm', position: 1, kind: 'talk', title: 'One move from the method', minutes: 8 },
+    { id: 't', position: 2, kind: 'presenter', title: 'Try each app', minutes: 30 },
+    { id: 'w', position: 3, kind: 'reflection', title: 'Write your next round', minutes: 11 },
+    { id: 'q', position: 4, kind: 'question', title: 'Your questions', minutes: 6 }
+  ]);
+  assert.deepEqual(own.map((s, i) => S.partKeyOf(s, i)), ['arrive', 'move', 'show', 'start', 'check']);
 });
 
 test('the current scene is the one the show names, and only if it is still there', () => {

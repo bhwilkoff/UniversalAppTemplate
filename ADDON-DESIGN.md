@@ -581,6 +581,17 @@ something, react, go to a room and back, bookmark a moment.
    screen; Back to the class; Bookmark this moment (not "mark", which names
    marking a path stage ready).
 
+## The five-part hour in the panel (December 8, 2026)
+
+Ben, December 8, 2026: "none of the older sessions or plans should stay if they contradict our updates. The goal of the audit was to solve for the whole site." A session with no plan of its own runs on the five-part hour (SESSION-DESIGN.md, The default hour), and the panel finds each part by its key (`CohortLib.PARTS`), or, for a part of a session's own plan, by its kind (`ShowViewLib.partKeyOf`):
+
+1. **Your plans from last week** (`arrive`, the first talk) leads Now with what the leader heard in last week's answers.
+2. **One move from the method** (`move`, any later talk) is the leader's slides; the panel opens nothing of its own.
+3. **Try each app** (`show`) is the whole call by default, a Showing work part: Now holds Who is ready to show, the queue, and no groups' order. When a leader makes it In groups, for groups of three in a cohort of eight or more, Now leads with each group's order, as before (`AddonLib.panelPlan` takes the part's kind).
+4. **Write your next round** (`start`) and **Your questions** (`check`) work as Writing and Question parts; Your questions puts the closing question first.
+
+There is no break and no board in the hour. A leader adds either as a part on the Plan page. *Check: `tools/test/addon-lib.test.mjs`, `tools/test/show-run.test.mjs`.*
+
 ## The stage flows from person to person (November 18, 2026)
 
 Ben, after Week 3: "We are actually trying to allow for the activity to continue and to flow from one person to another without having to leave a massive main stage slide on the screen," and "make it so that the stage itself simply converts from a slide to the app that is being demoed or the screen share that someone requests to do."

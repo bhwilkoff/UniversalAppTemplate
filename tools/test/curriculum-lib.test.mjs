@@ -29,25 +29,26 @@ test('every week’s run of show passes the class builder’s own check', () => 
   }
 });
 
-test('each week has its design stage, room prompt, watch note, and question', () => {
+test('each week puts what to show and what to watch for in Try each app, and its question in Your questions', () => {
   for (const w of weeks) {
     const show = K.weekShow(w, agenda, L.TURN, S);
-    const design = show.find(s => s.kind === 'design');
-    assert.ok(design && B.template(design.config.template), 'week ' + w + ' design template exists');
-    const rooms = show.find(s => s.kind === 'rooms');
-    assert.equal(rooms.config.prompt, K.WEEKS[w].room);
-    assert.ok(rooms.config.room_scenes.length, 'the trio steps stay in the room');
-    assert.equal(rooms.note, K.WEEKS[w].watch);
+    assert.deepEqual(show.map(s => s.title), ['Your plans from last week', 'One move from the method', 'Try each app', 'Write your next round', 'Your questions'], 'week ' + w + ' is the five-part hour');
+    assert.deepEqual(show.map(s => s.kind), ['talk', 'talk', 'presenter', 'reflection', 'question']);
+    const apps = show.find(s => s.title === 'Try each app');
+    assert.equal(apps.config.prompt, K.WEEKS[w].room);
+    if (K.WEEKS[w].watch) assert.equal(apps.note, K.WEEKS[w].watch); else assert.equal(apps.note, undefined);
+    assert.ok(!show.some(s => s.kind === 'design' || s.kind === 'rooms'), 'no board and no rooms of the old hour');
     const q = show.find(s => s.kind === 'question');
     assert.equal(q.config.prompt, K.WEEKS[w].questions[0].prompt);
+    assert.equal(show.find(s => s.kind === 'reflection').config.prompt, 'What will you try, what will you change, and how will you know it worked?');
   }
-  assert.equal(K.weekShow(1, agenda, L.TURN, S).find(s => s.kind === 'design').config.template, 'problem-tests');
 });
 
-test('a shorter session still fits, without its break', () => {
+test('a shorter session still fits, with the same five parts', () => {
   const short = C.agenda(60);
   const show = K.weekShow(2, short, L.TURN, S);
   assert.equal(S.total(show), 60);
+  assert.deepEqual(show.map(s => s.minutes), [6, 8, 30, 10, 6]);
   assert.ok(!show.some(s => s.kind === 'break'));
   for (const s of show) assert.equal(S.problem(s), null);
 });
@@ -77,7 +78,7 @@ test('a published week that does not fit falls back to the defaults', () => {
   const bad = { weeks: { 2: [{ kind: 'board', title: 'Old name', minutes: 5 }] } };
   const got = K.plan(2, agenda, L.TURN, S, bad);
   assert.equal(got.from, 'defaults');
-  assert.equal(got.scenes.find(s => s.kind === 'design').config.template, K.WEEKS[2].template);
+  assert.equal(got.scenes.find(s => s.kind === 'presenter').config.prompt, K.WEEKS[2].room);
   assert.equal(K.plan(7, agenda, L.TURN, S, null), null);
 });
 
@@ -132,7 +133,7 @@ test('the fallback is the published plan: same board, rooms, note, and questions
     const mine = K.WEEKS[key];
     assert.ok(mine, 'week ' + key);
     const design = w.scenes.find(s => s.kind === 'design');
-    const rooms = w.scenes.find(s => s.kind === 'rooms');
+    const rooms = w.scenes.find(s => s.kind === 'rooms') || w.scenes.find(s => s.kind === 'presenter');
     assert.equal(mine.template, design ? design.config.template : 'questions', 'week ' + key + ' board');
     assert.equal(mine.room, rooms.config.prompt, 'week ' + key + ' room');
     assert.equal(mine.watch, rooms.note || '', 'week ' + key + ' note');

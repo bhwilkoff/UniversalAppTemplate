@@ -468,7 +468,7 @@
         S.session = named || chosen || (t.live ? t.next : (t.next || t.current)) || ss[0];
         S.prev = ss.filter(function (x) { return x.number === S.session.number - 1; })[0] || null;
         // A cohort on its leaders' own subject never runs on the Human Shaped
-        // course's six parts: a session with no plan of its own has none.
+        // course's five-part hour: a session with no plan of its own has none.
         S.parts = lib.course && !lib.course(cohort) ? [] : lib.agenda(cohort.session_minutes);
         var since = S.prev && S.prev.starts_at ? S.prev.starts_at : new Date(Date.now() - 8 * 86400000).toISOString();
         // Leaders' notes for each part, which only leaders can read (found
@@ -545,7 +545,7 @@
         off.push('cue-talk', 'cue-rooms');
         if (!S.groups.length) off.push('rooms', 'cue-rooms', 'brought');
         var list = S.list || S.parts || [];
-        if (!list.some(function (x) { return x.kind === 'design' || x.key === 'prompt'; })) off.push('design');
+        if (!list.some(function (x) { return x.kind === 'design'; })) off.push('design');
         return off;
       },
       stuck: window.CurriculumPagesLib && S.session && S.cohort.schedule !== 'custom' ? window.CurriculumPagesLib.stuckFor(S.session.number) : null,
@@ -2130,9 +2130,10 @@
     if (!S.show || (!force && key === S.drawnPart)) return;
     S.drawnPart = key;
     var list = S.list || S.parts;
-    S.plan = A.panelPlan(V ? V.partKeyOf(part, list.indexOf(part)) : key, S.room.room);
-    // In a trio's own room, its order leads whatever the main room is doing.
-    var rooms = list.filter(function (s) { return (V ? V.partKeyOf(s, list.indexOf(s)) : s.key) === 'show'; })[0];
+    var kind = part ? part.kind || (V && V.PART_KIND[part.key]) || null : null;
+    S.plan = A.panelPlan(V ? V.partKeyOf(part, list.indexOf(part)) : key, S.room.room, kind);
+    // In a group's own room, its order leads whatever the main room is doing.
+    var rooms = list.filter(function (s) { return (s.kind || (V && V.PART_KIND[s.key])) === 'rooms'; })[0];
     S.show.update(S.room.room === 'group' && rooms ? rooms.key : key);
     drawRunInfo();
     drawNowActivity();
@@ -2379,8 +2380,9 @@
     if (!box.hidden) box.appendChild(stageToggle('rooms', undefined, 'Put the rooms on the main stage', 'Take the rooms off the main stage'));
   }
 
-  // The rooms scene the rehearsal rooms run (R6): the current scene when
-  // it is one, or else the run of show's first, or the six parts' own.
+  // The rooms scene the group rooms run (R6): the current scene when it is
+  // one, or else the run of show's first. The five-part hour has none of its
+  // own: Try each app is the whole call unless a leader makes it In groups.
   function roomsScene() {
     var list = V ? V.scenes(S.list || S.parts) : [];
     var now = S.session ? partNow() : null;
@@ -2389,8 +2391,8 @@
   }
   function roomsPrompt() { var r = roomsScene(); return r && r.config && r.config.prompt ? r.config.prompt : null; }
 
-  // During "Show what you built", and always in a group's room:
-  // each group's order this week, and each builder's question.
+  // During an In groups part, and always in a group's room: each group's
+  // order this week, and each builder's question.
   function drawGroups(box) {
     var groups = S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })
       : S.teaching ? S.groups : S.groups.filter(function (g) { return g.group_members.some(function (m) { return m.user_id === S.me.id; }); });

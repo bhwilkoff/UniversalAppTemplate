@@ -901,10 +901,10 @@
       headF.hidden = sel.value === 'blank';
     }
     sel.addEventListener('change', function () {
-      // Four parts start with the plan's own four parts, or the routine's.
+      // Four parts start with the plan's other four parts, when it has four.
       if (sel.value === 'parts' && labels.every(function (x) { return !x.t.value.trim(); })) {
         var titles = plan.parts.filter(function (x) { return x.id !== p.id && x.kind !== 'clock'; }).map(function (x) { return x.title; });
-        BT.routineHeadings(titles).forEach(function (h, i) { labels[i].t.value = h; });
+        (BT.routineHeadings(titles) || []).forEach(function (h, i) { labels[i].t.value = h; });
       }
       fit(); read(); keep(); changed();
     });

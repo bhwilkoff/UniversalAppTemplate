@@ -14,7 +14,8 @@ test('the welcome carries the cohort, the week, the challenge, and how we begin'
   assert.equal(W.week, 2);
   assert.equal(W.title, 'Prove it');
   assert.equal(W.challenge, 'Ship the first screen.');
-  assert.equal(W.first.name, 'Arrive');
+  assert.equal(W.first.name, 'Your plans from last week');
+  assert.match(W.first.what, /what they set out to do/);
   assert.equal(C.welcome(cohort, { number: 3, title: 'Week 3' }, []).title, null);
   assert.equal(C.welcome(cohort, { number: 3 }, []).challenge, null);
   assert.equal(C.welcome(null, session, []), null);
@@ -22,12 +23,12 @@ test('the welcome carries the cohort, the week, the challenge, and how we begin'
 
 test('before any part begins, the stage shows the welcome', () => {
   assert.equal(A.stageView({ welcome: W }).mode, 'welcome');
-  assert.equal(A.stageView({ welcome: W, part: { key: 'arrive', name: 'Arrive', endsAt: null } }).mode, 'part');
+  assert.equal(A.stageView({ welcome: W, part: { key: 'arrive', name: 'Your plans from last week', endsAt: null } }).mode, 'part');
   assert.equal(A.stageView({}).mode, 'part');
 });
 
 test('the teacher can put the welcome back on the stage during a part', () => {
-  const v = A.stageView({ welcome: W, part: { key: 'show', name: 'Show', endsAt: 5 }, onStage: { kind: 'welcome' } });
+  const v = A.stageView({ welcome: W, part: { key: 'show', name: 'Try each app', endsAt: 5 }, onStage: { kind: 'welcome' } });
   assert.equal(v.mode, 'welcome');
   assert.equal(v.welcome.challenge, 'Ship the first screen.');
 });

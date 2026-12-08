@@ -6,17 +6,21 @@ const S = require('../../assets/show-lib.js');
 const C = require('../../assets/cohort-lib.js');
 const L = require('../../assets/live-lib.js');
 
-test('the default run of show is COURSE.md’s parts, as scenes, filling the session', () => {
+test('the default run of show is the five-part hour, as scenes, filling the session', () => {
   const show = S.defaultShow(C.agenda(90), L.TURN);
-  assert.deepEqual(show.map((s) => s.kind), ['talk', 'rooms', 'break', 'presenter', 'talk', 'reflection', 'question']);
-  assert.equal(show[0].title, 'Arrive');
+  assert.deepEqual(show.map((s) => s.kind), ['talk', 'talk', 'presenter', 'reflection', 'question']);
+  assert.deepEqual(show.map((s) => s.title), ['Your plans from last week', 'One move from the method', 'Try each app', 'Write your next round', 'Your questions']);
   assert.equal(S.total(show), 90);
   show.forEach((s) => assert.equal(S.problem(s), null, s.title));
-  const rooms = show[1];
-  assert.equal(rooms.config.room_scenes.length, L.TURN.length);
-  assert.equal(rooms.config.room_scenes[0].title, 'Their question');
-  // A short session drops the break, as the teaching guide says.
-  assert.ok(!S.defaultShow(C.agenda(60), L.TURN).some((s) => s.kind === 'break'));
+  // Try each app is the whole call, with the queue: what the audience does.
+  assert.match(show[2].config.prompt, /as the person it is for/);
+  assert.equal(show[4].config.prompt, 'What questions do you still have?');
+  assert.ok(!S.defaultShow(C.agenda(60), L.TURN).some((s) => s.kind === 'break' || s.kind === 'rooms'));
+  assert.equal(S.total(S.defaultShow(C.agenda(60), L.TURN)), 60);
+  // A part a leader runs in groups still splits its minutes into each turn's steps.
+  const rs = S.roomScenes(L.TURN, 27, 3);
+  assert.equal(rs.length, L.TURN.length);
+  assert.equal(rs[0].title, 'Their question');
 });
 
 test('a scene is checked the way the database checks it', () => {

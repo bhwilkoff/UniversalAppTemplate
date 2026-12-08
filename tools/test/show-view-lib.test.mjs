@@ -6,11 +6,13 @@ const S = require('../../assets/show-view-lib.js');
 const C = require('../../assets/cohort-lib.js');
 
 const parts = C.agenda(90);
+// The same hour with Try each app in groups, as a cohort of eight or more runs it.
+const inGroups = parts.map((p) => (p.key === 'show' ? { ...p, kind: 'rooms' } : p));
 
 test('every part of the session becomes a scene of one kind', () => {
   const sc = S.scenes(parts);
   assert.equal(sc.length, parts.length);
-  assert.deepEqual(sc.map((s) => s.kind), ['talk', 'rooms', 'break', 'presenter', 'design', 'reflection', 'question']);
+  assert.deepEqual(sc.map((s) => s.kind), ['talk', 'talk', 'presenter', 'reflection', 'question']);
   for (const s of sc) {
     assert.ok(S.KINDS[s.kind], s.key);
     assert.ok(s.kindLine.length > 10, s.key);
@@ -18,8 +20,8 @@ test('every part of the session becomes a scene of one kind', () => {
 });
 
 test('the timeline marks done, now, next, and later', () => {
-  const t = S.timeline(parts, 'value');
-  assert.deepEqual(t.map((s) => s.state), ['done', 'done', 'done', 'now', 'next', 'later', 'later']);
+  const t = S.timeline(parts, 'move');
+  assert.deepEqual(t.map((s) => s.state), ['done', 'now', 'next', 'later', 'later']);
   const before = S.timeline(parts, null);
   assert.equal(before[0].state, 'next');
   assert.ok(before.slice(1).every((s) => s.state === 'later'));
@@ -40,21 +42,22 @@ test('each scene holds what it needs, and nothing is out of reach', () => {
 });
 
 test('the rooms scene brings the rooms forward, and only the teacher gets the cue', () => {
-  const t = S.layout(parts, 'show', { teaching: true });
+  const t = S.layout(inGroups, 'show', { teaching: true });
   assert.ok(t.now.includes('rooms') && t.now.includes('cue-rooms') && t.now.includes('brought'));
-  const s = S.layout(parts, 'show', { teaching: false });
+  const s = S.layout(inGroups, 'show', { teaching: false });
   assert.ok(s.now.includes('rooms'));
   assert.ok(!s.now.includes('cue-rooms') && !s.anytime.includes('cue-rooms'));
 });
 
 test('the presenter scene brings the wings forward, and the question scene the questions', () => {
-  assert.ok(S.layout(parts, 'value', { teaching: false }).now.includes('wings'));
+  assert.ok(S.layout(parts, 'show', { teaching: false }).now.includes('wings'), 'Try each app is the whole call, with the queue');
+  assert.ok(!S.layout(parts, 'show', { teaching: true }).now.includes('cue-rooms'));
   assert.ok(S.layout(parts, 'check', { teaching: false }).now.includes('questions'));
   assert.ok(S.layout(parts, 'check', { teaching: false }).anytime.includes('wings'));
 });
 
 test('a page only places the parts it has', () => {
-  const l = S.layout(parts, 'show', { teaching: true, available: ['clock', 'rooms'] });
+  const l = S.layout(inGroups, 'show', { teaching: true, available: ['clock', 'rooms'] });
   assert.deepEqual(l.now, ['clock', 'rooms']);
   assert.deepEqual(l.anytime, []);
 });
@@ -72,7 +75,7 @@ test('each part explains itself in one plain line, on each side', () => {
 });
 
 test('the next scene follows the current one, and the first comes before any', () => {
-  assert.equal(S.nextScene(parts, 'show').key, 'break');
+  assert.equal(S.nextScene(parts, 'show').key, 'start');
   assert.equal(S.nextScene(parts, 'check'), null);
   assert.equal(S.nextScene(parts, null).key, 'arrive');
   assert.equal(S.minutesText(25), '25 min');
@@ -81,9 +84,10 @@ test('the next scene follows the current one, and the first comes before any', (
 
 test('the shared drawing scene is named in plain words (On the board), and the main stage keeps its name', () => {
   assert.equal(S.KINDS.design.name, 'On the board');
-  assert.equal(S.PART_KIND.prompt, 'design');
+  assert.equal(S.PART_KIND.prompt, undefined, 'the old hour’s board part is gone');
   assert.ok(!S.KINDS.board);
-  assert.ok(S.layout(parts, 'prompt', { teaching: false }).now.includes('design'));
+  const withBoard = parts.map((p) => (p.key === 'move' ? { ...p, kind: 'design' } : p));
+  assert.ok(S.layout(withBoard, 'move', { teaching: false }).now.includes('design'));
   assert.ok(S.WORDS.some((w) => w.name === 'Main stage'));
 });
 
@@ -94,12 +98,12 @@ test('the main stage says whose work is on it, and the audience their part (R7)'
     { id: 'i2', user_id: 'me', url: 'https://me.github.io/app', note: null, state: 'waiting', created_at: '2026-10-20T23:01:00Z' },
     { id: 'i3', user_id: 'cal', url: 'https://cal.github.io/x', note: null, state: 'shown', created_at: '2026-10-20T22:59:00Z' }
   ];
-  const scene = { kind: 'presenter', config: { prompt: 'Listen for the value at work, and what it cost.' } };
+  const scene = { kind: 'presenter', config: { prompt: 'Try it as the person it is for, and say what you did before you say what you think.' } };
   const nameOf = (id) => ({ bea: 'Bea', cal: 'Cal' })[id] || 'Someone';
   const label = (i) => 'Work at ' + i.url;
   const theirs = V.onStageNow({ stage: 'presenter', stage_ref: 'i1' }, items, scene, 'me', nameOf, label);
   assert.equal(theirs.line, 'Bea is presenting.');
-  assert.equal(theirs.audience, 'Listen for the value at work, and what it cost.');
+  assert.equal(theirs.audience, 'Try it as the person it is for, and say what you did before you say what you think.');
   assert.equal(theirs.what, 'Work at https://bea.github.io/swap');
   assert.equal(theirs.note, 'The new list');
   const mine = V.onStageNow({ stage: 'presenter', stage_ref: 'i2' }, items, scene, 'me', nameOf, label);

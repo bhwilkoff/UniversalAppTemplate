@@ -8,9 +8,6 @@
 // the editors' pictures of it. Nothing here touches the page, the network,
 // or Excalidraw. Tested in tools/test/board-templates-lib.test.mjs.
 (function (root) {
-  // The four parts of a session (the template's docs/teaching/
-  // leading-a-session.md, "The four parts").
-  var ROUTINE = ['Your plans from last week', 'Try each app', 'Write your next round', 'Your questions'];
 
   // labels: how many the leader types, and what each field is called.
   var SHAPES = [
@@ -62,12 +59,15 @@
     return null;
   }
 
-  // Four parts' headings when the leader chooses it: the plan's own four parts
-  // (its titles, breaks left out) when it has exactly four, or else the
-  // routine's.
+  // Four parts' headings when the leader chooses it: the plan's other parts
+  // (their titles, breaks left out) when there are exactly four, as there are
+  // when one part of the five-part hour becomes the board, or else null and
+  // the leader names them. The session has five parts, so no fixed list of
+  // four stands in for it (DECISIONS.md, "The default session is the
+  // five-part hour").
   function routineHeadings(titles) {
     var t = (titles || []).map(function (x) { return str(x, LABEL_MAX); }).filter(Boolean);
-    return t.length === 4 ? t : ROUTINE.slice();
+    return t.length === 4 ? t : null;
   }
 
   // What a cohort part's board starts from: its board setting, headed by its
@@ -222,7 +222,7 @@
   }
 
   var lib = {
-    ROUTINE: ROUTINE, SHAPES: SHAPES, MARKS: MARKS, shape: shape, clean: clean, problem: problem, routineHeadings: routineHeadings,
+    SHAPES: SHAPES, MARKS: MARKS, shape: shape, clean: clean, problem: problem, routineHeadings: routineHeadings,
     fromScene: fromScene, elements: elements, isTemplate: isTemplate, needed: needed, svg: svg, says: says
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
