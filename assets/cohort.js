@@ -110,7 +110,7 @@
     var log = el('div', 'commits');
     card.appendChild(log);
     if (!repo) { log.appendChild(el('p', 'small', 'No repository shared yet.')); return card; }
-    log.appendChild(el('p', 'small', 'Reading recent work from GitHub…'));
+    window.UI.skeleton(log, 'recent work');
     commits(repo).then(function (d) {
       log.replaceChildren();
       if (d.missing) return log.appendChild(el('p', 'small', 'This repository is private or has moved, so its recent work cannot be shown here.'));
@@ -352,7 +352,7 @@
         });
       });
       });
-    }).catch(function (err) { fail('Something went wrong: ' + (err && err.message ? err.message : 'no details') + '.'); });
+    }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
   }
 
   // The last week (H5): the cohort's public showing, if its teacher

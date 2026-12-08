@@ -79,7 +79,7 @@
       var session = s.data && s.data.session;
       if (!session) return show_('signed-out');
       drawOwnApp(session.user.id);
-    }).catch(function (e) { fail('Something went wrong: ' + (e && e.message ? e.message : 'no details') + '.'); });
+    }).catch(function (e) { fail('This could not load: ' + (e && e.message ? e.message : 'no details') + '.'); });
   }
   root.querySelector('[data-reload]').addEventListener('click', load);
   load();

@@ -137,7 +137,7 @@
           if (o.onAdded) o.onAdded();
         });
       }).catch(function (e) {
-        o.status('The pages could not be placed: ' + (e && e.message ? e.message : 'something went wrong') + '.');
+        o.status('The pages could not be placed: ' + (e && e.message ? e.message : 'no details') + '.');
       }).then(function () { busy = false; });
     }
 

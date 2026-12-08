@@ -50,13 +50,17 @@
   var MAX = 2000;
 
   // What a person shares from their own AI agent is marked as AI, in
-  // the message itself, so it reads that way on GitHub too.
-  var AI_MARK = '🤖 From my AI agent:';
+  // the message itself, so it reads that way on GitHub too: in plain
+  // words, no emoji (DESIGN-KIT.md). Messages written before December 8,
+  // 2026 began with a robot emoji, and still read as AI.
+  var AI_MARK = 'From my AI agent:';
+  var OLD_MARK = '\uD83E\uDD16 From my AI agent:';
   function aiBody(text) { return AI_MARK + '\n\n' + String(text || '').trim(); }
   function readAi(text) {
     var t = String(text || '');
-    if (t.indexOf(AI_MARK) !== 0) return { ai: false, text: t };
-    return { ai: true, text: t.slice(AI_MARK.length).replace(/^\s+/, '') };
+    var mark = t.indexOf(AI_MARK) === 0 ? AI_MARK : t.indexOf(OLD_MARK) === 0 ? OLD_MARK : null;
+    if (!mark) return { ai: false, text: t };
+    return { ai: true, text: t.slice(mark.length).replace(/^\s+/, '') };
   }
 
   // A message to post, or null when it is empty or too long.

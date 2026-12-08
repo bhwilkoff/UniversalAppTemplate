@@ -11,7 +11,7 @@
   var SCRIPTS = [
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js',
     '/assets/hub-config.js?v=20261202b',
-    '/assets/teach-lib.js?v=20261022c',
+    '/assets/teach-lib.js?v=20261208e',
     '/assets/path-lib.js',
     '/assets/home-lib.js?v=20261128a',
     '/assets/cohort-lib.js?v=20261208b',

@@ -39,6 +39,13 @@
     if (current && current.schedule === 'custom') return 'session ' + Number(n);
     return Number(n) === 0 ? 'the prep session' : 'week ' + n;
   }
+  // A learner's fact beside their name: an icon and the words, no box.
+  function fact(yes, words) {
+    var f = el('span', 'person-fact' + (yes ? ' is-yes' : ''));
+    f.appendChild(U.icon(yes ? 'check-circle' : 'circle-dashed'));
+    f.appendChild(document.createTextNode(words));
+    return f;
+  }
 
   function drawFacts(c, sessions, people) {
     var when = c.session_weekday != null && c.session_time ? lib.scheduleText(c, Intl.DateTimeFormat().resolvedOptions().timeZone).replace(/\.$/, '').replace(/, for \d+ minutes/, '') : null;
@@ -57,7 +64,7 @@
     var bar = $('[data-overview-toolbar]');
     bar.replaceChildren();
     if (c.status === 'draft') {
-      bar.appendChild(U.button('Open for joining', 'btn-primary', function (e) {
+      bar.appendChild(U.button('Open the cohort', 'btn-primary', function (e) {
         e.target.disabled = true;
         db.from('cohorts').update({ status: 'open' }).eq('id', c.id).select('id').then(function (r) {
           if (r.error) { e.target.disabled = false; return say('[data-detail-message]', 'Not opened: ' + r.error.message); }
@@ -346,8 +353,8 @@ if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles(); location.assign
         var box = $('[data-facts-for="' + p.user_id + '"]');
         if (!box) return;
         box.replaceChildren();
-        if (hasPrep) box.appendChild(el('span', 'person-fact' + (answered[p.user_id] ? ' is-yes' : ''), (answered[p.user_id] ? 'Answered ' : 'Not yet: ') + sessionPhrase(next.number) + ' pre-work'));
-        if (shown[p.user_id]) box.appendChild(el('span', 'person-fact is-yes', 'Has shown their work'));
+        if (hasPrep) box.appendChild(fact(answered[p.user_id], (answered[p.user_id] ? 'Answered ' : 'Not yet: ') + sessionPhrase(next.number) + ' pre-work'));
+        if (shown[p.user_id]) box.appendChild(fact(true, 'Has shown their work'));
       });
       var count = Object.keys(answered).length;
       needs.set('prep', hasPrep && count ? { count: count, text: count + ' of ' + learners.length + ' answered the ' + sessionPhrase(next.number) + ' pre-work', href: C.sessionUrl(current.slug, next.number) + '&t=before', action: 'Read them' } : null);

@@ -85,6 +85,55 @@ light and dark.
 
 ## The parts
 
+### Tokens
+Every value a page's look depends on is a token in `:root` of
+`assets/site.css`, so a new rule is consistent by default. A rule that needs
+a value no token has adds the token here and in `:root` first; a value kept
+for one part's own geometry (a phone screenshot's corner, a 2px bar) says so
+in a comment. Ben, December 8, 2026: "We need to ensure all of the design
+patterns are both consistent and yield the best user experience."
+
+- **Type**: `--text-xs` 12.8px, `--text-sm` 14px, `--text-md` 15.2px (meta
+  lines, rows, small print), `--text-base` 17px (reading, buttons), `--text-lg`
+  19.2px, `--text-xl` 21.6px, `--text-2xl` 24.8px; headlines that grow with
+  the window: `--text-heading` (h2), `--text-band` (a band's headline),
+  `--text-title` (every page's h1). Sizes on the main stage follow the stage
+  (`vmin`, `cqi`), not these.
+- **Weight**: `--weight-display` 680 (headings, numbers said large, the
+  wordmark), `--weight-strong` 600 (labels, anything bold, the current item in
+  a row of links), `--weight-body` 400 (reading, and the other items in a row
+  of links). No other weight, outside Meet.
+- **Space**: steps of 4px, with a half step between the small ones:
+  `--space-0-5` 2px, `--space-1` 4px, `--space-1-5` 6px, `--space-2` 8px,
+  `--space-2-5` 10px, `--space-3` 12px, `--space-4` 16px, `--space-4-5` 20px,
+  `--space-5` 24px, `--space-6` 32px, `--space-6-5` 40px, `--space-7` 48px,
+  `--space-8` 64px. A gap that grows with the window is a `clamp()` of plain
+  lengths.
+- **Corners**: `--radius-sm` 6px (a tag), `--radius-md` 10px (a control, a
+  field, a small box), `--radius-lg` 14px (a card; `--radius` is the same, and
+  the Meet panel sets its own), `--panel-radius` 28px (an inset panel).
+  Round things (avatars, round buttons) are round.
+- **Shadows**: `--shadow-control` (a choice pressed in), `--shadow-menu` (a
+  menu or popover over the page), `--shadow-stage` (anything over the main
+  stage or a video), `--shadow-picture` (a screenshot lifted off the page).
+  A ring that marks focus or a selection is a border, not a shadow.
+- **Color**: the theme colors (`--paper`, `--surface`, `--card`, `--ink`,
+  `--muted`, `--rule`, `--edge`, `--accent`, `--danger`, the band's four) and
+  the fixed ones that stay the same in both themes, for things drawn on their
+  own ground: `--forest`, `--thistle`, `--white`, `--black`, `--night`,
+  `--night-ink`, `--night-muted`, `--paper-muted`, `--paper-rule`, `--note`,
+  `--agree`, `--mint`, `--sun`, `--warning`. One red: `--danger`. A tint is a
+  `color-mix()` of a token. Printed sheets keep their paper colors.
+- **Breakpoints**: 40rem, 48rem, 56rem, and 64rem, each a `min-width`, or a
+  `max-width` one hundredth below (39.99rem). The site's menu keeps a row of
+  its own below 64rem and joins the wordmark's row from 64rem.
+
+The Meet panel and the parts drawn in Meet (the open room, the slide studio,
+the guide over Meet) wear Meet's own type, weights, and shapes
+(ADDON-DESIGN.md); the Meet panel also keeps Meet's colors. *Check:
+`tools/test/design-kit.test.mjs` refuses a raw color, a fourth weight, or
+another breakpoint.*
+
 ### Page header (R§6.1)
 Crumbs → `h1` naming the thing (its real name, never a slogan, and no
 full stop: "Teaching", not "Run a cohort.") → one line with its status and
@@ -224,8 +273,10 @@ button's label never flips to carry a result.
 ### Notice — `.ui-notice` (R§6.15)
 The home of the sentences the writing rules allow, one per page: a
 warning (icon, bold first line) or a refusal (lock icon). A tinted inset
-panel with no stripe. Live-session signals are the one exception to one
-per page.
+panel with no stripe: the icon (`UI.icon('warning-circle')` or
+`'lock-simple'`) first, then the words, the first line in `<strong>`.
+`.notice` is the older name for the same part and draws the same. Live-session
+signals are the one exception to one per page.
 
 ### Page gate — `UI.gate(kind)` (R§6.15)
 The whole page closed or empty, one fixed line and one action each:

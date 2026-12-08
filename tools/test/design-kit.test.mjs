@@ -158,3 +158,65 @@ test('no page or script breaks a rule the kit can check', () => {
   const all = scripts.concat(pages.filter((f) => !READING.has(f))).flatMap((f) => problems(shown(f), f));
   assert.deepEqual(all, []);
 });
+
+// The tokens (DESIGN-KIT.md, Tokens): colors come from :root, three weights,
+// four breakpoints. The Meet panel wears Meet's own colors, type, and shapes
+// (ADDON-DESIGN.md), and the add-on's parts drawn in Meet keep Meet's weights;
+// a printed sheet keeps its paper colors. A rule outside those that needs a
+// new value adds a token first.
+const MEET_PANEL = /\.p2|\.addon-panel|\.pc-|\.pc\b|\.ctl/;
+const IN_MEET = /\.p2|\.addon-panel|\.pc-|\.pc\b|\.ctl|\.open-|\.studio|\.kp-|\.kinetic|\.hs-guide|\.coach|\.board-card|\.roster-say|\.stage-corner|\.excalidraw/;
+const PAPER = /\.sheet|\.kit-sheet|\.card-sheet/;
+const BREAKPOINTS = new Set(['40rem', '48rem', '56rem', '64rem', '39.99rem', '47.99rem', '55.99rem', '63.99rem']);
+function cssRules(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, (c) => ' '.repeat(c.length));
+  const out = []; const stack = []; let start = 0;
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === '{') {
+      const head = src.slice(start, i).trim();
+      if (head.startsWith('@')) { stack.push(head); start = i + 1; continue; }
+      const end = src.indexOf('}', i);
+      out.push({ sel: head, at: stack.join(' '), body: src.slice(i + 1, end) });
+      i = end; start = end + 1;
+    } else if (src[i] === '}') { stack.pop(); start = i + 1; }
+  }
+  return out;
+}
+function tokenProblems(css) {
+  const out = [];
+  for (const r of cssRules(css)) {
+    if (/:root/.test(r.sel) || /keyframes/.test(r.at)) continue;
+    const paper = PAPER.test(r.sel) || /\bprint\b/.test(r.at);
+    for (const m of r.body.matchAll(/([a-z-]+)\s*:\s*([^;]+)/g)) {
+      const [, prop, value] = m;
+      if (!paper && !MEET_PANEL.test(r.sel) && /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i.test(value)) out.push(r.sel + ' { ' + prop + ': ' + value.trim() + ' } is a raw color; use a token');
+      if (prop === 'font-weight' && !IN_MEET.test(r.sel) && !/^(400|600|680|inherit)(\s*!important)?$/.test(value.trim())) out.push(r.sel + ' { font-weight: ' + value.trim() + ' } is not 400, 600, or 680');
+    }
+  }
+  for (const m of css.matchAll(/@media[^{]*/g)) {
+    for (const w of m[0].matchAll(/(?:min|max)-width\s*:\s*([\d.]+[a-z]+)/g)) if (!BREAKPOINTS.has(w[1])) out.push(m[0].trim() + ' uses ' + w[1] + ', not one of the four breakpoints');
+  }
+  return out;
+}
+
+test('the token checks catch what they look for (negative control)', () => {
+  assert.equal(tokenProblems('.x { color: #1F4D3A; }').length, 1);
+  assert.equal(tokenProblems('.x { background: rgb(0 0 0 / 0.5); }').length, 1);
+  assert.equal(tokenProblems('.x { font-weight: 650; }').length, 1);
+  assert.equal(tokenProblems('@media (min-width: 720px) { .x { color: var(--ink); } }').length, 1);
+  assert.equal(tokenProblems(':root { --forest: #1F4D3A; } .p2-panel { --ink: #1f1f1f; } .sheet { color: #162019; } .x { font-weight: 680; color: var(--forest); } @media (max-width: 39.99rem) { .y { margin: 0; } }').length, 0);
+});
+
+test('the stylesheet takes its colors, weights, and breakpoints from the tokens', () => {
+  assert.deepEqual(tokenProblems(read('assets/site.css')), []);
+});
+
+test('the tokens the kit names are defined in :root', () => {
+  const css = read('assets/site.css');
+  const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
+  const at = kit.indexOf('### Tokens');
+  assert.ok(at > 0, 'DESIGN-KIT.md has a Tokens section');
+  const names = [...kit.slice(at, kit.indexOf('\n### ', at + 1)).matchAll(/`(--[a-z0-9-]+)`/g)].map((m) => m[1]);
+  assert.ok(names.length > 20, 'the Tokens section names the tokens');
+  for (const n of names) assert.ok(root.includes(n + ':'), n + ' is defined in :root');
+});

@@ -80,6 +80,7 @@
         board.replaceChildren();
         if (!r.ok) {
           var n = el('div', 'ui-notice');
+          n.appendChild(U.icon('warning-circle'));
           n.appendChild(el('p', null, r.status === 401 ? 'GitHub needs you to sign in again.' : 'GitHub said: “' + (r.body.message || 'no details') + '”'));
           board.appendChild(n);
           return;

@@ -195,6 +195,7 @@
   function explain(p, o) {
     var box = el('div', 'ui-notice');
     if (p.kind === 'expired') return signInAgain(o.db);
+    box.appendChild(U.icon('warning-circle'));
     if (p.kind === 'not-ready') {
       box.appendChild(el('p', null, o.leading
         ? 'GitHub has not let Human Shaped read files here yet. The Human Shaped Hub app needs the Contents permission.'

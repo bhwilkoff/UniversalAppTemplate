@@ -8,8 +8,11 @@ test('a message is trimmed, kept to a size, and marked when it is an agent\'s', 
   assert.equal(C.body('   '), null);
   assert.equal(C.body('x'.repeat(C.MAX + 1)), null);
   const ai = C.body('Try a smaller first step.', true);
-  assert.equal(ai, '🤖 From my AI agent:\n\nTry a smaller first step.');
+  assert.equal(ai, 'From my AI agent:\n\nTry a smaller first step.');
   assert.deepEqual(C.readAi(ai), { ai: true, text: 'Try a smaller first step.' });
+  // Messages from before December 8, 2026 carry an emoji and still read as AI.
+  assert.deepEqual(C.readAi('\u{1F916} From my AI agent:\n\nOld idea'), { ai: true, text: 'Old idea' });
+  assert.equal(/\p{Extended_Pictographic}/u.test(ai), false);
   assert.deepEqual(C.readAi('plain'), { ai: false, text: 'plain' });
 });
 

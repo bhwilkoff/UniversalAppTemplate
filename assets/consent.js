@@ -52,5 +52,5 @@
       $('[data-redirect]').textContent = host(d.redirect_uri);
       show('ask');
     });
-  }).catch(function (err) { fail('Something went wrong: ' + (err && err.message ? err.message : 'no details') + '.'); });
+  }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
 })();

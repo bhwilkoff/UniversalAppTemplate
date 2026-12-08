@@ -84,7 +84,7 @@
           }, function () { draw(cohort, sessions, session, false, leading); });
         });
       });
-    }).catch(function (err) { fail('Something went wrong: ' + (err && err.message ? err.message : 'no details') + '.'); });
+    }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
   }
 
   function draw(cohort, sessions, session, live, leading) {
@@ -657,7 +657,9 @@
         var people = Object.keys(names), done = people.filter(function (id) { return rows.some(function (r) { return r.user_id === id; }); });
         var who = el('ul', 'prep-people');
         people.forEach(function (id) {
-          var li = el('li', done.indexOf(id) >= 0 ? 'is-done' : null, names[id]);
+          var isDone = done.indexOf(id) >= 0, li = el('li', isDone ? 'is-done' : null);
+          li.appendChild(U.icon(isDone ? 'check-circle' : 'circle-dashed'));
+          li.appendChild(document.createTextNode(names[id]));
           who.appendChild(li);
         });
         list.appendChild(el('p', 'ui-meta-line', done.length + ' of ' + people.length + ' have answered.'));

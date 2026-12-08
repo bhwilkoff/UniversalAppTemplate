@@ -189,7 +189,7 @@
       steps.push({ key: 'talk', label: 'Open the conversation', href: '/cohort/?c=' + slug + '&t=talk',
         done: !!(myAccess && myAccess.state === 'member') });
     }
-    steps.push({ key: 'open', label: 'Open for joining', action: 'edit', done: cohort.status !== 'draft' });
+    steps.push({ key: 'open', label: 'Open the cohort', action: 'edit', done: cohort.status !== 'draft' });
     if (cohort.calendar_by === 'leader' && sessions.length) {
       steps.push({ key: 'calendar', label: 'Send calendar invitations', action: 'calendar',
         done: sessions.every(function (s) { return !!s.calendar_event_id || (s.starts_at && Date.parse(s.starts_at) < Date.now()); }) });

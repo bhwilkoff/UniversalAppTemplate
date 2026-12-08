@@ -45,7 +45,7 @@
             return ready(db, me, name, teacher);
           });
         });
-      }).catch(function (err) { fail('Something went wrong: ' + said(err) + '.'); });
+      }).catch(function (err) { fail('This could not load: ' + said(err) + '.'); });
     }
     var retry = root.querySelector('[data-reload]');
     if (retry) retry.addEventListener('click', load);

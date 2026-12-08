@@ -11,7 +11,7 @@
   var id = new URLSearchParams(location.search).get('u');
   var db = null, me = null, person = null;
   function $(sel) { return root.querySelector(sel); }
-  var STATUS = { draft: 'a draft', open: 'open for joining', running: 'running', finished: 'finished' };
+  var STATUS = { draft: 'a draft', open: 'open', running: 'running', finished: 'finished' };
 
   function drawRights() {
     var box = $('[data-rights]');

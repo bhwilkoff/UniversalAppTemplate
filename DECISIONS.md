@@ -1848,3 +1848,18 @@ Ben, later on December 8: "I feel like the page that spoke to the add-on and lea
 - The tinted panel is `.section.tint` (`.idea` is gone); `.band-ways` holds links to other places and `.band-steps` holds steps in order; the home page's apps showcase is a tinted panel, so the forest band is the only forest panel there.
 - The footer's /meet/ link is Sessions, superseding "Run a session" in "The person first" above.
 - Not changed, because Ben is choosing: the outlined buttons that end the home page's sections, the filled Sign in with GitHub in the header, and Excalidraw's toasts on boards.
+
+## One design underneath: tokens, breakpoints, and the kit's parts (December 8, 2026)
+
+**Every value a page's look depends on comes from a token in `:root` of `assets/site.css`: seven text sizes and three headline sizes, three weights (680, 600, 400), a spacing scale in steps of 4px, four corners, four shadows, and named colors (theme colors, plus fixed ones for the stage, video, boards, and slides; one red, `--danger`). Media queries use four breakpoints: 40rem, 48rem, 56rem, and 64rem (a max-width is one hundredth below). The header's menu has one rule: its own row below 64rem, beside the wordmark from 64rem. The Notice is one part (`.ui-notice`, with `.notice` as its older name), and nothing on the site is a pill.** DESIGN-KIT.md, Tokens and Notice.
+
+**Why:** Ben, December 8, 2026: "We need to ensure all of the design patterns are both consistent and yield the best user experience," and "Why would we only update part of it when I said we needed to update everything." The first pass fixed what people see; underneath, the stylesheet still had 148 font sizes, nine weights, 95 spacing lengths, 37 radii, 42 shadows, 14 breakpoints (the menu governed by three that overlapped), and about 220 raw colors, with 104 class names no page or script used and dozens of rules written twice. Each new page picked its own values, so no page was consistent by default.
+
+**How to apply:**
+- Write a size, weight, space, corner, shadow, or color as its token. Values were moved to the nearest token where the difference is a pixel or less; a value kept for one part's geometry (a phone screenshot's corner, a 2px bar, the reading column's 1.125rem from 56rem, the wordmark) is written out with a reason.
+- Weights: 680 for headings, numbers said large, and the wordmark; 600 for labels, bold text, and the current item in a row of links; 400 for reading and the other items in a row of links (the menu, a cohort's sections, the sidebar).
+- The Meet panel and the parts drawn in Meet (the open room, the slide studio, the guide that sits over Meet, the coach) keep Meet's own sizes, weights, and shapes (ADDON-DESIGN.md); the Meet panel also keeps Meet's colors. Printed sheets keep their paper colors.
+- A Notice is a tinted inset panel: its icon, then its words, the first line bold. A status beside a name is an icon and words (`check-circle` done, `circle-dashed` waiting), never a filled pill.
+- Before adding a class to the stylesheet, use it in a page or a script; a rule for a class nothing uses is removed. *Check: `tools/test/design-kit.test.mjs` refuses a raw color outside `:root`, the Meet panel, and printed sheets; a weight other than the three outside Meet; and any other breakpoint.*
+- An agent's message shared to a cohort's conversation begins "From my AI agent:" in plain words; older messages that begin with the robot emoji still read as AI.
+- Not changed, because Ben is choosing: the outlined buttons that end the home page's sections, the filled Sign in with GitHub in the header, and Excalidraw's toasts on boards.

@@ -428,7 +428,7 @@
     }
 
     function read() {
-      if (!posts || drawnFor !== number) box.replaceChildren(el('p', 'small', 'Reading the thread from GitHub…'));
+      if (!posts || drawnFor !== number) { if (window.UI) window.UI.skeleton(box, 'the thread'); else box.replaceChildren(); }
       D.ask(tok, T.BY_NUMBER, T.variables(o.repo, number)).then(function (r) {
         if (r.problem) return trouble(r.problem);
         var got = T.shape(r.data);

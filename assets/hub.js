@@ -536,7 +536,7 @@
         show('signed-in');
       });
     }).catch(function (err) {
-      fail('Something went wrong while signing in: ' + (err && err.message ? err.message : 'no details') + '.');
+      fail('Signing in did not finish: ' + (err && err.message ? err.message : 'no details') + '.');
     });
   }
 
