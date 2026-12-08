@@ -39,8 +39,8 @@ KEYS = {
 # (`problem-tests`, a board for holding a candidate problem against the
 # tests in docs/research/curriculum/06-instructional-design.md).
 TEMPLATES = {"blank", "prompt", "moves", "questions", "problem-tests"}
-PARTS = ["Your plans from last week", "One move from the method", "Try each app",
-         "Write your next round", "Your questions"]
+PARTS = ["Your plans from last week", "One lesson from the method", "Try each app",
+         "Plan your next week", "Your questions"]
 NEXT_ROUND = "What will you try, what will you change, and how will you know it worked?"
 
 
@@ -95,7 +95,7 @@ for s in sessions:
         check(bool(plan) and plan[-1].get("config", {}).get("prompt") == "What questions do you still have?",
               f"{name} ({label}): ends with Your questions")
         check(any(sc.get("config", {}).get("prompt") == NEXT_ROUND for sc in plan if sc.get("kind") == "reflection"),
-              f"{name} ({label}): Write your next round asks what they will try, change, and check")
+              f"{name} ({label}): Plan your next week asks what they will try, change, and check")
     for minutes, other in (s.get("lengths") or {}).items():
         total = sum(sc.get("minutes", 0) for sc in other)
         check(total == int(minutes), f"{name}: its {minutes}-minute plan fills {minutes} minutes", f"{total}")

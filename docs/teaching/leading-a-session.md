@@ -2,7 +2,7 @@
      method (docs/path/showing-your-work.md, the case studies), the Minerva
      cohort's first three weeks, and docs/research/synchronous-sessions.md.
      Rewritten on December 8, 2026, at Ben's request, for the five-part
-     hour humanshaped.org teaches, with one move from the method in it.
+     hour humanshaped.org teaches, with one lesson from the method in it.
      Awaiting Ben's review. -->
 
 # Leading a session
@@ -61,7 +61,7 @@ This is where last week's plan is checked, out loud, which is the part
 of a public commitment the evidence supports. The plan and its result
 go public; nobody is praised for an intention.
 
-### 2. One move from the method (8 minutes)
+### 2. One lesson from the method (8 minutes)
 
 The leader teaches the move from this week's stage, with one real moment
 from an app that taught it, and ends on the week's challenge. Each
@@ -113,7 +113,7 @@ app is for and what its first screen would show, each person asks one
 question to understand it, and they leave with their next round half
 written.
 
-### 4. Write your next round (10 minutes)
+### 4. Plan your next week (10 minutes)
 
 Everyone writes, in their own words, what they will try, what they will
 change, and how they will know it worked:
@@ -168,7 +168,7 @@ Every word we put on the main stage or in the panel has to mean
 something to someone who has never seen it before.
 
 1. **A question is a question.** If it tells people to do something,
-   it is a task, and it reads as one: "Write your next round," with its
+   it is a task, and it reads as one: "Plan your next week," with its
    three lines, never "A question for everyone: write your next prompt."
 2. **Ask what someone did or saw before what it means.** "What did you
    do first when it opened?" comes before "What should change?"
@@ -203,7 +203,7 @@ public intentions.
   in their panel, and the leader presses Show it under Who is ready to
   show. A screen share is the fallback when the version to try is not
   at the builder's address yet.
-- **During a question or Write your next round:** the answers arrive in
+- **During a question or Plan your next week:** the answers arrive in
   Read the answers. Close it ends a question for everyone, and the stage
   says it is closed.
 - **At the end:** End activity in Meet, after the last part's answers
@@ -217,7 +217,7 @@ the apps. We pay that because a cohort that only shares its work
 practices the method without ever being taught it, and the move is what
 lets a leader who did not build any of the apps teach what they taught.
 When a week's idea deserves more than eight minutes, it goes on one
-slide inside Write your next round, said about someone's real app, or
+slide inside Plan your next week, said about someone's real app, or
 it waits for a week when fewer people have something to try. The cost
 of saying what everyone did out loud is real too: nobody can hide a
 quiet week. That is why "not started yet" is said plainly and passed

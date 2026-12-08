@@ -85,9 +85,9 @@ Folks bring it back as next week's plans.
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 8-18 | One move from the method | Talk | Stage 02, The shape of an app, and stage 03, Going native  Decide what the people who use it deserve on each device they carry, and hold the work to that. |
+| 8-18 | One lesson from the method | Talk | Stage 02, The shape of an app, and stage 03, Going native  Decide what the people who use it deserve on each device they carry, and hold the work to that. |
 | 18-56 | Try each app | Rehearsal rooms | In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first. The prompt: "Show your app with its real data, and ask one question about it." |
-| 56-69 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 56-69 | Plan your next week | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 9 minutes in all: the builder's question (1), try it quietly (3), what you did and what happened (2), i wonder if (1), one decision, and what changes first (2). The room's prompt is on screen the whole time.
@@ -97,9 +97,9 @@ Folks bring it back as next week's plans.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 6-14 | One move from the method | Talk | Stage 02, The shape of an app, and stage 03, Going native  Decide what the people who use it deserve on each device they carry, and hold the work to that. |
+| 6-14 | One lesson from the method | Talk | Stage 02, The shape of an app, and stage 03, Going native  Decide what the people who use it deserve on each device they carry, and hold the work to that. |
 | 14-44 | Try each app | Presenter | Open one another's apps on your own devices, as the person each one is for  The builder says the one thing they want to know  Say what you did before you say what you think The prompt: "Show your app with its real data, and ask one question about it." |
-| 44-54 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 44-54 | Plan your next week | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
@@ -156,7 +156,7 @@ ordinary answer, said plainly and passed over, and when someone changed
 their plan, ask what changed it, because that is usually the most useful
 thing anyone says in the hour.
 
-## One move from the method
+## One lesson from the method
 
 Eight minutes, from the section above: say the move in one sentence,
 tell the two moments with the quotes on a slide, and end on the two
@@ -201,7 +201,7 @@ written. In a cohort of eight or more, groups of three try one another's
 apps in rooms, and when the groups come back, one person from each says
 one thing someone did with an app, then what it suggests.
 
-## Write your next round
+## Plan your next week
 
 Show a real round first, one someone sent their agent after using their
 app (your own, or one shared with permission), and then the three lines:

@@ -71,9 +71,9 @@ Tonight is where it gets shown, and the week ahead is the noticing log.
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was to get my app live at its own address  What happened was ___ |
-| 8-18 | One move from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
+| 8-18 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
 | 18-56 | Try each app | Rehearsal rooms | In your group's room, each person shows their app's address, or where setup stopped, and the group works through it. The prompt: "Show your app's address, or where setup stopped." |
-| 56-69 | Write your next round | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 56-69 | Plan your next week | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 10 minutes in all: show your address (4), work through what stopped (6). The room's prompt is on screen the whole time.
@@ -83,9 +83,9 @@ Tonight is where it gets shown, and the week ahead is the noticing log.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was to get my app live at its own address  What happened was ___ |
-| 6-14 | One move from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
+| 6-14 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
 | 14-44 | Try each app | Presenter | Each person opens their app's address with Show my app to everyone  If setup stopped, show where it stopped, and we work through it together The prompt: "Show your app's address, or where setup stopped." |
-| 44-54 | Write your next round | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 44-54 | Plan your next week | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
@@ -124,7 +124,7 @@ each person says their name, where they are joining from, and how far
 setup got, in about thirty seconds. "Setup stopped at the sign-in" is
 an ordinary answer, said plainly, and it is what Try each app is for.
 
-## One move from the method
+## One lesson from the method
 
 Eight minutes, from the section above: say the move in one sentence,
 tell the 2006 moment with the lesson post on a slide, and end on the
@@ -193,7 +193,7 @@ own computer, and shows the app's name. An address that only works on
 the builder's computer is not yet there, and tonight is when that gets
 fixed.
 
-## Write your next round
+## Plan your next week
 
 Tonight's round is the noticing log. Nobody chooses a problem tonight.
 None of my apps began as an idea for an app: each began with part of my

@@ -55,7 +55,7 @@ the app, and it runs the same five parts every week, in 60 minutes:
 1. **Your plans from last week** (6 minutes). Each person says what they
    set out to do and what actually happened. The commits already know,
    so it stays short.
-2. **One move from the method** (8 minutes). The leader teaches the move
+2. **One lesson from the method** (8 minutes). The leader teaches the move
    from this week's stage, with one real moment from an app that taught
    it, and ends on the week's challenge, the stage's "Be ready to..."
    line.
@@ -65,7 +65,7 @@ the app, and it runs the same five parts every week, in 60 minutes:
    before they say what they think. The whole call does this by
    default, picked from a queue; groups of three only from eight
    learners.
-4. **Write your next round** (10 minutes). What each person will try,
+4. **Plan your next week** (10 minutes). What each person will try,
    what they will change, and how they will know it worked, in their
    own words, then handed to their agent. The clock protects this part.
 5. **Your questions** (6 minutes), private, read by the leader before
@@ -89,7 +89,7 @@ credential, and which pages of the [stuck library](../stuck/README.md)
 to point people to.
 
 When time is short, every part gives up a minute before the next round
-does, because Write your next round is what turns an hour into a week of
+does, because Plan your next week is what turns an hour into a week of
 work, and Your questions is how you find out what the session actually
 taught.
 

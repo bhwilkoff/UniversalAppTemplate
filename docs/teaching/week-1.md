@@ -91,9 +91,9 @@ Folks bring it back as next week's plans.
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 8-18 | One move from the method | Talk | Stage 00, Why we build, and stage 01, The first prototype  Start from a problem in your own life, and write down what you value before anything gets built. |
+| 8-18 | One lesson from the method | Talk | Stage 00, Why we build, and stage 01, The first prototype  Start from a problem in your own life, and write down what you value before anything gets built. |
 | 18-56 | Try each app | Rehearsal rooms | In your group's room, each person reads the log line they keep coming back to; the others ask one question each about what happened, never about an app. The prompt: "Read the noticing log line you keep coming back to, and say why." |
-| 56-69 | Write your next round | Reflection | What I will try: two conversations, with ___ and ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 56-69 | Plan your next week | Reflection | What I will try: two conversations, with ___ and ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 11 minutes in all: read the line, and why (2), one question each about what happened (5), which problem you will keep (4). The room's prompt is on screen the whole time.
@@ -103,9 +103,9 @@ Folks bring it back as next week's plans.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 6-14 | One move from the method | Talk | Stage 00, Why we build, and stage 01, The first prototype  Start from a problem in your own life, and write down what you value before anything gets built. |
+| 6-14 | One lesson from the method | Talk | Stage 00, Why we build, and stage 01, The first prototype  Start from a problem in your own life, and write down what you value before anything gets built. |
 | 14-44 | Try each app | Presenter | Open one another's apps at their addresses  The builder reads the log line they keep coming back to, and why  Each person asks one question about what happened, never about an app  The builder says which problem they will keep, and who else has it The prompt: "Read the noticing log line you keep coming back to, and say why." |
-| 44-54 | Write your next round | Reflection | What I will try: two conversations, with ___ and ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 44-54 | Plan your next week | Reflection | What I will try: two conversations, with ___ and ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
@@ -145,7 +145,7 @@ list of app ideas, or one that says only "nothing happened," is not a
 problem tonight: the first is the habit the log is meant to break, and
 the second is what the four prompts are for.
 
-## One move from the method
+## One lesson from the method
 
 Eight minutes, from the section above: say the move in one sentence,
 tell the two moments with the quotes on a slide, and end on the two
@@ -180,7 +180,7 @@ and what happens to them, and let the group's next question be about
 that person. Watch, too, for a problem that is really a solution, and
 ask what happened the last time instead.
 
-## Write your next round
+## Plan your next week
 
 This part happens with the agent closed, because stage 00 asks everyone
 to talk to two people who might have the problem before they build

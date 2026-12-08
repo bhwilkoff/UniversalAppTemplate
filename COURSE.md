@@ -94,7 +94,7 @@ in the table links to the guide for its session, in
 | [4](docs/teaching/week-4.md) | **Publish, then write.** What is happening to it when I am not holding it, and what do I want now that I live with it? | 06. Keeping it running, 07. Raising the ceiling | One honest number about the app taken back to its people, and one feature the student wanted from their own use. | The number and what its people said about it, and the feature with the reason it exists. |
 | [5](docs/teaching/week-5.md) | **Publish.** Is this version enough for its people, and what should the next builder not have to learn? | The showing, then 08. Working with AI | The app shown to everyone, guests welcome, and the skills and memories that carry its lessons into the next app. | Nothing is due. The app's page stays open, and stage 08 is written in the days after the showing. |
 
-Each session also teaches one move from its stages, the decision the
+Each session also teaches one lesson from its stages, the decision the
 builder makes that week, with a real moment from an app behind it:
 
 - **Cohort Prep:** your app has its own address, and you open it on
@@ -207,13 +207,13 @@ that nobody spends the first ten minutes wondering what happens next and
 everyone makes progress on their own app. It is one round of the way
 these apps were built, done with other people's hands on the app: use
 it, write down what you saw, hand it to the agent, and check it next
-time, with one move from the method taught in the middle. Everything
+time, with one lesson from the method taught in the middle. Everything
 happens inside the call, in the Human Shaped panel or on the main stage.
 
 1. **Your plans from last week** (6 minutes). Each person says what they
    set out to do and what actually happened. The commits already know,
    so it stays short.
-2. **One move from the method** (8 minutes). The leader teaches the move
+2. **One lesson from the method** (8 minutes). The leader teaches the move
    from this week's stage, with one real moment from an app that taught
    it, and ends on the week's challenge, the stage's "Be ready to..."
    line.
@@ -223,7 +223,7 @@ happens inside the call, in the Human Shaped panel or on the main stage.
    before they say what they think. The whole call does this by
    default, with the leader picking who shows next from a queue; groups
    of three only from eight learners.
-4. **Write your next round** (10 minutes). What each person will try,
+4. **Plan your next week** (10 minutes). What each person will try,
    what they will change, and how they will know it worked, in their
    own words, then handed to their agent before they leave. The clock
    protects this part.
@@ -375,7 +375,7 @@ the rest open.
   that compares the two for adults building their own projects online,
   so this is reasoning rather than evidence, and I want to learn whether
   it holds.
-- **How many minutes the move should take.** One move from the method
+- **How many minutes the move should take.** One lesson from the method
   costs eight minutes that used to go to trying the apps, and the first
   time the routine ran, trying the apps already ran long. If eight is
   too many, the move could be read before the session and get three

@@ -1,5 +1,5 @@
 {
-  "about": "Each session's run of show, rebuilt on December 8, 2026 at Ben's request on the five-part hour in docs/teaching/leading-a-session.md: your plans from last week, one move from the method, try each app, write your next round, your questions. `lengths.60` is the 60-minute session (6, 8, 30, 10, 6) in one call, picked from a queue, that most cohorts run and what a new cohort gets by default; `scenes` is the 75-minute session (8, 10, 38, 13, 6) for a cohort of eight or more, trying apps in groups of three, with no break. One move from the method teaches the move of the week's stage, with one real moment from an app that taught it, and ends on the stage's \"Be ready to...\" line, the week's challenge. Prep's Try each app opens each app's address, week 1's hears the line from each noticing log, and week 5's is the showing, in one call with guests. The site seeds a new cohort's sessions from this file, and every scene stays editable in the class builder; the leader writes each person's name, plan, and app into the slides before the session. Scenes use the site's shape (assets/show-lib.js on the site branch): kind, title, minutes, body (what the main stage shows, four short lines at most), and config. A scene's `note` is for the leader only, and a week's `questions` go into the cohort's question bank. Awaiting Ben's review.",
+  "about": "Each session's run of show, rebuilt on December 8, 2026 at Ben's request on the five-part hour in docs/teaching/leading-a-session.md: your plans from last week, one move from the method, try each app, write your next round, your questions. `lengths.60` is the 60-minute session (6, 8, 30, 10, 6) in one call, picked from a queue, that most cohorts run and what a new cohort gets by default; `scenes` is the 75-minute session (8, 10, 38, 13, 6) for a cohort of eight or more, trying apps in groups of three, with no break. One lesson from the method teaches the move of the week's stage, with one real moment from an app that taught it, and ends on the stage's \"Be ready to...\" line, the week's challenge. Prep's Try each app opens each app's address, week 1's hears the line from each noticing log, and week 5's is the showing, in one call with guests. The site seeds a new cohort's sessions from this file, and every scene stays editable in the class builder; the leader writes each person's name, plan, and app into the slides before the session. Scenes use the site's shape (assets/show-lib.js on the site branch): kind, title, minutes, body (what the main stage shows, four short lines at most), and config. A scene's `note` is for the leader only, and a week's `questions` go into the cohort's question bank. Awaiting Ben's review.",
   "source": "docs/research/curriculum/00-curriculum-design.md",
   "minutes": 75,
   "weeks": [
@@ -20,7 +20,7 @@
         },
         {
           "kind": "talk",
-          "title": "One move from the method",
+          "title": "One lesson from the method",
           "minutes": 10,
           "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on your own phone.",
           "note": "The move: Your app has its own address, and you open it on your own phone. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
@@ -47,7 +47,7 @@
         },
         {
           "kind": "reflection",
-          "title": "Write your next round",
+          "title": "Plan your next week",
           "minutes": 13,
           "body": "For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing\n\nWhat I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
@@ -107,7 +107,7 @@
           },
           {
             "kind": "talk",
-            "title": "One move from the method",
+            "title": "One lesson from the method",
             "minutes": 8,
             "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on your own phone.",
             "note": "The move: Your app has its own address, and you open it on your own phone. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
@@ -124,7 +124,7 @@
           },
           {
             "kind": "reflection",
-            "title": "Write your next round",
+            "title": "Plan your next week",
             "minutes": 10,
             "body": "For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing\n\nWhat I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
@@ -163,7 +163,7 @@
         },
         {
           "kind": "talk",
-          "title": "One move from the method",
+          "title": "One lesson from the method",
           "minutes": 10,
           "body": "Stage 00, Why we build, and stage 01, The first prototype\n\nStart from a problem in your own life, and write down what you value before anything gets built.",
           "note": "The move: Start from a problem in your own life, and write down what you value before anything gets built. The moment to show: Archive Watch, September 26, 2026: \"I don't want AI making lists and writing copy,\" which became one of the project's standing instructions, a decision about which words stay human. The newest: Bsky Dreams, November 16, 2026, when scattered shapes with no job appeared on screen: \"It is AI slop. We need an actual design pattern.\" What to listen for while everyone tries each app: Whether each problem comes from the builder's own life, and whether they can say what they value before they say what the app will do. End on the challenge. From stage 00: \"Be ready to share your problem statement and the version before it, what you heard in your two conversations, your \"why we build\" paragraph, and your one rule, and to explain why you drew that line where you did and what it will cost you.\" From stage 01: \"Be ready to show the app at its address, to name one thing the real data taught you that fake data would have hidden, to say what the person you talked to did with it and whether it did what your problem statement says, and to explain why you started on the platform you chose.\" Folks bring it back as next week's plans."
@@ -194,7 +194,7 @@
         },
         {
           "kind": "reflection",
-          "title": "Write your next round",
+          "title": "Plan your next week",
           "minutes": 13,
           "body": "What I will try: two conversations, with ___ and ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
@@ -260,7 +260,7 @@
           },
           {
             "kind": "talk",
-            "title": "One move from the method",
+            "title": "One lesson from the method",
             "minutes": 8,
             "body": "Stage 00, Why we build, and stage 01, The first prototype\n\nStart from a problem in your own life, and write down what you value before anything gets built.",
             "note": "The move: Start from a problem in your own life, and write down what you value before anything gets built. The moment to show: Archive Watch, September 26, 2026: \"I don't want AI making lists and writing copy,\" which became one of the project's standing instructions, a decision about which words stay human. The newest: Bsky Dreams, November 16, 2026, when scattered shapes with no job appeared on screen: \"It is AI slop. We need an actual design pattern.\" What to listen for while everyone tries each app: Whether each problem comes from the builder's own life, and whether they can say what they value before they say what the app will do. End on the challenge. From stage 00: \"Be ready to share your problem statement and the version before it, what you heard in your two conversations, your \"why we build\" paragraph, and your one rule, and to explain why you drew that line where you did and what it will cost you.\" From stage 01: \"Be ready to show the app at its address, to name one thing the real data taught you that fake data would have hidden, to say what the person you talked to did with it and whether it did what your problem statement says, and to explain why you started on the platform you chose.\" Folks bring it back as next week's plans."
@@ -277,7 +277,7 @@
           },
           {
             "kind": "reflection",
-            "title": "Write your next round",
+            "title": "Plan your next week",
             "minutes": 10,
             "body": "What I will try: two conversations, with ___ and ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
@@ -316,7 +316,7 @@
         },
         {
           "kind": "talk",
-          "title": "One move from the method",
+          "title": "One lesson from the method",
           "minutes": 10,
           "body": "Stage 02, The shape of an app, and stage 03, Going native\n\nDecide what the people who use it deserve on each device they carry, and hold the work to that.",
           "note": "The move: Decide what the people who use it deserve on each device they carry, and hold the work to that. The moment to show: Tidbits Trivia: \"Each platform should feel like a first class native experience.\" The newest: Bsky Dreams, November 10, 2026: \"You have to use the built in APIs for the iPhone Duo. No custom interfaces should be used instead of the elements that are specifically built for the DUO.\" The custom chrome went, and the system's came in. What to listen for while everyone tries each app: Whether the app feels as if it belongs on the device each person is holding, and where it does not. End on the challenge. From stage 02: \"Be ready to show your matrix and one cell the audit or your own eyes proved wrong, and to explain the rule about your data that you decided, and why you drew it where you did.\" From stage 03: \"Be ready to name the oldest device your app will run on and why you chose it, the newest feature it will not show there, and why its new look fits the people it is for.\" Folks bring it back as next week's plans."
@@ -355,7 +355,7 @@
         },
         {
           "kind": "reflection",
-          "title": "Write your next round",
+          "title": "Plan your next week",
           "minutes": 13,
           "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
@@ -403,7 +403,7 @@
           },
           {
             "kind": "talk",
-            "title": "One move from the method",
+            "title": "One lesson from the method",
             "minutes": 8,
             "body": "Stage 02, The shape of an app, and stage 03, Going native\n\nDecide what the people who use it deserve on each device they carry, and hold the work to that.",
             "note": "The move: Decide what the people who use it deserve on each device they carry, and hold the work to that. The moment to show: Tidbits Trivia: \"Each platform should feel like a first class native experience.\" The newest: Bsky Dreams, November 10, 2026: \"You have to use the built in APIs for the iPhone Duo. No custom interfaces should be used instead of the elements that are specifically built for the DUO.\" The custom chrome went, and the system's came in. What to listen for while everyone tries each app: Whether the app feels as if it belongs on the device each person is holding, and where it does not. End on the challenge. From stage 02: \"Be ready to show your matrix and one cell the audit or your own eyes proved wrong, and to explain the rule about your data that you decided, and why you drew it where you did.\" From stage 03: \"Be ready to name the oldest device your app will run on and why you chose it, the newest feature it will not show there, and why its new look fits the people it is for.\" Folks bring it back as next week's plans."
@@ -420,7 +420,7 @@
           },
           {
             "kind": "reflection",
-            "title": "Write your next round",
+            "title": "Plan your next week",
             "minutes": 10,
             "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
@@ -459,7 +459,7 @@
         },
         {
           "kind": "talk",
-          "title": "One move from the method",
+          "title": "One lesson from the method",
           "minutes": 10,
           "body": "Stage 04, Seeing it work, and stage 05, Shipping\n\nYou decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it.",
           "note": "The move: You decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it. The moment to show: Archive Watch, August 14, 2026: a version reached the Apple TV with stuttering audio and captions that ran late, after the agent had called it tested. The answer: \"You keep claiming things are fixed... but I see no evidence of either.\" What to listen for while everyone tries each app: The word \"works.\" When someone says it, ask what they saw, and on which device. End on the challenge. From stage 04: \"Be ready to show the screenshot that proved a fix, to say what it would have looked like if the fix had not worked, and to explain which of your devices the agent may never touch, and why.\" From stage 05: \"Be ready to show your app installed on a device you did not build it on, to say what that person did first, and, if it is in a store, to explain one thing you rewrote in its listing, and why.\" Folks bring it back as next week's plans."
@@ -498,7 +498,7 @@
         },
         {
           "kind": "reflection",
-          "title": "Write your next round",
+          "title": "Plan your next week",
           "minutes": 13,
           "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
@@ -543,7 +543,7 @@
           },
           {
             "kind": "talk",
-            "title": "One move from the method",
+            "title": "One lesson from the method",
             "minutes": 8,
             "body": "Stage 04, Seeing it work, and stage 05, Shipping\n\nYou decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it.",
             "note": "The move: You decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it. The moment to show: Archive Watch, August 14, 2026: a version reached the Apple TV with stuttering audio and captions that ran late, after the agent had called it tested. The answer: \"You keep claiming things are fixed... but I see no evidence of either.\" What to listen for while everyone tries each app: The word \"works.\" When someone says it, ask what they saw, and on which device. End on the challenge. From stage 04: \"Be ready to show the screenshot that proved a fix, to say what it would have looked like if the fix had not worked, and to explain which of your devices the agent may never touch, and why.\" From stage 05: \"Be ready to show your app installed on a device you did not build it on, to say what that person did first, and, if it is in a store, to explain one thing you rewrote in its listing, and why.\" Folks bring it back as next week's plans."
@@ -560,7 +560,7 @@
           },
           {
             "kind": "reflection",
-            "title": "Write your next round",
+            "title": "Plan your next week",
             "minutes": 10,
             "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
@@ -599,7 +599,7 @@
         },
         {
           "kind": "talk",
-          "title": "One move from the method",
+          "title": "One lesson from the method",
           "minutes": 10,
           "body": "Stage 06, Keeping it running, and stage 07, Raising the ceiling\n\nBuild with the people it is for, and keep it running once they rely on it.",
           "note": "The move: Build with the people it is for, and keep it running once they rely on it. The moment to show: Archive Watch, September 12, 2026: \"letting our users share their playlists via URL,\" which sounded like it needed a server the app did not have. It did not: the whole playlist travels inside the link. The newest: a cohort's fourth week, \"In Their Shoes,\" where everyone tried each app as the person it is for. What to listen for while everyone tries each app: Whether folks try each app as the person it is for, and what that person would need from it next. End on the challenge. From stage 06: \"Be ready to show one number Pulse read correctly, one reader that told you honestly it could not, and what your loop finished, and to explain why you stopped the loop when you did.\" From stage 07: \"Be ready to show the feature on your newest device, the sentence an older device shows instead, and one thing someone else changed about it, and to explain why you decided it should exist at all.\" Folks bring it back as next week's plans."
@@ -638,7 +638,7 @@
         },
         {
           "kind": "reflection",
-          "title": "Write your next round",
+          "title": "Plan your next week",
           "minutes": 13,
           "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
@@ -698,7 +698,7 @@
           },
           {
             "kind": "talk",
-            "title": "One move from the method",
+            "title": "One lesson from the method",
             "minutes": 8,
             "body": "Stage 06, Keeping it running, and stage 07, Raising the ceiling\n\nBuild with the people it is for, and keep it running once they rely on it.",
             "note": "The move: Build with the people it is for, and keep it running once they rely on it. The moment to show: Archive Watch, September 12, 2026: \"letting our users share their playlists via URL,\" which sounded like it needed a server the app did not have. It did not: the whole playlist travels inside the link. The newest: a cohort's fourth week, \"In Their Shoes,\" where everyone tried each app as the person it is for. What to listen for while everyone tries each app: Whether folks try each app as the person it is for, and what that person would need from it next. End on the challenge. From stage 06: \"Be ready to show one number Pulse read correctly, one reader that told you honestly it could not, and what your loop finished, and to explain why you stopped the loop when you did.\" From stage 07: \"Be ready to show the feature on your newest device, the sentence an older device shows instead, and one thing someone else changed about it, and to explain why you decided it should exist at all.\" Folks bring it back as next week's plans."
@@ -715,7 +715,7 @@
           },
           {
             "kind": "reflection",
-            "title": "Write your next round",
+            "title": "Plan your next week",
             "minutes": 10,
             "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
@@ -754,7 +754,7 @@
         },
         {
           "kind": "talk",
-          "title": "One move from the method",
+          "title": "One lesson from the method",
           "minutes": 10,
           "body": "Stage 08, Working with AI, written in the days after the showing\n\nWrite down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice.",
           "note": "The move: Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. The moment to show: Archive Watch, September 24, 2026: the agent improvised a way to wake an Apple TV and install a build when a runbook in the same repository already said exactly how. The answer: \"Please stop trying to reinvent things you already know how to do.\" What to listen for while everyone tries each app: The one lesson each builder would hand the next builder, said as something another person could check. End on the challenge. From stage 08: \"Be ready to show one skill your app taught, the mistake it will save the next person from, and one value with the decision it changed.\" There is no session after this one, so the challenge is for the next builder."
@@ -771,7 +771,7 @@
         },
         {
           "kind": "reflection",
-          "title": "Write your next round",
+          "title": "Plan your next week",
           "minutes": 13,
           "body": "What I will try next ___\n\nWhat I will change ___\n\nHow I will know it worked ___\n\nOne lesson the next builder should not have to learn, and where it lives ___",
           "config": {
@@ -820,7 +820,7 @@
           },
           {
             "kind": "talk",
-            "title": "One move from the method",
+            "title": "One lesson from the method",
             "minutes": 8,
             "body": "Stage 08, Working with AI, written in the days after the showing\n\nWrite down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice.",
             "note": "The move: Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. The moment to show: Archive Watch, September 24, 2026: the agent improvised a way to wake an Apple TV and install a build when a runbook in the same repository already said exactly how. The answer: \"Please stop trying to reinvent things you already know how to do.\" What to listen for while everyone tries each app: The one lesson each builder would hand the next builder, said as something another person could check. End on the challenge. From stage 08: \"Be ready to show one skill your app taught, the mistake it will save the next person from, and one value with the decision it changed.\" There is no session after this one, so the challenge is for the next builder."
@@ -837,7 +837,7 @@
           },
           {
             "kind": "reflection",
-            "title": "Write your next round",
+            "title": "Plan your next week",
             "minutes": 10,
             "body": "What I will try next ___\n\nWhat I will change ___\n\nHow I will know it worked ___\n\nOne lesson the next builder should not have to learn, and where it lives ___",
             "config": {

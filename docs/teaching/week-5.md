@@ -71,9 +71,9 @@ builder.
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 8-18 | One move from the method | Talk | Stage 08, Working with AI, written in the days after the showing  Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. |
+| 8-18 | One lesson from the method | Talk | Stage 08, Working with AI, written in the days after the showing  Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. |
 | 18-56 | Try each app | Presenter | The builder says who the app is for  Everyone tries it, guests too, as the person it is for  Say what you did before you say what you think  The builder explains one decision, and what waits for the next version The prompt: "Show your app, the feature you wanted, and one decision behind it." |
-| 56-69 | Write your next round | Reflection | What I will try next ___  What I will change ___  How I will know it worked ___  One lesson the next builder should not have to learn, and where it lives ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 56-69 | Plan your next week | Reflection | What I will try next ___  What I will change ___  How I will know it worked ___  One lesson the next builder should not have to learn, and where it lives ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 
@@ -83,9 +83,9 @@ builder.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 6-14 | One move from the method | Talk | Stage 08, Working with AI, written in the days after the showing  Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. |
+| 6-14 | One lesson from the method | Talk | Stage 08, Working with AI, written in the days after the showing  Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. |
 | 14-44 | Try each app | Presenter | The builder says who the app is for  Everyone tries it, guests too, as the person it is for  Say what you did before you say what you think  The builder explains one decision, and what waits for the next version The prompt: "Show your app, the feature you wanted, and one decision behind it." |
-| 44-54 | Write your next round | Reflection | What I will try next ___  What I will change ___  How I will know it worked ___  One lesson the next builder should not have to learn, and where it lives ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 44-54 | Plan your next week | Reflection | What I will try next ___  What I will change ___  How I will know it worked ___  One lesson the next builder should not have to learn, and where it lives ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
@@ -143,7 +143,7 @@ fixed order, each person says what they set out to do and what actually
 happened, in about thirty seconds. For the guests, that is the shortest
 way to hear what each app is and where it got to.
 
-## One move from the method
+## One lesson from the method
 
 Eight minutes, from the section above: say the move in one sentence,
 tell the September 24 moment with the quote on a slide, and end on the
@@ -177,7 +177,7 @@ questioned, and for an older device that fails silently rather than
 saying what it cannot do. Note against the bars above who is ready and
 who is "not yet," without saying it out loud.
 
-## Write your next round
+## Plan your next week
 
 Tonight's round has one more line than usual, because it is also where
 stage 08 starts. Show a real lesson first, so that people see the shape
