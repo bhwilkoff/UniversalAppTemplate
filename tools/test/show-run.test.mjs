@@ -40,9 +40,9 @@ test('each scene stands in for the part whose code it needs', () => {
   // as In groups does; the panel tells them apart by kind.
   const own = S.fromRows([
     { id: 'p', position: 0, kind: 'talk', title: 'Your rounds from last week', minutes: 5 },
-    { id: 'm', position: 1, kind: 'talk', title: 'One move from the method', minutes: 8 },
+    { id: 'm', position: 1, kind: 'talk', title: 'One lesson from the method', minutes: 8 },
     { id: 't', position: 2, kind: 'presenter', title: 'Try each app', minutes: 30 },
-    { id: 'w', position: 3, kind: 'reflection', title: 'Write your next round', minutes: 11 },
+    { id: 'w', position: 3, kind: 'reflection', title: 'Plan your next week', minutes: 11 },
     { id: 'q', position: 4, kind: 'question', title: 'Your questions', minutes: 6 }
   ]);
   assert.deepEqual(own.map((s, i) => S.partKeyOf(s, i)), ['arrive', 'move', 'show', 'start', 'check']);

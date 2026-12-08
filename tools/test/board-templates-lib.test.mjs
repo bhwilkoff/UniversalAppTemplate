@@ -105,7 +105,7 @@ test('a map is two crossing axes with a label at each end', () => {
 });
 
 test('four parts are four frames in two rows, and a note starts in the first', () => {
-  const four = ['Your plans from last week', 'One move from the method', 'Write your next round', 'Your questions'];
+  const four = ['Your plans from last week', 'One lesson from the method', 'Plan your next week', 'Your questions'];
   const els = T.elements({ shape: 'parts', labels: four, prompt: 'This week' });
   const r = rects(els);
   assert.equal(r.length, 4);

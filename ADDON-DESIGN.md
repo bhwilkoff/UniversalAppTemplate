@@ -586,9 +586,9 @@ something, react, go to a room and back, bookmark a moment.
 Ben, December 8, 2026: "none of the older sessions or plans should stay if they contradict our updates. The goal of the audit was to solve for the whole site." A session with no plan of its own runs on the five-part hour (SESSION-DESIGN.md, The default hour), and the panel finds each part by its key (`CohortLib.PARTS`), or, for a part of a session's own plan, by its kind (`ShowViewLib.partKeyOf`):
 
 1. **Your plans from last week** (`arrive`, the first talk) leads Now with what the leader heard in last week's answers.
-2. **One move from the method** (`move`, any later talk) is the leader's slides; the panel opens nothing of its own.
+2. **One lesson from the method** (`move`, any later talk) is the leader's slides; the panel opens nothing of its own.
 3. **Try each app** (`show`) is the whole call by default, a Showing work part: Now holds Who is ready to show, the queue, and no groups' order. When a leader makes it In groups, for groups of three in a cohort of eight or more, Now leads with each group's order, as before (`AddonLib.panelPlan` takes the part's kind).
-4. **Write your next round** (`start`) and **Your questions** (`check`) work as Writing and Question parts; Your questions puts the closing question first.
+4. **Plan your next week** (`start`) and **Your questions** (`check`) work as Writing and Question parts; Your questions puts the closing question first.
 
 There is no break and no board in the hour. A leader adds either as a part on the Plan page. *Check: `tools/test/addon-lib.test.mjs`, `tools/test/show-run.test.mjs`.*
 

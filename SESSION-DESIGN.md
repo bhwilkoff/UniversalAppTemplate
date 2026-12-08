@@ -41,9 +41,9 @@ A session with no plan of its own, and the plan that **Start from the five parts
 | Part | Minutes in 60 | Kind |
 |---|---|---|
 | Your plans from last week | 6 | Talk |
-| One move from the method | 8 | Talk |
+| One lesson from the method | 8 | Talk |
 | Try each app | 30 | Showing work, the whole call with the queue |
-| Write your next round | 10 | Writing |
+| Plan your next week | 10 | Writing |
 | Your questions | 6 | Question |
 
 The course's plan for a week (Start from the course's plan) fills the same five parts with that week's words: what each builder shows in Try each app and what the leader watches for, and the week's first question in Your questions. A leader with groups of three makes Try each app In groups; nothing else changes.

@@ -32,7 +32,7 @@ test('every week’s run of show passes the class builder’s own check', () => 
 test('each week puts what to show and what to watch for in Try each app, and its question in Your questions', () => {
   for (const w of weeks) {
     const show = K.weekShow(w, agenda, L.TURN, S);
-    assert.deepEqual(show.map(s => s.title), ['Your plans from last week', 'One move from the method', 'Try each app', 'Write your next round', 'Your questions'], 'week ' + w + ' is the five-part hour');
+    assert.deepEqual(show.map(s => s.title), ['Your plans from last week', 'One lesson from the method', 'Try each app', 'Plan your next week', 'Your questions'], 'week ' + w + ' is the five-part hour');
     assert.deepEqual(show.map(s => s.kind), ['talk', 'talk', 'presenter', 'reflection', 'question']);
     const apps = show.find(s => s.title === 'Try each app');
     assert.equal(apps.config.prompt, K.WEEKS[w].room);
@@ -121,7 +121,6 @@ test('Problem tests lays the student’s problem, Ben’s tests, and the convers
 test('week 1 asks how sure the student is that others have their problem, and never says hum', () => {
   const qs = K.WEEKS[1].questions;
   assert.ok(qs.some(q => q.kind === 'scale' && /someone besides you has this problem/.test(q.prompt)));
-  assert.equal(K.WEEKS[1].template, 'problem-tests');
   for (const q of qs.concat(K.WEEKS.prep.questions)) assert.ok(K.bankQuestion(q), q.prompt);
   assert.ok(!/hum/i.test(JSON.stringify([K.WEEKS.prep, K.WEEKS[1]])), 'no hum instruction');
 });

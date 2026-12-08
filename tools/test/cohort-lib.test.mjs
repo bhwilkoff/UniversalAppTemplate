@@ -53,7 +53,7 @@ test('the agenda fills exactly the session length', () => {
 test('the hour is five parts, and a 75 minute session keeps the same shape', () => {
   assert.deepEqual(lib.agenda(60).map(p => p.minutes), [6, 8, 30, 10, 6]);
   assert.deepEqual(lib.agenda(60).map(p => p.key), ['arrive', 'move', 'show', 'start', 'check']);
-  assert.deepEqual(lib.agenda(60).map(p => p.name), ['Your plans from last week', 'One move from the method', 'Try each app', 'Write your next round', 'Your questions']);
+  assert.deepEqual(lib.agenda(60).map(p => p.name), ['Your plans from last week', 'One lesson from the method', 'Try each app', 'Plan your next week', 'Your questions']);
   assert.deepEqual(lib.agenda(75).map(p => p.minutes), [8, 10, 38, 13, 6]);
   assert.deepEqual(lib.agenda(75).map(p => p.key), lib.agenda(60).map(p => p.key), 'a longer session scales the same five parts');
   assert.ok(!lib.agenda(90).some(p => p.key === 'break'), 'the hour has no break at any length');

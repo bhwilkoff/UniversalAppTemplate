@@ -9,7 +9,7 @@ const L = require('../../assets/live-lib.js');
 test('the default run of show is the five-part hour, as scenes, filling the session', () => {
   const show = S.defaultShow(C.agenda(90), L.TURN);
   assert.deepEqual(show.map((s) => s.kind), ['talk', 'talk', 'presenter', 'reflection', 'question']);
-  assert.deepEqual(show.map((s) => s.title), ['Your plans from last week', 'One move from the method', 'Try each app', 'Write your next round', 'Your questions']);
+  assert.deepEqual(show.map((s) => s.title), ['Your plans from last week', 'One lesson from the method', 'Try each app', 'Plan your next week', 'Your questions']);
   assert.equal(S.total(show), 90);
   show.forEach((s) => assert.equal(S.problem(s), null, s.title));
   // Try each app is the whole call, with the queue: what the audience does.

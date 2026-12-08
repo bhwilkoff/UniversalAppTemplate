@@ -24,8 +24,8 @@
   var WEEKS = {
     prep: {
       template: "questions",
-      room: "Show your app's address, or where setup stopped, and say one thing in your life you wish worked differently.",
-      watch: "Watch for anyone whose setup is still stuck, and fix one in front of everyone: it teaches the room how to ask their agent for help.",
+      room: "Show your app's address, or where setup stopped.",
+      watch: "Visit each room; bring anyone still stuck back to the main room.",
       questions: [
         {"kind": "short", "prompt": "What do you hope your app will do for someone?"},
         {"kind": "scale", "prompt": "How ready do you feel to build?", "choices": ["Not ready yet", "Ready to build"], "points": 5},
@@ -34,9 +34,9 @@
       ]
     },
     1: {
-      template: "problem-tests",
-      room: "Read three lines from your noticing log, say which one you keep coming back to, and why. Questions are about what happened, never about an app.",
-      watch: "Watch for log lines that are already app ideas (\"an app that...\"), and steer back to what happened.",
+      template: "questions",
+      room: "Read the noticing log line you keep coming back to, and say why.",
+      watch: "Visit each room. Watch for a problem that is really a solution.",
       questions: [
         {"kind": "scale", "prompt": "How sure are you, right now, that someone besides you has this problem?", "choices": ["Not sure at all", "I could name them"], "points": 5},
         {"kind": "short", "prompt": "What questions do you still have?"},
@@ -45,18 +45,18 @@
       ]
     },
     2: {
-      template: "blank",
-      room: "Read your problem statement and the version before it, then show your app: what the real data taught you, and what the person you talked to did with it.",
-      watch: "Watch for a problem statement unchanged since week 1, for \"my friend liked it\" in place of what they did, and for a first version that grew past the smallest thing.",
+      template: "questions",
+      room: "Show your app with its real data, and ask one question about it.",
+      watch: "Visit each room, and say so as you arrive. Groups of three stay together all five weeks. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed.",
       questions: [
         {"kind": "multi", "prompt": "Which of these belong in the data, so every platform gets them the same way? Choose every one.", "choices": ["A film's title and year", "Whether a film is saved", "A trivia question's correct answer", "Swipe to go back", "The size of the play button"]},
         {"kind": "short", "prompt": "What questions do you still have?"}
       ]
     },
     3: {
-      template: "prompt",
-      room: "Show your matrix and the cell your eyes proved wrong, then your app on the oldest device it supports: the newest feature that device will not show, and why the new look fits your people.",
-      watch: "Watch for a second platform that only runs in a simulator, and for a look that is still the template's.",
+      template: "questions",
+      room: "Show your app, and ask one question about it.",
+      watch: "Visit each room, and say so as you arrive. Groups of three stay together all five weeks. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen.",
       questions: [
         {"kind": "short", "prompt": "When your agent says something is fixed, what do you ask to see, and why is its word not enough?"},
         {"kind": "short", "prompt": "How do you know your last fix is real?"},
@@ -64,9 +64,9 @@
       ]
     },
     4: {
-      template: "blank",
-      room: "Show the screenshot that proved a fix, and what it would have looked like if the fix had failed. Then show your app on the other person's device beside the guess you wrote before they held it: what did they do first?",
-      watch: "Watch for \"it works on mine\", and for anyone who has not handed it over yet: help them find the free way today.",
+      template: "questions",
+      room: "Show what happened when someone else used your app, and ask one question about it.",
+      watch: "Visit each room, and say so as you arrive. Groups of three stay together all five weeks. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first.",
       questions: [
         {"kind": "short", "prompt": "What is the difference between a fix that is verified and a fix that is shipped?"},
         {"kind": "rank", "prompt": "Rank what the other person noticed first.", "choices": ["What it is for", "How it looks", "What it does first", "Something that broke", "How fast it is"]},
@@ -77,8 +77,8 @@
     },
     5: {
       template: "questions",
-      room: "Show the feature and your number once, and explain one part the agent wrote and how you know it works.",
-      watch: "",
+      room: "Show your app, the feature you wanted, and one decision behind it.",
+      watch: "The showing: guests are welcome and try each app in their own copy. Pick who shows next from the queue and share the time evenly among the builders. Keep the routine: what people did before what they think.",
       questions: [
         {"kind": "short", "prompt": "What is enough about this version, for now, and for whom?"},
         {"kind": "short", "prompt": "What waits for the next version?"},

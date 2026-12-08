@@ -25,7 +25,7 @@ const CASES = [
   ['columns', { board: { shape: 'columns', labels: ['Human shaped', 'Computer shaped'], prompt: 'Where does each idea belong?' } }, 5],
   ['timeline', { board: { shape: 'timeline', marks: 6, labels: ['Monday', 'Friday'], prompt: 'When did the bug first show up?' } }, 10],
   ['map', { board: { shape: 'map', labels: ['Slow', 'Fast', 'Easy', 'Hard'], prompt: 'Place each idea' } }, 7],
-  ['parts', { board: { shape: 'parts', labels: ['Your plans from last week', 'Try each app', 'Write your next round', 'Your questions'], prompt: 'This week' } }, 9]
+  ['parts', { board: { shape: 'parts', labels: ['Your plans from last week', 'Try each app', 'Plan your next week', 'Your questions'], prompt: 'This week' } }, 9]
 ];
 for (const [name, config, count] of CASES) {
   for (const theme of ['light', 'dark']) {

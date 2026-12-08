@@ -115,7 +115,7 @@ const check = { id: 'k1', state: 'open', prompt: 'Which stage are you on?', choi
 const words = { id: 'k2', state: 'open', prompt: 'What is still unclear?', choices: null, show_tally: false };
 const closed = { id: 'k3', state: 'closed', prompt: 'Old', choices: null, show_tally: false };
 const tallies = { k1: [{ choice: 1, answers: 3 }, { choice: 2, answers: 1 }] };
-const part = { key: 'move', name: 'One move from the method', endsAt: 1000 };
+const part = { key: 'move', name: 'One lesson from the method', endsAt: 1000 };
 
 test('a part with no timer running has no end, never a timer that already ran out', () => {
   const v = lib.stageView({ part: { key: 'show', name: 'Show', endsAt: null } });

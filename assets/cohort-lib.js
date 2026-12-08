@@ -47,16 +47,16 @@
   // its name or place, so names, minutes, and order can change here alone:
   //   arrive  your plans from last week (the panel leads with what the
   //           leader heard)
-  //   move    one move from the method, this week's stage
+  //   move    one lesson from the method, this week's stage
   //   show    try each app, the whole call with the queue (a cohort's leader
   //           can make it In groups for groups of three)
   //   start   write your next round, which the clock protects
   //   check   your questions, in the panel
   var PARTS = [
     { key: 'arrive', name: 'Your plans from last week', minutes: 6, what: 'Each person says what they set out to do and what actually happened. Your commits already know, so this part stays short.' }, // kit: content
-    { key: 'move', name: 'One move from the method', minutes: 8, what: 'Your leader teaches the move from this week\u2019s stage of the method, with one real moment from an app that taught it, and ends on the week\u2019s challenge.' }, // kit: content
+    { key: 'move', name: 'One lesson from the method', minutes: 8, what: 'Your leader teaches the lesson from this week\u2019s stage of the method, with one real moment from an app that taught it, and ends on the week\u2019s challenge.' }, // kit: content
     { key: 'show', name: 'Try each app', minutes: 30, what: 'Open one another\u2019s apps on your own devices, as the person each one is for. The builder says the one thing they want to know, and you say what you did before you say what you think.' }, // kit: content
-    { key: 'start', name: 'Write your next round', minutes: 10, what: 'Before the call ends, write what you will try, what you will change, and how you will know it worked, in your own words, and then hand it to your agent. The clock protects this part.' }, // kit: content
+    { key: 'start', name: 'Plan your next week', minutes: 10, what: 'Before the call ends, write what you will try, what you will change, and how you will know it worked, in your own words, and then hand it to your agent. The clock protects this part.' }, // kit: content
     { key: 'check', name: 'Your questions', minutes: 6, what: 'Whatever is still muddy, out loud or in your panel, with no grade attached.' }
   ];
   function agenda(minutes, parts) {
