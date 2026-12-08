@@ -279,7 +279,7 @@
           actions: [link('/account/?join=' + encodeURIComponent(c.slug), 'Join', 'btn-secondary small')] }));
       });
       box.appendChild(open);
-    } else if (!mine.length) box.appendChild(U().empty('Not in a cohort yet', link('/cohorts/', 'See open cohorts', 'btn-secondary')));
+    } else if (!mine.length) box.appendChild(U().empty('Not in a cohort yet', link('/cohorts/', 'See the cohorts', 'btn-secondary')));
   }
   function drawLeading(m, H) {
     var box = $('[data-home-leading]');

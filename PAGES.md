@@ -96,7 +96,7 @@ role you hold and the role named on the page, never a switcher.
   3. **Leading** (leaders): each cohort you lead, then Feedback, Polls,
      Requests to lead (approvers), Signing (signers), and the Leader's guide
   4. **Exchanges**, then **Admin** (admins)
-  5. Below a rule, quieter: Open cohorts, Apps, Events, Principles, Method, Sessions
+  5. Below a rule, quieter, in the menu's order and names: Principles, Method, Cohorts, Sessions, Apps, Events
   From 64rem it collapses to its icons (the choice is the browser's own);
   below 64rem it is a drawer behind Menu. The current item is marked by
   weight and a tint.

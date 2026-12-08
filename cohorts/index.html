@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261202b" defer></script>
@@ -56,7 +56,7 @@
         <ul>
           <li><a href="/principles/">Principles</a></li>
           <li><a href="/path/">Method</a></li>
-          <li><a href="/cohorts/" aria-current="true">Cohorts</a></li>
+          <li><a href="/cohorts/" aria-current="page">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
           <li><a href="/events/">Events</a></li>
@@ -79,7 +79,7 @@
       <header class="page-head">
         <div>
           <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site. -->
-          <h1>Five weeks with other people, and the work is yours.</h1>
+          <h1>Five weeks with other people, and the work is yours</h1>
           <p class="lead">A cohort is a small group that learns one way of building together, over Cohort Prep, then five weeks (Cohort Prep is the setup week). Each of us brings a problem from our own life and builds one real app for it, in our own repository. Nobody shares a codebase and nobody is graded. What we share is <a href="/path/">the method</a>, taken one of its stages at a time, and a one-hour session each week to practice it on one another&rsquo;s work.</p>
           <p class="fine">It is for adults who have never built an app and have a human-shaped problem in mind: something in their life that has gone unsolved for months or even years, that they cannot do themselves with the tools they have now, and that touches real people they can name (<a href="/about/#computer-shaped-and-human-shaped">examples of each shape</a>).</p>
           <p class="fine">How <a href="#meet">the weekly session runs</a> and what <a href="#weeks">each week asks</a> are below, and cohorts you can join are listed <a href="#join">at the bottom of this page</a>.</p>
@@ -90,7 +90,7 @@
       <section class="section first" aria-label="How a cohort works">
         <div class="topics single">
           <div class="topic" id="week">
-            <h2>What a week asks of you.</h2>
+            <h2>What a week asks of you</h2>
             <div class="prose">
               <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site: the person and their problem first, the agent as the tool doing much of the typing; the hour now runs the same every week (#meet). -->
               <p>Each week you work on your own app, for your own problem, with your agent doing much of the typing, and you publish what you made. Once a week the cohort meets live, and you show that week's work to at least two other people and talk it through. You explain the decisions you made, not the code the agent wrote, and nothing you answer is ever graded.</p>
@@ -101,24 +101,26 @@
             </div>
           </div>
 
-          <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site.
-               The five-part hour; the add-on's own page is /meet/. -->
+          <!-- The five parts are named here and written out in full once, on
+               /meet/#show (design audit, Dec 8). The add-on's own page is /meet/. -->
           <div class="topic" id="meet">
-            <h2>The weekly session is always the same, and that is the point.</h2>
+            <h2>The weekly session is always the same, and that is the point</h2>
             <div class="prose">
-              <ol class="rounds">
-                <li><strong>Your plans from last week.</strong> You say what you set out to do and what actually happened. Your commits already know, so this goes quickly.</li>
-                <li><strong>One lesson from the method.</strong> Your leader teaches the one thing this week&rsquo;s stage of the method is about, with a real moment from one of the apps that taught it, and ends on the week&rsquo;s challenge.</li>
-                <li><strong>Try each app.</strong> We open one another&rsquo;s apps on our own devices, with this week&rsquo;s lesson in mind. You bring the one thing you want to know. We say what we did before we say what we think. <a href="/path/showing-your-work/">Showing your work</a> says how to get yours ready.</li>
-                <li><strong>Plan your next week.</strong> Everyone writes a plan for the week ahead before the call ends: what you will try, what you will change, and how you will know it worked. You write it in your own words, then hand it to your agent. The clock protects this part, because it is what turns one session into a week of work.</li>
-                <li><strong>Your questions.</strong> Whatever is still muddy, out loud, with no grade attached.</li>
+              <p>Sixty minutes in five parts, every week, so the apps and the questions can change while the routine stays put.</p>
+              <ol class="rounds part-names">
+                <li>Your plans from last week</li>
+                <li>One lesson from the method</li>
+                <li>Try each app</li>
+                <li>Plan your next week</li>
+                <li>Your questions</li>
               </ol>
               <p>It all happens in Google Meet&trade;, with an add-on that holds the plan, the queue, and the questions. You join the activity from the icon at the bottom of the call, and <a href="/meet/">Sessions in Google Meet</a> says what the add-on does and what it never does.</p>
             </div>
+            <p class="actions"><a class="btn-secondary" href="/meet/#show">See how a session runs</a></p>
           </div>
 
           <div class="topic" id="need">
-            <h2>What you need for Cohort Prep.</h2>
+            <h2>What you need for Cohort Prep</h2>
             <div class="prose">
               <p>You need a GitHub account, your own copy of the Universal App Template (the starter repository on GitHub that apps built this way begin from), an AI agent that can work in your repository, and a desktop computer. You bring your own AI, and it can be anything from a model running on your own computer to a Claude or Gemini subscription. The course shows the cheapest ways that work, and it never asks you to buy from one company.</p>
               <p>You do not have to pay for an app store account to finish, either. Week three ends with your app on someone else's device, which a test track or a direct share can do for free.</p>
@@ -126,28 +128,28 @@
           </div>
 
           <div class="topic" id="groups">
-            <h2>You build beside a partner or two.</h2>
+            <h2>You build beside a partner or two</h2>
             <div class="prose">
               <p>Inside a cohort you work in a group of three that stays together, so there is always someone to show your work to even when one person is away, and you always know who your partners are and what the partnership asks of you. Groups are easy to change when one is not working. Everyone in the cohort can see one another's repositories, commits, and progress, along with the upcoming sessions and the current week's work.</p>
             </div>
           </div>
 
           <div class="topic" id="credential">
-            <h2>Your repository is the evidence.</h2>
+            <h2>Your repository is the evidence</h2>
             <div class="prose">
               <p>Finishing a cohort earns a credential, and the evidence for it is the work itself. A web app of your own, live at a real address, is enough, and each further platform your app is published on adds a level. <a href="/credential/issuer/">The credential&rsquo;s own page</a> says what each level asks for and how anyone can check one.</p>
             </div>
           </div>
 
           <div class="topic" id="together">
-            <h2>The principles are the agreement, and the rules are yours.</h2>
+            <h2>The principles are the agreement, and the rules are yours</h2>
             <div class="prose">
               <p>Everyone in a cohort builds by <a href="/principles/">the Human-Shaped Principles</a>, and they are what the cohort agrees on from the first day. Anything more formal than that belongs to the people actually doing the work together, so each cohort decides its own rules in its first session and changes them whenever it needs to.</p>
             </div>
           </div>
 
           <div class="topic" id="data">
-            <h2>Your work stays yours.</h2>
+            <h2>Your work stays yours</h2>
             <div class="prose">
               <p>Your app lives in your own GitHub account. Human Shaped reads your progress from GitHub rather than copying it, your classmates see your work only inside the cohort, and your app appears on the public <a href="/apps/">apps page</a> only if you choose to show it there. <a href="/privacy/">The privacy page</a> lists everything the site keeps, who can see each part, and when it goes away.</p>
             </div>
@@ -168,7 +170,7 @@
              teaching guide listens with during Try each app. -->
         <div class="section-head">
           <div>
-            <h2 id="weeks-title">Every week is already written down.</h2>
+            <h2 id="weeks-title">Every week is already written down</h2>
           </div>
           <div class="head-side">
             <p class="prose">Each week has a shape you can read before you join: the stages of the method you work through, what they teach, the challenge you bring back, and how the session practices it. <a href="/path/">The method</a> has every stage on its own, too, if you would rather start alone from <a href="https://github.com/bhwilkoff/UniversalAppTemplate">your own copy of the Universal App Template</a>.</p>
@@ -184,7 +186,7 @@
             <div>
               <ol class="week-stages">
                 <li><a href="/path/setup/"><span class="n" aria-hidden="true">&middot;</span><span class="t">Getting set up</span><span class="l">Be ready to open your app&rsquo;s address, and to say in one sentence what you want it to do for someone you know.</span></a></li>
-                <li><a href="/path/showing-your-work/"><span class="n" aria-hidden="true"></span><span class="t">Showing your work</span><span class="l">What happens after every &ldquo;Be ready to&hellip;&rdquo; line: who sees your work, and what they say back.</span></a></li>
+                <li><a href="/path/showing-your-work/"><span class="n" aria-hidden="true">&middot;</span><span class="t">Showing your work</span><span class="l">What happens after every &ldquo;Be ready to&hellip;&rdquo; line: who sees your work, and what they say back.</span></a></li>
               </ol>
               <p class="wk-move"><span class="wk-lead">The lesson.</span> Your app has its own address, and you open it on your own phone.</p>
               <p class="wk-move"><span class="wk-lead">In the session.</span> Everyone opens their app&rsquo;s address where the others can see it, with one question: what do I need in order to build at all?</p>
@@ -249,9 +251,9 @@
             <div class="week-head"><h3 class="wk-what">Every week: what you practice under every stage</h3></div>
             <div>
               <ol class="week-stages">
-                <li><a href="/path/talking-to-your-agent/"><span class="n" aria-hidden="true"></span><span class="t">Talking to your agent</span><span class="l">Say what you want before how it should work.</span></a></li>
-                <li><a href="/path/showing-your-work/"><span class="n" aria-hidden="true"></span><span class="t">Showing your work</span><span class="l">Show your work early, and explain one decision in your own words with the agent closed.</span></a></li>
-                <li><a href="/stuck/"><span class="n" aria-hidden="true"></span><span class="t">When you are stuck</span><span class="l">A question to ask yourself first, what to try, and who to ask.</span></a></li>
+                <li><a href="/path/talking-to-your-agent/"><span class="n" aria-hidden="true">&middot;</span><span class="t">Talking to your agent</span><span class="l">Say what you want before how it should work.</span></a></li>
+                <li><a href="/path/showing-your-work/"><span class="n" aria-hidden="true">&middot;</span><span class="t">Showing your work</span><span class="l">Show your work early, and explain one decision in your own words with the agent closed.</span></a></li>
+                <li><a href="/stuck/"><span class="n" aria-hidden="true">&middot;</span><span class="t">When you are stuck</span><span class="l">A question to ask yourself first, what to try, and who to ask.</span></a></li>
               </ol>
               <p class="wk-move"><span class="wk-lead">The challenge.</span> The &ldquo;Be ready to&hellip;&rdquo; line at the end of each stage is that week&rsquo;s challenge.</p>
             </div>
@@ -267,14 +269,14 @@
 
     <section class="band join" id="join" aria-labelledby="join-title">
       <div class="wrap">
-        <h2 id="join-title">Joining a cohort starts with GitHub.</h2>
+        <h2 id="join-title">Joining a cohort starts with GitHub</h2>
         <div class="prose">
           <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site. -->
           <div data-none-open>
             <p>Most cohorts start with an invitation. A leader brings a group together, and that group&rsquo;s page lives here for as long as it runs. If you want one for your own folks, a class, a team, or a club, read about leading one. If you want to start on your own today, Cohort Prep is open to everyone.</p>
             <div class="actions">
-              <a class="btn-primary" href="/teach/guide/">Lead a cohort</a>
-              <a class="btn-secondary" href="/path/setup/">Start Cohort Prep</a>
+              <a class="btn-primary" href="/path/setup/">Start with Getting set up</a>
+              <a class="btn-secondary" href="/teach/guide/">Lead a cohort</a>
             </div>
           </div>
           <p data-some-open hidden>Joining uses your GitHub account, because that is where your app will live and where your cohort will talk. Choose a cohort below, sign in with GitHub, and you will be asked once more before you join.</p>
@@ -307,7 +309,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

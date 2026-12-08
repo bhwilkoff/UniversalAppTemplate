@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -51,7 +51,7 @@
           <li><a href="/path/">Method</a></li>
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
-          <li><a href="/apps/" aria-current="true">Apps</a></li>
+          <li><a href="/apps/" aria-current="page">Apps</a></li>
           <li><a href="/events/">Events</a></li>
         </ul>
       </nav>
@@ -74,7 +74,7 @@
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>Human-shaped software, in the open.</h1>
+          <h1>Human-shaped software, in the open</h1>
           <p class="lead">Every app here started with a problem that its builder, or someone near them, actually had, and each one was built with an AI agent as the builder's tool, so you can follow its work as it happens. The first four are the apps the method came from, and Ear Drama is the first made from the template on its very first day.</p>
         </div>
       </header>
@@ -99,16 +99,18 @@
       </section>
     </div>
 
-    <section class="section idea" aria-labelledby="yours-title">
+    <section class="section tint" aria-labelledby="yours-title">
       <div class="wrap">
+        <div class="section-head">
         <div>
-          <h2 id="yours-title">Your app belongs here too.</h2>
+          <h2 id="yours-title">Your app belongs here too</h2>
         </div>
         <div class="prose">
           <!-- Copy from the Dec 7 audit. -->
           <p>Apps built in a cohort show up here only when the person who built them says so. Your app is yours, and so is the choice to show it.</p>
           <p>Anyone else who builds by <a href="/principles/">the principles</a> can <a href="https://github.com/humanshaped/directory/issues/new?template=list-my-app.yml">ask to have their app listed</a>, and the whole directory lives in the open at <a href="https://github.com/humanshaped/directory">github.com/humanshaped/directory</a>. Show which mark is true of your app, <a href="/start/brand/#declare">aligned with or endorsed by Human Shaped</a>, and its card here says so.</p>
-          <p class="actions"><a class="btn-secondary" href="/apps/mine/">Add your app</a></p>
+          <p class="actions"><a class="btn-primary" href="/apps/mine/">Add your app</a></p>
+        </div>
         </div>
       </div>
     </section>
@@ -116,7 +118,7 @@
   <script src="/assets/hub-config.js?v=20261202b" defer></script>
   <script src="/assets/cohort-lib.js?v=20261208c" defer></script>
   <script src="/assets/apps-lib.js?v=20261118b" defer></script>
-  <script src="/assets/apps.js?v=20261118a" defer></script>
+  <script src="/assets/apps.js?v=20261208d" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">
@@ -131,7 +133,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

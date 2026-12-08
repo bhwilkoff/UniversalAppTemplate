@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -51,7 +51,7 @@
           <li><a href="/path/">Method</a></li>
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
-          <li><a href="/apps/" aria-current="true">Apps</a></li>
+          <li><a href="/apps/" aria-current="page">Apps</a></li>
           <li><a href="/events/">Events</a></li>
         </ul>
       </nav>
@@ -69,7 +69,7 @@
 
   <main id="main">
     <div class="wrap app-page" data-app-page>
-      <p class="crumbs"><a href="/apps/">Apps</a> &rsaquo; <span data-crumb>An app</span></p>
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/apps/">Apps</a></li></ol></nav>
 
       <div data-state="loading">
         <div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div>
@@ -141,7 +141,7 @@
   <script src="/assets/cohort-lib.js?v=20261208c" defer></script>
   <script src="/assets/apps-lib.js?v=20261118b" defer></script>
   <script src="/assets/community-lib.js" defer></script>
-  <script src="/assets/apps.js?v=20261118a" defer></script>
+  <script src="/assets/apps.js?v=20261208d" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">
@@ -156,7 +156,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

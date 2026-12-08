@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -53,7 +53,7 @@
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
-          <li><a href="/events/" aria-current="true">Events</a></li>
+          <li><a href="/events/" aria-current="page">Events</a></li>
         </ul>
       </nav>
       <div class="header-actions">
@@ -70,10 +70,10 @@
 
   <main id="main" class="kit">
     <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/events/">Events</a></li></ol></nav>
       <header class="page-head">
         <div>
-          <p class="kicker"><a href="/events/">Events</a></p>
-          <h1>The brand kit, free to use.</h1>
+          <h1>The brand kit, free to use</h1>
           <p class="lead">These are the files that make a flyer, a slide, or a website look like it belongs with the rest of this work. They include the wordmark, its icon, names for meetups and hackathons, and the two marks for declaring an app human-shaped. Every letter in them is drawn as an outline, so they look right anywhere, even where the typeface is not installed.</p>
           <!-- These words are a draft written with an AI agent, awaiting Ben's review (research/notes/ai-design-anti-patterns.md, pass 3). -->
         </div>
@@ -94,7 +94,7 @@
       <section class="section first" aria-label="The brand kit">
         <div class="topics single">
           <div class="topic" id="wordmark">
-            <h2>The wordmark.</h2>
+            <h2>The wordmark</h2>
             <div class="prose">
               <p>The name is two words joined by an arch where the hyphen would be, so that it reads as "human-shaped" and as the top of a person's head at the same time. Use the light version on light backgrounds and the dark version on dark ones, and use the one-color versions when something is printed in a single ink, like a flyer that will be photocopied. The PNG copies are for slide tools that will not take an SVG file.</p>
             </div>
@@ -141,7 +141,7 @@
           </div>
 
           <div class="topic" id="icon">
-            <h2>The icon.</h2>
+            <h2>The icon</h2>
             <div class="prose">
               <p>The icon is the arch on its own, sitting high in a forest green square with the empty space below it, so that it reads as the top of a head and never as a frown. Use it where the whole name will not fit, like a profile picture, a sticker, or the corner of a slide.</p>
             </div>
@@ -160,7 +160,7 @@
           </div>
 
           <div class="topic" id="calls">
-            <h2>Backgrounds for calls.</h2>
+            <h2>Backgrounds for calls</h2>
             <div class="prose">
               <p>When you lead a cohort or join one, you can put one of these behind you in Google Meet, so that the call feels like it belongs to the same place as the site. The middle of each one is empty on purpose, because that is where Meet puts you, and the wordmark and the arch stay up and out of the way. In Meet, press Backgrounds and effects under your own video (or Video settings once you are in the call), and under Blur and personal backgrounds, choose Add your own personal background and pick the file you saved. Your cohort's page can also make one with your cohort's name on it.</p>
             </div>
@@ -209,7 +209,7 @@
           </div>
 
           <div class="topic" id="events">
-            <h2>Names for meetups and hackathons.</h2>
+            <h2>Names for meetups and hackathons</h2>
             <div class="prose">
               <p>When you run <a href="/start/meetup/">a Human-Shaped Meetup</a> or <a href="/start/hackathon/">a Human-Shaped Hackathon</a>, put its name on your flyer, your slides, and the sign on the door with these. You do not need to ask anyone first, as long as the principles are in front of everyone and a hackathon keeps the five things its kit names. Please do not suggest that Ben or humanshaped.org is running your event unless they are.</p>
             </div>
@@ -238,7 +238,7 @@
           </div>
 
           <div class="topic" id="marks">
-            <h2>The marks for your software.</h2>
+            <h2>The marks for your software</h2>
             <div class="prose">
               <p>These two are not for events. <a href="/principles/">The Human-Shaped Principles</a> belong to anyone who builds by them, and these marks are how you say so on your software. Nobody approves either one. Each mark says something true about how your software was made, and you can use it as soon as it is true of yours.</p>
               <p><b>Aligned with Human Shaped</b> means you have written down how your software lines up with each of the fifteen principles, in a file called HUMAN-SHAPED.md in your own repository. <b>Endorsed by Human Shaped</b> means your software started from <a href="https://github.com/bhwilkoff/UniversalAppTemplate">the Universal App Template</a>, or you have written your commitment to the principles into your project. Either one is enough.</p>
@@ -268,7 +268,7 @@
           </div>
 
           <div class="topic" id="declare">
-            <h2>Showing a mark on your software.</h2>
+            <h2>Showing a mark on your software</h2>
             <ol class="steps">
               <li>Read <a href="/principles/">the principles</a> against your own software, and notice the ones it does not meet yet.</li>
               <li>Copy <a href="https://github.com/bhwilkoff/UniversalAppTemplate/blob/main/docs/human-shaped/HUMAN-SHAPED-template.md">HUMAN-SHAPED.md</a> into your repository.</li>
@@ -286,7 +286,7 @@
           </div>
 
           <div class="topic" id="colors">
-            <h2>The colors.</h2>
+            <h2>The colors</h2>
             <div class="prose">
               <p>Besides ink on white paper there are two colors: forest for the arch, links, and buttons, and thistle for what is current, for stickers, and for the arch on dark pages. No brand we could find uses the two together. Forest on paper has a contrast of about 9.6 to 1, forest on thistle about 6.1 to 1, and ink on paper about 16.7 to 1, so all of them clear the Web Content Accessibility Guidelines' bar of 4.5 to 1 for ordinary text, and the dark versions clear it too.</p>
             </div>
@@ -301,7 +301,7 @@
           </div>
 
           <div class="topic" id="type">
-            <h2>The typeface.</h2>
+            <h2>The typeface</h2>
             <div class="prose">
               <p>Everything is set in <a href="https://fonts.google.com/specimen/Commissioner">Commissioner</a>, designed by Kostas Bartsokas and shared under the SIL Open Font License, so it is free to install and use. The wordmark and the headings use a weight of 680, labels use 600, and reading text uses 400.</p>
             </div>
@@ -313,7 +313,7 @@
           </div>
 
           <div class="topic" id="rules">
-            <h2>Using them well.</h2>
+            <h2>Using them well</h2>
             <div class="prose">
               <p>People only learn to recognize a mark when it looks the same everywhere they see it, so these few rules are about keeping it the same.</p>
             </div>
@@ -328,7 +328,7 @@
           </div>
 
           <div class="topic" id="rebuild">
-            <h2>Where the files come from.</h2>
+            <h2>Where the files come from</h2>
             <div class="prose">
               <p>Every file on this page is drawn by a script from Commissioner itself (<a href="https://github.com/bhwilkoff/UniversalAppTemplate/blob/site/tools/mark/make_brand.py">make_brand.py</a> for the wordmark, the icon, and the event names, <a href="https://github.com/bhwilkoff/UniversalAppTemplate/blob/site/tools/mark/make_mark.py">make_mark.py</a> for the marks, and <a href="https://github.com/bhwilkoff/UniversalAppTemplate/blob/site/tools/mark/make_backgrounds.py">make_backgrounds.py</a> for the backgrounds), so if the wordmark ever changes, the files are drawn again rather than edited by hand. Make something with them, and show us in <a href="https://github.com/orgs/humanshaped/discussions">the discussions</a>.</p>
             </div>
@@ -351,7 +351,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

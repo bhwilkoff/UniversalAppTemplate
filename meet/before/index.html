@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -50,7 +50,7 @@
           <li><a href="/principles/">Principles</a></li>
           <li><a href="/path/">Method</a></li>
           <li><a href="/cohorts/">Cohorts</a></li>
-          <li><a href="/meet/" aria-current="true">Sessions</a></li>
+          <li><a href="/meet/" aria-current="page">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
           <li><a href="/events/">Events</a></li>
         </ul>
@@ -73,7 +73,7 @@
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>Try it before your first session.</h1>
+          <h1>Try it before your first session</h1>
           <p class="lead">Five minutes in a Google Meet&trade; call of your own is enough to open Human Shaped, see its main stage, and learn the one step that brings the main stage back if it closes, so that when your cohort meets, your attention can go to the people and not to the add-on.</p>
           <div class="before-check" data-before-check>
             <p class="ui-meta-line" data-device></p>
@@ -84,19 +84,19 @@
       <section class="section first" aria-label="Trying it">
         <div class="topics single">
           <div class="topic" id="add">
-            <h2>Add it, once.</h2>
+            <h2>Add it, once</h2>
             <div class="prose">
-              <p>Install Human Shaped from the <a href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Google Workspace Marketplace&trade;</a> with the Google account you join calls with. Meet runs add-ons only in a computer's browser, so do this, and everything below, from a computer.</p>
+              <p>Install Human Shaped from the <a href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Google Workspace Marketplace&trade;<svg class="ext-icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#arrow-square-out"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a> with the Google account you join calls with. Meet runs add-ons only in a computer's browser, so do this, and everything below, from a computer.</p>
             </div>
           </div>
 
           <div class="topic" id="open">
             <!-- Copy from the Dec 7 audit (one account story: the link is the
                  membership), approved by Ben on Dec 8 for the site. -->
-            <h2>Open it in a call of your own.</h2>
+            <h2>Open it in a call of your own</h2>
             <div class="prose">
               <ol>
-                <li><a class="btn-secondary small" href="https://meet.new" target="_blank" rel="noopener">Start a call of your own</a> in a new tab. No one else needs to join it.</li>
+                <li><a class="btn-secondary small" href="https://meet.new" target="_blank" rel="noopener">Start a call of your own<svg class="ext-icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#arrow-square-out"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a> in a new tab. No one else needs to join it.</li>
                 <li>In the call, press Activities at the bottom right, then Add-ons, then Human Shaped. Its panel opens at the side. You don't need an account: the call's link is the way in, and a guest gets every part of the session. If you are in a cohort, signing in on the panel with the account you use on humanshaped.org means your work lands on your own page, and your cohort's page marks Human Shaped ready.</li>
                 <li>Since this call is not a cohort's, the panel offers Start a session. Press it, then open the main stage, and the stage fills the middle of the call with a welcome.</li>
               </ol>
@@ -105,7 +105,7 @@
           </div>
 
           <div class="topic" id="rejoin">
-            <h2>The one step to remember.</h2>
+            <h2>The one step to remember</h2>
             <div class="prose">
               <p>In a session, your leader opens the main stage for everyone, and sometimes, to fix something or start again, they close it and open it once more. When that happens, Meet shows a notice at the top for a few seconds and then leaves only a small icon at the top right of the call. Press that icon, then Join activity (Install and join activity, if this Google account has not installed Human Shaped), and your stage and panel come back where the session is.</p>
               <p>Closing the side panel does not leave the session: the stage keeps going, and Activities, then Add-ons, then Human Shaped opens the panel again.</p>
@@ -113,14 +113,21 @@
           </div>
 
           <div class="topic" id="trouble">
-            <h2>If something does not open.</h2>
+            <h2>If something does not open</h2>
             <div class="prose">
               <p>Some schools and workplaces turn add-ons off for their accounts, and if Human Shaped is not under Add-ons, join with a personal Google account instead. If it still will not open, write to your leaders from your cohort's page before the session, and they can help you there rather than during the session.</p>
-              <p class="small">Google Meet&trade; and Google Workspace Marketplace&trade; are trademarks of Google LLC.</p>
             </div>
           </div>
         </div>
       </section>
+
+      <div class="page-next">
+        <p class="actions">
+          <a class="btn-primary" href="/">Go to your home</a>
+          <a class="btn-secondary" href="/meet/#show">See how a session runs</a>
+        </p>
+        <p class="small">Google Meet&trade; and Google Workspace Marketplace&trade; are trademarks of Google LLC.</p>
+      </div>
     </div>
   </main>
   <script>
@@ -147,7 +154,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

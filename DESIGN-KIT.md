@@ -266,6 +266,33 @@ itself in a tip on hover and focus), the cohort's one row of sections,
 breadcrumbs that end at the parent. Sidebar icons are Phosphor's regular
 weight, from `assets/icons.svg`; never emoji.
 
+- **One name per place, in one order**: Principles, Method, Cohorts,
+  Sessions, Apps, Events, the same in the menu, the sidebar's quieter group,
+  and the footer. The menu's current item carries `aria-current="page"`, and
+  the sidebar marks the same place unless one of its own items names the
+  page. A button keeps one label per place: Run a session in Google Meet
+  (`/meet/`), See how a session runs (`/meet/#show`), Start with Getting set
+  up (`/path/setup/`), See the cohorts (`/cohorts/`).
+- **Breadcrumbs** are one part on every page, written
+  `<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a>…</a></li></ol></nav>`
+  (or `CohortNav`'s crumbs), and end at the parent. Never a `p.crumbs`, and
+  never a kicker standing in for one.
+
+### Next step (`.page-next`)
+A public page ends on its one next step: a row of actions with one filled
+button first and at most one secondary, after a rule. A closing band, or a
+stage's previous and next links, does the same job. A page never ends on a
+picture or a paragraph.
+
+### A link that opens a new tab
+Only a link to another site opens a new tab, and it says so: the
+`arrow-square-out` icon after its words (`svg.ext-icon`) and
+"(opens in a new tab)" in a `.visually-hidden` span.
+
+### Small print (`.small`)
+A line of lesser weight beside the thing it is about: smaller and muted, set
+by `:where(.small)` so a place's own rule or a small button still wins.
+
 ### Slides — `SlideEditor.attach({ input, preview })`
 
 A part's main stage is a deck, written as text in Tiny Little Office's format

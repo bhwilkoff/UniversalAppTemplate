@@ -129,7 +129,7 @@ test('Use it in your own call goes to /meet/ from the stage, the panel, and the 
 test('/meet/ offers Build a session and Get the add-on, and keeps the anchors other pages link to', () => {
   const page = read('meet/index.html');
   assert.match(page, /<a class="btn-primary" href="\/plan\/">Build a session<\/a>/);
-  assert.match(page, /<a class="btn-secondary" href="https:\/\/workspace\.google\.com\/marketplace\/app\/human_shaped\/1086485459450"[^>]*>Get the add-on<\/a>/);
+  assert.match(page, /<a class="btn-secondary" href="https:\/\/workspace\.google\.com\/marketplace\/app\/human_shaped\/1086485459450"[^>]*>Get the add-on<svg class="ext-icon"[^>]*>.*?\(opens in a new tab\)<\/span><\/a>/);
   for (const id of ['add', 'never', 'cohort']) assert.match(page, new RegExp('id="' + id + '"'), '#' + id);
   assert.match(page, /href="\/meet\/before\/"/);
   assert.doesNotMatch(page.replace(/<!--[\s\S]*?-->/g, ''), /share a link|\bhost\b|\bjust\b|\beasy\b|\bquick\b|—/i);

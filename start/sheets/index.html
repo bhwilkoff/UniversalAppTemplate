@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
   <script src="/assets/sheet-lib.js?v=20261005c" defer></script>
   <script src="/assets/sheets.js?v=20261005c" defer></script>
@@ -54,7 +54,7 @@
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
-          <li><a href="/events/" aria-current="true">Events</a></li>
+          <li><a href="/events/" aria-current="page">Events</a></li>
         </ul>
       </nav>
       <div class="header-actions">
@@ -71,10 +71,10 @@
 
   <main id="main">
     <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/events/">Events</a></li></ol></nav>
       <header class="page-head">
         <div>
-          <p class="kicker"><a href="/events/">Events</a></p>
-          <h1>Sheets for the wall.</h1>
+          <h1>Sheets for the wall</h1>
           <p class="lead">These are the principles and the four questions, each on a single sheet of paper, for the wall of a meetup, a classroom, or the room where a hackathon happens.</p>
         </div>
       </header>
@@ -134,7 +134,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

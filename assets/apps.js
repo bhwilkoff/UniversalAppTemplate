@@ -240,7 +240,6 @@
     var canon = document.querySelector('link[rel="canonical"]'); if (canon) canon.href = here;
     var og = document.querySelector('meta[property="og:url"]'); if (og) og.content = here;
     $('[data-name]').textContent = app.name;
-    $('[data-crumb]').textContent = app.name;
 
     var declaration = fetch('https://raw.githubusercontent.com/' + repo + '/HEAD/HUMAN-SHAPED.md', { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.text() : null; })

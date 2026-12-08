@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/18.0.14/lib/marked.umd.min.js" integrity="sha512-trN9mtGYvoySPVI909KTnwbJI9AkKPydRCV/qAsUG1+q39hhpKltEag9b5JpdjeIZn5i8IH62hHRFdbKwMFh9w==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.4.16/purify.min.js" integrity="sha512-flQmhkXNRQ3iUfvtdCobtpMjCb6kE+zLnTiAulAQJ3WykVfy84JvCMOo6vhwWXHTXjR25h9Zj+LyGFRWKjRoag==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -51,8 +51,8 @@
       <nav class="nav" aria-label="Main">
         <ul>
           <li><a href="/principles/">Principles</a></li>
-          <li><a href="/path/">Method</a></li>
-          <li><a href="/cohorts/" aria-current="true">Cohorts</a></li>
+          <li><a href="/path/" aria-current="page">Method</a></li>
+          <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
           <li><a href="/events/">Events</a></li>
@@ -72,7 +72,7 @@
 
   <main id="main">
     <div class="wrap">
-      <p class="crumbs"><a href="/cohorts/#weeks">The weeks</a> &rsaquo; Every week</p>
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/path/">Method</a></li></ol></nav>
       <header class="stage-head">
         <p class="num">Alongside every stage</p>
         <h1 data-doc-title>Talking to your agent</h1>
@@ -84,7 +84,7 @@
         <nav class="stage-toc" aria-label="The stages">
           <h2>The stages</h2>
           <ol>
-            <li><a href="/path/setup/"><span>&middot;</span>Getting set up</a></li>
+            <li><a href="/path/setup/"><span aria-hidden="true">&middot;</span>Getting set up</a></li>
             <li><a href="/path/00/"><span>00</span>Why we build</a></li>
             <li><a href="/path/01/"><span>01</span>The first prototype</a></li>
             <li><a href="/path/02/"><span>02</span>The shape of an app</a></li>
@@ -94,8 +94,8 @@
             <li><a href="/path/06/"><span>06</span>Keeping it running</a></li>
             <li><a href="/path/07/"><span>07</span>Raising the ceiling</a></li>
             <li><a href="/path/08/"><span>08</span>Working with AI</a></li>
-            <li><a href="/path/talking-to-your-agent/" aria-current="page"><span aria-hidden="true"></span>Talking to your agent</a></li>
-            <li><a href="/path/showing-your-work/"><span aria-hidden="true"></span>Showing your work</a></li>
+            <li><a href="/path/talking-to-your-agent/" aria-current="page"><span aria-hidden="true">&middot;</span>Talking to your agent</a></li>
+            <li><a href="/path/showing-your-work/"><span aria-hidden="true">&middot;</span>Showing your work</a></li>
           </ol>
         </nav>
 
@@ -133,7 +133,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

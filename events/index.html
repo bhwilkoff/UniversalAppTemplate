@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -53,7 +53,7 @@
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
-          <li><a href="/events/" aria-current="true">Events</a></li>
+          <li><a href="/events/" aria-current="page">Events</a></li>
         </ul>
       </nav>
       <div class="header-actions">
@@ -72,7 +72,7 @@
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>Rooms where people build this way.</h1>
+          <h1>Rooms where people build this way</h1>
           <p class="lead">These are the meetups, hackathons, and showcases that people are hosting around human-shaped software, wherever they happen to be, along with what each group learned once it was over. The ideas are free to carry anywhere, and everything you need to host one is here.</p>
           <!-- Written by Claude, awaiting Ben's review. -->
         </div>
@@ -109,17 +109,8 @@
 
       <section class="section" aria-labelledby="yours-title">
         <div class="topics">
-          <div class="topic" id="yours">
-            <h2 id="yours-title">Put yours on the calendar.</h2>
-            <div class="prose">
-              <p>If you are hosting a gathering about this work, tell us about it on GitHub, and it will be listed here once someone has read it, usually within a few days. Everything you write there is public, so leave out anything you would not put on a flyer. When it is over, start a discussion about what the group learned and add its link, so the next person who hosts one can start from it.</p>
-              <p>The guides for <a href="/start/meetup/">a meetup</a> and <a href="/start/hackathon/">a hackathon</a> have everything else you need, from the first words to the sheets to print.</p>
-            </div>
-            <p class="actions"><a class="btn-secondary" href="https://github.com/humanshaped/community/issues/new?template=tell-us-about-your-event.yml"><svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#github"/></svg>Tell us about your event</a></p>
-          </div>
-
           <div class="topic" id="declare">
-            <h2>Show off your human-shaped software.</h2>
+            <h2>Show off your human-shaped software</h2>
             <div class="prose">
               <p>Bring your app to any of these gatherings, and wear its values where people meet it, too. Two marks say that your software is aligned with or endorsed by Human Shaped. Nobody approves either one, and each links to your own answers to the principles, so anyone can read why it is there.</p>
             </div>
@@ -131,7 +122,7 @@
           </div>
 
           <div class="topic" id="discuss">
-            <h2>Talk about it with everyone else.</h2>
+            <h2>Talk about it with everyone else</h2>
             <div class="prose">
               <p>The <a href="https://github.com/humanshaped">humanshaped organization</a> on GitHub holds every conversation about this work, and its discussions are open to anyone. Tell people about the meetup you are planning, ask for a second pair of eyes on a declaration, or show what your hackathon made.</p>
             </div>
@@ -140,6 +131,15 @@
               <div data-threads-list></div>
             </div>
             <p class="actions"><a class="btn-secondary" href="https://github.com/orgs/humanshaped/discussions"><svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#github"/></svg>Open the discussions</a></p>
+          </div>
+
+          <div class="topic" id="yours">
+            <h2 id="yours-title">Put yours on the calendar</h2>
+            <div class="prose">
+              <p>If you are hosting a gathering about this work, tell us about it on GitHub, and it will be listed here once someone has read it, usually within a few days. Everything you write there is public, so leave out anything you would not put on a flyer. When it is over, start a discussion about what the group learned and add its link, so the next person who hosts one can start from it.</p>
+              <p>The guides for <a href="/start/meetup/">a meetup</a> and <a href="/start/hackathon/">a hackathon</a> have everything else you need, from the first words to the sheets to print.</p>
+            </div>
+            <p class="actions"><a class="btn-primary" href="https://github.com/humanshaped/community/issues/new?template=tell-us-about-your-event.yml"><svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#github"/></svg>Tell us about your event</a></p>
           </div>
         </div>
       </section>
@@ -159,7 +159,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

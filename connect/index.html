@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -48,8 +48,8 @@
       <nav class="nav" aria-label="Main">
         <ul>
           <li><a href="/principles/">Principles</a></li>
-          <li><a href="/path/">Method</a></li>
-          <li><a href="/cohorts/" aria-current="true">Cohorts</a></li>
+          <li><a href="/path/" aria-current="page">Method</a></li>
+          <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
           <li><a href="/events/">Events</a></li>
@@ -71,7 +71,7 @@
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>Connect your agent.</h1>
+          <h1>Connect your agent</h1>
           <p class="lead">When your own Claude or Gemini is connected to Human Shaped, it knows which cohort you are in, what this week asks of you, when the next session is, who is in your group, and what you have shared, so the help it gives starts from your own work. It reads as you, it can only read, and what it says stays with you unless you choose to share it.</p>
           <!-- Written by Claude, awaiting Ben's review (H3): the line for people building on their own. -->
           <p class="small fine">Building on your own, outside any cohort? Connecting works the same way. Your agent reads <a href="/apps/mine/">your own app</a> and your marks on <a href="/cohorts/#weeks">the stages of the method</a> instead of a cohort's week.</p>
@@ -82,19 +82,19 @@
         <div class="topics single">
           <!-- Copy from the Dec 7 audit, with its first sentence matched to what the connector reads. -->
           <div class="topic" id="week">
-            <h2>Where it fits in your week.</h2>
+            <h2>Where it fits in your week</h2>
             <div class="prose"><p>Your agent can read this week's challenge, what you have shared since the last session, and the feedback your leader and classmates gave on it. Ask it to help you turn that into your plan for the week ahead (what you will try, change, and check), and then write the plan yourself, because writing it is the part that teaches you something.</p></div>
           </div>
 
           <div class="topic" id="address">
-            <h2>The address your agent needs.</h2>
+            <h2>The address your agent needs</h2>
             <div class="prose"><p>Every way of connecting starts from this one address. Your agent will open a page on humanshaped.org where you sign in with GitHub and see exactly what it can read before you allow it.</p></div>
             <pre id="mcp-url">https://bifrieqzkihuxfzttgvd.supabase.co/functions/v1/mcp</pre>
             <p class="actions"><button class="btn-secondary" type="button" data-copy="mcp-url">Copy the address</button></p>
           </div>
 
           <div class="topic" id="claude">
-            <h2>Claude, in the app or on the web.</h2>
+            <h2>Claude, in the app or on the web</h2>
             <ol class="steps">
               <li>In Claude, open Customize, then Connectors, choose "+ Add," and then "Add custom connector." Custom connectors work on every Claude plan, including the free one, which allows one.</li>
               <li>Name it Human Shaped, paste the address above, and add it.</li>
@@ -105,7 +105,7 @@
           </div>
 
           <div class="topic" id="claude-code">
-            <h2>Claude Code.</h2>
+            <h2>Claude Code</h2>
             <div class="prose"><p>Ask Claude Code to do it for you, in your own words or in these:</p></div>
             <pre id="claude-code-ask">Please add the Human Shaped MCP server for my user, not this project, with: claude mcp add --transport http --scope user humanshaped https://bifrieqzkihuxfzttgvd.supabase.co/functions/v1/mcp</pre>
             <p class="actions"><button class="btn-secondary" type="button" data-copy="claude-code-ask">Copy the request</button></p>
@@ -116,7 +116,7 @@
           </div>
 
           <div class="topic" id="gemini">
-            <h2>Gemini CLI.</h2>
+            <h2>Gemini CLI</h2>
             <div class="prose"><p>Ask Gemini to add it for your user. The <b>-s user</b> part matters: without it, Gemini saves the setting inside your app's repository, which is public.</p></div>
             <pre id="gemini-ask">Please add the Human Shaped MCP server for my user, not this project, with: gemini mcp add --transport http -s user humanshaped https://bifrieqzkihuxfzttgvd.supabase.co/functions/v1/mcp</pre>
             <p class="actions"><button class="btn-secondary" type="button" data-copy="gemini-ask">Copy the request</button></p>
@@ -126,7 +126,7 @@
           </div>
 
           <div class="topic" id="what">
-            <h2>What it can and cannot do.</h2>
+            <h2>What it can and cannot do</h2>
             <div class="prose">
               <p>It can read your cohorts, this week's challenge and stages, the next session's agenda and Meet link, your group's GitHub names and apps, your own app (in a cohort or on your own), your own marks on the stages, what you have shared and the feedback on it, and the method itself from the Universal App Template. It cannot share, give feedback, join or leave anything, or see anyone's email address, and Human Shaped's database refuses those for any agent, whatever it asks.</p>
               <p>Its feedback is labeled as coming from an AI, it never grades, and it never stands in for your leader. When it says something worth your cohort's time, you share it yourself, on your cohort page.</p>
@@ -150,7 +150,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -41,7 +41,7 @@
       if (t) document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/18.0.14/lib/marked.umd.min.js" integrity="sha512-trN9mtGYvoySPVI909KTnwbJI9AkKPydRCV/qAsUG1+q39hhpKltEag9b5JpdjeIZn5i8IH62hHRFdbKwMFh9w==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.4.16/purify.min.js" integrity="sha512-flQmhkXNRQ3iUfvtdCobtpMjCb6kE+zLnTiAulAQJ3WykVfy84JvCMOo6vhwWXHTXjR25h9Zj+LyGFRWKjRoag==" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
@@ -58,7 +58,7 @@
       <nav class="nav" aria-label="Main">
         <ul>
           <li><a href="/principles/">Principles</a></li>
-          <li><a href="/path/" aria-current="true">Method</a></li>
+          <li><a href="/path/" aria-current="page">Method</a></li>
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
@@ -79,9 +79,8 @@
 
   <main id="main">
     <div class="wrap">
-      <p class="crumbs"><a href="/cohorts/">Cohorts</a> &rsaquo; <a href="/stuck/">When you are stuck</a> &rsaquo; <a href="/stuck/publishing/">Stuck publishing</a> &rsaquo; Life got in the way this week</p>
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/path/">Method</a></li><li><a href="/stuck/">When you are stuck</a></li><li><a href="/stuck/publishing/">Stuck publishing</a></li></ol></nav>
       <header class="stage-head">
-        <p class="num">When you are stuck</p>
         <h1 data-doc-title>Life got in the way this week</h1>
         <p class="where" data-doc-lede hidden></p>
         <p class="meta" data-doc-meta hidden></p>
@@ -91,7 +90,7 @@
         <nav class="stage-toc" aria-label="The stuck library">
           <h2>When you are stuck</h2>
           <ol>
-            <li><a href="/stuck/"><span aria-hidden="true"></span>When you are stuck</a></li>
+            <li><a href="/stuck/"><span aria-hidden="true"></span>Overview</a></li>
             <li><a href="/stuck/writing/"><span aria-hidden="true"></span>Stuck writing</a></li>
             <li><a href="/stuck/playing/"><span aria-hidden="true"></span>Stuck playing</a></li>
             <li><a href="/stuck/publishing/"><span aria-hidden="true"></span>Stuck publishing</a></li>
@@ -135,7 +134,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

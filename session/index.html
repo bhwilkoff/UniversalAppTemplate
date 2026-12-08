@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -37,7 +37,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261202a" defer></script>
 </head>
 <body>
@@ -203,7 +203,7 @@
           <div data-tab="recording" hidden>
             <section class="session-recording" id="recording" aria-label="The recording" data-recording-section hidden>
               <video controls playsinline preload="metadata" data-recording-video style="width:100%;border-radius:.75rem;background:#000"></video>
-              <p class="small" data-recording-note hidden>It did not play here. <a data-recording-link target="_blank" rel="noopener">Open it in Drive</a>.</p>
+              <p class="small" data-recording-note hidden>It did not play here. <a data-recording-link target="_blank" rel="noopener">Open it in Drive<svg class="ext-icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#arrow-square-out"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a>.</p>
               <div class="session-replay" data-replay></div>
             </section>
             <section class="session-rooms" aria-labelledby="session-rooms-title" data-rooms-section hidden>
@@ -267,7 +267,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

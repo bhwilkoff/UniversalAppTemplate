@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
   <script src="/assets/kit.js" defer></script>
 </head>
@@ -54,7 +54,7 @@
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
-          <li><a href="/events/" aria-current="true">Events</a></li>
+          <li><a href="/events/" aria-current="page">Events</a></li>
         </ul>
       </nav>
       <div class="header-actions">
@@ -71,10 +71,10 @@
 
   <main id="main" class="kit">
     <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/events/">Events</a></li></ol></nav>
       <header class="page-head print-hide">
         <div>
-          <p class="kicker"><a href="/events/">Events</a></p>
-          <h1>An evening about human-shaped software.</h1>
+          <h1>An evening about human-shaped software</h1>
           <p class="lead">A meetup is the smallest way to start something, because all it needs is a room, a few people with opinions about the apps they live with, and ninety minutes. This guide is everything you need to host one for the first time, including the words for the two moments when a host is most likely to freeze, and nobody in the room, including you, needs to have written a line of code.</p>
         </div>
       </header>
@@ -92,7 +92,7 @@
       <section class="section first print-hide" aria-label="The guide">
         <div class="topics single">
           <div class="topic" id="evening">
-            <h2>The evening, in 90 minutes or 60.</h2>
+            <h2>The evening, in 90 minutes or 60</h2>
             <div class="prose">
               <p>Anyone can gather a room and talk about the difference between problems a computer can solve and problems only people can, because that conversation is where human-shaped software starts. You are the host, not the teacher, so your job is the room, the clock, and the questions, and the answers belong to everyone in it. Each part below shows its length in the 90-minute evening first, and in the 60-minute version underneath.</p>
               <!-- Copy from the Dec 7 audit. -->
@@ -156,7 +156,7 @@
           </div>
 
           <div class="topic" id="words">
-            <h2>The words for the opening and the close.</h2>
+            <h2>The words for the opening and the close</h2>
             <div class="prose">
               <p>These are written out so that you never have to start from a blank page, and they are meant to be said in your own way. The part about how we treat one another matters most, because there is no code of conduct to sign, so saying it plainly at the start of the evening is how everyone in the room learns it.</p>
             </div>
@@ -174,7 +174,7 @@
           </div>
 
           <div class="topic" id="materials">
-            <h2>What to bring.</h2>
+            <h2>What to bring</h2>
             <ul class="materials">
               <li><a href="/start/sheets/">The principles and the four questions</a>, printed, one of each on the wall and a few copies to pass around.</li>
               <li><a href="#print">The run sheet</a> from the bottom of this page, printed for yourself.</li>
@@ -186,7 +186,7 @@
           </div>
 
           <div class="topic" id="announce">
-            <h2>The announcement, ready to adapt.</h2>
+            <h2>The announcement, ready to adapt</h2>
             <div class="prose">
               <p>Change everything in square brackets, and keep the line about access even if all it says is what the room does not have yet, because people decide whether to come based on what an announcement leaves out.</p>
             </div>
@@ -207,7 +207,7 @@ Say you are coming at [link or email], so that we know how many chairs to set ou
           </div>
 
           <div class="topic" id="access">
-            <h2>Making room for everyone.</h2>
+            <h2>Making room for everyone</h2>
             <ul class="materials">
               <li>Choose a room with a step-free entrance and an accessible restroom, and say so in the announcement, rather than waiting for someone to ask.</li>
               <li>Read aloud anything you put on a screen, and print the sheets large enough to read from a chair. The four questions sheet is already set in type large enough to read across a room.</li>
@@ -220,7 +220,7 @@ Say you are coming at [link or email], so that we know how many chairs to set ou
           </div>
 
           <div class="topic" id="after">
-            <h2>Afterward, post what the group learned.</h2>
+            <h2>Afterward, post what the group learned</h2>
             <div class="prose">
               <p>Within a few days, while you still remember it, start a discussion in <a href="https://github.com/orgs/humanshaped/discussions">the humanshaped discussions on GitHub</a>, so that the next person who hosts one can start from what your group learned. A useful post says where and when you met and roughly how many came, the questions people took home (without names, unless someone asked to be named), the one thing that went well and the one to change, and anything you changed in this guide that worked. Share photos only if everyone in them said yes.</p>
               <p>If people want to keep going, point them to <a href="/cohorts/">a free cohort</a>, to <a href="/start/hackathon/">a Human-Shaped Hackathon</a>, or to <a href="https://github.com/bhwilkoff/UniversalAppTemplate">the Universal App Template</a>, and say in the same discussion what in this guide did not work, so that it can change.</p>
@@ -298,7 +298,7 @@ Say you are coming at [link or email], so that we know how many chairs to set ou
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

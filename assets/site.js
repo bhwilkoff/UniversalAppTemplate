@@ -127,6 +127,19 @@
     g.appendChild(sub);
     return { li: g, list: sub };
   }
+  // The public place this page belongs to: the menu's current item when the
+  // page has the menu, otherwise the same rule by address.
+  function publicPlace() {
+    var a = document.querySelector('.site-header .nav a[aria-current="page"]');
+    if (a) return a.getAttribute('href');
+    if (/^\/(path|stuck|connect)\//.test(here) || /^\/teach\/guide\//.test(here)) return '/path/';
+    if (/^\/principles\//.test(here)) return '/principles/';
+    if (/^\/cohorts\//.test(here)) return '/cohorts/';
+    if (/^\/meet\//.test(here)) return '/meet/';
+    if (/^\/apps\//.test(here) && here !== '/apps/mine/') return '/apps/';
+    if (/^\/(events|start|showcase)\//.test(here)) return '/events/';
+    return null;
+  }
   function cohortHere(c) {
     var slug = query.get('c');
     return (slug === c.slug && /^\/(cohort|live|board)\//.test(here)) || (slug === c.id && /^\/teach\/cohort\//.test(here));
@@ -160,14 +173,17 @@
     if (r.admin) item(o.list, '/admin/', 'Admin', 'shield-check', /^\/admin\//.test(here));
     main.appendChild(o.li);
     nav.appendChild(main);
+    // The public places, in the menu's own order and with its names. The
+    // one marked here is the one the page's menu marks, unless an item above
+    // already names the page (a leader's Polls, say), so one item is current.
     var pub = el('ul', 'app-nav-list app-nav-quiet');
     var p = section('Human Shaped');
-    item(p.list, '/cohorts/', 'Open cohorts', 'door-open', here === '/cohorts/');
-    item(p.list, '/apps/', 'Apps', 'app-window', /^\/apps\//.test(here) && here !== '/apps/mine/');
-    item(p.list, '/events/', 'Events', 'calendar-blank', here === '/events/');
-    item(p.list, '/principles/', 'Principles', 'compass', here === '/principles/');
-    item(p.list, '/path/', 'Method', 'list-numbers', /^\/path\//.test(here) || /^\/stuck\//.test(here));
-    item(p.list, '/meet/', 'Sessions', 'video-camera', /^\/meet\//.test(here));
+    var place = publicPlace();
+    var taken = !!main.querySelector('[aria-current="page"]');
+    [['/principles/', 'Principles', 'compass'], ['/path/', 'Method', 'list-numbers'], ['/cohorts/', 'Cohorts', 'door-open'],
+     ['/meet/', 'Sessions', 'video-camera'], ['/apps/', 'Apps', 'app-window'], ['/events/', 'Events', 'calendar-blank']].forEach(function (x) {
+      item(p.list, x[0], x[1], x[2], !taken && place === x[0]);
+    });
     pub.appendChild(p.li);
     nav.appendChild(pub);
     nav.appendChild(collapse);

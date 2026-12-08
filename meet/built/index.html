@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -50,7 +50,7 @@
           <li><a href="/principles/">Principles</a></li>
           <li><a href="/path/">Method</a></li>
           <li><a href="/cohorts/">Cohorts</a></li>
-          <li><a href="/meet/" aria-current="true">Sessions</a></li>
+          <li><a href="/meet/" aria-current="page">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
           <li><a href="/events/">Events</a></li>
         </ul>
@@ -75,7 +75,7 @@
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>How I built it.</h1>
+          <h1>How I built it</h1>
           <p class="lead">On November 4, 2026, I opened up my first session with this add-on approved and installed, and none of the folks in my cohort could see the main stage. Everything I have built since then started with that hour.</p>
         </div>
       </header>
@@ -83,7 +83,7 @@
       <section class="section first" aria-label="How I built it">
         <div class="topics single">
           <div class="topic" id="agent">
-            <h2>What I wanted.</h2>
+            <h2>What I wanted</h2>
             <div class="prose">
               <p>People understand a video conference, but almost no one has been in a learning session that happens inside of one. I wanted my learners to be able to answer a question, show one another what they have made, and ask for help without ever leaving the call. And I wanted to be able to lead all of it without having two other pages open.</p>
               <p>I build with an agent. I decide what we are making and why, I use it with real people, and I say so when it doesn't make sense. The agent writes the code. That sounds tidy, but it wasn't, because a thing can look finished in a browser and still not work at all inside of a call. So, I made one rule: nothing is finished until we have seen it work in a real Google Meet&trade; call, with a leader and a learner in it.</p>
@@ -92,7 +92,7 @@
           </div>
 
           <div class="topic" id="course-builder">
-            <h2>Bringing in a Course Builder course.</h2>
+            <h2>Bringing in a Course Builder course</h2>
             <div class="prose">
               <p>I already had a course inside of Minerva's Course Builder, and I wanted to know if I could run it in Meet without building it all over again. So, we figured out how to bring it over. You export the course, paste the link into <a href="/teach/import/">Bring in a course</a> (please don't open it first, because it only works once), and every session shows up as a draft that you can revise. Nothing about the people in the course comes with it.</p>
               <p>If you have taught in Forum, you will recognize what happens next. Polls become questions on the main stage, and a repoll sits beside the first set of answers so that you can see what changed. You can still feature someone who has been quiet, and it will tell you why it chose them. Breakout groups get their own Meet calls, and they fill in their workbooks together.</p>
@@ -103,7 +103,7 @@
           <div class="topic" id="since">
             <!-- Copy from the Dec 7 audit (a postscript on what changed since
                  November 4), approved by Ben on Dec 8 for the site. -->
-            <h2>What has changed since.</h2>
+            <h2>What has changed since</h2>
             <div class="prose">
               <p>Since that first hour, the add-on has changed every time a real call showed me something it couldn't do. Folks on a phone can follow along now, because Meet's phone apps can't run add-ons, so a code on the stage opens one page that holds the stage and the panel. One call can hold more than one session, so I can move from one to the next without asking anyone to start over. And nobody needs an account, because the call's link is the way in, and a guest gets every part of the session.</p>
               <p>Breakout rooms changed the most. Every room is now a fresh Meet call of its own, a room is recorded only when its leader asks and nobody in it says not this time, and two leaders can run the same rooms from two different computers, seeing the same people, the same clock, and the same calls for help. Each of those lessons is written down in <a href="https://github.com/bhwilkoff/UniversalAppTemplate/tree/main/.claude/skills/live-learning-sessions">what we know about live sessions</a> and <a href="https://github.com/bhwilkoff/UniversalAppTemplate/tree/main/.claude/skills/google-meet-addon">what we know about Meet add-ons</a>, so the next person who builds for a live class can start from where we are now.</p>
@@ -111,22 +111,29 @@
           </div>
 
           <div class="topic" id="try">
-            <h2>Try it in a call of your own.</h2>
+            <h2>Try it in a call of your own</h2>
             <div class="prose">
-              <p>You don't need an account for this. Add Human Shaped from the <a href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Google Workspace Marketplace&trade;</a>, start a Meet call, and open it up from Activities. You will have slides with your own notes, questions, a way to vote on ideas, and a main stage where everyone in the call can try out the same website. <a href="/meet/before/">It takes about five minutes to get started</a>, and you can read about <a href="/meet/">everything it does</a> first if you would rather.</p>
+              <p>You don't need an account for this. Add Human Shaped from the <a href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450" target="_blank" rel="noopener">Google Workspace Marketplace&trade;<svg class="ext-icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#arrow-square-out"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a>, start a Meet call, and open it up from Activities. You will have slides with your own notes, questions, a way to vote on ideas, and a main stage where everyone in the call can try out the same website. <a href="/meet/before/">It takes about five minutes to get started</a>, and you can read about <a href="/meet/">everything it does</a> first if you would rather.</p>
             </div>
           </div>
 
           <div class="topic" id="take">
-            <h2>Build something of your own.</h2>
+            <h2>Build something of your own</h2>
             <div class="prose">
               <p>Everything that I know about building this way is in <a href="https://github.com/bhwilkoff/UniversalAppTemplate">the Universal App Template</a>. You make a copy of it, and your agent reads what we have learned before it builds anything for you. If you are interested in making something for a live class, start with <a href="https://github.com/bhwilkoff/UniversalAppTemplate/tree/main/.claude/skills/google-meet-addon">what we know about Meet add-ons</a>, <a href="https://github.com/bhwilkoff/UniversalAppTemplate/tree/main/.claude/skills/live-learning-sessions">what we know about live sessions</a>, and <a href="https://github.com/bhwilkoff/UniversalAppTemplate/tree/main/.claude/skills/zero-cost-hosted-backend">how we run all of it for free</a>. The <a href="https://github.com/bhwilkoff/UniversalAppTemplate/tree/site">code for the add-on</a> is there too.</p>
               <p>If you would rather learn to build with other people, <a href="/cohorts/">our cohorts are free</a>. What you make is yours, and I would love to see it.</p>
-              <p class="small">Google Meet&trade; and Google Workspace Marketplace&trade; are trademarks of Google LLC.</p>
             </div>
           </div>
         </div>
       </section>
+
+      <div class="page-next">
+        <p class="actions">
+          <a class="btn-primary" href="https://github.com/bhwilkoff/UniversalAppTemplate">Open the template</a>
+          <a class="btn-secondary" href="/meet/">Run a session in Google Meet</a>
+        </p>
+        <p class="small">Google Meet&trade; and Google Workspace Marketplace&trade; are trademarks of Google LLC.</p>
+      </div>
     </div>
   </main>
   
@@ -146,7 +153,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

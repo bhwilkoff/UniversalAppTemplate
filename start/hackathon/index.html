@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
   <script src="/assets/kit.js" defer></script>
 </head>
@@ -54,7 +54,7 @@
           <li><a href="/cohorts/">Cohorts</a></li>
           <li><a href="/meet/">Sessions</a></li>
           <li><a href="/apps/">Apps</a></li>
-          <li><a href="/events/" aria-current="true">Events</a></li>
+          <li><a href="/events/" aria-current="page">Events</a></li>
         </ul>
       </nav>
       <div class="header-actions">
@@ -71,10 +71,10 @@
 
   <main id="main" class="kit">
     <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/events/">Events</a></li></ol></nav>
       <header class="page-head print-hide">
         <div>
-          <p class="kicker"><a href="/events/">Events</a></p>
-          <h1>A day of building where learning counts.</h1>
+          <h1>A day of building where learning counts</h1>
           <p class="lead">A Human-Shaped Hackathon is a day, or half of one, in which every person builds one real app of their own for people they can name, and what they learned while building it is what counts as success. This kit has the schedule for both lengths, the words to open the day, the show-and-tell that closes it, a checklist for the organizer, and the sheets to print.</p>
         </div>
       </header>
@@ -94,7 +94,7 @@
       <section class="section first print-hide" aria-label="The kit">
         <div class="topics single">
           <div class="topic" id="keep">
-            <h2>What makes it a Human-Shaped Hackathon.</h2>
+            <h2>What makes it a Human-Shaped Hackathon</h2>
             <div class="prose">
               <p>Anyone can run one of these without asking anyone's permission, and change almost everything about it to fit their own room. These five things are what make it human-shaped, so keep them, and if you keep them, you can call it a Human-Shaped Hackathon.</p>
             </div>
@@ -108,7 +108,7 @@
           </div>
 
           <div class="topic" id="who">
-            <h2>Who comes, and what they bring.</h2>
+            <h2>Who comes, and what they bring</h2>
             <div class="prose">
               <p>Anyone who has a problem worth building for is welcome, including people who have never built an app, because the method is written for them. Ask everyone to bring a computer, their phone, a GitHub account, and an AI agent they can use (<a href="/path/setup/">Getting set up</a> shows the cheapest ways that work), and to bring a problem rather than a solution: a person or a group they know, and something in their lives that software could make easier without taking the human part away.</p>
               <p>Setup happens before the day, never on the morning of it, because an hour lost to installing tools is an hour nobody gets back. Send the setup steps a week ahead, and still open the doors half an hour early with a table where helpers sit with anyone who is not ready yet. Plan on one helper for every eight to ten people. Helpers do not need to be experts, only people who have built something with an agent before and are glad to sit beside someone who has not.</p>
@@ -117,7 +117,7 @@
           </div>
 
           <div class="topic" id="day">
-            <h2>The day, from 9:30 to 4:30.</h2>
+            <h2>The day, from 9:30 to 4:30</h2>
             <div class="prose">
               <p>Change the clock to suit your room, and keep the order and the lengths, since the breaks and the looking back are where most of the learning happens.</p>
               <!-- Copy from the Dec 7 audit. -->
@@ -218,7 +218,7 @@
           </div>
 
           <div class="topic" id="half">
-            <h2>The half day, from 1:00 to 5:00.</h2>
+            <h2>The half day, from 1:00 to 5:00</h2>
             <div class="prose">
               <p>Four hours is enough for one real round of building, as long as everyone arrives already set up, so for a half day the setup steps are not optional, and an online setup hour in the week before is worth offering. People write two ideas instead of three, and the trio check-in folds into the look back.</p>
             </div>
@@ -235,7 +235,7 @@
           </div>
 
           <div class="topic" id="words">
-            <h2>The words for the opening and the close.</h2>
+            <h2>The words for the opening and the close</h2>
             <div class="prose">
               <p>Say them your own way. The opening tells people how the day ends before it starts, because the ending is what makes this hackathon different from the ones most people have been to, and it is also where the room hears, out loud, how we treat one another.</p>
             </div>
@@ -252,7 +252,7 @@
           </div>
 
           <div class="topic" id="show">
-            <h2>The show-and-tell, and one decision your values changed.</h2>
+            <h2>The show-and-tell, and one decision your values changed</h2>
             <div class="prose">
               <p>Each person has three minutes. They open the app on their own phone (on the screen if the room has a way to show a phone, or passed around if it does not), say who it is for, show it doing one real thing, and then tell the room one decision their values changed: what they wanted to build, what one of their values said about it, and what they did instead. That last part is the heart of the day, because a value that never changed a decision is decoration.</p>
               <p>An app that does not work yet is shown the same way, with what happened and what its builder learned from it, and that counts. The room asks one question at most, and everyone is thanked the same way. Afterward, two people write on the back of each builder's card one thing that worked and one that did not, so that everyone leaves with feedback in someone else's handwriting.</p>
@@ -260,7 +260,7 @@
           </div>
 
           <div class="topic" id="prizes">
-            <h2>Why there are no prizes for speed or polish.</h2>
+            <h2>Why there are no prizes for speed or polish</h2>
             <div class="prose">
               <p>Most hackathons end with judges and prizes, and that format is good at what it was built for, which is finding the most promising new product in a room. This day is built for something else. Research on how hackathons are planned finds that competition suits events meant to produce new products, while events meant for learning, for meeting people, or for welcoming newcomers work better with cooperation and small prizes or none at all.</p>
               <p>There is a second reason, which is particular to building with an AI agent. An agent can make something look finished in minutes, so a prize for polish rewards the agent's work rather than the builder's, and a prize for speed rewards skipping exactly the parts of the day that are about thinking: writing down why, asking the four questions, and looking back. The person who learned the most is often the one whose app only half works by the afternoon, and no judge would pick them. Ranking people in front of one another also tends to lower the motivation of everyone who did not win, which is most of the room.</p>
@@ -269,7 +269,7 @@
           </div>
 
           <div class="topic" id="checklist">
-            <h2>The organizer's checklist.</h2>
+            <h2>The organizer's checklist</h2>
             <div class="checklists">
               <div>
                 <h3>Before</h3>
@@ -308,7 +308,7 @@
           </div>
 
           <div class="topic" id="announce">
-            <h2>The announcement, ready to adapt.</h2>
+            <h2>The announcement, ready to adapt</h2>
             <div class="prose">
               <p>Change everything in square brackets, and keep the line about access, even if it only says what the room does not have yet.</p>
             </div>
@@ -334,7 +334,7 @@ It is free. Say you are coming at [link or email].</pre>
 
       <section class="section first sheets" id="print" aria-labelledby="print-title">
         <div class="print-hide">
-          <h2 id="print-title" class="sheets-title">The sheets to print.</h2>
+          <h2 id="print-title" class="sheets-title">The sheets to print</h2>
           <div class="prose">
             <p>Put <a href="/start/sheets/#questions">the four questions</a> and <a href="/start/sheets/#principles">the principles</a> on the wall from Sheets for the wall. The two below are this kit's own: the day at a glance, for the wall beside them, and the show-and-tell card, two to a page, so that one sheet makes cards for two people.</p>
           </div>
@@ -447,7 +447,7 @@ It is free. Say you are coming at [link or email].</pre>
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>

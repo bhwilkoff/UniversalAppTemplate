@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261208a">
+  <link rel="stylesheet" href="/assets/site.css?v=20261208d">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,7 +36,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261208a" defer></script>
+  <script src="/assets/site.js?v=20261208d" defer></script>
   <script src="/assets/ui.js?v=20261112b" defer></script>
 </head>
 <body>
@@ -72,7 +72,7 @@
     <div class="wrap">
       <header class="page-head">
         <div>
-          <h1>Your work is yours, and we keep very little.</h1>
+          <h1>Your work is yours, and we keep very little</h1>
           <p class="lead">This is everything the site keeps about the people who use it, written so that you can check it against the code, which is public.</p>
           <!-- Written by Claude, awaiting Ben's review. -->
         </div>
@@ -81,7 +81,7 @@
       <section class="section first" aria-label="Privacy">
         <div class="topics single">
           <div class="topic" id="want">
-            <h2>What this site wants with your information.</h2>
+            <h2>What this site wants with your information</h2>
             <div class="prose">
               <p>This site is meant to know as little about you as it can while still letting a cohort learn together, so the rule it is built by is that your work stays in your own GitHub account and Human Shaped keeps only what a cohort needs in order to run. This page says exactly what that is, who can see each part, and when it goes away. It covers humanshaped.org (sign-in, cohorts, and live sessions) and the Human Shaped add-on for Google Meet.</p>
               <p>Nothing here is sold, used for advertising, or used to train an AI model, and the site has no website analytics, no tracking pixels, and no advertising cookies.</p>
@@ -89,7 +89,7 @@
           </div>
 
           <div class="topic" id="signin">
-            <h2>What comes from GitHub when you sign in.</h2>
+            <h2>What comes from GitHub when you sign in</h2>
             <div class="prose">
               <p>Signing in is done with your GitHub account. From GitHub, Human Shaped keeps your GitHub username, its number, your display name, and the address of your profile picture, and these are what other people in your cohort see. Supabase, the service that runs our sign-in and database, also keeps the email address GitHub gives it, which no page on this site shows to anyone.</p>
               <p>GitHub also gives your browser a token so that pages like your cohort page can read and post to your cohort's discussions as you. That token is kept only in your browser, for as long as the tab is open (in what browsers call session storage), it is sent only to GitHub, the pages stop using it after seven and a half hours, and it is never saved in our database. You can take away the site's access to your GitHub account at any time in GitHub's settings, under Applications.</p>
@@ -99,7 +99,7 @@
           <!-- Words by Claude, awaiting Ben's review (the Marketplace review, October 29, 2026). -->
           <!-- Words by Claude, awaiting Ben's review (guests by the call's link, November 4, 2026). -->
           <div class="topic" id="guests">
-            <h2>If you join a call without signing in.</h2>
+            <h2>If you join a call without signing in</h2>
             <div class="prose">
               <p>Anyone in a cohort's Google Meet call can use the add-on without signing in. You come in as a guest with no account behind you, and all that is kept is the name you type, if you type one, and what you answer. Your cohort's leaders can see those and can match you to a member of the cohort, and then your answers count as that member's.</p>
               <!-- Words by Claude, awaiting Ben's review (a session run again in any call, November 10, 2026). -->
@@ -108,7 +108,7 @@
           </div>
 
           <div class="topic" id="google">
-            <h2>What comes from Google when you sign in with Google.</h2>
+            <h2>What comes from Google when you sign in with Google</h2>
             <div class="prose">
               <p>You can also sign in with your Google account, on this site and in the add-on for Google Meet, where Google asks that add-ons offer it. Google then shares your name, your email address, and your profile picture (the scopes called userinfo.profile and userinfo.email, with openid), and nothing else from your Google account. Human Shaped uses the email address to find or make your account and to know which cohorts you take part in or lead, and the name and picture to show who is signed in, to you and to the people in your cohort. They are kept with your account until you unlink Google on your <a href="/account/">account page</a> or delete your account.</p>
               <p>Human Shaped's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is never sold, never used for advertising, never shared beyond what this page describes, and never used to develop, improve, or train any AI or machine-learning model.</p>
@@ -116,7 +116,7 @@
           </div>
 
           <div class="topic" id="google-data">
-            <h2>Google user data, permission by permission.</h2>
+            <h2>Google user data, permission by permission</h2>
             <div class="prose">
               <p>Human Shaped asks Google for each permission below only when you use the feature that needs it, and each one is described in more detail further down this page. For every one: what it lets Human Shaped access, how that is used, who else receives it, how it is protected, and how long it is kept.</p>
               <ul>
@@ -134,7 +134,7 @@
           </div>
 
           <div class="topic" id="keep">
-            <h2>What Human Shaped keeps, and who can see it.</h2>
+            <h2>What Human Shaped keeps, and who can see it</h2>
             <div class="prose">
               <p>Everything below is stored in a Supabase database in the United States, and the rules about who can read each part are enforced by the database itself rather than by the pages.</p>
               <ul><li><strong>Which cohorts you are in</strong>, your role, and, if you add them, your app's name, repository, and address. Everyone in the cohort can see these.</li><li><strong>Your group</strong>, and where your group is in its turns during a live session. Everyone in the cohort can see these.</li><li><strong>What you choose to share</strong> with a cohort (a build, a link, a question, or a request for feedback), and the feedback people write on it. Everyone in the cohort can see these.</li><li><strong>An email address for calendar invitations</strong>, only if you give one, for one cohort. Only you and that cohort's teachers can see it.</li><li><strong>Your answers to a check for understanding</strong> during a live session. Only you and your leaders see them, though a leader may show the room an anonymous count, put one written answer on everyone's stage without its author's name unless they choose to show it, or invite people to speak by how they voted, and they are never graded.</li><li><strong>Your workbook answers</strong>, the ones you write before a session or in a breakout room. Your own answers are read by you and your leaders, and a leader may put one on everyone's stage, without your name unless they choose to show it. Your room's shared answers are read by the room and its leaders, and a leader may put the room's people and answers on everyone's stage for its debrief.</li><li><strong>Your own copy of an interactive model</strong>, when a leader gives everyone their own copy in a session: where you left it, so that it is there when the model comes back. It is read by you and your leaders, as your workbook answers are: a leader can open it on their own screen, and no one can change it but you. In a room without accounts it is kept only in your own browser.</li><li><strong>A course a leader brings in from another platform</strong>, such as Minerva's Course Builder: its plans, slides, workbooks, and everything its export carried, kept privately for that cohort's leaders and people. Images in its workbooks have anyone identifiable blurred before they come in.</li><li><strong>Notes your leaders send you.</strong> Only you and the cohort's teachers can read them, the leader who wrote one can correct its words (and you will see that it was edited), and you can remove any of them.</li><li><strong>Feedback a leader writes on one of your moments in a session</strong>: an answer you gave, one of your own workbook answers, a build you showed, a model you saved, or a moment in the recording. It is the leader's own words to you, never a grade or a score. Until a leader shares it, only the cohort's leaders can read it; once shared, only you and your leaders can, beside that moment on the session's page and in your private repository. You can reply once, in your own words, and only you and your leaders can read your reply. The leader who wrote the feedback sees that you replied on their home page and in their own private repository on GitHub, which says only that a reply is waiting, never its words, until they open it on the session's page, and Human Shaped keeps when they did. Neither can be changed or taken back once it is sent, and both are deleted with your account, or with the account of the leader who wrote the feedback.</li><li><strong>The session's shared drawing board and its "show your work" queue</strong>, which everyone in the cohort can see. A note on the board carries the name of the person who wrote it, and a vote remembers whose it is so that you can take it back, though the board only ever shows how many there are. Pictures and slides that you add are kept privately with the board, for the people who can open it. If someone puts a web page on the board, your browser loads that page from its own site, which sees your browser's address as it would for anyone who visits.</li><li><strong>Your library of shapes for the board</strong>, if you keep one. Only you can read it (and your own AI agent, if you connect one).</li><li><strong>Whether you have been added to the cohort's private conversation on GitHub</strong>, which only you and your leaders can see.</li><li><strong>Your credential</strong>, if you earn one at the end of a cohort. Only you and your leaders can see its record here, and its public page shows it only to someone who has its link.</li><li><strong>A request to lead</strong>, if you make one, which only you and the people who decide on requests can read.</li><li><strong>Your own marks on the stages</strong>: the steps you marked done, whether you marked a stage ready or not yet, and any note you kept of what you would show. Only you can read them (and your own AI agent, if you connect one), and nothing counts or compares them. If you mark stages while signed out, the marks stay in that browser alone, and they move into your account the next time you sign in there.</li><li><strong>Your own app</strong>, if you add one on your account page for building outside any cohort: its repository, its name, where it runs, and whether you chose to show it. Until you show it, only you can read it. Once shown, the apps page shows those three things and never who you are, and the people who approve leaders can see that it is yours so they can keep it off the page if it is unsafe, which you would see on your account page with their reason. Taking it off Human Shaped, or deleting your account, removes it.</li><li><strong>How your leaders may reach you</strong>, only if you choose it on your account page: an address, whether your leaders may email you from their own email (then the leaders of cohorts you are in can see that address), and whether you would like a short email from meet@humanshaped.org when a leader writes you a note, someone answers what you shared, or a video comes in on an exchange you started or answers one of yours. That email says only that something is waiting, never the words, the videos, or who sent them. No AI agent can read the address, and you can turn either choice off or forget the address at any time.</li></ul>
@@ -143,7 +143,7 @@
           </div>
 
           <div class="topic" id="when">
-            <h2>When it goes away.</h2>
+            <h2>When it goes away</h2>
             <div class="prose">
               <p><strong>When a cohort is marked finished,</strong> its live-session queue, checks and answers, signals, drawing boards, and room turns are deleted. Workbook answers stay with their sessions, so a leader can run a session again with what people wrote, and notes from your leaders stay, because they are yours, until you remove them.</p>
               <p><strong>When you leave a cohort,</strong> what you shared there (and the feedback on it), your place in its queue, your answers, your own workbook answers, and your saved models, your group, your calendar email, and your app's details are deleted. Notes from your leaders stay on your account page until you remove them, and feedback you wrote on someone else's work stays with their work.</p>
@@ -153,7 +153,7 @@
           </div>
 
           <div class="topic" id="times">
-            <h2>Finding a weekly time.</h2>
+            <h2>Finding a weekly time</h2>
             <div class="prose">
               <p>Before a cohort forms, a leader may send you a link to a poll of weekly times. You can answer it without an account. It keeps the name you give, the times you mark, and, only if you add them, an email address and a note. Only the leader who made the poll (and the other leaders of its cohort) can see your name, email, and note; anyone else who answers sees only how many people can make each time. Your browser keeps a private key to your answer, so you can change it or take it back, and the leader can remove it. Deleting the poll deletes every answer.</p>
               <p>If you choose to check your Google Calendar on that page, Google gives the page only the times you are busy over the cohort's first four weeks (never what your events are) and that account's email address, so the page can name each calendar you add. That check happens in your browser, the page lets go of Google's permission as soon as it has read them, and nothing from your calendar is saved or sent to anyone.</p>
@@ -161,7 +161,7 @@
           </div>
 
           <div class="topic" id="drive-sessions">
-            <h2>Sessions in your Google Drive.</h2>
+            <h2>Sessions in your Google Drive</h2>
             <div class="prose">
               <p>You can plan a session as a file in your own Google Drive, made from Drive's New menu or from humanshaped.org, and open it in Human Shaped's editor without an account here. The session lives only in that file. Human Shaped asks Google for permission to work with the files it makes or that you open with it (the scope called drive.file), never the rest of your Drive, and for permission to appear in Drive's New and Open with menus (drive.install). Your browser reads and saves the file straight to Google, and humanshaped.org never receives or keeps what is in it. Pictures you add, or that come in when you import slides from a PowerPoint, PDF, or Google Slides file you choose, are saved into a folder in your own Drive and shared so that anyone with their link can see them, so the slides can show them in a call.</p>
               <p>When several people have the same session open, their changes pass between them through a relay that runs on Cloudflare. Before it lets anyone in, the relay asks Google whether that person can edit the file, using the permission they already gave, and it learns their name so the others can see who is here. Everything else that passes through it is sealed in the browser with a key kept in the file itself, so the relay cannot read the session, and it stores nothing at all.</p>
@@ -170,7 +170,7 @@
           </div>
 
           <div class="topic" id="exchanges">
-            <h2>Exchanges.</h2>
+            <h2>Exchanges</h2>
             <div class="prose">
               <p>An exchange is a thread of short videos. When you add one, it is recorded in your browser and saved straight into your own Google Drive, in a folder called Human Shaped exchanges, and shared so that anyone with its link can watch it. This site asks Google only for permission to work with the files it makes for you, never the rest of your Drive, and the video never passes through humanshaped.org. Human Shaped keeps the video's Drive address, its length, any words you add, who posted it, and when.</p>
               <p>An exchange inside a cohort can be seen only by that cohort, one for Human Shaped members only by members, and any other by anyone with its link. Adding a video needs an account, so you can find your exchanges again on your account page. You can take your video out of an exchange at any time, and so can the exchange's maker; the file stays in your Drive until you delete it there. Deleting an exchange removes it from Human Shaped, but not the videos in anyone's Drive.</p>
@@ -179,21 +179,21 @@
           </div>
 
           <div class="topic" id="agent">
-            <h2>If you connect your own AI agent.</h2>
+            <h2>If you connect your own AI agent</h2>
             <div class="prose">
               <p>You can connect your own Claude or Gemini to Human Shaped so that it can read your cohort's work with you. It asks for your permission on our consent page first, it can only read (it can never write, post, join, leave, or delete anything), and it sees only what you can see. What it reads then goes to the company that runs your agent, under your own account with them, so their privacy policy applies to that part.</p>
             </div>
           </div>
 
           <div class="topic" id="reminders">
-            <h2>Reminders.</h2>
+            <h2>Reminders</h2>
             <div class="prose">
               <p>If you are in a cohort, Human Shaped reminds you of what is open for you, such as questions to answer before a session, and tells you when someone has replied to you. These reminders are on by default, and you can stop them on <a href="/account/#reminders">your account page</a>. GitHub sends them: the Human Shaped app writes a short comment in a private repository that only you and the humanshaped organization's owners can open, and GitHub emails you by your own GitHub settings, to the address on your GitHub account. They say what to do and link to it, never what someone wrote. Your cohort's leaders can see what is still open for you, and nobody else in the cohort can.</p>
             </div>
           </div>
 
           <div class="topic" id="meet">
-            <h2>Google Meet, and the add-on.</h2>
+            <h2>Google Meet, and the add-on</h2>
             <div class="prose">
               <p>Live sessions happen on Google Meet, and Google's own privacy policy covers the call. Beyond Google sign-in (above), the only thing the Human Shaped add-on for Meet reads from Meet is the call's meeting code, which it uses to find the cohort or group the call belongs to. It does not join the call as a participant, and it never reads your Calendar, Gmail, contacts, or files, except the Human Shaped sessions in your Google Drive, and only if you ask it to show them (see <a href="#drive-sessions">sessions in your Google Drive</a>).</p>
               <p>So that a session can be understood afterward, Human Shaped keeps what happens in the add-on: when you had it open, the reactions and stances you sent, your answers and requests, and how the session moved from part to part. The cohort’s leaders can read this for everyone, you can read what is kept about you on the session’s page, and no one else can. None of it is a grade or a score, it is not used to compare people, and it is deleted with your account.</p>
@@ -206,7 +206,7 @@
           </div>
 
           <div class="topic" id="open-rooms">
-            <h2>Open rooms.</h2>
+            <h2>Open rooms</h2>
             <div class="prose">
               <p>In a Meet call that does not belong to a cohort, the add-on works with no account. It sends the call's meeting code here only to learn that the call is not a cohort's, and Human Shaped stores nothing about it. The room runs on Cloudflare, under that meeting code, and holds only what people put in it while the session runs: the name you typed, if you typed one, the slides, a question and its answers, the ideas people propose and their votes, and the address of any website the host shows. A random number your browser makes tells the room you are the same person from one moment to the next. Everyone in the room can see the names, the ideas, and the votes, the main stage counts answers with no names on them, and the host can read the words people answered with, also with no names.</p>
               <p>A room is erased when its host ends it, or a day after anything in it last changed, whichever comes first, and it is not part of your Human Shaped account even if you are signed in. A host's slides and speaker notes stay in the host's own browser, and notes never reach the room. When a host shows a website, the room service first asks that site once whether it may be shown inside another page, and then your browser loads it from that site; a repository with no site loads from GitHub and jsDelivr. Whatever a website does is the work of whoever made it, and it runs in its own frame, apart from the rest of the call and from this site. To list a host's own sites, the host's browser asks GitHub for that username's public repositories.</p>
@@ -214,7 +214,7 @@
           </div>
 
           <div class="topic" id="others">
-            <h2>The services this site uses.</h2>
+            <h2>The services this site uses</h2>
             <div class="prose">
               <p>The site itself is served by GitHub Pages, Human Shaped runs on Supabase, sign-in and conversations use GitHub, sessions use Google Meet, and open rooms run on Cloudflare. Pages load the Commissioner typeface from Google Fonts and a few open-source scripts from cdnjs and jsDelivr, which, like any website, see your browser's address when it asks for them. Each of these has its own privacy policy, and none of them receives anything from us beyond what this page describes.</p>
               <p>Your browser also keeps a few things on your own device: your sign-in, your choice of light or dark, short-lived copies of what GitHub returned (so a page does not ask twice), and, for leaders, unsent drafts of follow-ups, which never leave the leader's browser.</p>
@@ -222,7 +222,7 @@
           </div>
 
           <div class="topic" id="change">
-            <h2>Questions, and changes to this page.</h2>
+            <h2>Questions, and changes to this page</h2>
             <div class="prose">
               <p>If you have a question, or you want something removed that you cannot remove yourself, write to <a href="mailto:meet@humanshaped.org">meet@humanshaped.org</a> or ask in the <a href="https://github.com/orgs/humanshaped/discussions">discussions on GitHub</a>. If this page changes, the change will be dated here and visible in the site's public history on GitHub.</p>
               <p class="small">Last changed December 4, 2026.</p>
@@ -248,7 +248,7 @@
           <ul>
             <li><a href="/account/">Your account</a></li>
             <li><a href="/teach/guide/">Lead a cohort</a></li>
-            <li><a href="/meet/">Run a session</a></li>
+            <li><a href="/meet/">Sessions</a></li>
           </ul>
         </div>
         <div>
