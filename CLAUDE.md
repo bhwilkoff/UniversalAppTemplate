@@ -84,9 +84,13 @@ as Ben's without his review, $0 to run.
   repeated on each page, so change them everywhere at once.
 - Every page is a folder with an `index.html`, so each has a canonical
   URL. Add new pages to `sitemap.xml`.
-- The menu is Principles, Cohorts, Apps, Events (Ben, October 6). The
-  path has no page of its own: /cohorts/#weeks lists every stage by week
-  (Cohort Prep, weeks 1 to 5) and /path/ redirects there. "Start
+- The menu is Principles, Method, Cohorts, Sessions, Apps, Events (Ben,
+  December 8; DECISIONS.md). Method is /path/, a page of its own with the
+  nine stages, the move each teaches and the moment behind it; Sessions is
+  /meet/. /cohorts/#weeks still lists every stage by week (Cohort Prep,
+  weeks 1 to 5). The home page's headline is "The future should still be
+  shaped by humans." (Ben, December 7), and it is also the line on
+  assets/og.png (tools/og/og.html) and in every page's og:image:alt. "Start
   something" became /events/; /start/ redirects, and the marks and how to
   show one live in the brand kit (/start/brand/#marks, #declare). The
   footer is the same short block on every page; credits live on

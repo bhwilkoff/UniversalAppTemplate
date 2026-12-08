@@ -78,9 +78,12 @@
       </header>
 
       <div class="account" data-apps-mine data-own-app-section>
-        <section class="account-state" data-state="loading"><div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div></section>
+        <section class="account-state" data-state="loading"><div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div>
+          <noscript><div class="ui-gate"><p class="ui-gate-line">Sign in with GitHub to show your app here, or to change how it is shown.</p><p class="small">Signing in needs JavaScript.</p></div></noscript>
+        </section>
 
-        <section class="account-state" data-state="signed-out" hidden><div data-gate="signed-out"></div></section>
+        <!-- Copy from the Dec 7 audit. -->
+        <section class="account-state" data-state="signed-out" hidden><div class="ui-gate"><p class="ui-gate-line">Sign in with GitHub to show your app here, or to change how it is shown.</p><div class="actions"><a class="btn-primary" href="/account/">Sign in with GitHub</a></div></div></section>
 
         <section class="account-state" data-state="error" hidden>
           <p class="error" data-error-text role="alert"></p>

@@ -73,6 +73,13 @@
 
       <div data-state="loading">
         <div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div>
+        <!-- For readers without JavaScript, as the Dec 7 audit asked. -->
+        <noscript>
+          <div class="doc-error">
+            <h2>This page reads the app from GitHub.</h2>
+            <p>It needs JavaScript to show the app here. Every app is listed in the open at <a href="https://github.com/humanshaped/directory">github.com/humanshaped/directory</a>.</p>
+          </div>
+        </noscript>
       </div>
 
       <div data-state="unknown" hidden>

@@ -76,9 +76,11 @@
       </header>
 
       <div class="account teach" data-teach>
-        <section class="account-state" data-state="loading"><div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div></section>
+        <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site:
+             signed out, or with scripts off, the desk points to the public guide. -->
+        <section class="account-state" data-state="loading"><div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div><noscript><p>Leading a cohort is teaching a method. The <a href="/teach/guide/">leader’s guide</a> shows how, week by week.</p></noscript></section>
 
-        <section class="account-state" data-state="signed-out" hidden><div data-gate="signed-out"></div></section>
+        <section class="account-state" data-state="signed-out" hidden><div data-gate="signed-out"></div><p>Leading a cohort is teaching a method. The <a href="/teach/guide/">leader’s guide</a> shows how, week by week.</p></section>
 
         <section class="account-state" data-state="not-teacher" hidden><div data-gate="not-teacher"></div></section>
 

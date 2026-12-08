@@ -51,17 +51,6 @@
       <button class="plan-icon-button plan-tour" type="button" data-plan-tour aria-label="Show me around" title="Show me around" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#compass"/></svg></button>
       <a class="btn-secondary small plan-share" data-plan-share target="_blank" rel="noopener" aria-label="Share in Google Drive" title="Share in Google Drive" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#user-plus"/></svg><span class="plan-share-label">Share</span></a>
       <button class="btn-primary small" type="button" data-plan-run popovertarget="plan-run-menu" hidden>Run in Meet</button>
-      <div class="plan-run-menu" id="plan-run-menu" popover>
-        <button class="plan-run-new" type="button" data-plan-run-new>
-          <span class="plan-run-title">Start a new call</span>
-          <span class="plan-run-sub">Your camera and microphone come on as it opens.</span>
-        </button>
-        <form class="plan-run-have" data-plan-run-have>
-          <label class="plan-run-title" for="plan-run-code">Use a call I already have</label>
-          <span class="plan-run-sub">Meet lets you choose camera and microphone before you join.</span>
-          <span class="plan-run-row"><input id="plan-run-code" type="text" inputmode="url" autocomplete="off" placeholder="Paste the call&rsquo;s link or code" data-plan-run-code><button class="btn-secondary small" type="submit">Open</button></span>
-        </form>
-      </div>
     </span>
   </header>
 
@@ -74,8 +63,9 @@
 
     <section class="plan-start" data-plan-start hidden>
       <svg class="plan-start-mark" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg>
-      <h1>Plan a session</h1>
-      <p class="plan-start-lede">A Human Shaped session holds everything you want to do together in a Google Meet call, from slides and questions to models and drawing, and it lives as a file in your own Google Drive.</p>
+      <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site. -->
+      <h1>Build a session</h1>
+      <p class="plan-start-lede">Plan the parts of your hour here. It saves as a file in your own Google Drive.</p>
       <p class="actions"><button class="btn-primary" type="button" data-plan-new>Build a session</button><button class="btn-secondary" type="button" data-plan-open>Open from my Drive</button></p>
       <ul class="plan-files" data-plan-files hidden></ul>
       <form class="plan-link" data-plan-link>
@@ -92,6 +82,20 @@
     <input type="file" data-plan-import hidden accept=".pptx,.pdf,.key,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-label="A PowerPoint or PDF file to import">
     <p class="ui-inline-status plan-status" role="status" data-plan-status></p>
   </main>
+  <!-- The Run in Meet menu sits after the page's heading so its camera and
+       microphone line is not the first thing read; it is a popover, placed
+       under the button by plan.js wherever it sits in the page. -->
+  <div class="plan-run-menu" id="plan-run-menu" popover>
+    <button class="plan-run-new" type="button" data-plan-run-new>
+      <span class="plan-run-title">Start a new call</span>
+      <span class="plan-run-sub">Your camera and microphone come on as it opens.</span>
+    </button>
+    <form class="plan-run-have" data-plan-run-have>
+      <label class="plan-run-title" for="plan-run-code">Use a call I already have</label>
+      <span class="plan-run-sub">Meet lets you choose camera and microphone before you join.</span>
+      <span class="plan-run-row"><input id="plan-run-code" type="text" inputmode="url" autocomplete="off" placeholder="Paste the call&rsquo;s link or code" data-plan-run-code><button class="btn-secondary small" type="submit">Open</button></span>
+    </form>
+  </div>
 
   <script src="/assets/panel-controls.js?v=20261204fx" defer></script>
   <script src="/assets/hub-config.js?v=20261202b" defer></script>

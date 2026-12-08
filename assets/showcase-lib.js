@@ -102,7 +102,7 @@
       online: null,
       link: '/showcase/?c=' + encodeURIComponent(s.slug),
       host: null,
-      about: 'The last session of a five-week cohort, where everyone shows what they built. Guests are welcome.',
+      about: 'The last session of a cohort (Cohort Prep, then five weeks), where everyone shows what they built. Guests are welcome.',
       writeUp: null,
       showcase: true
     };
