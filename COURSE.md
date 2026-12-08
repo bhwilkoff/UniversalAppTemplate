@@ -1,13 +1,18 @@
 # Teaching with this template
 
-I am building a class on human-shaped software around this repository:
-apps built with an AI agent for human-shaped problems, that leave people
-more capable rather than more passive. The cohorts run from
-humanshaped.org, and they are free. Anyone can teach one. I have not
-taught it yet. This page is the shape I expect it to take, written down
-so that I can be wrong about it in specific ways, and it has already
-changed once, after I asked what the research on teaching small online
-groups had to say about my first draft.
+<!-- The opening, the course's length, and "The five parts of a session":
+rewritten by Claude on December 8, 2026, at Ben's request, for the
+five-part hour humanshaped.org teaches. -->
+
+Human Shaped is a class on human-shaped software, built around this
+repository: apps made by people, with an AI agent as one of their
+tools, for human-shaped problems, that leave people more capable rather
+than more passive. The cohorts run from humanshaped.org, they are free,
+and anyone can lead one. This page is the shape the course takes,
+written down so that it can be wrong in specific ways. It changed once
+after we asked what the research on teaching small online groups had to
+say about the first draft, and again after the first cohorts showed us
+what an hour together is for.
 
 ## A class about learning, three ways
 
@@ -38,9 +43,9 @@ they are used.
 
 The course is the stages in `docs/path/`. Each stage already ends with a
 "Be ready to..." line, and that line is the challenge to show.
-What follows is how the stages map onto a cohort of about five weeks,
-with one live session each week, and what each week asks a person to
-make.
+What follows is how the stages map onto a cohort, Cohort Prep, then
+five weeks, with one live session each week, and what each week asks a
+person to make.
 
 ## The one requirement
 
@@ -62,7 +67,7 @@ conversations with people who have the problem
 ([stage 00](docs/path/00-why-we-build.md#choosing-the-problem), designed
 from [curriculum research note 06](docs/research/curriculum/06-instructional-design.md)).
 
-## Five weeks, and a week before them
+## Cohort Prep, then five weeks
 
 Each week the same app gets further along, and each week's work is a
 set of conversations with the agent, not a set of files to edit. Two
@@ -88,6 +93,22 @@ in the table links to the guide for its session, in
 | [3](docs/teaching/week-3.md) | **Play, then publish.** How do I know it works, and what happens when someone I did not build it with holds it? | 04. Seeing it work, 05. Shipping | The agent proving its fixes on the student's devices, and the app installed on a device the student did not build it on, through a direct share, a test track, or a store. | A screenshot that proved a fix, and the app on someone else's device, with what that person did and said. |
 | [4](docs/teaching/week-4.md) | **Publish, then write.** What is happening to it when I am not holding it, and what do I want now that I live with it? | 06. Keeping it running, 07. Raising the ceiling | One honest number about the app taken back to its people, and one feature the student wanted from their own use. | The number and what its people said about it, and the feature with the reason it exists. |
 | [5](docs/teaching/week-5.md) | **Publish.** Is this version enough for its people, and what should the next builder not have to learn? | The showing, then 08. Working with AI | The app shown to everyone, guests welcome, and the skills and memories that carry its lessons into the next app. | Nothing is due. The app's page stays open, and stage 08 is written in the days after the showing. |
+
+Each session also teaches one move from its stages, the decision the
+builder makes that week, with a real moment from an app behind it:
+
+- **Cohort Prep:** your app has its own address, and you open it on
+  your own phone.
+- **Week 1:** start from a problem in your own life, and write down what
+  you value before anything gets built.
+- **Week 2:** decide what the people who use it deserve on each device
+  they carry, and hold the work to that.
+- **Week 3:** you decide when it works, and you decide by seeing it: on
+  a real device, with your own eyes, before you call it done or ship it.
+- **Week 4:** build with the people it is for, and keep it running once
+  they rely on it.
+- **Week 5:** write down what you learned, as a rule you and the next
+  builder can check, so nobody has to learn it twice.
 
 Five weeks gets most people to a shared, working app on one or two
 platforms. Store listings and the later stages often land after the
@@ -118,11 +139,11 @@ still wrong, and I want everyone to know from the start that a long list
 of what is wrong is what the method looks like when it is working.
 
 The third is what a build looks like before anyone has to make
-one. The teacher shows a strong build and a weak one, side by side,
-and everyone practices the three questions from [Showing your
-work](docs/path/showing-your-work.md) on the weak one, once, so that the
-first time anyone answers them about a classmate's app, they have
-already done it about an app that belongs to nobody.
+one. The leader shows a strong build and a weak one, side by side, and
+the room says what it could not answer about the weak one with the
+three questions from [Showing your work](docs/path/showing-your-work.md),
+so that the first time anyone answers them about a classmate's app, they
+have already done it about an app that belongs to nobody.
 
 ## Four rules for how we talk to one another
 
@@ -147,13 +168,16 @@ it says "thanks," and we move on.
 
 ## Groups of three that stay together
 
-Each student builds their own app and shows it in a group of three, kept
+Each student builds their own app and has a group of three, kept
 together across all five weeks, so that the people who see your work
-have seen last week's version too. I want three rather than two because
-a group's job here is to see one another's apps and say something
-useful about them, and a pair has nobody to show when one person is
-away. When the numbers do not divide by three, a pair joins another
-pair for the build rather than anyone showing alone.
+have seen last week's version too. In the session itself the whole call
+tries each app by default, and a cohort of eight or more splits into
+these groups for Try each app; between sessions, the group is who opens
+your app first. I want three rather than two because a group's job here
+is to see one another's apps and say something useful about them, and a
+pair has nobody to show when one person is away. When the numbers do
+not divide by three, a pair joins another pair rather than anyone
+showing alone.
 
 Groups are visible, so every student knows who their partners are and
 what the partnership expects of them:
@@ -176,37 +200,43 @@ The cost of a stable group is that you see fewer of your classmates
 closely. The week 3 look and week 5's showing, open to everyone, are
 where that evens out.
 
-## The four parts of a session
+## The five parts of a session
 
-<!-- Rewritten by Claude on November 18, 2026, at Ben's request, to match
-docs/teaching/leading-a-session.md. Awaiting Ben's review. -->
-
-Each live session runs 60 minutes, in the same four parts every week, so
+Each live session runs 60 minutes, in the same five parts every week, so
 that nobody spends the first ten minutes wondering what happens next and
-everyone makes progress on their own app. It is one round of the way I
-build, done with other people's hands on the app: use it, write down what
-you saw, hand it to the agent, and check it next time. Everything happens
-inside the call, in the Human Shaped panel or on the main stage.
+everyone makes progress on their own app. It is one round of the way
+these apps were built, done with other people's hands on the app: use
+it, write down what you saw, hand it to the agent, and check it next
+time, with one move from the method taught in the middle. Everything
+happens inside the call, in the Human Shaped panel or on the main stage.
 
-1. **Your plans from last week.** In a fixed order, each person says what
-   they planned and what happened, in two lines.
-2. **Try each app.** Nine minutes for each builder: they ask their one
-   question, everyone tries the app in their own copy, each person says
-   what they did and what happened before anyone says what they think,
-   and the builder says what they will change first.
-3. **Write your next round.** Everyone turns what they saw into a
-   numbered list for their agent, with "Start with," "This is done
-   when," and "It must never," sends it before they leave, and reads the
-   first item aloud.
-4. **Your questions.** "What questions do you still have?", privately, in
-   the panel. The teacher reads every answer and opens the next session
-   with what they read.
+1. **Your plans from last week** (6 minutes). Each person says what they
+   set out to do and what actually happened. The commits already know,
+   so it stays short.
+2. **One move from the method** (8 minutes). The leader teaches the move
+   from this week's stage, with one real moment from an app that taught
+   it, and ends on the week's challenge, the stage's "Be ready to..."
+   line.
+3. **Try each app** (30 minutes). People open one another's apps on
+   their own devices, as the person each one is for. The builder says
+   the one thing they want to know, and everyone says what they did
+   before they say what they think. The whole call does this by
+   default, with the leader picking who shows next from a queue; groups
+   of three only from eight learners.
+4. **Write your next round** (10 minutes). What each person will try,
+   what they will change, and how they will know it worked, in their
+   own words, then handed to their agent before they leave. The clock
+   protects this part.
+5. **Your questions** (6 minutes). "What questions do you still have?",
+   privately, in the panel. The leader reads every answer and opens the
+   next session with what they read.
 
+A longer session keeps the same five parts and stretches them (75
+minutes runs 8, 10, 38, 13, and 6), with no break.
 [`docs/teaching/leading-a-session.md`](docs/teaching/leading-a-session.md)
-is the leader's guide to the routine: what to prepare, what to say, what
-goes on the stage, the rules for every word on it, and what to press in
-the add-on. A cohort of eight or more tries apps in groups of three, in
-breakout rooms, with the teacher visiting each.
+is the leader's guide to the hour: what to prepare, how to teach the
+move, what goes on the stage, the rules for every word on it, and what
+to press in the add-on.
 
 Showing and explaining are not saved for the live session. Every
 stage's "Be ready to..." line asks for something to show and a decision
@@ -260,19 +290,20 @@ at the start of the first session.
   and not equally, so a camera is a choice and not a measure of
   attention. Nobody's participation is ever counted by their camera.
 - There are other ways to be in the room: a line in the chat, a raised
-  hand, a reaction, your app on the main stage, and your answers to the
-  check.
+  hand, a reaction, your app on the main stage, and your answers in the
+  panel.
 - Cameras do the most good while showing and while talking in a small
   group. During the start of the week's work, off is fine, and hiding
   your own picture helps.
 - Show the app with Show my app in the Human Shaped panel, which puts
   it on everyone's main stage as their own working copy, so everyone's
   eyes are on the work rather than on a face.
-- Any session longer than an hour has a short break near its middle.
+- A session longer than an hour keeps the same five parts, stretched,
+  with no break, so anyone can step away for a minute whenever they need
+  to and come back to the same part.
 
-The cost is that a teacher sees less of the room. The check for
-understanding at the end of each session carries what a face would have
-said.
+The cost is that a leader sees less of the room. Your questions, at the
+end of each session, carries what a face would have said.
 
 ## A value is worth what it changed
 
@@ -283,9 +314,11 @@ want students to use on themselves is a plain one.
 
 **A value that never changed a decision is decoration.**
 
-That is why "one value at work" asks for a decision, not a value. "I
-care about privacy" is a value. "I cut the sign-in screen, because
-nothing in the app needed to know who you were" is a value at work.
+That is why every builder, every week, explains one decision rather
+than a value, and why stage 08 asks for one value with the decision it
+changed. "I care about privacy" is a value. "I cut the sign-in screen,
+because nothing in the app needed to know who you were" is a value that
+changed a decision.
 
 ## Feedback from your own agent
 
@@ -301,15 +334,16 @@ work](docs/path/showing-your-work.md) has the step.
 
 ## Teaching a cohort of your own
 
-Anyone can teach a cohort, and nobody needs to be an expert in building
-apps to do it, because the teacher's job is to run the session, read
-the checks, and notice who needs a word. I want a new teacher's first
-session to feel familiar, so they co-lead one session of someone
-else's cohort first, taking the parts they are most comfortable with,
-and then run their own from the [weekly guides](docs/teaching/README.md).
-Each guide is a session on a page: the minutes, the words for the
-opening and the close, the check question, what to look for in the
-builds, the prompt situation, and what to do afterward.
+Anyone can lead a cohort, and nobody needs to be an expert in building
+apps to do it, because the leader's job is to run the session, teach
+the week's move, read the answers, and notice who needs a word. A new
+leader's first session should feel familiar, so they co-lead one
+session of someone else's cohort first, taking the parts they are most
+comfortable with, and then run their own from the [weekly
+guides](docs/teaching/README.md). Each guide is a session on a page:
+the stage, the move, the moment to show, what to listen for, and the
+challenge, then the minutes, the words for the opening and the close,
+what to look for in the builds, and what to do afterward.
 
 ## What a cohort gives back
 
@@ -341,13 +375,11 @@ the rest open.
   that compares the two for adults building their own projects online,
   so this is reasoning rather than evidence, and I want to learn whether
   it holds.
-- **How fast to hand over the prompt reading.** Showing a lot at first
-  and less each week is what the research recommends, and five weeks is
-  a short time to go from my prompts to theirs. So, the handover now
-  runs through the cohort's own stuck moments rather than asking
-  everyone to lead by week 5. What I still do not know is whether
-  anyone will want to lead in week 5, and the session works if nobody
-  does.
+- **How many minutes the move should take.** One move from the method
+  costs eight minutes that used to go to trying the apps, and the first
+  time the routine ran, trying the apps already ran long. If eight is
+  too many, the move could be read before the session and get three
+  minutes on stage. Nobody knows yet which works better.
 - **Whether partners can judge "ready."** Seeing the app on a device
   answers most of it. I do not yet know how well people who are new to
   building can judge the rest of a stage's bar for one another.
@@ -375,16 +407,16 @@ the rest open.
 Most of the moves on this page come from people who have run small
 groups of learners for a long time, restated here in this course's
 words. The opening check-in and the weekly facilitator guide come from
-P2PU's learning circles. Reading every check and saying what changed
+P2PU's learning circles. Reading every answer and saying what changed
 comes from The Carpentries' minute cards and Stephen Brookfield's
-Critical Incident Questionnaire, and a new teacher co-leading before
+Critical Incident Questionnaire, and a new leader co-leading before
 leading alone comes from The Carpentries too. Saying what you want to know, and asking a
 clarifying question before giving an opinion, come from the Tuning
 protocol and Liz Lerman's Critical Response Process. The three
 questions are John Hattie and Helen Timperley's model of feedback.
 "Ready or not yet" borrows from specifications grading, without the
-grades. Trying the prompt before seeing it rests on Peer Instruction
-and productive failure, and sending the first prompt before leaving
+grades. Trying an app quietly before anyone explains it rests on Peer
+Instruction and productive failure, and writing the next round before leaving
 rests on the research on implementation intentions. The four rules are
 adapted from the Recurse Center's social rules, and so is reaching out
 when someone goes quiet. The research notes behind every change, with
@@ -392,4 +424,4 @@ which sources were checked and which were cited from memory, are in
 [humanshaped.org's research
 folder](https://github.com/bhwilkoff/UniversalAppTemplate/blob/site/research/notes/facilitation-assessment-social-learning-notes.md).
 
-If you teach with this before I do, I would love to hear what broke.
+If you lead a cohort with this, we would love to hear what broke.

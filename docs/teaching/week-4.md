@@ -2,7 +2,8 @@
 
 <!-- Reconciled to COURSE.md's week map by Claude, October 7, 2026, and
 rewritten on November 18, 2026, at Ben's request, on the routine in
-docs/teaching/leading-a-session.md. Awaiting Ben's review. This session
+docs/teaching/leading-a-session.md, then on December 8, 2026, for the
+five-part hour and the week's method. Awaiting Ben's review. This session
 tries the work of stages 04 and 05 and starts 06 and 07. -->
 
 **Where the cohort is.** Week 3 was [stage 04](../path/04-seeing-it-work.md)
@@ -18,36 +19,72 @@ The week ahead is [stage 06](../path/06-keeping-it-running.md), one
 honest number about how the app is doing out in the world, and [stage
 07](../path/07-raising-the-ceiling.md), a log kept while living with the
 app that ends in one feature the builder wants. This is the first of the
-two weeks when the teacher looks closely at every build, because it is
+two weeks when the leader looks closely at every build, because it is
 the first time the app has been in the hands of someone who did not
 build it, and what that person did is worth more than anything the
 builder could say about it.
 
 **Shipped means someone else can install it.**
 
-## The move and the question
+## The method this week
 
-**Publish, then write.** This week leads with publishing: tonight the
-app is tried by everyone, with what an outside person did beside it,
-and in the week ahead an honest number goes back to its people. Then it
-writes: a log of what the builder wants, kept while using the app.
+### The stage
 
-The question the week turns on: **What is happening to it when I am not
-holding it, and what do I want now that I live with it?** Tonight it is
-asked about each app in turn, as who used it this week and what they
-did first.
+[Stage 06, Keeping it running](../path/06-keeping-it-running.md), and
+[stage 07, Raising the ceiling](../path/07-raising-the-ceiling.md). The
+week leads with **publish, then write**: tonight the app is tried by
+everyone, with what an outside person did beside it, and in the week
+ahead an honest number goes back to its people. Then it writes: a log
+of what the builder wants, kept while using the app. The question the
+week turns on is **What is happening to it when I am not holding it,
+and what do I want now that I live with it?** Tonight it is asked about
+each app in turn, as who used it this week and what they did first.
+
+### The move
+
+Build with the people it is for, and keep it running once they rely on
+it.
+
+### The moment to show
+
+On September 12, 2026, I asked for Archive Watch to start "letting our
+users share their playlists via URL," which sounded like it needed a
+server the app did not have. It did not need one: the whole playlist
+travels inside the link. The newest one is a cohort's fourth week,
+called "In Their Shoes," where everyone tried each app as the person it
+is for.
+
+### What to listen for
+
+Whether folks try each app as the person it is for, and what that
+person would need from it next.
+
+### The challenge
+
+From stage 06:
+
+> Be ready to show one number Pulse read correctly, one reader that told
+> you honestly it could not, and what your loop finished, and to explain
+> why you stopped the loop when you did.
+
+From stage 07:
+
+> Be ready to show the feature on your newest device, the sentence an
+> older device shows instead, and one thing someone else changed about
+> it, and to explain why you decided it should exist at all.
+
+Folks bring it back as next week's plans.
 
 ## The run of show
 
-*Written by Claude, awaiting Ben's review (the routine of November 18, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
+*Written by Claude, awaiting Ben's review (the five-part hour of December 8, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, one move from the method, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
 
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 8-38 | Try each app | Rehearsal rooms | In your group's room, nine minutes for each builder: their question, three quiet minutes trying it, what you did and what happened, "I wonder if", then one decision and what changes first. The prompt: "Show what happened when someone else used your app, and ask one question about it." |
-| 38-41 | Break | Break |  |
-| 41-50 | What we saw | Talk | One person from each group: one thing someone did with an app  Then what it suggests |
-| 50-69 | Write your next round | Reflection | I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___  Start with ___  This is done when ___  It must never ___ The prompt: "Paste the round you are sending to your agent." |
+| 8-18 | One move from the method | Talk | Stage 06, Keeping it running, and stage 07, Raising the ceiling  Build with the people it is for, and keep it running once they rely on it. |
+| 18-56 | Try each app | Rehearsal rooms | In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first. The prompt: "Show what happened when someone else used your app, and ask one question about it." |
+| 56-69 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 9 minutes in all: the builder's question (1), try it quietly (3), what you did and what happened (2), i wonder if (1), one decision, and what changes first (2). The room's prompt is on screen the whole time.
@@ -57,9 +94,10 @@ did first.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 6-42 | Try each app | Presenter | The builder asks one question about the app  Everyone tries it, quietly, for three minutes  I tried to ___. What happened was ___. I expected ___.  One "I wonder if", then the builder explains one decision and what they will change first The prompt: "Show what happened when someone else used your app, and ask one question about it." |
-| 42-56 | Write your next round | Reflection | I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___  Start with ___  This is done when ___  It must never ___ The prompt: "Paste the round you are sending to your agent." |
-| 56-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
+| 6-14 | One move from the method | Talk | Stage 06, Keeping it running, and stage 07, Raising the ceiling  Build with the people it is for, and keep it running once they rely on it. |
+| 14-44 | Try each app | Presenter | Open one another's apps on your own devices, as the person each one is for  The builder says the one thing they want to know  Say what you did before you say what you think The prompt: "Show what happened when someone else used your app, and ask one question about it." |
+| 44-54 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
 
@@ -107,26 +145,34 @@ read aloud.
 ## Your plans from last week
 
 Open by saying what you read in last week's questions and what you
-changed because of it. Then put up the table: each person, the "Start
-with" line they read aloud at the end of week 3, and what their app does
-today. In a fixed order, each person says "My plan was ___" and "What
+changed because of it. Then put up the table: each person, the "What I
+will try" line they read aloud at the end of week 3, and what their app
+does today. In a fixed order, each person says "My plan was ___" and "What
 happened was ___," in about thirty seconds. "Not started yet" is an
 ordinary answer, said plainly and passed over, and when someone changed
 their plan, ask what changed it.
 
+## One move from the method
+
+Eight minutes, from the section above: say the move in one sentence,
+tell the playlist moment with the quote on a slide, and end on the two
+"Be ready to..." lines. The playlist story is about listening for what
+people need and then finding the smallest way to give it to them, and
+"In Their Shoes" is that move as a whole session, so ask everyone to try
+tonight's apps the same way.
+
 ## Try each app
 
-Every builder gets the same nine minutes, in the same order as the
-plans: their one question (1 minute), everyone trying it quietly in
-their own working copy (3 minutes), what each person did and what
-happened (2 minutes), one "I wonder if" (1 minute), and one decision,
-with the agent closed, and what they will change first (2 minutes).
-Each builder presses Show my app to everyone, and you press Show it.
-Nobody says what they think until they have said what they did, the
-builder listens and writes, and you call on people by name after the
-three minutes. This week the builder's question is often about what the
-outside person did, so the room tries the app knowing what a stranger
-tried first.
+Pick who shows next from the queue, and share the thirty minutes evenly
+among the builders who are ready. Each builder presses Show my app to
+everyone, and you press Show it. Each turn runs the same way: the
+builder's one question, everyone trying it quietly in their own working
+copy, as the person it is for, what each person did and what happened,
+and one decision, with the agent closed, and what they will change
+first. Nobody says what they think until they have said what they did,
+the builder listens and writes, and you call on people by name. This
+week the builder's question is often about what the outside person did,
+so the room tries the app knowing what a stranger tried first.
 
 Ask each builder who used it this week, and what they did first. If a
 builder has a screenshot that proved a fix but the fix is not on the
@@ -146,42 +192,40 @@ missing column was drawn as a flat line for four days. For the decision,
 good ones this week are why this fix, why this way of sharing it, or
 what the builder changed after watching someone else hold it.
 
-A builder with nothing new to try still gets their nine minutes: they
-say who the app is for and what its first screen would show, each
-person asks one question to understand it, and they leave with that
-prompt half written. In the 75-minute version, groups of three try one
-another's apps in rooms, and after the break one person from each group
-says one thing someone did with an app, then what it suggests.
+A builder with nothing new to try still gets a turn: they say who the
+app is for and what its first screen would show, each person asks one
+question to understand it, and they leave with their next round half
+written. In a cohort of eight or more, groups of three try one another's
+apps in rooms, and when the groups come back, one person from each says
+one thing someone did with an app, then what it suggests.
 
 ## Write your next round
 
-Show a real round first, a numbered list someone sent their agent after
-using their app (your own, or one shared with permission), and then the
-form:
+Show a real round first, one someone sent their agent after using their
+app (your own, or one shared with permission), and then the three lines:
 
-- I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___
-- Start with ___
-- This is done when ___
-- It must never ___
+- What I will try ___
+- What I will change ___
+- How I will know it worked ___
 
-This week one line can name what they will watch for when they are not
-holding the app, which is stage 06's first prompt: one page that shows
-how the app is doing without opening a store console, built on one
-number. "It must never" is where the rules Pulse lives by belong, in
-the builder's own words: a reader that cannot read says so, and a
-missing number is empty, never zero; count only what servers and stores
-already see, with no tracking added to the app; and a number you aim at
-stops telling you the truth (Marilyn Strathern's version of Goodhart's
-law, "When a measure becomes a target, it ceases to be a good measure,"
-*European Review* 5, no. 3, 1997). The round also starts stage 07 the
-way it begins, with a log kept while using their own app, one line each
-time they want it to do something it does not. A want they read about
-rather than reached for is worth asking about: when did they last want
-it?
+This week "What I will try" can name what they will watch for when they
+are not holding the app, which is stage 06's first prompt: one page that
+shows how the app is doing without opening a store console, built on
+one number. "How I will know it worked" is where the rules Pulse lives
+by belong, in the builder's own words: a reader that cannot read says
+so, and a missing number is empty, never zero; count only what servers
+and stores already see, with no tracking added to the app; and a number
+you aim at stops telling you the truth (Marilyn Strathern's version of
+Goodhart's law, "When a measure becomes a target, it ceases to be a
+good measure," *European Review* 5, no. 3, 1997). The round also starts
+stage 07 the way it begins, with a log kept while using their own app,
+one line each time they want it to do something it does not. A want
+they read about rather than reached for is worth asking about: when did
+they last want it?
 
-Everyone writes in the box in their panel and sends the same words to
-their agent before the part ends. In the last two minutes each person
-reads their "Start with" line aloud, in the same order, with no applause
+Everyone writes in the box in their panel and hands the same words to
+their agent before the part ends. In the last minute each person reads
+their "What I will try" line aloud, in the same order, with no applause
 and no comment, and those lines open week 5.
 
 ## Your questions
@@ -228,7 +272,7 @@ point people to:
 And the ladder for any of them: name the kind of stuck, write three
 lines (what you tried, what you expected, what you saw), ask the agent
 for a way to understand it rather than the fix, look on the device and
-at the last thing that worked, then your group, then the teacher. About
+at the last thing that worked, then your group, then the leader. About
 twenty minutes before the group is a default each person can move.
 
 ## The close

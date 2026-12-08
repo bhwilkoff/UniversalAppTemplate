@@ -297,6 +297,22 @@ There are three places, and each one is read at a different moment.
    A labeled bot is an honest way to get a game started. A bot dressed
    as a person manufactures a relationship that does not exist.
 
+   <!-- Added by Claude on December 8, 2026, at Ben's request, from Bsky
+   Dreams' DECISIONS.md ("Personality on native controls" and "Design
+   Language 2", 2026-11-16) and its iOS-DESIGN.md pre-ship checklist. -->
+   Bsky Dreams earned two on November 16, 2026. I had asked how to give
+   the app back the personality it lost when it moved to the system's
+   own controls, and the agent's first answer scattered small shapes
+   across the empty parts of the screen. I said: "It is AI slop. We need
+   an actual design pattern." The shapes came out, and the app got a few
+   rules for its type that it follows on every screen instead, because
+   personality comes from a small number of rules applied everywhere,
+   not from decoration. The same day, every word on screen became
+   something checked against `BEN.md`, the file that describes how I
+   write, before it ships: a line on the app's pre-ship checklist, so
+   that what a person reads in the app sounds like the person who made
+   it.
+
    A rule in your own words, with a date, is also your name on the
    decision. Anyone who reads it later, including the agent, knows who
    drew the line and why.

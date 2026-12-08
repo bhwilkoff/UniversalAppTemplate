@@ -1,64 +1,82 @@
 # The session guides
 
-Nobody has taught this course yet, me included. When I asked what
-helps a new teacher run a small online group well, the programs that
+<!-- Rewritten on December 8, 2026, at Ben's request, for the five-part
+hour and the week-by-week method humanshaped.org teaches. -->
+
+Leading a cohort is teaching a method, one hour at a time. When we asked
+what helps a new leader run a small online group well, the programs that
 have done it for years gave the same answer: a short page for each
 session that turns the material into an agenda, and a first session
-taught beside someone who has done it before. These pages are the
-first half of that answer, and [`COURSE.md`](../../COURSE.md) has the
-second.
+taught beside someone who has done it before. These pages are the first
+half of that answer, and [`COURSE.md`](../../COURSE.md) has the second.
 
 **One page for each session.**
 
-## What I want
+## What we want
 
-I want someone who has never run a cohort to be able to open this
+We want someone who has never run a cohort to be able to open this
 week's page an hour before the session and run it well, without being
-an expert in building apps. A teacher here does not need every answer
-about Xcode or Google Play, because the job is to keep the session's
-shape, to read what people write, and to notice who needs a word, and
-that is what every guide is built around.
+an expert in building apps or having built any of the apps the method
+came from. A leader here does not need every answer about Xcode or
+Google Play. The job is to keep the session's shape, to teach the
+week's one move from the method, to read what people write, and to
+notice who needs a word, and that is what every guide is built around.
+So every week's page opens with the same five things: the stage, the
+move, the moment to show, what to listen for, and the challenge.
 
-| Session | Leads with | What gets shown | Guide |
+| Session | Leads with | Stages, and the move | Guide |
 |---|---|---|---|
-| Prep | Publish | Setup: the app, live at its own address | [Prep](before.md) |
-| Week 1 | Write | The noticing log, which the session turns into one problem held to the tests | [Week 1](week-1.md) |
-| Week 2 | Play | 00 and 01: the problem statement, the two conversations, and the first app in the hands of a person they talked to | [Week 2](week-2.md) |
-| Week 3 | Play, then publish | 02 and 03: the matrix and one cell proved wrong, the oldest device and what it will not show, and the app's own look | [Week 3](week-3.md) |
-| Week 4 | Publish, then write | 04 and 05: a screenshot that proved a fix, and the app on someone else's device | [Week 4](week-4.md) |
-| Week 5 | Publish | 06 and 07: one honest number and one feature from their own use, shown to everyone and to guests; 08 starts after the showing | [Week 5](week-5.md) |
+| Prep | Publish | Getting set up, then Showing your work: your app has its own address, and you open it on your own phone | [Prep](before.md) |
+| Week 1 | Write | 00 and 01: start from a problem in your own life, and write down what you value before anything gets built | [Week 1](week-1.md) |
+| Week 2 | Play | 02 and 03: decide what the people who use it deserve on each device they carry, and hold the work to that | [Week 2](week-2.md) |
+| Week 3 | Play, then publish | 04 and 05: you decide when it works, and you decide by seeing it | [Week 3](week-3.md) |
+| Week 4 | Publish, then write | 06 and 07: build with the people it is for, and keep it running once they rely on it | [Week 4](week-4.md) |
+| Week 5 | Publish | 08, and what the next builder should not have to learn: write down what you learned, as a rule someone else can check | [Week 5](week-5.md) |
 
-Each session opens its week. It is where the week before's work gets
-shown, and where the week ahead's work gets started, so every guide
-looks back at one pair of stages and forward to the next.
+Each session opens its week. It is where the challenge from the week
+before gets shown, and where the move for the week ahead gets taught,
+so every guide looks back at one challenge and forward to the next
+pair of stages.
 
 ## Before your first cohort
 
 Co-lead one session of someone else's cohort first. Take the parts you
-are most comfortable with (the opening and the close are a good start)
-and watch how the other teacher handles the groups and the prompt
-reading. Then read [`COURSE.md`](../../COURSE.md) once, the stages your
-cohort will reach, and [Showing your
-work](../path/showing-your-work.md), because the build it describes
-is the center of every session.
+are most comfortable with (the plans and the questions are a good start)
+and watch how the other leader teaches the move and keeps the clock.
+Then read [`COURSE.md`](../../COURSE.md) once, the stages your cohort
+will reach, and [Showing your work](../path/showing-your-work.md),
+because the turn it describes is the center of Try each app.
 
 ## The shape of every session
 
-Every session is one round of the way I build, with other people's
-hands on the app, and it runs the same four parts every week:
+Every session is one round of the method, with other people's hands on
+the app, and it runs the same five parts every week, in 60 minutes:
 
-1. **Your plans from last week**, two lines each, in a fixed order.
-2. **Try each app**: nine minutes per builder, their question first,
-   everyone trying it, what people did before what they think.
-3. **Write your next round**: a numbered list of what they saw, sent to
-   their agent before they leave, with the first item read aloud.
-4. **Your questions**, private, read by the leader before next time.
+1. **Your plans from last week** (6 minutes). Each person says what they
+   set out to do and what actually happened. The commits already know,
+   so it stays short.
+2. **One move from the method** (8 minutes). The leader teaches the move
+   from this week's stage, with one real moment from an app that taught
+   it, and ends on the week's challenge, the stage's "Be ready to..."
+   line.
+3. **Try each app** (30 minutes). People open one another's apps on
+   their own devices, as the person each one is for. The builder says
+   the one thing they want to know, and everyone says what they did
+   before they say what they think. The whole call does this by
+   default, picked from a queue; groups of three only from eight
+   learners.
+4. **Write your next round** (10 minutes). What each person will try,
+   what they will change, and how they will know it worked, in their
+   own words, then handed to their agent. The clock protects this part.
+5. **Your questions** (6 minutes), private, read by the leader before
+   next time.
 
+A longer session keeps the same five parts and stretches them (75
+minutes runs 8, 10, 38, 13, and 6), with no break.
 [`leading-a-session.md`](leading-a-session.md) is the leader's guide:
-preparing from each person's repository and answers, what goes on the
-stage, the rules for every word on it, and what to press in the add-on.
-A cohort of eight or more tries apps in groups of three, in rooms, with
-the leader visiting each.
+preparing from each person's repository and answers, teaching the move,
+what goes on the stage, the rules for every word on it, and what to
+press in the add-on.
 
 The same scenes are in [`runs-of-show.json`](runs-of-show.json), and the
 hub makes every new cohort's sessions from that file, choosing the
@@ -70,19 +88,20 @@ watch for, the week's task and the evidence it leaves for the
 credential, and which pages of the [stuck library](../stuck/README.md)
 to point people to.
 
-When time is short, trying the one thing gives up minutes first. The
-build and the check never do, because the build is the only
-time anyone sees the app in someone's hands, and the check is how you
-find out what the session actually taught.
+When time is short, every part gives up a minute before the next round
+does, because Write your next round is what turns an hour into a week of
+work, and Your questions is how you find out what the session actually
+taught.
 
-## While the groups work
+## When the cohort works in groups
 
-Put the steps of the build on screen in every group's room as well
-as the main one, and ask one person in each group to keep time. When you
-visit a group, say so as you arrive and tell them to carry on, so
-nobody stops to perform for you. You are listening for one thing that
-comes up in more than one group, which you name for everyone during
-"one value at work."
+In a cohort of eight or more, Try each app can run in groups of three.
+Put the steps of a turn on screen in every group's room as well as the
+main one, and ask one person in each group to keep time. When you visit
+a group, say so as you arrive and tell them to carry on, so nobody
+stops to perform for you. You are listening for what the week's guide
+names, and for one thing that comes up in more than one group, which
+you name for everyone when the groups come back, before the next round.
 
 When a group is stuck, ask which move it is stuck in (writing, playing,
 or publishing) and point them to that page of the
@@ -93,7 +112,7 @@ permission, so that it can become the next entry.
 
 ## After every session
 
-1. **Read every check before the next session.** Both answers, from
+1. **Read every answer before the next session.** Every question, from
    everyone. Then write two sentences: what you heard, and what you will
    change because of it. Those two sentences open the next session.
 2. **Reach out within two days** to anyone who missed the session or
@@ -111,11 +130,12 @@ permission, so that it can become the next entry.
    before the next session, and look at the app together.
 4. **Do the week's own step,** which each guide names.
 
-## What a teacher never does
+## What a leader never does
 
-The course is ungraded on purpose, so a teacher never scores a
-build, counts cameras or attendance, ranks one app above another,
-or asks an AI to summarize the students for them. Nor does a teacher
+The course is ungraded on purpose, so a leader never scores anyone,
+counts cameras or attendance, ranks one app above another or compares
+them, or asks an AI to summarize the people in the cohort for them.
+Feedback stays private until the person shares it. Nor does a leader
 tell anyone to use their agent less. The course asks people to keep the
 deciding and the judging, and the agent can do everything else.
 

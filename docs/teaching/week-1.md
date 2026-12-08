@@ -4,7 +4,8 @@
 from docs/research/curriculum/06-instructional-design.md, section 3, which
 Ben approved as the basis for the curriculum (site DECISIONS.md, "Note 06
 is the basis for the curriculum"), and rewritten on November 18, 2026, at
-Ben's request, on the routine in docs/teaching/leading-a-session.md. -->
+Ben's request, on the routine in docs/teaching/leading-a-session.md, then
+on December 8, 2026, for the five-part hour and the week's method. -->
 
 **Where the cohort is.** Everyone has kept a noticing log for five days,
 one line whenever one of its four prompts happened: "I wished something
@@ -17,9 +18,9 @@ bothering me, and I wrote down why it mattered and looked around before
 I built anything ([`01-mining-bens-process.md`](../research/curriculum/01-mining-bens-process.md),
 phases 1 and 2).
 
-Tonight turns those logs into one problem each, heard by the group,
-held to real tests, and turned into two conversations that everyone
-plans before they leave. The week after tonight is
+Tonight turns those logs into one problem each, heard by the group and
+turned into two conversations that everyone plans before they leave,
+with the tests to hold it to during the week. The week after tonight is
 [stage 00](../path/00-why-we-build.md) and [stage
 01](../path/01-first-prototype.md): the problem tested in two real
 conversations, and the smallest real version of the app in the hands of
@@ -27,32 +28,73 @@ one of those people.
 
 **Find the problem before the app.**
 
-## The move and the question
+## The method this week
 
-**Write.** This week leads with writing, from a line in the log to a
-problem statement to the questions for two conversations, with the
-group's questions in between, and the first prompt written once the
-problem has held up.
+### The stage
 
-The question the whole week turns on, the driving question for the
-project: **What problem in your own life is worth building something
-for, and who else has it?** It comes straight from the first principle,
-which asks that the builder has "written down what the problem is, who
-has it, and why a computer cannot simply solve it for them"
+[Stage 00, Why we build](../path/00-why-we-build.md), and [stage 01,
+The first prototype](../path/01-first-prototype.md). The week leads with
+**write**: from a line in the log to a problem statement to the
+questions for two conversations, with the group's questions in between,
+and the first prompt written once the problem has held up. The question
+the whole week turns on, the driving question for the project, is
+**What problem in your own life is worth building something for, and
+who else has it?** It comes straight from the first principle, which
+asks that the builder has "written down what the problem is, who has
+it, and why a computer cannot simply solve it for them"
 ([`PRINCIPLES.md`](../human-shaped/PRINCIPLES.md), principle 1).
+
+### The move
+
+Start from a problem in your own life, and write down what you value
+before anything gets built.
+
+### The moment to show
+
+On September 26, 2026, deep into building Archive Watch, I told the
+agent, "I don't want AI making lists and writing copy," and it became
+one of the project's standing instructions. It is a decision about
+which words stay human. The newest one is from Bsky Dreams on November
+16, 2026, when I saw scattered shapes with no job on the screen and
+said:
+
+> It is AI slop. We need an actual design pattern.
+
+### What to listen for
+
+Whether each problem comes from the builder's own life, and whether they
+can say what they value before they say what the app will do.
+
+### The challenge
+
+From stage 00:
+
+> Be ready to share your problem statement and the version before it,
+> what you heard in your two conversations, your "why we build"
+> paragraph, and your one rule, and to explain why you drew that line
+> where you did and what it will cost you.
+
+From stage 01:
+
+> Be ready to show the app at its address, to name one thing the real
+> data taught you that fake data would have hidden, to say what the
+> person you talked to did with it and whether it did what your problem
+> statement says, and to explain why you started on the platform you
+> chose.
+
+Folks bring it back as next week's plans.
 
 ## The run of show
 
-*Written by Claude, awaiting Ben's review (the routine of November 18, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
+*Written by Claude, awaiting Ben's review (the five-part hour of December 8, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, one move from the method, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
 
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
-| 0-8 | What your log holds | Talk | One line from your noticing log  Who else it happens to |
-| 8-41 | Hear each problem | Rehearsal rooms | In your group's room, each person reads the log line they keep coming back to; the others ask one question each about what happened, never about an app. The prompt: "Read the noticing log line you keep coming back to, and say why." |
-| 41-44 | Break | Break |  |
-| 44-56 | Hold yours to the tests | Design stage | Your own problem on the board, with your agent closed  Hold it to the tests, one at a time On the board: *Problem tests*. |
-| 56-71 | Plan your two conversations | Reflection | Who I will talk to: ___ and ___  Tell me about the last time you ___  What did you try? What happened next? The prompt: "Who are the two people you will talk to this week, and what is your first "Tell me about the last time you..." question?" |
-| 71-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
+| 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
+| 8-18 | One move from the method | Talk | Stage 00, Why we build, and stage 01, The first prototype  Start from a problem in your own life, and write down what you value before anything gets built. |
+| 18-56 | Try each app | Rehearsal rooms | In your group's room, each person reads the log line they keep coming back to; the others ask one question each about what happened, never about an app. The prompt: "Read the noticing log line you keep coming back to, and say why." |
+| 56-69 | Write your next round | Reflection | What I will try: two conversations, with ___ and ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 11 minutes in all: read the line, and why (2), one question each about what happened (5), which problem you will keep (4). The room's prompt is on screen the whole time.
 
@@ -60,11 +102,11 @@ has it, and why a computer cannot simply solve it for them"
 
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
-| 0-6 | What your log holds | Talk | One line from your noticing log  Who else it happens to |
-| 6-30 | Hear each problem | Presenter | The builder reads the line they keep coming back to, and why  Each person asks one question about what happened, never about an app  The builder says which problem they will keep, and who else has it The prompt: "Read the noticing log line you keep coming back to, and say why." |
-| 30-42 | Hold yours to the tests | Design stage | Your own problem on the board, with your agent closed  Hold it to the tests, one at a time On the board: *Problem tests*. |
-| 42-56 | Plan your two conversations | Reflection | Who I will talk to: ___ and ___  Tell me about the last time you ___  What did you try? What happened next? The prompt: "Who are the two people you will talk to this week, and what is your first "Tell me about the last time you..." question?" |
-| 56-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
+| 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
+| 6-14 | One move from the method | Talk | Stage 00, Why we build, and stage 01, The first prototype  Start from a problem in your own life, and write down what you value before anything gets built. |
+| 14-44 | Try each app | Presenter | Open one another's apps at their addresses  The builder reads the log line they keep coming back to, and why  Each person asks one question about what happened, never about an app  The builder says which problem they will keep, and who else has it The prompt: "Read the noticing log line you keep coming back to, and say why." |
+| 44-54 | Write your next round | Reflection | What I will try: two conversations, with ___ and ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
 
@@ -78,20 +120,21 @@ Every scene can be changed on the session's page before it runs, and in the Meet
   this, and what happens to them?"
 - A problem statement that names a technology ("an app that uses AI
   to...") instead of a situation in someone's life.
-- Questions in Hear each problem that drift from what happened toward
+- Questions in Try each app that drift from what happened toward
   what the app should do, or that turn into advice.
 - Anyone who arrives without a log. Give them the four prompts and five
   minutes to write from memory, since most people can remember a week.
 
-## What your log holds
+## Your plans from last week
 
 Open by saying what you read in Prep's answers and what you changed
 because of it, and then ask everyone to keep their log open for the
-whole hour. In a fixed order, each person reads one line from their five
-days of noticing and says who else it happens to, in about thirty
-seconds. Nobody shows the whole log or is asked to, and each person
-decides which lines leave it. Say before the first turn that app ideas
-wait, so that a line about what happened is the only kind anyone reads.
+whole hour. Last week's plan was the log itself, so in a fixed order,
+each person reads one line from their five days of noticing and says
+who else it happens to, in about thirty seconds. Nobody shows the whole
+log or is asked to, and each person decides which lines leave it. Say
+before the first turn that app ideas wait, so that a line about what
+happened is the only kind anyone reads.
 
 Listen for lines that come back more than once across the five days,
 because a thing that keeps happening is closer to my definition
@@ -102,15 +145,27 @@ list of app ideas, or one that says only "nothing happened," is not a
 problem tonight: the first is the habit the log is meant to break, and
 the second is what the four prompts are for.
 
-## Hear each problem
+## One move from the method
 
-Each builder gets about five minutes, in the same order as before. They
-read the log line they keep coming back to and say why, then each person
+Eight minutes, from the section above: say the move in one sentence,
+tell the two moments with the quotes on a slide, and end on the two
+"Be ready to..." lines, which are a week away and worth hearing now.
+Both moments are the same decision at different sizes: what a person
+values, written down where the agent reads it, before the agent
+reaches for whatever is cheapest. Nobody has to agree with either rule,
+but every app in the cohort will meet a choice like them.
+
+## Try each app
+
+Everyone's app is open at its address from Prep, and nothing in it is
+about the problem yet, so tonight's turn is the problem itself. Pick who
+reads next from the queue, about five minutes each. The builder reads
+the log line they keep coming back to and says why, then each person
 asks one question about what happened (when, who was there, what they
 tried), never about an app, and the builder ends by saying which problem
 they will keep and who else has it. The builder answers each question
-briefly and writes the others down. In the 75-minute version this runs
-in groups of three, two minutes to read the line, five for the
+briefly and writes the others down. In a cohort of eight or more this
+runs in groups of three, two minutes to read the line, five for the
 questions, and four to say which problem they will keep, and you visit
 each room, saying so as you arrive so that nobody stops to perform.
 
@@ -125,16 +180,31 @@ and what happens to them, and let the group's next question be about
 that person. Watch, too, for a problem that is really a solution, and
 ask what happened the last time instead.
 
-## Hold yours to the tests
+## Write your next round
 
-Alone, with the agent closed, each person writes the problem they kept
-in the form of my published examples: what happens in their life, in
-the first person, then "I need something that..." and what a better
-life would look like, without naming a technology
+This part happens with the agent closed, because stage 00 asks everyone
+to talk to two people who might have the problem before they build
+anything. Put the three lines on the stage, with this week's round
+filled in where it can be:
+
+- What I will try: two conversations, with ___ and ___, each starting
+  "Tell me about the last time you ___"
+- What I will change ___
+- How I will know it worked ___
+
+Each person names two real people and writes the questions they will
+ask, about a specific time in the past and never about an app (Stanford
+d.school's interview guidance and Rob Fitzpatrick's *The Mom Test*,
+both gathered in
+[`06-instructional-design.md`](../research/curriculum/06-instructional-design.md)).
+"What I will change" is the problem they kept, written in the form of my
+published examples: what happens in their life, in the first person,
+then "I need something that..." and what a better life would look like,
+without naming a technology
 ([`problem-statements.md`](../human-shaped/problem-statements.md)).
-Then they put it on the design stage, from the *Problem tests*
-template, and hold it to the ten tests from stage 00, marking each yes,
-not yet, or I don't know:
+"How I will know it worked" is the ten tests from stage 00, which they
+hold the statement to during the week, marking each yes, not yet, or I
+don't know:
 
 1. Solving it would make my life better, happier, or more resonant.
 2. I wonder and question about it often.
@@ -147,43 +217,28 @@ not yet, or I don't know:
 9. Solving it would not make a new problem for someone else.
 10. At least one person would be glad of even a first version.
 
-Everyone reads one another's boards. Say out loud that a "not yet" or
-an "I don't know" is the next thing to find out rather than a failure,
-and that most of them are answered by talking to people, which is what
-the week is for. Nobody's problem passes or fails tonight. When you walk
-the board, tests 7 and 8 are where a computer-shaped problem shows
-itself, so ask that builder what happens in their life instead.
+Say out loud that a "not yet" or an "I don't know" is the next thing to
+find out rather than a failure, and that most of them are answered by
+talking to people, which is what the week is for. Tests 7 and 8 are
+where a computer-shaped problem shows itself, so when someone marks
+them "not yet," ask what happens in their life instead.
 
-## Plan your two conversations
-
-This part happens with the agent closed, because stage 00 asks everyone
-to talk to two people who might have the problem before they build
-anything. Put the form on the stage:
-
-- Who I will talk to: ___ and ___
-- Tell me about the last time you ___
-- What did you try? What happened next?
-
-Each person names two real people and writes the questions they will
-ask, about a specific time in the past and never about an app (Stanford
-d.school's interview guidance and Rob Fitzpatrick's *The Mom Test*,
-both gathered in
-[`06-instructional-design.md`](../research/curriculum/06-instructional-design.md)).
 They write in the box in their panel during quiet minutes. In the last
-two minutes each person reads their first question aloud, in the same
-order, with no applause and no comment, and those names and questions
-open next week.
+minute each person reads their first question aloud, in the same order,
+with no applause and no comment, and those names and questions open
+next week.
 
 The first prompt comes later in the week, once the problem has held up
 in the conversations, and it starts with my stem: "I want to build an
 app that helps ___ to ___." It asks for the smallest real version, one
 platform, live at its own address, with real data, in the hands of one
-of those two people, and it carries one "It must never" line. Mine came
-from Archive Watch: "I don't want AI making lists and writing copy. Any
-time we can use metadata or user copy/categorization from archive.org."
-Nobody has to agree with it, but every app in the cohort will meet a
-choice like it, and the agent will reach for whatever is cheapest
-unless someone wrote down otherwise.
+of those two people, and it carries one "It must never" line, the
+written-down value from tonight's move. Mine came from Archive Watch:
+"I don't want AI making lists and writing copy. Any time we can use
+metadata or user copy/categorization from archive.org." Nobody has to
+agree with it, but every app in the cohort will meet a choice like it,
+and the agent will reach for whatever is cheapest unless someone wrote
+down otherwise.
 
 ## Your questions
 
@@ -216,10 +271,10 @@ agent:
    never" written there and dated.
 4. **Publish** a short post to the cohort: your problem, who has it, and
    why a computer cannot simply solve it.
-5. **Keep building the smallest real version,** in
-   [stage 01](../path/01-first-prototype.md), from the prompt you sent
-   tonight, and put it in the hands of one of the two people you talked
-   to.
+5. **Build the smallest real version,** in
+   [stage 01](../path/01-first-prototype.md), from your first prompt,
+   once the problem holds, and put it in the hands of one of the two
+   people you talked to.
 
 ## The task, and its evidence
 
@@ -262,7 +317,7 @@ point people to:
 
 And the ladder for any of them: name the kind of stuck, write three
 lines (what you tried, what you expected, what you saw), look at the
-last thing that worked, then your group, then the teacher. This week
+last thing that worked, then your group, then the leader. This week
 the first rung is usually the log itself, read again from the start.
 
 ## The close

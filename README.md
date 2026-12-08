@@ -61,8 +61,10 @@ Those moves shaped every choice in the template:
 - **A low floor and a high ceiling.** An app should open on old
   hardware, and the newest devices should get everything they can do.
 
-I am teaching a class on building human-shaped software with AI from
-this template. The same path serves a class and a builder working alone.
+Human Shaped teaches a class on building human-shaped software from
+this template, with AI as one of the builder's tools, and anyone can
+lead a cohort of it. The same path serves a class and a builder working
+alone.
 `docs/research/values-based-approaches.md` sets it beside other
 values-based ways of building, and says what it borrowed from each.
 
@@ -91,9 +93,10 @@ asks you to be ready to show something, [Showing your
 work](docs/path/showing-your-work.md) says how to get feedback on it,
 in a cohort or on your own.
 
-Teaching with it? [`COURSE.md`](COURSE.md) maps the stages to weeks,
-and [`docs/teaching/`](docs/teaching/README.md) has a guide for each
-live session.
+Teaching with it? [`COURSE.md`](COURSE.md) maps the stages to Cohort
+Prep, then five weeks, and [`docs/teaching/`](docs/teaching/README.md)
+has a guide for each live session: the stage, the one move it teaches,
+the real moment behind it, what to listen for, and the challenge.
 
 <!-- Written by Claude, awaiting Ben's review (H3). -->
 ## The community
@@ -134,7 +137,7 @@ is the one page to keep open while you work.
 | `AGENTS.md` | The agent's instructions: who the app is for, the rules, which skill to use when. `CLAUDE.md` and `GEMINI.md` both import it, so every agent reads the same file. |
 | `SCRATCHPAD.md`, `DECISIONS.md`, `PARITY.md`, `DEEP_LINKS.md` | The project's memory: current state, the reasons behind choices, what exists on which platform, and the link contract. |
 | `docs/path/` | The nine stages, and two companions: talking to your agent, and showing your work. |
-| `COURSE.md`, `docs/teaching/` | The five-week cohort built on the stages, and a one-page guide for each of its live sessions. |
+| `COURSE.md`, `docs/teaching/` | The cohort built on the stages (Cohort Prep, then five weeks), and a one-page guide for each of its live sessions. |
 | `docs/` | The reference docs each stage points to. Map: [`docs/README.md`](docs/README.md). |
 | `.claude/skills/` | 163 skills, 73 of them written from shipped apps. Catalog: [`.claude/skills/README.md`](.claude/skills/README.md). |
 | `tools/` | Device testing, store submission, CI and Pulse tooling. Catalog: [`tools/README.md`](tools/README.md). |

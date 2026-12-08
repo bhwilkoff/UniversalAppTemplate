@@ -43,6 +43,14 @@ template three other apps had already built
 Yours starts from the same template, so the first version can be that
 small too, and it should be.
 
+<!-- Added by Claude on December 8, 2026, at Ben's request, from
+docs/PROVENANCE.md (2026-10-22 and 2026-11-18). -->
+The method travels, too. Ear Drama, an app for radio from archive.org,
+was the first app made from this template from its first day, in October
+2026, and on November 18 its lessons came back into the template as
+three new skills and changes to many others
+([`PROVENANCE.md`](../PROVENANCE.md)).
+
 ## What I want
 
 I want someone who has never shipped an app to see their idea running

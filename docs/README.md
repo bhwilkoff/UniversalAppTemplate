@@ -14,10 +14,11 @@ back and get feedback on it, in a cohort or on your own.
 
 ## Teaching
 
-`../COURSE.md` maps the stages onto a five-week cohort, and
-`teaching/README.md` is the guide for each of its live sessions: the
-minutes, the teacher's words, the check question, and what to look for
-in the bring-backs.
+`../COURSE.md` maps the stages onto a cohort, Cohort Prep, then five
+weeks, and `teaching/README.md` is the guide for each of its live
+sessions: the five parts of the hour, the week's stage, the one move it
+teaches, the moment to show, what to listen for, the challenge, and the
+leader's words.
 
 ## When you are stuck
 

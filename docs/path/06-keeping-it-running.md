@@ -154,7 +154,8 @@ them safe:
 ## When it ends
 
 <!-- Written by Claude, awaiting Ben's review (from BOBA Playbook's
-sunset, 2026-11-21). -->
+sunset, 2026-11-21, and its POSTMORTEM.md; the post mortem sentence
+added on December 8, 2026, at Ben's request). -->
 
 Keeping an app running includes the day you stop. I want the people
 who trusted an app with their collections to get their work back, to
@@ -162,7 +163,11 @@ hear plainly what is happening and when, and to have every promise kept
 to the day. When BOBA Playbook ended, that meant an export emailed to
 each person who had saved anything, a static shutdown page at the same
 address, the privacy and data-deletion pages left live because Google
-Play still required them, and a deletion date that was met.
+Play still required them, and a deletion date that was met. It ended on
+November 21, 2026, with a post mortem in its repository that says
+plainly why it shut down (it never had the game publisher's
+permission), what it built, and what we would do differently, so the
+next person who builds in that space starts from what it learned.
 
 Most of what makes an ending go well is decided on the first day, not
 the last: every cloud resource named with the project's prefix, so a

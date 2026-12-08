@@ -31,10 +31,10 @@ than the work. The same research found that giving feedback teaches the
 giver as much as getting it teaches the receiver, which is why the method
 asks you to show your work to people rather than hand it in.
 
-A build has six steps, and in a cohort they fit in about eight
-minutes: say what you want to know, show it, explain one decision, hear
-one question, hear three answers, and say what is next and whether the
-stage is ready.
+A build has six steps, and in a cohort they fit in one turn of Try
+each app: say what you want to know, show it, explain one decision,
+hear one question, hear three answers, and say what is next and whether
+the stage is ready.
 
 ## Judge it yourself first
 
@@ -115,9 +115,10 @@ nothing.
 
 ## In a cohort
 
-In a cohort, you show your work to your group of three, the same
-partners from week to week, so the people answering the three questions
-are people who saw last week's version. Your teacher gives feedback too,
+In a cohort, you show your work in Try each app, to the whole call or,
+in a cohort of eight or more, to your group of three, the same partners
+from week to week, so the people answering the three questions include
+people who saw last week's version. Your leader gives feedback too,
 and looks closely when the app reaches someone else's device, at the
 final showing, and whenever you say "not yet" about the same stage for
 a second time. `COURSE.md` says how each live session makes room for all

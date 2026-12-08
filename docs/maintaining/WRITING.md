@@ -33,9 +33,13 @@ Every stage in `docs/path/` ends with a "Be ready to..." line.
 ## Who is talking
 
 - **"I"** is Ben, the person who built the apps this template came from.
-  Use it where a choice was his: "I want every platform to feel native."
-- **"We"** is Ben and the reader, building together. Never a club the
-  reader is outside of.
+  Use it only where the text is about his own development: a choice he
+  made, a story from one of his apps, a word he typed. Human Shaped is
+  a movement, not one person (Ben, December 8, 2026: "I am an example,
+  but I'm not the only one"), so everywhere else the text says "we" or
+  "you."
+- **"We"** is the people building this way, the reader included. Never
+  a club the reader is outside of.
 - **"You"** is the reader, doing the steps.
 - **"Folks" or "people"**, not "users", when the sentence is about
   human beings. "Users" is fine inside a technical rule an agent reads.

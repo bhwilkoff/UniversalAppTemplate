@@ -3,7 +3,8 @@
 <!-- This guide: rebuilt from research note 06 (docs/research/curriculum/
 06-instructional-design.md, section 4) by Claude, October 7, 2026, and
 rewritten on November 18, 2026, at Ben's request, on the routine in
-docs/teaching/leading-a-session.md. Awaiting Ben's review. Ben's own
+docs/teaching/leading-a-session.md, then on December 8, 2026, for the
+five-part hour and the week's method. Awaiting Ben's review. Ben's own
 stories and prompts are quoted from the stages. -->
 
 **Where the cohort is.** Week 2 was [stage 02](../path/02-shape-of-an-app.md)
@@ -15,34 +16,71 @@ look that comes from its why. Everyone also opened two apps from outside
 their group and wrote down what they did and what happened.
 
 Tonight everyone tries those apps together, and the week ahead is
-[stage 04](../path/04-seeing-it-work.md), where the agent stops relying
-on the builder to find its mistakes, and [stage
+[stage 04](../path/04-seeing-it-work.md), where each builder decides a
+fix is real by seeing it work on their own device, and [stage
 05](../path/05-shipping.md), where the app reaches a device the builder
 did not build it on. This is the week the app leaves your hands.
 
-**The agent is never the tester.**
+**You decide it works by seeing it work.**
 
-## The move and the question
+## The method this week
 
-**Play, then publish.** This week leads with play, because proof comes
-from using the app on the device, and ends with publish, because the
-week ends with the app in someone else's hands.
+### The stage
 
-The question the week turns on: **How do I know it works, and what
-happens when someone I did not build it with holds it?** Tonight that
-question is asked about each app in turn, while people are holding it.
+[Stage 04, Seeing it work](../path/04-seeing-it-work.md), and [stage 05,
+Shipping](../path/05-shipping.md). The week leads with **play, then
+publish**: play, because proof comes from using the app on the device,
+and publish, because the week ends with the app in someone else's
+hands. The question the week turns on is **How do I know it works, and
+what happens when someone I did not build it with holds it?** Tonight
+that question is asked about each app in turn, while people are holding
+it.
+
+### The move
+
+You decide when it works, and you decide by seeing it: on a real device,
+with your own eyes, before you call it done or ship it.
+
+### The moment to show
+
+On August 14, 2026, a version of Archive Watch reached my Apple TV with
+stuttering audio and captions that ran late, after the agent had called
+it tested. I wrote back:
+
+> This version is a huge step backward and you keep claiming things are
+> fixed and you have fully tested them, but I see no evidence of either.
+
+### What to listen for
+
+The word "works." When someone says it, ask what they saw, and on which
+device.
+
+### The challenge
+
+From stage 04:
+
+> Be ready to show the screenshot that proved a fix, to say what it
+> would have looked like if the fix had not worked, and to explain which
+> of your devices the agent may never touch, and why.
+
+From stage 05:
+
+> Be ready to show your app installed on a device you did not build it
+> on, to say what that person did first, and, if it is in a store, to
+> explain one thing you rewrote in its listing, and why.
+
+Folks bring it back as next week's plans.
 
 ## The run of show
 
-*Written by Claude, awaiting Ben's review (the routine of November 18, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
+*Written by Claude, awaiting Ben's review (the five-part hour of December 8, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, one move from the method, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
 
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 8-38 | Try each app | Rehearsal rooms | In your group's room, nine minutes for each builder: their question, three quiet minutes trying it, what you did and what happened, "I wonder if", then one decision and what changes first. The prompt: "Show your app, and ask one question about it." |
-| 38-41 | Break | Break |  |
-| 41-50 | What we saw | Talk | One person from each group: one thing someone did with an app  Then what it suggests |
-| 50-69 | Write your next round | Reflection | I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___  Start with ___  This is done when ___  It must never ___ The prompt: "Paste the round you are sending to your agent." |
+| 8-18 | One move from the method | Talk | Stage 04, Seeing it work, and stage 05, Shipping  You decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it. |
+| 18-56 | Try each app | Rehearsal rooms | In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first. The prompt: "Show your app, and ask one question about it." |
+| 56-69 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 9 minutes in all: the builder's question (1), try it quietly (3), what you did and what happened (2), i wonder if (1), one decision, and what changes first (2). The room's prompt is on screen the whole time.
@@ -52,9 +90,10 @@ question is asked about each app in turn, while people are holding it.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 6-42 | Try each app | Presenter | The builder asks one question about the app  Everyone tries it, quietly, for three minutes  I tried to ___. What happened was ___. I expected ___.  One "I wonder if", then the builder explains one decision and what they will change first The prompt: "Show your app, and ask one question about it." |
-| 42-56 | Write your next round | Reflection | I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___  Start with ___  This is done when ___  It must never ___ The prompt: "Paste the round you are sending to your agent." |
-| 56-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
+| 6-14 | One move from the method | Talk | Stage 04, Seeing it work, and stage 05, Shipping  You decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it. |
+| 14-44 | Try each app | Presenter | Open one another's apps on your own devices, as the person each one is for  The builder says the one thing they want to know  Say what you did before you say what you think The prompt: "Show your app, and ask one question about it." |
+| 44-54 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
 
@@ -99,24 +138,32 @@ template's colors and type.
 ## Your plans from last week
 
 Open by saying what you read in last week's questions and what you
-changed because of it. Then put up the table: each person, the "Start
-with" line they read aloud at the end of week 2, and what their app does
-today. In a fixed order, each person says "My plan was ___" and "What
+changed because of it. Then put up the table: each person, the "What I
+will try" line they read aloud at the end of week 2, and what their app
+does today. In a fixed order, each person says "My plan was ___" and "What
 happened was ___," in about thirty seconds. "Not started yet" is an
 ordinary answer, said plainly and passed over, and when someone changed
 their plan, ask what changed it.
 
+## One move from the method
+
+Eight minutes, from the section above: say the move in one sentence,
+tell the August 14 moment with the quote on a slide, and end on the two
+"Be ready to..." lines. The point to land is who decides: the person
+holding the device decides when it works, because a report that a fix
+is done is not the same as seeing it done. Then say the word you will
+listen for, "works," so that everyone hears it when it comes.
+
 ## Try each app
 
-Every builder gets the same nine minutes, in the same order as the
-plans: their one question (1 minute), everyone trying it quietly in
-their own working copy (3 minutes), what each person did and what
-happened (2 minutes), one "I wonder if" (1 minute), and one decision,
-with the agent closed, and what they will change first (2 minutes).
-Each builder presses Show my app to everyone, and you press Show it.
-Nobody says what they think until they have said what they did, the
-builder listens and writes, and you call on people by name after the
-three minutes.
+Pick who shows next from the queue, and share the thirty minutes evenly
+among the builders who are ready. Each builder presses Show my app to
+everyone, and you press Show it. Each turn runs the same way: the
+builder's one question, everyone trying it quietly in their own working
+copy, as the person it is for, what each person did and what happened,
+and one decision, with the agent closed, and what they will change
+first. Nobody says what they think until they have said what they did,
+the builder listens and writes, and you call on people by name.
 
 This week the thing to listen for is the word "works." When a builder
 says something works, or that the agent fixed it, ask what they saw on
@@ -126,19 +173,19 @@ of the real device lies a little: a simulator lets the app write where a
 real Apple TV forbids it, and a log line that says "caption shown" does
 not mean a person could read it. A builder who can say what they saw,
 or what a screenshot from the device shows, has evidence; a builder who
-can only repeat the agent has the next line of their round. The three
-quiet minutes are themselves stage 05 in small, because several people
-who did not build the app are holding it, so when someone gets stuck,
-ask the builder what they would have explained, and then point out that
-the person they hand it to this week will not have them there to
-explain it.
+can only repeat the agent has the next line of their round. The quiet
+minutes are themselves stage 05 in small, because several people who
+did not build the app are holding it, so when someone gets stuck, ask
+the builder what they would have explained, and then point out that the
+person they hand it to this week will not have them there to explain
+it.
 
-A builder with nothing new to try still gets their nine minutes: they
-say who the app is for and what its first screen would show, each
-person asks one question to understand it, and they leave with that
-prompt half written. In the 75-minute version, groups of three try one
-another's apps in rooms, and after the break one person from each group
-says one thing someone did with an app, then what it suggests.
+A builder with nothing new to try still gets a turn: they say who the
+app is for and what its first screen would show, each person asks one
+question to understand it, and they leave with their next round half
+written. In a cohort of eight or more, groups of three try one another's
+apps in rooms, and when the groups come back, one person from each says
+one thing someone did with an app, then what it suggests.
 
 ## Write your next round
 
@@ -154,29 +201,29 @@ problem:
 > post is rendered a signgle time and continue to work until your
 > code passes that test.
 
-Then the form:
+Then the three lines:
 
-- I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___
-- Start with ___
-- This is done when ___
-- It must never ___
+- What I will try ___
+- What I will change ___
+- How I will know it worked ___
 
-This week "This is done when" is something they will see on their own
-device, which is the first prompt of stage 04 in one line: the agent
-proves its fix with a screenshot from that device, and one phone is
-enough. A line that says only "make sure it works" still leaves the
-agent grading itself, so ask what the screen would look like if the fix
-had not worked. The round can end with who holds the app next, on which
-device, and how it gets there for free, a link, a test track, or the
-web (stage 05's "Sharing it for free" says what each costs, and the web
-version is the only free way to reach someone's iPhone). Tell them the
-one thing that makes that person worth asking: give them one thing to
-do, then watch without explaining, and write down what they did, where
-they paused, and what they said, in their words.
+This week "How I will know it worked" is something they will see on
+their own device, which is the first prompt of stage 04 in one line:
+ask for a screenshot from that device before calling a fix done, and
+one phone is enough. A line that says only "make sure it works" still
+leaves the agent grading itself, so ask what the screen would look like
+if the fix had not worked. "What I will try" can name who holds the app
+next, on which device, and how it gets there for free, a link, a test
+track, or the web (stage 05's "Sharing it for free" says what each
+costs, and the web version is the only free way to reach someone's
+iPhone). Tell them the one thing that makes that person worth asking:
+give them one thing to do, then watch without explaining, and write
+down what they did, where they paused, and what they said, in their
+words.
 
-Everyone writes in the box in their panel and sends the same words to
-their agent before the part ends. In the last two minutes each person
-reads their "Start with" line aloud, in the same order, with no applause
+Everyone writes in the box in their panel and hands the same words to
+their agent before the part ends. In the last minute each person reads
+their "What I will try" line aloud, in the same order, with no applause
 and no comment, and those lines open week 4.
 
 ## Your questions
@@ -222,7 +269,7 @@ point people to:
 And the ladder for any of them: name the kind of stuck, write three
 lines (what you tried, what you expected, what you saw), ask the agent
 for a way to understand it rather than the fix, look on the device and
-at the last thing that worked, then your group, then the teacher. About
+at the last thing that worked, then your group, then the leader. About
 twenty minutes before the group is a default each person can move.
 
 ## The close

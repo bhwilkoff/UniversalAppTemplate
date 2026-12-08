@@ -3,7 +3,8 @@
 <!-- This guide: rebuilt from research note 06 (docs/research/curriculum/
 06-instructional-design.md, section 4) by Claude, October 7, 2026, and
 rewritten on November 18, 2026, at Ben's request, on the routine in
-docs/teaching/leading-a-session.md. Awaiting Ben's review. Ben's own
+docs/teaching/leading-a-session.md, then on December 8, 2026, for the
+five-part hour and the week's method. Awaiting Ben's review. Ben's own
 stories and prompts are quoted from the stages. -->
 
 **Where the cohort is.** Week 1's session found each person's problem
@@ -22,29 +23,71 @@ means, and giving it a second home.
 
 **The same verb, in each platform's own idiom.**
 
-## The move and the question
+## The method this week
 
-**Play.** This week leads with play: the app is tried tonight by other
-hands, and in the week ahead the second platform is built in rounds,
-used on the device, written down, and numbered, until it does the same
-things as the first in its own way.
+### The stage
 
-The question the week turns on: **What has to be the same on every
-device, and what should feel as if it was born there?** It is the
-question the leader listens with during Try each app, and nobody is
-asked to answer it in the abstract.
+[Stage 02, The shape of an app](../path/02-shape-of-an-app.md), and
+[stage 03, Going native](../path/03-going-native.md). The week leads with
+**play**: the app is tried tonight by other hands, and in the week ahead
+the second platform is built in rounds, used on the device, and written
+down, until it does the same things as the first in its own way. The
+question the week turns on is **What has to be the same on every device,
+and what should feel as if it was born there?** It is the question the
+leader listens with during Try each app, and nobody is asked to answer
+it in the abstract.
+
+### The move
+
+Decide what the people who use it deserve on each device they carry, and
+hold the work to that.
+
+### The moment to show
+
+Building Tidbits Trivia, I said, "Each platform should feel like a first
+class native experience." The newest one is from Bsky Dreams, on
+November 10, 2026, after the agent built its own rail for the iPhone
+Duo's side strip and it drew itself over the content:
+
+> You have to use the built in APIs for the iPhone Duo. No custom
+> interfaces should be used instead of the elements that are
+> specifically built for the DUO.
+
+The custom chrome went, and the system's came in: its tab bar, its
+sidebar, and its navigation bar, which the device knows where to put.
+
+### What to listen for
+
+Whether the app feels as if it belongs on the device each person is
+holding, and where it does not. When two people report different
+things, ask what differed.
+
+### The challenge
+
+From stage 02:
+
+> Be ready to show your matrix and one cell the audit or your own eyes
+> proved wrong, and to explain the rule about your data that you decided,
+> and why you drew it where you did.
+
+From stage 03:
+
+> Be ready to name the oldest device your app will run on and why you
+> chose it, the newest feature it will not show there, and why its new
+> look fits the people it is for.
+
+Folks bring it back as next week's plans.
 
 ## The run of show
 
-*Written by Claude, awaiting Ben's review (the routine of November 18, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
+*Written by Claude, awaiting Ben's review (the five-part hour of December 8, 2026, in [`leading-a-session.md`](leading-a-session.md): your plans from last week, one move from the method, try each app, write your next round, your questions).* Generated from [`runs-of-show.json`](runs-of-show.json) by `tools/teaching_tables.py`; change the JSON, then run it.
 
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 8-38 | Try each app | Rehearsal rooms | In your group's room, nine minutes for each builder: their question, three quiet minutes trying it, what you did and what happened, "I wonder if", then one decision and what changes first. The prompt: "Show your app with its real data, and ask one question about it." |
-| 38-41 | Break | Break |  |
-| 41-50 | What we saw | Talk | One person from each group: one thing someone did with an app  Then what it suggests |
-| 50-69 | Write your next round | Reflection | I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___  Start with ___  This is done when ___  It must never ___ The prompt: "Paste the round you are sending to your agent." |
+| 8-18 | One move from the method | Talk | Stage 02, The shape of an app, and stage 03, Going native  Decide what the people who use it deserve on each device they carry, and hold the work to that. |
+| 18-56 | Try each app | Rehearsal rooms | In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first. The prompt: "Show your app with its real data, and ask one question about it." |
+| 56-69 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 **In the rehearsal rooms,** each builder's turn runs these scenes, 9 minutes in all: the builder's question (1), try it quietly (3), what you did and what happened (2), i wonder if (1), one decision, and what changes first (2). The room's prompt is on screen the whole time.
@@ -54,9 +97,10 @@ asked to answer it in the abstract.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was ___  What happened was ___ |
-| 6-42 | Try each app | Presenter | The builder asks one question about the app  Everyone tries it, quietly, for three minutes  I tried to ___. What happened was ___. I expected ___.  One "I wonder if", then the builder explains one decision and what they will change first The prompt: "Show your app with its real data, and ask one question about it." |
-| 42-56 | Write your next round | Reflection | I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___  Start with ___  This is done when ___  It must never ___ The prompt: "Paste the round you are sending to your agent." |
-| 56-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
+| 6-14 | One move from the method | Talk | Stage 02, The shape of an app, and stage 03, Going native  Decide what the people who use it deserve on each device they carry, and hold the work to that. |
+| 14-44 | Try each app | Presenter | Open one another's apps on your own devices, as the person each one is for  The builder says the one thing they want to know  Say what you did before you say what you think The prompt: "Show your app with its real data, and ask one question about it." |
+| 44-54 | Write your next round | Reflection | What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
+| 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
 Every scene can be changed on the session's page before it runs, and in the Meet add-on while it runs.
 
@@ -104,27 +148,37 @@ session, so that nobody discovers them in front of the group.
 ## Your plans from last week
 
 Open by saying what you read in last week's questions and what you
-changed because of it. Then put up the table: each person, the "Start
-with" line they read aloud at the end of week 1, and what their app does
-today. In a fixed order, each person says "My plan was ___" and "What
+changed because of it. Then put up the table: each person, the "What I
+will try" line they read aloud at the end of week 1, and what their app
+does today. In a fixed order, each person says "My plan was ___" and "What
 happened was ___," in about thirty seconds. "Not started yet" is an
 ordinary answer, said plainly and passed over, and when someone changed
 their plan, ask what changed it, because that is usually the most useful
 thing anyone says in the hour.
 
+## One move from the method
+
+Eight minutes, from the section above: say the move in one sentence,
+tell the two moments with the quotes on a slide, and end on the two
+"Be ready to..." lines. The Bsky Dreams moment lands best told as what
+happened: the agent kept building its own version of something the
+device already had, and the answer was to stop and use what the device
+gives people. Leave the question you will listen with on screen as Try
+each app begins.
+
 ## Try each app
 
-Every builder gets the same nine minutes, in the same order as the
-plans. They ask their one question (1 minute), everyone tries the app
-quietly in their own working copy (3 minutes), each person says what
-they did and what happened (2 minutes), anyone offers one "I wonder if"
-(1 minute), and the builder explains one decision, with the agent
-closed, and what they will change first (2 minutes). Each builder
-presses Show my app to everyone in their panel, and you press Show it.
-Nobody says what they think of the app until they have said "I tried to
-___," "What happened was ___," and "I expected ___," and the builder
-listens and writes rather than explaining. Call on people by name after
-the three minutes, and wait after each answer.
+Pick who shows next from the queue, and share the thirty minutes evenly
+among the builders who are ready. Each builder presses Show my app to
+everyone in their panel, and you press Show it. Each turn runs the same
+way: the builder says the one thing they want to know, everyone tries
+the app quietly in their own working copy, as the person it is for,
+each person says what they did and what happened, and the builder
+explains one decision, with the agent closed, and what they will change
+first. Nobody says what they think of the app until they have said "I
+tried to ___," "What happened was ___," and "I expected ___," and the
+builder listens and writes rather than explaining. Call on people by
+name, and wait after each answer.
 
 People will be trying each app on different devices, a phone, a laptop,
 a tablet, and that is this week's material. When two people report
@@ -140,40 +194,39 @@ that differs is each device doing its own job, which stage 02 calls
 fit this week: why the builder drew their one rule where they did, or
 why they started on the platform they chose.
 
-A builder with nothing new to try still gets their nine minutes: they
-say who the app is for and what its first screen would show, each
-person asks one question to understand it, and they leave with that
-prompt half written. In the 75-minute version, groups of three try one
-another's apps in rooms, and after the break one person from each group
-says one thing someone did with an app, then what it suggests.
+A builder with nothing new to try still gets a turn: they say who the
+app is for and what its first screen would show, each person asks one
+question to understand it, and they leave with their next round half
+written. In a cohort of eight or more, groups of three try one another's
+apps in rooms, and when the groups come back, one person from each says
+one thing someone did with an app, then what it suggests.
 
 ## Write your next round
 
-Show a real round first, a numbered list someone sent their agent after
-using their app (your own, or one shared with permission), and then the
-form:
+Show a real round first, one someone sent their agent after using their
+app (your own, or one shared with permission), and then the three lines:
 
-- I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___
-- Start with ___
-- This is done when ___
-- It must never ___
+- What I will try ___
+- What I will change ___
+- How I will know it worked ___
 
-The numbered lines come from what people just said they did with each
-app. This week, "This is done when" names what they will see in the app
-with its real data, and "It must never" is a good place for the one rule
-about their data that every platform must follow. For anyone starting
-stage 02, the "Start with" line is usually the parity matrix, and my own
-prompt from June 10 is a fair model to put on screen: "continue working
-on our parity matrix across all platforms to make sure we can launch on
-all platforms with the same features across the board." In Claude Code,
-plan mode lets them read the promises before anything is built, and in
-Antigravity, `/plan` does the same. A round that asks the agent to build
-the second platform tonight has skipped the matrix, and a rule about how
-something looks has put an idiom in the data, so either is worth a word.
+Everyone writes in their own words, starting from what people just said
+they did with their app. This week, "How I will know it worked" names
+what they will see in the app, with its real data, on each device, and
+"What I will change" is a good place for the one rule about their data
+that every platform must follow. For anyone starting stage 02, "What I
+will try" is usually the parity matrix, and my own prompt from June 10
+is a fair model to put on screen: "continue working on our parity matrix
+across all platforms to make sure we can launch on all platforms with
+the same features across the board." In Claude Code, plan mode lets
+them read the promises before anything is built, and in Antigravity,
+`/plan` does the same. A round that asks for the second platform tonight
+has skipped the matrix, and a rule about how something looks has put an
+idiom in the data, so either is worth a word.
 
-Everyone writes in the box in their panel and sends the same words to
-their agent before the part ends. In the last two minutes each person
-reads their "Start with" line aloud, in the same order, with no applause
+Everyone writes in the box in their panel and hands the same words to
+their agent before the part ends. In the last minute each person reads
+their "What I will try" line aloud, in the same order, with no applause
 and no comment, and those lines open week 3.
 
 ## Your questions
@@ -224,7 +277,7 @@ point people to:
 And the ladder for any of them: name the kind of stuck, write three
 lines (what you tried, what you expected, what you saw), ask the agent
 for a way to understand it rather than the fix, look on the device and
-at the last thing that worked, then your group, then the teacher. About
+at the last thing that worked, then your group, then the leader. About
 twenty minutes before the group is a default each person can move.
 
 ## The close

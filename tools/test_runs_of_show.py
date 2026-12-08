@@ -39,6 +39,9 @@ KEYS = {
 # (`problem-tests`, a board for holding a candidate problem against the
 # tests in docs/research/curriculum/06-instructional-design.md).
 TEMPLATES = {"blank", "prompt", "moves", "questions", "problem-tests"}
+PARTS = ["Your plans from last week", "One move from the method", "Try each app",
+         "Write your next round", "Your questions"]
+NEXT_ROUND = "What will you try, what will you change, and how will you know it worked?"
 
 
 def check(ok, what, detail=""):
@@ -74,22 +77,25 @@ for s in sessions:
             check(0 < inner * 3 <= sc["minutes"], f"{name}: three turns fit inside {sc.get('title')}",
                   f"{inner} x 3 > {sc['minutes']}")
     check(any(sc["kind"] == "question" for sc in scenes), f"{name}: has a question scene")
-    # Every session runs the routine in docs/teaching/leading-a-session.md
-    # (Ben, 2026-11-18): a writing part that sends the next round, and Your
-    # questions last. Weeks 2 to 4 are the routine exactly in one call: plans,
-    # try each app, write your next round, your questions, with no talk that
-    # could be given to any cohort.
+    # Every session runs the five-part hour in docs/teaching/leading-a-session.md
+    # (Ben, 2026-12-08): your plans from last week, one move from the method,
+    # try each app, write your next round, your questions, at 6, 8, 30, 10 and
+    # 6 minutes in one call, and 8, 10, 38, 13 and 6 in the 75-minute plan,
+    # with no break and no board.
     sixty = (s.get("lengths") or {}).get("60", [])
-    for label, plan in (("75", scenes), ("60", sixty)):
-        check(any(sc["kind"] == "reflection" for sc in plan), f"{name} ({label}): has a writing part that sends the next round")
+    for label, plan, mins in (("75", scenes, [8, 10, 38, 13, 6]), ("60", sixty, [6, 8, 30, 10, 6])):
+        check([sc.get("title") for sc in plan] == PARTS,
+              f"{name} ({label}): runs the five parts in order", ", ".join(str(sc.get("title")) for sc in plan))
+        check([sc.get("minutes") for sc in plan] == mins,
+              f"{name} ({label}): the parts take {'/'.join(map(str, mins))} minutes", "/".join(str(sc.get("minutes")) for sc in plan))
+        kinds = [sc.get("kind") for sc in plan]
+        check(kinds[:2] == ["talk", "talk"] and kinds[3:] == ["reflection", "question"]
+              and kinds[2] in (("rooms", "presenter") if label == "75" else ("presenter",)),
+              f"{name} ({label}): each part is its own kind of scene", ", ".join(map(str, kinds)))
         check(bool(plan) and plan[-1].get("config", {}).get("prompt") == "What questions do you still have?",
               f"{name} ({label}): ends with Your questions")
-    if name in ("week-2", "week-3", "week-4"):
-        check([sc["kind"] for sc in sixty] == ["talk", "presenter", "reflection", "question"],
-              f"{name}: its 60-minute plan is the routine (plans, try each app, next round, questions)",
-              ", ".join(sc["kind"] for sc in sixty))
-        check(sum(sc["minutes"] for sc in sixty if sc["kind"] == "presenter") >= 30,
-              f"{name}: trying each app is most of the hour")
+        check(any(sc.get("config", {}).get("prompt") == NEXT_ROUND for sc in plan if sc.get("kind") == "reflection"),
+              f"{name} ({label}): Write your next round asks what they will try, change, and check")
     for minutes, other in (s.get("lengths") or {}).items():
         total = sum(sc.get("minutes", 0) for sc in other)
         check(total == int(minutes), f"{name}: its {minutes}-minute plan fills {minutes} minutes", f"{total}")

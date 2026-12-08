@@ -32,6 +32,20 @@ iPad. As I put it once for Tidbits Trivia:
 
 > Yes. Each platform should feel like a first class native experience.
 
+<!-- Added by Claude on December 8, 2026, at Ben's request, from Bsky
+Dreams' DECISIONS.md, "Native Shell" (2026-11-10). -->
+The newest version of that want came from Bsky Dreams on November 10,
+2026, when a rail the agent had built for the iPhone Duo's side strip
+drew itself over the content:
+
+> You have to use the built in APIs for the iPhone Duo. No custom
+> interfaces should be used instead of the elements that are
+> specifically built for the DUO.
+
+Feeling native starts with using what the platform gives people,
+because only the system's own tab bar, sidebar, and navigation bar go
+where the new device expects them.
+
 And I want the hand-me-down phone, the 2015 Apple TV and the Fire TV
 stick someone got for free to run the app, and run it well, without
 holding back what the newest devices can do. Those last two wants only

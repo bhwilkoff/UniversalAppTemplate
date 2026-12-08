@@ -121,7 +121,17 @@ A framework reaches them late, or approximately. The second reason is
 newer, and it is a guess I am willing to defend. With an agent writing
 most of the code, I think the cost of a second and third codebase
 dropped a great deal. The cost of an app that feels slightly foreign on
-every device it runs on did not drop at all.
+every device it runs on did not drop at all. Bsky Dreams moved to the
+system's own controls and glass in November 2026, after its custom
+chrome could not follow the iPhone Duo to where that device puts its
+bars, and what I told the agent on November 10 holds for every
+platform: "You have to use the built in APIs for the iPhone Duo." What
+the platform gives people is what they already know how to use.
+
+<!-- The Bsky Dreams lines in this section and in stage 03: added by
+Claude on December 8, 2026, at Ben's request, from Bsky Dreams'
+DECISIONS.md ("Native Shell", 2026-11-10; "Design Language 2",
+2026-11-16). -->
 
 The price is discipline. Three codebases drift unless something holds
 them together. This template holds them together with four things, and

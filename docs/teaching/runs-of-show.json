@@ -1,5 +1,5 @@
 {
-  "about": "Each session's run of show, rebuilt on November 18, 2026 at Ben's request on the routine in docs/teaching/leading-a-session.md: your plans from last week, try each app, write your next round, your questions. `lengths.60` is the 60-minute session in one call that most cohorts run and what a new cohort gets by default; `scenes` is the 75-minute session for a cohort of eight or more, trying apps in groups of three. Week 0 is Prep and week 1 is finding the problem, so their middle parts hear each problem rather than try each app; week 5 is the showing. The site seeds a new cohort's sessions from this file, and every scene stays editable in the class builder; the leader writes each person's name, plan, and app into the slides before the session. Scenes use the site's shape (assets/show-lib.js on the site branch): kind, title, minutes, body (what the main stage shows, four short lines at most), and config. A scene's `note` is for the leader only, and a week's `questions` go into the cohort's question bank. Awaiting Ben's review.",
+  "about": "Each session's run of show, rebuilt on December 8, 2026 at Ben's request on the five-part hour in docs/teaching/leading-a-session.md: your plans from last week, one move from the method, try each app, write your next round, your questions. `lengths.60` is the 60-minute session (6, 8, 30, 10, 6) in one call, picked from a queue, that most cohorts run and what a new cohort gets by default; `scenes` is the 75-minute session (8, 10, 38, 13, 6) for a cohort of eight or more, trying apps in groups of three, with no break. One move from the method teaches the move of the week's stage, with one real moment from an app that taught it, and ends on the stage's \"Be ready to...\" line, the week's challenge. Prep's Try each app opens each app's address, week 1's hears the line from each noticing log, and week 5's is the showing, in one call with guests. The site seeds a new cohort's sessions from this file, and every scene stays editable in the class builder; the leader writes each person's name, plan, and app into the slides before the session. Scenes use the site's shape (assets/show-lib.js on the site branch): kind, title, minutes, body (what the main stage shows, four short lines at most), and config. A scene's `note` is for the leader only, and a week's `questions` go into the cohort's question bank. Awaiting Ben's review.",
   "source": "docs/research/curriculum/00-curriculum-design.md",
   "minutes": 75,
   "weeks": [
@@ -13,20 +13,22 @@
       "scenes": [
         {
           "kind": "talk",
-          "title": "Arrive",
-          "body": "Your name, where you are joining from, and one thing in your life you wish worked differently. That last line is the first entry in the log you start tonight.",
-          "minutes": 5
+          "title": "Your plans from last week",
+          "minutes": 8,
+          "body": "My plan was to get my app live at its own address\n\nWhat happened was ___",
+          "note": "Each person says their name, where they are joining from, and how far setup got, in about thirty seconds, in a fixed order. Before the first turn, read the four rules for how we talk to one another aloud (COURSE.md). \"Setup stopped at the sign-in\" is an ordinary answer, and it is what Try each app is for."
         },
         {
           "kind": "talk",
-          "title": "How we talk to one another",
-          "body": "The four rules, said aloud: no correcting what does not matter, no acting surprised, no taking over, and no small digs at who someone is. When one is broken, someone says so plainly, the person says thanks, and we move on.",
-          "minutes": 5
+          "title": "One move from the method",
+          "minutes": 10,
+          "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on your own phone.",
+          "note": "The move: Your app has its own address, and you open it on your own phone. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
         },
         {
           "kind": "rooms",
-          "title": "Open each app",
-          "minutes": 30,
+          "title": "Try each app",
+          "minutes": 38,
           "body": "In your group's room, each person shows their app's address, or where setup stopped, and the group works through it.",
           "config": {
             "prompt": "Show your app's address, or where setup stopped.",
@@ -44,32 +46,19 @@
           "note": "Visit each room; bring anyone still stuck back to the main room."
         },
         {
-          "kind": "break",
-          "title": "Break",
-          "minutes": 3
-        },
-        {
-          "kind": "design",
-          "title": "What a build looks like",
-          "body": "Every session from week 1 opens with each person showing the week's work on a device. Here is a strong build and a weak one, side by side. Then everyone practices the three questions on the weak one: where is it going, how is it going, and what is next.",
-          "config": {
-            "template": "questions"
-          },
-          "minutes": 12
-        },
-        {
           "kind": "reflection",
-          "title": "Start your noticing log",
-          "body": "For five days, write one line whenever one of these happens: I wished something worked differently. I gave up on something I care about. I did something the long way because nothing helped. Someone I know struggled with the same thing. No app ideas yet, just what happened. Write today's line now, before you leave: this log is where week 1's problem comes from.",
+          "title": "Write your next round",
+          "minutes": 13,
+          "body": "For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing\n\nWhat I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
-            "prompt": "What is one thing that happened today that could go in your log?"
+            "prompt": "What will you try, what will you change, and how will you know it worked?"
           },
-          "minutes": 15
+          "note": "This week's round is the noticing log, with no app ideas in it yet, just what happened. Everyone writes today's line now, starting from what they said when they arrived; the log is where week 1's problem comes from. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no comment."
         },
         {
           "kind": "question",
           "title": "Your questions",
-          "minutes": 5,
+          "minutes": 6,
           "body": "Only your leaders read the answers.",
           "config": {
             "prompt": "What questions do you still have?",
@@ -111,48 +100,42 @@
         "60": [
           {
             "kind": "talk",
-            "title": "Arrive",
-            "body": "Your name, where you are joining from, and one thing in your life you wish worked differently. That last line is the first entry in the log you start tonight.",
-            "minutes": 5
+            "title": "Your plans from last week",
+            "minutes": 6,
+            "body": "My plan was to get my app live at its own address\n\nWhat happened was ___",
+            "note": "Each person says their name, where they are joining from, and how far setup got, in about thirty seconds, in a fixed order. Before the first turn, read the four rules for how we talk to one another aloud (COURSE.md). \"Setup stopped at the sign-in\" is an ordinary answer, and it is what Try each app is for."
           },
           {
             "kind": "talk",
-            "title": "How we talk to one another",
-            "body": "The four rules, said aloud: no correcting what does not matter, no acting surprised, no taking over, and no small digs at who someone is. When one is broken, someone says so plainly, the person says thanks, and we move on.",
-            "minutes": 5
+            "title": "One move from the method",
+            "minutes": 8,
+            "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on your own phone.",
+            "note": "The move: Your app has its own address, and you open it on your own phone. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
           },
           {
             "kind": "presenter",
-            "title": "Open each app",
-            "minutes": 24,
-            "body": "Each person shows their app's address with Show my app to everyone\n\nIf setup stopped, show where it stopped, and we work through it together",
+            "title": "Try each app",
+            "minutes": 30,
+            "body": "Each person opens their app's address with Show my app to everyone\n\nIf setup stopped, show where it stopped, and we work through it together",
             "config": {
               "prompt": "Show your app's address, or where setup stopped."
             },
-            "note": "Watch for anyone whose setup is still stuck, and fix one in front of everyone: it teaches the room how to ask their agent for help."
-          },
-          {
-            "kind": "design",
-            "title": "What a build looks like",
-            "body": "Every session from week 1 opens with each person showing the week's work on a device. Here is a strong build and a weak one, side by side. Then everyone practices the three questions on the weak one: where is it going, how is it going, and what is next.",
-            "config": {
-              "template": "questions"
-            },
-            "minutes": 10
+            "note": "Watch for anyone whose setup is still stuck, and fix one in front of everyone: it teaches the room how to ask their agent for help. Open each address on your own phone, not only on a computer."
           },
           {
             "kind": "reflection",
-            "title": "Start your noticing log",
-            "body": "For five days, write one line whenever one of these happens: I wished something worked differently. I gave up on something I care about. I did something the long way because nothing helped. Someone I know struggled with the same thing. No app ideas yet, just what happened. Write today's line now, before you leave: this log is where week 1's problem comes from.",
+            "title": "Write your next round",
+            "minutes": 10,
+            "body": "For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing\n\nWhat I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
-              "prompt": "What is one thing that happened today that could go in your log?"
+              "prompt": "What will you try, what will you change, and how will you know it worked?"
             },
-            "minutes": 12
+            "note": "This week's round is the noticing log, with no app ideas in it yet, just what happened. Everyone writes today's line now, starting from what they said when they arrived; the log is where week 1's problem comes from. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no comment."
           },
           {
             "kind": "question",
             "title": "Your questions",
-            "minutes": 4,
+            "minutes": 6,
             "body": "Only your leaders read the answers.",
             "config": {
               "prompt": "What questions do you still have?",
@@ -173,15 +156,22 @@
       "scenes": [
         {
           "kind": "talk",
-          "title": "What your log holds",
+          "title": "Your plans from last week",
           "minutes": 8,
-          "body": "One line from your noticing log\n\nWho else it happens to",
-          "note": "In a fixed order, each person reads one line from their five days of noticing and says who else it happens to, in about thirty seconds. No app ideas yet."
+          "body": "My plan was ___\n\nWhat happened was ___",
+          "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+        },
+        {
+          "kind": "talk",
+          "title": "One move from the method",
+          "minutes": 10,
+          "body": "Stage 00, Why we build, and stage 01, The first prototype\n\nStart from a problem in your own life, and write down what you value before anything gets built.",
+          "note": "The move: Start from a problem in your own life, and write down what you value before anything gets built. The moment to show: Archive Watch, September 26, 2026: \"I don't want AI making lists and writing copy,\" which became one of the project's standing instructions, a decision about which words stay human. The newest: Bsky Dreams, November 16, 2026, when scattered shapes with no job appeared on screen: \"It is AI slop. We need an actual design pattern.\" What to listen for while everyone tries each app: Whether each problem comes from the builder's own life, and whether they can say what they value before they say what the app will do. End on the challenge. From stage 00: \"Be ready to share your problem statement and the version before it, what you heard in your two conversations, your \"why we build\" paragraph, and your one rule, and to explain why you drew that line where you did and what it will cost you.\" From stage 01: \"Be ready to show the app at its address, to name one thing the real data taught you that fake data would have hidden, to say what the person you talked to did with it and whether it did what your problem statement says, and to explain why you started on the platform you chose.\" Folks bring it back as next week's plans."
         },
         {
           "kind": "rooms",
-          "title": "Hear each problem",
-          "minutes": 33,
+          "title": "Try each app",
+          "minutes": 38,
           "body": "In your group's room, each person reads the log line they keep coming back to; the others ask one question each about what happened, never about an app.",
           "config": {
             "prompt": "Read the noticing log line you keep coming back to, and say why.",
@@ -203,34 +193,19 @@
           "note": "Visit each room. Watch for a problem that is really a solution."
         },
         {
-          "kind": "break",
-          "title": "Break",
-          "minutes": 3
-        },
-        {
-          "kind": "design",
-          "title": "Hold yours to the tests",
-          "minutes": 12,
-          "body": "Your own problem on the board, with your agent closed\n\nHold it to the tests, one at a time",
-          "config": {
-            "template": "problem-tests"
-          },
-          "note": "Each person puts their own problem on the board and holds it to the tests from stage 00; the group reads one another's. The tests come from docs/research/curriculum/06-instructional-design.md."
-        },
-        {
           "kind": "reflection",
-          "title": "Plan your two conversations",
-          "minutes": 15,
-          "body": "Who I will talk to: ___ and ___\n\nTell me about the last time you ___\n\nWhat did you try? What happened next?",
+          "title": "Write your next round",
+          "minutes": 13,
+          "body": "What I will try: two conversations, with ___ and ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
-            "prompt": "Who are the two people you will talk to this week, and what is your first \"Tell me about the last time you...\" question?"
+            "prompt": "What will you try, what will you change, and how will you know it worked?"
           },
-          "note": "With the agent closed: this week is stage 00, then stage 01 once the problem holds, and the two conversations come before anyone builds. Each person names two people who might have the problem and writes questions about what happened, never describing an app, then reads their first question aloud, in the same order, with no comment. Once the problem holds after the conversations, the first prompt asks for the smallest real version, live with real data, in the hands of one of those two people, and it starts \"I want to build an app that helps ___ to ___.\""
+          "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. This week's round is stage 00, then stage 01 once the problem holds: two conversations with people who might have the problem, each starting \"Tell me about the last time you...\", never describing an app. Once the problem holds, the first prompt asks for the smallest real version, live with real data, in the hands of one of those two people, and it starts \"I want to build an app that helps ___ to ___.\""
         },
         {
           "kind": "question",
           "title": "Your questions",
-          "minutes": 4,
+          "minutes": 6,
           "body": "Only your leaders read the answers.",
           "config": {
             "prompt": "What questions do you still have?",
@@ -278,45 +253,42 @@
         "60": [
           {
             "kind": "talk",
-            "title": "What your log holds",
+            "title": "Your plans from last week",
             "minutes": 6,
-            "body": "One line from your noticing log\n\nWho else it happens to",
-            "note": "In a fixed order, each person reads one line from their five days of noticing and says who else it happens to, in about thirty seconds. No app ideas yet."
+            "body": "My plan was ___\n\nWhat happened was ___",
+            "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          },
+          {
+            "kind": "talk",
+            "title": "One move from the method",
+            "minutes": 8,
+            "body": "Stage 00, Why we build, and stage 01, The first prototype\n\nStart from a problem in your own life, and write down what you value before anything gets built.",
+            "note": "The move: Start from a problem in your own life, and write down what you value before anything gets built. The moment to show: Archive Watch, September 26, 2026: \"I don't want AI making lists and writing copy,\" which became one of the project's standing instructions, a decision about which words stay human. The newest: Bsky Dreams, November 16, 2026, when scattered shapes with no job appeared on screen: \"It is AI slop. We need an actual design pattern.\" What to listen for while everyone tries each app: Whether each problem comes from the builder's own life, and whether they can say what they value before they say what the app will do. End on the challenge. From stage 00: \"Be ready to share your problem statement and the version before it, what you heard in your two conversations, your \"why we build\" paragraph, and your one rule, and to explain why you drew that line where you did and what it will cost you.\" From stage 01: \"Be ready to show the app at its address, to name one thing the real data taught you that fake data would have hidden, to say what the person you talked to did with it and whether it did what your problem statement says, and to explain why you started on the platform you chose.\" Folks bring it back as next week's plans."
           },
           {
             "kind": "presenter",
-            "title": "Hear each problem",
-            "minutes": 24,
-            "body": "The builder reads the line they keep coming back to, and why\n\nEach person asks one question about what happened, never about an app\n\nThe builder says which problem they will keep, and who else has it",
+            "title": "Try each app",
+            "minutes": 30,
+            "body": "Open one another's apps at their addresses\n\nThe builder reads the log line they keep coming back to, and why\n\nEach person asks one question about what happened, never about an app\n\nThe builder says which problem they will keep, and who else has it",
             "config": {
               "prompt": "Read the noticing log line you keep coming back to, and say why."
             },
-            "note": "About five minutes each, in the same order. Questions are about what happened (when, who was there, what they tried), never about an app. Watch for a problem that is really a solution, and ask what happened the last time instead."
-          },
-          {
-            "kind": "design",
-            "title": "Hold yours to the tests",
-            "minutes": 12,
-            "body": "Your own problem on the board, with your agent closed\n\nHold it to the tests, one at a time",
-            "config": {
-              "template": "problem-tests"
-            },
-            "note": "Each person puts their own problem on the board and holds it to the tests from stage 00; the group reads one another's. The tests come from docs/research/curriculum/06-instructional-design.md."
+            "note": "Pick who reads next from the queue, about five minutes each. Questions are about what happened (when, who was there, what they tried), never about an app. Watch for a problem that is really a solution, and ask what happened the last time instead."
           },
           {
             "kind": "reflection",
-            "title": "Plan your two conversations",
-            "minutes": 14,
-            "body": "Who I will talk to: ___ and ___\n\nTell me about the last time you ___\n\nWhat did you try? What happened next?",
+            "title": "Write your next round",
+            "minutes": 10,
+            "body": "What I will try: two conversations, with ___ and ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
-              "prompt": "Who are the two people you will talk to this week, and what is your first \"Tell me about the last time you...\" question?"
+              "prompt": "What will you try, what will you change, and how will you know it worked?"
             },
-            "note": "With the agent closed: this week is stage 00, then stage 01 once the problem holds, and the two conversations come before anyone builds. Each person names two people who might have the problem and writes questions about what happened, never describing an app, then reads their first question aloud, in the same order, with no comment. Once the problem holds after the conversations, the first prompt asks for the smallest real version, live with real data, in the hands of one of those two people, and it starts \"I want to build an app that helps ___ to ___.\""
+            "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. This week's round is stage 00, then stage 01 once the problem holds: two conversations with people who might have the problem, each starting \"Tell me about the last time you...\", never describing an app. Once the problem holds, the first prompt asks for the smallest real version, live with real data, in the hands of one of those two people, and it starts \"I want to build an app that helps ___ to ___.\""
           },
           {
             "kind": "question",
             "title": "Your questions",
-            "minutes": 4,
+            "minutes": 6,
             "body": "Only your leaders read the answers.",
             "config": {
               "prompt": "What questions do you still have?",
@@ -340,13 +312,20 @@
           "title": "Your plans from last week",
           "minutes": 8,
           "body": "My plan was ___\n\nWhat happened was ___",
-          "note": "Before the session, put a table on a slide: each person, the plan they read aloud at the end of the last session, and what their app does today, from their repository (branches too). Then, in a fixed order, each person says the two lines in about thirty seconds. Not started yet is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+        },
+        {
+          "kind": "talk",
+          "title": "One move from the method",
+          "minutes": 10,
+          "body": "Stage 02, The shape of an app, and stage 03, Going native\n\nDecide what the people who use it deserve on each device they carry, and hold the work to that.",
+          "note": "The move: Decide what the people who use it deserve on each device they carry, and hold the work to that. The moment to show: Tidbits Trivia: \"Each platform should feel like a first class native experience.\" The newest: Bsky Dreams, November 10, 2026: \"You have to use the built in APIs for the iPhone Duo. No custom interfaces should be used instead of the elements that are specifically built for the DUO.\" The custom chrome went, and the system's came in. What to listen for while everyone tries each app: Whether the app feels as if it belongs on the device each person is holding, and where it does not. End on the challenge. From stage 02: \"Be ready to show your matrix and one cell the audit or your own eyes proved wrong, and to explain the rule about your data that you decided, and why you drew it where you did.\" From stage 03: \"Be ready to name the oldest device your app will run on and why you chose it, the newest feature it will not show there, and why its new look fits the people it is for.\" Folks bring it back as next week's plans."
         },
         {
           "kind": "rooms",
           "title": "Try each app",
-          "minutes": 30,
-          "body": "In your group's room, nine minutes for each builder: their question, three quiet minutes trying it, what you did and what happened, \"I wonder if\", then one decision and what changes first.",
+          "minutes": 38,
+          "body": "In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first.",
           "config": {
             "prompt": "Show your app with its real data, and ask one question about it.",
             "room_scenes": [
@@ -372,29 +351,17 @@
               }
             ]
           },
-          "note": "Visit each room. Groups of three stay together all five weeks. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed."
-        },
-        {
-          "kind": "break",
-          "title": "Break",
-          "minutes": 3
-        },
-        {
-          "kind": "talk",
-          "title": "What we saw",
-          "minutes": 9,
-          "body": "One person from each group: one thing someone did with an app\n\nThen what it suggests",
-          "note": "Facts first, meaning second. Ask each group for one thing someone did, then ask the room what it suggests."
+          "note": "Visit each room, and say so as you arrive. Groups of three stay together all five weeks. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed."
         },
         {
           "kind": "reflection",
           "title": "Write your next round",
-          "minutes": 19,
-          "body": "I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___\n\nStart with ___\n\nThis is done when ___\n\nIt must never ___",
+          "minutes": 13,
+          "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
-            "prompt": "Paste the round you are sending to your agent."
+            "prompt": "What will you try, what will you change, and how will you know it worked?"
           },
-          "note": "Show a real round first: a numbered list someone sent their agent after using their app, each line something they saw (the leader's own, or one shared with permission). Then quiet minutes: everyone writes in the box in their panel and sends the same words to their agent before the part ends. In the last two minutes each person reads their Start with line aloud, in the same order, with no applause and no comment; those lines open the next session. \"This is done when\" names what they will see in the app with its real data."
+          "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. \"How I will know it worked\" names what they will see in the app, with its real data, on each device."
         },
         {
           "kind": "question",
@@ -432,32 +399,39 @@
             "title": "Your plans from last week",
             "minutes": 6,
             "body": "My plan was ___\n\nWhat happened was ___",
-            "note": "Before the session, put a table on a slide: each person, the plan they read aloud at the end of the last session, and what their app does today, from their repository (branches too). Then, in a fixed order, each person says the two lines in about thirty seconds. Not started yet is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+            "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          },
+          {
+            "kind": "talk",
+            "title": "One move from the method",
+            "minutes": 8,
+            "body": "Stage 02, The shape of an app, and stage 03, Going native\n\nDecide what the people who use it deserve on each device they carry, and hold the work to that.",
+            "note": "The move: Decide what the people who use it deserve on each device they carry, and hold the work to that. The moment to show: Tidbits Trivia: \"Each platform should feel like a first class native experience.\" The newest: Bsky Dreams, November 10, 2026: \"You have to use the built in APIs for the iPhone Duo. No custom interfaces should be used instead of the elements that are specifically built for the DUO.\" The custom chrome went, and the system's came in. What to listen for while everyone tries each app: Whether the app feels as if it belongs on the device each person is holding, and where it does not. End on the challenge. From stage 02: \"Be ready to show your matrix and one cell the audit or your own eyes proved wrong, and to explain the rule about your data that you decided, and why you drew it where you did.\" From stage 03: \"Be ready to name the oldest device your app will run on and why you chose it, the newest feature it will not show there, and why its new look fits the people it is for.\" Folks bring it back as next week's plans."
           },
           {
             "kind": "presenter",
             "title": "Try each app",
-            "minutes": 36,
-            "body": "The builder asks one question about the app\n\nEveryone tries it, quietly, for three minutes\n\nI tried to ___. What happened was ___. I expected ___.\n\nOne \"I wonder if\", then the builder explains one decision and what they will change first",
+            "minutes": 30,
+            "body": "Open one another's apps on your own devices, as the person each one is for\n\nThe builder says the one thing they want to know\n\nSay what you did before you say what you think",
             "config": {
               "prompt": "Show your app with its real data, and ask one question about it."
             },
-            "note": "Nine minutes each, in the same order as the plans: one minute for the builder's question, three to try, two for what people did and what happened, one for \"I wonder if\", two for one decision (agent closed) and what changes first. Each builder presses Show my app to everyone in their panel, and you press Show it; everyone gets their own working copy. Nobody says what they think until they have said what they did, the builder listens and writes, and you call on people by name after the three minutes. Put a slide for each builder with their name, their app, and what changed this week. A builder with nothing to try says who it is for and what its first screen would show, and leaves with that prompt half written. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed."
+            "note": "Pick who shows next from the queue: each builder presses Show my app to everyone in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed."
           },
           {
             "kind": "reflection",
             "title": "Write your next round",
-            "minutes": 14,
-            "body": "I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___\n\nStart with ___\n\nThis is done when ___\n\nIt must never ___",
+            "minutes": 10,
+            "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
-              "prompt": "Paste the round you are sending to your agent."
+              "prompt": "What will you try, what will you change, and how will you know it worked?"
             },
-            "note": "Show a real round first: a numbered list someone sent their agent after using their app, each line something they saw (the leader's own, or one shared with permission). Then quiet minutes: everyone writes in the box in their panel and sends the same words to their agent before the part ends. In the last two minutes each person reads their Start with line aloud, in the same order, with no applause and no comment; those lines open the next session. \"This is done when\" names what they will see in the app with its real data."
+            "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. \"How I will know it worked\" names what they will see in the app, with its real data, on each device."
           },
           {
             "kind": "question",
             "title": "Your questions",
-            "minutes": 4,
+            "minutes": 6,
             "body": "Only your leaders read the answers.",
             "config": {
               "prompt": "What questions do you still have?",
@@ -481,13 +455,20 @@
           "title": "Your plans from last week",
           "minutes": 8,
           "body": "My plan was ___\n\nWhat happened was ___",
-          "note": "Before the session, put a table on a slide: each person, the plan they read aloud at the end of the last session, and what their app does today, from their repository (branches too). Then, in a fixed order, each person says the two lines in about thirty seconds. Not started yet is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+        },
+        {
+          "kind": "talk",
+          "title": "One move from the method",
+          "minutes": 10,
+          "body": "Stage 04, Seeing it work, and stage 05, Shipping\n\nYou decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it.",
+          "note": "The move: You decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it. The moment to show: Archive Watch, August 14, 2026: a version reached the Apple TV with stuttering audio and captions that ran late, after the agent had called it tested. The answer: \"You keep claiming things are fixed... but I see no evidence of either.\" What to listen for while everyone tries each app: The word \"works.\" When someone says it, ask what they saw, and on which device. End on the challenge. From stage 04: \"Be ready to show the screenshot that proved a fix, to say what it would have looked like if the fix had not worked, and to explain which of your devices the agent may never touch, and why.\" From stage 05: \"Be ready to show your app installed on a device you did not build it on, to say what that person did first, and, if it is in a store, to explain one thing you rewrote in its listing, and why.\" Folks bring it back as next week's plans."
         },
         {
           "kind": "rooms",
           "title": "Try each app",
-          "minutes": 30,
-          "body": "In your group's room, nine minutes for each builder: their question, three quiet minutes trying it, what you did and what happened, \"I wonder if\", then one decision and what changes first.",
+          "minutes": 38,
+          "body": "In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first.",
           "config": {
             "prompt": "Show your app, and ask one question about it.",
             "room_scenes": [
@@ -513,29 +494,17 @@
               }
             ]
           },
-          "note": "Visit each room. Groups of three stay together all five weeks. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen."
-        },
-        {
-          "kind": "break",
-          "title": "Break",
-          "minutes": 3
-        },
-        {
-          "kind": "talk",
-          "title": "What we saw",
-          "minutes": 9,
-          "body": "One person from each group: one thing someone did with an app\n\nThen what it suggests",
-          "note": "Facts first, meaning second. Ask each group for one thing someone did, then ask the room what it suggests."
+          "note": "Visit each room, and say so as you arrive. Groups of three stay together all five weeks. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen."
         },
         {
           "kind": "reflection",
           "title": "Write your next round",
-          "minutes": 19,
-          "body": "I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___\n\nStart with ___\n\nThis is done when ___\n\nIt must never ___",
+          "minutes": 13,
+          "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
-            "prompt": "Paste the round you are sending to your agent."
+            "prompt": "What will you try, what will you change, and how will you know it worked?"
           },
-          "note": "Show a real round first: a numbered list someone sent their agent after using their app, each line something they saw (the leader's own, or one shared with permission). Then quiet minutes: everyone writes in the box in their panel and sends the same words to their agent before the part ends. In the last two minutes each person reads their Start with line aloud, in the same order, with no applause and no comment; those lines open the next session. \"This is done when\" is something they will see on their own device, and the last line can name who tries it next, on what device."
+          "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. \"How I will know it worked\" is something they will see on their own device, and the round can name who tries it next, on what device."
         },
         {
           "kind": "question",
@@ -570,32 +539,39 @@
             "title": "Your plans from last week",
             "minutes": 6,
             "body": "My plan was ___\n\nWhat happened was ___",
-            "note": "Before the session, put a table on a slide: each person, the plan they read aloud at the end of the last session, and what their app does today, from their repository (branches too). Then, in a fixed order, each person says the two lines in about thirty seconds. Not started yet is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+            "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          },
+          {
+            "kind": "talk",
+            "title": "One move from the method",
+            "minutes": 8,
+            "body": "Stage 04, Seeing it work, and stage 05, Shipping\n\nYou decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it.",
+            "note": "The move: You decide when it works, and you decide by seeing it: on a real device, with your own eyes, before you call it done or ship it. The moment to show: Archive Watch, August 14, 2026: a version reached the Apple TV with stuttering audio and captions that ran late, after the agent had called it tested. The answer: \"You keep claiming things are fixed... but I see no evidence of either.\" What to listen for while everyone tries each app: The word \"works.\" When someone says it, ask what they saw, and on which device. End on the challenge. From stage 04: \"Be ready to show the screenshot that proved a fix, to say what it would have looked like if the fix had not worked, and to explain which of your devices the agent may never touch, and why.\" From stage 05: \"Be ready to show your app installed on a device you did not build it on, to say what that person did first, and, if it is in a store, to explain one thing you rewrote in its listing, and why.\" Folks bring it back as next week's plans."
           },
           {
             "kind": "presenter",
             "title": "Try each app",
-            "minutes": 36,
-            "body": "The builder asks one question about the app\n\nEveryone tries it, quietly, for three minutes\n\nI tried to ___. What happened was ___. I expected ___.\n\nOne \"I wonder if\", then the builder explains one decision and what they will change first",
+            "minutes": 30,
+            "body": "Open one another's apps on your own devices, as the person each one is for\n\nThe builder says the one thing they want to know\n\nSay what you did before you say what you think",
             "config": {
               "prompt": "Show your app, and ask one question about it."
             },
-            "note": "Nine minutes each, in the same order as the plans: one minute for the builder's question, three to try, two for what people did and what happened, one for \"I wonder if\", two for one decision (agent closed) and what changes first. Each builder presses Show my app to everyone in their panel, and you press Show it; everyone gets their own working copy. Nobody says what they think until they have said what they did, the builder listens and writes, and you call on people by name after the three minutes. Put a slide for each builder with their name, their app, and what changed this week. A builder with nothing to try says who it is for and what its first screen would show, and leaves with that prompt half written. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen."
+            "note": "Pick who shows next from the queue: each builder presses Show my app to everyone in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen."
           },
           {
             "kind": "reflection",
             "title": "Write your next round",
-            "minutes": 14,
-            "body": "I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___\n\nStart with ___\n\nThis is done when ___\n\nIt must never ___",
+            "minutes": 10,
+            "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
-              "prompt": "Paste the round you are sending to your agent."
+              "prompt": "What will you try, what will you change, and how will you know it worked?"
             },
-            "note": "Show a real round first: a numbered list someone sent their agent after using their app, each line something they saw (the leader's own, or one shared with permission). Then quiet minutes: everyone writes in the box in their panel and sends the same words to their agent before the part ends. In the last two minutes each person reads their Start with line aloud, in the same order, with no applause and no comment; those lines open the next session. \"This is done when\" is something they will see on their own device, and the last line can name who tries it next, on what device."
+            "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. \"How I will know it worked\" is something they will see on their own device, and the round can name who tries it next, on what device."
           },
           {
             "kind": "question",
             "title": "Your questions",
-            "minutes": 4,
+            "minutes": 6,
             "body": "Only your leaders read the answers.",
             "config": {
               "prompt": "What questions do you still have?",
@@ -619,13 +595,20 @@
           "title": "Your plans from last week",
           "minutes": 8,
           "body": "My plan was ___\n\nWhat happened was ___",
-          "note": "Before the session, put a table on a slide: each person, the plan they read aloud at the end of the last session, and what their app does today, from their repository (branches too). Then, in a fixed order, each person says the two lines in about thirty seconds. Not started yet is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+        },
+        {
+          "kind": "talk",
+          "title": "One move from the method",
+          "minutes": 10,
+          "body": "Stage 06, Keeping it running, and stage 07, Raising the ceiling\n\nBuild with the people it is for, and keep it running once they rely on it.",
+          "note": "The move: Build with the people it is for, and keep it running once they rely on it. The moment to show: Archive Watch, September 12, 2026: \"letting our users share their playlists via URL,\" which sounded like it needed a server the app did not have. It did not: the whole playlist travels inside the link. The newest: a cohort's fourth week, \"In Their Shoes,\" where everyone tried each app as the person it is for. What to listen for while everyone tries each app: Whether folks try each app as the person it is for, and what that person would need from it next. End on the challenge. From stage 06: \"Be ready to show one number Pulse read correctly, one reader that told you honestly it could not, and what your loop finished, and to explain why you stopped the loop when you did.\" From stage 07: \"Be ready to show the feature on your newest device, the sentence an older device shows instead, and one thing someone else changed about it, and to explain why you decided it should exist at all.\" Folks bring it back as next week's plans."
         },
         {
           "kind": "rooms",
           "title": "Try each app",
-          "minutes": 30,
-          "body": "In your group's room, nine minutes for each builder: their question, three quiet minutes trying it, what you did and what happened, \"I wonder if\", then one decision and what changes first.",
+          "minutes": 38,
+          "body": "In your group's room, open one another's apps as the person each one is for: the builder's question, everyone tries it, what you did and what happened, then one decision and what changes first.",
           "config": {
             "prompt": "Show what happened when someone else used your app, and ask one question about it.",
             "room_scenes": [
@@ -651,29 +634,17 @@
               }
             ]
           },
-          "note": "Visit each room. Groups of three stay together all five weeks. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first."
-        },
-        {
-          "kind": "break",
-          "title": "Break",
-          "minutes": 3
-        },
-        {
-          "kind": "talk",
-          "title": "What we saw",
-          "minutes": 9,
-          "body": "One person from each group: one thing someone did with an app\n\nThen what it suggests",
-          "note": "Facts first, meaning second. Ask each group for one thing someone did, then ask the room what it suggests."
+          "note": "Visit each room, and say so as you arrive. Groups of three stay together all five weeks. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first."
         },
         {
           "kind": "reflection",
           "title": "Write your next round",
-          "minutes": 19,
-          "body": "I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___\n\nStart with ___\n\nThis is done when ___\n\nIt must never ___",
+          "minutes": 13,
+          "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
           "config": {
-            "prompt": "Paste the round you are sending to your agent."
+            "prompt": "What will you try, what will you change, and how will you know it worked?"
           },
-          "note": "Show a real round first: a numbered list someone sent their agent after using their app, each line something they saw (the leader's own, or one shared with permission). Then quiet minutes: everyone writes in the box in their panel and sends the same words to their agent before the part ends. In the last two minutes each person reads their Start with line aloud, in the same order, with no applause and no comment; those lines open the next session. One line can name what they will watch for when they are not holding the app."
+          "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. One line can name what they will watch for when they are not holding the app."
         },
         {
           "kind": "question",
@@ -723,32 +694,39 @@
             "title": "Your plans from last week",
             "minutes": 6,
             "body": "My plan was ___\n\nWhat happened was ___",
-            "note": "Before the session, put a table on a slide: each person, the plan they read aloud at the end of the last session, and what their app does today, from their repository (branches too). Then, in a fixed order, each person says the two lines in about thirty seconds. Not started yet is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+            "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          },
+          {
+            "kind": "talk",
+            "title": "One move from the method",
+            "minutes": 8,
+            "body": "Stage 06, Keeping it running, and stage 07, Raising the ceiling\n\nBuild with the people it is for, and keep it running once they rely on it.",
+            "note": "The move: Build with the people it is for, and keep it running once they rely on it. The moment to show: Archive Watch, September 12, 2026: \"letting our users share their playlists via URL,\" which sounded like it needed a server the app did not have. It did not: the whole playlist travels inside the link. The newest: a cohort's fourth week, \"In Their Shoes,\" where everyone tried each app as the person it is for. What to listen for while everyone tries each app: Whether folks try each app as the person it is for, and what that person would need from it next. End on the challenge. From stage 06: \"Be ready to show one number Pulse read correctly, one reader that told you honestly it could not, and what your loop finished, and to explain why you stopped the loop when you did.\" From stage 07: \"Be ready to show the feature on your newest device, the sentence an older device shows instead, and one thing someone else changed about it, and to explain why you decided it should exist at all.\" Folks bring it back as next week's plans."
           },
           {
             "kind": "presenter",
             "title": "Try each app",
-            "minutes": 36,
-            "body": "The builder asks one question about the app\n\nEveryone tries it, quietly, for three minutes\n\nI tried to ___. What happened was ___. I expected ___.\n\nOne \"I wonder if\", then the builder explains one decision and what they will change first",
+            "minutes": 30,
+            "body": "Open one another's apps on your own devices, as the person each one is for\n\nThe builder says the one thing they want to know\n\nSay what you did before you say what you think",
             "config": {
               "prompt": "Show what happened when someone else used your app, and ask one question about it."
             },
-            "note": "Nine minutes each, in the same order as the plans: one minute for the builder's question, three to try, two for what people did and what happened, one for \"I wonder if\", two for one decision (agent closed) and what changes first. Each builder presses Show my app to everyone in their panel, and you press Show it; everyone gets their own working copy. Nobody says what they think until they have said what they did, the builder listens and writes, and you call on people by name after the three minutes. Put a slide for each builder with their name, their app, and what changed this week. A builder with nothing to try says who it is for and what its first screen would show, and leaves with that prompt half written. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first."
+            "note": "Pick who shows next from the queue: each builder presses Show my app to everyone in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first."
           },
           {
             "kind": "reflection",
             "title": "Write your next round",
-            "minutes": 14,
-            "body": "I tried my app, and here is what I saw: 1. ___ 2. ___ 3. ___\n\nStart with ___\n\nThis is done when ___\n\nIt must never ___",
+            "minutes": 10,
+            "body": "What I will try ___\n\nWhat I will change ___\n\nHow I will know it worked ___",
             "config": {
-              "prompt": "Paste the round you are sending to your agent."
+              "prompt": "What will you try, what will you change, and how will you know it worked?"
             },
-            "note": "Show a real round first: a numbered list someone sent their agent after using their app, each line something they saw (the leader's own, or one shared with permission). Then quiet minutes: everyone writes in the box in their panel and sends the same words to their agent before the part ends. In the last two minutes each person reads their Start with line aloud, in the same order, with no applause and no comment; those lines open the next session. One line can name what they will watch for when they are not holding the app."
+            "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. One line can name what they will watch for when they are not holding the app."
           },
           {
             "kind": "question",
             "title": "Your questions",
-            "minutes": 4,
+            "minutes": 6,
             "body": "Only your leaders read the answers.",
             "config": {
               "prompt": "What questions do you still have?",
@@ -769,40 +747,42 @@
       "scenes": [
         {
           "kind": "talk",
-          "title": "Welcome",
-          "minutes": 4,
-          "body": "Guests are welcome\n\nEach builder shows their app, and one decision behind it",
-          "note": "Say who is here, and that anyone can try each app in their own copy on the stage."
+          "title": "Your plans from last week",
+          "minutes": 8,
+          "body": "My plan was ___\n\nWhat happened was ___",
+          "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+        },
+        {
+          "kind": "talk",
+          "title": "One move from the method",
+          "minutes": 10,
+          "body": "Stage 08, Working with AI, written in the days after the showing\n\nWrite down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice.",
+          "note": "The move: Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. The moment to show: Archive Watch, September 24, 2026: the agent improvised a way to wake an Apple TV and install a build when a runbook in the same repository already said exactly how. The answer: \"Please stop trying to reinvent things you already know how to do.\" What to listen for while everyone tries each app: The one lesson each builder would hand the next builder, said as something another person could check. End on the challenge. From stage 08: \"Be ready to show one skill your app taught, the mistake it will save the next person from, and one value with the decision it changed.\" There is no session after this one, so the challenge is for the next builder."
         },
         {
           "kind": "presenter",
-          "title": "The showing",
-          "minutes": 52,
-          "body": "The builder says who the app is for\n\nEveryone tries it\n\nThe builder explains one decision, and what waits for the next version",
+          "title": "Try each app",
+          "minutes": 38,
+          "body": "The builder says who the app is for\n\nEveryone tries it, guests too, as the person it is for\n\nSay what you did before you say what you think\n\nThe builder explains one decision, and what waits for the next version",
           "config": {
             "prompt": "Show your app, the feature you wanted, and one decision behind it."
           },
-          "note": "Share the time evenly among the builders, with guests trying each app in their own copy. Keep the routine: what people did before what they think."
-        },
-        {
-          "kind": "break",
-          "title": "Break",
-          "minutes": 3
+          "note": "The showing: guests are welcome and try each app in their own copy. Pick who shows next from the queue and share the time evenly among the builders. Keep the routine: what people did before what they think."
         },
         {
           "kind": "reflection",
-          "title": "What the next builder should not have to learn",
-          "minutes": 12,
-          "body": "The lesson: ___\n\nWhere it lives now (a memory, a skill, a decision): ___",
+          "title": "Write your next round",
+          "minutes": 13,
+          "body": "What I will try next ___\n\nWhat I will change ___\n\nHow I will know it worked ___\n\nOne lesson the next builder should not have to learn, and where it lives ___",
           "config": {
-            "prompt": "What is one lesson the next builder should not have to learn?"
+            "prompt": "What will you try, what will you change, and how will you know it worked?"
           },
-          "note": "Stage 08: each person names one lesson the next builder should not have to learn, and where their agent will find it (a memory, a skill, or a decision). Show a real one first. In the last two minutes each person reads their lesson aloud, in the same order, with no applause and no comment."
+          "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. Stage 08 starts here: alongside the next round, each person names one lesson the next builder should not have to learn, and where their agent will find it (a memory, a skill, or a decision). Show a real one first."
         },
         {
           "kind": "question",
           "title": "Your questions",
-          "minutes": 4,
+          "minutes": 6,
           "body": "Only your leaders read the answers.",
           "config": {
             "prompt": "What questions do you still have?",
@@ -833,35 +813,42 @@
         "60": [
           {
             "kind": "talk",
-            "title": "Welcome",
-            "minutes": 4,
-            "body": "Guests are welcome\n\nEach builder shows their app, and one decision behind it",
-            "note": "Say who is here, and that anyone can try each app in their own copy on the stage."
+            "title": "Your plans from last week",
+            "minutes": 6,
+            "body": "My plan was ___\n\nWhat happened was ___",
+            "note": "In a fixed order, each person says what they set out to do last week and what actually happened, in about thirty seconds. Their commits already know, so it stays short. \"Not started yet\" is an ordinary answer, said plainly and passed over; when someone changed their plan, ask what changed it."
+          },
+          {
+            "kind": "talk",
+            "title": "One move from the method",
+            "minutes": 8,
+            "body": "Stage 08, Working with AI, written in the days after the showing\n\nWrite down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice.",
+            "note": "The move: Write down what you learned, as a rule you and the next builder can check, so nobody has to learn it twice. The moment to show: Archive Watch, September 24, 2026: the agent improvised a way to wake an Apple TV and install a build when a runbook in the same repository already said exactly how. The answer: \"Please stop trying to reinvent things you already know how to do.\" What to listen for while everyone tries each app: The one lesson each builder would hand the next builder, said as something another person could check. End on the challenge. From stage 08: \"Be ready to show one skill your app taught, the mistake it will save the next person from, and one value with the decision it changed.\" There is no session after this one, so the challenge is for the next builder."
           },
           {
             "kind": "presenter",
-            "title": "The showing",
-            "minutes": 40,
-            "body": "The builder says who the app is for\n\nEveryone tries it\n\nThe builder explains one decision, and what waits for the next version",
+            "title": "Try each app",
+            "minutes": 30,
+            "body": "The builder says who the app is for\n\nEveryone tries it, guests too, as the person it is for\n\nSay what you did before you say what you think\n\nThe builder explains one decision, and what waits for the next version",
             "config": {
               "prompt": "Show your app, the feature you wanted, and one decision behind it."
             },
-            "note": "Share the time evenly among the builders, with guests trying each app in their own copy. Keep the routine: what people did before what they think."
+            "note": "The showing: guests are welcome and try each app in their own copy. Pick who shows next from the queue and share the time evenly among the builders. Keep the routine: what people did before what they think."
           },
           {
             "kind": "reflection",
-            "title": "What the next builder should not have to learn",
-            "minutes": 12,
-            "body": "The lesson: ___\n\nWhere it lives now (a memory, a skill, a decision): ___",
+            "title": "Write your next round",
+            "minutes": 10,
+            "body": "What I will try next ___\n\nWhat I will change ___\n\nHow I will know it worked ___\n\nOne lesson the next builder should not have to learn, and where it lives ___",
             "config": {
-              "prompt": "What is one lesson the next builder should not have to learn?"
+              "prompt": "What will you try, what will you change, and how will you know it worked?"
             },
-            "note": "Stage 08: each person names one lesson the next builder should not have to learn, and where their agent will find it (a memory, a skill, or a decision). Show a real one first. In the last two minutes each person reads their lesson aloud, in the same order, with no applause and no comment."
+            "note": "Quiet minutes: everyone writes in their own words in the box in their panel, then hands the same words to their agent before the part ends. The clock protects this part. In the last minute each person reads their \"What I will try\" line aloud, in the same order, with no applause and no comment; those lines open the next session. Stage 08 starts here: alongside the next round, each person names one lesson the next builder should not have to learn, and where their agent will find it (a memory, a skill, or a decision). Show a real one first."
           },
           {
             "kind": "question",
             "title": "Your questions",
-            "minutes": 4,
+            "minutes": 6,
             "body": "Only your leaders read the answers.",
             "config": {
               "prompt": "What questions do you still have?",
