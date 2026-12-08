@@ -15,7 +15,10 @@ window.HUB = {
   // file someone chooses there is opened to Human Shaped (MyDrive.pick). The
   // picker needs no key when it is given the person's own token (measured
   // December 2, 2026), so there is none here.
-  googleProject: '1086485459450'
+  googleProject: '1086485459450',
+  // Making a Meet call first (meetings.space.created) is on for everyone:
+  // Google verified the permission on December 8, 2026.
+  meetCreate: true
 };
 
 // One connection per page, shared by every script on it (AGENTS.md: "All

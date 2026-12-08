@@ -1135,12 +1135,12 @@
     runMenu.style.top = Math.round(r.bottom + 8) + 'px';
     runMenu.style.right = Math.max(16, Math.round(window.innerWidth - r.right)) + 'px';
   });
-  // Making the call first (the Meet API's Sensitive permission) stays behind
-  // a switch until Google verifies it: HUB.meetCreate, or this browser's
+  // Making the call first (the Meet API's Sensitive permission): HUB.meetCreate,
+  // on since Google verified it (December 8, 2026), or this browser's
   // 'hs-meet-create' set to 1 for testing.
   var makeCalls = !!(window.HUB && window.HUB.meetCreate);
-  // The hidden test route Google's reviewers use while the permission is in
-  // review (their checklist: "trigger new scopes only in a staging
+  // The hidden test route Google's reviewers used while the permission was in
+  // review; kept for a future review (their checklist: "trigger new scopes only in a staging
   // environment within your production app"): /plan/?review=meet turns it on
   // in that browser.
   try { if (/[?&]review=meet\b/.test(location.search)) localStorage.setItem('hs-meet-create', '1'); } catch (e) {}

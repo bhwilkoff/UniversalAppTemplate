@@ -1863,3 +1863,8 @@ Ben, later on December 8: "I feel like the page that spoke to the add-on and lea
 - Before adding a class to the stylesheet, use it in a page or a script; a rule for a class nothing uses is removed. *Check: `tools/test/design-kit.test.mjs` refuses a raw color outside `:root`, the Meet panel, and printed sheets; a weight other than the three outside Meet; and any other breakpoint.*
 - An agent's message shared to a cohort's conversation begins "From my AI agent:" in plain words; older messages that begin with the robot emoji still read as AI.
 - Not changed, because Ben is choosing: the outlined buttons that end the home page's sections, the filled Sign in with GitHub in the header, and Excalidraw's toasts on boards.
+
+## Google verified the Calendar and Meet permissions (December 8, 2026)
+**Making a Meet call first is on for everyone (`HUB.meetCreate: true`), and the hidden reviewers' routes (`/cohort/?review=calendar`, `/plan/?review=meet`) stay for a future review.**
+**Why:** Google approved the human-shaped project's verification for `calendar.events.owned` and `meetings.space.created` on December 8, 2026. The Meet switch existed only "until Google verifies it." Google's note: a new scope, or any change to the consent screen's configuration, needs a new verification request.
+**How to apply:** don't add a sensitive scope or edit the consent screen (name, logo, domains, scopes) without planning a new review; the reviewers' routes and the demo video process (review-demo-video) are how the next one is passed.
