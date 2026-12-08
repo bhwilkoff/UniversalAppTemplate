@@ -1589,3 +1589,18 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
 - An account choice in Google's sign-in needs Ben's own click, or must happen while Chrome is frontmost; a subagent's relayed consent is refused by the permission check.
 
 - **Next scope, written December 5:** what travels between the main call and the rooms (questions down, answers and messages up, with context). See `BREAKOUT-MESSAGES.md`. Not started.
+
+## December 8, 2026: Google verified the permissions
+
+- **Approved:** Google verified `calendar.events.owned` and `meetings.space.created` for the human-shaped project on December 8 (email to meet@).
+- **Turned on:** making a Meet call first from a Drive session (`HUB.meetCreate: true`), which had waited on verification. The reviewers' routes stay for a future review. Tests 1232/1232. DECISIONS.md has the entry, including that a new scope or a consent-screen change needs a new review.
+- **Clean-up from the review:**
+  - The "(delete me) OAuth calendar demo" cohort was already gone from the database.
+  - Its events in Calendar's trash empty on their own after 30 days.
+  - Meet's API has no way to delete a call, and the empty test calls hold nothing.
+  - The Drive test files can't be trashed by the connector (`canTrash: false`). They are left for Ben to trash in Drive: "(delete me) OAuth demo session", "(delete me) New menu test", "Drive type test, two editors (delete me)", and "(delete me) Import test, public conference deck".
+- **Duet's overnight work (December 8, 9 commits on `site`, 2 on the template's main):**
+  - Every changed asset was restamped and DECISIONS.md was updated.
+  - There were no secrets, and Pages built 928b6c01.
+  - Site tests passed 1232/1232, and the template checks passed (spelling, agent files, secrets, runs of show).
+  - The `claude/project-thread-0roenl` branch is already merged.
