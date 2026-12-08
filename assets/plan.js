@@ -1200,7 +1200,7 @@
     guideWin = w;
     var d = w.document;
     d.open(); d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Run in Google Meet</title></head><body></body></html>'); d.close();
-    [location.origin + '/assets/site.css?v=20261204cp', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
+    [location.origin + '/assets/site.css?v=20261208a', 'https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap'].forEach(function (h) { var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = h; d.head.appendChild(l); });
     var th = document.documentElement.getAttribute('data-theme'); if (th) d.documentElement.setAttribute('data-theme', th);
     d.body.className = 'hs-guide';
     w.addEventListener('pagehide', function () { guideWin = null; });

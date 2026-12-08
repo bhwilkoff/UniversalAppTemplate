@@ -166,6 +166,8 @@
     item(p.list, '/apps/', 'Apps', 'app-window', /^\/apps\//.test(here) && here !== '/apps/mine/');
     item(p.list, '/events/', 'Events', 'calendar-blank', here === '/events/');
     item(p.list, '/principles/', 'Principles', 'compass', here === '/principles/');
+    item(p.list, '/path/', 'Method', 'list-numbers', /^\/path\//.test(here) || /^\/stuck\//.test(here));
+    item(p.list, '/meet/', 'Sessions', 'video-camera', /^\/meet\//.test(here));
     pub.appendChild(p.li);
     nav.appendChild(pub);
     nav.appendChild(collapse);

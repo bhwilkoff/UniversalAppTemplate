@@ -317,10 +317,10 @@ h3 { font-size: 1.25rem; letter-spacing: -0.012em; line-height: 1.25; }
 .site-footer ul a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; }
 .site-footer .footer-made { max-width: none; padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: 0.9rem; }
 @media (min-width: 720px) {
-  .footer-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .footer-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 1000px) {
-  .site-footer .wrap { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 3rem; }
+  .site-footer .wrap { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 3rem; }
   .footer-made { grid-column: 1 / -1; }
 }
 
@@ -2602,6 +2602,16 @@ html[data-member] .public-home { display: none; }
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   .account-button:has(img) .account-name { display: none; }
   .account-button:has(img) { padding: 0.25rem; }
+}
+/* Six menu items (Principles, Method, Cohorts, Sessions, Apps, Events) need
+   the wordmark's row to be 64rem wide before they fit beside it. Narrower,
+   the menu keeps a row of its own and wraps if it must. */
+@media (max-width: 63.99rem) {
+  .nav { order: 3; width: 100%; margin-left: 0; }
+  .nav ul { flex-wrap: wrap; }
+}
+@media (min-width: 64rem) {
+  .nav ul { gap: 0.25rem 1.25rem; }
 }
 
 /* The teaching desk's "What needs you" (/teach/): a count and a link per
