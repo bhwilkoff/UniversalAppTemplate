@@ -1742,3 +1742,8 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 **Tick L2-7 (December 9).**
 - **D2, built:** "2 open" and "1 of 2 answered", with the tooltip "Counts browser tabs with this session open, not people." on the chip and the meter. Five tests updated, plus a new tooltip test. Tests 1246/1246.
 - **D1:** an agent is building it in its own worktree (cohort migration with policy checks, and the relay's drawing for each part). It merges when it returns.
+
+**Tick L2-8 (December 9).** B1, built:
+- **Found:** both room cards (in the main call and in the room's call) already render the prompt, and a Drive room's board lays it in as a note.
+- **The gap was the cohort room's own stage,** which showed only the room's name. It now shows the prompt under the name, above the board. Test added; tests 1247/1247.
+- **Not yet checked:** why the video's rooms never showed their questions. Possibly the cohort groups' `prompt` did not reach the room's call (`here.prompt`). A real call is needed.
