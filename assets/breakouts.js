@@ -230,7 +230,7 @@
           body.appendChild(sel);
         }
       } else if (k === 'site') {
-        var u = el('input'); u.type = 'url'; u.inputMode = 'url'; u.autocomplete = 'off'; u.placeholder = 'Paste a link'; u.setAttribute('aria-label', 'Paste a link'); u.value = st.url || '';
+        var u = el('input'); u.type = 'url'; u.inputMode = 'url'; u.autocomplete = 'off'; u.placeholder = 'Paste the website’s address'; u.setAttribute('aria-label', 'Paste a link'); u.value = st.url || '';
         u.addEventListener('input', function () { st.url = u.value; });
         body.appendChild(u);
       } else if (k === 'model' && window.ModelPicker) {
@@ -282,7 +282,7 @@
         }
         if (k === 'site') {
           var href = String(st.url || '').trim();
-          if (!href) { say('Paste a link first.'); return; }
+          if (!href) { say('Paste the website’s address first.'); return; }
           say('Checking that it can be shown…');
           Promise.resolve(o.checkSite ? o.checkSite(href) : { ok: true, url: href }).then(function (c) { if (c.ok) submit({ url: c.url || href, name: '' }); else say(c.text); });
           return;

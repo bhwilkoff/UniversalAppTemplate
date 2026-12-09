@@ -1926,7 +1926,7 @@
       }).catch(function (e) { line.textContent = e.message; });
     }
     function siteTool(pane, line) {
-      var f = el('form', 'open-add'), u = field('input', 'Paste a link'); u.inputMode = 'url'; u.autocomplete = 'off';
+      var f = el('form', 'open-add'), u = field('input', 'Paste the website’s address'); u.inputMode = 'url'; u.autocomplete = 'off';
       var go = PC.submit('Show', 'outline');
       f.appendChild(u); f.appendChild(go);
       f.addEventListener('submit', function (e) {

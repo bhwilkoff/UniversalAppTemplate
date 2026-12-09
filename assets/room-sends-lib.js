@@ -61,7 +61,10 @@
   function siteError(url) {
     var u;
     try { u = new URL(String(url || '')); } catch (e) { return 'That address cannot be shown here.'; }
-    if (u.protocol !== 'https:' || u.username || u.password || OURS.test(u.hostname) || u.href.length > LIMITS.url || PLAY.test(u.href)) return 'That address cannot be shown here.';
+    // Say why, so a leader can pick another site (found live, December 9, 2026).
+    if (/(^|\.)humanshaped\.org$/i.test(u.hostname)) return 'Human Shaped’s own pages cannot be shown in a room. Try another website.';
+    if (OURS.test(u.hostname)) return 'GitHub pages cannot be shown in a room. Use the website it publishes.';
+    if (u.protocol !== 'https:' || u.username || u.password || u.href.length > LIMITS.url || PLAY.test(u.href)) return 'That address cannot be shown here. Use a website that starts with https://.';
     return null;
   }
   function byError(by) { return by === 'each' || by === 'room' ? null : 'A question is asked of each person or of the room.'; }

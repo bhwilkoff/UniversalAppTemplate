@@ -53,7 +53,7 @@
     // Show a website: any link pasted whole, worked out as open rooms do.
     function siteTool(box, done) {
       var line = el('p', 'small'); line.setAttribute('role', 'status');
-      var f = el('form', 'open-add'), u = field('input', 'Paste a link'); u.inputMode = 'url'; u.autocomplete = 'off';
+      var f = el('form', 'open-add'), u = field('input', 'Paste the website’s address'); u.inputMode = 'url'; u.autocomplete = 'off';
       var go = PC.submit('Show', 'outline');
       f.appendChild(u); f.appendChild(go);
       function showUrl(href, name) {

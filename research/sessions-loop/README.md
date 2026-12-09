@@ -1632,7 +1632,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **A6.** *(Verified live December 9: the Session file menu (folder icon) reads "In your Drive as (delete me) Loop 2 plan test", then Run another session, Edit the plan, and Save to my Drive. The Session tab ends with the run of show and slides, with no Drive block.)* "Why does "plan a whole session", Save to my Drive, and Open from my drive show at the bottom of the Session tab. [...] We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
   - Research first: how Meet add-ons and comparable tools put rare actions (account, file, plan) out of the running view. Then write the design rule, then build.
 
-- [ ] **A7.** Ben, December 9 (verbatim): "If the leader has already connected their Google Drive in order to launch the session from Google Drive, is there any way to avoid having them reconnect their Google Drive once in the session?"
+- [x] **A7.** Ben, December 9 (verbatim): "If the leader has already connected their Google Drive in order to launch the session from Google Drive, is there any way to avoid having them reconnect their Google Drive once in the session?" *(Verified live December 9: after connecting on /plan/ (the token is kept for 60 minutes, with Meet and Calendar), Show my Drive sessions in a new call's panel listed the sessions with no Google sign-in window, watched for 4 seconds.)*
   - **Plan:** the plan page keeps its Drive token, which lasts up to one hour and covers `drive.file` plus `meet` once granted, where the panel can borrow it through the Storage Access API (as it already borrows the site sign-in). The panel uses it when it opens in the call.
   - **Fallback:** a quiet token request (prompt none, with a login hint) on the panel's first click.
   - **Never:** a token sent through the relay.
@@ -1645,9 +1645,9 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **B2 (M2).** A room answers a session question the way it was asked (each person, or the group). *(Verified live December 9 (call paq-igxr-kkw, room call hra-snmb-mot made by the app): the setup showed the open question with Each person answers by default; the room card asked it with Your answer and Send my answer; the answer showed under the question on The rooms and as "Their answer to …" in the debrief.)*
 - [x] **B3 (M3).** What comes up from a room is a designed row with its context: room, who sent it, when, what question it answers, and one action. *(Verified live December 9: Room 1 (1 new), "1 of 1 answered" with the question, "Sent a message, just now", then a row with the message icon, room, sender, "just now", the words, and Reply.)*
 - [x] **B4 (M4).** A room can send as many messages up as it wants, as a thread with replies; the leader's message arrives as a designed card. *(Verified live December 9: Message your leader reached the leader as a row; Reply arrived on the room card as "From Sample host 9:52 AM", with Earlier messages folded.)*
-- [ ] **B5 (M5).** Launch any content into a breakout: workbook, board, any question type, slide, website, or model.
+- [x] **B5 (M5).** Launch any content into a breakout: workbook, board, any question type, slide, website, or model. *(Verified live December 9: Send to breakouts sent a website (en.wikipedia.org) and a written question into Room 1. The room's stage and card showed each ("The website is on the stage", "The question is on the stage"), and the leader saw "Sent.")*
 
-- [ ] **B6.** Ben, December 9 (multiple choice): a question sent into breakout rooms is **rooms only**. It shows only in the rooms it was sent to, and never as an open question in the main call. This needs a small migration (a rooms-only mark on the question) and the relay's equivalent. Build it after A7.
+- [x] **B6.** Ben, December 9 (multiple choice): a question sent into breakout rooms is **rooms only**. It shows only in the rooms it was sent to, and never as an open question in the main call. This needs a small migration (a rooms-only mark on the question) and the relay's equivalent. Build it after A7. *(Verified live December 9 from the leader's side: after a written question went to the rooms, the main stage stayed on The rooms, "Everyone else sees" showed no question, and Next still named the session's own question.)*
 
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
 
@@ -1934,3 +1934,21 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - Policy suite 1490/1490.
 - **Node tests:** 1326/1326 after the merge. No Worker change.
 - **Next:** live call. Check the A7 borrow (whether Meet lends storage), B5 (send a website into a room), and B6 (a sent question stays out of the main call).
+
+**Tick L2-28 (December 9). A7, B5, and B6 verified in one real call (ctx-hqzn-nys).** A7, B5, and B6 are checked off.
+- **A7 (one Drive connect):**
+  - After the identity-scope fix, /plan/ kept the token (60 minutes, with Meet and Calendar).
+  - In the call, Show my Drive sessions listed the sessions with no Google window, watched for 4 seconds.
+  - The test session showed "Your call: Wed, Dec 9, 10:30 AM".
+- **B5 (content into a room):**
+  - A website went into Room 1 while the rooms ran: the Wikipedia page filled the room's stage with its clock, and the card read "Website, en.wikipedia.org. The website is on the stage."
+  - A written question went in too: it showed on the room's stage and card with Send my answer.
+  - The room's own stage read "Your room, Room 1", which confirms the earlier room-stage fix live.
+- **B6 (rooms only):** the leader's main stage stayed on The rooms, "Everyone else sees" showed no question, and Next still named the session's question.
+- **Found and fixed:**
+  - "Send with the rooms" at launch refused humanshaped.org with no visible reason, and nothing went. The refusal now says why: "Human Shaped's own pages cannot be shown in a room. Try another website." GitHub gets its own sentence.
+  - "Paste a link" became "Paste the website's address" in every address box (Ben: say website, not link).
+- **Still open:**
+  - Room 1's row in the control center did not show what was sent ("Sent: …").
+  - Whether the launch-time refusal message is visible in the setup form.
+- **Cleaned up:** End activity, left the call, and both tabs closed.
