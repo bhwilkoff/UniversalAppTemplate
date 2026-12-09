@@ -491,17 +491,23 @@
     }
     // A room's prompt goes with its place in the setup's list, whichever
     // rooms launch, so a prompt typed before Same rooms as last time still goes.
-    function launch(given) {
+    // useSaved: the leader chose the saved links after a missed sign-in.
+    function launch(given, useSaved) {
       var mins = Number(minutesSet ? minutes : preset().minutes || minutes);
       var rooms = given ? given.rooms : plan();
       if (!rooms || !rooms.length) { status('No one to put in rooms yet.'); return; }
+      missedSignin = null;
       status('Launching…');
       var lab = L.labels(rooms.length, given ? given.names : roomNames, roomPrompts);
       var args = { session: o.session.id, rooms: rooms, names: lab.names };
       if (lab.prompts) args.prompts = lab.prompts;
       var fixedRooms = !!stable().length, fellBack = false;
-      var ready = fixedRooms ? Promise.resolve({}) : freshCalls(rooms.length).then(function (links) {
-        // Anything short of a launch in fresh calls launches from the pool.
+      var calls = useSaved ? Promise.resolve(null) : freshCalls(rooms.length);
+      var ready = fixedRooms ? Promise.resolve({}) : calls.then(function (got) {
+        // A sign-in that was closed or timed out launches nothing (C1-a).
+        if (got && got.signin) return got;
+        var links = got && got.links;
+        // Anything else short of a launch in fresh calls launches from the pool.
         return Promise.resolve(links ? o.db.rpc('launch_breakouts', L.launchArgs(args, links)) : null).then(function (r) {
           if (r && !r.error) return r;
           fellBack = true;
@@ -511,6 +517,7 @@
       var back = backOnOwn, rec = recordRooms && !fixedRooms, missed = '', asked = fixedRooms ? null : roomsQuestion(), by = askBy;
       var withRooms = queued;
       Promise.resolve(ready).then(function (r) {
+        if (r.signin) { signinMissed(r.signin, given); return null; }
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
         return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; })
           .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return asked ? setAsk(asked, by) : ''; })
@@ -520,11 +527,12 @@
         }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; keepSetup(true); status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
       });
     }
-    // One Meet call per room in the leader's own Google account (rule 15),
-    // or null within the time limit for any failure.
+    // One Meet call per room in the leader's own Google account (rule 15):
+    // { links }, { signin: why } when Google's sign-in was closed or timed
+    // out (rule 15a, C1-a), or null for the saved links.
     function freshCalls(n) {
       if (!window.MyDrive) return Promise.resolve(null);
-      status('Making a call for each room…');
+      status(L.MAKING);
       // Google may never answer (a blocked window calls nothing back), so the
       // leader can stop waiting and launch from the saved links at once.
       var skip, stop = new Promise(function (r) { skip = r; });
@@ -534,11 +542,29 @@
         now.setAttribute('data-breakout-skip', '');
         line.insertAdjacentElement('afterend', now);
       }
-      return Promise.race([L.makeCalls(window.MyDrive, n), stop]).then(function (links) {
+      var made = L.callsFor(window.MyDrive, n, { asking: function () { status(L.ASKING); }, making: function () { status(L.MAKING); } })
+        .then(function (r) { return r.calls ? null : r; });
+      return Promise.race([made, stop]).then(function (got) {
         if (now && now.parentNode) now.parentNode.removeChild(now);
-        if (links) { try { sessionStorage.setItem(MADE, '1'); } catch (e) {} }
-        return links;
+        if (got && got.links) { try { sessionStorage.setItem(MADE, '1'); } catch (e) {} }
+        return got;
       });
+    }
+    // A missed sign-in (C1-a): the words say no calls were made, with Try
+    // again (which asks Google again) and the saved links as a choice.
+    var missedSignin = null;
+    function signinMissed(why, given) {
+      missedSignin = { why: why, given: given };
+      status(L.signinWords(why));
+      var line = box.querySelector('[data-breakout-status]');
+      if (line) line.insertAdjacentElement('afterend', retryRow());
+    }
+    function retryRow() {
+      var m = missedSignin, row = el('div', 'actions');
+      row.setAttribute('data-breakout-retry', '');
+      row.appendChild(button('Try again', 'outline', function () { launch(m.given); }));
+      row.appendChild(button('Use the saved links', 'text', function () { launch(m.given, true); }));
+      return row;
     }
     // Whether learners see Back to the main call before a call back (rule
     // 11), kept on each launched room before the rooms signal goes, so a
@@ -857,6 +883,7 @@
       if (!fixed.length) { var ws = sendBox(true); if (ws) d.appendChild(ws); }
       if (!fixed.length) d.appendChild(keepForm(rooms, d));
       d.appendChild(statusLine());
+      if (missedSignin) d.appendChild(retryRow());
       return d;
     }
     // These rooms, kept as the cohort's groups, each with a name, so the

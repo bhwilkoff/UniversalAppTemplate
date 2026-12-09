@@ -1652,6 +1652,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
 
 - [x] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time. *(Verified December 9 at 3:13 PM in call uxw-jwzb-qbf: at the room's zero, the learner's room call ivn-rdes-gne showed "Your host ended the meeting for everyone".)*
+- [ ] **C1-a.** Tell the leader when Google is asking. *(Built December 9: ADDON-DESIGN.md, The rooms rule 17 and Open rooms rule 22; the waiting line, and a missed sign-in that launches nothing and offers Try again. Not yet verified in a real call.)*
 - [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
 - [ ] ~~**C3.**~~ *(Ben, December 9: not now. Left in the backlog.)* Voice notes both ways, recorded in a popup.
 - [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
@@ -1677,7 +1678,7 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
   - The event made from the plan (A1) also takes guests from the plan: emails typed or pasted, then sent through Calendar.
   - It stays in step when the title, invitation, or time changes (Update the event).
   - It is cancelled when the session file is deleted, or on the leader's word.
-  - A series for a session that repeats.
+  - A series for a session that repeats. *(Built December 9: Repeats under When, one event with an RRULE and one call; Update and Cancel act on the series. PLAN-DESIGN.md, "Repeats". Not yet verified on a real calendar.)*
 - [x] **E2. Meet settings on every call the app makes** (`spaces.patch` on the session's call and every room). These are proposals for Ben's choice: who can join without knocking, moderation on, and chat or presenting limited in rooms where it helps. *(Verified live December 9: a room's call made by the app opened as "This call is open to anyone". Calls were made with the attendance config, with the fallback in place.)*
 - [ ] **E3. Meet records of calls the app made** *(Built December 9: control center lines and the run record's `meet`; not yet verified in a real call.)* (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
 - [ ] **E4. Drive (`drive.file`) for pre-work and attachments** (A2): Google's Picker to attach Drive items to Before the session and to parts, with each file opened to the app only, and links shown as cards. Run records and revisions are already in the file.

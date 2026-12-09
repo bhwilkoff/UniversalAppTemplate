@@ -82,7 +82,7 @@ test('the leader panel has no switch, always makes calls, and falls back to the 
   const src = read('assets/breakouts.js');
   assert.doesNotMatch(src, /Fresh calls for each room/);
   assert.doesNotMatch(src, /fresh_rooms|freshRooms|withFresh/);
-  assert.match(src, /L\.makeCalls\(window\.MyDrive, n\)/);
+  assert.match(src, /L\.callsFor\(window\.MyDrive, n, /);
   assert.match(src, /L\.SAVED_LINKS/);
   assert.match(src, /fellBack = true/);
   assert.equal(lib.SAVED_LINKS, 'The rooms used the saved links.');
@@ -91,10 +91,10 @@ test('the leader panel has no switch, always makes calls, and falls back to the 
 test('open rooms make the calls on the press and show the paste box only when Google cannot', () => {
   const src = read('assets/open-room.js');
   assert.doesNotMatch(src, /meet\.new|Make a Meet link/);
-  assert.match(src, /B\.makeCalls\(window\.MyDrive, n\)/);
+  assert.match(src, /B\.callsFor\(window\.MyDrive, n, /);
   // The box starts hidden and opens only when Google cannot; its state
   // outlives the card's redraws (open-room-relaunch.test.mjs drives it).
-  assert.match(src, /\{ open: false, text: '', said: '', busy: false, view: null \}/);
+  assert.match(src, /\{ open: false, text: '', said: '', busy: false, view: null, missed: false \}/);
   assert.match(src, /v\.paste\.hidden = !st\.open/);
   assert.match(src, /st\.open = true; st\.said = B \? B\.NO_CALLS/);
   assert.match(read('room/index.html'), /breakouts-lib\.js\?v=[^"]+" defer><\/script>\s*<script src="\/assets\/open-room\.js/);
@@ -147,5 +147,5 @@ test('the leader can stop waiting for Google and use the saved links', () => {
   const src = read('assets/breakouts.js');
   const fn = src.slice(src.indexOf('function freshCalls'), src.indexOf('function setBack'));
   assert.match(fn, /Use the saved links now/);
-  assert.match(fn, /Promise\.race\(\[L\.makeCalls/);
+  assert.match(fn, /Promise\.race\(\[made, stop\]\)/);
 });

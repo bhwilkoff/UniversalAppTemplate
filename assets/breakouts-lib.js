@@ -336,15 +336,55 @@
     });
   }
   function makeCalls(drive, n, ms, tokenMs) {
-    if (!drive || !drive.connect || !drive.space || !(n >= 1)) return Promise.resolve(null);
-    var asked;
-    try { asked = drive.connect({ meet: true }); } catch (e) { return Promise.resolve(null); }
+    return callsFor(drive, n, null, ms, tokenMs).then(function (r) { return r.links || null; });
+  }
+  // C1-a (real call, December 9, 2026): the first Send to breakouts sat on
+  // "Making a call for each room…" while Google's account chooser waited,
+  // because the Meet token had expired, then quietly fell back to the paste
+  // box. So the launch says while Google is asking, and a sign-in that is
+  // closed or times out makes no calls: the panel offers Try again.
+  // Resolves { links }, { signin: why } (closed, blocked, timeout, refused),
+  // or { calls: true } when the sign-in worked and the calls did not.
+  // on.asking() runs as Google's window opens; on.making() with a token.
+  var MAKING = 'Making a call for each room…';
+  var ASKING = 'Google is asking which account to use. Its window may be behind this one.';
+  var SIGNIN = {
+    closed: 'Google’s sign-in was closed, so the rooms’ calls weren’t made.',
+    blocked: 'Google’s sign-in couldn’t open, so the rooms’ calls weren’t made.',
+    timeout: 'Google’s sign-in timed out, so the rooms’ calls weren’t made.',
+    refused: 'Google didn’t sign you in, so the rooms’ calls weren’t made.'
+  };
+  function signinWords(why) { return SIGNIN[why] || SIGNIN.refused; }
+  function signinWhy(e) {
+    var m = String((e && e.message) || e || '');
+    if (/closed/i.test(m)) return 'closed';
+    if (/could not open|blocked|failed to open/i.test(m)) return 'blocked';
+    return 'refused';
+  }
+  function settle(p, ms) {
+    return new Promise(function (resolve) {
+      var t = setTimeout(function () { resolve({ timeout: true }); }, ms);
+      p.then(function (v) { clearTimeout(t); resolve({ v: v }); },
+        function (e) { clearTimeout(t); resolve({ e: e || new Error('refused') }); });
+    });
+  }
+  function callsFor(drive, n, on, ms, tokenMs) {
+    on = on || {};
+    if (!drive || !drive.connect || !drive.space || !(n >= 1)) return Promise.resolve({ calls: true });
+    var opt = { meet: true }, asked;
+    if (on.asking) opt.asking = on.asking;
+    try { asked = drive.connect(opt); } catch (e) { return Promise.resolve({ signin: signinWhy(e) }); }
     var callsMs = ms > 0 ? ms : CALLS_MS;
-    return within(Promise.resolve(asked), tokenMs > 0 ? tokenMs : ms > 0 ? ms : TOKEN_MS).then(function (token) {
-      if (!token) return null;
+    var tokenWait = tokenMs > 0 ? tokenMs : ms > 0 ? ms : TOKEN_MS;
+    return settle(Promise.resolve(asked), tokenWait).then(function (got) {
+      if (got.timeout) return { signin: 'timeout' };
+      if (got.e) return { signin: signinWhy(got.e) };
+      if (!got.v) return { signin: 'refused' };
+      if (on.making) on.making();
       var all = [];
-      for (var i = 0; i < n; i++) all.push(drive.space(token, spaceRequest()));
-      return within(Promise.all(all).then(function (spaces) { return freshLinks(spaces, n); }), callsMs);
+      for (var i = 0; i < n; i++) all.push(drive.space(got.v, spaceRequest()));
+      var made = Promise.all(all).then(function (spaces) { return freshLinks(spaces, n); });
+      return within(made, callsMs).then(function (links) { return links ? { links: links } : { calls: true }; });
     });
   }
   // An open room's rooms, the cohort's rule (breakouts.js): the part's or the
@@ -501,7 +541,7 @@
   }
 
   var lib = { meetCode: meetCode, roomClock: roomClock, callsToEnd: callsToEnd, nextEnd: nextEnd, endCalls: endCalls, endedWords: endedWords, countdownTime: countdownTime, countdownWords: countdownWords, timeAsks: timeAsks, moreFor: moreFor, NO_PERMISSION: NO_PERMISSION,
-    spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, pastedRooms: pastedRooms, roomChoiceName: roomChoiceName, relabelRooms: relabelRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
+    spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, callsFor: callsFor, signinWords: signinWords, signinWhy: signinWhy, MAKING: MAKING, ASKING: ASKING, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, pastedRooms: pastedRooms, roomChoiceName: roomChoiceName, relabelRooms: relabelRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
     going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,

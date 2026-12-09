@@ -71,6 +71,7 @@ test('pasted calls are never ended', async () => {
   h.w.MyDrive.connect = () => Promise.reject(new Error('The Google window closed before Drive was connected.'));
   await inGroups(h);
   await h.press('Send to breakouts');
+  await h.press('Paste links instead');
   type(h, pasteBoxes(h)[0], MADE.join('\n'));
   await h.press('Send to breakouts');
   await h.advance(500);

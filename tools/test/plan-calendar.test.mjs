@@ -82,3 +82,40 @@ test('an event takes a call the app made by its code, so it can be joined (measu
   assert.equal(b.conferenceData.createRequest, undefined);
   assert.equal(b.conferenceData.entryPoints[0].uri, 'https://meet.google.com/abc-defg-hij');
 });
+
+// E1, "A series for a session that repeats" (research/sessions-loop/README.md).
+test('a repeating session is one RRULE: weekly or every two weeks, for 2 to 20 sessions', () => {
+  assert.equal(C.rrule({ every: 1, count: 6 }), 'RRULE:FREQ=WEEKLY;INTERVAL=1;COUNT=6');
+  assert.equal(C.rrule({ every: 2, count: 5 }), 'RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=5');
+  assert.equal(C.rrule({ every: 1, count: 40 }), 'RRULE:FREQ=WEEKLY;INTERVAL=1;COUNT=20');
+  assert.equal(C.rrule({ every: 2, count: 1 }), 'RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=2');
+  assert.equal(C.rrule({ every: 3, count: 4 }), null, 'only every week or every two weeks');
+  assert.equal(C.rrule(null), null);
+  assert.equal(C.rrule({}), null);
+});
+
+test('the series event carries its RRULE and the one call the app made; a single session has none', () => {
+  const b = C.event({ title: 'S', start: '2026-12-15T15:00:00-07:00', zone: 'America/Denver', meetCode: 'abc-defg-hij', repeat: { every: 1, count: 6 } });
+  assert.deepEqual(b.recurrence, ['RRULE:FREQ=WEEKLY;INTERVAL=1;COUNT=6']);
+  assert.equal(b.start.timeZone, 'America/Denver', 'a series repeats on the host’s own clock');
+  assert.equal(b.conferenceData.conferenceId, 'abc-defg-hij', 'one call serves the whole series');
+  assert.equal(C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }).recurrence, undefined);
+});
+
+test('update and cancel act on the whole series: the RRULE goes with the patch, and none clears it', async () => {
+  const { f, calls } = fake(200, EV);
+  await C.update('t', { event: 'ev1' }, C.event({ title: 'S', start: '2026-12-15T22:00:00Z', repeat: { every: 2, count: 4 } }), f);
+  assert.deepEqual(calls[0].body.recurrence, ['RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4']);
+  assert.match(calls[0].url, /events\/ev1\?/, 'the series’ own event, not one instance');
+  await C.update('t', { event: 'ev1' }, C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), f);
+  assert.deepEqual(calls[1].body.recurrence, []);
+});
+
+test('the series line says how often, how many, and the last date', () => {
+  assert.equal(C.seriesLine(null, '2026-12-15T15:00'), '');
+  assert.equal(C.seriesLine({ every: 1, count: 6 }, '2026-12-15T15:00', 'en-US'), 'Every week, 6 sessions, the last on Tue, Jan 19');
+  assert.equal(C.seriesLine({ every: 2, count: 3 }, '2026-12-15T15:00', 'en-US'), 'Every two weeks, 3 sessions, the last on Tue, Jan 12');
+  assert.equal(C.seriesLine({ every: 1, count: 6 }, '', 'en-US'), 'Every week, 6 sessions');
+  assert.equal(C.lastLine({ every: 1, count: 6 }, '2026-12-15T15:00', 'en-US'), 'Last on Tue, Jan 19');
+  assert.equal(C.lastLine(null, '2026-12-15T15:00', 'en-US'), '');
+});

@@ -139,7 +139,7 @@
   // One save through MyDrive.save (PLAN-DESIGN.md, The file): it downloads
   // the file only when someone saved since `known`, and merges any copy it
   // meets here, including one that slipped in while this tab was writing.
-  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when', 'guests'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); }
+  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when', 'guests', 'repeat'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); }
   var CONFLICT = 'Someone else saved at the same moment, so this did not save. Your changes are kept and save again in ten seconds.';
   function saveNow() {
     if (saving) { again = true; return; }
@@ -1005,8 +1005,19 @@
   // session's call (extra.call) and is the first way to Run in Meet.
   var CAL = window.PlanCalendar;
   function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
-  function eventBody() { return CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone(), guests: extra.guests || [] }); }
-  function eventKey() { return JSON.stringify([(plan.title || '').trim(), invitation(), extra.when || '', plan.length || 60, extra.guests || []]); }
+  // A session that repeats is one event with an RRULE and one call (E1).
+  function repeat() { return CAL.repeatOf(extra.repeat); }
+  function eventBody(code) {
+    var o = { title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone(), guests: extra.guests || [], repeat: repeat() };
+    if (code) o.meetCode = code;
+    return CAL.event(o);
+  }
+  // A file from before repeats keeps its key, so its event is not offered an update.
+  function eventKey() {
+    var k = [(plan.title || '').trim(), invitation(), extra.when || '', plan.length || 60, extra.guests || []];
+    if (repeat()) k.push(repeat());
+    return JSON.stringify(k);
+  }
   function calendarToken() {
     var opt = { hint: drive && drive.user, calendar: true, meet: true };
     if (D.connected(opt)) return D.connect(opt);
@@ -1018,19 +1029,18 @@
   function makeEvent() {
     if (!(plan.title || '').trim()) { said('Name the session first: the event takes its title.', 'problem'); var n = $('[data-plan-about-title]') || $('[data-plan-title]'); if (n) n.focus(); return; }
     if (!extra.when) { said('Choose when the session starts first.', 'problem'); var w = $('.plan-invite-when input'); if (w) w.focus(); return; }
-    var had = extra.call;
-    said(had ? 'Updating the event…' : 'Making the event…');
+    var had = extra.call, what = repeat() ? 'series' : 'event';
+    said(had ? 'Updating the ' + what + '…' : 'Making the ' + what + '…');
     calendarToken().then(function (t) {
       if (had && had.event) return CAL.update(t, had, eventBody());
-      // The call first, made by the app so it can be joined, then the event around it.
-      return D.newCall(t).then(function (uri) {
-        var code = uri.split('/').pop();
-        return CAL.make(t, CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone(), guests: extra.guests || [], meetCode: code }));
-      });
+      // The call first, made by the app so it can be joined, then the event
+      // around it. One call serves every session in a series.
+      return D.newCall(t).then(function (uri) { return CAL.make(t, eventBody(uri.split('/').pop())); });
     }).then(function (c) {
-      extra.call = Object.assign({}, c, { sent: eventKey() });
+      // The call remembers the repeats Calendar has, for Cancel and its line.
+      extra.call = Object.assign({}, c, { sent: eventKey(), repeat: repeat() });
       keep(); saveNow();
-      said(had ? 'The event is updated.' : 'The event and its call are on your calendar.');
+      said(had ? 'The ' + what + ' is updated.' : 'The ' + what + ' and its call are on your calendar.');
       if (invitePaint) invitePaint();
       paintRunCall();
     }, function (e) { said(e.message, 'problem'); });
@@ -1145,14 +1155,42 @@
     whenF.appendChild(el('span', 'plan-label', 'When'));
     var whenRow = el('div', 'plan-when-row');
     var whenIn = el('input'); whenIn.type = 'datetime-local'; whenIn.value = extra.when || ''; whenIn.setAttribute('aria-label', 'When the session starts');
-    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); paintEnds(); drawRail(); });
+    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); paintEnds(); paintRepeat(); drawRail(); });
     var lenSel = el('select'); lenSel.setAttribute('aria-label', 'How long');
     LENGTHS.forEach(function (n) { var o = el('option', null, n + ' minutes'); o.value = n; if ((plan.length || 60) === n) o.selected = true; lenSel.appendChild(o); });
     lenSel.addEventListener('change', function () { plan.length = +lenSel.value; keep(); drawRail(); paintInvite(); paintEnds(); });
     var ends = el('span', 'plan-when-ends small');
     function paintEnds() { var d = extra.when ? new Date(extra.when) : null; ends.textContent = d && !isNaN(d) ? 'Ends ' + new Date(d.getTime() + (plan.length || 60) * 60000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''; }
     whenRow.appendChild(whenIn); whenRow.appendChild(el('span', null, 'for')); whenRow.appendChild(lenSel); whenRow.appendChild(ends);
-    whenF.appendChild(whenRow); box.appendChild(whenF); paintEnds();
+    whenF.appendChild(whenRow);
+    // Repeats (E1): one calendar series with one call, every week or every
+    // two weeks, for 2 to 20 sessions, kept in the file as extra.repeat.
+    var repRow = el('div', 'plan-when-row plan-repeat-row'), repSel = el('select');
+    repSel.setAttribute('aria-label', 'Repeats');
+    [['0', 'Does not repeat'], ['1', 'Every week'], ['2', 'Every two weeks']].forEach(function (x) {
+      var op = el('option', null, x[1]); op.value = x[0]; repSel.appendChild(op);
+    });
+    var cnt = el('input'); cnt.type = 'number'; cnt.min = 2; cnt.max = 20;
+    cnt.setAttribute('aria-label', 'How many sessions');
+    cnt.style.minWidth = '0'; cnt.style.width = '5rem';
+    var cntFor = el('span', null, 'for'), cntWord = el('span', null, 'sessions');
+    var last = el('span', 'plan-when-ends small');
+    repSel.value = String(repeat() ? repeat().every : 0);
+    cnt.value = repeat() ? repeat().count : 5;
+    function setRepeat() {
+      var every = Number(repSel.value);
+      extra.repeat = every ? CAL.repeatOf({ every: every, count: Number(cnt.value) }) : null;
+      keep(); paintRepeat(); paintInvite(); drawRail();
+    }
+    repSel.addEventListener('change', setRepeat);
+    cnt.addEventListener('change', function () { setRepeat(); if (repeat()) cnt.value = repeat().count; });
+    function paintRepeat() {
+      var r = repeat();
+      cntFor.hidden = cnt.hidden = cntWord.hidden = !r;
+      last.textContent = r ? CAL.lastLine(r, extra.when) : '';
+    }
+    [repSel, cntFor, cnt, cntWord, last].forEach(function (n) { repRow.appendChild(n); });
+    whenF.appendChild(repRow); box.appendChild(whenF); paintEnds(); paintRepeat();
     // Guests: the people Google Calendar invites when the event is made or
     // updated (E1). Kept in the file, so co-editors see who is invited.
     var gf = el('div', 'plan-field plan-guests');
@@ -1195,13 +1233,15 @@
       var t = ((plan.title || '').trim() || 'Untitled session') + '\n\n' + invitation();
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { said('Invitation copied.'); }, function () { said('The invitation could not be copied here.', 'problem'); });
     });
-    // Cancel the event: a second press confirms, since guests are told.
+    // Cancel the event: a second press confirms, since guests are told. A
+    // series is one event, so deleting it cancels every session (E1).
     var stop = U.button('', 'text-button plan-event-cancel', function () {
-      if (!stop.armed) { stop.armed = true; stop.replaceChildren(el('span', null, 'Cancel it and tell guests')); return; }
-      var c = extra.call; if (!c || !c.event) return;
-      said('Cancelling the event…');
+      var c = extra.call, what = c && c.repeat ? 'series' : 'event';
+      if (!stop.armed) { stop.armed = true; stop.replaceChildren(el('span', null, c && c.repeat ? 'Cancel every session and tell guests' : 'Cancel it and tell guests')); return; }
+      if (!c || !c.event) return;
+      said('Canceling the ' + what + '…');
       calendarToken().then(function (t) { return CAL.cancel(t, c); }).then(function () {
-        extra.call = null; keep(); saveNow(); stop.armed = false; paintInvite(); paintRunCall(); said('The event is cancelled.');
+        extra.call = null; keep(); saveNow(); stop.armed = false; paintInvite(); paintRunCall(); said('The ' + what + ' is canceled.');
       }, function (e) { said(e.message, 'problem'); });
     });
     acts.appendChild(cal); acts.appendChild(open); acts.appendChild(copy); acts.appendChild(stop); inv.appendChild(acts);
@@ -1209,12 +1249,21 @@
     function paintInvite() {
       ct.textContent = (plan.title || '').trim() || 'Untitled session'; cd.textContent = invitation();
       var c = extra.call, changed = c && c.sent !== eventKey();
-      var ng = (extra.guests || []).length;
-      cal.replaceChildren(U.icon('calendar-blank'), el('span', null, c ? (ng ? 'Update the event and tell guests' : 'Update the event') : ng ? 'Create the event and invite ' + (ng === 1 ? '1 person' : ng + ' people') : 'Create a calendar event'));
+      var ng = (extra.guests || []).length, who = ng === 1 ? '1 person' : ng + ' people';
+      var what = repeat() || (c && c.repeat) ? 'series' : 'event';
+      cal.replaceChildren(U.icon('calendar-blank'), el('span', null, c ? 'Update the ' + what + (ng ? ' and tell guests' : '')
+        : ng ? 'Create the ' + what + ' and invite ' + who : 'Create a calendar ' + what));
       cal.hidden = !!c && !changed; cal.className = c ? 'btn-secondary' : 'btn-primary';
       open.hidden = !(c && c.link); if (c && c.link) open.href = c.link + (me ? (c.link.indexOf('?') < 0 ? '?' : '&') + 'authuser=' + encodeURIComponent(me) : '');
-      stop.hidden = !(c && c.event); if (!stop.armed) stop.replaceChildren(el('span', null, 'Cancel the event'));
-      onCal.hidden = !c; onCal.textContent = c ? 'On your calendar' + (c.start ? ', ' + CAL.whenLine(c.start) : '') + ', with its call at ' + c.meet.replace('https://', '') + '.' : '';
+      // Cancel names what is on the calendar now: a series is canceled whole.
+      stop.hidden = !(c && c.event); if (!stop.armed) stop.replaceChildren(el('span', null, c && c.repeat ? 'Cancel the series' : 'Cancel the event'));
+      onCal.hidden = !c; onCal.textContent = c ? onCalLine(c) : '';
+    }
+    function onCalLine(c) {
+      var r = CAL.repeatOf(c.repeat), at = c.start ? CAL.whenLine(c.start) : '', call = c.meet.replace('https://', '');
+      if (!r) return 'On your calendar' + (at ? ', ' + at : '') + ', with its call at ' + call + '.';
+      var often = r.every === 1 ? 'every week' : 'every two weeks';
+      return 'On your calendar' + (at ? ' from ' + at : '') + ', ' + often + ' for ' + r.count + ' sessions, with one call at ' + call + '.';
     }
     paintInvite();
     invitePaint = paintInvite;

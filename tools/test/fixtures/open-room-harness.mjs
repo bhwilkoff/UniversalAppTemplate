@@ -111,8 +111,10 @@ export function openRoomHost(o) {
     prepare: () => Promise.resolve(),
     held: () => null,
     connected: () => false,
-    connect: () => {
+    connect: (opt) => {
       google.asked += 1;
+      // Google's window opens (MyDrive tells the caller: C1-a).
+      if (opt && opt.asking) opt.asking();
       const a = google.answers.shift() || 'closed';
       if (a === 'pending') return new Promise((res, rej) => google.pending.push({ res, rej }));
       return Promise.reject(new Error('The Google window closed before Drive was connected.'));

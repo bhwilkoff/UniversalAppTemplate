@@ -38,6 +38,7 @@ test('the open question goes to the rooms the way the host chose, and what comes
   assert.match(h.text(), /Each person answers/, 'the launch asks who answers the open question');
   await h.press('The room answers as one');
   await h.press('Send to breakouts');
+  await h.press('Paste links instead');
   type(h, pasteBox(h), LINKS);
   await h.press('Send to breakouts');
   const b = h.relay.room.breakout;
