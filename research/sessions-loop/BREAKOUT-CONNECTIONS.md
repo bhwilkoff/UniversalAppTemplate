@@ -231,3 +231,10 @@ breakouts (paid, and no API), and Meet chat (no API).
 - **What neither can do:** carry audio or video into a Meet call, move a
   person, or reach someone who has not opened the add-on, `/room/`, or the
   learner's page. Those remain Meet's, and Meet exposes none of them.
+
+## Sources confirmed, December 9, 2026 (C6)
+
+- **Meet Media API: confirmed.** The release notes entry dated October 28, 2026 reads: "we have decided to wind down the Google Meet Media API and permanently turn down its endpoints on January 15, 2027." The Meet REST API and the Add-ons SDK are named as not affected. The Media API overview page now returns 404.
+- **SpaceConfig: confirmed.** The six fields are listed on the spaces reference. `attendanceReportGenerationType` accepts `GENERATE_REPORT` ("Attendance report will be generated and sent to drive/email"). The reference does not mark any of these fields as needing a paid edition. The earlier "paid editions only" reading applied to recordings and transcripts, not to these fields.
+- **participantSessions.list: accepts `meetings.space.created` alone** ("Requires one of the following OAuth scopes"). The page does not state the limit to spaces the app created; that limit comes from the scope's own description.
+- **spaces.create on a personal Google account: confirmed live.** benwilkoff@gmail.com's panel made the breakout room's call hra-snmb-mot (December 9), and Meet opened it with "This call is open to anyone" (`accessType: OPEN`).

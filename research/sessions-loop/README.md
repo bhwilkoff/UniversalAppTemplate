@@ -1653,7 +1653,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [ ] **C3.** Voice notes both ways, recorded in a popup.
 - [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
 - [ ] **C5.** A room shows its screen on the main stage, across two calls.
-- [ ] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account.
+- [x] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account. *(Done December 9: the sources are quoted in BREAKOUT-CONNECTIONS.md, "Sources confirmed", and spaces.create on a personal account was confirmed live.)*
 
 ### D. Left from the December 5 handoff
 
