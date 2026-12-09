@@ -63,7 +63,7 @@ Leader, Session tab
 ```
 
 1. **The Session tab is the part on now.** From the top: what to say (the notes, in a box that scrolls on its own), this part's own actions, the room as this part needs it, then the run of show. Nothing else.
-2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and Bring everyone back. A leader never looks in Tools for what the plan already says this part does.
+2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and End breakouts. A leader never looks in Tools for what the plan already says this part does.
 3. **The run of show is compact:** one line per part (number, kind, title, minutes), the current one marked, done ones checked. Pressing one asks before going there when the current part still has answers coming.
 4. **No authoring in the panel.** Writing slides, questions, and parts happens on the Plan page. In a session the panel offers only **Change this part**, the menu on the part's heading: the part's minutes (a stepper of minus one, plus one, and plus five), its timer, and what the stage shows right now (the part itself, the board, or someone's work, as a segmented control). It was called Adjust until Ben asked, December 4, 2026, "Why are we using words like 'this part' or adjust in the sidebar?" "Edit this part" with the slide Markdown and the slide-type buttons leaves the panel; a link opens the part on the Plan page in a new tab.
 5. **Before the session**, the card is "Before you start": the stage (on or off), recording (on or off), and the bar's one button, Start the session. No count of who has the panel open until someone does.
@@ -198,7 +198,7 @@ A learner asks from Now, where Ask your leader for always sits, or with Ask on t
 
 Ask your leader stays private. Questions for everyone is the public version: everyone writes the questions they want answered, everyone votes, and the class takes them in the order the room chose (research/sessions-loop/R3-platforms.md, "Learners write, the class votes": Slido Q&A, built as our Propose and vote).
 
-1. **A preset of Propose and vote, not a new tool.** Propose and vote offers Questions for everyone, which opens it with the prompt "What would you like to ask?". Questions are listed unnamed, most votes first, as ideas are.
+1. **A preset of Propose and vote, not a new tool.** Propose and vote offers Questions for everyone, behind the button Ask for questions, which opens it with the prompt "What would you like to ask?". Questions are listed unnamed, most votes first, as ideas are.
 2. **The leader takes one at a time.** Each question in the host's list has Answer now, which puts it on every stage as a card; Back to the questions returns the list to the stage, and Done takes an answered question off it.
 3. **Nothing about who asked.** The stage shows the question's words only, as the list does.
 

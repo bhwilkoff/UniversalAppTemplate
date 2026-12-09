@@ -105,9 +105,9 @@ test('an icon alone always has words: an aria-label and a tooltip', () => {
   assert.equal(s.icon, 'question');
   assert.throws(() => C.spec({ variant: 'icon', icon: 'x' }));
   assert.throws(() => C.spec({ label: 'Something with no icon', variant: 'icon' }));
-  const html = C.html({ label: 'Previous part', variant: 'icon', icon: 'caret-left' });
-  assert.match(html, /aria-label="Previous part"/);
-  assert.match(html, /title="Previous part"/);
+  const html = C.html({ label: 'Back', variant: 'icon', icon: 'caret-left' });
+  assert.match(html, /aria-label="Back"/);
+  assert.match(html, /title="Back"/);
   assert.doesNotMatch(html, /ctl-label/);
   // No panel draws an icon-only button by hand: a glyph or an empty label
   // ('?', '×', '✓', '') on a button made outside PanelControls.

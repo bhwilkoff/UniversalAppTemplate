@@ -156,7 +156,7 @@
       f.appendChild(p); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (p.value.trim()) send({ t: 'board', prompt: p.value }); });
       box.appendChild(f);
-      if (!open) box.appendChild(btn('Questions for everyone', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
+      if (!open) box.appendChild(btn('Ask for questions', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
       if (room && room.board && !open) box.appendChild(btn('Show it again', 'outline small', function () { send({ t: 'show', show: 'board' }); }));
       // While a question from the list is answered on the stage, the list stays.
       var answering = !!(room && room.on && room.show === 'card' && (room.notes || []).some(function (n) { return n.text === room.card; }));

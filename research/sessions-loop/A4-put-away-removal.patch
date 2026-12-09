@@ -1,0 +1,25 @@
+diff --git a/assets/open-room.js b/assets/open-room.js
+index 2861406..a61fda9 100644
+--- a/assets/open-room.js
++++ b/assets/open-room.js
+@@ -537,7 +537,6 @@
+           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
+         }
+       });
+-      C.run.appendChild(btn('Put the session away', 'text', function () { plan = null; put(PLAN, ''); put(RUNF, ''); nowKey = null; drawNow(); }));
+     }
+     // Show your work: the offers, by name, each one a button that puts it on
+     // the stage (room-logic.js 'works', 'work', 'feature').
+diff --git a/assets/panel-controls.js b/assets/panel-controls.js
+index 1c0ced7..c697c4f 100644
+--- a/assets/panel-controls.js
++++ b/assets/panel-controls.js
+@@ -79,7 +79,7 @@
+     'Give it': 'seal-check', 'Recognize': 'seal-check',
+     // The session and the panel
+     'Save': 'floppy-disk', 'Sign out': 'sign-out', 'The session’s page': 'arrow-up-right', 'Open on the Plan page': 'arrow-up-right', 'Run another session': 'arrows-clockwise',
+-    'Back to the schedule': 'arrow-u-up-left', 'Put the session away': 'x', 'Find a session shared with you': 'folder-open', 'Sign in': 'sign-in',
++    'Back to the schedule': 'arrow-u-up-left', 'Find a session shared with you': 'folder-open', 'Sign in': 'sign-in',
+     'Take over as leader': 'user-focus', 'Make leader': 'user-focus', 'End the session': 'stop-circle', 'Yes, end it and erase everything': 'trash-simple', 'Yes, end it and keep the record': 'stop-circle',
+     'Keep it': 'check', 'Edit the slides': 'pencil-simple', 'Give this week its own run of show': 'plus', 'Open the thread on GitHub': 'arrow-up-right',
+     'Connect GitHub': 'github', 'Connect GitHub first': 'github', 'Open the class chat': 'chat-circle-text', 'Reply': 'paper-plane-right',

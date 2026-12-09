@@ -51,7 +51,7 @@
     'Send my answer': 'paper-plane-right', 'Change my answer': 'pencil-simple', 'Send my order': 'paper-plane-right', 'Change my order': 'pencil-simple',
     'Move up': 'arrow-up', 'Move down': 'arrow-down', 'Pick': 'push-pin', 'Pick again': 'shuffle', 'Feature them': 'user-focus',
     'Previous answer': 'caret-left', 'Next answer': 'caret-right', 'Save the change': 'floppy-disk', 'Answer now': 'megaphone', 'Back to the questions': 'arrow-u-up-left',
-    'Questions for everyone': 'question', 'Ask for ideas': 'lightbulb', 'Propose': 'paper-plane-right', 'Ask': 'paper-plane-right', 'Change the prompt': 'pencil-simple',
+    'Ask for questions': 'question', 'Ask for ideas': 'lightbulb', 'Propose': 'paper-plane-right', 'Ask': 'paper-plane-right', 'Change the prompt': 'pencil-simple',
     'Remove every question': 'trash-simple', 'Remove every idea': 'trash-simple', 'Clear the questions': 'eraser', 'Clear the ideas': 'eraser', 'Remove': 'trash-simple',
     // Showing work
     'Bring up': 'user-focus', 'I have shown it': 'check', 'They have shown it': 'check', 'Ask to show my work': 'hand-palm', 'Take my name off the list': 'x',
@@ -61,10 +61,10 @@
     'Send': 'paper-plane-right', 'Take it back': 'arrow-counter-clockwise', 'I answered it': 'check', 'Do it': 'check', 'Go to the room': 'door-open',
     'Ask your leader to come': 'hand-waving', 'I am here': 'check', 'We are fine now': 'check',
     // Rooms
-    'Launch breakouts': 'users-three', 'Send everyone to a room': 'users-three', 'Send everyone to their rooms': 'users-three', 'Send them': 'paper-plane-right',
+    'Launch breakouts': 'users-three', 'Set up breakout rooms': 'users-three', 'Send everyone to a room': 'users-three', 'Send everyone to their rooms': 'users-three', 'Send them': 'paper-plane-right',
     'Launch the cohort’s groups': 'users-three', 'Same rooms as last time': 'arrow-counter-clockwise', 'Practice with pretend learners': 'users',
     'Keep these groups': 'check', 'Move': 'arrows-left-right', 'Visit': 'door-open', 'Join your room': 'door-open', 'Join your group’s room': 'door-open', 'Visit its room': 'door-open',
-    'Call everyone back': 'megaphone', 'Call everyone back now': 'megaphone', 'Bring everyone back': 'megaphone', 'Add 5 minutes': 'plus', 'Five more minutes': 'plus',
+    'Call everyone back': 'megaphone', 'Call everyone back now': 'megaphone', 'Add 5 minutes': 'plus',
     'End breakouts': 'stop-circle', 'End practice': 'stop-circle', 'Send to every room': 'paper-plane-right', 'Use the saved links now': 'link',
     'Back to the main room': 'arrow-u-up-left', 'The main room': 'arrow-u-up-left', 'Put our board on the stage': 'projector-screen', 'Mark it to show': 'push-pin',
     'Start the first turn': 'play', 'Next step': 'arrow-right', 'Start the turns again': 'arrow-counter-clockwise', 'Make its board': 'palette', 'The room’s board': 'palette',
@@ -79,7 +79,7 @@
     'Give it': 'seal-check', 'Recognize': 'seal-check',
     // The session and the panel
     'Save': 'floppy-disk', 'Sign out': 'sign-out', 'The session’s page': 'arrow-up-right', 'Open on the Plan page': 'arrow-up-right', 'Run another session': 'arrows-clockwise',
-    'Back to the schedule': 'arrow-u-up-left', 'Put the session away': 'x', 'Find a session shared with you': 'folder-open', 'Sign in': 'sign-in',
+    'Back to the schedule': 'arrow-u-up-left', 'Find a session shared with you': 'folder-open', 'Sign in': 'sign-in',
     'Take over as leader': 'user-focus', 'Make leader': 'user-focus', 'End the session': 'stop-circle', 'Yes, end it and erase everything': 'trash-simple', 'Yes, end it and keep the record': 'stop-circle',
     'Keep it': 'check', 'Edit the slides': 'pencil-simple', 'Give this week its own run of show': 'plus', 'Open the thread on GitHub': 'arrow-up-right',
     'Connect GitHub': 'github', 'Connect GitHub first': 'github', 'Open the class chat': 'chat-circle-text', 'Reply': 'paper-plane-right',

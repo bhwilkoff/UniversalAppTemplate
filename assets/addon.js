@@ -3154,6 +3154,8 @@
 
   // Anything a leader can do, a learner can ask for, and a leader decides.
   var ASKS = { question: 'a question for everyone', card: 'a message on the stage', board: 'the board', breakouts: 'breakouts', other: 'their own question', help: 'you to come to their room' };
+  // What the leader's button does for each ask, in the words of what happens (doRequest).
+  var DO_ASK = { question: 'Ask everyone', card: 'Put it on the stage', board: 'Put the board on the main stage', breakouts: 'Set up breakout rooms' };
   // The room a help request came from: the asker's breakout group.
   function helpGroup(r) {
     return S.groups.filter(function (g) { return g.breakout && (g.group_members || []).some(function (m) { return m.user_id === r.user_id; }); })[0]
@@ -3478,7 +3480,7 @@
           S.signals.send('card', { body: String(r.body).slice(0, 400), ends_at: new Date(Date.now() + 300000).toISOString() }, el('span'));
           decide(r, 'done');
         }));
-      } else acts.appendChild(button('Do it', 'tonal small', function () { doRequest(r); }));
+      } else acts.appendChild(button(DO_ASK[r.kind] || 'Do it', 'tonal small', function () { doRequest(r); }));
       if (r.kind !== 'help') { var later = button('Not now', 'icon small p2-ask-later', function () { decide(r, 'declined'); }); acts.appendChild(later); }
       box.appendChild(row);
     });
@@ -3559,14 +3561,14 @@
     function unpin() { setPin(null); }
     add('Main stage', S.stageTools, { on: !!S.stageOn }); add('Ask a question', S.askTool, { on: asked, off: newest ? function () { if (S.onStage && S.onStage.id === newest.id) setPin(null); changeCheck(newest, { state: 'closed' }); } : null, offLabel: 'Close it' });
     // While a breakout part's card carries the rooms tool, every use of it is there.
-    add('Breakouts', S.breakTool && S.breakTool.parentNode === pane ? S.breakTool : null); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take down' });
-    if (S.appsBox && S.appsBox.childElementCount && S.cohort.schedule !== 'custom') add('Apps', S.appsBox, { on: !!(S.onStage && S.onStage.kind === 'item'), off: unpin, offLabel: 'Take down' });
+    add('Breakouts', S.breakTool && S.breakTool.parentNode === pane ? S.breakTool : null); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take it down' });
+    if (S.appsBox && S.appsBox.childElementCount && S.cohort.schedule !== 'custom') add('Apps', S.appsBox, { on: !!(S.onStage && S.onStage.kind === 'item'), off: unpin, offLabel: 'Take it down' });
     var modelUp = showing === 'page' && window.ModelPicker && room.page && window.ModelPicker.isModel(room.page.url);
-    add('Show a website', S.svcSite, { on: showing === 'page' && !modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
-    add('Give everyone a model', S.svcModel, { on: !!modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
+    add('Show a website', S.svcSite, { on: showing === 'page' && !modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take it down' });
+    add('Give everyone a model', S.svcModel, { on: !!modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take it down' });
     add('A clock', S.svcClock, { on: !!(room.on && room.clock), off: function () { S.svc.send({ t: 'clock', seconds: 0 }); }, offLabel: 'Stop' });
-    add('Show a video', S.svcVideo, { on: showing === 'video', off: function () { S.svc.send({ t: 'video', off: true }); }, offLabel: 'Take down' });
-    add('Propose and vote', S.svcVote, { on: showing === 'board', off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
+    add('Show a video', S.svcVideo, { on: showing === 'video', off: function () { S.svc.send({ t: 'video', off: true }); }, offLabel: 'Take it down' });
+    add('Propose and vote', S.svcVote, { on: showing === 'board', off: function () { S.svc.takeDown(); }, offLabel: 'Take it down' });
     // Stances turn on and off from their tile, with nothing to open.
     if (S.svc && S.svc.stancesOpen) {
       S.stanceTile = S.stanceTile || el('div');
@@ -3578,7 +3580,7 @@
       var name = head && head.firstChild ? head.firstChild.textContent.trim() : '';
       var on = name === 'A card for everyone' ? !!st.card : name === 'Recording' ? !!S.recording : false;
       var off = name === 'A card for everyone' && st.card && S.signals.clearKind ? function () { S.signals.clearKind('card'); } : null;
-      if (head && !d.hidden && name !== 'The thread') add(name, d, { on: on, off: off, offLabel: 'Take down' });
+      if (head && !d.hidden && name !== 'The thread') add(name, d, { on: on, off: off, offLabel: 'Take it down' });
     });
     return { pane: pane, list: out };
   }

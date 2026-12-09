@@ -237,7 +237,7 @@
     return minutes ? new Date(at(now) + minutes * MINUTE).toISOString() : null;
   }
 
-  // Five more minutes: from the current end, or from now if it has passed.
+  // Add 5 minutes: from the current end, or from now if it has passed.
   function extend(ends, minutes, now) {
     var t = at(now), end = ms(ends);
     return new Date(Math.max(end == null ? t : end, t) + minutes * MINUTE).toISOString();
@@ -312,10 +312,10 @@
   // awaiting Ben's review.
   var CONTROLS_HTML = [
     "<div class=\"signal-control\" data-cue=\"rooms\">",
-    "  <h3>Rehearsal rooms</h3>",
+    "  <h3>Breakout rooms</h3>",
     "  <div data-sig-rooms-idle>",
     "    <div class=\"inline-form\">",
-    "      <label>Minutes in the rehearsal rooms, if you want a clock",
+    "      <label>Minutes in the rooms, if you want a clock",
     "        <input type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"3\" data-sig-rooms-minutes>",
     "      </label>",
     "    </div>",
@@ -327,7 +327,7 @@
     "  </div>",
     "  <div data-sig-rooms-live hidden>",
     "    <p class=\"signal-now\" data-sig-rooms-now></p>",
-    "    <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-rooms-back>Call everyone back now</button><button class=\"ctl\" type=\"button\" data-sig-rooms-more>Five more minutes</button></div>",
+    "    <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-rooms-back>Call everyone back now</button><button class=\"ctl\" type=\"button\" data-sig-rooms-more>Add 5 minutes</button></div>",
     "  </div>",
     "  <div data-sig-back-live hidden>",
     "    <p class=\"signal-now\">Everyone sees “Come back to the main room” for ten minutes.</p>",

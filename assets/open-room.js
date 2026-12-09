@@ -216,7 +216,7 @@
       var lab = el('label', 'check open-check'), cb = el('input');
       cb.type = 'checkbox'; cb.checked = on;
       cb.addEventListener('change', function () { setKeep(cb.checked); });
-      lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in the file'));
+      lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in its Drive file'));
       box.appendChild(lab);
       if (on && !window.MyDrive.held()) {
         box.appendChild(btn('Connect Google Drive', 'tonal', function () {
@@ -442,7 +442,7 @@
       t.appendChild(el('span', 'open-label', 'Session'));
       t.appendChild(el('span', 'open-session-name', (plan && plan.title) || room.title || 'Your session'));
       bar.appendChild(t);
-      var b = btn(picking ? 'Close' : 'Change', 'text small', function () { picking = !picking; nowKey = null; drawNow(); });
+      var b = btn(picking ? 'Close' : 'Run another session', 'text small', function () { picking = !picking; nowKey = null; drawNow(); });
       b.setAttribute('aria-expanded', String(picking));
       bar.appendChild(b);
       pane.appendChild(bar);
@@ -537,7 +537,6 @@
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
       });
-      C.run.appendChild(btn('Put the session away', 'text', function () { plan = null; put(PLAN, ''); put(RUNF, ''); nowKey = null; drawNow(); }));
     }
     // Show your work: the offers, by name, each one a button that puts it on
     // the stage (room-logic.js 'works', 'work', 'feature').
@@ -552,7 +551,7 @@
         var who = el('span'); who.appendChild(el('strong', null, w.name || 'Someone'));
         who.appendChild(el('span', 'small open-work-url', ' ' + w.url.replace(/^https:\/\//, '')));
         li.appendChild(who);
-        var b = btn(on ? 'On the stage' : 'Show', 'outline small', function () {
+        var b = btn(on ? 'On the stage' : 'Show it', 'outline small', function () {
           canFrame(w.url).then(function (c) { if (c.ok) send({ t: 'feature', id: w.id }); else say(c.text); });
         });
         b.setAttribute('aria-pressed', String(!!on));
@@ -642,7 +641,7 @@
         ol.appendChild(li);
       });
       box.appendChild(ol);
-      if (host) box.appendChild(btn('Bring everyone back', 'outline', function () {
+      if (host) box.appendChild(btn('End breakouts', 'outline', function () {
         send({ t: 'groups', open: false });
         // A planned In groups part started the rooms' clock; coming back ends it.
         var gp = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups';
@@ -1508,7 +1507,7 @@
         pane.appendChild(g);
       }
       var f = el('form', 'open-add is-stack');
-      var t = field('input', 'Its name'); t.maxLength = 120;
+      var t = field('input', 'The workbook’s name'); t.maxLength = 120;
       var qs = field('textarea', 'Questions, one per line'); qs.rows = 4;
       f.appendChild(t); f.appendChild(qs);
       var s = PC.submit('Give everyone this workbook', 'primary'); f.appendChild(s);
@@ -1696,7 +1695,7 @@
         if (!p.value.trim()) return (line.textContent = 'Say what everyone should propose first.');
         send({ t: 'board', prompt: p.value }); done();
       }));
-      pane.appendChild(btn('Questions for everyone', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
+      pane.appendChild(btn('Ask for questions', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
     }
     // Show a website: the host's own sites to choose from, or any link pasted
     // whole. A link is read the way it was meant (RoomLib.siteOf): a GitHub

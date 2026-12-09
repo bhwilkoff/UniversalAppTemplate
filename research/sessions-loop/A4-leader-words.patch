@@ -1,0 +1,236 @@
+diff --git a/ADDON-DESIGN.md b/ADDON-DESIGN.md
+index 1e17131..b502ff5 100644
+--- a/ADDON-DESIGN.md
++++ b/ADDON-DESIGN.md
+@@ -63,7 +63,7 @@ Leader, Session tab
+ ```
+ 
+ 1. **The Session tab is the part on now.** From the top: what to say (the notes, in a box that scrolls on its own), this part's own actions, the room as this part needs it, then the run of show. Nothing else.
+-2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and Bring everyone back. A leader never looks in Tools for what the plan already says this part does.
++2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and End breakouts. A leader never looks in Tools for what the plan already says this part does.
+ 3. **The run of show is compact:** one line per part (number, kind, title, minutes), the current one marked, done ones checked. Pressing one asks before going there when the current part still has answers coming.
+ 4. **No authoring in the panel.** Writing slides, questions, and parts happens on the Plan page. In a session the panel offers only **Change this part**, the menu on the part's heading: the part's minutes (a stepper of minus one, plus one, and plus five), its timer, and what the stage shows right now (the part itself, the board, or someone's work, as a segmented control). It was called Adjust until Ben asked, December 4, 2026, "Why are we using words like 'this part' or adjust in the sidebar?" "Edit this part" with the slide Markdown and the slide-type buttons leaves the panel; a link opens the part on the Plan page in a new tab.
+ 5. **Before the session**, the card is "Before you start": the stage (on or off), recording (on or off), and the bar's one button, Start the session. No count of who has the panel open until someone does.
+@@ -198,7 +198,7 @@ A learner asks from Now, where Ask your leader for always sits, or with Ask on t
+ 
+ Ask your leader stays private. Questions for everyone is the public version: everyone writes the questions they want answered, everyone votes, and the class takes them in the order the room chose (research/sessions-loop/R3-platforms.md, "Learners write, the class votes": Slido Q&A, built as our Propose and vote).
+ 
+-1. **A preset of Propose and vote, not a new tool.** Propose and vote offers Questions for everyone, which opens it with the prompt "What would you like to ask?". Questions are listed unnamed, most votes first, as ideas are.
++1. **A preset of Propose and vote, not a new tool.** Propose and vote offers Questions for everyone, behind the button Ask for questions, which opens it with the prompt "What would you like to ask?". Questions are listed unnamed, most votes first, as ideas are.
+ 2. **The leader takes one at a time.** Each question in the host's list has Answer now, which puts it on every stage as a card; Back to the questions returns the list to the stage, and Done takes an answered question off it.
+ 3. **Nothing about who asked.** The stage shows the question's words only, as the list does.
+ 
+diff --git a/assets/addon.js b/assets/addon.js
+index 2812be7..bb1bfa8 100644
+--- a/assets/addon.js
++++ b/assets/addon.js
+@@ -3154,6 +3154,8 @@
+ 
+   // Anything a leader can do, a learner can ask for, and a leader decides.
+   var ASKS = { question: 'a question for everyone', card: 'a message on the stage', board: 'the board', breakouts: 'breakouts', other: 'their own question', help: 'you to come to their room' };
++  // What the leader's button does for each ask, in the words of what happens (doRequest).
++  var DO_ASK = { question: 'Ask everyone', card: 'Put it on the stage', board: 'Put the board on the main stage', breakouts: 'Set up breakout rooms' };
+   // The room a help request came from: the asker's breakout group.
+   function helpGroup(r) {
+     return S.groups.filter(function (g) { return g.breakout && (g.group_members || []).some(function (m) { return m.user_id === r.user_id; }); })[0]
+@@ -3478,7 +3480,7 @@
+           S.signals.send('card', { body: String(r.body).slice(0, 400), ends_at: new Date(Date.now() + 300000).toISOString() }, el('span'));
+           decide(r, 'done');
+         }));
+-      } else acts.appendChild(button('Do it', 'tonal small', function () { doRequest(r); }));
++      } else acts.appendChild(button(DO_ASK[r.kind] || 'Do it', 'tonal small', function () { doRequest(r); }));
+       if (r.kind !== 'help') { var later = button('Not now', 'icon small p2-ask-later', function () { decide(r, 'declined'); }); acts.appendChild(later); }
+       box.appendChild(row);
+     });
+@@ -3559,14 +3561,14 @@
+     function unpin() { setPin(null); }
+     add('Main stage', S.stageTools, { on: !!S.stageOn }); add('Ask a question', S.askTool, { on: asked, off: newest ? function () { if (S.onStage && S.onStage.id === newest.id) setPin(null); changeCheck(newest, { state: 'closed' }); } : null, offLabel: 'Close it' });
+     // While a breakout part's card carries the rooms tool, every use of it is there.
+-    add('Breakouts', S.breakTool && S.breakTool.parentNode === pane ? S.breakTool : null); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take down' });
+-    if (S.appsBox && S.appsBox.childElementCount && S.cohort.schedule !== 'custom') add('Apps', S.appsBox, { on: !!(S.onStage && S.onStage.kind === 'item'), off: unpin, offLabel: 'Take down' });
++    add('Breakouts', S.breakTool && S.breakTool.parentNode === pane ? S.breakTool : null); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take it down' });
++    if (S.appsBox && S.appsBox.childElementCount && S.cohort.schedule !== 'custom') add('Apps', S.appsBox, { on: !!(S.onStage && S.onStage.kind === 'item'), off: unpin, offLabel: 'Take it down' });
+     var modelUp = showing === 'page' && window.ModelPicker && room.page && window.ModelPicker.isModel(room.page.url);
+-    add('Show a website', S.svcSite, { on: showing === 'page' && !modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
+-    add('Give everyone a model', S.svcModel, { on: !!modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
++    add('Show a website', S.svcSite, { on: showing === 'page' && !modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take it down' });
++    add('Give everyone a model', S.svcModel, { on: !!modelUp, off: function () { S.svc.takeDown(); }, offLabel: 'Take it down' });
+     add('A clock', S.svcClock, { on: !!(room.on && room.clock), off: function () { S.svc.send({ t: 'clock', seconds: 0 }); }, offLabel: 'Stop' });
+-    add('Show a video', S.svcVideo, { on: showing === 'video', off: function () { S.svc.send({ t: 'video', off: true }); }, offLabel: 'Take down' });
+-    add('Propose and vote', S.svcVote, { on: showing === 'board', off: function () { S.svc.takeDown(); }, offLabel: 'Take down' });
++    add('Show a video', S.svcVideo, { on: showing === 'video', off: function () { S.svc.send({ t: 'video', off: true }); }, offLabel: 'Take it down' });
++    add('Propose and vote', S.svcVote, { on: showing === 'board', off: function () { S.svc.takeDown(); }, offLabel: 'Take it down' });
+     // Stances turn on and off from their tile, with nothing to open.
+     if (S.svc && S.svc.stancesOpen) {
+       S.stanceTile = S.stanceTile || el('div');
+@@ -3578,7 +3580,7 @@
+       var name = head && head.firstChild ? head.firstChild.textContent.trim() : '';
+       var on = name === 'A card for everyone' ? !!st.card : name === 'Recording' ? !!S.recording : false;
+       var off = name === 'A card for everyone' && st.card && S.signals.clearKind ? function () { S.signals.clearKind('card'); } : null;
+-      if (head && !d.hidden && name !== 'The thread') add(name, d, { on: on, off: off, offLabel: 'Take down' });
++      if (head && !d.hidden && name !== 'The thread') add(name, d, { on: on, off: off, offLabel: 'Take it down' });
+     });
+     return { pane: pane, list: out };
+   }
+diff --git a/assets/cohort-room.js b/assets/cohort-room.js
+index 370fa13..b46e51b 100644
+--- a/assets/cohort-room.js
++++ b/assets/cohort-room.js
+@@ -156,7 +156,7 @@
+       f.appendChild(p); f.appendChild(s);
+       f.addEventListener('submit', function (e) { e.preventDefault(); if (p.value.trim()) send({ t: 'board', prompt: p.value }); });
+       box.appendChild(f);
+-      if (!open) box.appendChild(btn('Questions for everyone', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
++      if (!open) box.appendChild(btn('Ask for questions', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); }));
+       if (room && room.board && !open) box.appendChild(btn('Show it again', 'outline small', function () { send({ t: 'show', show: 'board' }); }));
+       // While a question from the list is answered on the stage, the list stays.
+       var answering = !!(room && room.on && room.show === 'card' && (room.notes || []).some(function (n) { return n.text === room.card; }));
+diff --git a/assets/open-room.js b/assets/open-room.js
+index 2861406..dd63e3a 100644
+--- a/assets/open-room.js
++++ b/assets/open-room.js
+@@ -216,7 +216,7 @@
+       var lab = el('label', 'check open-check'), cb = el('input');
+       cb.type = 'checkbox'; cb.checked = on;
+       cb.addEventListener('change', function () { setKeep(cb.checked); });
+-      lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in the file'));
++      lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in its Drive file'));
+       box.appendChild(lab);
+       if (on && !window.MyDrive.held()) {
+         box.appendChild(btn('Connect Google Drive', 'tonal', function () {
+@@ -442,7 +442,7 @@
+       t.appendChild(el('span', 'open-label', 'Session'));
+       t.appendChild(el('span', 'open-session-name', (plan && plan.title) || room.title || 'Your session'));
+       bar.appendChild(t);
+-      var b = btn(picking ? 'Close' : 'Change', 'text small', function () { picking = !picking; nowKey = null; drawNow(); });
++      var b = btn(picking ? 'Close' : 'Run another session', 'text small', function () { picking = !picking; nowKey = null; drawNow(); });
+       b.setAttribute('aria-expanded', String(picking));
+       bar.appendChild(b);
+       pane.appendChild(bar);
+@@ -552,7 +552,7 @@
+         var who = el('span'); who.appendChild(el('strong', null, w.name || 'Someone'));
+         who.appendChild(el('span', 'small open-work-url', ' ' + w.url.replace(/^https:\/\//, '')));
+         li.appendChild(who);
+-        var b = btn(on ? 'On the stage' : 'Show', 'outline small', function () {
++        var b = btn(on ? 'On the stage' : 'Show it', 'outline small', function () {
+           canFrame(w.url).then(function (c) { if (c.ok) send({ t: 'feature', id: w.id }); else say(c.text); });
+         });
+         b.setAttribute('aria-pressed', String(!!on));
+@@ -642,7 +642,7 @@
+         ol.appendChild(li);
+       });
+       box.appendChild(ol);
+-      if (host) box.appendChild(btn('Bring everyone back', 'outline', function () {
++      if (host) box.appendChild(btn('End breakouts', 'outline', function () {
+         send({ t: 'groups', open: false });
+         // A planned In groups part started the rooms' clock; coming back ends it.
+         var gp = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups';
+@@ -1508,7 +1508,7 @@
+         pane.appendChild(g);
+       }
+       var f = el('form', 'open-add is-stack');
+-      var t = field('input', 'Its name'); t.maxLength = 120;
++      var t = field('input', 'The workbook’s name'); t.maxLength = 120;
+       var qs = field('textarea', 'Questions, one per line'); qs.rows = 4;
+       f.appendChild(t); f.appendChild(qs);
+       var s = PC.submit('Give everyone this workbook', 'primary'); f.appendChild(s);
+@@ -1696,7 +1696,7 @@
+         if (!p.value.trim()) return (line.textContent = 'Say what everyone should propose first.');
+         send({ t: 'board', prompt: p.value }); done();
+       }));
+-      pane.appendChild(btn('Questions for everyone', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
++      pane.appendChild(btn('Ask for questions', 'outline small', function () { send({ t: 'board', prompt: R.QUESTIONS }); done(); }));
+     }
+     // Show a website: the host's own sites to choose from, or any link pasted
+     // whole. A link is read the way it was meant (RoomLib.siteOf): a GitHub
+diff --git a/assets/panel-controls.js b/assets/panel-controls.js
+index 1c0ced7..fa2209c 100644
+--- a/assets/panel-controls.js
++++ b/assets/panel-controls.js
+@@ -51,7 +51,7 @@
+     'Send my answer': 'paper-plane-right', 'Change my answer': 'pencil-simple', 'Send my order': 'paper-plane-right', 'Change my order': 'pencil-simple',
+     'Move up': 'arrow-up', 'Move down': 'arrow-down', 'Pick': 'push-pin', 'Pick again': 'shuffle', 'Feature them': 'user-focus',
+     'Previous answer': 'caret-left', 'Next answer': 'caret-right', 'Save the change': 'floppy-disk', 'Answer now': 'megaphone', 'Back to the questions': 'arrow-u-up-left',
+-    'Questions for everyone': 'question', 'Ask for ideas': 'lightbulb', 'Propose': 'paper-plane-right', 'Ask': 'paper-plane-right', 'Change the prompt': 'pencil-simple',
++    'Ask for questions': 'question', 'Ask for ideas': 'lightbulb', 'Propose': 'paper-plane-right', 'Ask': 'paper-plane-right', 'Change the prompt': 'pencil-simple',
+     'Remove every question': 'trash-simple', 'Remove every idea': 'trash-simple', 'Clear the questions': 'eraser', 'Clear the ideas': 'eraser', 'Remove': 'trash-simple',
+     // Showing work
+     'Bring up': 'user-focus', 'I have shown it': 'check', 'They have shown it': 'check', 'Ask to show my work': 'hand-palm', 'Take my name off the list': 'x',
+@@ -61,10 +61,10 @@
+     'Send': 'paper-plane-right', 'Take it back': 'arrow-counter-clockwise', 'I answered it': 'check', 'Do it': 'check', 'Go to the room': 'door-open',
+     'Ask your leader to come': 'hand-waving', 'I am here': 'check', 'We are fine now': 'check',
+     // Rooms
+-    'Launch breakouts': 'users-three', 'Send everyone to a room': 'users-three', 'Send everyone to their rooms': 'users-three', 'Send them': 'paper-plane-right',
++    'Launch breakouts': 'users-three', 'Set up breakout rooms': 'users-three', 'Send everyone to a room': 'users-three', 'Send everyone to their rooms': 'users-three', 'Send them': 'paper-plane-right',
+     'Launch the cohort’s groups': 'users-three', 'Same rooms as last time': 'arrow-counter-clockwise', 'Practice with pretend learners': 'users',
+     'Keep these groups': 'check', 'Move': 'arrows-left-right', 'Visit': 'door-open', 'Join your room': 'door-open', 'Join your group’s room': 'door-open', 'Visit its room': 'door-open',
+-    'Call everyone back': 'megaphone', 'Call everyone back now': 'megaphone', 'Bring everyone back': 'megaphone', 'Add 5 minutes': 'plus', 'Five more minutes': 'plus',
++    'Call everyone back': 'megaphone', 'Call everyone back now': 'megaphone', 'Add 5 minutes': 'plus',
+     'End breakouts': 'stop-circle', 'End practice': 'stop-circle', 'Send to every room': 'paper-plane-right', 'Use the saved links now': 'link',
+     'Back to the main room': 'arrow-u-up-left', 'The main room': 'arrow-u-up-left', 'Put our board on the stage': 'projector-screen', 'Mark it to show': 'push-pin',
+     'Start the first turn': 'play', 'Next step': 'arrow-right', 'Start the turns again': 'arrow-counter-clockwise', 'Make its board': 'palette', 'The room’s board': 'palette',
+diff --git a/assets/panel-frame.js b/assets/panel-frame.js
+index 45aa0c9..6e2751e 100644
+--- a/assets/panel-frame.js
++++ b/assets/panel-frame.js
+@@ -99,7 +99,7 @@
+     var bar = el('footer', 'p2-bar');
+     // Back is the icon every app uses for it; Next names the next step, with
+     // its arrow after the words.
+-    var back = C.b('Previous part', 'icon p2-back', null, { icon: 'caret-left' });
++    var back = C.b('Back', 'icon p2-back', null, { icon: 'caret-left' });
+     // Next is the Session tab's filled button; it yields to a tool's own
+     // action in view (rank 0; Controls in the panel, rule 12).
+     var next = C.b('Next', 'primary p2-next', null, { trail: true, icon: 'arrow-right', rank: 0 });
+diff --git a/assets/signals-lib.js b/assets/signals-lib.js
+index af61c2b..16e1499 100644
+--- a/assets/signals-lib.js
++++ b/assets/signals-lib.js
+@@ -237,7 +237,7 @@
+     return minutes ? new Date(at(now) + minutes * MINUTE).toISOString() : null;
+   }
+ 
+-  // Five more minutes: from the current end, or from now if it has passed.
++  // Add 5 minutes: from the current end, or from now if it has passed.
+   function extend(ends, minutes, now) {
+     var t = at(now), end = ms(ends);
+     return new Date(Math.max(end == null ? t : end, t) + minutes * MINUTE).toISOString();
+@@ -312,10 +312,10 @@
+   // awaiting Ben's review.
+   var CONTROLS_HTML = [
+     "<div class=\"signal-control\" data-cue=\"rooms\">",
+-    "  <h3>Rehearsal rooms</h3>",
++    "  <h3>Breakout rooms</h3>",
+     "  <div data-sig-rooms-idle>",
+     "    <div class=\"inline-form\">",
+-    "      <label>Minutes in the rehearsal rooms, if you want a clock",
++    "      <label>Minutes in the rooms, if you want a clock",
+     "        <input type=\"text\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"3\" data-sig-rooms-minutes>",
+     "      </label>",
+     "    </div>",
+@@ -327,7 +327,7 @@
+     "  </div>",
+     "  <div data-sig-rooms-live hidden>",
+     "    <p class=\"signal-now\" data-sig-rooms-now></p>",
+-    "    <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-rooms-back>Call everyone back now</button><button class=\"ctl\" type=\"button\" data-sig-rooms-more>Five more minutes</button></div>",
++    "    <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-rooms-back>Call everyone back now</button><button class=\"ctl\" type=\"button\" data-sig-rooms-more>Add 5 minutes</button></div>",
+     "  </div>",
+     "  <div data-sig-back-live hidden>",
+     "    <p class=\"signal-now\">Everyone sees “Come back to the main room” for ten minutes.</p>",
+diff --git a/tools/test/panel-controls.test.mjs b/tools/test/panel-controls.test.mjs
+index dd37161..bd858e1 100644
+--- a/tools/test/panel-controls.test.mjs
++++ b/tools/test/panel-controls.test.mjs
+@@ -105,9 +105,9 @@ test('an icon alone always has words: an aria-label and a tooltip', () => {
+   assert.equal(s.icon, 'question');
+   assert.throws(() => C.spec({ variant: 'icon', icon: 'x' }));
+   assert.throws(() => C.spec({ label: 'Something with no icon', variant: 'icon' }));
+-  const html = C.html({ label: 'Previous part', variant: 'icon', icon: 'caret-left' });
+-  assert.match(html, /aria-label="Previous part"/);
+-  assert.match(html, /title="Previous part"/);
++  const html = C.html({ label: 'Back', variant: 'icon', icon: 'caret-left' });
++  assert.match(html, /aria-label="Back"/);
++  assert.match(html, /title="Back"/);
+   assert.doesNotMatch(html, /ctl-label/);
+   // No panel draws an icon-only button by hand: a glyph or an empty label
+   // ('?', '×', '✓', '') on a button made outside PanelControls.

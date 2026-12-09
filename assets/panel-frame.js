@@ -99,7 +99,7 @@
     var bar = el('footer', 'p2-bar');
     // Back is the icon every app uses for it; Next names the next step, with
     // its arrow after the words.
-    var back = C.b('Previous part', 'icon p2-back', null, { icon: 'caret-left' });
+    var back = C.b('Back', 'icon p2-back', null, { icon: 'caret-left' });
     // Next is the Session tab's filled button; it yields to a tool's own
     // action in view (rank 0; Controls in the panel, rule 12).
     var next = C.b('Next', 'primary p2-next', null, { trail: true, icon: 'arrow-right', rank: 0 });
