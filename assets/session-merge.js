@@ -81,7 +81,7 @@
 
   // The session's "Before the session" fields, each picked on its own. A side
   // without an about (a file from before it existed) counts as an empty one.
-  var ABOUT = { outcomes: ['the outcomes', []], before: ['what to do before', ''], items: ['what to open before', []], notes: ['the notes', ''] };
+  var ABOUT = { outcomes: ['the outcomes', []], before: ['what to do before', ''], items: ['what to open before', []], purpose: ['the purpose', ''], who: ['who it is for', ''], good: ['what is good to know', ''], notes: ['the notes', ''] };
   function mergeAbout(b, m, t, both) {
     b = b && typeof b === 'object' ? b : {}; m = m && typeof m === 'object' ? m : {}; t = t && typeof t === 'object' ? t : {};
     var out = {}, keys = {};

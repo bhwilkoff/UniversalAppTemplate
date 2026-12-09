@@ -4688,3 +4688,9 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-prework-add { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .plan-prework-link { display: flex; gap: var(--space-1); flex: 1; min-width: 14rem; }
 .plan-prework-link input { flex: 1; min-width: 0; }
+
+/* About this session (PLAN-DESIGN.md): optional marks, the purpose's cue, When's row. */
+.plan-optional { font-weight: 400; opacity: .7; }
+.plan-field-cue { font-size: var(--text-small, .875rem); opacity: .75; }
+.plan-when-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.plan-prework { display: grid; gap: var(--space-2); margin-top: var(--space-2); }

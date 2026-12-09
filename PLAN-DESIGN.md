@@ -309,3 +309,28 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
    is open.
 6. A kind's name is the same here, in the add-on, and in the lexicon.
 7. Every save keeps the file's keys the editor does not own (The file).
+
+
+## About this session (Ben, December 9, 2026)
+
+The plan's first page, once called Before the session and now **About this session** in the run of show, settles seven things before anything else. The research is in `research/sessions-loop/A2-first-page.md`. In order:
+1. **The title** ("Name this session").
+2. **Purpose.** The placeholder is "What will we figure out together?", with a cue: "A question you will explore together works well, like 'What makes a problem worth solving?'" Ben: "I like the idea of a question (or essential questions for the session), but "one question" will likely not make any sense to someone who doesn't plan sessions this way. The "purpose" is something everyone will understand, but the help text or other cues should help people to develop those essential questions."
+3. **By the end, everyone will**, with up to 5 lines.
+4. **Who it's for** (optional).
+5. **Before you come**: the text, then the Drive items and links.
+6. **Good to know** (optional): cameras, devices, access.
+7. **When**, with the length as a select ("for 60 minutes") and "Ends <time>".
+
+Ben: "Let's do the seven fields but make The Who is it for and good to know fields optional. Also, let's make sure the language we use for those fields is dialed in. They should make sense to anyone casually reading them."
+
+The invitation reads, in order:
+- the purpose;
+- "For:" who it's for;
+- "By the end, you will:";
+- "Before you come:", with the items;
+- "What happens:", one line per part with its minutes, title, and a kind word ("in breakouts", "everyone answers", "everyone votes", "on your own", "drawing together"). Ben chose titles, minutes, and kind words. The leader writes nothing extra;
+- "Good to know:";
+- the join line.
+
+Your notes stay at the bottom, marked for editors only. The file keeps `about.purpose`, `about.who`, and `about.good` only when written, so older files read as unchanged.

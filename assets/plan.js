@@ -101,6 +101,7 @@
     var items = window.PreworkLib ? window.PreworkLib.clean(a.items) : [];
     // Kept only when there are some, so a file from before them reads as unchanged.
     if (items.length) out.items = items;
+    ['purpose', 'who', 'good'].forEach(function (k) { var t = String(a[k] || ''); if (t.trim()) out[k] = t.slice(0, k === 'who' ? 200 : 600); });
     return out;
   }
   function partIndex(id) { for (var i = 0; i < plan.parts.length; i++) if (plan.parts[i].id === id) return i; return -1; }
@@ -397,7 +398,7 @@
     rail.appendChild(bar);
 
     var list = el('ol', 'plan-rows');
-    list.appendChild(row('about', 'calendar-blank', 'Before the session', aboutLine(), '', 'say'));
+    list.appendChild(row('about', 'calendar-blank', 'About this session', aboutLine(), '', 'say'));
     plan.parts.forEach(function (p, i) {
       // The second line names the kind only under a title of its own.
       var named = p.title && p.title !== K[p.kind].name;
@@ -970,14 +971,30 @@
   // goes into a calendar event the host makes in their own Google Calendar
   // (its own event page, filled in; no permission asked, nothing kept here).
   var me = null, invitePaint = null;
+  // The invitation, as people coming read it (PLAN-DESIGN.md, About this
+  // session): the purpose, who it is for, what they leave with, what to do
+  // before, what happens (from the run of show), and what is good to know.
+  var AGENDA_WORDS = { groups: 'in breakouts', workbook: 'on your own', question: 'everyone answers', board: 'everyone votes', draw: 'drawing together' };
+  function agenda() {
+    return plan.parts.map(function (p) {
+      var m = minutes(p), name = (p.title || (K[p.kind] && K[p.kind].name) || '').trim(), w = AGENDA_WORDS[p.kind];
+      return (m ? m + ' min  ' : '') + name + (w && name.toLowerCase().indexOf(w) < 0 ? ', ' + w : '');
+    }).filter(function (l) { return l.trim(); });
+  }
   function invitation() {
     var a = about(plan.about), outs = a.outcomes.map(function (o) { return o.trim(); }).filter(Boolean), out = [];
-    if (outs.length) { out.push('In this session, you will be able to:'); outs.forEach(function (o) { out.push('• ' + o); }); out.push(''); }
+    if (a.purpose) { out.push(a.purpose.trim()); out.push(''); }
+    if (a.who) { out.push('For: ' + a.who.trim()); out.push(''); }
+    if (outs.length) { out.push('By the end, you will:'); outs.forEach(function (o) { out.push('• ' + o); }); out.push(''); }
     var opens = window.PreworkLib ? window.PreworkLib.lines(a.items) : [];
-    if (a.before.trim() || opens.length) { out.push('Before the session:'); if (a.before.trim()) out.push(a.before.trim()); opens.forEach(function (l) { out.push(l); }); out.push(''); }
+    if (a.before.trim() || opens.length) { out.push('Before you come:'); if (a.before.trim()) out.push(a.before.trim()); opens.forEach(function (l) { out.push(l); }); out.push(''); }
+    var ag = agenda();
+    if (ag.length) { out.push('What happens:'); ag.forEach(function (l) { out.push(l); }); out.push(''); }
+    if (a.good) { out.push('Good to know:'); out.push(a.good.trim()); out.push(''); }
     out.push('In the call, join the Human Shaped activity when it starts. On a phone, open humanshaped.org/room.');
     return out.join('\n');
   }
+
   // The session's calendar event (PLAN-DESIGN.md, Before the session): made
   // through Calendar with its own Meet call, which is kept in the file as the
   // session's call (extra.call) and is the first way to Run in Meet.
@@ -1030,9 +1047,8 @@
   // What people open before: Drive items (Google's picker) and links, each a
   // row with its kind's icon, its name, and Remove (PLAN-DESIGN.md).
   function preworkItems(a) {
-    var W = window.PreworkLib, wrap = el('div', 'plan-field plan-prework');
+    var W = window.PreworkLib, wrap = el('div', 'plan-prework');
     if (!Array.isArray(a.items)) a.items = [];
-    wrap.appendChild(el('span', 'plan-label', 'What to open before'));
     var list = el('ul', 'plan-prework-list'), adder = el('div', 'actions plan-prework-add');
     function draw() {
       list.replaceChildren();
@@ -1075,7 +1091,6 @@
     // The session's title is the first thing on its first page (Ben, December 9,
     // 2026: "It should be obvious that this is the first thing to do"); the
     // header's title is the same field, kept in step.
-    v.appendChild(el('p', 'plan-label plan-about-kicker', 'Before the session'));
     var nameIn = el('input', 'plan-part-title-input plan-about-title plan-about-name');
     nameIn.maxLength = 120; nameIn.autocomplete = 'off'; nameIn.placeholder = 'Name this session'; nameIn.setAttribute('aria-label', 'Session title');
     nameIn.setAttribute('data-plan-about-title', ''); nameIn.value = plan.title || '';
@@ -1083,18 +1098,40 @@
     v.appendChild(nameIn);
     if (!(plan.title || '').trim()) setTimeout(function () { if (document.activeElement === document.body || !document.activeElement) nameIn.focus(); });
     var box = el('div', 'plan-fields plan-about'); v.appendChild(box);
+    // Seven things settled up front (Ben, December 9, 2026; research in
+    // research/sessions-loop/A2-first-page.md): the name, the purpose, what
+    // everyone leaves with, who it is for, what to do before, what is good to
+    // know, and when. What happens comes from the run of show.
+    function optional(f) { var l = f.querySelector('.plan-label'); if (l) l.appendChild(el('span', 'plan-optional', ' (optional)')); return f; }
+    var pf = field('Purpose', text(a.purpose || '', 600, function (val) { a.purpose = val; paintInvite(); }, { long: true, rows: 2, placeholder: 'What will we figure out together?' }));
+    pf.appendChild(el('span', 'plan-field-cue', 'A question you will explore together works well, like \u201cWhat makes a problem worth solving?\u201d'));
+    box.appendChild(pf);
     var oh = el('div', 'plan-field');
-    oh.appendChild(el('span', 'plan-label', 'What people will be able to do'));
-    oh.appendChild(el('span', 'plan-field-note', 'On the main stage as people arrive, and in the invitation.'));
+    oh.appendChild(el('span', 'plan-label', 'By the end, everyone will'));
     var mount = el('div', 'plan-outcomes'); oh.appendChild(mount); box.appendChild(oh);
-    var rows = U.editRows(mount, { fields: [{ key: 'o', label: 'Outcome', max: 200 }], rows: (a.outcomes.length ? a.outcomes : ['']).map(function (o) { return { o: o }; }), add: 'Add an outcome', most: 12 });
+    var rows = U.editRows(mount, { fields: [{ key: 'o', label: 'By the end, everyone will', max: 200 }], rows: (a.outcomes.length ? a.outcomes : ['']).map(function (o) { return { o: o }; }), add: 'Add a line', most: 5 });
     function sync() { a.outcomes = rows.get().map(function (r) { return r.o || ''; }); keep(); drawRail(); paintInvite(); }
     mount.addEventListener('input', sync);
     mount.addEventListener('click', function () { setTimeout(sync); });
-    var bf = field('What to do before', text(a.before, 2000, function (val) { a.before = val; paintInvite(); }, { long: true, rows: 3, placeholder: 'Read this short piece and bring one question' }));
-    bf.insertBefore(el('span', 'plan-field-note', 'In the invitation.'), bf.children[1]);
+    box.appendChild(optional(field('Who it\u2019s for', text(a.who || '', 200, function (val) { a.who = val; paintInvite(); }, { placeholder: 'Teachers trying their first app' }))));
+    // A div, not a label: it holds the picker's buttons and the link field.
+    var bf = el('div', 'plan-field'), bt = text(a.before, 2000, function (val) { a.before = val; paintInvite(); }, { long: true, rows: 2, placeholder: 'Read this short piece and bring one question' });
+    bt.setAttribute('aria-label', 'Before you come');
+    bf.appendChild(el('span', 'plan-label', 'Before you come')); bf.appendChild(bt); bf.appendChild(preworkItems(a));
     box.appendChild(bf);
-    box.appendChild(preworkItems(a));
+    box.appendChild(optional(field('Good to know', text(a.good || '', 600, function (val) { a.good = val; paintInvite(); }, { long: true, rows: 2, placeholder: 'Cameras are welcome, not required. A laptop works best.' }))));
+    var whenF = el('div', 'plan-field plan-invite-when');
+    whenF.appendChild(el('span', 'plan-label', 'When'));
+    var whenRow = el('div', 'plan-when-row');
+    var whenIn = el('input'); whenIn.type = 'datetime-local'; whenIn.value = extra.when || ''; whenIn.setAttribute('aria-label', 'When the session starts');
+    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); paintEnds(); });
+    var lenSel = el('select'); lenSel.setAttribute('aria-label', 'How long');
+    LENGTHS.forEach(function (n) { var o = el('option', null, n + ' minutes'); o.value = n; if ((plan.length || 60) === n) o.selected = true; lenSel.appendChild(o); });
+    lenSel.addEventListener('change', function () { plan.length = +lenSel.value; keep(); drawRail(); paintInvite(); paintEnds(); });
+    var ends = el('span', 'plan-when-ends small');
+    function paintEnds() { var d = extra.when ? new Date(extra.when) : null; ends.textContent = d && !isNaN(d) ? 'Ends ' + new Date(d.getTime() + (plan.length || 60) * 60000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''; }
+    whenRow.appendChild(whenIn); whenRow.appendChild(el('span', null, 'for')); whenRow.appendChild(lenSel); whenRow.appendChild(ends);
+    whenF.appendChild(whenRow); box.appendChild(whenF); paintEnds();
 
     // The invitation, as the people coming will read it in their calendar.
     var inv = el('section', 'plan-invite'); inv.setAttribute('aria-label', 'Invitation');
@@ -1102,11 +1139,6 @@
     var card = el('div', 'plan-invite-card');
     var ct = el('p', 'plan-invite-title'), cd = el('p', 'plan-invite-body');
     card.appendChild(ct); card.appendChild(cd); inv.appendChild(card);
-    var whenF = el('label', 'plan-field plan-invite-when');
-    whenF.appendChild(el('span', 'plan-label', 'When'));
-    var whenIn = el('input'); whenIn.type = 'datetime-local'; whenIn.value = extra.when || '';
-    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); });
-    whenF.appendChild(whenIn); inv.appendChild(whenF);
     var onCal = el('p', 'plan-invite-call small'); inv.appendChild(onCal);
     var acts = el('p', 'actions plan-invite-actions');
     var cal = U.button('', 'btn-primary', makeEvent);
