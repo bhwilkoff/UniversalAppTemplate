@@ -148,6 +148,7 @@
     if (leading && K.started) drawAfter(cohort, session);
     $('[data-after-leading]').hidden = !leading;
     if (K.started) drawStory(cohort, session, leading);
+    if (K.started) drawBoards(cohort, session);
     // Having had rooms opens it, never the date: a rerun or Run it in any
     // call before the scheduled time has rooms too (SESSION-DESIGN.md).
     if (leading) drawRoomsReport(cohort, session);
@@ -195,6 +196,23 @@
     $('[data-recording-note]').hidden = true;
     v.onerror = function () { $('[data-recording-note]').hidden = false; };
     if (v.getAttribute('src') !== play) v.src = play;
+  }
+
+  // Each part's board, under the part's name (ADDON-DESIGN.md, Board
+  // templates, rule 5).
+  function drawBoards(cohort, session) {
+    var sec = $('[data-boards]'), list = $('[data-boards-list]'), B = window.BoardLib;
+    if (!sec || !list || !B || !B.partBoards) return;
+    sec.hidden = true; list.replaceChildren();
+    Promise.all([
+      db.from('boards').select('id, part_key, group_id, created_at, updated_at').eq('session_id', session.id).is('group_id', null),
+      db.from('scenes').select('id, title, position').eq('session_id', session.id)
+    ]).then(function (res) {
+      if (res[0].error || res[1].error) return;
+      var rows = B.partBoards(res[0].data, res[1].data);
+      rows.forEach(function (b) { list.appendChild(el('li')).appendChild(link(b.name, B.link(cohort.slug, session, null, false, null, b.part))); });
+      sec.hidden = !rows.length;
+    }, function () {});
   }
 
   // Breakout rooms that agreed to be recorded (Ben, December 4, 2026): each

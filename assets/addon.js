@@ -3515,13 +3515,7 @@
     var p = partNow();
     return p && p.own && p.kind === 'design' && p.config ? p.config.template || null : null;
   }
-  // The part whose board setting an empty board starts from (BoardTemplates):
-  // an On the board part for the session's board and its rooms' boards, and an
-  // In groups part for each room's own board.
-  function boardPartId(p, groupId) {
-    if (!p || !p.own || !p.id || !p.config || !p.config.board) return null;
-    return p.kind === 'design' || (p.kind === 'rooms' && groupId) ? p.id : null;
-  }
+  function boardPartId(p, groupId) { return A.boardPart(p, groupId); }
   function drawBoardPin() {
     if (!S.boardPin) return;
     var on = S.onStage && S.onStage.kind === 'board';

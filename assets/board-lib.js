@@ -66,6 +66,20 @@
     return u;
   }
 
+  // The boards a session kept (Board templates, rule 5): each part's board
+  // under the part's name, in the plan's order, then the session's own board.
+  // A room's board, a board whose part is gone, and a board nothing was ever
+  // saved on (its row unchanged since it was made) are left out.
+  function partBoards(boards, scenes) {
+    var names = {}, order = {};
+    (scenes || []).forEach(function (s, i) { if (s && s.id) { names[s.id] = s.title; order[s.id] = s.position != null ? Number(s.position) : i; } });
+    return (boards || []).filter(function (b) {
+      return b && !b.group_id && b.updated_at && b.updated_at !== b.created_at && (!b.part_key || names[b.part_key]);
+    }).map(function (b) {
+      return { part: b.part_key || null, name: b.part_key ? names[b.part_key] : 'The session’s board', at: b.part_key ? order[b.part_key] : Infinity };
+    }).sort(function (a, b) { return a.at - b.at; }).map(function (x) { return { part: x.part, name: x.name }; });
+  }
+
   // ------------------------------------------------------------------
   // Templates for the design stage (R5): a few frames with the course's
   // own words in them, laid on an empty board when a design scene opens
@@ -606,7 +620,7 @@
 
   var lib = {
     DAY: DAY, MAX_MESSAGE_BYTES: MAX_MESSAGE_BYTES, SAVE_EVERY: SAVE_EVERY, CATCH_UP_AFTER: CATCH_UP_AFTER, CATCH_UP_EVERY: CATCH_UP_EVERY, MESSAGES_PER_SECOND: MESSAGES_PER_SECOND,
-    params: params, pickSession: pickSession, topic: topic, link: link,
+    params: params, pickSession: pickSession, topic: topic, link: link, partBoards: partBoards,
     TEMPLATES: TEMPLATES, template: template, templateElements: templateElements, noteColor: noteColor, noteElements: noteElements, settleNote: settleNote, isNote: isNote, upgradeNotes: upgradeNotes, noteSpot: noteSpot, makeRoom: makeRoom, afterAll: afterAll, votesOn: votesOn, voteDot: voteDot, drawn: drawn, cardScale: cardScale, cardLine: cardLine, forPicture: forPicture, embedOwn: embedOwn, embeddable: embeddable, elementOf: elementOf, libraryHost: libraryHost, beside: beside, needsTemplate: needsTemplate,
     unsent: unsent, markSeen: markSeen, ahead: ahead, syncable: syncable, keepLocal: keepLocal, merge: merge,
     bytes: bytes, batches: batches, sendInterval: sendInterval, pointerInterval: pointerInterval, throttle: throttle,
