@@ -811,3 +811,11 @@ Ben, December 5, 2026: "I'd really like to be able to launch any kind of content
 8. **The leader's control center still shows it, and its answers still come back** as the room's B3 rows and in the debrief, under the room that answered, never beside the class's. A question the session already asked in the main call, sent to the rooms as well, stays the main call's question.
 
 *Check: `supabase/tests/test_policies.py` (rooms-only questions), `tools/test/room-sends.test.mjs` (rooms only), `tools/test/room-sends-relay.test.mjs` (rooms only).*
+
+## A room shows its screen (C5, Ben chose it December 9, 2026)
+
+A breakout room can show what it made on the main stage at the debrief, live, from its own screen.
+1. **On the room card:** "Share our screen" opens humanshaped.org/share/ in a window, as the main call's screen share does (`ScreenShare`), because Meet frames the add-on without screen capture. The room's pick, what it shows at the debrief, becomes "Our screen". The window says it is sharing, and has Stop.
+2. **At the debrief:** the leader's "Put up Room N" puts that room's screen on the main stage. The picture travels peer to peer on the screen's own channel (`screen:<id>`). It does not depend on which Meet call anyone is in, so it crosses from the room's call to the main call. Nothing is kept, and the picture never touches a server.
+3. **When it stops:** if the sharer closes the window or leaves, the stage says "Room N stopped sharing" and goes back to the room's card. A screen is never put up without the leader's press.
+4. **Learning orientation:** the room shows its own work in its own words. This is a stage for what the room made, not a recording.

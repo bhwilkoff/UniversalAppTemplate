@@ -1971,3 +1971,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Open a test Chrome profile** (benhstest1 or a reviewer account) with the Claude extension connected, for the C2 part 2 measurement. That measurement decides C1's final design.
 
 **Tick L2-32 (December 9). C2 complete, measured with two profiles.** "Back to the main room" from the learner's card in a room's Meet call: `blocked: SecurityError`. The room tab stayed put, and the main call opened in a new tab. C2 is checked off, and the C1 decision goes to Ben. Cleanup: the learner left, End activity, the leader left, and all tabs in both profiles are closed.
+
+**Tick L2-33 (December 9).** C5 design rule written ("A room shows its screen"). It reuses ScreenShare (`/share/`, peer to peer on `screen:<id>`, which is independent of the call). Build after C1 merges. Ben chose C5 and not C3 for now.
