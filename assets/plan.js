@@ -131,7 +131,7 @@
   // One save through MyDrive.save (PLAN-DESIGN.md, The file): it downloads
   // the file only when someone saved since `known`, and merges any copy it
   // meets here, including one that slipped in while this tab was writing.
-  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); }
+  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); }
   var CONFLICT = 'Someone else saved at the same moment, so this did not save. Your changes are kept and save again in ten seconds.';
   function saveNow() {
     if (saving) { again = true; return; }
@@ -207,7 +207,7 @@
       // browser's first one, whose Drive does not have this session).
       token().then(function (token) {
         return fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + token } }).then(function (x) { return x.json(); });
-      }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {}).then(function () { if (callAfterOpen) { callAfterOpen = false; readyCall(); } });
+      }).then(function (a) { drive.email = a && a.user && a.user.emailAddress || null; }, function () {}).then(function () { if (callAfterOpen) { callAfterOpen = false; readyCall(); } if (eventAfterOpen) { eventAfterOpen = false; makeEvent(); } });
     }, function (e) { if (e && e.reconnect) return D.redirect({ hint: drive.user, install: true }, { go: 'drive', drive: drive }); said(e.message, 'problem'); });
   }
   function openFile(id) { drive = { action: 'open', id: id }; fromDrive(); }
@@ -970,10 +970,35 @@
     out.push('In the call, join the Human Shaped activity when it starts. On a phone, open humanshaped.org/room.');
     return out.join('\n');
   }
-  function calendarUrl() {
-    var q = new URLSearchParams({ action: 'TEMPLATE', text: (plan.title || '').trim() || 'Untitled session', details: invitation(), vcon: 'meet' });
-    if (me) q.set('authuser', me);
-    return 'https://calendar.google.com/calendar/render?' + q.toString();
+  // The session's calendar event (PLAN-DESIGN.md, Before the session): made
+  // through Calendar with its own Meet call, which is kept in the file as the
+  // session's call (extra.call) and is the first way to Run in Meet.
+  var CAL = window.PlanCalendar;
+  function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
+  function eventBody() { return CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone() }); }
+  function eventKey() { return JSON.stringify([(plan.title || '').trim(), invitation(), extra.when || '', plan.length || 60]); }
+  function calendarToken() {
+    var opt = { hint: drive && drive.user, calendar: true };
+    if (D.connected(opt)) return D.connect(opt);
+    try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
+    said('Going to Google…');
+    D.redirect(Object.assign({ install: true }, opt), { go: 'drive', drive: { action: 'open', id: fileId, user: drive && drive.user }, then: 'event' });
+    return new Promise(function () {});
+  }
+  function makeEvent() {
+    if (!extra.when) { said('Choose when the session starts first.', 'problem'); return; }
+    var had = extra.call;
+    said(had ? 'Updating the event…' : 'Making the event…');
+    calendarToken().then(function (t) {
+      var b = eventBody();
+      return had && had.event ? CAL.update(t, had, b) : CAL.make(t, b);
+    }).then(function (c) {
+      extra.call = Object.assign({}, c, { sent: eventKey() });
+      keep(); saveNow();
+      said(had ? 'The event is updated.' : 'The event and its call are on your calendar.');
+      if (invitePaint) invitePaint();
+      paintRunCall();
+    }, function (e) { said(e.message, 'problem'); });
   }
   // Past runs, newest first: when, how long, how many people, and what was
   // asked. A modest read of the record; a full replay can come later.
@@ -1015,16 +1040,30 @@
     var card = el('div', 'plan-invite-card');
     var ct = el('p', 'plan-invite-title'), cd = el('p', 'plan-invite-body');
     card.appendChild(ct); card.appendChild(cd); inv.appendChild(card);
+    var whenF = el('label', 'plan-field plan-invite-when');
+    whenF.appendChild(el('span', 'plan-label', 'When'));
+    var whenIn = el('input'); whenIn.type = 'datetime-local'; whenIn.value = extra.when || '';
+    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); });
+    whenF.appendChild(whenIn); inv.appendChild(whenF);
+    var onCal = el('p', 'plan-invite-call small'); inv.appendChild(onCal);
     var acts = el('p', 'actions plan-invite-actions');
-    var cal = el('a', 'btn-primary'); cal.target = '_blank'; cal.rel = 'noopener';
-    cal.appendChild(U.icon('calendar-blank')); cal.appendChild(el('span', null, 'Create a calendar event'));
+    var cal = U.button('', 'btn-primary', makeEvent);
+    var open = el('a', 'btn-secondary'); open.target = '_blank'; open.rel = 'noopener';
+    open.appendChild(U.icon('calendar-blank')); open.appendChild(el('span', null, 'Open in Google Calendar'));
     var copy = U.button('Copy the invitation', 'btn-secondary', function () {
       var t = ((plan.title || '').trim() || 'Untitled session') + '\n\n' + invitation();
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { said('Invitation copied.'); }, function () { said('The invitation could not be copied here.', 'problem'); });
     });
-    acts.appendChild(cal); acts.appendChild(copy); inv.appendChild(acts);
+    acts.appendChild(cal); acts.appendChild(open); acts.appendChild(copy); inv.appendChild(acts);
     v.appendChild(inv);
-    function paintInvite() { ct.textContent = (plan.title || '').trim() || 'Untitled session'; cd.textContent = invitation(); cal.href = calendarUrl(); }
+    function paintInvite() {
+      ct.textContent = (plan.title || '').trim() || 'Untitled session'; cd.textContent = invitation();
+      var c = extra.call, changed = c && c.sent !== eventKey();
+      cal.replaceChildren(U.icon('calendar-blank'), el('span', null, c ? 'Update the event' : 'Create a calendar event'));
+      cal.hidden = !!c && !changed; cal.className = c ? 'btn-secondary' : 'btn-primary';
+      open.hidden = !(c && c.link); if (c && c.link) open.href = c.link + (me ? (c.link.indexOf('?') < 0 ? '?' : '&') + 'authuser=' + encodeURIComponent(me) : '');
+      onCal.hidden = !c; onCal.textContent = c ? 'On your calendar' + (c.start ? ', ' + CAL.whenLine(c.start) : '') + ', with its call at ' + c.meet.replace('https://', '') + '.' : '';
+    }
     paintInvite();
     invitePaint = paintInvite;
     // The calendar opens on the same Google account as this Drive session.
@@ -1145,7 +1184,7 @@
   // in that browser.
   try { if (/[?&]review=meet\b/.test(location.search)) localStorage.setItem('hs-meet-create', '1'); } catch (e) {}
   try { makeCalls = makeCalls || localStorage.getItem('hs-meet-create') === '1'; } catch (e) {}
-  var callAfterOpen = false;
+  var callAfterOpen = false, eventAfterOpen = false;
   function who() { return drive && drive.email ? '?authuser=' + encodeURIComponent(drive.email) : ''; }
   var WAITING = 'Your session is waiting in the call.', waitTimer = null;
   function afterRun(ready, code) {
@@ -1305,6 +1344,21 @@
       said('Your call is ready.');
     }, function (e) { said(e.message, 'problem'); });
   }
+  // The session's own call, from its calendar event, comes first in Run in Meet.
+  function paintRunCall() {
+    var b = $('[data-plan-run-call]'), c = extra.call, newSub = $('[data-plan-run-new] .plan-run-sub');
+    if (!b) return;
+    b.hidden = !(c && c.meet);
+    if (!c || !c.meet) return;
+    b.querySelector('.plan-run-sub').textContent = (c.start ? CAL.whenLine(c.start) + ' · ' : '') + c.meet.replace('https://', '');
+    if (newSub) newSub.textContent = 'For a test run, or a call apart from the event.';
+  }
+  var runCallBtn = $('[data-plan-run-call]');
+  if (runCallBtn) runCallBtn.addEventListener('click', function () {
+    var c = extra.call; if (!c || !c.meet) return;
+    openGuide(function (d, w) { guideStart(d, w, 'Join the call', function (line, again) { runKnown(w, line, c.meet, again); }); });
+  });
+  if (runMenu) runMenu.addEventListener('toggle', function (ev) { if (ev.newState === 'open') paintRunCall(); });
   $('[data-plan-run-new]').addEventListener('click', function () {
     var opt = { hint: drive && drive.user, meet: true };
     if (makeCalls && !D.connected(opt)) {
@@ -1372,6 +1426,7 @@
   var go = land && !land.error && land.state || {};
   if (go.go === 'drive' && go.drive) drive = go.drive;
   if (go.then === 'call') callAfterOpen = true;
+  if (go.then === 'event') eventAfterOpen = true;
   if (go.addon) fromAddon = true;
   if (drive) {
     // Straight into the session: the page with a button shows only when the

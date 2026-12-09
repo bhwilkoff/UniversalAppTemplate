@@ -70,11 +70,26 @@ back arrow (caret-left) to the run of show.
   only works if they can see this information somewhere ahead of time").
   What people will be able to do (a short list, one line each), shown on
   every main stage's welcome as people arrive; What to do before; the
-  invitation as people will read it, with Create a calendar event (Google
-  Calendar's own new-event page, filled in with the title, the outcomes,
-  what to do before, and how to join, with Google Meet added; the host picks
-  the time and guests there; no permission asked and nothing kept here) and
-  Copy the invitation; and Your notes for the whole session.
+  invitation as people will read it, with When (the start, in the host's
+  time zone; the end is When plus the session's length), Create a calendar
+  event, and Copy the invitation; and Your notes for the whole session.
+  Create a calendar event makes the event on the host's own calendar
+  through Calendar (`calendar.events.owned`, asked for only then), titled
+  with the session's title, with the invitation and a Google Meet call. The
+  call is kept in the file as the session's call (`call`), shown under the
+  invitation ("On your calendar, <when>, with its call at <link>"), with Open
+  in Google Calendar to add guests there. Update the event shows only after
+  the title, invitation, When, or length changed since; it keeps the call.
+  (Ben, December 9, 2026: "If you create a calendar event and it generates
+  a new meeting for the session, that should be the default session that
+  should populate when you choose \"Run in Meet.\" You should be able to
+  create a separate testing session or a separate one from the calendar
+  event, but the default should be to leverage the meeting you just
+  created." This replaces the December 3 rule of Calendar's own new-event
+  page with nothing kept, which could never know the call.)
+- **Run in Meet** lists, in order: Join the session's call (only when the
+  session has one, with its time and link), Start a new call ("For a test
+  run, or a call apart from the event."), and Use a call I already have.
 - **Opened from Drive's New** the editor goes straight into the new
   session; the page with a button shows only when the trip to Google came
   back with a problem.

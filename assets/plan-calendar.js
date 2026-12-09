@@ -1,0 +1,62 @@
+// A Drive session's calendar event (/plan/, Before the session; PLAN-DESIGN.md).
+// The event is made through Calendar's API with its own Google Meet call, so
+// the call is known and kept in the session file as its call, and Run in Meet
+// offers it first (Ben, December 9, 2026).
+//   PlanCalendar.event({ title, details, start, minutes, zone }) -> the event's body
+//   PlanCalendar.callOf(event)  -> { meet, code, event, link, start } or null
+//   PlanCalendar.make(token, body, fetch) -> Promise<call>
+//   PlanCalendar.update(token, call, body, fetch) -> Promise<call>
+//   PlanCalendar.whenLine(iso, locale) -> "Tue, Dec 15, 3:00 PM"
+(function (root) {
+  var API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+  function event(o) {
+    var start = new Date(o.start), mins = Math.max(5, Math.round(Number(o.minutes) || 60));
+    if (isNaN(start)) throw new Error('Choose when the session starts first.');
+    var end = new Date(start.getTime() + mins * 60000), zone = o.zone || 'UTC';
+    return {
+      summary: String(o.title || '').trim() || 'Untitled session',
+      description: String(o.details || ''),
+      start: { dateTime: start.toISOString(), timeZone: zone },
+      end: { dateTime: end.toISOString(), timeZone: zone },
+      conferenceData: { createRequest: { requestId: 'hs-plan-' + start.getTime().toString(36) + Math.random().toString(36).slice(2, 8), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+    };
+  }
+
+  function callOf(ev) {
+    if (!ev) return null;
+    var points = (ev.conferenceData && ev.conferenceData.entryPoints) || [];
+    var v = points.filter(function (p) { return p.entryPointType === 'video'; })[0];
+    var meet = (v && v.uri) || ev.hangoutLink || '';
+    var m = /meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(meet);
+    if (!m) return null;
+    return { meet: 'https://meet.google.com/' + m[1], code: m[1], event: ev.id || null, link: ev.htmlLink || null, start: (ev.start && ev.start.dateTime) || null };
+  }
+
+  function send(f, token, method, url, body) {
+    return f(url, { method: method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: r.ok, status: r.status, j: null }; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error('Google Calendar said ' + ((x.j && x.j.error && x.j.error.message) || x.status));
+        var c = callOf(x.j);
+        if (!c) throw new Error('The event was made without a Google Meet call.');
+        return c;
+      });
+  }
+  function make(token, body, f) { return send(f || root.fetch.bind(root), token, 'POST', API + '?conferenceDataVersion=1', body); }
+  // An update keeps the event's call: only its title, invitation, and time change.
+  function update(token, call, body, f) {
+    var b = { summary: body.summary, description: body.description, start: body.start, end: body.end };
+    return send(f || root.fetch.bind(root), token, 'PATCH', API + '/' + encodeURIComponent(call.event) + '?conferenceDataVersion=1', b);
+  }
+
+  function whenLine(iso, locale) {
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleString(locale || undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  var api = { event: event, callOf: callOf, make: make, update: update, whenLine: whenLine };
+  root.PlanCalendar = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

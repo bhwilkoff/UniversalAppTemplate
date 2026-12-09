@@ -49,7 +49,7 @@ function editor(D, { live = false } = {}) {
     P: { KIND }, D: D.api, U: { say: (b, t) => { if (t) said.push(t); }, status() { return {}; }, button() { return {}; }, el: node },
     el: node, root: node(), draw() {}, tour() {}, refresh() {}, readyCall() {}
   };
-  const body = src.slice(from, to) + '\n;var callAfterOpen = false;\nreturn { fromDrive: fromDrive, saveNow: saveNow, whole: whole, plan: function () { return plan; }, busy: function () { return saving; } };';
+  const body = src.slice(from, to) + '\n;var callAfterOpen = false, eventAfterOpen = false;\nreturn { fromDrive: fromDrive, saveNow: saveNow, whole: whole, plan: function () { return plan; }, busy: function () { return saving; } };';
   const api = new Function(...Object.keys(env), body)(...Object.values(env));
   return Object.assign(api, { said, live: () => joined });
 }

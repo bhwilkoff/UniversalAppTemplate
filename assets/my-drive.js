@@ -33,7 +33,11 @@
   // Making a Meet call for Run in Meet (research-run-in-meet.md): asked for
   // only when that is used, and kept with the Drive grant (include_granted_scopes).
   var MEET = 'https://www.googleapis.com/auth/meetings.space.created';
-  function scopes(opt) { return [SCOPE].concat(opt.install ? [INSTALL] : [], opt.meet ? [MEET] : []).join(' '); }
+  // The session's calendar event (Create a calendar event on /plan/): asked
+  // for only when that is used; the event's own Meet call becomes the session's.
+  var CAL = 'https://www.googleapis.com/auth/calendar.events.owned';
+  function scopes(opt) { return [SCOPE].concat(opt.install ? [INSTALL] : [], opt.meet ? [MEET] : [], opt.calendar ? [CAL] : []).join(' '); }
+  function grants(scope) { scope = String(scope || ''); return { install: scope.indexOf(INSTALL) >= 0, meet: scope.indexOf(MEET) >= 0, calendar: scope.indexOf(CAL) >= 0 }; }
   var API = 'https://www.googleapis.com/drive/v3';
   var UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
   var INSTALL = 'https://www.googleapis.com/auth/drive.install';
@@ -63,7 +67,7 @@
     try { var t = JSON.parse(root.sessionStorage.getItem(STORE) || 'null'); if (t && t.token && t.expires > Date.now() + 60000) held = t; } catch (e) {}
     return held;
   }
-  function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install) && (!(opt && opt.meet) || t.meet)); }
+  function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install) && (!(opt && opt.meet) || t.meet) && (!(opt && opt.calendar) || t.calendar)); }
 
   // Signing in by going to Google's page in this same tab and coming back
   // (/plan/; PLAN-DESIGN.md), rather than in a pop-up window: a file opened
@@ -96,7 +100,7 @@
     if (!want || dot < 0 || st.slice(0, dot) !== want) return { error: 'The return from Google could not be checked. Try again.' };
     try { state = JSON.parse(decodeURIComponent(escape(atob(st.slice(dot + 1))))); } catch (e) { state = null; }
     if (h.get('error')) return { state: state, error: h.get('error') === 'access_denied' ? 'Google Drive was not connected.' : 'Google said ' + h.get('error').replace(/_/g, ' ') };
-    remember({ token: h.get('access_token'), expires: Date.now() + (+h.get('expires_in') || 3600) * 1000, install: String(h.get('scope') || '').indexOf(INSTALL) >= 0, meet: String(h.get('scope') || '').indexOf(MEET) >= 0 });
+    remember(Object.assign({ token: h.get('access_token'), expires: Date.now() + (+h.get('expires_in') || 3600) * 1000 }, grants(h.get('scope'))));
     return { state: state };
   }
 
@@ -113,7 +117,7 @@
           client_id: root.HUB.googleClientId, scope: scopes(opt), login_hint: email || undefined,
           callback: function (r) {
             if (!r || r.error || !r.access_token) return reject(new Error(r && r.error ? 'Google said ' + r.error.replace(/_/g, ' ') : 'Google did not connect Drive'));
-            remember({ token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000, install: String(r.scope || '').indexOf(INSTALL) >= 0, meet: String(r.scope || '').indexOf(MEET) >= 0 });
+            remember(Object.assign({ token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000 }, grants(r.scope)));
             resolve(r.access_token);
           },
           error_callback: function (e) {

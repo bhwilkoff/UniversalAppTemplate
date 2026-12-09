@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const C = require('../../assets/plan-calendar.js');
+
+const EV = { id: 'ev1', htmlLink: 'https://www.google.com/calendar/event?eid=x', start: { dateTime: '2026-12-15T22:00:00Z' },
+  conferenceData: { entryPoints: [{ entryPointType: 'phone', uri: 'tel:+1' }, { entryPointType: 'video', uri: 'https://meet.google.com/abc-defg-hij' }] } };
+
+function fake(status, body) {
+  const calls = [];
+  const f = (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) }); };
+  return { f, calls };
+}
+
+test('the event carries the session title, the invitation, its length, and asks for a Meet call', () => {
+  const b = C.event({ title: '  Base rates ', details: 'Before: read', start: '2026-12-15T15:00:00-07:00', minutes: 45, zone: 'America/Denver' });
+  assert.equal(b.summary, 'Base rates');
+  assert.equal(b.description, 'Before: read');
+  assert.equal(b.start.dateTime, '2026-12-15T22:00:00.000Z');
+  assert.equal(b.end.dateTime, '2026-12-15T22:45:00.000Z');
+  assert.equal(b.start.timeZone, 'America/Denver');
+  assert.equal(b.conferenceData.createRequest.conferenceSolutionKey.type, 'hangoutsMeet');
+});
+
+test('an untitled session still has a title, and no start is refused', () => {
+  assert.equal(C.event({ title: '', start: '2026-12-15T22:00:00Z' }).summary, 'Untitled session');
+  assert.throws(() => C.event({ title: 'x', start: '' }), /Choose when/);
+});
+
+test('the call is read from the event: its Meet link, code, event id, and page', () => {
+  assert.deepEqual(C.callOf(EV), { meet: 'https://meet.google.com/abc-defg-hij', code: 'abc-defg-hij', event: 'ev1', link: EV.htmlLink, start: '2026-12-15T22:00:00Z' });
+  assert.equal(C.callOf({ id: 'x' }), null);
+  assert.equal(C.callOf({ hangoutLink: 'https://meet.google.com/xyz-abcd-efg' }).code, 'xyz-abcd-efg');
+});
+
+test('make posts to the primary calendar with conference data on, and returns the call', async () => {
+  const { f, calls } = fake(200, EV);
+  const c = await C.make('tok', C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), f);
+  assert.equal(c.code, 'abc-defg-hij');
+  assert.equal(calls[0].method, 'POST');
+  assert.match(calls[0].url, /calendars\/primary\/events\?conferenceDataVersion=1$/);
+});
+
+test('update patches only title, invitation, and time, keeping the call', async () => {
+  const { f, calls } = fake(200, EV);
+  await C.update('tok', { event: 'ev1' }, C.event({ title: 'New', start: '2026-12-15T22:00:00Z' }), f);
+  assert.equal(calls[0].method, 'PATCH');
+  assert.match(calls[0].url, /events\/ev1\?/);
+  assert.equal(calls[0].body.conferenceData, undefined);
+  assert.equal(calls[0].body.summary, 'New');
+});
+
+test('a refusal from Google is a sentence, and an event without a call is an error', async () => {
+  await assert.rejects(C.make('t', C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), fake(403, { error: { message: 'Insufficient Permission' } }).f), /Google Calendar said Insufficient Permission/);
+  await assert.rejects(C.make('t', C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), fake(200, { id: 'x' }).f), /without a Google Meet call/);
+});
