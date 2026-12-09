@@ -1696,7 +1696,7 @@ Ben: "I have also finished my last cohort session and it is now time incorporate
 - [ ] **F4b.** See what each learner sees (F-A5): the leader's People view shows each learner's panel state and what they've chosen to show.
 - [ ] **F4c.** One place for the current part (F-A8): merge Now and Plan for leaders.
 - [ ] **F4d.** Last session and the recording warning (F-A10, F-A11).
-- [ ] **F4e.** Cohort method and template: what 1.0 means in Week 0, time per part with demos set by attendance, and a hosting note on what can be shown in a call. Ask Ben the decisions F2 raises, as multiple choice, then build the ranked add-on and cohort fixes in turn.
+- [x] **F4e.** *(Written December 9 in the template, which the site's leader's guide reads. COURSE.md: what 1.0 means, said in Cohort Prep; Try each app's 30 minutes shared by who is there, so no demo is cut at the end; the plans part held to six minutes. docs/path/showing-your-work.md: how hosting decides what can be shown in a call. Possible follow-up in the add-on: the queue shows each builder's slice of the time, not built yet.)* Cohort method and template: what 1.0 means in Week 0, time per part with demos set by attendance, and a hosting note on what can be shown in a call. Ask Ben the decisions F2 raises, as multiple choice, then build the ranked add-on and cohort fixes in turn.
 
 ### G. An end-of-cohort feedback survey in Human Shaped (Ben, December 9, 2026, verbatim)
 
@@ -2096,3 +2096,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Reminders:** they go out at the next run, then on day 2 and day 5, only to learners who haven't answered.
 - **Still to check:** What will change, after it closes (Dec 16).
 - **Test data:** "(delete me) Survey test" and its survey stay until then for that check, then get cleaned up.
+
+**Tick L2-48 (December 9). F4e done in the template.** See the backlog line. I committed to UniversalAppTemplate main and pushed. The US English and agent-file checks pass. The COURSE.md wording on 1.0 is marked "awaiting Ben's review" in a comment.
