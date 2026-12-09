@@ -1691,7 +1691,12 @@ Ben: "I have also finished my last cohort session and it is now time incorporate
 
 - [ ] **F1.** Make sure Week 5 ("Finishing Touches for 1.0", December 9) is complete on the site: the recording (20:01 to 20:34), its 140 caption lines, and who spoke. The transcript stays private in `~/.humanshaped/minerva-session-5-transcript.txt`, as the earlier ones do.
 - [ ] **F2.** Read Weeks 0 to 5 (transcripts, plus the Week 4 debrief) for feedback on the cohort and on the add-on. Write the findings without names in `research/sessions-loop/F-cohort-feedback.md`: what learners said worked, what got in the way, and what Ben noticed. Rank them, and turn each into a backlog item or an Out of scope line.
-- [ ] **F3.** Ask Ben the decisions F2 raises, as multiple choice, then build the ranked add-on and cohort fixes in turn.
+- [x] **F3.** *(Ben, December 9, multiple choice. Build all four add-on fixes: "Showing a learner's app", "See what each learner sees", "One place for the current part", and "Last session + recording warning". Cohort changes: "Say what 1.0 means in Week 0", "Time per part, demos by attendance", and "Hosting decides what can be shown". Not chosen: one question before each call, so the asks between calls stay as they are.)*
+- [ ] **F4a.** Showing a learner's app (F-A1, F-A2, F-A4): check a link when it's added; if it can't show inside Meet, default to everyone opening it in their own tab; one plain choice in the learner panel.
+- [ ] **F4b.** See what each learner sees (F-A5): the leader's People view shows each learner's panel state and what they've chosen to show.
+- [ ] **F4c.** One place for the current part (F-A8): merge Now and Plan for leaders.
+- [ ] **F4d.** Last session and the recording warning (F-A10, F-A11).
+- [ ] **F4e.** Cohort method and template: what 1.0 means in Week 0, time per part with demos set by attendance, and a hosting note on what can be shown in a call. Ask Ben the decisions F2 raises, as multiple choice, then build the ranked add-on and cohort fixes in turn.
 
 ### G. An end-of-cohort feedback survey in Human Shaped (Ben, December 9, 2026, verbatim)
 
