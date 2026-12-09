@@ -1962,3 +1962,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **New page:** `/back/?to=<code>`, reached from the room card's "Back to the main room" through `window.open` with the opener kept. It tries `opener.top.location` to move the room's Meet tab to the main call. If Meet refuses, it opens the main call itself, as today. The result is kept in `localStorage['hs-back-last']`.
 - **Tests:** 1326/1326.
 - **Next tick:** measure it from inside a room's own Meet call.
+
+**Tick L2-31 (December 9).**
+- **C2 part 2 needs a learner in Meet.** In a room's own call, the leader's panel shows the leader view, not the learner card with "Back to the main room". The add-on frame is nested inside another Google frame, so its sandbox cannot be read from the Meet page.
+- **Ben chose:** open a test profile (benhstest1 or a reviewer) with the Claude extension. The test runs there and the profile closes after.
+
+### Waiting on Ben (loop 2)
+- **Open a test Chrome profile** (benhstest1 or a reviewer account) with the Claude extension connected, for the C2 part 2 measurement. That measurement decides C1's final design.
