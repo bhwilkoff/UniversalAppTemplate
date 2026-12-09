@@ -1037,6 +1037,8 @@
     v.appendChild(el('h1', 'plan-part-title-input plan-about-title', 'Past runs'));
     var runs = RR ? RR.pastRuns(extra.runs) : [];
     if (!runs.length) { v.appendChild(el('p', 'small', 'No runs kept yet.')); return; }
+    var byId = {};
+    (extra.runs || []).forEach(function (x) { if (x && x.id) byId[x.id] = x; });
     var list = el('ol', 'plan-runs');
     runs.forEach(function (r) {
       var li = el('li', 'plan-run');
@@ -1045,6 +1047,16 @@
       if (r.line) facts.push(r.line);
       li.appendChild(el('span', 'plan-run-facts small', facts.join(' · ')));
       if (r.asked) li.appendChild(el('span', 'plan-run-asked small', r.asked));
+      // Who came, from Meet's own records, for a run in a call Human Shaped made.
+      var came = RR.came ? RR.came(byId[r.id]) : [];
+      if (came.length) {
+        var fold = el('details', 'plan-run-came small');
+        fold.appendChild(el('summary', null, 'Who came'));
+        var ul = el('ul');
+        came.forEach(function (c) { ul.appendChild(el('li', null, c.line ? c.name + ', ' + c.line : c.name)); });
+        fold.appendChild(ul);
+        li.appendChild(fold);
+      }
       list.appendChild(li);
     });
     v.appendChild(list);

@@ -1119,6 +1119,9 @@
     $('[data-rw-kicker]').textContent = 'Welcome';
     $('[data-rw-title]').textContent = view.waiting ? 'This session has not started yet.' : (view.title || 'The session is about to begin.');
     var rp = $('[data-rw-purpose]'); if (rp) { rp.textContent = view.waiting ? '' : (view.purpose || ''); rp.hidden = !rp.textContent; }
+    // The session's call time, in this viewer's own clock (ADDON-DESIGN.md, E5).
+    var rwhen = $('[data-rw-when]'), wt = Date.parse(view.when || '');
+    if (rwhen) { rwhen.textContent = !view.waiting && isFinite(wt) ? new Date(wt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; rwhen.hidden = !rwhen.textContent; }
     $('[data-rw-host]').textContent = view.host ? 'With ' + view.host : '';
     if ($('[data-rw-keeps]')) $('[data-rw-keeps]').hidden = !view.keeps || !!view.waiting;
     var goals = !view.waiting && Array.isArray(view.goals) ? view.goals : [], gl = $('[data-rw-goal-list]');

@@ -213,10 +213,26 @@
     var RV = libs && libs.view, BL = libs && libs.breakouts, quietMs = 5 * 60000;
     var presence = roomsPresence(h), groups = roomsAsGroups(b);
     var nameOf = function (id) { return nameIn(b, id); };
+    // Arrivals, drops, and wrong breakouts from Meet's own records (ADDON-DESIGN.md,
+    // Who came, from Meet's own records): libs.attendance from MeetPresence,
+    // tied by typed names across every breakout.
+    var MA = libs && libs.attendanceLib, came = null, tie = null;
+    if (MA && libs.attendance) {
+      tie = MA.nameTie(groups.map(function (g, i) { var r = b.rooms[i]; return { id: g.id, members: (r.members || []).map(function (id, k) { return { id: id, name: (r.names && r.names[k]) || '' }; }) }; }));
+      came = MA.roomNotes({ rooms: groups.map(function (g) { return { id: g.id, name: g.name, members: g.group_members.map(function (m) { return m.user_id; }) }; }),
+        people: libs.attendance, tie: tie, nameOf: nameOf, launchedAt: b.at, now: now });
+    }
     return groups.map(function (g, i) {
       var r = b.rooms[i], ask = ((h && h.help) || []).filter(function (x) { return x.room === i; })[0] || null;
-      var pw = RV ? RV.presenceWords(RV.presenceOf(g, presence, meet && meet.readings ? meet.readings[g.id] : null, meet ? meet.google : null), nameOf)
+      var pres = RV ? RV.presenceOf(g, presence, meet && meet.readings ? meet.readings[g.id] : null, meet ? meet.google : null) : null, cn = came && came[g.id];
+      if (pres && cn && cn.wrong.length) {
+        var away = (libs.attendance[g.id] || []).filter(function (p) { return cn.wrong.indexOf(tie(p, g.id)) >= 0; }).map(function (p) { return p.name; });
+        pres.others = pres.others.filter(function (nm) { return away.indexOf(nm) < 0; });
+        pres.visiting = pres.visiting.filter(function (id) { return cn.wrong.indexOf(id) < 0; });
+      }
+      var pw = RV ? RV.presenceWords(pres, nameOf)
         : { line: ((h && h.here && h.here[i]) || []).length + ' of ' + r.members.length + ' there', notes: [] };
+      if (cn) pw = { line: pw.line, notes: pw.notes.concat(cn.notes) };
       var ev = [];
       Object.keys((h && h.seen) || {}).forEach(function (k) { if (k.indexOf(i + ':') === 0) ev.push({ what: nameOf(k.slice(String(i).length + 1)) + ' arrived', at: h.seen[k] }); });
       if (ask) ev.push({ what: 'Asked for help', at: ask.at });
@@ -346,7 +362,7 @@
     if (room.show === 'card' && room.card) return { mode: 'card', part: null, card: { body: room.card, endsAt: part ? part.endsAt : null } };
     // A clock on a clear stage is the stage: large, with what it is for.
     if (room.show === 'blank') return part ? { mode: 'part', part: part, roomClock: true } : { mode: 'blank', part: null };
-    return { mode: 'roomwelcome', part: part, title: room.title, purpose: room.purpose || '', host: room.hostName, goals: Array.isArray(room.goals) ? room.goals.slice(0, 8) : [], keeps: room.keeps === true };
+    return { mode: 'roomwelcome', part: part, title: room.title, purpose: room.purpose || '', when: room.when || '', host: room.hostName, goals: Array.isArray(room.goals) ? room.goals.slice(0, 8) : [], keeps: room.keeps === true };
   }
 
   // A breakout room's own call (ADDON-DESIGN.md, The rooms, rule 8): with no

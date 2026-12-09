@@ -41,7 +41,7 @@
     'Show them side by side': 'squares-four', 'Back to the slides': 'presentation', 'Show the document': 'book-open-text', 'Show the video again': 'arrow-counter-clockwise',
     'Show it again': 'arrow-counter-clockwise', 'Put it back on the stage': 'arrow-counter-clockwise', 'Put it back as it was': 'arrow-counter-clockwise',
     'Share my screen': 'screencast', 'Share my screen on the stage': 'screencast', 'Open the sharing window': 'screencast',
-    'Show a website': 'globe-simple', 'Connect Google Drive': 'cloud-arrow-up', 'Make a copy to keep saving': 'copy', 'Show my app to everyone': 'globe-simple', 'Show it to everyone': 'megaphone', 'Show the card': 'megaphone',
+    'Show a website': 'globe-simple', 'Connect Google Drive': 'cloud-arrow-up', 'Connect Google Drive and Meet': 'cloud-arrow-up', 'Make a copy to keep saving': 'copy', 'Show my app to everyone': 'globe-simple', 'Show it to everyone': 'megaphone', 'Show the card': 'megaphone',
     'Show the name': 'eye', 'Hide the name': 'eye-slash', 'Reload it for everyone': 'arrows-clockwise', 'Show the new version': 'arrows-clockwise',
     'Back to the rooms': 'squares-four', 'Put up the rooms': 'squares-four', 'Put the video up': 'play', 'Put the drawing up': 'pencil-simple', 'The drawing is up': 'check',
     'Put the board on the main stage': 'projector-screen', 'Take the board down': 'eye-slash', 'Open the board': 'palette',

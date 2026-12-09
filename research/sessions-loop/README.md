@@ -1645,7 +1645,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [ ] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time.
 - [ ] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call.
 - [ ] **C3.** Voice notes both ways, recorded in a popup.
-- [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only).
+- [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
 - [ ] **C5.** A room shows its screen on the main stage, across two calls.
 - [ ] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account.
 
@@ -1670,9 +1670,9 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
   - It is cancelled when the session file is deleted, or on the leader's word.
   - A series for a session that repeats.
 - [ ] **E2. Meet settings on every call the app makes** (`spaces.patch` on the session's call and every room). These are proposals for Ben's choice: who can join without knocking, moderation on, and chat or presenting limited in rooms where it helps.
-- [ ] **E3. Meet records of calls the app made** (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
+- [ ] **E3. Meet records of calls the app made** *(Built December 9: control center lines and the run record's `meet`; not yet verified in a real call.)* (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
 - [ ] **E4. Drive (`drive.file`) for pre-work and attachments** (A2): Google's Picker to attach Drive items to Before the session and to parts, with each file opened to the app only, and links shown as cards. Run records and revisions are already in the file.
-- [ ] **E5. The session's own call everywhere.** A session with a call from its event (A1) shows that call on the stage welcome, in the invitation, and in the add-on's Show my Drive sessions ("Your call: <time>").
+- [ ] **E5. The session's own call everywhere.** *(Built December 9 for Show my Drive sessions and the welcome stage; the welcome needs the rooms Worker deployed; not yet verified live. The invitation already shows the call, from A1.)* A session with a call from its event (A1) shows that call on the stage welcome, in the invitation, and in the add-on's Show my Drive sessions ("Your call: <time>").
 
 **Order:** E5 and E1 after A1 is verified; E4 with A2; E3 with C4 and C1; E2 as a Ben decision (Waiting on Ben) before building.
 
@@ -1878,3 +1878,15 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Bug found:** in a breakout room's own call (/room/ for the room's code), the stage read "This session has not started yet." It should show the room: its name, prompt, and question, and its board once it is put up. Fixing it next.
 - **Seen for C1:** after zero the panel read "1 still in a room". The learner's tab stayed in the room, which is the gap Ben asked about. C2's measurements decide how to close it.
 - **Cleaned up:** End breakouts, End activity, left the call, and both tabs closed.
+
+**Tick L2-23 (December 9).** E3, C4, and E5 merged and deployed; not yet seen in a call.
+- **Who came, from Meet's own records** (`MeetAttendance`, read through `MyDrive.meetGet`; reads stop on a refusal):
+  - control center lines: arrivals, drops, and "here, placed in Room 2";
+  - a "Who came" record per run in the Drive file, with no talk time and no account IDs;
+  - a "Who came" fold under Past runs on /plan/.
+- **The session's own call:**
+  - "Your call: <time>" in Show my Drive sessions;
+  - "This call" at the top when the panel is in that very call;
+  - the time on the welcome stage (rooms Worker deployed before the push).
+- **Ben chose:** "Connect Google Drive and Meet" in the keep box asks for both at once.
+- **Tests:** 1294/1294, run with `nice -n 15` only. Background QoS (`taskpolicy -b`) stalled the full suite past 10 minutes, so the rule now uses nice alone.

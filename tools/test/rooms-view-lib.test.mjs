@@ -206,8 +206,8 @@ test('the panel and the stage read Meet only through this library', () => {
 test('a room with no Meet record has no reading, not an empty call', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../../assets/meet-presence.js', import.meta.url), 'utf8');
-  assert.match(src, /R\.inCall\) : undefined;/);
-  assert.match(src, /if \(people !== undefined\) next\[g\.id\] = people;/);
+  assert.match(src, /if \(!recs\.length\) return undefined;/);
+  assert.match(src, /if \(r !== undefined\) \{ next\[g\.id\] = r\.people;/);
 });
 
 // Meet's notifyMainStage takes fewer than 1,000,000 characters

@@ -2404,7 +2404,7 @@
       showRoom: function (gid) { setPin({ kind: 'room', id: gid }); },
       groups: function () { return S.groups; }, presence: function () { return S.presence || {}; }, reload: reloadGroups,
       allGroups: function () { return S.allGroups || []; }, roomPlaces: function () { return S.roomPlaces || {}; },
-      meet: function () { return S.meetPresence ? { readings: S.meetPresence.readings(), google: S.meetPresence.google() } : null; },
+      meet: function () { return S.meetPresence ? { readings: S.meetPresence.readings(), google: S.meetPresence.google(), attendance: S.meetPresence.attendance ? S.meetPresence.attendance() : null, refused: S.meetPresence.refused ? S.meetPresence.refused() : false } : null; },
       boardWork: function () { var out = {}; (S.roomsDetail || []).forEach(function (x) { if (x.boardAt) out[x.id] = x.boardAt; }); return out; },
       // The main call's stage becomes The rooms the moment rooms launch.
       onLaunched: function () { S.roomsShown = {}; S.roomsDetail = null; setPin({ kind: 'rooms' }); makeRoomBoards(); },
@@ -2770,6 +2770,7 @@
     if (!S.teaching || !window.MeetPresence || !window.MyDrive || !window.MyDrive.held) return;
     if (!S.meetPresence) S.meetPresence = window.MeetPresence.start({
       db: db, cohort: S.cohort, groups: function () { return S.groups || []; }, running: roomsRunning,
+      launchedAt: function () { var st = S.signals ? S.signals.state() : null; return st && st.rooms ? Date.parse(st.rooms.created_at) : null; },
       token: function () { return window.MyDrive.held({ meet: true }); },
       onChange: function () {
         if (S.breakouts) S.breakouts.draw();

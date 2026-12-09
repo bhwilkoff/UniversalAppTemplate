@@ -645,13 +645,25 @@
 
     function list(presence, st) {
       var ul = el('ul', 'breakouts-rooms');
-      roomsNow().forEach(function (g) {
+      var all = roomsNow(), MA = window.MeetAttendance, meetNow = st && st.rooms && o.meet ? o.meet() : null;
+      // Arrivals, drops, and wrong breakouts from Meet's own records, for the
+      // leader (ADDON-DESIGN.md, Who came, from Meet's own records).
+      var came = MA && meetNow && meetNow.attendance ? MA.roomNotes({
+        rooms: all.map(function (g) { return { id: g.id, name: g.name, members: (g.group_members || []).map(function (m) { return m.user_id; }) }; }),
+        people: meetNow.attendance, tie: function (p) { return p.googleId && meetNow.google ? meetNow.google[p.googleId] || null : null; },
+        nameOf: o.nameOf, launchedAt: Date.parse(st.rooms.created_at), now: Date.now()
+      }) : {};
+      var quiet = MA && meetNow && meetNow.refused ? el('p', 'small breakouts-meet-quiet', MA.QUIET) : null;
+      all.forEach(function (g) {
         var a = L.whereNow(g, presence, been);
         var names = (g.group_members || []).map(function (m) { return o.nameOf(m.user_id); }).join(', ');
         // Who is in the room's call, from Meet's own list when the panel can
         // read it (rule 16), else from who has Human Shaped open there.
         var RV = window.RoomsViewLib, meet = st && st.rooms && o.meet ? o.meet() : null;
-        var pw = RV ? RV.presenceWords(RV.presenceOf(g, presence, meet && meet.readings ? meet.readings[g.id] : null, meet ? meet.google : null), o.nameOf) : { line: a.here.length + ' of ' + a.total + ' there', notes: [] };
+        var cn = came[g.id], pres = RV ? RV.presenceOf(g, presence, meet && meet.readings ? meet.readings[g.id] : null, meet ? meet.google : null) : null;
+        if (pres && cn) pres.visiting = pres.visiting.filter(function (id) { return cn.wrong.indexOf(id) < 0; });
+        var pw = RV ? RV.presenceWords(pres, o.nameOf) : { line: a.here.length + ' of ' + a.total + ' there', notes: [] };
+        if (cn) pw.notes = pw.notes.concat(cn.notes);
         var w = work[g.id], rec = null;
         if (g.breakout && g.record_asked && S) {
           var rs = S.roomRecording(g, recs.recs, recs.declined);
@@ -671,7 +683,10 @@
           visit: /^https:/.test(g.meet_url || '') ? g.meet_url : null
         }));
       });
-      return ul;
+      if (!quiet) return ul;
+      var both = document.createDocumentFragment();
+      both.appendChild(quiet); both.appendChild(ul);
+      return both;
     }
 
     // Place and Move (research/sessions-loop/K1-breakouts.md rows 13 and 14):

@@ -283,6 +283,14 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
   name, by its place in `names`, and votes), `rooms` (each launch of
   breakout rooms: rooms, names in each, marks, help), and `works`. Never
   audio, words spoken, or talk time. A run stays under about 100 KB.
+- **Who came, from Meet, only for a call Human Shaped made** (ADDON-DESIGN.md,
+  Who came, from Meet's own records). A run in a call this app made (Start a
+  new call) also keeps `meet`: `people`, each `{ name, joins }`, the name
+  Meet shows and each join as `[from, to]` in minutes from the run's start
+  (`to` is null while still in the call). It holds no Google account IDs and
+  no talk time, and a run in a call this app did not make has no `meet`.
+  Past runs shows it as a fold, *Who came*, each person with their times
+  (*Ada, 3:02 PM to 3:58 PM*).
 - **The host decides.** Keep this session's record in the file is on unless
   the host turns it off in the add-on's panel; off writes nothing.
 - **Near Drive's limit, a copy.** A run's end keeps one revision forever and
