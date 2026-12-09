@@ -601,8 +601,9 @@
       return out;
     }
     function askForRooms(parsed) {
-      var Q = window.QuestionView;
-      return o.db.from('live_checks').insert(Q.askRow({ cohort_id: o.cohort.id, session_id: o.session.id, created_by: o.meId, show_tally: false }, parsed, true)).select('id').single()
+      // Rooms only (Ben, December 9, 2026): never the main call's question.
+      var Q = window.QuestionView, row = Q.askRow({ cohort_id: o.cohort.id, session_id: o.session.id, created_by: o.meId, show_tally: false }, parsed, true);
+      return o.db.from('live_checks').insert(window.RoomSendsLib.roomsOnly(row)).select('id').single()
         .then(function (r) { return r.error ? { error: 'Not asked: ' + r.error.message } : { check: r.data.id }; });
     }
     function sendNow(what, to) {

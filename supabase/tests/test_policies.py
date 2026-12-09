@@ -3852,6 +3852,42 @@ def main():
     check("and the other room cannot", not attempt(as_user("gus"), answer, (sa, json.dumps({"value": [1, 2, 3]}))))
     b = as_user("ben"); b.execute("select check_id::text, value from public.room_posts where group_id = %s and kind = 'answer' and check_id is not null", (sa,))
     check("its answer comes back to the leader as a row for that question", b.fetchall() == [(sq, [2, 1, 3])])
+    # Rooms only (migration 20261209040000; Ben, December 9, 2026, multiple
+    # choice: "Rooms only"): a question written to send into the rooms is
+    # never the main call's. ora is in the cohort and in neither room.
+    ora = str(uuid.uuid4())
+    su.execute("reset role")
+    su.execute("insert into auth.users (id, raw_user_meta_data) values (%s, '{\"user_name\": \"ora\", \"provider_id\": \"717171\"}')", (ora,))
+    people["ora"] = ora
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (cc, ora))
+    ok = attempt(as_user("ben"), "insert into public.live_checks (cohort_id, session_id, created_by, kind, prompt, choices, rooms_only) values (%s, %s, %s, 'choice', 'Only for Pricing?', array['Yes', 'No'], true) returning id", (cc, ss, people["ben"]))
+    check("a leader writes a rooms-only question", ok)
+    ro = last_rows[0][0]
+    check("and sends it to one room, asked of each person",
+          attempt(as_user("ben"), send, (ss, json.dumps({"kind": "question", "check": ro, "by": "each"}), sa)))
+    sees = {}
+    for who in ["ben", "bea", "gus", "ora", "dee"]:
+        x = as_user(who); x.execute("select count(*) from public.live_checks where id = %s", (ro,)); sees[who] = x.fetchall()[0][0]
+    check("the room it was sent to and the leaders read it; the main call and the other room never do",
+          sees == {"ben": 1, "bea": 1, "gus": 0, "ora": 0, "dee": 0})
+    x = as_user("ora"); x.execute("select count(*) from public.live_checks where session_id = %s and state = 'open' and rooms_only", (ss,))
+    check("so the main call's open questions leave it out", x.fetchall() == [(0,)])
+    x = as_user("ora"); x.execute("select count(*) from public.live_checks where session_id = %s and id = %s", (ss, sq))
+    check("while a question the session asked, sent to a room too, stays the main call's", x.fetchall() == [(1,)])
+    ok = attempt(as_user("bea"), "insert into public.live_answers (check_id, cohort_id, user_id, choice) values (%s, %s, %s, 1) returning id", (ro, cc, people["bea"]))
+    check("someone in the room answers it", ok)
+    ra = last_rows[0][0]
+    attempt(as_user("ben"), "insert into public.show_state (session_id, cohort_id, stage, stage_ref) values (%s, %s, 'answer', %s) on conflict (session_id) do update set stage = 'answer', stage_ref = excluded.stage_ref returning stage", (ss, cc, ra))
+    x = as_user("ora"); x.execute("select public.on_stage(%s)", (ss,))
+    check("an answer to it put on the main stage shows nothing there", x.fetchall() == [(None,)])
+    x = as_user("ben"); x.execute("select public.on_stage(%s)", (ss,))
+    check("not even for the leader", x.fetchall() == [(None,)])
+    attempt(as_user("ben"), show_rooms, (ss, cc))
+    x = as_user("ora"); x.execute("select public.on_stage(%s)", (ss,))
+    pr = [r for r in x.fetchall()[0][0]["rooms"] if r["name"] == "Pricing"][0]
+    check("the debrief still shows it under the room that answered, with its answers",
+          pr["asked"]["prompt"] == "Only for Pricing?" and pr["each"] == [{"body": None, "choice": 1, "value": None}])
+    attempt(as_user("ben"), "update public.show_state set stage = 'scene', stage_ref = null where session_id = %s returning 1", (ss,))
     # A shared model's state travels on the room's own private channel.
     topic_a, topic_b = "room-model:" + str(sa), "room-model:" + str(sb)
     check("someone in a room hears its model's channel", can_listen("bea", topic_a))
@@ -3868,7 +3904,7 @@ def main():
     check("an ended room takes nothing more", not attempt(as_user("ben"), send, (ss, site, sa)))
     check("and sending to every room says none is open", not attempt(as_user("ben"), send, (ss, site, None)) and "No breakout rooms" in last_reason[0])
     b = as_user("bea"); b.execute("select count(*) from public.room_sends where group_id = %s", (sa,))
-    check("what a room was sent stays with it after it ends", b.fetchall() == [(5,)])
+    check("what a room was sent stays with it after it ends", b.fetchall() == [(6,)])
     # Matching Meet's participants to members by the Google accounts they tied.
     su.execute("reset role")
     su.execute("insert into auth.identities (user_id, provider, provider_id) values (%s, 'google', 'g-bea-1'), (%s, 'google', 'g-dee-1'), (%s, 'google', 'g-gus-1')",

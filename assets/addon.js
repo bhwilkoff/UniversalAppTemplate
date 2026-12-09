@@ -1023,7 +1023,7 @@
   // change until the call back; with only a prompt, the room's own words.
   function roomQuestion(g) {
     var now = (S.groups || []).filter(function (x) { return x.id === g.id; })[0] || g;
-    return now.room_check ? { check: (S.checks || []).filter(function (k) { return k.id === now.room_check; })[0] || null, by: now.answer_by } : null;
+    return now.room_check ? { check: (S.allChecks || []).filter(function (k) { return k.id === now.room_check; })[0] || null, by: now.answer_by } : null;
   }
   function roomAnswerBox(g) {
     if (S.teaching || !g || !g.breakout) return null;
@@ -1154,7 +1154,7 @@
     // A board sent to the room is its own board, laid from the template it was sent with.
     var sb = sent && sent.kind === 'board' ? sent : null;
     var links = A.boardLinks(S.cohort, S.session, S.room.groupId, sb ? sb.template : null, sb ? sb.part || null : boardPartId(rp, S.room.groupId));
-    var check = sent && sent.kind === 'question' ? (S.checks || []).filter(function (k) { return k.id === sent.check; })[0] || null : null;
+    var check = sent && sent.kind === 'question' ? (S.allChecks || []).filter(function (k) { return k.id === sent.check; })[0] || null : null;
     return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name, prompt: g && g.prompt, groupOpen: !!g,
       sent: sent && (sent.kind !== 'question' || check) ? sent : null, check: check, mstate: S.roomMstate || null });
   }
@@ -2478,10 +2478,10 @@
       db: db, mount: $('[data-breakouts]'), cohort: S.cohort, session: S.session, signals: S.signals, nameOf: nameOf,
       meId: S.me.id, requests: function () { return S.requests || []; },
       // The question the rooms take (B2), and an answer put on the stage (B3).
-      checks: function () { return S.checks || []; },
+      checks: function () { return S.allChecks || []; },
       // The session's parts, for the slides and board templates sent into the rooms.
       parts: function () { return S.list && S.list.length ? S.list : S.parts || []; },
-      checkOf: function (id) { return (S.checks || []).filter(function (k) { return k.id === id; })[0] || null; },
+      checkOf: function (id) { return (S.allChecks || []).filter(function (k) { return k.id === id; })[0] || null; },
       showRoom: function (gid) { setPin({ kind: 'room', id: gid }); },
       groups: function () { return S.groups; }, presence: function () { return S.presence || {}; }, reload: reloadGroups,
       allGroups: function () { return S.allGroups || []; }, roomPlaces: function () { return S.roomPlaces || {}; },
@@ -2590,7 +2590,12 @@
     ]).then(function (res) {
       var bad = res.filter(function (r) { return r.error; })[0];
       if (bad) { $('[data-sync]').textContent = 'The panel could not read the latest changes: ' + bad.error.message; return; }
-      S.items = res[0].data; S.checks = res[1].data; S.answers = res[2].data;
+      // A question sent into the rooms alone is never the main call's
+      // (Rooms only, Ben, December 9, 2026); its room and leaders still read it.
+      var RS0 = window.RoomSendsLib;
+      S.allChecks = res[1].data;
+      S.checks = RS0.mainChecks(S.allChecks);
+      S.items = res[0].data; S.answers = res[2].data;
       S.requests = res[3].data || [];
       // A screen whose sharer stopped comes off the stage on its own.
       if (S.teaching && S.onStage && S.onStage.kind === 'item') {
@@ -2602,11 +2607,12 @@
       // A learner reads a question's results once they are shown, or, for a
       // question that lets each person see the answers after answering, once
       // their own answer is in (ADDON-DESIGN.md, "See the answers after answering").
-      var visible = S.checks.filter(function (k) { return L.kindOf(k) !== 'short' && (S.teaching || L.seesResults(k, myAnswer(k))); });
+      // A room's own question counts too: it is answered on the room card.
+      var visible = S.allChecks.filter(function (k) { return L.kindOf(k) !== 'short' && (S.teaching || L.seesResults(k, myAnswer(k))); });
       // Other people's answers reach a learner's panel by no change it can
       // hear, so while such a question is open the results are read again.
       clearTimeout(S.afterTimer);
-      if (!S.teaching && S.checks.some(function (k) { return k.state === 'open' && k.see_after && !k.show_tally && myAnswer(k); })) S.afterTimer = setTimeout(refreshLive, POLL);
+      if (!S.teaching && S.allChecks.some(function (k) { return k.state === 'open' && k.see_after && !k.show_tally && myAnswer(k); })) S.afterTimer = setTimeout(refreshLive, POLL);
       // A question asked again (R17) needs its first results too, even closed.
       S.checks.forEach(function (k) {
         if (!k.rerun_of || visible.indexOf(k) < 0) return;

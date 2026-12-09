@@ -802,3 +802,10 @@ Ben, December 5, 2026: "I'd really like to be able to launch any kind of content
 6. **No second set of tools.** The form uses the main call's own pieces: QuestionView's builder, the board templates, the workbook form, the slide renderer, Show a website's check, and the model picker. Their words stay the same.
 
 *Check: `tools/test/room-sends.test.mjs`, `tools/test/room-logic.test.mjs` (roomsSend), `supabase/tests/test_policies.py` (send_to_rooms, room_sends).*
+
+**Amendment: a question sent into the rooms is rooms only** (Ben, December 9, 2026, multiple choice: "Rooms only"). A question sent into breakout rooms shows only in the rooms it was sent to, and never as an open question in the main call: not on the main stage, not in the main call's panels, and not in the main call's list of questions or their answers.
+
+7. **A question written to send is the rooms' alone.** In a cohort, it is kept as a rooms-only question (`live_checks.rooms_only`). Only the rooms it was sent to and the cohort's leaders read it; everyone else in the main call never receives it. The main call's open questions, its stage, and an answer put on its stage leave it out, the leader's panel included. In a Drive session, it lives with the breakout (what the rooms were sent), never as the main call's question.
+8. **The leader's control center still shows it, and its answers still come back** as the room's B3 rows and in the debrief, under the room that answered, never beside the class's. A question the session already asked in the main call, sent to the rooms as well, stays the main call's question.
+
+*Check: `supabase/tests/test_policies.py` (rooms-only questions), `tools/test/room-sends.test.mjs` (rooms only), `tools/test/room-sends-relay.test.mjs` (rooms only).*
