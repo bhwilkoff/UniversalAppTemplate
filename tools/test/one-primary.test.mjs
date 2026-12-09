@@ -160,7 +160,7 @@ test('a rooms part before launch, and the Tools tab: Launch breakouts is the fil
     box.querySelector('details.breakouts-setup').open = true;
     pc.sync();
     F.show(tab);
-    assert.deepEqual(filled(w, root), ['Launch breakouts'], tab);
+    assert.deepEqual(filled(w, root), ['Send to breakouts'], tab);
     assert.ok(F.nextButton().classList.contains('ctl-tonal'), 'Next is drawn tonal while Launch breakouts is in view');
   }
 });
@@ -380,11 +380,11 @@ test('at thirty seconds left, Call everyone back now comes on a line of its own,
 });
 
 // A ranked primary on a part card keeps its fill (December 4, 2026: an open
-// room's In groups card drew Send everyone to a room outlined under the old
+// room's In groups card drew Send to breakouts outlined under the old
 // card rule, settle drew Last part tonal, and the view had no filled button).
-test('an open room’s In groups card: Send everyone to a room is the one filled button as drawn, and Last part yields', () => {
+test('an open room’s In groups card: Send to breakouts is the one filled button as drawn, and Last part yields', () => {
   const src = read('assets/open-room.js');
-  assert.match(src, /btn\('Send everyone to a room', 'primary'/, 'the open room draws it as a primary');
+  assert.match(src, /btn\('Send to breakouts', 'primary'/, 'the open room draws it as a primary');
   assert.match(src, /el\('div', 'open-add is-stack open-groups-send'\)/);
   const { w, root, ready } = panel();
   const F = w.PanelFrame.mount({ root: ready.parentNode, into: ready, teaching: true });
@@ -395,12 +395,12 @@ test('an open room’s In groups card: Send everyone to a room is the one filled
   // The card as open-room.js groupsLaunch and roomsSender build it.
   const launch = w.document.createElement('div'); launch.className = 'p2-group open-groups-launch';
   const send = w.document.createElement('div'); send.className = 'open-add is-stack open-groups-send';
-  send.appendChild(w.PanelControls.b('Send everyone to a room', 'primary', null));
+  send.appendChild(w.PanelControls.b('Send to breakouts', 'primary', null));
   launch.appendChild(send); pc.part.appendChild(launch);
   pc.sync();
   assert.ok(root.classList.contains('p2-panel'), 'drawn in Meet’s panel, where the card rules apply');
-  assert.deepEqual(drawnFilled(w, root), ['Send everyone to a room']);
-  assert.ok(F.nextButton().classList.contains('ctl-tonal'), 'Last part is tonal while Send everyone to a room is in view');
+  assert.deepEqual(drawnFilled(w, root), ['Send to breakouts']);
+  assert.ok(F.nextButton().classList.contains('ctl-tonal'), 'Last part is tonal while Send to breakouts is in view');
 });
 
 test('a cohort’s rooms part before launch: Launch breakouts on the card is filled as drawn, and Next yields', () => {
@@ -411,7 +411,7 @@ test('a cohort’s rooms part before launch: Launch breakouts on the card is fil
   rooms(w, box, {}, { groupList: [] });
   box.querySelector('details.breakouts-setup').open = true;
   pc.sync();
-  assert.deepEqual(drawnFilled(w, root), ['Launch breakouts']);
+  assert.deepEqual(drawnFilled(w, root), ['Send to breakouts']);
   assert.ok(F.nextButton().classList.contains('ctl-tonal'));
 });
 

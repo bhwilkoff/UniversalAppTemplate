@@ -402,7 +402,7 @@
         d.appendChild(list);
       }
       var acts = el('div', 'actions');
-      acts.appendChild(button('Launch breakouts', 'primary', function () { launch(); }));
+      acts.appendChild(button('Send to breakouts', 'primary', function () { launch(); }));
       if (!fixed.length && saved().length) acts.appendChild(button('Launch the cohort’s groups', 'outline', function () {
         launch(L.fromGroups(saved(), everyone().map(function (p) { return p.id; })));
       }));

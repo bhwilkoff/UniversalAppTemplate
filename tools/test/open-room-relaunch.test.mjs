@@ -39,7 +39,7 @@ test('a Drive session with no slides runs its own parts only: no starter slides 
   await h.press('Next: In groups');
   assert.equal(h.buttons().some((b) => /Start the slides|Back to the slides|Write your slides/.test(b.textContent)), false, 'In groups offers no slides');
   assert.ok(h.button('Last part').disabled, 'the last part says so');
-  assert.ok(h.button('Send everyone to a room'), 'its own launch is there');
+  assert.ok(h.button('Send to breakouts'), 'its own launch is there');
 });
 
 test('a planned session’s main button offers slides only in a part that is slides', () => {
@@ -59,9 +59,9 @@ async function launchedAndEnded(h) {
   await h.press('Next: Question');
   await h.press('Close the question');
   await h.press('Next: In groups');
-  await h.press('Send everyone to a room');
+  await h.press('Send to breakouts');
   type(h, pasteBoxes(h)[0], LINK + '\nhttps://meet.google.com/ddd-eeee-fff');
-  await h.press('Send everyone to a room');
+  await h.press('Send to breakouts');
   assert.equal(h.relay.room.show, 'rooms', 'the first launch went');
   await h.press('Call everyone back');
   await h.advance(31000);
@@ -74,7 +74,7 @@ async function launchedAndEnded(h) {
 test('a second launch’s paste box, its words, and what is typed in it outlast the panel’s redraws', async () => {
   const h = session(['closed', 'closed']);
   await launchedAndEnded(h);
-  await h.press('Send everyone to a room');
+  await h.press('Send to breakouts');
   assert.equal(h.google.asked, 2);
   assert.equal(pasteBoxes(h).length, 1, 'the box shows after Google’s chooser closed');
   assert.match(h.text(), /Google could not make the calls/);
@@ -92,7 +92,7 @@ test('a second launch’s paste box, its words, and what is typed in it outlast 
   assert.equal(pasteBoxes(h)[0].value, LINK, 'what was typed stays');
   assert.equal(h.google.asked, 2, 'Google’s chooser never opened again by itself');
   type(h, pasteBoxes(h)[0], LINK + '\nhttps://meet.google.com/ggg-hhhh-iii');
-  await h.press('Send everyone to a room');
+  await h.press('Send to breakouts');
   assert.equal(h.google.asked, 2, 'pasted links launch without asking Google');
   assert.equal(h.relay.room.show, 'rooms');
   assert.equal(h.relay.room.breakout.ended, null, 'the second launch went');
@@ -102,12 +102,12 @@ test('a second launch’s paste box, its words, and what is typed in it outlast 
 test('while Google’s chooser is open, a redraw keeps the launch waiting, and a press cannot open a second chooser', async () => {
   const h = session(['closed', 'pending']);
   await launchedAndEnded(h);
-  await h.press('Send everyone to a room');
+  await h.press('Send to breakouts');
   assert.equal(h.google.asked, 2);
   h.relay.guests.push({ id: 'g3', name: 'Cy' }); h.relay.flush();
   await h.advance(16000);
   assert.match(h.text(), /Making a call for each room…/, 'the wait outlasts the redraw');
-  const go = h.button('Send everyone to a room');
+  const go = h.button('Send to breakouts');
   assert.ok(go.disabled, 'and the button stays held');
   go.disabled = false; go.click(); await h.advance(0);
   assert.equal(h.google.asked, 2, 'a press while waiting asks Google nothing');

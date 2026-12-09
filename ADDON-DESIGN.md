@@ -683,3 +683,8 @@ Ben, December 4, 2026, deciding K7 (research/sessions-loop/K7-breakout-control-c
 ## An empty deck (December 9, 2026)
 
 A session with no slides opens the slide editor on one slide named for the session ("# <title>", or "Slide 1" with no title). No ready-made slides are ever added to someone's session. Ben, December 9, 2026: "When I clicked \"Edit on your stage\" ... three slides automatically generated: \"what are we building today\", \"one thing we want to be true by the end\", and \"Try it\". There is no reason for that to show." *Check: tools/test/room-lib-breakouts.test.mjs.*
+
+## Names for breakouts and Next (Ben, December 9, 2026)
+
+- **The feature is Breakout Rooms, and the shorthand is Breakouts.** "Rooms" alone is used only where it plainly means breakout rooms. The action that starts them and sends people is **Send to breakouts**, in every panel, on the tool's tile, and on the launch button. Ben: "We should do \"Send to breakouts\" because that describes the full action of what is happening. You are starting the Breakout Rooms and sending learners to them." Also: "Breakout Rooms are the full title of the feature. Breakouts is a shorthand way of referring to them and Send to Breakouts fits far better."
+- **The leader's Next names what comes next**, as "Next: <part title>", in cohort and Drive sessions alike (Ben chose it, December 9).

@@ -49,7 +49,7 @@ test('with the closed question’s answer still on the stage, Next: In groups he
   const h = session();
   await toGroups(h, true);
   headedRooms(h);
-  assert.ok(h.buttons().some((b) => b.textContent.trim() === 'Send everyone to a room'), 'the rooms’ own button is on the card');
+  assert.ok(h.buttons().some((b) => b.textContent.trim() === 'Send to breakouts'), 'the rooms’ own button is on the card');
 });
 
 test('after a closed question, Next: In groups heads the card Breakout rooms, and Read the answers stays below it', async () => {

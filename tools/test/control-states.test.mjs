@@ -1,5 +1,5 @@
 // Every control's label reads in every state (real call, December 4, 2026:
-// "Send everyone to a room" turned solid light blue with no words while the
+// "Send to breakouts" turned solid light blue with no words while the
 // pointer stayed on it, because the card drew it outlined in the accent and
 // the panel's hover filled it with the same accent). This draws every
 // PanelControls weight in headless Chrome, on the site, in Meet's panel, in a
@@ -49,7 +49,7 @@ function page() {
       V.forEach(function (v) {
         var o = typeof v === 'string' ? { v: v } : v;
         S.forEach(function (st) {
-          var b = PanelControls.button({ label: 'Send everyone to a room', variant: o.v, icon: 'users-three', pressed: o.pressed ? true : null });
+          var b = PanelControls.button({ label: 'Send to breakouts', variant: o.v, icon: 'users-three', pressed: o.pressed ? true : null });
           st.forEach(function (c) { b.classList.add(c); });
           b.dataset.name = sec.dataset.ctx + ' ' + o.v + (o.pressed ? ' pressed' : '') + ' [' + (st.join('+') || 'rest') + ']';
           if (o.menu) { var pop = document.createElement('div'); pop.className = 'ctl-pop'; pop.style.position = 'static'; pop.appendChild(b); host.appendChild(pop); }

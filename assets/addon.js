@@ -1671,7 +1671,7 @@
     if (S.onStage && S.onStage.kind === 'welcome') return { label: 'Start the session', go: 'unwelcome' };
     if (info && info.next !== 'Next part') return { label: info.next, go: 'step' };
     var list = S.list || [], at = list.indexOf(part), after = list[at + 1];
-    return after ? { label: 'Next part', go: 'step' } : { label: 'Last part', disabled: true };
+    return after ? { label: 'Next: ' + (after.title || after.name || 'the next part'), go: 'step' } : { label: 'Last part', disabled: true };
   }
   function stale() {
     var st = shared() && S.run.state(), begins = Date.parse(S.session && S.session.starts_at);

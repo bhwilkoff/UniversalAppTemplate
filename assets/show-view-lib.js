@@ -47,7 +47,7 @@
       line: { teacher: 'Its clock, and the cues to start it or move to the next part.', student: 'Where the session is, and how long this part runs.' } },
     { key: 'lead', name: 'Notes for this part', teacher: false, kinds: ['talk', 'rooms'],
       line: { teacher: 'What this part needs from you: last week’s notes while people arrive, and each trio’s order in the rooms.', student: 'What this part asks of you, like your trio’s order and each person’s question.' } },
-    { key: 'cue-rooms', name: 'Send everyone to their rooms', teacher: true, kinds: ['rooms'],
+    { key: 'cue-rooms', name: 'Send to breakouts', teacher: true, kinds: ['rooms'],
       line: { teacher: 'One cue sends every trio to its room with a clock, and one calls them back.' } },
     { key: 'rooms', name: 'The group rooms', teacher: false, kinds: ['rooms'],
       line: { teacher: 'Each room’s turn and step, and which room would like you to visit.', student: 'Whose turn it is in your room, the step you are on, and how to ask for your leader.' } },

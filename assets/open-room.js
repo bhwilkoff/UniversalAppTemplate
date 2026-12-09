@@ -1551,7 +1551,7 @@
         if (!v) return;
         v.paste.hidden = !st.open; v.said.textContent = st.said; v.go.disabled = st.busy;
       }
-      var go = btn('Send everyone to a room', 'primary', function () {
+      var go = btn('Send to breakouts', 'primary', function () {
         if (st.busy) return;
         var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(st.text), n = o.rooms();
         if (planned.length) return launch(planned);

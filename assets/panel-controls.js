@@ -61,7 +61,7 @@
     'Send': 'paper-plane-right', 'Take it back': 'arrow-counter-clockwise', 'I answered it': 'check', 'Do it': 'check', 'Go to the room': 'door-open',
     'Ask your leader to come': 'hand-waving', 'I am here': 'check', 'We are fine now': 'check',
     // Rooms
-    'Launch breakouts': 'users-three', 'Set up breakout rooms': 'users-three', 'Send everyone to a room': 'users-three', 'Send everyone to their rooms': 'users-three', 'Send them': 'paper-plane-right',
+    'Send to breakouts': 'users-three', 'Launch breakouts': 'users-three', 'Set up breakout rooms': 'users-three', 'Send everyone to a room': 'users-three', 'Send everyone to their rooms': 'users-three', 'Send them': 'paper-plane-right',
     'Launch the cohort’s groups': 'users-three', 'Same rooms as last time': 'arrow-counter-clockwise', 'Practice with pretend learners': 'users',
     'Keep these groups': 'check', 'Move': 'arrows-left-right', 'Visit': 'door-open', 'Join your room': 'door-open', 'Join your group’s room': 'door-open', 'Visit its room': 'door-open',
     'Call everyone back': 'megaphone', 'Call everyone back now': 'megaphone', 'Add 5 minutes': 'plus',
