@@ -156,3 +156,11 @@ The generic set above works for any cohort, but learners answer best about what 
 - **Start the leader from the record.** When a leader opens a new survey, show the cohort's counts: answers per session, exchange replies, builds and feedback, and which tools were used. Also show the session titles and part names, so grounded questions start from real words.
 - **Suggest grounded questions by fixed rules over the data** (not written by a model), for the leader to edit and approve. If a tool was never used, suggest dropping its question. If a recurring failure appears in debriefs, suggest an event question with an incident box. Never write the final wording without the leader.
 - **Keep a moment and decision field on every question,** visible only to leaders, so the survey can be read back against what it was meant to change.
+
+
+### Ben's rule for cohort questions (December 9, 2026)
+
+Ben, December 9, 2026: "There is no reason to label each moment of the session" and "Knowing what happened in a session that we already have a transcript for doesn't give us anything new. What worked and what didn't work is how we will improve."
+- **Their words, not ours.** Describe a moment the way it was lived in the calls ("when the group gave you feedback on your app"), never by the session part's name.
+- **Ask what worked or what didn't.** If the recording or the site already holds the answer, cut the question.
+- **One change per answer.** Every question names the decision it feeds.
