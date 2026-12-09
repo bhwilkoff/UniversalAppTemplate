@@ -83,3 +83,9 @@ test('rooms asking for more time are read from waiting time requests', () => {
   const asks = L.timeAsks(g, [{ id: 'q', kind: 'time', state: 'waiting', user_id: 'u2', body: 'Room 2', created_at: 'x' }, { kind: 'help', state: 'waiting', user_id: 'u1' }, { kind: 'time', state: 'done', user_id: 'u1' }]);
   assert.deepEqual(asks.map((a) => a.group.id), ['g2']);
 });
+
+// Ben, December 9, 2026, on End breakouts: "Yes, end them too".
+test('End breakouts ends every call the app made at once, even with time left', () => {
+  const r = [{ id: 'r1', url: A, appMade: true, own: T + 600000 }, rooms[1], rooms[2]];
+  assert.deepEqual(L.callsToEnd(r, { ends: T + 300000, called: false }, { r2: true }, T, true), [{ id: 'r1', code: 'aaa-bbbb-ccc' }]);
+});

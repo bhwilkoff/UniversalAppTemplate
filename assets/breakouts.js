@@ -392,10 +392,10 @@
         .map(function (g) { return { id: g.id, url: g.meet_url, appMade: !!g.app_made, own: g.ends_at || null }; });
     }
     function callClock() { var st = o.signals.state() || {}; return { ends: st.rooms ? st.rooms.ends_at : null, called: !!st.together }; }
-    function endDue() {
+    function endDue(all) {
       if (practice || ending) return;
       var rooms = callRooms(), clock = callClock(), now = Date.now();
-      var due = L.callsToEnd(rooms, clock, tried, now);
+      var due = L.callsToEnd(rooms, clock, tried, now, all === true);
       clearTimeout(endTimer);
       var next = L.nextEnd(rooms, clock, tried, now);
       if (next != null) endTimer = setTimeout(endDue, Math.max(500, next - now + 300));
@@ -770,6 +770,7 @@
     }
     function finish() {
       var missed = '';
+      endDue(true);
       Promise.resolve(L.clearOnEnd(o.db, o.session.id)).then(function (r) { if (r && r.error) missed = 'The rooms may still show as running: ' + r.error.message; }, function () {})
         .then(function () { return o.db.rpc('end_breakouts', { c: o.cohort.id }); })
         .then(function (r) { status([r && r.error ? 'Not ended: ' + r.error.message : '', missed].filter(Boolean).join(' ')); return o.reload(); })

@@ -1982,3 +1982,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Shipped:** migration 20261209050000_room_call_made applied live; policy suite 1496/1496; site suite 1351/1351. Worker deployed (version f7e50310).
 - **Unverified:** whether ending by `spaces/{code}` ends a live call; what a co-leader who didn't make the space gets back; whether the token is still valid at zero.
 - **Gaps:** the room stage and main stage follow the shared clock, not a room's own end. The title "Come back to the main room" and some alt text still say "main room". End breakouts does not end calls (question for Ben).
+
+**Tick L2-36 (December 9).** Ben chose "Yes, end them too": End breakouts now ends every room call the app made, at once, in both the cohort panel and open rooms. This uses `callsToEnd(..., all)`, with a new test seen failing first. Suite 1352/1352. Design rules updated (The rooms 16, Open rooms 21).

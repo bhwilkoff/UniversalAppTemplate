@@ -430,13 +430,14 @@
   }
   // The room calls to end now: calls the app made whose room's clock has
   // reached zero, each tried once. rooms: [{ id, url, appMade, own }];
-  // clock: { ends, called }; tried: { id: true }. -> [{ id, code }]
-  function callsToEnd(rooms, clock, tried, now) {
+  // clock: { ends, called }; tried: { id: true }. all: End breakouts, which
+  // ends every one at once (Ben, December 9, 2026). -> [{ id, code }]
+  function callsToEnd(rooms, clock, tried, now, all) {
     var c0 = clock || {}, out = [];
     (rooms || []).forEach(function (r) {
       var code = r && r.appMade ? meetCode(r.url) : null;
       if (!code || (tried || {})[r.id]) return;
-      if (!roomClock(c0.ends, c0.called, r.own, now).running) out.push({ id: r.id, code: code });
+      if (all || !roomClock(c0.ends, c0.called, r.own, now).running) out.push({ id: r.id, code: code });
     });
     return out;
   }

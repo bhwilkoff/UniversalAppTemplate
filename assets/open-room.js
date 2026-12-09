@@ -730,6 +730,7 @@
       });
       box.appendChild(ol);
       if (host) box.appendChild(btn('End breakouts', 'outline', function () {
+        endRoomCalls(true);
         send({ t: 'groups', open: false });
         // A planned In groups part started the rooms' clock; coming back ends it.
         var gp = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups';
@@ -979,13 +980,13 @@
     // this panel made it, with the token that made it, once per room. The
     // relay only keeps which calls the app made.
     var callsTried = null, callsFor = null, callsEnding = false;
-    function endRoomCalls() {
+    function endRoomCalls(all) {
       var bk = room && room.breakout, B = window.BreakoutsLib;
       if (!isHost() || !bk || bk.ended || !B || callsEnding) return;
       var key = 'hs-open-room-calls-ended:' + o.code + ':' + bk.at;
       if (callsFor !== key) { callsFor = key; callsTried = {}; try { callsTried = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {} }
       var rooms = bk.rooms.map(function (r, i) { return { id: String(i), url: r.link, appMade: !!r.appMade, own: r.ownEnds || null }; });
-      var due = B.callsToEnd(rooms, { ends: bk.endsAt, called: !!bk.called }, callsTried, Date.now());
+      var due = B.callsToEnd(rooms, { ends: bk.endsAt, called: !!bk.called }, callsTried, Date.now(), all === true);
       if (!due.length) return;
       var D = window.MyDrive, token = D && D.held ? D.held({ meet: true }) : null;
       callsEnding = true;
@@ -1084,7 +1085,7 @@
         var still = ((hostR && hostR.here) || []).reduce(function (n, ids) { return n + ids.length; }, 0);
         var a2 = el('div', 'actions breakouts-acts is-back');
         a2.appendChild(el('p', 'small', still ? still + ' still in a room' : 'No one is in a room'));
-        a2.appendChild(btn('End breakouts', 'outline', function () { send({ t: 'groups', open: false }); }));
+        a2.appendChild(btn('End breakouts', 'outline', function () { endRoomCalls(true); send({ t: 'groups', open: false }); }));
         box.appendChild(a2);
         var ul2 = el('ul', 'breakouts-rooms');
         roomRowsNow().forEach(function (r) { ul2.appendChild(BR.roomRow(Object.assign({}, r, { activity: null, help: null }))); });
