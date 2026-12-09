@@ -1903,3 +1903,13 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **The fix:** the plan page now makes the call through Meet's API first (`MyDrive.newCall`; the token asks for calendar and meet), then makes the event with that call attached by its code. Test added; plan tests 17/17.
 - **The cohort calendar** also uses `createRequest` for sessions without a call, so it may have the same problem; it needs checking.
 - **Next:** re-test live once Pages serves the fix. Cancel the broken event first.
+
+**Tick L2-25 (December 9). A1's fix verified live, and E5 verified.**
+- **The broken event:** cancelled from the page ("The event is cancelled.").
+- **The new event's call** (meet.google.com/hee-rhdq-bfh, made by the app and attached by code) opened at "Ready to join" for the organizer.
+- **In that call:**
+  - Show my Drive sessions put the test session first as "This call", and the Drive sign-in went through silently this time.
+  - Starting it showed "Wed, Dec 9, 10:30 AM" on the welcome, under the Purpose.
+  - The Calendar invitation carried the "What happens" agenda.
+- **E5 is checked off.** A1 stays checked off, now with a call that can be joined.
+- **Cleaned up:** the activity was ended, I left the call, and the tab is closed. The test event was deleted, with no notifications sent.
