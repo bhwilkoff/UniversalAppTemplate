@@ -1710,3 +1710,11 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
   - Real-panel test `open-room-file-menu.test.mjs` passes (2/2).
 - **Tests:** 1241/1241.
 - **Live checks still wait** on the leader Chrome profile; only the Minerva profile is connected.
+
+**Tick L2-3 (December 9).** A4 behavior bugs:
+- **Fixed:** "Start the session" over the welcome while a session runs now reads "Show: <part title>", which is what it does. "Someone's work" in The stage shows now has an ellipsis, since it opens a chooser rather than switching at once.
+- **Removed in A6:** Open from my Drive's swap.
+- **Left as it is, on purpose:** "Write your slides" as the filled button shows only when a session has no plan and no slides, and then making slides is the next thing to do.
+- **Tests:** 1241/1241.
+- **A4 is complete in code, but not checked off:** it waits on a live look in Meet.
+- **Next:** A2 (the plan's first page and pre-work attachments, with E4's Drive Picker).

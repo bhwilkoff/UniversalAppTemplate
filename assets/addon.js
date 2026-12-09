@@ -1668,7 +1668,9 @@
     // welcome off, so the room sees the slide the leader is on (Week 3
     // rehearsal, 2026-11-18: Next slide moved the panel while the stage
     // stayed on the welcome).
-    if (S.onStage && S.onStage.kind === 'welcome') return { label: 'Start the session', go: 'unwelcome' };
+    // Its words name what comes up (Ben, December 9, 2026: the label must say
+    // what pressing does; the session is already running here).
+    if (S.onStage && S.onStage.kind === 'welcome') return { label: 'Show: ' + (part.title || part.name || 'this part'), go: 'unwelcome' };
     if (info && info.next !== 'Next part') return { label: info.next, go: 'step' };
     var list = S.list || [], at = list.indexOf(part), after = list[at + 1];
     return after ? { label: 'Next: ' + (after.title || after.name || 'the next part'), go: 'step' } : { label: 'Last part', disabled: true };
@@ -1988,7 +1990,7 @@
       // part's own question or video counts as the part.
       { label: head.text === 'On now' ? 'The part' : head.text, icon: head.icon, pressed: !on || on === 'check' || ['board', 'item', 'people', 'person'].indexOf(on) < 0, onClick: function () { setPin(null); } },
       { label: 'Board', icon: 'palette', pressed: on === 'board', onClick: function () { withStage(function () { setPin({ kind: 'board' }); }); } },
-      { label: 'Someone’s work', icon: 'app-window', pressed: on === 'item' || on === 'people' || on === 'person', onClick: function () { openTool(S.appsBox && S.appsBox.childElementCount ? 'Apps' : 'Waiting to show work'); } }
+      { label: 'Someone’s work…', icon: 'app-window', pressed: on === 'item' || on === 'people' || on === 'person', onClick: function () { openTool(S.appsBox && S.appsBox.childElementCount ? 'Apps' : 'Waiting to show work'); } }
     ] }));
     box.appendChild(stage);
     box.appendChild(PC.link('Open on the Plan page', PK.planHref(S.cohort.slug, S.session.number, part), 'text ctl-item'));
