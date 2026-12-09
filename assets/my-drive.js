@@ -31,6 +31,7 @@
 //   MyDrive.borrow(opt) / adopt(store, opt) -> the site's shared token in the Meet panel, or null
 //   MyDrive.shareable(t) / borrowable(t, opt, now) -> what may be shared; whether it serves
 //   MyDrive.callOf(session) / callWhere(call, code, now) / callFirst(files, calls, code) -> the session's own call in the list
+//   MyDrive.nextStart(call, now)      -> the next session's start in a series, or the call's start
 //   MyDrive.endCall(token, code)      -> Promise<{ ended, already }>  (a room call this app made)
 //   MyDrive.meetGet(token, url)       -> Promise<body>  (Meet's records of a call this app made; error.status)
 (function (root) {
@@ -319,14 +320,29 @@
   // E5), or null.
   function callOf(sess) {
     var c = sess && sess.call;
-    return c && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(c.code || '') ? c : null;
+    if (!(c && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(c.code || ''))) return null;
+    return sess.length > 0 ? Object.assign({}, c, { minutes: +sess.length }) : c;
+  }
+  // A calendar series (PLAN-DESIGN.md, Repeats): the next session that has
+  // not ended, counted on this clock like Calendar's own repeats; past the
+  // count, the last. Without repeats, the call's own start.
+  function nextStart(c, now) {
+    var r = c && c.repeat, t = Date.parse((c && c.start) || '');
+    var every = r && +r.every, count = r && Math.min(20, Math.round(+r.count || 0));
+    if (!isFinite(t) || (every !== 1 && every !== 2) || !(count >= 2)) return (c && c.start) || null;
+    var long = ((c.minutes > 0 ? +c.minutes : 60)) * 60000, d;
+    for (var n = 0; n < count; n++) {
+      d = new Date(t); d.setDate(d.getDate() + n * 7 * every);
+      if (+d + long > (now || Date.now())) break;
+    }
+    return d.toISOString();
   }
   // A listed session's line for its call: This call, in that very call;
   // Your call: <time>, for a call no more than six hours past; else null.
   function callWhere(c, code, now, locale, timeZone) {
     if (!c) return null;
     if (code && c.code === code) return 'This call';
-    var t = Date.parse(c.start || '');
+    var t = Date.parse(nextStart(c, now) || '');
     if (!isFinite(t) || t < (now || Date.now()) - FRESH) return null;
     return 'Your call: ' + new Date(t).toLocaleString(locale || undefined, Object.assign({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, timeZone ? { timeZone: timeZone } : {}));
   }
@@ -708,5 +724,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, nextStart: nextStart, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

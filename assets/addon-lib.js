@@ -1130,6 +1130,36 @@
       return isFinite(t) && Date.parse(r.created_at) >= t;
     }).slice(-3).reverse();
   }
+  // Each builder's slice of a showing part (ADDON-DESIGN.md, "Each builder's
+  // slice of the time"): the part's minutes shared by the people here who
+  // are in the queue or have an app, rounded down, never under 2. given
+  // holds the slice each builder got when they came up; it stays theirs,
+  // and only the minutes left are shared by those still waiting.
+  // o: { minutes, people: [{ id, here, queued, app }], given: { id: minutes } }
+  // -> null without minutes, or { each, waiting: [ids], of: { id: minutes } }
+  function showSlices(o) {
+    o = o || {};
+    var total = Math.round(Number(o.minutes) || 0);
+    if (!(total > 0)) return null;
+    var given = o.given || {}, spent = 0, of = {}, waiting = [];
+    Object.keys(given).forEach(function (id) {
+      var m = Math.round(Number(given[id]) || 0);
+      if (m > 0) { spent += m; of[id] = m; }
+    });
+    (o.people || []).forEach(function (p) {
+      if (!p || !p.id || !p.here || !(p.queued || p.app) || of[p.id] || waiting.indexOf(p.id) >= 0) return;
+      waiting.push(p.id);
+    });
+    var each = waiting.length ? Math.max(2, Math.floor((total - spent) / waiting.length)) : null;
+    waiting.forEach(function (id) { of[id] = each; });
+    return { each: each, waiting: waiting, of: of };
+  }
+  function sliceWords(s) { return s && s.each ? s.each + ' min each' : ''; }
+  // The room's clock for a builder's turn: their name, their minutes.
+  function turnClock(name, minutes) {
+    var m = Math.round(Number(minutes) || 0);
+    return m > 0 ? { t: 'clock', seconds: m * 60, label: String(name || '').slice(0, 80) } : null;
+  }
   // Which version of Show your work each person here has, by name, from what
   // is recorded: a link that fits everyone's own tab (showRoute) has that
   // route first, and no address yet puts the address field first. Someone
@@ -1201,7 +1231,7 @@
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, panelAt: panelAt, showingOf: showingOf, cleanPlace: cleanPlace, placeLine: placeLine, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
-    learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
+    learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, showSlices: showSlices, sliceWords: sliceWords, turnClock: turnClock, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.AddonLib = lib;
