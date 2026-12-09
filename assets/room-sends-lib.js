@@ -136,8 +136,14 @@
     return mine.length ? fromCohort(mine[0]) : null;
   }
 
+  // Rooms only (Ben, December 9, 2026): a question written to send into
+  // the rooms is kept as rooms-only, and the main call leaves it out.
+  function roomsOnly(row) { return Object.assign({}, row, { rooms_only: true }); }
+  function mainChecks(checks) { return (checks || []).filter(function (k) { return k && k.rooms_only !== true; }); }
+
   var lib = { KINDS: KINDS, NAMES: NAMES, ICONS: ICONS, LIMITS: LIMITS, sendButton: sendButton, stageButton: stageButton, onStage: onStage, titleOf: titleOf,
-    cardRow: cardRow, leaderLine: leaderLine, cohortWhat: cohortWhat, relayWhat: relayWhat, slideChoices: slideChoices, fromCohort: fromCohort, latest: latest };
+    cardRow: cardRow, leaderLine: leaderLine, cohortWhat: cohortWhat, relayWhat: relayWhat, slideChoices: slideChoices, fromCohort: fromCohort, latest: latest,
+    roomsOnly: roomsOnly, mainChecks: mainChecks };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomSendsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

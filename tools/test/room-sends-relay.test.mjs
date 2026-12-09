@@ -108,3 +108,28 @@ test('a room\'s own call keeps a shared model\'s state, which anyone there may m
   assert.match(apply(call, inRoom('a', 0), { t: 'mstate', state: 'not json' }, 2100, { linked: true }).error, /could not be shared/);
   assert.match(apply(blank(), inRoom('a', 0), { t: 'mstate', state: '{"n":1}' }, 2000).error, /No shared model/, 'an unlinked call takes none');
 });
+
+// Rooms only (Ben, December 9, 2026, multiple choice: "Rooms only"): a
+// question sent into the rooms lives with the breakout, never as the main
+// call's question, in a Drive session as in a cohort.
+test('rooms only: a question sent to the rooms is never the main call’s question', () => {
+  const r = launched();
+  const show = r.show;
+  send(r, null, Q, 2000);
+  send(r, 1, { kind: 'question', by: 'each', q: { kind: 'words', prompt: 'One word for it?' } }, 2100);
+  assert.equal(r.question == null, true, 'the main call has no question of its own');
+  assert.equal(publicRoom(r, null, 2100).question, null, 'so no panel in the main call sees one open');
+  assert.equal(publicRoom(r, null, 2100).summary, null);
+  assert.equal(r.show, show, 'the main stage stays where it was');
+  assert.equal(breakoutView(r, 'klm-nopq-rst', 'b', 2100).question.prompt, 'One word for it?');
+  assert.equal(breakoutView(r, 'abc-defg-hij', 'a', 2100).question.prompt, 'Which price first?');
+  // A question the main call asks meanwhile stays the main call's alone.
+  apply(r, H, { t: 'ask', kind: 'words', prompt: 'What did you hear?' }, 2200);
+  send(r, 0, { kind: 'question', by: 'room', q: { kind: 'words', prompt: 'Our pick?' } }, 2300);
+  assert.equal(publicRoom(r, null, 2300).question.prompt, 'What did you hear?');
+  assert.equal(breakoutView(r, 'abc-defg-hij', 'a', 2300).question.prompt, 'Our pick?');
+  // Its answers come back under the room, never beside the main call's.
+  apply(r, inRoom('a', 0, 'Ana'), { t: 'roomsAnswer', body: 'Flat' }, 2400);
+  assert.deepEqual(publicRoom(r, null, 2400).summary, { total: 0, words: [] });
+  assert.deepEqual(publicRoom(r, null, 2400).breakout.rooms[0].answer.a, { body: 'Flat' });
+});

@@ -1924,3 +1924,13 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Node tests:** 1314/1314 after the merge. Rooms Worker deployed before the push.
 - **Open question for Ben:** a question written to send into the rooms is a session-wide open question, so the main call sees it too. A "rooms only" flag would need another migration.
 - **Next:** A7 (no second Drive connect in the call).
+
+**Tick L2-27 (December 9). A7 fixed after a live finding, and B6 merged.**
+- **A7, measured live:** the kept token was refused because every real token bundles Google's identity scopes (`email`, `profile`, `openid`, `userinfo.*`) from Google sign-in. Ben chose to allow them, and the test was updated.
+- **B6:** a question sent into rooms is rooms only.
+  - `live_checks.rooms_only`, with a read policy so only the sent-to rooms and leaders read it.
+  - `on_stage()` hides it from the main stage; the panel keeps `S.allChecks` and `S.checks` apart.
+  - The relay was already rooms only (pinned by a test).
+  - Policy suite 1490/1490.
+- **Node tests:** 1326/1326 after the merge. No Worker change.
+- **Next:** live call. Check the A7 borrow (whether Meet lends storage), B5 (send a website into a room), and B6 (a sent question stays out of the main call).
