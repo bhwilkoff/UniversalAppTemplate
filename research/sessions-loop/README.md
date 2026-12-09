@@ -1838,3 +1838,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - everything kept in the Rooms report and the run record.
 - **Not verified in a call.**
 - **Open questions for Ben** (from the build): the default way rooms answer; whether a message to one room is a Reply; whether "Our answer" replaces the cohort rooms' pick list.
+
+**Loop rule added December 9 (Ben: "how to sip rather than chug them").**
+- Heavy commands run under `nice -n 15 taskpolicy -b`.
+- Each tick runs only the tests it touched; the full suite runs before merges.
+- At most one background agent, and none during Ben's calls.
+- Test calls and tabs close as soon as their check is done.
+- Check `vm.loadavg` first, and keep the tick light above about 8.
