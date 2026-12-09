@@ -4675,3 +4675,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 /* A stage list may be a <ul> (path/setup/), so plain text doesn't number
    1 to 12 on top of the list's own labels. */
 .stage-toc ul { list-style: none; margin: 0; padding: 0; }
+
+/* Before the session: the session's title is the page's first, largest field (PLAN-DESIGN.md). */
+.plan-about-kicker { margin: 0 0 var(--space-1); }
+.plan-about-name { width: 100%; }
+.plan-about-name:placeholder-shown { border-bottom: 2px solid var(--accent, currentColor); }

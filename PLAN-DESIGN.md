@@ -65,6 +65,14 @@ back arrow (caret-left) to the run of show.
 - **The part** (center). Its kind and minutes in a header, the main stage
   drawn as everyone will see it, then the few fields that change it, then
   Your notes. Slides open the slide studio across the whole center.
+- **The session's title** is the first and largest field on Before the
+  session, under a small "Before the session" label, with the placeholder
+  "Name this session", focused when empty, underlined until named, and the
+  same field as the header's title (Ben, December 9, 2026: "The title at
+  the top of the screen seems almost hidden on the plan page. It should be
+  obvious that this is the first thing to do when you are creating a
+  session."). The calendar event and the invitation take it; Create a
+  calendar event with no title asks for it first.
 - **Before the session** (Ben, December 3, 2026: "the first page ... I'm
   not sure where that information will show up", and "What to do before
   only works if they can see this information somewhere ahead of time").

@@ -986,7 +986,8 @@
     return new Promise(function () {});
   }
   function makeEvent() {
-    if (!extra.when) { said('Choose when the session starts first.', 'problem'); return; }
+    if (!(plan.title || '').trim()) { said('Name the session first: the event takes its title.', 'problem'); var n = $('[data-plan-about-title]') || $('[data-plan-title]'); if (n) n.focus(); return; }
+    if (!extra.when) { said('Choose when the session starts first.', 'problem'); var w = $('.plan-invite-when input'); if (w) w.focus(); return; }
     var had = extra.call;
     said(had ? 'Updating the event…' : 'Making the event…');
     calendarToken().then(function (t) {
@@ -1020,7 +1021,16 @@
   }
   function drawAbout(v) {
     var a = plan.about = about(plan.about);
-    v.appendChild(el('h1', 'plan-part-title-input plan-about-title', 'Before the session'));
+    // The session's title is the first thing on its first page (Ben, December 9,
+    // 2026: "It should be obvious that this is the first thing to do"); the
+    // header's title is the same field, kept in step.
+    v.appendChild(el('p', 'plan-label plan-about-kicker', 'Before the session'));
+    var nameIn = el('input', 'plan-part-title-input plan-about-title plan-about-name');
+    nameIn.maxLength = 120; nameIn.autocomplete = 'off'; nameIn.placeholder = 'Name this session'; nameIn.setAttribute('aria-label', 'Session title');
+    nameIn.setAttribute('data-plan-about-title', ''); nameIn.value = plan.title || '';
+    nameIn.addEventListener('input', function () { plan.title = nameIn.value; var t = $('[data-plan-title]'); if (t) t.value = nameIn.value; keep(); paintInvite(); });
+    v.appendChild(nameIn);
+    if (!(plan.title || '').trim()) setTimeout(function () { if (document.activeElement === document.body || !document.activeElement) nameIn.focus(); });
     var box = el('div', 'plan-fields plan-about'); v.appendChild(box);
     var oh = el('div', 'plan-field');
     oh.appendChild(el('span', 'plan-label', 'What people will be able to do'));
@@ -1416,7 +1426,7 @@
     go();
   }
   $('[data-plan-tour]').addEventListener('click', function () { tour(true); });
-  $('[data-plan-title]').addEventListener('input', function () { if (invitePaint) invitePaint(); });
+  $('[data-plan-title]').addEventListener('input', function (ev) { var a = $('[data-plan-about-title]'); if (a && a !== ev.target) a.value = ev.target.value; if (invitePaint) invitePaint(); });
 
   // A file from Drive (or a reload of one) goes straight to Google and back
   // when this tab has no access yet; the return carries on where it was.
