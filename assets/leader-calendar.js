@@ -4,7 +4,8 @@
 //   LeaderCalendar.mount(box, { db, cohort, me, after })
 (function () {
   var L = window.CalendarLib;
-  var SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
+  // Calendar for the events, Meet for the calls they carry (both verified December 8, 2026).
+  var SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/meetings.space.created';
   var gis = null;
   var review = /[?&]review=calendar\b/.test(location.search);
 
@@ -66,7 +67,7 @@
       go.addEventListener('click', function () {
         go.disabled = true; said.textContent = 'Connecting your Google Calendar…';
         connect().then(function (token) {
-          return L.sync({ rows: rows, token: token, fetch: window.fetch.bind(window),
+          return L.sync({ rows: rows, token: token, fetch: window.fetch.bind(window), makeCalls: true,
             progress: function (i, n) { said.textContent = 'Session ' + i + ' of ' + n + '…'; },
             done: function (s, x) {
               return o.db.rpc('my_calendar_done', { s: s.session_id, event_id: x.event_id || null, meet_url: x.meet_url || null, synced: s.want, problem: x.problem || null, cancelled: !!x.cancelled });

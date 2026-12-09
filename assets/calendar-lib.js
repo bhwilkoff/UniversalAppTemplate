@@ -106,7 +106,18 @@
       return wait(1000).then(function () { return call('GET', API + '/' + encodeURIComponent(event.id)); })
         .then(function (r) { return untilMeet(r.ok ? r.body : event, tries - 1); });
     }
-    function insert(s) {
+    // A session's call is made by the app (Meet's API) and attached by its
+    // code: a call Calendar made for the app could not be joined, even by its
+    // organizer (measured December 9, 2026). If Meet refuses, Calendar makes it.
+    function appCall(s) {
+      if (!o.makeCalls || s.mode === 'own' || meetCodeOf(s.meet_url)) return Promise.resolve(s);
+      return call('POST', 'https://meet.googleapis.com/v2/spaces', { config: { attendanceReportGenerationType: 'GENERATE_REPORT' } })
+        .then(function (r) { var u = r.ok && r.body && r.body.meetingUri; return meetCodeOf(u) ? Object.assign({}, s, { meet_url: u }) : s; }, function () { return s; });
+    }
+    function insert(s0) {
+      return appCall(s0).then(function (s) { return insertWith(s); });
+    }
+    function insertWith(s) {
       var fresh = resource(s, true);
       return call('POST', API + '?conferenceDataVersion=1&sendUpdates=all', fresh).then(function (r) {
         if (r.ok) return s.mode === 'own' ? r.body : untilMeet(r.body, 8);

@@ -78,3 +78,16 @@ test('a session on your own goes on the calendar with no call', () => {
   assert.equal(r.conferenceData, undefined);
   assert.match(r.description, /^This session has no call\./);
 });
+
+test('with makeCalls, a new event carries a call the app made, attached by code; a refusal falls back to Calendar’s', async () => {
+  const S2 = Object.assign({}, S, { meet_url: null });
+  const g = google((url, method) => url.startsWith('https://meet.googleapis.com') ? { status: 200, body: { meetingUri: 'https://meet.google.com/abc-defg-hij' } } : { status: 200, body: { id: 'e1', conferenceData: { entryPoints: [{ entryPointType: 'video', uri: 'https://meet.google.com/abc-defg-hij' }] } } });
+  const done = [];
+  await L.sync({ rows: [S2], token: 't', fetch: g.f, makeCalls: true, wait: () => Promise.resolve(), done: (s, x) => { done.push(x); return Promise.resolve(); } });
+  const ins = g.calls.find((c) => c.method === 'POST' && /calendar/.test(c.url));
+  assert.equal(ins.body.conferenceData.conferenceId, 'abc-defg-hij');
+  assert.equal(done[0].meet_url, 'https://meet.google.com/abc-defg-hij');
+  const g2 = google((url) => url.startsWith('https://meet.googleapis.com') ? { status: 403, body: {} } : { status: 200, body: { id: 'e2', conferenceData: { entryPoints: [{ entryPointType: 'video', uri: 'https://meet.google.com/xyz-abcd-efg' }] } } });
+  await L.sync({ rows: [S2], token: 't', fetch: g2.f, makeCalls: true, wait: () => Promise.resolve(), done: () => Promise.resolve() });
+  assert.ok(g2.calls.find((c) => /calendar/.test(c.url) && c.body && c.body.conferenceData && c.body.conferenceData.createRequest));
+});
