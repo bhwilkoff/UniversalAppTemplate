@@ -1071,7 +1071,7 @@
     });
     fromDrive.replaceChildren(U.icon('folder-open'), el('span', null, 'Add from Drive'));
     var linkForm = el('form', 'plan-prework-link'), linkIn = el('input');
-    linkIn.type = 'url'; linkIn.placeholder = 'Paste a web address'; linkIn.setAttribute('aria-label', 'A web address to open before');
+    linkIn.type = 'text'; linkIn.inputMode = 'url'; linkForm.noValidate = true; linkIn.placeholder = 'Paste a web address'; linkIn.setAttribute('aria-label', 'A web address to open before');
     var addLink = el('button', 'btn-secondary small'); addLink.type = 'submit'; addLink.replaceChildren(U.icon('link'), el('span', null, 'Add'));
     linkForm.appendChild(linkIn); linkForm.appendChild(addLink);
     linkForm.addEventListener('submit', function (ev) {

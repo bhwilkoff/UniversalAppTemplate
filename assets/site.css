@@ -4701,3 +4701,6 @@ html.stage-in-panel .stage-corner { display: none !important; }
 /* Guests (PLAN-DESIGN.md, About this session). */
 .plan-guest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .plan-guest { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 0 0 var(--space-2); border: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); border-radius: 999px; }
+
+.plan-when-row > input, .plan-when-row > select { width: auto; flex: 0 1 auto; }
+.plan-when-row > input { min-width: 15rem; }
