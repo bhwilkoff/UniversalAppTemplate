@@ -1747,3 +1747,10 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 - **Found:** both room cards (in the main call and in the room's call) already render the prompt, and a Drive room's board lays it in as a note.
 - **The gap was the cohort room's own stage,** which showed only the room's name. It now shows the prompt under the name, above the board. Test added; tests 1247/1247.
 - **Not yet checked:** why the video's rooms never showed their questions. Possibly the cohort groups' `prompt` did not reach the room's call (`here.prompt`). A real call is needed.
+
+**Tick L2-9 (December 9).** Design rules for B2 to B4 are written in ADDON-DESIGN.md ("What travels between the rooms and the main call"):
+- rooms answer as asked, with QuestionView;
+- every message up is a designed row with its context;
+- messages go both ways as threads with Reply.
+
+The build waits for D1's merge, because both change the relay and the cohort functions.

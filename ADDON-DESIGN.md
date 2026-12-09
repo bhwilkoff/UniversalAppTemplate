@@ -712,3 +712,29 @@ A breakout room's prompt appears in three places:
 - on the room's own stage, as the line under its name, above its board.
 
 A Drive session's room board also lays the prompt in as its first note (`SessionPlan.layMessages`). Ben, December 5, 2026: "there are two questions that are asked of the breakouts and in no iteration do the breakouts actually see those questions or have the ability to respond to them." Answering them is B2. *Check: tools/test/room-stage.test.mjs.*
+
+## What travels between the rooms and the main call (B2 to B4, December 9, 2026)
+
+From BREAKOUT-MESSAGES.md and Ben's December 5 decisions: "Rooms should be able to send as many messages back as they want. The session question should be answered in the way that it has been asked."
+
+1. **A room answers the question it was sent with, the way it was asked (B2).**
+   - When the rooms launch from a part that asks a question, each room's card shows that question with the same answer control the main call uses (QuestionView): choice, scale, words, rank, sort, dot, or mark.
+   - Asked of each person, everyone in the room answers. Asked of the group, the room gives one answer, and anyone in it can change it until the call back.
+   - A room with only a prompt answers in words: "Our answer", up to 400 characters, which replaces the mark.
+   - The answers come back to the debrief beside the class's, and to the Rooms report.
+2. **What a room sends up is a row, never bare text (B3).**
+   - Every message and answer reaching the leader's panel is a `PC.row` built like the help request. It carries:
+     - the kind's icon (answer `check-circle`, message `chat-circle-text`, help `hand-waving`);
+     - the room's name;
+     - who sent it (their name, or "Someone in <room>");
+     - how long ago;
+     - for an answer, the question it answers, in small type;
+     - the words themselves, with a website as a site card;
+     - one action: an answer's is Show on the stage, a message's is Reply.
+   - Rows sit in the room's own section of the control center, newest first.
+3. **Messages go both ways, as many as a room wants (B4).**
+   - A room's card has "Message your leader", a short field of up to 200 characters plus Send.
+   - Each room's messages form a thread in its section, with an unread count on the room's row. Reply sends to that room alone.
+   - The leader's message arrives in a room as a card with an icon, "From <leader>", the time, and its words. The latest message from the leader stays on the card; earlier ones fold into "Earlier messages".
+   - Every message is kept in the Rooms report (cohort) and in the run record (Drive sessions).
+4. **Nothing summarizes a room for anyone.** The leader reads the room's own words, and the debrief shows them as written.
