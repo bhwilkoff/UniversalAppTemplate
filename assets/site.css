@@ -1378,6 +1378,12 @@ body.addon-body { min-height: 100vh; }
 .stage-welcome .stage-note { color: var(--ink); line-height: 1.35; max-width: 46ch; overflow-wrap: anywhere; }
 .stage-what { margin: 0; font-size: clamp(1.25rem, 3.6vmin, 2.5rem); font-weight: 600; overflow-wrap: anywhere; }
 .stage-note { margin: 0; font-size: clamp(1.1rem, 3vmin, 2rem); color: var(--muted); max-width: 40ch; }
+/* Everyone opens it in their own tab: its name, address, and a code to scan. */
+.stage-tab:not([hidden]) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 5vmin; }
+.stage-tab-text { display: grid; gap: 2.5vmin; justify-items: start; min-width: 0; }
+.stage-tab-open { font-size: clamp(1rem, 2.6vmin, 1.6rem); }
+.stage-tab-qr { width: clamp(120px, 32vmin, 360px); }
+.stage-tab-qr svg { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
 /* The audience's part, under a presenter's work (R7). */
 .stage-audience { margin: 1vmin 0 0; font-size: clamp(1.1rem, 3vmin, 2rem); color: var(--ink); max-width: 46ch; }
 /* The current scene (R3): its words read as words, not as a headline. */
@@ -2870,6 +2876,7 @@ html.app-nav-open[data-signed-in] body:not([data-no-app-nav]) .app-nav { display
 .p2-stage-label { color: var(--muted); flex: none; }
 .p2-stage-what { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .p2-stage-btn { flex: none; min-height: 32px; }
+.p2-stage-open { flex: none; min-height: 32px; }
 .p2-chip.is-on { color: var(--ink); background: var(--card); }
 .p2-tabs { display: flex; margin-top: 4px; }
 .p2-tab { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 2px; background: none; border: 0; border-bottom: 3px solid transparent; font: inherit; font-weight: 500; color: var(--muted); cursor: pointer; position: relative; }
@@ -3121,7 +3128,7 @@ select:not([multiple]) {
 /* The stage people use: a person's app, and answers given on the stage. */
 .stage-app:not([hidden]) { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-2); position: fixed; inset: 0; z-index: 1; padding: var(--space-2); background: var(--paper); }
 .stage-ready:has(.stage-app:not([hidden])) .addon-mark { visibility: hidden; }
-.stage-app-bar { display: flex; align-items: baseline; gap: var(--space-4); color: var(--ink); font-size: clamp(0.85rem, 1.8vmin, 1.1rem); padding: 0 var(--space-1); }
+.stage-app-bar { display: flex; align-items: center; gap: var(--space-4); color: var(--ink); font-size: clamp(0.85rem, 1.8vmin, 1.1rem); padding: 0 var(--space-1); }
 .stage-app-note { color: var(--muted); }
 .stage-app-open { margin-left: auto; color: var(--ink); }
 .stage-app-frame { min-height: 0; border-radius: var(--radius-md); overflow: hidden; background: var(--white); }

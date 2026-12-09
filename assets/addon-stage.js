@@ -291,6 +291,7 @@
     if (view.mode === 'roomboard') drawRoomBoard();
     if (view.mode === 'roomwelcome') drawRoomWelcome();
     drawStudio(view.mode === 'studio' ? view.studio : null);
+    if (view.mode === 'tab') drawTab(view);
     if (view.mode === 'item') {
       $('[data-who]').textContent = view.who;
       $('[data-what]').textContent = view.what;
@@ -1141,10 +1142,38 @@
     phoneDrawn = true;
     var url = RL.link(location.origin, roomCode);
     $('[data-rw-link]').textContent = url.replace(/^https?:\/\//, '');
+    drawQr($('[data-rw-qr]'), url);
+  }
+  // A code to scan for an address, drawn as an SVG of its own squares.
+  function drawQr(box, url) {
+    box.replaceChildren();
+    if (!window.qrcode) return;
     var qr = window.qrcode(0, 'M'); qr.addData(url); qr.make();
-    var n = qr.getModuleCount(), d = '';
+    var n = qr.getModuleCount(), d = '', NS = 'http://www.w3.org/2000/svg';
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (qr.isDark(y, x)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
-    $('[data-rw-qr]').innerHTML = '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" role="img" aria-label="A code to scan for ' + url + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
+    var svg = document.createElementNS(NS, 'svg'), bg = document.createElementNS(NS, 'rect'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 ' + (n + 8) + ' ' + (n + 8)); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'A code to scan for ' + url); svg.setAttribute('shape-rendering', 'crispEdges');
+    bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#fff');
+    path.setAttribute('fill', '#000'); path.setAttribute('d', d);
+    svg.appendChild(bg); svg.appendChild(path); box.appendChild(svg);
+  }
+  // Everyone opens it in their own tab (ADDON-DESIGN.md, "Showing a learner's
+  // app"): its name, its address, and a code to scan, with nothing framed. A
+  // code the library has not loaded yet is drawn when it has.
+  var tabKey = null;
+  function drawTab(v) {
+    var key = v.url + '\n' + v.name + '\n' + v.who + '\n' + !!window.qrcode;
+    if (key === tabKey) return;
+    tabKey = key;
+    $('[data-tab-who]').textContent = v.who || '';
+    $('[data-tab-name]').textContent = v.name || '';
+    $('[data-tab-url]').textContent = v.url.replace(/^https:\/\//, '').replace(/\/$/, '');
+    $('[data-tab-note]').hidden = !v.note;
+    $('[data-tab-note]').textContent = v.note || '';
+    var a = $('[data-tab-open]');
+    a.href = v.url; a.textContent = 'Open ' + (v.name || 'it');
+    drawQr($('[data-tab-qr]'), v.url);
+    if (!window.qrcode) setTimeout(function () { if (view && view.mode === 'tab') { tabKey = null; drawTab(view); } }, 1000);
   }
   function drawRoomBoard() {
     $('[data-rb-prompt]').textContent = view.prompt;

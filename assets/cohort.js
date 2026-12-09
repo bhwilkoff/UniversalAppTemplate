@@ -966,14 +966,21 @@
     var repo = f.app_repo.value.trim() ? lib.repoPath(f.app_repo.value) : null;
     if (f.app_repo.value.trim() && !repo) { msg.textContent = 'Give the repository as owner/name, for example bea/garden-swap, or paste its GitHub link.'; return; }
     msg.textContent = 'Saving…';
-    Promise.all([
-      db.from('enrollments').update({ app_name: f.app_name.value.trim() || null, app_repo: repo, app_url: f.app_url.value.trim() || null }).eq('cohort_id', cohort.id).eq('user_id', me.id),
-      canShow
-        ? db.from('enrollments').update({ app_public: f.app_public.checked }).eq('cohort_id', cohort.id).eq('user_id', me.id)
-        : Promise.resolve({})
-    ]).then(function (res) {
-      var bad = res.filter(function (r) { return r.error; })[0];
-      msg.textContent = bad ? 'Not saved: ' + bad.error.message : 'Saved.';
+    // The address is checked as it is saved, and the check is kept with it,
+    // so a call knows how it can be shown (ADDON-DESIGN.md, "Showing a
+    // learner's app").
+    var appUrl = f.app_url.value.trim() || null, AL = window.AddonLib;
+    Promise.resolve(appUrl && AL ? AL.checkLink(appUrl) : null).then(function (word) {
+      return Promise.all([
+        db.from('enrollments').update({ app_name: f.app_name.value.trim() || null, app_repo: repo, app_url: appUrl, app_check: word }).eq('cohort_id', cohort.id).eq('user_id', me.id),
+        canShow
+          ? db.from('enrollments').update({ app_public: f.app_public.checked }).eq('cohort_id', cohort.id).eq('user_id', me.id)
+          : Promise.resolve({})
+      ]).then(function (res) { return { res: res, word: word }; });
+    }).then(function (out) {
+      var bad = out.res.filter(function (r) { return r.error; })[0];
+      var route = appUrl && AL ? AL.showRoute(appUrl, out.word).route : null;
+      msg.textContent = bad ? 'Not saved: ' + bad.error.message : 'Saved.' + (route === 'tab' ? ' In a call: ' + AL.routeWords('tab').toLowerCase() + '.' : '');
       if (!bad) load();
     });
   });

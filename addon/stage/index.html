@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261209sv2">
+  <link rel="stylesheet" href="/assets/site.css?v=20261209f4">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
   <link rel="stylesheet" href="/assets/rooms-view.css?v=20261204sa">
   <!-- Diagnostics for building and testing, off unless switched on for a call (tools/diag.sh). First, so it hears everything. -->
@@ -169,7 +169,7 @@
       <div class="stage-studio" data-view="studio" hidden><div data-studio></div></div>
       <div class="stage-app" data-view="app" hidden>
         <div class="stage-corner" data-app-corner hidden><button type="button" class="stage-corner-hide" data-app-corner-hide aria-label="Hide the slide">×</button><div data-app-corner-slide></div></div>
-        <div class="stage-app-bar"><strong><span data-app-who></span>’s <span data-app-kind>app</span></strong><span class="stage-app-note" data-app-note></span><a class="stage-app-open" data-app-open target="_blank" rel="noopener">Open in a new tab</a></div>
+        <div class="stage-app-bar"><strong><span data-app-who></span>’s <span data-app-kind>app</span></strong><span class="stage-app-note" data-app-note></span><a class="btn-secondary stage-app-open" data-app-open target="_blank" rel="noopener">Open in a new tab</a></div>
         <div class="stage-app-frame" data-app-frame></div>
       </div>
       <div class="stage-apps" data-view="apps" hidden><div class="stage-apps-grid" data-apps-grid></div></div>
@@ -206,6 +206,16 @@
         <div class="stage-sort" data-answer-sort hidden></div>
         <p class="stage-note" data-answer-who hidden></p>
       </div>
+      <div class="stage-body stage-tab" data-view="tab" hidden>
+        <div class="stage-tab-text">
+          <p class="kicker" data-tab-who></p>
+          <h1 class="stage-title" data-tab-name></h1>
+          <p class="stage-what" data-tab-url></p>
+          <p class="stage-note" data-tab-note hidden></p>
+          <a class="btn-primary stage-tab-open" data-tab-open target="_blank" rel="noopener"></a>
+        </div>
+        <div class="stage-tab-qr" data-tab-qr></div>
+      </div>
       <div class="stage-body" data-view="item" hidden>
         <p class="kicker">Showing their work</p>
         <h1 class="stage-title" data-who></h1>
@@ -227,12 +237,12 @@
     </section>
   </main>
   <script src="https://www.gstatic.com/meetjs/addons/1.2.0/meet.addons.js" defer></script>
-  <script src="/assets/panel-controls.js?v=20261209c5" defer></script>
+  <script src="/assets/panel-controls.js?v=20261209f4" defer></script>
   <script src="/assets/vendor/deck-kit.js?v=20261112v" defer></script>
   <script src="/assets/addon-config.js" defer></script>
-  <script src="/assets/live-lib.js?v=20261204so" defer></script>
-  <script src="/assets/panel-words.js?v=20261204tw" defer></script>
-  <script src="/assets/addon-lib.js?v=20261209c5" defer></script>
+  <script src="/assets/live-lib.js?v=20261209f4" defer></script>
+  <script src="/assets/panel-words.js?v=20261209f4" defer></script>
+  <script src="/assets/addon-lib.js?v=20261209f4" defer></script>
   <script src="/assets/question-view.js?v=20261204rl" defer></script>
   <script src="/assets/react-lib.js?v=20261106j" defer></script>
   <script src="/assets/code-lib.js" defer></script>
@@ -246,9 +256,9 @@
   <script src="/assets/room-posts-lib.js?v=20261209zb" defer></script>
   <script src="/assets/room-sends-lib.js?v=20261209zh" defer></script>
   <script src="/assets/room-screen-lib.js?v=20261209c5" defer></script>
-  <script src="/assets/room-lib.js?v=20261209c5" defer></script>
+  <script src="/assets/room-lib.js?v=20261209f4" defer></script>
   <script src="/assets/room-client.js?v=20261209m" defer></script>
-  <script src="/assets/coach-lib.js?v=20261204pw" defer></script>
+  <script src="/assets/coach-lib.js?v=20261209f4" defer></script>
   <script src="/assets/coach.js?v=20261112x" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261208a" defer></script>
@@ -258,6 +268,6 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
   <script src="/assets/video-stage.js?v=20261203c" defer></script>
-  <script src="/assets/addon-stage.js?v=20261209zb" defer></script>
+  <script src="/assets/addon-stage.js?v=20261209f4" defer></script>
 </body>
 </html>

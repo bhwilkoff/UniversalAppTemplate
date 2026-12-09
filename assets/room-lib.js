@@ -366,6 +366,12 @@
     if (room.show === 'video' && room.video) return { mode: 'video', part: part, video: room.video, lead: room.host === c.you };
     // A model the leader shows is moved from the host's own stage alone.
     var led = room.page ? Object.assign({}, room.page, { lead: room.host === c.you }) : null;
+    // A page for everyone to open in their own tab is a card, never framed
+    // (ADDON-DESIGN.md, "Showing a learner's app").
+    if (room.show === 'page' && room.page && room.page.tab && /^https:\/\//.test(room.page.url || '')) {
+      var th = ''; try { th = new URL(room.page.url).hostname.replace(/^www\./, ''); } catch (e) {}
+      return { mode: 'tab', part: part, who: room.page.name || th, url: room.page.url, name: th };
+    }
     if (room.show === 'page' && room.page) return { mode: 'page', part: part, page: led, mstate: room.mstate || null, html: room.page.owner || room.page.url ? null : (c.html || '') };
     if (room.show === 'card' && room.card) return { mode: 'card', part: null, card: { body: room.card, endsAt: part ? part.endsAt : null } };
     // A clock on a clear stage is the stage: large, with what it is for.

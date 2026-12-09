@@ -144,6 +144,49 @@
     if (u.protocol !== 'https:' || /(^|\.)github\.com$/.test(u.hostname)) return null;
     return u.href.length > 500 ? null : u.href;
   }
+  // Showing a learner's app (ADDON-DESIGN.md, "Showing a learner's app"; Ben
+  // chose it December 9, 2026): which route fits a link, said before anyone
+  // tries it. 'stage': on everyone's stage, framed. 'tab': everyone opens it
+  // in their own tab. 'screen': the learner shares their screen. check: the
+  // /frame check's answer, or the one word kept with the link (checkWord).
+  // stage and tab say whether each is a choice the learner may make.
+  var TAB_ONLY = [
+    /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|addons\.mozilla\.org|microsoftedge\.microsoft\.com\/addons)\//,
+    /^https:\/\/(apps\.apple\.com|testflight\.apple\.com|play\.google\.com|www\.microsoft\.com\/store)\//,
+    /^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com|appleid\.apple\.com)\//,
+    /^https:\/\/([a-z0-9-]+\.)*github\.com\//,
+    /^https:\/\/[^?#]+\.(zip|dmg|exe|msi|msix|pkg|apk|aab|ipa|crx|xpi|tar|gz)([?#]|$)/i
+  ];
+  var CHECKS = ['ok', 'refuses', 'signin', 'download', 'unreachable', 'slow'];
+  function checkWord(c) {
+    if (!c || c.why === 'address') return null;
+    if (c.ok) return 'ok';
+    return CHECKS.indexOf(c.why) > 0 ? c.why : 'refuses';
+  }
+  function showRoute(url, check) {
+    var u;
+    try { u = new URL(String(url || '')); } catch (e) { u = null; }
+    if (!u || u.protocol !== 'https:' || /^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(u.hostname)) return { route: 'screen', stage: false, tab: false };
+    if (TAB_ONLY.some(function (re) { return re.test(u.href); })) return { route: 'tab', stage: false, tab: true };
+    var w = typeof check === 'string' ? check : checkWord(check);
+    if (w === 'refuses' || w === 'signin' || w === 'download') return { route: 'tab', stage: false, tab: true };
+    if (w === 'slow' || w === 'unreachable') return { route: 'tab', stage: true, tab: true };
+    return { route: 'stage', stage: true, tab: true };
+  }
+  function hostName(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+  // The /frame check for a link added outside a call (the cohort page's app
+  // address, Try my app), as the one word kept with it, or null.
+  function checkLink(url) {
+    var cfg = root.MEET_ADDON;
+    if (!cfg || !cfg.rooms || typeof fetch !== 'function' || !frameable(url)) return Promise.resolve(null);
+    return fetch(cfg.rooms + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
+      .then(checkWord, function () { return null; });
+  }
+  // The route's own words (PanelWords), for the kind of session.
+  function routeWords(route, kind) {
+    var w = words(kind || 'cohort');
+    return route === 'tab' ? w.routeTab : route === 'screen' ? w.routeScreen : w.routeStage;
+  }
   function roomOf(d) {
     var r = {
       name: cut(d.name || 'A room', 60),
@@ -344,6 +387,13 @@
       var i = (state.items || []).filter(function (x) { return x.id === on.id; })[0];
       if (i) {
         var label = live() ? live().itemLabel(i) : i.url;
+        // Everyone opens it in their own tab: a card with its address and a
+        // code to scan, and nothing framed.
+        if (i.kind === 'tab' && /^https:\/\//.test(i.url || '')) {
+          var tabView = { mode: 'tab', part: part, who: cut((state.names || {})[i.user_id] || 'Someone', 80), url: cut(i.url, 2000), name: cut((state.appNames && state.appNames[i.url]) || hostName(i.url), 200) };
+          if (i.note) tabView.note = cut(i.note, 300);
+          return tabView;
+        }
         // A live page opens on the stage, and everyone uses their own copy.
         // GitHub refuses to be framed, so its links stay as words.
         var frame = frameable(i.url);
@@ -585,6 +635,14 @@
       if (typeof v.audience === 'string' && v.audience) av.audience = cut(v.audience, 300);
       if (v.slide) { var as = slidesOf(v.slide); if (as) av.slide = as; }
       return av;
+    }
+    if (v.mode === 'tab') {
+      var tu = null;
+      try { tu = new URL(String(v.url || '')); } catch (e) { tu = null; }
+      if (!tu || tu.protocol !== 'https:') return null;
+      var tv = { mode: 'tab', part: part, who: cut(v.who || 'Someone', 80), url: cut(tu.href, 2000), name: cut(v.name || tu.hostname, 200) };
+      if (typeof v.note === 'string' && v.note) tv.note = cut(v.note, 300);
+      return tv;
     }
     if (v.mode === 'item' && typeof v.what === 'string') {
       var iv = { mode: 'item', part: part, who: cut(v.who || 'Someone', 80), what: cut(v.what, 200), note: v.note ? cut(v.note, 300) : null };
@@ -879,6 +937,7 @@
       case 'app': return (v.who || 'Someone') + (/\/share\/\?screen=/.test(v.url || '') ? '\u2019s screen' : '\u2019s app');
       case 'apps': return 'Apps side by side: ' + (v.apps || []).map(function (a) { return a.who; }).join(', ');
       case 'item': return (v.who || 'Someone') + '\u2019s link';
+      case 'tab': return (v.who || 'Someone') + '\u2019s link, for everyone to open';
       case 'blank': return 'Nothing';
       case 'scene': return v.scene && v.scene.board ? 'The board' : 'This part\u2019s slide';
       case 'slides': return 'This part\u2019s slides';
@@ -906,7 +965,7 @@
   function needsSiteCheck(url) { return !!frameable(url); }
   function siteVerdict(c) {
     if (!c || c.ok || c.why === 'address') return { ok: true };
-    return { ok: false, why: c.why === 'unreachable' ? 'unreachable' : 'refuses' };
+    return { ok: false, why: ['unreachable', 'slow', 'signin', 'download'].indexOf(c.why) >= 0 ? c.why : 'refuses' };
   }
   // The words for the kind of session (PanelWords): 'cohort', or anything
   // else for an open room.
@@ -963,9 +1022,11 @@
     if (q.kind === 'sort' && q.points > 0 && list) return { kind: 'question', title: String(q.prompt || ''), choices: null, piles: list.slice(0, q.points), cards: list.slice(q.points), writes: false, full: true };
     return { kind: 'question', title: String(q.prompt || ''), choices: list, writes: w, full: true };
   }
-  function workSection(full, refused, kind) {
-    var w = words(kind);
-    return { kind: 'work', title: w.work, full: full, choices: [{ label: w.workLink, filled: !refused }, { label: w.workScreen, filled: !!refused }] };
+  // Show my work's three routes, the fitting one chosen (route: 'stage',
+  // 'tab', or 'screen'), as the learner's panel draws them.
+  function workSection(full, route, kind) {
+    var w = words(kind), r = route || 'stage';
+    return { kind: 'work', title: w.work, full: full, choices: [{ label: w.routeStage, filled: r === 'stage' }, { label: w.routeTab, filled: r === 'tab' }, { label: w.routeScreen, filled: r === 'screen' }] };
   }
   // A leader editing slides sees them on their own stage only; everyone else
   // keeps the part's slide.
@@ -986,8 +1047,8 @@
     if (s.showing === 'board') sections.push({ kind: 'board', title: s.questions ? 'Ask a question' : 'Propose an idea', button: s.questions ? 'Ask' : 'Propose', full: true });
     // A cohort of its own shape (custom) is any course, not app building.
     var kind = s.custom ? 'open' : 'cohort';
-    if (s.presenter) sections.push(workSection(true, false, kind));
-    else if (!s.custom) sections.push(workSection(false, false, kind));
+    if (s.presenter) sections.push(workSection(true, null, kind));
+    else if (!s.custom) sections.push(workSection(false, null, kind));
     sections.push({ kind: 'ask', title: 'Ask your leader', full: false });
     if (!sections.some(function (x) { return x.full; })) sections[0].full = true;
     var st = s.stage || {};
@@ -1034,8 +1095,8 @@
     }).slice(-3).reverse();
   }
   // Which version of Show your work each person here has, by name, from what
-  // is recorded: a page that will not open inside another page puts Share my
-  // screen first, and no address yet puts the address field first. Someone
+  // is recorded: a link that fits everyone's own tab (showRoute) has that
+  // route first, and no address yet puts the address field first. Someone
   // already waiting to show is listed with the leader's Show it, not here.
   // people: [{ id, name, app }]; verdict(url): the check's answer, or null.
   function workVariants(people, queued, verdict, kind) {
@@ -1044,10 +1105,10 @@
       if (queued && queued[p.id]) return;
       if (!p.app) return address.push(p.name);
       var v = verdict ? verdict(p.app) : null;
-      if (v && !v.ok) share.push(p.name);
+      if (showRoute(p.app, v).route === 'tab') share.push(p.name);
     });
     var out = [];
-    if (share.length) out.push({ label: 'Told to share their screen', names: share });
+    if (share.length) out.push({ label: words(kind || 'cohort').routeTab, names: share });
     if (address.length) out.push({ label: words(kind || 'cohort').askedAddress, names: address });
     return out;
   }
@@ -1072,7 +1133,7 @@
     var sections = guestParts(r).map(function (k) {
       if (k === 'groups') return { kind: 'room', title: 'Your room', button: 'Join your room', full: true };
       if (k === 'workbook') return { kind: 'workbook', title: r.workbook.title || 'The workbook', full: true };
-      if (k === 'works') return workSection(true, false, 'open');
+      if (k === 'works') return workSection(true, null, 'open');
       if (k === 'question') return questionSection({ prompt: r.question.prompt, kind: r.question.kind, labels: o.labels || r.question.choices, points: r.question.points });
       if (k === 'board') return { kind: 'board', title: r.board || 'Propose an idea', button: 'Propose', full: true };
       return { kind: 'follow', title: followLine(r), full: true };
@@ -1103,7 +1164,7 @@
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
-    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
+    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

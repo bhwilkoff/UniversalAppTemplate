@@ -82,6 +82,7 @@ light and dark.
 | Admin, Roles | Running the hub |
 | A session's parts (PLAN-DESIGN.md, December 2, 2026): Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook; the list of them is the run of show | card (now Instructions), clock (now Timer), model (now Interactive model), scene (in the editor), Put it away |
 | Show your work, Show a website, Ask for work (an open room's showing; ADDON-DESIGN.md, Words for the session in the call) | Show my app, Your app, Try my app (app words are a weekly cohort's only) |
+| Show my work, and its three routes: On everyone’s stage, Everyone opens it in their own tab, Share my screen (ADDON-DESIGN.md, Showing a learner's app) | Show my app to everyone, Ask to show my work, embed, iframe, share a link |
 | leader (whoever runs an open room's session) | host |
 | One choice, Several choices (ways to answer, on the Plan page and in the panel) | Choose one, Choose any, Any choices, Sentences |
 | In the panel's Session tab: the part's kind as its heading (Question, Slides, Board), Speaker notes, Everyone, Change this part (the heading's menu); Tools' groups Stage, Any time, Session (ADDON-DESIGN.md, Controls in the panel) | This part, Adjust, Say, The room, Unplanned |

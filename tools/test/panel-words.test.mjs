@@ -67,7 +67,7 @@ test('what an open room’s guest sees, and the leader’s Everyone else sees, s
     assert.doesNotMatch(words, NEVER, words);
   }
   const work = A.guestSees({ worksOpen: true }, {}).sections.filter((s) => s.kind === 'work')[0];
-  assert.deepEqual(work.choices.map((c) => c.label), [W.words('open').workLink, W.words('open').workScreen]);
+  assert.deepEqual(work.choices.map((c) => c.label), [W.words('open').routeStage, W.words('open').routeTab, W.words('open').routeScreen]);
 });
 
 test('the open room’s main stage, at its welcome and its end, names no app, cohort, or GitHub', () => {

@@ -83,14 +83,15 @@
     'Take over as leader': 'user-focus', 'Make leader': 'user-focus', 'End the session': 'stop-circle', 'Yes, end it and erase everything': 'trash-simple', 'Yes, end it and keep the record': 'stop-circle',
     'Keep it': 'check', 'Edit the slides': 'pencil-simple', 'Give this week its own run of show': 'plus', 'Open the thread on GitHub': 'arrow-up-right',
     'Connect GitHub': 'github', 'Connect GitHub first': 'github', 'Open the class chat': 'chat-circle-text', 'Reply': 'paper-plane-right',
-    'Bookmark this moment': 'bookmark-simple', 'Show me around': 'question', 'More': 'dots-three-vertical', 'Try again': 'arrows-clockwise'
+    'Bookmark this moment': 'bookmark-simple', 'Show me around': 'question', 'More': 'dots-three-vertical', 'Try again': 'arrows-clockwise',
+    'Show my work': 'hand-palm', 'On everyone’s stage': 'projector-screen', 'Everyone opens it in their own tab': 'arrow-square-out'
   };
   // Words that change with a name or a number, by how they begin.
   var PATTERNS = [
     [/^Next: /, 'arrow-right'], [/^Put up /, 'projector-screen'], [/^Put the rooms on/, 'squares-four'], [/^Put .+ on (the )?(main )?stage$/, 'projector-screen'], [/^Take .+ (off|down)/, 'eye-slash'], [/^Bring up /, 'user-focus'], [/^Thank them, and bring up /, 'user-focus'],
     [/^Join /, 'door-open'], [/^Visit /, 'door-open'], [/^Put in /, 'arrows-left-right'], [/^Rooms from /, 'arrow-counter-clockwise'],
     [/^Open .+ again$/, 'arrow-counter-clockwise'], [/^Show in order/, 'list-numbers'], [/^Picked \d/, 'check'], [/^\d+ min$/, 'timer'],
-    [/^Our answer to /, 'chat-centered-text'], [/^Our (whole )?workbook/, 'book-open-text'], [/^Our board/, 'palette'], [/’s app$/, 'app-window'], [/’s work$/, 'app-window'], [/^Our screen$/, 'screencast']
+    [/^Our answer to /, 'chat-centered-text'], [/^Our (whole )?workbook/, 'book-open-text'], [/^Our board/, 'palette'], [/’s app$/, 'app-window'], [/’s work$/, 'app-window'], [/^Our screen$/, 'screencast'], [/^Open \S.* in a new tab$/, 'arrow-up-right'], [/^Open \S/, 'arrow-square-out']
   ];
   function iconFor(label) {
     var t = String(label == null ? '' : label).trim();
@@ -321,6 +322,19 @@
       var mark = document.createElement('span'); mark.className = 'ctl-radio-mark'; mark.setAttribute('aria-hidden', 'true');
       b.insertBefore(mark, b.firstChild);
       return b;
+    };
+    // Show my work's routes (ADDON-DESIGN.md, "Showing a learner's app"):
+    // a choice of one, the fitting route chosen, a route that cannot work
+    // shown and not pressable. o: { label, items: [{ key, label, off }], current, onPick }.
+    lib.routes = function (o) {
+      var g = document.createElement('div'); g.className = 'ctl-routes'; g.setAttribute('role', 'radiogroup'); if (o.label) g.setAttribute('aria-label', o.label);
+      (o.items || []).forEach(function (it) {
+        var r = lib.radio({ label: it.label, checked: o.current === it.key, onClick: function () { if (!it.off && o.onPick) o.onPick(it.key); } });
+        r.setAttribute('data-route', it.key);
+        if (it.off) { r.disabled = true; r.setAttribute('aria-disabled', 'true'); }
+        g.appendChild(r);
+      });
+      return g;
     };
     // One filled button in view (rule 12): the highest rank stays filled and
     // every other visible primary is drawn tonal until it is alone again.

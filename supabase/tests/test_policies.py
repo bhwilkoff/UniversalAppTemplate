@@ -695,6 +695,33 @@ def main():
     bea.execute("update public.live_queue set state = 'waiting' where id = %s", (item,))
     check("the person can put their own item back in the queue", bea.rowcount == 1)
 
+    # Showing a learner's app (migration 20261209080000): everyone opens it
+    # in their own tab, and the check is kept with the link.
+    check("a person can offer their app for everyone to open in their own tab",
+          attempt(bea, "insert into public.live_queue (cohort_id, session_id, user_id, kind, url) values (%s, %s, %s, 'tab', 'https://bea.onrender.com/') returning id", (live, s1, people["bea"])))
+    tab_item = last_rows[0][0]
+    check("a tab cannot become an app on the stage",
+          not attempt(bea, "update public.live_queue set kind = 'app' where id = %s", (tab_item,)))
+    check("a waiting app cannot become a screen",
+          not attempt(bea, "update public.live_queue set kind = 'screen' where id = %s", (item,)))
+    ben = as_user("ben")
+    check("the teacher can send a waiting app to everyone's own tab",
+          attempt(ben, "update public.live_queue set kind = 'tab' where id = %s returning kind", (item,)) and last_rows == [("tab",)])
+    eve = as_user("eve")
+    check("a classmate cannot change how someone else's work is shown",
+          attempt(eve, "update public.live_queue set kind = 'tab' where id = %s returning 1", (tab_item,)) and last_rows == [])
+    bea = as_user("bea")
+    check("a learner keeps the check with their own link",
+          attempt(bea, "update public.enrollments set app_url = 'https://bea.onrender.com/', app_check = 'refuses' where cohort_id = %s and user_id = %s returning app_check", (live, people["bea"])) and last_rows == [("refuses",)])
+    check("a check is one of the words the frame check says",
+          not attempt(bea, "update public.enrollments set app_check = 'great' where cohort_id = %s and user_id = %s", (live, people["bea"])))
+    check("a new address forgets the old check",
+          attempt(bea, "update public.enrollments set app_url = 'https://bea.github.io/garden-swap' where cohort_id = %s and user_id = %s returning app_check", (live, people["bea"])) and last_rows == [(None,)])
+    eve = as_user("eve")
+    check("a classmate cannot set someone else's check",
+          attempt(eve, "update public.enrollments set app_check = 'ok' where cohort_id = %s and user_id = %s returning 1", (live, people["bea"])) and last_rows == [])
+    as_user("bea").execute("delete from public.live_queue where id = %s", (tab_item,))
+
     ben = as_user("ben")
     check("the teacher can ask a question with choices",
           attempt(ben, "insert into public.live_checks (cohort_id, session_id, created_by, prompt, choices) values (%s, %s, %s, 'Which part is the parity matrix for?', array['Planning', 'Testing', 'Both']) returning id", (live, s1, people["ben"])))
@@ -3333,6 +3360,15 @@ def main():
     first_app = last_rows[0][0]
     attempt(as_user("ben"), "select public.queue_member_app(%s, %s)", (ss, people["bea"]))
     check("asking twice makes one item", last_rows[0][0] == first_app)
+    as_system()
+    su.execute("select kind from public.live_queue where id = %s", (first_app,))
+    check("an app with no check goes up on the stage", su.fetchall() == [("app",)])
+    su.execute("update public.enrollments set app_url = 'https://bea.onrender.com/', app_check = 'refuses' where cohort_id = %s and user_id = %s", (cc, people["bea"]))
+    attempt(as_user("ben"), "select public.queue_member_app(%s, %s)", (ss, people["bea"]))
+    as_system()
+    su.execute("select kind from public.live_queue where id = %s", (last_rows[0][0],))
+    check("an app whose check refuses goes up for everyone's own tab", su.fetchall() == [("tab",)])
+    su.execute("update public.enrollments set app_url = 'https://bea.example/app/', app_check = null where cohort_id = %s and user_id = %s", (cc, people["bea"]))
     tied_session = ss
     check("a tied guest asks as the member", attempt(as_user("gus"), "insert into public.live_requests (cohort_id, session_id, user_id, kind, body) values (%s, %s, %s, 'other', 'please') returning id", (cc, tied_session, people["bea"])))
     req = last_rows[0][0]
@@ -4398,6 +4434,15 @@ def main():
     check("someone who is not a guest of that cohort changes nothing",
           attempt(as_user("cal"), "select public.set_call_guest_app(%s, 'https://cal.example/')", (cc,)) and last_rows == [(False,)])
     check("only a full https address", not attempt(as_user("dee"), "select public.set_call_guest_app(%s, 'javascript:alert(1)')", (cc,)))
+    check("a guest keeps the check with the address they hold",
+          attempt(as_user("dee"), "select public.set_call_guest_app_check(%s, 'https://dee.github.io/app/', 'ok')", (cc,)) and last_rows == [(True,)])
+    check("and not with an address they do not hold",
+          attempt(as_user("dee"), "select public.set_call_guest_app_check(%s, 'https://else.example/', 'ok')", (cc,)) and last_rows == [(False,)])
+    check("a guest's check is one of the frame check's words",
+          not attempt(as_user("dee"), "select public.set_call_guest_app_check(%s, 'https://dee.github.io/app/', 'great')", (cc,)))
+    attempt(as_user("dee"), "select public.set_call_guest_app(%s, 'https://dee.onrender.com/')", (cc,))
+    lead = as_user("ben"); lead.execute("select app_check from public.call_guests where cohort_id = %s and user_id = %s", (cc, people["dee"]))
+    check("a guest's new address forgets the old check", lead.fetchall() == [(None,)])
     check("a guest cannot change the rest of their row",
           attempt(as_user("dee"), "update public.call_guests set member_id = %s where user_id = %s returning 1", (people["bea"], people["dee"])) and last_rows == [])
 
