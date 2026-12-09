@@ -131,7 +131,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.room = blank();
     this.timer = null; this.saveTimer = null; this.floats = []; this.floatTimer = null; this.dirty = false; this.alarmAt = 0;
-    this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.watchTimer = null;
+    this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.drawnDirty = false; this.watchTimer = null;
     // A room lasts one call, so storage only carries it across a restart. When
     // storage refuses (seen November 23, 2026: every room with saved state threw
     // 1101 on waking, and the whole call lost its room), the room goes on from
@@ -143,6 +143,9 @@ export class Room extends DurableObject {
         this.room.html = (await ctx.storage.get('html')) || '';
         this.room.drawing = (await ctx.storage.get('drawing')) || {};
         this.room.drawingBytes = Object.values(this.room.drawing).reduce((n, d) => n + (d.n || 0), 0);
+        this.room.drawn = {};
+        for (const [k, v] of await ctx.storage.list({ prefix: 'drawn:' })) this.room.drawn[k.slice(6)] = v;
+        this.room.drawOrder = (this.room.drawOrder || []).filter((k) => this.room.drawn['k:' + k]);
         this.alarmAt = (await ctx.storage.getAlarm()) || 0;
         this.link = (await ctx.storage.get('link')) || null;
       } catch (e) {
@@ -278,10 +281,11 @@ export class Room extends DurableObject {
   save() {
     // A breakout room's call keeps its drawing too, while the main call links it.
     if (!this.room.on && !this.liveLink()) return;
-    const { html, drawing, vreports, watch, ...kept } = this.room;
+    const { html, drawing, drawn, vreports, watch, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
+    if (this.drawnDirty) { this.drawnDirty = false; this.saveDrawn(drawn || {}).catch(quiet); }
     const now = Date.now();
     if (this.alarmAt < now + DAY - 3600000) { this.alarmAt = now + DAY; try { this.ctx.storage.setAlarm(this.alarmAt).catch(quiet); } catch (e) { quiet(e); } }
   }
@@ -299,6 +303,14 @@ export class Room extends DurableObject {
     if (r.length >= (stroke ? 300 : host ? 200 : 40)) return false;
     r.push(now); map.set(ws, r);
     return true;
+  }
+  // The other parts' drawings, each under its own key, so no one value
+  // outgrows what storage takes.
+  async saveDrawn(drawn) {
+    const had = await this.ctx.storage.list({ prefix: 'drawn:' });
+    const gone = [...had.keys()].filter((k) => !drawn[k.slice(6)]);
+    if (gone.length) await this.ctx.storage.delete(gone);
+    for (const k of Object.keys(drawn)) await this.ctx.storage.put('drawn:' + k, drawn[k]);
   }
   // The drawing is saved on its own, at most every five seconds.
   drawingSoon() {
@@ -345,7 +357,7 @@ export class Room extends DurableObject {
       const works = hostWorks(this.room);
       if (works && me.pid === this.room.host) this.send(ws, Object.assign({ t: 'works' }, works));
       if (this.room.breakout && me.pid === this.room.host) this.send(ws, { t: 'rooms', rooms: hostRooms(this.room, this.presence()) });
-      if (me.role === 'stage' && this.room.drawing && Object.keys(this.room.drawing).length) this.send(ws, { t: 'drawing', elements: Object.values(this.room.drawing).map((d) => d.e) });
+      if (me.role === 'stage' && this.room.drawing && Object.keys(this.room.drawing).length) this.send(ws, { t: 'drawing', key: this.room.drawKey || '', elements: Object.values(this.room.drawing).map((d) => d.e) });
       const wa = this.room.workbook && this.room.wbAnswers && this.room.wbAnswers[me.pid];
       if (wa) this.send(ws, { t: 'wbMine', mine: { id: this.room.workbook.id, a: wa.a } });
       const mw = this.room.worksOpen && this.room.works && this.room.works[me.pid];
@@ -416,7 +428,7 @@ export class Room extends DurableObject {
     if (did.reply) this.send(ws, did.reply);
     if (did.wbMine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'wbMine', mine: did.wbMine }); });
     if (did.strokes) { this.toStages({ t: 'strokes', elements: did.strokes }, ws); this.drawingSoon(); }
-    if (did.drawing) { this.toStages({ t: 'drawing', elements: [] }); this.drawingSoon(); }
+    if (did.drawing) { this.toStages({ t: 'drawing', key: this.room.drawKey || '', elements: Object.values(this.room.drawing || {}).map((d) => d.e) }); this.drawnDirty = true; this.drawingSoon(); }
     if (did.myWork !== undefined) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'myWork', url: did.myWork }); });
     if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'mine', mine: did.mine }); });
     if (did.watch) this.watchSoon();

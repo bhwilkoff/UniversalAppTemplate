@@ -187,7 +187,9 @@
     return els.length ? [{ t: 'lay', elements: els }] : [];
   }
 
-  function messages(p) {
+  // key: the part's place in the session, so a Draw together part puts up its
+  // own drawing (ADDON-DESIGN.md, Board templates, rule 5).
+  function messages(p, key) {
     if (!p) return [];
     if (p.kind === 'talk') return [{ t: 'talk', text: p.slides, title: p.title, show: true, at: 0, shown: 0 }];
     if (p.kind === 'question') {
@@ -211,7 +213,7 @@
     if (p.kind === 'video') { var src = videoOf(p.url); return src ? [{ t: 'video', src: src, name: p.title, playing: false, pos: 0 }] : []; }
     if (p.kind === 'draw') {
       var BT = boardTemplates(), laid = BT && p.board ? BT.elements(p.board) : [];
-      var m = [{ t: 'draw', clear: true }], els = laid.concat(p.elements || []);
+      var m = [key != null ? { t: 'draw', part: String(key) } : { t: 'draw', clear: true }], els = laid.concat(p.elements || []);
       for (var i = 0; i < els.length; i += 150) m.push({ t: 'strokes', elements: els.slice(i, i + 150) });
       return m;
     }

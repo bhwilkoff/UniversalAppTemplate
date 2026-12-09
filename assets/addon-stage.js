@@ -1053,8 +1053,13 @@
       floats: function (f) { var st = roomState && roomState.stance; drawReactions({ floats: f, stance: st && st.total ? st : null }); },
       strokes: function (list) { keepDrawn(list); toDraw({ t: 'strokes', elements: list }); },
       pointer: function (p) { toDraw({ t: 'pointer', elements: [], p: { id: p.id, name: p.name, x: p.x, y: p.y, down: p.down } }); },
-      drawing: function (list) { if (!list.length) drawn = {}; keepDrawn(list); toDraw({ t: 'drawing', elements: list }); },
-      ended: function () { roomEnded = true; roomMine = null; roomTalk = ''; roomHtml = ''; drawn = {}; roomDraw(); },
+      drawing: function (list, key) {
+        var replace = !list.length || (key != null && key !== drawnKey);
+        drawnKey = key;
+        if (replace) drawn = {};
+        keepDrawn(list); toDraw({ t: 'drawing', elements: list, replace: replace });
+      },
+      ended: function () { roomEnded = true; roomMine = null; roomTalk = ''; roomHtml = ''; drawn = {}; drawnKey = null; roomDraw(); },
       status: function (s) { $('[data-room-off]').hidden = s !== 'off'; }
     } });
     document.addEventListener('keydown', function (e) {
@@ -1077,7 +1082,7 @@
   // Drawing together (board-room.js in a frame): the stage carries the
   // frame's strokes through this call's room and hands it everyone else's.
   // It keeps the drawing too, so a frame made again starts complete.
-  var drawFrame = null, drawn = {};
+  var drawFrame = null, drawn = {}, drawnKey = null;
   function keepDrawn(list) {
     list.forEach(function (e) {
       var had = drawn[e.id];
@@ -1100,7 +1105,7 @@
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!drawFrame || e.source !== drawFrame.contentWindow || e.origin !== location.origin || !d || !d.hsDraw) return;
-    if (d.t === 'ready') toDraw({ t: 'drawing', elements: Object.keys(drawn).map(function (k) { return drawn[k]; }) });
+    if (d.t === 'ready') toDraw({ t: 'drawing', elements: Object.keys(drawn).map(function (k) { return drawn[k]; }), replace: true });
     if (d.t === 'strokes' && Array.isArray(d.elements) && room) { keepDrawn(d.elements); room.send({ t: 'strokes', elements: d.elements }); }
     if (d.t === 'pointer' && d.p && room) room.send({ t: 'pointer', x: d.p.x, y: d.p.y, down: d.p.down === true });
   });

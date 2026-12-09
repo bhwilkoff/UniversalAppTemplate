@@ -79,12 +79,14 @@
     return n > 0 && k.length >= n && k.charAt(k.length - 1) !== '0';
   }
   function clean(list) { return list.map(function (e) { return e && e.index != null && !okIndex(e.index) ? Object.assign({}, e, { index: null }) : e; }); }
-  function apply(remote, whole) {
-    if (!api) { waiting.push([remote, whole]); return; }
-    if (whole && !remote.length) {
+  function apply(remote, whole, replace) {
+    if (!api) { waiting.push([remote, whole, replace]); return; }
+    // A whole drawing that is another part's, or none, replaces what is here;
+    // the same drawing again (a reconnect) merges, so nothing unsent is lost.
+    if (whole && (replace || !remote.length)) {
       seen = {}; last = -1;
       api.updateScene({ elements: [], captureUpdate: X.CaptureUpdateAction.NEVER });
-      return;
+      if (!remote.length) return;
     }
     remote = clean(remote);
     markSeen(remote);
@@ -104,7 +106,7 @@
     var d = e.data;
     if (e.origin !== location.origin || e.source !== window.parent || !d || !d.hsDraw || !Array.isArray(d.elements)) return;
     if (d.t === 'strokes') apply(d.elements, false);
-    if (d.t === 'drawing') apply(d.elements, true);
+    if (d.t === 'drawing') apply(d.elements, true, d.replace === true);
     if (d.t === 'pointer' && d.p && typeof d.p.id === 'string') {
       others.set(d.p.id, { pointer: { x: d.p.x, y: d.p.y, tool: 'pointer' }, button: d.p.down ? 'down' : 'up', username: d.p.name || '' });
       seenAt[d.p.id] = Date.now();
@@ -121,7 +123,7 @@
         if (api || !a) return;
         api = a;
         var w = waiting; waiting = [];
-        w.forEach(function (x) { apply(x[0], x[1]); });
+        w.forEach(function (x) { apply(x[0], x[1], x[2]); });
         post({ t: 'ready' });
       },
       onChange: onChange,
