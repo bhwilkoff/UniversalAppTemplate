@@ -1646,6 +1646,8 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **B4 (M4).** A room can send as many messages up as it wants, as a thread with replies; the leader's message arrives as a designed card. *(Verified live December 9: Message your leader reached the leader as a row; Reply arrived on the room card as "From Sample host 9:52 AM", with Earlier messages folded.)*
 - [ ] **B5 (M5).** Launch any content into a breakout: workbook, board, any question type, slide, website, or model.
 
+- [ ] **B6.** Ben, December 9 (multiple choice): a question sent into breakout rooms is **rooms only**. It shows only in the rooms it was sent to, and never as an open question in the main call. This needs a small migration (a rooms-only mark on the question) and the relay's equivalent. Build it after A7.
+
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
 
 - [ ] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time.
