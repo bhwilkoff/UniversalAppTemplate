@@ -643,7 +643,13 @@
   // far as the room is concerned; any other answer rejects with its status.
   function endCall(token, code) {
     if (!/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(String(code || ''))) return Promise.reject(new Error('Not a Meet call'));
-    return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces/' + code + ':endActiveConference', '{}').then(
+    // Ending by the code is refused (measured December 9, 2026), so the
+    // space's own name comes first.
+    var M = 'https://meet.googleapis.com/v2/';
+    return call(token, 'GET', M + 'spaces/' + code).then(function (s) {
+      if (!s || !/^spaces\/[\w-]+$/.test(String(s.name || ''))) throw new Error('Meet did not name the call');
+      return call(token, 'POST', M + s.name + ':endActiveConference', '{}');
+    }).then(
       function () { return { ended: true }; },
       function (e) { if (e && (e.status === 404 || e.status === 400)) return { ended: true, already: true }; throw e; });
   }

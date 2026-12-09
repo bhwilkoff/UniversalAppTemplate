@@ -1991,3 +1991,7 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Diagnostics are blind to a no-account panel:** by design (ADDON-DESIGN rule 2), they only switch on for a leader's or a signed-in host's panel.
 - **Re-read fix still unverified:** the stale-copy fix (`startRoom` reads the file again) wasn't exercised, because the room stayed on through End activity and the session list path reads fresh anyway.
 - **Cleanup:** activity ended, call left, tab closed, diagnostics off.
+
+**Tick L2-38 (December 9). C1 in a real call, two profiles (ver-bykm-tuw, with room cwp-zgqr-iiz, 2 minutes).**
+- **Passed:** the learner card in the room's Meet call showed "Ask for more time" in the last two minutes. At 0:23 it read "Back to the main call in 0:23. This room's call ends then.", with "Back to the main call" as the only filled button. At zero it showed "Come back to the main room" with "Back to the main call".
+- **Failed:** the room's call did not end. The leader's panel said: "Room 1's call is still open: Permission denied on resource MeetingSpace (or it might not exist)." So `endActiveConference` refuses a meeting code. Fix: `MyDrive.endCall` first reads `spaces/{code}` (documented to accept the code), then ends `{space.name}`. Test rewritten and seen failing on the old code. Suite green. Re-check after the panel cache.

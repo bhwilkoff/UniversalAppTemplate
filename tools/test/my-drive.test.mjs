@@ -68,15 +68,19 @@ test('a Drive link gives its file id; other text does not', () => {
   assert.equal(D.idFromLink(''), null);
 });
 
-test('endCall ends a room call by its code, and a call already over counts as ended', async () => {
+test('endCall finds the call by its code, then ends it by the space name; a call already over counts as ended', async () => {
+  // Measured December 9, 2026: ending by the code was refused ("Permission
+  // denied on resource MeetingSpace (or it might not exist)").
   const calls = [];
-  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, text: async () => '{}' }; };
+  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, text: async () => (/:endActive/.test(url) ? '{}' : JSON.stringify({ name: 'spaces/XyZ12' })) }; };
   assert.deepEqual(await D.endCall('t', 'abc-defg-hij'), { ended: true });
-  assert.equal(calls[0].url, 'https://meet.googleapis.com/v2/spaces/abc-defg-hij:endActiveConference');
-  assert.equal(calls[0].init.method, 'POST');
-  assert.equal(calls[0].init.headers.Authorization, 'Bearer t');
+  assert.equal(calls[0].url, 'https://meet.googleapis.com/v2/spaces/abc-defg-hij');
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(calls[1].url, 'https://meet.googleapis.com/v2/spaces/XyZ12:endActiveConference');
+  assert.equal(calls[1].init.method, 'POST');
+  assert.equal(calls[1].init.headers.Authorization, 'Bearer t');
   for (const status of [404, 400]) {
-    globalThis.fetch = async () => ({ ok: false, status, text: async () => JSON.stringify({ error: { message: 'gone' } }) });
+    globalThis.fetch = async (url) => (/:endActive/.test(url) ? { ok: false, status, text: async () => JSON.stringify({ error: { message: 'gone' } }) } : { ok: true, text: async () => JSON.stringify({ name: 'spaces/XyZ12' }) });
     assert.deepEqual(await D.endCall('t', 'abc-defg-hij'), { ended: true, already: true });
   }
   globalThis.fetch = async () => ({ ok: false, status: 403, text: async () => JSON.stringify({ error: { message: 'The caller does not have permission' } }) });
