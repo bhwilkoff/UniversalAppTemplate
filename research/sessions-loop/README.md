@@ -1995,3 +1995,20 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 **Tick L2-38 (December 9). C1 in a real call, two profiles (ver-bykm-tuw, with room cwp-zgqr-iiz, 2 minutes).**
 - **Passed:** the learner card in the room's Meet call showed "Ask for more time" in the last two minutes. At 0:23 it read "Back to the main call in 0:23. This room's call ends then.", with "Back to the main call" as the only filled button. At zero it showed "Come back to the main room" with "Back to the main call".
 - **Failed:** the room's call did not end. The leader's panel said: "Room 1's call is still open: Permission denied on resource MeetingSpace (or it might not exist)." So `endActiveConference` refuses a meeting code. Fix: `MyDrive.endCall` first reads `spaces/{code}` (documented to accept the code), then ends `{space.name}`. Test rewritten and seen failing on the old code. Suite green. Re-check after the panel cache.
+
+**Tick L2-39 (December 9, about 12:45). C5 merged and deployed; loop paused at Ben's request** ("we need to pause the loop while I'm on a few important calls on this mac").
+- **C5 shipped, unverified in a call:** a room's "Share our screen" opens `/share/` and becomes its pick, "Our screen". The leader's "Put up Room N's screen" puts it on the main stage; a new share needs a new press. When sharing stops, the stage says "Room N stopped sharing".
+- **C5 details:** migration 20261209060000_room_screen applied live (`groups.screen_up`, `put_up_room_screen`, `stop_room_screen`); policy suite 1511/1511; site suite 1360/1360. Worker deployed (version 490381a8). Shared logic is in `assets/room-screen-lib.js`.
+- **Known C5 gaps:** if someone else in the room presses Stop, the sharer's window doesn't know. A cohort leader's "Put up" can lag about 15 seconds.
+
+### Resume here (next session)
+1. **C1 recheck:** the `endCall` fix ends a call by its space name, after Meet refused the meeting code. Run a 2-minute breakout with the leader profile (38101408) and the test learner profile (465d58b6, benhstest1). Watch whether the room call ends at zero, and read the leader's status line. If it passes, check off C1. Then try End breakouts mid-room (Ben: "Yes, end them too").
+2. **C5 in a real call:** a room shares, the leader puts it up, then stop and close the window.
+3. **Possible bug, unconfirmed:** the relay only lets a breakout panel send `roomsHelp, roomsTime, roomsMark, roomsAnswer, roomsSay, roomsScreen, name` (tools/rooms/worker.js:393). There is no workbook message, so an open room may not be able to fill in a workbook sent to it (B5). Check what message a room's workbook answer sends before changing it.
+4. **The stale-copy fix** (`startRoom` reads the Drive file again) is still unverified. Edit a plan, then press Start a session in a fresh call.
+5. **Small items:**
+   - the slide strip shows under the open session list;
+   - "Come back to the main room" should be "main call";
+   - room stages follow the shared clock, not a room's extra minutes.
+6. **Still open:** D3, D4, D5 (re-film the breakouts demo, review-demo-video skill), E1, E3, E4, and C4. C3 is not now (Ben).
+- **Clean state:** no test calls, tabs, or agents left running; diagnostics are off.
