@@ -238,3 +238,13 @@ breakouts (paid, and no API), and Meet chat (no API).
 - **SpaceConfig: confirmed.** The six fields are listed on the spaces reference. `attendanceReportGenerationType` accepts `GENERATE_REPORT` ("Attendance report will be generated and sent to drive/email"). The reference does not mark any of these fields as needing a paid edition. The earlier "paid editions only" reading applied to recordings and transcripts, not to these fields.
 - **participantSessions.list: accepts `meetings.space.created` alone** ("Requires one of the following OAuth scopes"). The page does not state the limit to spaces the app created; that limit comes from the scope's own description.
 - **spaces.create on a personal Google account: confirmed live.** benwilkoff@gmail.com's panel made the breakout room's call hra-snmb-mot (December 9), and Meet opened it with "This call is open to anyone" (`accessType: OPEN`).
+
+## Measured, December 9, 2026 (C2, part 1): joining a second call while in one
+
+- **Setup:** one Google account (benwilkoff@gmail.com) in one Chrome profile. I joined call cyt-tfrf-ngq in one tab, then opened and joined gvz-yhcy-yeu in a second tab.
+- **Result:** Meet gave no warning on the second call's join screen and no "switch here" offer. Both calls stayed joined at once, each showing "Your meeting's ready".
+- **What it means for C1:** joining the main call does not take anyone out of their room's call, and nothing in Meet moves them. The app can only end the room's call (`spaces.endActiveConference`) at the call back.
+- **The best path back,** which shapes C1's design:
+  - the learner keeps the main call's tab, so after the room's call ends they are already in the main call;
+  - or the room card's "Back to the main call" opens it during the countdown.
+- **Still to measure (C2, part 2):** whether a window the add-on opens can send its opener tab to the main call.

@@ -1952,3 +1952,8 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - Room 1's row in the control center did not show what was sent ("Sent: …").
   - Whether the launch-time refusal message is visible in the setup form.
 - **Cleaned up:** End activity, left the call, and both tabs closed.
+
+**Tick L2-29 (December 9).**
+- **C2 part 1, measured:** one account can be in two calls at once in two tabs, with no warning and no switch offered. See BREAKOUT-CONNECTIONS.md.
+- **C1's design follows:** end the room's call at zero. Whoever kept the main call's tab is already back; everyone else has "Back to the main call" as the countdown's primary. This goes to Ben with the opener measurement.
+- **Also:** the control center's "Sent: …" row was never checked after a successful send. It goes on the next call's checklist; there is no code change without evidence.
