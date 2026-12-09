@@ -1317,6 +1317,46 @@ def main():
     fay.execute("select generation, saved from public.save_board(%s, 0, %s)", (gboard, json.dumps([el("f1", 1, 1)])))
     check("a classmate outside the group cannot draw on it", fay.fetchall() == [(None, False)])
 
+    # Each part its own board (Ben, December 5, 2026; migration
+    # 20261209010000): an On the board part's board is keyed by the part.
+    ben = as_user("ben")
+    part_scene = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, %s, 'design', %s, 5, '{}'::jsonb) returning id"
+    attempt(ben, part_scene, (bc, b1, 60, "Board one"))
+    pp1 = last_rows[0][0]
+    attempt(ben, part_scene, (bc, b1, 61, "Board two"))
+    pp2 = last_rows[0][0]
+    attempt(ben, part_scene, (bc, b2, 60, "Next week's board"))
+    pp3 = last_rows[0][0]
+    bea = as_user("bea")
+    check("a board per part: anyone in the cohort opens a part's board, apart from the session's own",
+          attempt(bea, "select id from public.open_board(%s, %s, null, %s)", (bc, b1, pp1)) and len(last_rows) == 1 and last_rows[0][0] != board)
+    pboard1 = last_rows[0][0] if last_rows else None
+    eve = as_user("eve")
+    eve.execute("select id from public.open_board(%s, %s, null, %s)", (bc, b1, pp1))
+    check("a board per part: the second person on a part gets that part's board", eve.fetchall() == [(pboard1,)])
+    check("a board per part: a second part opens a board of its own",
+          attempt(eve, "select id from public.open_board(%s, %s, null, %s)", (bc, b1, pp2)) and len(last_rows) == 1 and last_rows[0][0] not in (pboard1, board))
+    pboard2 = last_rows[0][0] if last_rows else None
+    attempt(bea, "select saved from public.save_board(%s, 0, %s)", (pboard1, json.dumps([el("pp1", 1, 1)])))
+    check("a board per part: drawing on one part leaves the next part's board empty", pboard2 is not None and ids(eve, pboard2) == [])
+    eve.execute("select id from public.open_board(%s, %s, null, %s)", (bc, b1, pp1))
+    check("a board per part: going back to a part brings its board back", eve.fetchall() == [(pboard1,)] and ids(eve, pboard1) == [("pp1", 1)])
+    eve.execute("select id from public.open_board(%s, %s, null)", (bc, b1))
+    check("a board per part: a link with no part still opens the session's own board", eve.fetchall() == [(board,)])
+    check("a board per part: a part of another session opens nothing",
+          attempt(bea, "select id from public.open_board(%s, %s, null, %s)", (bc, b1, pp3)) and last_rows == [])
+    check("a board per part: a board cannot be made for a part of another session",
+          not attempt(bea, "insert into public.boards (cohort_id, session_id, part_key, created_by) values (%s, %s, %s, %s)", (bc, b1, pp3, people["bea"])))
+    check("a board per part: a part has one board",
+          not attempt(bea, "insert into public.boards (cohort_id, session_id, part_key, created_by) values (%s, %s, %s, %s)", (bc, b1, pp1, people["bea"])))
+    check("a board per part: a board stays with its part",
+          not attempt(as_user("ben"), "update public.boards set part_key = %s where id = %s", (pp2, pboard1)))
+    ben = as_user("ben")
+    ben.execute("select id from public.open_board(%s, %s, %s, %s)", (bc, b1, bg, pp1))
+    check("a board per part: a room's board ignores a part, one board per room", ben.fetchall() == [(gboard,)])
+    check("a board per part: a room's board never takes a part key",
+          not attempt(as_user("ben"), "insert into public.boards (cohort_id, session_id, group_id, part_key, created_by) values (%s, %s, %s, %s, %s)", (bc, b2, bg, pp3, people["ben"])))
+
     # The live strokes: Realtime's private channels, checked against
     # realtime.messages with the channel's name.
     t_main, t_group = "board:" + str(board), "board:" + str(gboard)
@@ -3610,7 +3650,7 @@ def main():
         su.execute("reset role")
         return rr.get("board_at", "missing")
     check("a room with no board has no board work", board_at_of(rv_p) is None)
-    su.execute("insert into public.boards (cohort_id, session_id, group_id, scene) values (%s, %s, %s, %s::jsonb) on conflict (session_id, group_id) do update set scene = excluded.scene",
+    su.execute("insert into public.boards (cohort_id, session_id, group_id, scene) values (%s, %s, %s, %s::jsonb) on conflict (session_id, group_id, part_key) do update set scene = excluded.scene",
                (cc, ss, rv_p, json.dumps({"elements": [{"id": "tpl-columns-1", "type": "text", "isDeleted": False}]})))
     check("the part's template alone is not the room's work", board_at_of(rv_p) is None)
     su.execute("update public.boards set scene = %s::jsonb where group_id = %s", (json.dumps({"elements": [{"id": "tpl-columns-1", "type": "text"}, {"id": "n1", "type": "rectangle", "isDeleted": True}]}), rv_p))
