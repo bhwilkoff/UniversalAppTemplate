@@ -2037,3 +2037,4 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - add-on: F-A1 one "Show my work" choice that says which route fits, F-A2 a learner's link that would not share, F-A3 a split stage nobody could read;
   - cohort: a short last session, Google Cloud account setup.
 - **G1:** research is running in the background.
+- **C1 recheck started** (call uxw-jwzb-qbf, 2-minute room). Making the room's call opened Google's account chooser, because the Meet token from the morning had expired. It's waiting on Ben's account click (benwilkoff@gmail.com), which I can't press.
