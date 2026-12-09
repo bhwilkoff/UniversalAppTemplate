@@ -1693,3 +1693,20 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 
 ### Waiting on Ben (loop 2)
 - **Open the benwilkoff@gmail.com Chrome profile (and the test profiles) with the Claude extension connected,** so the loop can verify A1, A3, and A5 in real Chrome and Meet. Recommended: leave it open while the loop runs.
+
+**Tick L2-2 (December 9).**
+- **A4, built (dd7449c0, 72e71404).**
+  - An audit by meaning covered about 330 leader strings (`A4-leader-words.md`).
+  - Twelve clear renames are in, and "Put the session away" is removed (it only dropped the plan from this panel and sent nothing; Run another session already switches).
+  - Ben chose: **Send to breakouts** for the action, the tile, and the launch button. The feature is Breakout Rooms and the shorthand is Breakouts, so "rooms" alone appears only where plainly meant. The leader's Next reads **Next: <part title>** everywhere. Recorded in ADDON-DESIGN.md.
+  - Still open from the audit, as behavior bugs:
+    - "Start the session" shows while a session runs (`addon.js:1671`).
+    - "Write your slides" can be the filled button mid-call.
+    - "The stage shows → Someone's work" opens a tool instead of setting the mode.
+    - The remaining take-down and put-on-stage wording variants.
+- **A6, built (088852d3).**
+  - A **Session file** menu (folder icon) sits on the session's name. Its heading says where the session is kept, and it holds Run another session, Edit the plan (or Plan a whole session), and Save to my Drive.
+  - The Drive block at the foot of the Session tab, and the separate Open from my Drive, are gone. The rule is in ADDON-DESIGN.md, The session file.
+  - Real-panel test `open-room-file-menu.test.mjs` passes (2/2).
+- **Tests:** 1241/1241.
+- **Live checks still wait** on the leader Chrome profile; only the Minerva profile is connected.
