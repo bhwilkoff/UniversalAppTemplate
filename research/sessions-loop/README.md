@@ -2104,3 +2104,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Test data, labeled:** two sessions in "(delete me) Survey test", a past one with a recording link and a next one.
 - **Not seen yet:** the browser still had the cached page (`session.js?v=20261209t`), so I'll recheck next tick.
 - **Still to do for F4d:** the recording warning in the panel waits for F4a to merge, because it touches the same panel files.
+
+**Tick L2-50 (December 9). F4d part one verified on the live site.** On "(delete me) Survey test" Week 2 (not yet held), *Last session's recording* sits at the top right. Pressing it opens Week 1 on its Recording tab, with Moments below. The test link is fake, so the video says it didn't play, as expected. Part two, the recording warning in the panel, waits for F4a to merge.
