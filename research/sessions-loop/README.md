@@ -1660,3 +1660,19 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 **Order:** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
 
 ### Loop 2 tick log
+
+**Tick L2-1 (December 9).**
+- **A1, built, not yet verified live (d03eb891).**
+  - Create a calendar event now makes the event through Calendar (`calendar.events.owned`, verified December 8). It has a new When field, the session's length, its title, and the invitation, with a Meet call.
+  - The call is kept in the file (`call`), and the invitation shows "On your calendar, <when>, with its call at <link>", with Open in Google Calendar to add guests.
+  - Update the event appears only after a change, and it keeps the call.
+  - Run in Meet lists Join the session's call first. Start a new call now says "For a test run, or a call apart from the event."
+  - `PlanCalendar` has 6 tests, and the scope guard allows `calendar.events.owned`.
+- **A3, built, not yet verified live (ed7bac4b).** The title is the first and largest field on Before the session ("Name this session"). It is focused when empty, underlined until named, and kept in step with the header. Create a calendar event with no title asks for the name first.
+- **A5, fixed (acb611e3).** The three starter slides are gone. An empty deck opens as one slide named for the session, with a test. Needs a look on a real stage.
+- **A4, in progress.** "Put the session away" only drops the plan from the panel and leaves the stage alone, which is why it looked like nothing happened. A full audit by meaning of the leader panel's words is running; its patch lands next tick.
+- **Tests:** 1239/1239.
+- **Blocked:** the only Chrome connected is the Minerva profile, which is never used. Live checks of A1, A3, and A5 wait for the benwilkoff@gmail.com leader profile (38101408) with the Claude extension.
+
+### Waiting on Ben (loop 2)
+- **Open the benwilkoff@gmail.com Chrome profile (and the test profiles) with the Claude extension connected,** so the loop can verify A1, A3, and A5 in real Chrome and Meet. Recommended: leave it open while the loop runs.
