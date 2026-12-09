@@ -2078,3 +2078,8 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Fixed after looking:** answer boxes were a third of the width (`.survey-form textarea`). The chip read "Only leaders". It now reads "Leaders, without your name", and switches to "Only leaders" when the learner allows a follow-up (new `unnamed` audience in ui.js and DESIGN-KIT.md).
 - **Not seen in a browser:** the results with three or more answers. Only two test accounts have GitHub, and making a third bypassed the GitHub check, which I won't do. The policy suite covers it.
 - **Next:** the survey notice reaching @benhstest1 on the next reminders run, then the change note after closing. Then G4: load Ben's 12 into a Minerva survey and send, as he chose ("As soon as it's verified").
+
+**Tick L2-46 (December 9).**
+- **Bug found live and fixed:** the 22:40 reminders run refused the test survey ("invalid input value for enum member_role: teacher"). The survey block filtered on a role that doesn't exist, so I removed the filter; leaders are already left out through `cohort_teachers`. Reminders redeployed. The 22:50 run should notify @benhstest2.
+- **G4 prepared:** a Minerva draft, "Looking back on the cohort" (60104a18), with Ben's 12 approved questions word for word. It is not sent. Every question can be left blank (the tool's rule), so no question is marked optional.
+- **The notice reads:** "@login / Answer the survey: Looking back on the cohort (link) / Open until <day, date, time>." with the usual footer.
