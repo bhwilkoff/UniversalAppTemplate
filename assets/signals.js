@@ -72,7 +72,15 @@
     }
     (v.extra || []).forEach(function (x) { if (x) box.appendChild(x); });
     if (v.say) box.appendChild(sayForm(v.say, v.sayFull));
-    if (v.wayBack) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'outline', v.wayBack)); box.appendChild(way); }
+    if (v.wayBack) {
+      var way = el('div', 'actions'), back = link('Back to the main room', 'outline', v.wayBack);
+      // Through /back/, which asks the room's tab to move to the main call so
+      // the person is in one call; Meet may refuse, and then it opens the call
+      // (C2, measured December 9, 2026). The opener must stay, so no noopener.
+      var code = (/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(v.wayBack) || [])[1];
+      if (code) back.addEventListener('click', function (e) { if (root.open('/back/?to=' + code, 'hs-back')) e.preventDefault(); });
+      way.appendChild(back); box.appendChild(way);
+    }
   }
   // A message in the room: its icon, who it is from and when, and its words.
   function messageCard(m, tag, cls) {

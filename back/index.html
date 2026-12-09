@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Back to the main call</title>
+  <link rel="stylesheet" href="/assets/site.css?v=20261209zb">
+</head>
+<body>
+  <main class="wrap" style="padding:2rem">
+    <h1>Back to the main call</h1>
+    <p data-back-line>Opening the main call…</p>
+  </main>
+  <script>
+  // Back to the main call (ADDON-DESIGN.md, The rooms; C2, December 9, 2026).
+  // Opened from a room card: first ask the tab that opened it (the room's
+  // Meet tab) to go to the main call, so the person ends up in one call; when
+  // Meet does not allow that, open the main call here. What happened is kept
+  // in this browser (hs-back-last) so the measurement can be read afterward.
+  (function () {
+    var m = /[?&]to=([a-z]{3}-[a-z]{4}-[a-z]{3})\b/.exec(location.search);
+    var line = document.querySelector('[data-back-line]');
+    if (!m) { line.textContent = 'This link has no call in it.'; return; }
+    var url = 'https://meet.google.com/' + m[1];
+    var result = 'no opener';
+    try {
+      if (window.opener) {
+        window.opener.top.location.href = url;
+        result = 'moved the room tab';
+      }
+    } catch (e) { result = 'blocked: ' + (e && e.name || e); }
+    try { localStorage.setItem('hs-back-last', JSON.stringify({ at: Date.now(), result: result })); } catch (e) {}
+    console.log('[back] ' + result);
+    if (result === 'moved the room tab') { line.textContent = 'Your room’s tab is going to the main call.'; setTimeout(function () { window.close(); }, 800); }
+    else location.replace(url);
+  })();
+  </script>
+</body>
+</html>
