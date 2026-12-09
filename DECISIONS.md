@@ -1938,3 +1938,13 @@ The research (research/sessions-loop/G-survey-research.md) found:
 - **Notices:** through the reminders function and its Cron, into each member's own reminder thread. The first notice goes on the function's next run after Send (within ten minutes), and reminders follow on days 2 and 5, only to members who have not answered and have not stopped reminders. Nothing runs for a survey until a leader presses Send. The words are in `assets/reminders-lib.js`, and they wait for Ben's review.
 - **Where it shows:** the Leading sidebar's Surveys item; `/teach/`'s Waiting for you counts closed surveys that have no What will change yet; a learner's home Waiting for you comes from `my_open_items()`, and the cohort's This week has a row until they answer or it closes.
 - **Checks:** `supabase/tests/test_policies.py` (the survey checks fail without the migration), `tools/test/survey-lib.test.mjs`, and `tools/test/reminders-lib.test.mjs`.
+
+## Showing a learner's app (F4a, December 9, 2026)
+**A learner's panel has one Show my work with three routes, On everyone's stage, Everyone opens it in their own tab, and Share my screen, and the route that fits a link is chosen before the learner tries; a page that will not open inside another goes up as a card everyone opens in their own tab, never as a refusal.**
+**Why:** Ben chose "Showing a learner's app" on December 9, 2026, after a review of every cohort recording, where a learner's app failed to show in a different way every week from Week 2 to Week 5. His Week 4 debrief: "a better way to draw the learner sidebar so that they understand one is a screen share and one is sharing a URL that opens up for everybody and that there are only some types of things where that works". In Week 5 a learner's Render app refused framing and took 33 seconds to start; the check called it not found, Show my app was disabled, and nothing let her give everyone the link.
+**How to apply:**
+- One decision, `AddonLib.showRoute`, for every panel; the /frame check reads the headers in `frameVerdict` (room-logic.js) and gives slow hosts 45 seconds.
+- The check is kept with the link as one word (`enrollments.app_check`, `call_guests.app_check`, migration 20261209080000); a new address forgets it.
+- A queue row of kind `tab` (an open room's `tab` on an offer or a page) draws the stage's card: name, address, a code to scan, and Open.
+- Every panel's On the stage line opens what is on the stage in a tab of one's own.
+- *Check: `tools/test/show-route.test.mjs`, and `supabase/tests/test_policies.py` (the tab and check rules).*

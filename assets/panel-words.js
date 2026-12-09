@@ -24,6 +24,14 @@
       workRefused: 'Your app will not open inside another page, so share your screen instead.',
       workUnreachable: 'Your app’s address says not found right now, so check that it opens in a new tab, or share your screen instead.',
       workShown: 'Everyone is seeing your app.',
+      // Show my work's three routes (ADDON-DESIGN.md, "Showing a learner's
+      // app"), and why a link opens in a tab, said before anyone tries.
+      routeStage: 'On everyone’s stage',
+      routeTab: 'Everyone opens it in their own tab',
+      routeScreen: 'Share my screen',
+      workGo: 'Show my work',
+      whyTab: function (why) { return { refuses: 'Your app will not open inside another page.', signin: 'Your app asks people to sign in, which works in a tab.', download: 'Your link is a download.', slow: 'Your app was slow to start.', unreachable: 'Your app’s address did not answer just now.' }[why] || ''; },
+      tabShown: 'Everyone has your link to open.',
       // For the leader, about one person's link.
       theirRefused: function (whose) { return whose + '’s app will not open inside another page. Use Open in a new tab, or ask them to share their screen.'; },
       theirUnreachable: function (whose) { return whose + '’s address says not found. Ask them to check it opens, or to share their screen.'; },
@@ -38,6 +46,12 @@
       workRefused: 'That website will not open inside another page, so share your screen instead.',
       workUnreachable: 'That website says not found right now, so check that it opens in a new tab, or share your screen instead.',
       workShown: 'Everyone is seeing your work.',
+      routeStage: 'On everyone’s stage',
+      routeTab: 'Everyone opens it in their own tab',
+      routeScreen: 'Share my screen',
+      workGo: 'Show my work',
+      whyTab: function (why) { return { refuses: 'That website will not open inside another page.', signin: 'That website asks people to sign in, which works in a tab.', download: 'That link is a download.', slow: 'That website was slow to start.', unreachable: 'That website did not answer just now.' }[why] || ''; },
+      tabShown: 'Everyone has your link to open.',
       workOffer: 'Offer it',
       workChange: 'Change it',
       workOffered: 'Offered. Your leader chooses what goes on the stage.',

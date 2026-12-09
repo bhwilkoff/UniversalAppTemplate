@@ -638,8 +638,10 @@
         var li = el('li'), on = room.show === 'page' && room.page && room.page.url === w.url && room.page.name === (w.name ? w.name + '’s work' : 'Someone’s work');
         var who = el('span'); who.appendChild(el('strong', null, w.name || 'Someone'));
         who.appendChild(el('span', 'small open-work-url', ' ' + w.url.replace(/^https:\/\//, '')));
+        if (w.tab) who.appendChild(el('span', 'small', ' ' + W.routeTab));
         li.appendChild(who);
         var b = btn(on ? 'On the stage' : 'Show it', 'outline small', function () {
+          if (w.tab) return send({ t: 'feature', id: w.id });
           canFrame(w.url).then(function (c) { if (c.ok) send({ t: 'feature', id: w.id }); else say(c.text); });
         });
         b.setAttribute('aria-pressed', String(!!on));
@@ -649,48 +651,66 @@
       box.appendChild(btn('Stop asking', 'text', function () { send({ t: 'works', open: false }); }));
       pane.appendChild(box);
     }
-    // Show your work as two choices that say what they do, the same as a
-    // cohort's panel (ADDON-DESIGN.md "Show your work", December 3, 2026). An
-    // open room has no screen sharing of its own, so the second is Meet's.
-    var workRefused = false;
+    // Show my work, the same as a cohort's panel (ADDON-DESIGN.md, "Showing a
+    // learner's app"; Ben chose it December 9, 2026): the route that fits a
+    // link is chosen as soon as the link is in, before anyone tries it, and
+    // the person may choose another. An open room has no screen sharing of its
+    // own in the main call, so its screen is Meet's.
+    var workDraft = '', workPick = null, workSays = {}, workSaid = '';
+    function workCheck(href) {
+      if (!href || Object.prototype.hasOwnProperty.call(workSays, href)) return;
+      workSays[href] = null;
+      canFrame(href).then(function (c) { workSays[href] = c.word || null; nowKey = null; drawNow(); });
+    }
     function offerWork(pane) {
       var box = el('section', 'p2-group open-works');
       box.appendChild(el('h2', null, W.work));
-      var page = el('div', 'open-work-choice');
-      page.appendChild(el('h3', null, W.workLink));
-      page.appendChild(el('p', 'small', W.workLinkLine));
-      var f = el('form', 'open-add'), i = field('input', W.workAddress, myWork || '');
+      if (myWork) {
+        var line = el('p', 'small', W.workOffered);
+        box.appendChild(line);
+        box.appendChild(el('p', 'small open-work-url', myWork.replace(/^https:\/\//, '')));
+        box.appendChild(btn('Take it back', 'text', function () { send({ t: 'work', url: '' }); }));
+        pane.appendChild(box);
+        return;
+      }
+      var href = /^https:\/\//.test(workDraft) ? workDraft : '';
+      var fit = A.showRoute(href, href ? workSays[href] : null);
+      var route = workPick && workPick.url === href && (workPick.route === 'screen' || fit[workPick.route]) ? workPick.route : fit.route;
+      var f = el('form', 'open-add'), i = field('input', W.workAddress, workDraft);
       i.type = 'url'; i.placeholder = 'https://'; i.maxLength = 2000;
+      i.addEventListener('input', function () { workDraft = i.value.trim(); });
+      // Checked when the link is in: on leaving the box, or on Enter.
+      i.addEventListener('change', function () { workDraft = i.value.trim(); workSaid = ''; if (/^https:\/\//.test(workDraft)) workCheck(workDraft); nowKey = null; setTimeout(drawNow, 0); });
       f.appendChild(i);
-      var s = PC.submit(myWork ? W.workChange : W.workOffer, workRefused ? 'outline' : 'primary'); f.appendChild(s);
-      var said = el('p', 'small'); said.setAttribute('role', 'status');
+      box.appendChild(f);
+      f.appendChild(PC.routes({ label: W.work, current: route, items: [
+        { key: 'stage', label: W.routeStage, off: !fit.stage },
+        { key: 'tab', label: W.routeTab, off: !fit.tab },
+        { key: 'screen', label: W.routeScreen }
+      ], onPick: function (k) { workPick = { url: href, route: k }; nowKey = null; drawNow(); } }));
+      var why = href && fit.route === 'tab' ? W.whyTab(workSays[href]) : '';
+      if (why) f.appendChild(el('p', 'small', why));
+      var said = el('p', 'small', workSaid); said.setAttribute('role', 'status');
+      var go = PC.submit(W.workGo, 'primary');
       f.addEventListener('submit', function (e) {
         e.preventDefault();
-        var href = i.value.trim();
-        if (!href) return;
+        var h = workDraft = i.value.trim();
+        // The link may be newer than the routes drawn: its own route, then.
+        var now = A.showRoute(h, workSays[h] || null), r = h === href ? route : now.route;
+        if (r === 'screen') { workSaid = 'Use Share screen at the foot of the Meet window.'; nowKey = null; drawNow(); return; }
+        if (!/^https:\/\//.test(h)) { said.textContent = 'That address cannot be shown here. Use a page that starts with https://.'; return; }
+        if (r === 'tab') { workSaid = ''; send({ t: 'work', url: h, tab: true }); i.blur(); return; }
         said.textContent = 'Checking that it can be shown…';
-        canFrame(href).then(function (c) {
-          if (!c.ok) {
-            workRefused = c.text.indexOf('does not allow') >= 0;
-            said.textContent = workRefused ? W.workRefused : c.text;
-            screen.classList.toggle('is-next', workRefused);
-            return;
-          }
-          workRefused = false; screen.classList.remove('is-next');
-          said.textContent = ''; send({ t: 'work', url: c.url || href }); i.blur();
+        canFrame(h).then(function (c) {
+          workSays[h] = c.word || null;
+          // The check says no after all: the tab is chosen, and nothing is offered.
+          if (!A.showRoute(h, c.word || null).stage) { workPick = null; workSaid = ''; nowKey = null; drawNow(); return; }
+          if (!c.ok && c.word !== 'slow' && c.word !== 'unreachable') { said.textContent = c.text; return; }
+          workSaid = ''; send({ t: 'work', url: c.url || h }); i.blur();
         });
       });
-      page.appendChild(f);
-      page.appendChild(said);
-      if (myWork) {
-        page.appendChild(el('p', 'small', W.workOffered));
-        page.appendChild(btn('Take it back', 'text', function () { send({ t: 'work', url: '' }); }));
-      }
-      box.appendChild(page);
-      var screen = el('div', 'open-work-choice' + (workRefused ? ' is-next' : ''));
-      screen.appendChild(el('h3', null, W.workScreen));
-      screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click. Use Share screen at the foot of the Meet window.'));
-      box.appendChild(screen);
+      f.appendChild(go);
+      box.appendChild(said);
       pane.appendChild(box);
     }
     // Breakout rooms (room-logic.js 'groups'): who is in which Meet call.
@@ -1356,7 +1376,7 @@
       } else if (room.show === 'page' && room.page) {
         part.appendChild(el('p', 'open-q', room.page.name || 'A page you pasted'));
         if (room.page.url) {
-          part.appendChild(btn('Reload it for everyone', 'outline', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use }); }));
+          part.appendChild(btn('Reload it for everyone', 'outline', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use, tab: room.page.tab === true }); }));
           part.appendChild(out('Open it in a new tab', room.page.url));
           // A model: how it is used, and one press to change that (ModelModes).
           if (window.ModelPicker) window.ModelPicker.controls(part, room, send);
@@ -1438,6 +1458,13 @@
       }
       if (room.keeps) pane.appendChild(el('p', 'small open-keeps', W.keepsLine));
       if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'outline', function () { send({ t: 'claim' }); }));
+      // What is on the stage opens in a tab of one's own, from every panel
+      // (ADDON-DESIGN.md, "Showing a learner's app").
+      if (room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {
+        var openRow = el('div', 'actions');
+        openRow.appendChild(room.page.tab ? out('Open ' + (A.hostName(room.page.url) || 'it'), room.page.url, 'tonal') : out('Open in a new tab', room.page.url));
+        pane.appendChild(openRow);
+      }
       // The host's Everyone else sees card is drawn from the same list.
       var parts = A.guestParts(room);
       function has(k) { return parts.indexOf(k) >= 0; }
@@ -1975,8 +2002,8 @@
     // check), in words a person can act on.
     function canFrame(href) {
       return fetch(window.MEET_ADDON.rooms + '/frame?url=' + encodeURIComponent(href)).then(function (r) { return r.json(); }).then(function (c) {
-        if (c.ok) return { ok: true, url: c.url || href };
-        return { ok: false, text: c.why === 'address' ? 'That address cannot be shown here. Use a page that starts with https://.'
+        if (c.ok) return { ok: true, url: c.url || href, word: 'ok' };
+        return { ok: false, word: A.checkWord(c), text: c.why === 'address' ? 'That address cannot be shown here. Use a page that starts with https://.'
           : c.why === 'refuses' ? 'That page does not allow itself to be shown inside another page. Share your screen to show it instead.'
           : 'That page did not answer. Check the link and try again.' };
       }, function () { return { ok: false, text: 'The check did not answer. Try again in a minute.' }; });
@@ -1985,6 +2012,7 @@
       line.textContent = 'Checking that it can be shown…';
       return fetch(window.MEET_ADDON.rooms + '/frame?url=' + encodeURIComponent(href)).then(function (r) { return r.json(); }).then(function (c) {
         if (c.ok) { send({ t: 'site', url: c.url || href, name: name }); return done(); }
+        if (A.showRoute(href, A.checkWord(c)).route === 'tab' && c.why !== 'address') { send({ t: 'site', url: href, name: name, tab: true }); return done(); }
         line.textContent = c.why === 'address' ? 'That address cannot be shown here.'
           : c.why === 'refuses' ? 'That site does not allow itself to be shown inside another page. Share your screen to show it instead.'
           : 'That site did not answer. Check the link and try again.';

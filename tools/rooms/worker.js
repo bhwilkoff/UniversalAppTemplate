@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen, stopScreen } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen, stopScreen } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -58,9 +58,13 @@ async function screenStop(req, env, code) {
   return new Response(res.body, { status: res.status, headers: head });
 }
 
-// Whether a website lets itself be shown inside another page, asked before the
-// host puts it on everyone's stage. A browser cannot read these headers across
-// sites, so the room asks for it. Anything unclear is a no.
+// Whether a website lets itself be shown inside another page, asked when a
+// link is added and before anything goes on everyone's stage. A browser cannot
+// read these headers across sites, so the room asks for them, and says what it
+// heard (frameVerdict, room-logic.js). A host known for slow first starts
+// (a free Render app took 33 seconds, December 9, 2026) is given longer, and
+// a start slower still is "slow", never "not found".
+const SLOW_HOSTS = /(^|\.)(onrender\.com|herokuapp\.com|glitch\.me|replit\.app|repl\.co|railway\.app|fly\.dev)$/i;
 async function frameCheck(req, env, url) {
   const origin = req.headers.get('origin') || '';
   const ok = String(env.ORIGINS || '').split(' ').includes(origin);
@@ -68,16 +72,19 @@ async function frameCheck(req, env, url) {
   if (!ok) return new Response('{"ok":false}', { status: 403, headers: head });
   const href = siteOk(url.searchParams.get('url'));
   if (!href) return new Response('{"ok":false,"why":"address"}', { headers: head });
-  let res;
-  try { res = await fetch(href, { redirect: 'follow', headers: { 'user-agent': 'HumanShapedRooms/1 (frame check)' }, signal: AbortSignal.timeout(6000) }); }
-  catch (e) { return new Response('{"ok":false,"why":"unreachable"}', { headers: head }); }
-  try { res.body && res.body.cancel(); } catch (e) {}
-  if (!res.ok) return new Response('{"ok":false,"why":"unreachable"}', { headers: head });
-  const xfo = (res.headers.get('x-frame-options') || '').trim();
-  const fa = /(?:^|;)\s*frame-ancestors\s+([^;]*)/i.exec(res.headers.get('content-security-policy') || '');
-  const anywhere = !fa || /(^|\s)(\*|https:)(\s|$)/.test(fa[1]);
-  const framed = (!xfo || !!fa) && anywhere;
-  return new Response(JSON.stringify({ ok: framed, why: framed ? null : 'refuses', url: siteOk(res.url) || href }), { headers: head });
+  const wait = SLOW_HOSTS.test(new URL(href).hostname) ? 45000 : 8000;
+  let heard;
+  try {
+    const res = await fetch(href, { redirect: 'follow', headers: { 'user-agent': 'HumanShapedRooms/1 (frame check)' }, signal: AbortSignal.timeout(wait) });
+    try { res.body && res.body.cancel(); } catch (e) {}
+    const h = (k) => res.headers.get(k) || '';
+    heard = frameVerdict({ status: res.status, url: res.url || href, xfo: h('x-frame-options'), csp: h('content-security-policy'), type: h('content-type'), disposition: h('content-disposition') });
+  } catch (e) {
+    const late = !!e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    heard = frameVerdict({ url: href, timedOut: late, failed: true });
+  }
+  const body = { ok: heard.ok, why: heard.why, url: heard.ok ? siteOk(heard.url) || href : href, xfo: heard.xfo, frameAncestors: heard.frameAncestors };
+  return new Response(JSON.stringify(body), { headers: head });
 }
 
 // Diagnostics for building and testing the add-on (ADDON-DESIGN.md, "Seeing

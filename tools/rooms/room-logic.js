@@ -42,6 +42,33 @@ export function siteOk(u) {
   return x.href;
 }
 
+// Whether a page lets itself be shown inside another, from what the /frame
+// check heard (ADDON-DESIGN.md, "Showing a learner's app"): its status, the
+// address it ended at, and its headers. frame-ancestors outranks
+// X-Frame-Options, and only "anywhere" passes, since Meet is an ancestor too.
+// A page that ends at a sign-in, or is a download, opens in a tab instead.
+const SIGNIN = /^(accounts\.google\.com|login\.microsoftonline\.com|login\.live\.com|appleid\.apple\.com|github\.com\/login)$/;
+export function frameAncestors(csp) {
+  const all = String(csp || '').split(',').map((p) => /(?:^|;)\s*frame-ancestors\s+([^;]*)/i.exec(p)).filter(Boolean).map((m) => m[1].trim());
+  if (!all.length) return null;
+  return all.find((v) => !/(^|\s)(\*|https:)(\s|$)/.test(v)) || all[0];
+}
+export function frameVerdict(h) {
+  h = h || {};
+  const url = typeof h.url === 'string' ? h.url : '';
+  const xfo = String(h.xfo || '').trim(), fa = frameAncestors(h.csp);
+  const out = (ok, why) => ({ ok, why, url, xfo, frameAncestors: fa });
+  if (h.timedOut) return out(false, 'slow');
+  if (h.failed || !(h.status >= 200 && h.status < 300)) return out(false, 'unreachable');
+  let host = '';
+  try { const u = new URL(url); host = u.hostname + (u.hostname === 'github.com' ? '/' + u.pathname.split('/')[1] : ''); } catch (e) {}
+  if (SIGNIN.test(host) || /(^|\.)auth0\.com$/.test(host)) return out(false, 'signin');
+  const type = String(h.type || '').toLowerCase();
+  if (/^\s*attachment/i.test(String(h.disposition || '')) || (type && !/^(text\/|application\/xhtml)/.test(type))) return out(false, 'download');
+  const anywhere = fa === null || /(^|\s)(\*|https:)(\s|$)/.test(fa);
+  return (fa !== null || !xfo) && anywhere ? out(true, null) : out(false, 'refuses');
+}
+
 // A Meet call's own address, the only place a breakout room can send people.
 const MEETLINK = /^(?:https:\/\/)?(?:www\.)?meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#].*)?$/;
 export function meetOk(u) { const x = MEETLINK.exec(String(u || '').trim()); return x ? 'https://meet.google.com/' + x[1] : null; }
@@ -280,7 +307,7 @@ function publicPin(room) {
 export function publicRoom(room, here, now) {
   here = here || { people: [], count: 0, hostHere: false, stages: [] };
   const q = room.question;
-  const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true, use: room.page.use || null } : null;
+  const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true, use: room.page.use || null, ...(room.page.tab ? { tab: true } : {}) } : null;
   const use = room.page && room.page.use;
   return {
     on: room.on, host: room.host, hostName: room.hostName, title: room.title, purpose: room.purpose || '', when: room.when || '', goals: room.goals || [], keeps: room.keeps === true, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
@@ -303,7 +330,7 @@ export function publicRoom(room, here, now) {
 export function hostWorks(room) {
   if (!room.worksOpen) return null;
   const w = room.works || {};
-  return { works: Object.keys(w).map((id) => ({ id, name: w[id].name, url: w[id].url, at: w[id].at })).sort((a, b) => a.at - b.at) };
+  return { works: Object.keys(w).map((id) => ({ id, name: w[id].name, url: w[id].url, at: w[id].at, ...(w[id].tab ? { tab: true } : {}) })).sort((a, b) => a.at - b.at) };
 }
 
 // The words behind a question's count, for the host, with no names; for a dot
@@ -576,6 +603,9 @@ export function apply(room, who, m, now, opts) {
       if (!href) return { error: 'That address cannot be shown here.' };
       const again = room.page && room.page.url === href ? (room.page.v || 0) + 1 : 0;
       room.page = { url: href, v: again, name: line(m.name, 80) || new URL(href).hostname };
+      // A page that refuses to be framed goes up as a card everyone opens in
+      // their own tab (ADDON-DESIGN.md, "Showing a learner's app").
+      if (m.tab === true && !MODEL.test(href)) room.page.tab = true;
       // A model is used one of three ways (ADDON-DESIGN.md, "Interactive
       // models"): the host shows it and everyone follows, one model everyone
       // shares, or a copy for each person. Its state starts empty each time
@@ -677,6 +707,7 @@ export function apply(room, who, m, now, opts) {
       if (!href) return { error: 'That address cannot be shown here. Use a page that starts with https://.' };
       if (!room.works[who.pid] && Object.keys(room.works).length >= LIMITS.people) return { error: 'The list is full.' };
       room.works[who.pid] = { url: href, name: line(who.name, LIMITS.name), at: now };
+      if (m.tab === true) room.works[who.pid].tab = true;
       return { room: true, myWork: href };
     }
     case 'feature': {
@@ -684,6 +715,7 @@ export function apply(room, who, m, now, opts) {
       if (!w) return { error: 'That offer was taken back.' };
       const again = room.page && room.page.url === w.url ? (room.page.v || 0) + 1 : 0;
       room.page = { url: w.url, v: again, name: w.name ? w.name + '’s work' : 'Someone’s work' };
+      if (w.tab) room.page.tab = true;
       delete room.mstate; delete room.mcopies; room.html = ''; room.show = 'page';
       return { room: true };
     }

@@ -51,15 +51,15 @@ test('a written question shows a box, on the stage and in the panel', () => {
   assert.match(g.stage.says, /a box to write in$/);
 });
 
-test('on a showing part, Show your work leads with its two named choices, and the app is the filled one', () => {
+test('on a showing part, Show your work leads with its three routes, and the stage is the one chosen', () => {
   const g = lib.learnerSees({ presenter: true, custom: true, stage: { on: true, view: { mode: 'scene', scene: {} } } });
   assert.equal(g.sections[0].kind, 'work');
   assert.equal(g.sections[0].full, true);
   // A cohort of its own shape is any course, so its link is to work, not an app (PanelWords).
-  assert.deepEqual(g.sections[0].choices, [{ label: 'Show a website', filled: true }, { label: 'Share my screen', filled: false }]);
+  assert.deepEqual(g.sections[0].choices, [{ label: 'On everyone’s stage', filled: true }, { label: 'Everyone opens it in their own tab', filled: false }, { label: 'Share my screen', filled: false }]);
   assert.equal(g.sections.filter((s) => s.kind === 'work').length, 1);
   const weekly = lib.learnerSees({ presenter: true, stage: { on: true, view: { mode: 'scene', scene: {} } } });
-  assert.deepEqual(weekly.sections[0].choices, [{ label: 'Show my app to everyone', filled: true }, { label: 'Share my screen', filled: false }]);
+  assert.deepEqual(weekly.sections[0].choices.map((c) => c.label), ['On everyone’s stage', 'Everyone opens it in their own tab', 'Share my screen']);
 });
 
 test('with nothing asked, the top section is drawn whole: Show your work, or Ask your leader without an app section', () => {
@@ -92,7 +92,7 @@ test('which Show your work each person has comes only from what is recorded', ()
     { id: '6', name: 'Fay', app: 'https://unchecked.example/' }
   ];
   assert.deepEqual(lib.workVariants(people, { 5: true }, (u) => verdicts[u] || null), [
-    { label: 'Told to share their screen', names: ['Bo', 'Cy'] },
+    { label: 'Everyone opens it in their own tab', names: ['Bo', 'Cy'] },
     { label: 'Asked for their app’s address', names: ['Dee'] }
   ]);
   assert.deepEqual(lib.workVariants([], {}, () => null), []);

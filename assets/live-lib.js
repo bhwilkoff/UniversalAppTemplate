@@ -27,6 +27,7 @@
   function itemLabel(item) {
     if (item.kind === 'app') return 'The app, live at ' + hostOf(item.url);
     if (item.kind === 'share') return 'Shared on the cohort page: ' + hostOf(item.url);
+    if (item.kind === 'tab') return 'For everyone to open: ' + hostOf(item.url);
     var c = classifyLink(item.url);
     return c ? c.label : item.url;
   }

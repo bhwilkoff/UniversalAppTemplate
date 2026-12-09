@@ -68,6 +68,9 @@
     var stageBtn = C.b('Open', 'text small p2-stage-btn');
     stage.appendChild(stageLabel); stage.appendChild(stageWhat); stage.appendChild(stageBtn);
     sub.appendChild(stage);
+    // An app or a link on the stage opens in a tab of one's own, from every
+    // panel (ADDON-DESIGN.md, "Showing a learner's app").
+    var stageOpen = null, openKey = '';
     var onStageBtn = null;
     stageBtn.addEventListener('click', function () { if (onStageBtn) onStageBtn(); });
     var nav = el('div', 'p2-tabs');
@@ -165,9 +168,16 @@
         if (s.next) { C.relabel(next, s.next.label, { icon: s.next.disabled ? false : 'arrow-right' }); next.disabled = !!s.next.disabled; }
         back.hidden = !s.canBack;
       },
-      // { what, action: { label, go } | null }, or null to hide.
+      // { what, action: { label, go } | null, open: { label, href, tonal } | null }, or null to hide.
       stage: function (v) {
         stage.hidden = !v;
+        var ok = v && v.open && /^https:\/\//.test(v.open.href || '') ? v.open : null;
+        var key = ok ? ok.label + '\n' + ok.href + '\n' + !!ok.tonal : '';
+        if (key !== openKey) {
+          openKey = key;
+          if (stageOpen) { stageOpen.remove(); stageOpen = null; }
+          if (ok) { stageOpen = C.link(ok.label, ok.href, (ok.tonal ? 'tonal' : 'text') + ' small p2-stage-open'); stage.insertBefore(stageOpen, stageBtn); }
+        }
         if (!v) return;
         if (stageWhat.textContent !== v.what) stageWhat.textContent = v.what;
         stageWhat.title = v.full && v.full !== v.what ? v.full : '';

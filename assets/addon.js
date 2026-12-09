@@ -419,7 +419,7 @@
       var cohort = c.data;
       return Promise.all([
         db.from('sessions').select('*').eq('cohort_id', id).order('number'),
-        db.from('enrollments').select('user_id, app_url, profiles(github_login, display_name, say_like)').eq('cohort_id', id).neq('status', 'left'),
+        db.from('enrollments').select('user_id, app_url, app_check, app_name, profiles(github_login, display_name, say_like)').eq('cohort_id', id).neq('status', 'left'),
         db.from('cohort_teachers').select('user_id, profiles(github_login, display_name, say_like)').eq('cohort_id', id),
         db.from('groups').select('*, group_members(user_id)').eq('cohort_id', id).order('name'),
         db.from('call_guests').select('*').eq('cohort_id', id).order('joined_at', { ascending: false }),
@@ -1803,8 +1803,8 @@
         var queued = {};
         L.queue(S.items || []).waiting.forEach(function (x) { queued[x.user_id] = true; });
         var people = r.here.map(function (x) { return { id: x.id, name: x.name, app: (S.people.filter(function (p) { return p.user_id === x.id; })[0] || {}).app_url || null }; });
-        people.forEach(function (p) { if (p.app && !queued[p.id] && !(S.siteVerdicts && S.siteVerdicts[p.app])) siteVerdict(p.app); });
-        who = who.concat(A.workVariants(people, queued, knownVerdict, sessionKind()));
+        people.forEach(function (p) { if (p.app && !queued[p.id] && !checkOf(p.app) && !(S.siteVerdicts && S.siteVerdicts[p.app])) siteVerdict(p.app); });
+        who = who.concat(A.workVariants(people, queued, checkOf, sessionKind()));
       }
     }
     window.LearnerGlance.draw(S.glance, g, who);
@@ -3351,8 +3351,8 @@
       go.disabled = true;
       said.textContent = A.needsSiteCheck(c.url) ? 'Checking the address…' : '';
       siteVerdict(c.url).then(function (v) {
-        if (!v.ok) { go.disabled = false; said.textContent = A.siteWords(v, null, sessionKind()); return; }
-        return db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: c.kind, url: c.url, note: note.value.trim() || null }).then(function (r) {
+        var kind = A.showRoute(c.url, v).route === 'tab' ? 'tab' : c.kind;
+        return db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: kind, url: c.url, note: note.value.trim() || null }).then(function (r) {
           go.disabled = false;
           if (r.error) { said.textContent = 'Not added: ' + r.error.message; return; }
           said.textContent = '';
@@ -3458,34 +3458,69 @@
     var part = partNow();
     var work = S.workMode = A.learnerWork({ presenter: !!(part && part.kind === 'presenter'), queued: !!queued, onStage: !!(queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id), opened: S.workOpened || !!S.editApp });
     var lead = work === 'lead';
-    // Show your work, in one place, as two choices that each say what they
-    // do and when they work (Ben, December 3, 2026, after Week 4: "so that
-    // they understand one is a screen share and one is sharing a URL that
-    // opens up for everybody"). Folded to one line until it is wanted.
+    // Show your work, in one place, folded to one line until it is wanted.
     if (S.appSection) {
       S.appSum.hidden = lead;
       S.appSection.retitle(W().work, app && !S.appSection.open ? app.label : '');
       if (S.appSection.open !== (work !== 'folded')) S.appSection.open = work !== 'folded';
     }
     if (lead || !S.appSection) box.appendChild(el('h3', 'p2-label', W().work));
-    if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : W().workShown)); return; }
+    if (queued && S.onStage && S.onStage.kind === 'item' && S.onStage.id === queued.id) { box.appendChild(el('p', 'p2-state', isScreen ? 'Everyone is seeing your screen.' : queued.kind === 'tab' ? W().tabShown : W().workShown)); return; }
     if (queued) {
       box.appendChild(el('p', 'p2-state', isScreen ? 'Your leader sees your screen is ready.' : 'Your leader sees you are ready.'));
       box.appendChild(button('Take it back', 'text small', function () { db.from('live_queue').delete().eq('id', queued.id).then(function () { refreshLive(); }); }));
       return;
     }
-    if (app && A.needsSiteCheck(app.url) && !(S.siteVerdicts && S.siteVerdicts[app.url])) siteVerdict(app.url).then(function () { drawMyApp(); });
-    var verdict = app ? knownVerdict(app.url) : null, refused = !!(verdict && !verdict.ok);
+    // One Show my work, with the route that fits chosen before the learner
+    // tries (Ben, December 9, 2026, "Showing a learner's app"; after Week 4:
+    // "so that they understand one is a screen share and one is sharing a URL
+    // that opens up for everybody and that there are only some types of
+    // things where that works"). The learner may choose another route; one
+    // that cannot work is shown and cannot be chosen.
+    if (app && A.needsSiteCheck(app.url) && !knownVerdict(app.url)) siteVerdict(app.url).then(function (v) { keepCheck(app.url, v); drawMyApp(); });
+    var url = app ? app.url : '', fit = routeOf(url);
+    var picked = S.workPick && S.workPick.url === url ? S.workPick.route : null;
+    var route = picked && (picked === 'screen' || fit[picked]) ? picked : fit.route;
     var page = el('div', 'p2-choice');
     box.appendChild(page);
-    if (!app) {
-      // No address yet: add it here, without leaving the call.
+    page.appendChild(PC.routes({ label: W().work, current: route, items: [
+      { key: 'stage', label: W().routeStage, off: !fit.stage },
+      { key: 'tab', label: W().routeTab, off: !fit.tab },
+      { key: 'screen', label: W().routeScreen }
+    ], onPick: function (k) { S.workPick = { url: url, route: k }; drawMyApp(); } }));
+    var why = app && fit.route === 'tab' ? W().whyTab(checkOf(url)) : '';
+    if (why) page.appendChild(el('p', 'small', why));
+    var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
+    var go = button(W().workGo, lead ? 'primary' : 'outline', function () {
+      if (route === 'screen') { openShare(); drawMyApp(); return; }
+      go.disabled = true;
+      psaid.textContent = route === 'stage' && A.needsSiteCheck(url) ? 'Checking that it can be shown…' : '';
+      Promise.resolve(route === 'stage' ? siteVerdict(url) : null).then(function (v) {
+        if (v) keepCheck(url, v);
+        // The check says no after all: the tab is chosen, and nothing goes up.
+        if (v && !A.showRoute(url, v).stage) { S.workPick = null; drawMyApp(); return; }
+        db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: route === 'tab' ? 'tab' : app.kind, url: url }).then(function (r) {
+          go.disabled = false;
+          if (r.error) { psaid.textContent = 'Not added: ' + r.error.message; return; }
+          refreshLive();
+        });
+      });
+    });
+    go.disabled = !app && route !== 'screen';
+    if (app) {
+      var addr = el('p', 'small p2-my-address');
+      addr.appendChild(document.createTextNode(app.label + ' '));
+      addr.appendChild(button('Change it', 'text', function () { S.editApp = true; drawMyApp(); }));
+      page.appendChild(addr);
+    } else {
+      // No address yet: add it here, without leaving the call. It is checked
+      // as soon as it is saved, and the check is kept with it.
       var f = el('form', 'p2-ask-form'), input = el('input'), said = el('span', 'small');
       input.type = 'url'; input.placeholder = 'https://'; input.setAttribute('aria-label', W().workAddress);
       if (S.editApp && S.myApp) input.value = S.myApp;
-      var go = PC.submit('Save', 'outline small');
+      var save = PC.submit('Save', 'outline small');
       said.setAttribute('role', 'status');
-      f.appendChild(input); f.appendChild(go);
+      f.appendChild(input); f.appendChild(save);
       page.appendChild(el('p', 'p2-label', W().workAddress));
       page.appendChild(f); page.appendChild(said);
       f.addEventListener('submit', function (ev) {
@@ -3503,42 +3538,17 @@
           return r;
         }).then(function (r) {
           if (r.error || !r.data || !r.data.length) { said.textContent = 'Not saved' + (r.error ? ': ' + r.error.message : '.'); return; }
-          (S.guests || []).forEach(function (g) { if (g.user_id === S.me.id) g.app_url = c.url; });
+          (S.guests || []).forEach(function (g) { if (g.user_id === S.me.id) { g.app_url = c.url; g.app_check = null; } });
           if (S.classChannel) S.classChannel.nudge('guests');
-          S.myApp = c.url; S.editApp = false;
-          S.people.forEach(function (p) { if (p.user_id === who()) p.app_url = c.url; });
+          S.myApp = c.url; S.editApp = false; S.workPick = null;
+          S.people.forEach(function (p) { if (p.user_id === who()) { p.app_url = c.url; p.app_check = null; } });
           input.blur(); drawMyApp();
         });
       });
-    } else {
-      var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
-      var show = button(W().workLink, lead && !refused ? 'primary' : 'outline', function () {
-        show.disabled = true;
-        psaid.textContent = A.needsSiteCheck(app.url) ? 'Checking that it can be shown…' : '';
-        siteVerdict(app.url).then(function (v) {
-          if (!v.ok) { drawMyApp(); return; }
-          db.from('live_queue').insert({ cohort_id: S.cohort.id, session_id: S.session.id, user_id: who(), kind: app.kind, url: app.url }).then(function (r) {
-            show.disabled = false;
-            if (r.error) { psaid.textContent = 'Not added: ' + r.error.message; return; }
-            refreshLive();
-          });
-        });
-      });
-      show.disabled = refused;
-      page.appendChild(show);
-      page.appendChild(el('p', 'small', W().workLinkLine));
-      var addr = el('p', 'small p2-my-address');
-      addr.appendChild(document.createTextNode(app.label + ' '));
-      addr.appendChild(button('Change it', 'text', function () { S.editApp = true; drawMyApp(); }));
-      page.appendChild(addr);
-      if (refused) psaid.textContent = A.siteWords(verdict, null, sessionKind());
-      page.appendChild(psaid);
     }
-    var screen = el('div', 'p2-choice');
-    screen.appendChild(button(W().workScreen, lead && refused ? 'primary' : 'outline', function () { openShare(); drawMyApp(); }));
-    screen.appendChild(el('p', 'small', 'Everyone sees anything on your screen, and only you can click.'));
-    if (S.shareBlocked) screen.appendChild(shareBlockedNote());
-    box.appendChild(screen);
+    page.appendChild(go);
+    page.appendChild(psaid);
+    if (S.shareBlocked) page.appendChild(shareBlockedNote());
   }
   // Without a name the leader's lists show a GitHub login (Week 3, 2026-11-18:
   // "fakiyaaa" beside full names). Kept on the profile. Before the session it
@@ -3614,13 +3624,13 @@
     if (S.myStage) box.appendChild(button('Back to the class', 'primary small', function () { tryOnMyStage(null); }, { rank: 3 }));
   }
   // Whether an app's address can be shown on the stage, asked of the rooms
-  // worker before it goes up (Week 3, 2026-11-18: an old address said "not
-  // found" and the stage showed a blank white frame). Anything the check
-  // cannot answer lets the app go up as before.
+  // worker when the link is added and before it goes up (Week 3, 2026-11-18:
+  // an old address said "not found" and the stage showed a blank white
+  // frame). A check that cannot answer is unknown, and lets the app go up.
   function checkSite(url) {
-    if (!cfg.rooms || !window.fetch || !A.needsSiteCheck(url)) return Promise.resolve({ ok: true });
+    if (!cfg.rooms || !window.fetch || !A.needsSiteCheck(url)) return Promise.resolve({ ok: true, unknown: true });
     return fetch(cfg.rooms + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
-      .then(A.siteVerdict, function () { return { ok: true }; });
+      .then(function (c) { var v = A.siteVerdict(c); if (!c || c.why === 'address') v.unknown = true; return v; }, function () { return { ok: true, unknown: true }; });
   }
   // Each address is asked once while the panel is open.
   function siteVerdict(url) {
@@ -3632,17 +3642,53 @@
     var v = S.siteVerdicts && S.siteVerdicts[url];
     return v && typeof v.then !== 'function' ? v : null;
   }
-  function siteProblem(c, who) { return A.siteWords(c, who, sessionKind()); }
-  function showChecked(url, who, said, go) {
-    said.textContent = A.needsSiteCheck(url) ? 'Checking the address…' : '';
-    return checkSite(url).then(function (c) { said.textContent = siteProblem(c, who); if (c.ok) go(); });
+  // The check kept with a link (migration 20261209080000): this panel's own
+  // answer first, then the one word saved with the address.
+  function checkOf(url) {
+    if (!url) return null;
+    var v = knownVerdict(url);
+    if (v && !v.unknown) return A.checkWord(v);
+    var row = (S.people || []).concat(S.guests || []).filter(function (p) { return p.app_url === url && p.app_check; })[0];
+    return row ? row.app_check : null;
   }
-  // Every way a queued page reaches the stage checks it first; a screen has
-  // nothing to check (ADDON-DESIGN.md, Show your work).
+  function routeOf(url) { return A.showRoute(url, checkOf(url)); }
+  // Keeps a check with the address it was asked for: a learner's own, or, for
+  // a leader, a member's (the leader's update rule allows it).
+  function keepCheck(url, v, userId) {
+    var w = v && !v.unknown ? A.checkWord(v) : null;
+    if (!w || !S.cohort) return;
+    var uid = userId || who();
+    var row = (S.people || []).filter(function (p) { return p.user_id === uid && p.app_url === url; })[0];
+    if (row) {
+      if (row.app_check === w) return;
+      row.app_check = w;
+      db.from('enrollments').update({ app_check: w }).eq('cohort_id', S.cohort.id).eq('user_id', uid).eq('app_url', url).then(function () {});
+      return;
+    }
+    var g = !userId ? (S.guests || []).filter(function (x) { return x.user_id === S.me.id && x.app_url === url; })[0] : null;
+    if (g && g.app_check !== w) { g.app_check = w; db.rpc('set_call_guest_app_check', { c: S.cohort.id, url: url, v: w }).then(function () {}); }
+  }
+  // Every way a queued page reaches the stage goes by the route that fits it
+  // (ADDON-DESIGN.md, "Showing a learner's app"): a page the stage can frame
+  // goes up framed, and any other link goes up as a card for everyone to open
+  // in their own tab. A screen or a tab has nothing to check.
+  function routeItem(item, said) {
+    if (item.kind === 'screen' || item.kind === 'tab' || !A.needsSiteCheck(item.url)) return Promise.resolve(item);
+    if (said) said.textContent = 'Checking the address…';
+    return siteVerdict(item.url).then(function (v) {
+      if (said) said.textContent = '';
+      keepCheck(item.url, v, item.user_id);
+      if (A.showRoute(item.url, v).route === 'stage') return item;
+      return db.from('live_queue').update({ kind: 'tab' }).eq('id', item.id).select('id').then(function (r) {
+        if (!r.error && r.data && r.data.length) item.kind = 'tab';
+        return item;
+      });
+    });
+  }
   function pinItem(item, said, first) {
-    function go() { Promise.resolve(first && first()).then(function () { setPin({ kind: 'item', id: item.id }); refreshLive(); }); }
-    if (item.kind === 'screen') return go();
-    showChecked(item.url, nameOf(item.user_id), said, go);
+    routeItem(item, said).then(function () {
+      Promise.resolve(first && first()).then(function () { setPin({ kind: 'item', id: item.id }); refreshLive(); });
+    });
   }
   // Rooms whose call for the leader is only the older flag (help_at), with no
   // help request beside it (BreakoutsLib.helpAsks reads both).
@@ -3952,13 +3998,13 @@
       var c = L.classifyLink(input.value.trim());
       if (!c) { said.textContent = 'A full address that starts with https://'; return; }
       said.textContent = 'Checking the address…';
-      checkSite(c.url).then(function (k) {
-        return db.from('enrollments').update({ app_url: c.url }).eq('cohort_id', S.cohort.id).eq('user_id', p.user_id).select('user_id').then(function (r) {
+      siteVerdict(c.url).then(function (k) {
+        var word = k.unknown ? null : A.checkWord(k);
+        return db.from('enrollments').update({ app_url: c.url, app_check: word }).eq('cohort_id', S.cohort.id).eq('user_id', p.user_id).select('user_id').then(function (r) {
           if (r.error || !r.data || !r.data.length) { said.textContent = 'Not saved' + (r.error ? ': ' + r.error.message : '.'); return; }
-          p.app_url = c.url;
-          S.people.forEach(function (m) { if (m.user_id === p.user_id) m.app_url = c.url; });
+          p.app_url = c.url; p.app_check = word;
+          S.people.forEach(function (m) { if (m.user_id === p.user_id) { m.app_url = c.url; m.app_check = word; } });
           input.blur(); drawApps();
-          if (!k.ok && S.appsBox) S.appsBox.appendChild(el('p', 'small', siteProblem(k, S.names[p.user_id] || 'Their')));
         });
       });
     });
@@ -3986,14 +4032,18 @@
     rows.forEach(function (p) {
       var li = el('li', 'roster-guest');
       li.appendChild(el('span', 'roster-name', S.names[p.user_id] || 'Someone'));
+      // The route that fits, before their turn (Showing a learner's app).
+      if (A.needsSiteCheck(p.app_url) && !checkOf(p.app_url) && !(S.siteVerdicts && S.siteVerdicts[p.app_url])) siteVerdict(p.app_url).then(function (v) { keepCheck(p.app_url, v, p.user_id); drawApps(); });
+      if (routeOf(p.app_url).route === 'tab') li.appendChild(el('span', 'small', W().routeTab));
       if (S.people.some(function (m) { return m.user_id === p.user_id; })) li.appendChild(button('Change', 'text', function () { editAddress(li, p); }));
       var live = S.onStage && S.onStage.kind === 'item' && (S.items.filter(function (x) { return x.id === S.onStage.id; })[0] || {}).user_id === p.user_id;
       li.appendChild(button(live ? 'Take it down' : 'Show it', 'outline small', function () {
         if (live) return db.from('live_queue').update({ state: 'shown' }).eq('id', S.onStage.id).then(function () { setPin(null); refreshLive(); });
-        showChecked(p.app_url, S.names[p.user_id] || 'Their', said, function () {
-          db.rpc('queue_member_app', { s: S.session.id, member: p.user_id }).then(function (r) {
-            if (r.error) { said.textContent = r.error.message; return; }
-            refreshLive().then(function () { setPin({ kind: 'item', id: r.data }); drawApps(); });
+        db.rpc('queue_member_app', { s: S.session.id, member: p.user_id }).then(function (r) {
+          if (r.error) { said.textContent = r.error.message; return; }
+          refreshLive().then(function () {
+            var item = (S.items || []).filter(function (x) { return x.id === r.data; })[0] || { id: r.data, kind: 'app', url: p.app_url, user_id: p.user_id };
+            pinItem(item, said); drawApps();
           });
         });
       }));
@@ -4570,7 +4620,7 @@
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null)) || {}).stage,
       changingOf: function (k) { return L.changing(k, myAnswer(k), drafts[k.id]); },
       mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
-      onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), audience: V ? V.audienceOf(part) : null,
+      onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), appNames: appNames(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),
       doc: partDoc(part),
       besideSlides: part && part.own && (part.kind === 'reflection' || (part.kind === 'question' && part.slides)) ? slidesView(part) : null,
@@ -4678,7 +4728,7 @@
     return n;
   }
   function showMineButton() {
-    return S.mineApp ? Array.prototype.filter.call(S.mineApp.querySelectorAll('button'), function (b) { return (b.textContent || '') === W().workLink; })[0] || null : null;
+    return S.mineApp ? Array.prototype.filter.call(S.mineApp.querySelectorAll('button'), function (b) { return (b.textContent || '') === W().workGo; })[0] || null : null;
   }
   function toStage(step) {
     if (!stageThere() || !CL) return;
@@ -4836,15 +4886,30 @@
     if (S.card && S.signals && S.signals.clearKind) S.signals.clearKind('card');
     setPin(null);
   }
+  // Each app's own name, for the card a link for everyone's own tab gets.
+  function appNames() {
+    var m = {};
+    (S.people || []).forEach(function (p) { if (p.app_url && p.app_name) m[p.app_url] = p.app_name; });
+    return m;
+  }
+  // What is on the stage, to open in a tab of one's own, for everyone
+  // (Week 4: the stage's Open in a new tab was not visible to a learner).
+  function openOf(v) {
+    if (!v) return null;
+    if (v.mode === 'tab') return { label: 'Open ' + (v.name || 'it'), href: v.url, tonal: true };
+    if (v.mode === 'app' && !(window.ScreenShare && window.ScreenShare.idOf(v.url))) return { label: 'Open in a new tab', href: v.url };
+    return null;
+  }
   function drawStageLine(view) {
     if (S.teaching && S.tiles) drawTiles();
     if (!S.frame || !S.frame.stage) return;
-    if (!S.teaching || standalone) return S.frame.stage(null);
+    var open = openOf(view);
+    if (!S.teaching || standalone) return S.frame.stage(open ? { what: A.stageSays(view, true), full: A.stageSays(view), action: null, open: open } : null);
     // A few words that fit, the full words as the tooltip (Controls in the
     // panel, rule 20: "The question “(te…" was cut in the real call).
-    if (!S.stageOn && S.panelsOnly) return S.frame.stage({ what: 'In everyone’s panel: ' + A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null });
+    if (!S.stageOn && S.panelsOnly) return S.frame.stage({ what: 'In everyone’s panel: ' + A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null, open: open });
     if (!S.stageOn) return S.frame.stage({ what: 'Closed', action: { label: 'Open it', go: function () { $('[data-open-stage]').click(); } } });
-    S.frame.stage({ what: A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null });
+    S.frame.stage({ what: A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null, open: open });
   }
   // Start the session: the first part, with its clock running.
   $('[data-start-session]').addEventListener('click', function () {

@@ -172,6 +172,21 @@
       var ul = el('label', null, 'Where is your app?');
       var url = el('input'); url.name = 'url'; url.type = 'url'; url.placeholder = 'https://'; url.defaultValue = o.app || '';
       ul.appendChild(url);
+      // How the app can be shown in a call, checked when the link is in
+      // (ADDON-DESIGN.md, "Showing a learner's app").
+      var route = el('span', 'small'); route.setAttribute('role', 'status');
+      ul.appendChild(route);
+      function checkRoute() {
+        var AL = window.AddonLib, v = url.value.trim();
+        route.textContent = '';
+        if (!AL || !/^https:\/\//.test(v)) return;
+        AL.checkLink(v).then(function (w) {
+          if (url.value.trim() !== v) return;
+          route.textContent = 'In a call: ' + AL.routeWords(AL.showRoute(v, w).route).toLowerCase();
+        });
+      }
+      url.addEventListener('change', checkRoute);
+      if (url.defaultValue) checkRoute();
       var d = el('label', null, 'Anything they should know (optional)');
       var details = el('textarea'); details.name = 'details'; details.rows = 2; details.maxLength = 4000;
       d.appendChild(details);
