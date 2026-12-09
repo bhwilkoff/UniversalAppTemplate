@@ -1653,9 +1653,9 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 
 - [ ] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time.
 - [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
-- [ ] **C3.** Voice notes both ways, recorded in a popup.
+- [ ] ~~**C3.**~~ *(Ben, December 9: not now. Left in the backlog.)* Voice notes both ways, recorded in a popup.
 - [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
-- [ ] **C5.** A room shows its screen on the main stage, across two calls.
+- [ ] **C5.** *(Ben, December 9: build it, after C1.)* A room shows its screen on the main stage, across two calls.
 - [x] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account. *(Done December 9: the sources are quoted in BREAKOUT-CONNECTIONS.md, "Sources confirmed", and spaces.create on a personal account was confirmed live.)*
 
 ### D. Left from the December 5 handoff
