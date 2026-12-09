@@ -281,7 +281,7 @@ export function publicRoom(room, here, now) {
   const page = room.page ? { owner: room.page.owner || null, repo: room.page.repo || null, sha: room.page.sha || null, htmlV: room.page.owner || room.page.url ? 0 : room.htmlV, url: room.page.url || null, path: room.page.path || null, v: room.page.v || 0, name: room.page.name || null, together: room.page.together === true, use: room.page.use || null } : null;
   const use = room.page && room.page.use;
   return {
-    on: room.on, host: room.host, hostName: room.hostName, title: room.title, goals: room.goals || [], keeps: room.keeps === true, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
+    on: room.on, host: room.host, hostName: room.hostName, title: room.title, purpose: room.purpose || '', goals: room.goals || [], keeps: room.keeps === true, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
     question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}) : null,
     summary: summary(room),
     pin: publicPin(room),
@@ -409,6 +409,7 @@ export function apply(room, who, m, now, opts) {
       room.on = true; room.host = who.pid; room.hostName = who.name || ''; room.hostLeft = null;
       room.title = line(m.title, LIMITS.title);
       room.goals = goalsOf(m.goals);
+      room.purpose = line(m.purpose, 300);
       room.keeps = m.keeps === true;
       return { room: true };
     }
@@ -426,7 +427,7 @@ export function apply(room, who, m, now, opts) {
     }
     case 'title': room.title = line(m.title, LIMITS.title); return { room: true };
     // What people will be able to do, from a planned session: on the welcome.
-    case 'goals': room.goals = goalsOf(m.goals); return { room: true };
+    case 'goals': room.goals = goalsOf(m.goals); if (typeof m.purpose === 'string') room.purpose = line(m.purpose, 300); return { room: true };
     // The host keeps this run's record in their session's Drive file
     // (ADDON-DESIGN.md, Open rooms, rule 16): everyone is told while it is on.
     case 'keeps': room.keeps = m.on === true; return { room: true };

@@ -1731,3 +1731,10 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 - **The file:** new keys are kept only when written. Tests 1245/1245.
 - **Not yet seen on screen.** It needs the leader Chrome profile.
 - **Next:** the stage welcome in Meet should show the Purpose. This is a follow-on to A2, and it touches the add-on's welcome. Then D1 and D2.
+
+**Tick L2-6 (December 9).** A2 follow-on, built:
+- **The welcome stage:** a Drive session's Purpose now shows on its welcome stage, under the title. The panel sends it with start, the relay keeps it (rooms Worker 361ffb60, deployed before the site), and the stage draws it.
+- **The outcomes heading** now reads "By the end, you will", the same as the invitation.
+- **Tests:** 1245/1245.
+- **Cohort sessions:** their welcome has no Purpose yet, because their plan comes from the cohort's own data. Noted for parity.
+- **Not yet seen in a call.**

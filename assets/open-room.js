@@ -27,6 +27,7 @@
   // soon as the panel opens (the cohort panel hands a session over this way).
   // What people will be able to do (the session's Before the session page),
   // shown on everyone's welcome as they arrive.
+  function purposeOf(sess) { var a = sess && sess.about; return String((a && a.purpose) || '').replace(/\s+/g, ' ').trim().slice(0, 300); }
   function goalsOf(sess) { var a = sess && sess.about; return (a && Array.isArray(a.outcomes) ? a.outcomes : []).map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 8); }
   function keep(sess, file, start) {
     var P = window.SessionPlan, parts = P ? P.clean(sess.parts) : [], talk = window.MyDrive ? window.MyDrive.talkOf(sess) : '';
@@ -35,7 +36,7 @@
     put(TALK, talk || '');
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
     put(RUNF, file.id || '');
-    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
+    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), parts: parts, at: null } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
     if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
     return { plan: plan, talk: talk };
@@ -139,7 +140,8 @@
         talk = first ? first.slides : ''; put(TALK, talk); slidesKey = null;
       }
       var chosen = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
-      send({ t: 'start', title: (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk), goals: (plan && plan.goals) || [], keeps: !!runFile() && canKeep() });
+      var startTitle = (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk);
+      send({ t: 'start', title: startTitle, goals: (plan && plan.goals) || [], purpose: (plan && plan.purpose) || '', keeps: !!runFile() && canKeep() });
       sendTalk(false);
       if (!stageUp() && !handed) openStage();
     }

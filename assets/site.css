@@ -4694,3 +4694,6 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-field-cue { font-size: var(--text-small, .875rem); opacity: .75; }
 .plan-when-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .plan-prework { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+
+/* The welcome's purpose under the title (PLAN-DESIGN.md, About this session). */
+.stage-purpose { margin: 0; font-size: clamp(1.2rem, 3.4vmin, 2.25rem); font-weight: 400; line-height: 1.35; overflow-wrap: anywhere; }
