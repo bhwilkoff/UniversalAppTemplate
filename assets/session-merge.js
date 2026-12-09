@@ -81,7 +81,7 @@
 
   // The session's "Before the session" fields, each picked on its own. A side
   // without an about (a file from before it existed) counts as an empty one.
-  var ABOUT = { outcomes: ['the outcomes', []], before: ['what to do before', ''], notes: ['the notes', ''] };
+  var ABOUT = { outcomes: ['the outcomes', []], before: ['what to do before', ''], items: ['what to open before', []], notes: ['the notes', ''] };
   function mergeAbout(b, m, t, both) {
     b = b && typeof b === 'object' ? b : {}; m = m && typeof m === 'object' ? m : {}; t = t && typeof t === 'object' ? t : {};
     var out = {}, keys = {};
@@ -90,7 +90,8 @@
       var d = ABOUT[k], empty = d ? d[1] : undefined;
       var fill = function (v) { return v === undefined ? empty : v; };
       var v = pick(fill(b[k]), fill(m[k]), fill(t[k]), d ? d[0] : 'the ' + k, both);
-      if (v !== undefined) out[k] = v;
+      // A field no copy has stays absent, so an older file reads as unchanged.
+      if (v !== undefined && (k in b || k in m || k in t || !same(v, empty))) out[k] = v;
     });
     return out;
   }

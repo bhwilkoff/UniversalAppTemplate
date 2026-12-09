@@ -406,6 +406,26 @@
       });
     });
   }
+  // Anything in Drive to open before the session (Before the session's
+  // pre-work, PLAN-DESIGN.md): choosing it is what lets this page read its name
+  // and link (drive.file); it is shared, or not, as its owner left it.
+  function pickItems(token) {
+    return loadPicker().then(function () {
+      return new Promise(function (resolve) {
+        var G = root.google.picker;
+        new G.PickerBuilder()
+          .addView(new G.DocsView(G.ViewId.DOCS).setIncludeFolders(true).setMode(G.DocsViewMode.LIST))
+          .addView(new G.DocsView(G.ViewId.DOCS).setOwnedByMe(false).setMode(G.DocsViewMode.LIST))
+          .enableFeature(G.Feature.MULTISELECT_ENABLED)
+          .setOAuthToken(token).setAppId(root.HUB.googleProject)
+          .setTitle('Choose what people open before the session')
+          .setCallback(function (d) {
+            if (d[G.Response.ACTION] === G.Action.PICKED) resolve(d[G.Response.DOCUMENTS].map(function (f) { return { kind: 'drive', id: f[G.Document.ID], title: f[G.Document.NAME], type: f[G.Document.MIME_TYPE] || '', url: f[G.Document.URL] || ('https://drive.google.com/file/d/' + f[G.Document.ID] + '/view') }; }));
+            else if (d[G.Response.ACTION] === G.Action.CANCEL) resolve([]);
+          }).build().setVisible(true);
+      });
+    });
+  }
   // A deck to import: Google Slides or a PowerPoint file in Drive. Choosing
   // it is what lets this page read it (drive.file).
   var SLIDES = 'application/vnd.google-apps.presentation', PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -501,5 +521,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

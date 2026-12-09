@@ -78,6 +78,14 @@ back arrow (caret-left) to the run of show.
   only works if they can see this information somewhere ahead of time").
   What people will be able to do (a short list, one line each), shown on
   every main stage's welcome as people arrive; What to do before; the
+  What to open before (Ben, December 9, 2026: "The pre-work section should
+  also be upgraded to allow for attachment of Google Drive items or links"):
+  rows of Drive items and links, each with its kind's icon (link,
+  presentation, table, image, video, folder, or a document), its name
+  opening it in a new tab, and Remove; Add from Drive (Google's picker,
+  several at once, `drive.file`; a file is shared as its owner left it) and
+  a web-address field with Add; at most 12, and listed in the invitation;
+  the
   invitation as people will read it, with When (the start, in the host's
   time zone; the end is When plus the session's length), Create a calendar
   event, and Copy the invitation; and Your notes for the whole session.

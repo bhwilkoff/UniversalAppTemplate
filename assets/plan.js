@@ -95,7 +95,14 @@
   }
   function ensureIds() { var seen = {}; plan.parts.forEach(function (p) { if (!p.id || seen[p.id]) p.id = 'p' + Math.random().toString(36).slice(2, 10); seen[p.id] = true; }); }
   function loose(parts) { return (Array.isArray(parts) ? parts : []).filter(function (p) { return p && K[p.kind]; }).slice(0, 60); }
-  function about(a) { a = a && typeof a === 'object' ? a : {}; return { outcomes: (Array.isArray(a.outcomes) ? a.outcomes : []).map(String).slice(0, 12), before: String(a.before || ''), notes: String(a.notes || '') }; }
+  function about(a) {
+    a = a && typeof a === 'object' ? a : {};
+    var out = { outcomes: (Array.isArray(a.outcomes) ? a.outcomes : []).map(String).slice(0, 12), before: String(a.before || ''), notes: String(a.notes || '') };
+    var items = window.PreworkLib ? window.PreworkLib.clean(a.items) : [];
+    // Kept only when there are some, so a file from before them reads as unchanged.
+    if (items.length) out.items = items;
+    return out;
+  }
   function partIndex(id) { for (var i = 0; i < plan.parts.length; i++) if (plan.parts[i].id === id) return i; return -1; }
   function minutes(p) { var m = Math.round(Number(p.kind === 'clock' || p.kind === 'groups' ? p.minutes : p.mins)); return m > 0 ? m : 0; }
 
@@ -966,7 +973,8 @@
   function invitation() {
     var a = about(plan.about), outs = a.outcomes.map(function (o) { return o.trim(); }).filter(Boolean), out = [];
     if (outs.length) { out.push('In this session, you will be able to:'); outs.forEach(function (o) { out.push('• ' + o); }); out.push(''); }
-    if (a.before.trim()) { out.push('Before the session:'); out.push(a.before.trim()); out.push(''); }
+    var opens = window.PreworkLib ? window.PreworkLib.lines(a.items) : [];
+    if (a.before.trim() || opens.length) { out.push('Before the session:'); if (a.before.trim()) out.push(a.before.trim()); opens.forEach(function (l) { out.push(l); }); out.push(''); }
     out.push('In the call, join the Human Shaped activity when it starts. On a phone, open humanshaped.org/room.');
     return out.join('\n');
   }
@@ -1019,6 +1027,49 @@
     });
     v.appendChild(list);
   }
+  // What people open before: Drive items (Google's picker) and links, each a
+  // row with its kind's icon, its name, and Remove (PLAN-DESIGN.md).
+  function preworkItems(a) {
+    var W = window.PreworkLib, wrap = el('div', 'plan-field plan-prework');
+    if (!Array.isArray(a.items)) a.items = [];
+    wrap.appendChild(el('span', 'plan-label', 'What to open before'));
+    var list = el('ul', 'plan-prework-list'), adder = el('div', 'actions plan-prework-add');
+    function draw() {
+      list.replaceChildren();
+      a.items.forEach(function (it, i) {
+        var li = el('li', 'plan-prework-item');
+        li.appendChild(U.icon(W.icon(it)));
+        var ln = el('a', 'plan-prework-name', it.title); ln.href = it.url; ln.target = '_blank'; ln.rel = 'noopener';
+        li.appendChild(ln);
+        var rm = U.button('', 'plan-icon-button', function () { a.items.splice(i, 1); keep(); draw(); paintInviteIf(); });
+        rm.appendChild(U.icon('x')); rm.setAttribute('aria-label', 'Remove ' + it.title); rm.title = 'Remove';
+        li.appendChild(rm);
+        list.appendChild(li);
+      });
+      list.hidden = !a.items.length;
+      adder.hidden = a.items.length >= W.MAX;
+    }
+    function add(items) { a.items = W.clean(a.items.concat(items)); keep(); draw(); paintInviteIf(); }
+    var fromDrive = U.button('', 'btn-secondary small', function () {
+      token({}).then(function (t) { return D.pickItems(t); }).then(function (got) { if (got && got.length) add(got); }, function (e) { said(e.message, 'problem'); });
+    });
+    fromDrive.replaceChildren(U.icon('folder-open'), el('span', null, 'Add from Drive'));
+    var linkForm = el('form', 'plan-prework-link'), linkIn = el('input');
+    linkIn.type = 'url'; linkIn.placeholder = 'Paste a web address'; linkIn.setAttribute('aria-label', 'A web address to open before');
+    var addLink = el('button', 'btn-secondary small'); addLink.type = 'submit'; addLink.replaceChildren(U.icon('link'), el('span', null, 'Add'));
+    linkForm.appendChild(linkIn); linkForm.appendChild(addLink);
+    linkForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var it = W.link(linkIn.value);
+      if (!it) return said('That is not a web address.', 'problem');
+      linkIn.value = ''; add([it]);
+    });
+    adder.appendChild(fromDrive); adder.appendChild(linkForm);
+    wrap.appendChild(list); wrap.appendChild(adder);
+    draw();
+    return wrap;
+  }
+  function paintInviteIf() { if (invitePaint) invitePaint(); }
   function drawAbout(v) {
     var a = plan.about = about(plan.about);
     // The session's title is the first thing on its first page (Ben, December 9,
@@ -1043,6 +1094,7 @@
     var bf = field('What to do before', text(a.before, 2000, function (val) { a.before = val; paintInvite(); }, { long: true, rows: 3, placeholder: 'Read this short piece and bring one question' }));
     bf.insertBefore(el('span', 'plan-field-note', 'In the invitation.'), bf.children[1]);
     box.appendChild(bf);
+    box.appendChild(preworkItems(a));
 
     // The invitation, as the people coming will read it in their calendar.
     var inv = el('section', 'plan-invite'); inv.setAttribute('aria-label', 'Invitation');
