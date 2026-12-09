@@ -1718,3 +1718,8 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 - **Tests:** 1241/1241.
 - **A4 is complete in code, but not checked off:** it waits on a live look in Meet.
 - **Next:** A2 (the plan's first page and pre-work attachments, with E4's Drive Picker).
+
+**Tick L2-4 (December 9).**
+- **A2 first part, built (8b285926):** What to open before. Drive items come from Google's picker (several at once, `drive.file`) and links from a web-address field. Each is a row with its kind's icon, its name, and Remove, and all are listed in the invitation. `PreworkLib` has 4 tests. The field stays absent when empty, so older files read as unchanged; this fixed a false "saved too" notice the first try caused. Tests 1245/1245.
+- **A2 questions:** Ben, verbatim: "I think we need a rewrite of these questions. What are the core components that we should set from the very beginning of developing a class/session. I'm not sure we have found the right elements that will lead to both clarity for all users in the session and ease of use for the leader who is building the session." Research is running (`A2-first-page.md`); it covers lesson design, meeting design, comparable tools, and the learner's side. Its proposal goes to Ben as multiple choice before any build.
+- **Next while it runs:** D1 (each part its own board) and D2 (the "2 open" count).
