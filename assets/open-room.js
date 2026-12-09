@@ -80,6 +80,7 @@
         if (!sess || (room && room.on)) return;
         var k = keep(sess, file || { id: '', name: sess.title || '' }, false);
         plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null; nowKey = null;
+        readAt = Date.now();
         if (you) startRoom(); else auto = { t: Date.now() };
       },
       words: function (w) { words = w; observe(); drawNow(); },
@@ -131,7 +132,21 @@
         setTimeout(function () { stageOn = false; drawTop(); }, 15000);
       }, function (err) { say(A.stageError(err)); });
     }
+    // A session kept in this browser from its Drive file is read again before
+    // it starts, so edits made in the plan since run, never an older copy
+    // (seen in a real call, December 9, 2026). With no Drive token held, or a
+    // file read in the last minute, it starts as kept.
+    var readAt = 0;
     function startRoom() {
+      var f = runFile(), D = window.MyDrive, token = D && D.held && D.held();
+      if (!f || !token || Date.now() - readAt < 60000) return startNow();
+      readAt = Date.now();
+      D.open(token, f).then(function (sess) {
+        var k = keep(sess, { id: f, name: sess.title || '' }, false);
+        plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null; nowKey = null;
+      }, function () {}).then(startNow);
+    }
+    function startNow() {
       if (lobby && lobby.input.value.trim() !== client.name()) client.setName(lobby.input.value);
       // A new session runs its plan from the top, not from where the last one stopped.
       // Its first slides go to the room, not the ones the last session ended on.
@@ -444,6 +459,7 @@
           window.MyDrive.open(drive.token, f.id).then(function (sess) {
             var k = keep(sess, f, false);
             plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null;
+            readAt = Date.now();
             said.textContent = '';
             begin();
           }, function (e) { said.textContent = e.message; });
