@@ -1738,3 +1738,7 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 - **Tests:** 1245/1245.
 - **Cohort sessions:** their welcome has no Purpose yet, because their plan comes from the cohort's own data. Noted for parity.
 - **Not yet seen in a call.**
+
+**Tick L2-7 (December 9).**
+- **D2, built:** "2 open" and "1 of 2 answered", with the tooltip "Counts browser tabs with this session open, not people." on the chip and the meter. Five tests updated, plus a new tooltip test. Tests 1246/1246.
+- **D1:** an agent is building it in its own worktree (cohort migration with policy checks, and the relay's drawing for each part). It merges when it returns.
