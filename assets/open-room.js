@@ -1376,7 +1376,8 @@
       } else if (room.show === 'page' && room.page) {
         part.appendChild(el('p', 'open-q', room.page.name || 'A page you pasted'));
         if (room.page.url) {
-          part.appendChild(btn('Reload it for everyone', 'outline', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use, tab: room.page.tab === true }); }));
+          // A page each person opens in their own tab is never framed, so there is nothing to reload.
+          if (room.page.tab !== true) part.appendChild(btn('Reload it for everyone', 'outline', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use, tab: room.page.tab === true }); }));
           part.appendChild(out('Open it in a new tab', room.page.url));
           // A model: how it is used, and one press to change that (ModelModes).
           if (window.ModelPicker) window.ModelPicker.controls(part, room, send);
