@@ -1723,3 +1723,11 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 - **A2 first part, built (8b285926):** What to open before. Drive items come from Google's picker (several at once, `drive.file`) and links from a web-address field. Each is a row with its kind's icon, its name, and Remove, and all are listed in the invitation. `PreworkLib` has 4 tests. The field stays absent when empty, so older files read as unchanged; this fixed a false "saved too" notice the first try caused. Tests 1245/1245.
 - **A2 questions:** Ben, verbatim: "I think we need a rewrite of these questions. What are the core components that we should set from the very beginning of developing a class/session. I'm not sure we have found the right elements that will lead to both clarity for all users in the session and ease of use for the leader who is building the session." Research is running (`A2-first-page.md`); it covers lesson design, meeting design, comparable tools, and the learner's side. Its proposal goes to Ben as multiple choice before any build.
 - **Next while it runs:** D1 (each part its own board) and D2 (the "2 open" count).
+
+**Tick L2-5 (December 9).** A2 decided and built (8596d4a8).
+- **Ben's answers:** seven fields, with Who it's for and Good to know optional and the words plain for casual readers. "Purpose", with a cue toward a question explored together. The agenda shows titles, minutes, and kind words. Notes stay at the bottom.
+- **Built:** the page reads Name this session, Purpose (with its cue), By the end everyone will (up to 5), Who it's for (optional), Before you come (text, Drive items, and links in one field), Good to know (optional), and When (a length select and "Ends <time>"). The rail row is renamed About this session.
+- **The invitation:** the purpose, For, By the end, you will, Before you come, What happens (from the run of show), Good to know, and the join line.
+- **The file:** new keys are kept only when written. Tests 1245/1245.
+- **Not yet seen on screen.** It needs the leader Chrome profile.
+- **Next:** the stage welcome in Meet should show the Purpose. This is a follow-on to A2, and it touches the add-on's welcome. Then D1 and D2.
