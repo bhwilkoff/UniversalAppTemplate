@@ -279,8 +279,12 @@
     var p = roomsPhase(b, now), debrief = p.phase !== 'running';
     if (b.up != null && b.rooms[b.up]) {
       var r = b.rooms[b.up], rep = roomAnswer(b, r);
+      // The room's screen, once the host put it up (C5); when it stops, the
+      // room's card says so.
+      var SL = root.RoomScreenLib, scr = SL ? SL.stageFor(r.name, r.screen, b.upScreen, root.location && root.location.origin) : null;
+      if (scr && scr.url) return { mode: 'app', part: null, who: r.name, url: scr.url, note: null };
       var items = !answered(rep) ? [] : rep.a ? [{ q: rep.q || '', a: rep.a }] : rep.each.map(function (x) { return { q: rep.q || '', a: x }; });
-      return { mode: 'room', part: null, room: { name: r.name, people: roomNames(r), shows: items.length ? null : 'No answer yet', items: items } };
+      return { mode: 'room', part: null, room: { name: r.name, people: roomNames(r), shows: scr ? scr.stopped : items.length ? null : 'No answer yet', items: items } };
     }
     if (!RV) return { mode: 'blank', part: null };
     var help = {};

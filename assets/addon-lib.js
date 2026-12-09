@@ -396,6 +396,10 @@
     // everyone, or its board, or else its answers.
     if (on && on.kind === 'room' && state.onStageDetail && state.onStageDetail.kind === 'room') {
       var rd = state.onStageDetail, rapp = rd.app && frameable(rd.app.url);
+      // The room's screen, put up by the leader's press (C5): the panel gives
+      // its address only then (RoomScreenLib.stageFor).
+      var rscr = typeof rd.screenUrl === 'string' && frameable(rd.screenUrl);
+      if (rscr) return { mode: 'app', part: part, who: cut(rd.name || 'A room', 80), url: rscr, note: null };
       if (rapp) return { mode: 'app', part: part, who: cut((rd.name || 'A room') + ': ' + (rd.app.who || 'Someone'), 80), url: rapp, note: null };
       if (typeof rd.board === 'string' && STAGE_BOARD.test(rd.board)) return { mode: 'scene', part: part, scene: { eyebrow: cut(rd.name || 'A room', 60), title: cut(rd.name || 'A room', 60) + '\u2019s board', lines: [], items: [], note: null, board: rd.board } };
       return { mode: 'room', part: part, room: roomOf(rd) };

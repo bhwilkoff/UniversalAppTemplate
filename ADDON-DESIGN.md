@@ -825,3 +825,5 @@ A breakout room can show what it made on the main stage at the debrief, live, fr
 2. **At the debrief:** the leader's "Put up Room N" puts that room's screen on the main stage. The picture travels peer to peer on the screen's own channel (`screen:<id>`). It does not depend on which Meet call anyone is in, so it crosses from the room's call to the main call. Nothing is kept, and the picture never touches a server.
 3. **When it stops:** if the sharer closes the window or leaves, the stage says "Room N stopped sharing" and goes back to the room's card. A screen is never put up without the leader's press.
 4. **Learning orientation:** the room shows its own work in its own words. This is a stage for what the room made, not a recording.
+
+*Check: `tools/test/room-screen.test.mjs`, `supabase/tests/test_policies.py` (a room's screen).*

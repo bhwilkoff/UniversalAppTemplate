@@ -3642,7 +3642,35 @@ def main():
     check("a guest marks their own room's board", attempt(as_user("gus"), pick_sql, (rv_o, board)))
     check("and can unmark it", attempt(as_user("gus"), pick_sql, (rv_o, None)))
     attempt(as_user("gus"), pick_sql, (rv_o, board))
-    show_rooms = "insert into public.show_state (session_id, cohort_id, stage) values (%s, %s, 'rooms') on conflict (session_id) do update set stage = 'rooms', stage_ref = null returning stage"
+    # A room shows its screen (C5, migration 20261209060000): its pick is the
+    # screen's id, only a leader's press puts that screen up, and anyone in
+    # the room stops it at any time.
+    scr1, scr2 = str(uuid.uuid4()), str(uuid.uuid4())
+    def screen_pick(s): return json.dumps({"kind": "screen", "screen": s})
+    up_sql, stop_sql = "select public.put_up_room_screen(%s, %s)", "select public.stop_room_screen(%s, %s)"
+    check("someone in a room shares its screen as its pick", attempt(as_user("bea"), pick_sql, (rv_p, screen_pick(scr1))))
+    check("a screen pick of the wrong shape is refused", not attempt(as_user("bea"), pick_sql, (rv_p, json.dumps({"kind": "screen", "screen": "x"}))))
+    check("a learner cannot put a room's screen up", not attempt(as_user("bea"), up_sql, (rv_p, scr1)))
+    check("nor an agent", not attempt(as_agent("ben"), up_sql, (rv_p, scr1)))
+    check("a leader cannot put up a screen the room is not sharing", not attempt(as_user("ben"), up_sql, (rv_p, scr2)))
+    check("a leader puts up the screen the room shares", attempt(as_user("ben"), up_sql, (rv_p, scr1)))
+    attempt(as_user("ben"), "insert into public.show_state (session_id, cohort_id, stage, stage_ref) values (%s, %s, 'room', %s) on conflict (session_id) do update set stage = 'room', stage_ref = excluded.stage_ref returning stage", (ss, cc, rv_p))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    out = b.fetchall()[0][0]
+    check("the stage reads the room's screen and the leader's press", out["pick"] == {"kind": "screen", "screen": scr1} and out["screen_up"] == scr1)
+    check("someone in another room cannot stop it", not attempt(as_user("gus"), stop_sql, (rv_p, scr1)))
+    check("stopping another screen changes nothing", attempt(as_user("bea"), stop_sql, (rv_p, scr2)) and last_rows == [(False,)])
+    check("someone in the room stops it", attempt(as_user("bea"), stop_sql, (rv_p, scr1)) and last_rows == [(True,)])
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    out = b.fetchall()[0][0]
+    check("then the stage reads that the screen put up has stopped", out["pick"] is None and out["screen_up"] == scr1)
+    check("a leader's press for a room not sharing records no screen", attempt(as_user("ben"), up_sql, (rv_p, None)))
+    b = as_user("bea"); b.execute("select screen_up from public.groups where id = %s", (rv_p,))
+    check("so the room's screen_up is empty", b.fetchall() == [(None,)])
+    check("no learner writes screen_up directly",
+          attempt(as_user("bea"), "update public.groups set screen_up = %s where id = %s returning id", (scr1, rv_p)) and last_rows == [])
+    attempt(as_user("bea"), pick_sql, (rv_p, json.dumps({"kind": "app", "user": people["bea"]})))
+    show_rooms ="insert into public.show_state (session_id, cohort_id, stage) values (%s, %s, 'rooms') on conflict (session_id) do update set stage = 'rooms', stage_ref = null returning stage"
     b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
     before = b.fetchall()[0][0]
     check("the rooms are not read for the stage until a leader puts them up", not before or before.get("kind") != "rooms")
@@ -3674,6 +3702,11 @@ def main():
     check("a note the room wrote on its board is its work, for everyone's stage", board_at_of(rv_p) is not None)
     su.execute("update public.live_signals set cleared_at = now() where cohort_id = %s and kind = 'rooms' and cleared_at is null", (cc,))
     check("after the call back the mark is set", not attempt(as_user("bea"), pick_sql, (rv_p, board)) and "called back" in last_reason[0])
+    su.execute("reset role")
+    su.execute("update public.groups set show_pick = %s::jsonb where id = %s", (screen_pick(scr2), rv_p))
+    check("after the call back, the room can still stop its screen", attempt(as_user("bea"), stop_sql, (rv_p, scr2)) and last_rows == [(True,)])
+    su.execute("reset role")
+    su.execute("update public.groups set show_pick = %s::jsonb where id = %s", (json.dumps({"kind": "app", "user": people["bea"]}), rv_p))
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
     b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
     out = b.fetchall()[0][0]

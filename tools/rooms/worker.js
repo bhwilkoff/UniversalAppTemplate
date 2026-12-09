@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen, stopScreen } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -17,6 +17,8 @@ export default {
     if (dg) return diag(req, env, url, dg[1]);
     const rd = /^\/room\/([a-z-]+)\/ready$/.exec(url.pathname);
     if (rd) return ready(req, env, rd[1]);
+    const sc = /^\/room\/([a-z-]+)\/screen$/.exec(url.pathname);
+    if (sc) return screenStop(req, env, sc[1]);
     const m = /^\/room\/([a-z-]+)$/.exec(url.pathname);
     if (!m || !CODE.test(m[1])) return new Response('Not found', { status: 404 });
     if (req.headers.get('upgrade') !== 'websocket') return new Response('A room is a WebSocket', { status: 426 });
@@ -39,6 +41,20 @@ async function ready(req, env, code) {
   if (req.method === 'OPTIONS') return new Response(null, { status: ok ? 204 : 403, headers: head });
   if (!ok || !['GET', 'POST'].includes(req.method)) return new Response('{"ok":false}', { status: 403, headers: head });
   const res = await env.ROOM.get(env.ROOM.idFromName(code)).fetch(new Request('https://room/ready', { method: req.method, body: req.method === 'POST' ? await req.text() : undefined }));
+  return new Response(res.body, { status: res.status, headers: head });
+}
+
+// A room's /share/ window stopping (ADDON-DESIGN.md, "A room shows its
+// screen (C5)"): it may outlive the panel that opened it, so it clears its
+// own screen here, by the screen's id, as it closes (sendBeacon, text/plain).
+async function screenStop(req, env, code) {
+  if (!CODE.test(code)) return new Response('Not found', { status: 404 });
+  const origin = req.headers.get('origin') || '';
+  const ok = String(env.ORIGINS || '').split(' ').includes(origin);
+  const head = { 'content-type': 'application/json', 'access-control-allow-origin': ok ? origin : 'null', vary: 'origin' };
+  if (!ok || req.method !== 'POST') return new Response('{"ok":false}', { status: 403, headers: head });
+  const body = (await req.text()).slice(0, 200);
+  const res = await env.ROOM.get(env.ROOM.idFromName(code)).fetch(new Request('https://room/screen', { method: 'POST', body }));
   return new Response(res.body, { status: res.status, headers: head });
 }
 
@@ -160,6 +176,7 @@ export class Room extends DurableObject {
     const path = new URL(req.url).pathname;
     if (path === '/ready') return this.readyCall(req);
     if (path === '/link') return this.linkCall(req);
+    if (path === '/screen') return this.screenCall(req);
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('This room is full', { status: 503 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -217,6 +234,12 @@ export class Room extends DurableObject {
     }
     this.soonQuiet();
     return new Response('{"ok":true}');
+  }
+  async screenCall(req) {
+    let b; try { b = JSON.parse(await req.text()); } catch (e) { return new Response('{"ok":false}', { status: 400 }); }
+    const done = stopScreen(this.room, b && b.screen);
+    if (done) this.soon();
+    return new Response(JSON.stringify({ ok: done }));
   }
   liveLink() { return this.link && Date.now() - this.link.at < READY_MS ? { parent: this.link.parent, url: 'https://meet.google.com/' + this.link.parent } : null; }
   myCode() { const s = this.ctx.getWebSockets().map((ws) => ws.deserializeAttachment() || {}).find((a) => a.code); return s ? s.code : ''; }
@@ -367,7 +390,7 @@ export class Room extends DurableObject {
       return;
     }
     if (!me.pid) return;
-    if (me.role === 'breakout' && !['roomsHelp', 'roomsTime', 'roomsMark', 'roomsAnswer', 'roomsSay', 'name'].includes(m.t)) return;
+    if (me.role === 'breakout' && !['roomsHelp', 'roomsTime', 'roomsMark', 'roomsAnswer', 'roomsSay', 'roomsScreen', 'name'].includes(m.t)) return;
     if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer')) return;
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.

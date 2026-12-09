@@ -40,7 +40,7 @@
     'Clear the stage': 'eraser', 'Thank them, and clear the stage': 'eraser', 'Show this part on the main stage again': 'arrow-counter-clockwise',
     'Show them side by side': 'squares-four', 'Back to the slides': 'presentation', 'Show the document': 'book-open-text', 'Show the video again': 'arrow-counter-clockwise',
     'Show it again': 'arrow-counter-clockwise', 'Put it back on the stage': 'arrow-counter-clockwise', 'Put it back as it was': 'arrow-counter-clockwise',
-    'Share my screen': 'screencast', 'Share my screen on the stage': 'screencast', 'Open the sharing window': 'screencast',
+    'Share my screen': 'screencast', 'Share my screen on the stage': 'screencast', 'Open the sharing window': 'screencast', 'Share our screen': 'screencast', 'Stop sharing': 'stop',
     'Show a website': 'globe-simple', 'Connect Google Drive': 'cloud-arrow-up', 'Connect Google Drive and Meet': 'cloud-arrow-up', 'Make a copy to keep saving': 'copy', 'Show my app to everyone': 'globe-simple', 'Show it to everyone': 'megaphone', 'Show the card': 'megaphone',
     'Show the name': 'eye', 'Hide the name': 'eye-slash', 'Reload it for everyone': 'arrows-clockwise', 'Show the new version': 'arrows-clockwise',
     'Back to the rooms': 'squares-four', 'Put up the rooms': 'squares-four', 'Put the video up': 'play', 'Put the drawing up': 'pencil-simple', 'The drawing is up': 'check',
@@ -90,7 +90,7 @@
     [/^Next: /, 'arrow-right'], [/^Put up /, 'projector-screen'], [/^Put the rooms on/, 'squares-four'], [/^Put .+ on (the )?(main )?stage$/, 'projector-screen'], [/^Take .+ (off|down)/, 'eye-slash'], [/^Bring up /, 'user-focus'], [/^Thank them, and bring up /, 'user-focus'],
     [/^Join /, 'door-open'], [/^Visit /, 'door-open'], [/^Put in /, 'arrows-left-right'], [/^Rooms from /, 'arrow-counter-clockwise'],
     [/^Open .+ again$/, 'arrow-counter-clockwise'], [/^Show in order/, 'list-numbers'], [/^Picked \d/, 'check'], [/^\d+ min$/, 'timer'],
-    [/^Our answer to /, 'chat-centered-text'], [/^Our (whole )?workbook/, 'book-open-text'], [/^Our board/, 'palette'], [/’s app$/, 'app-window'], [/’s work$/, 'app-window']
+    [/^Our answer to /, 'chat-centered-text'], [/^Our (whole )?workbook/, 'book-open-text'], [/^Our board/, 'palette'], [/’s app$/, 'app-window'], [/’s work$/, 'app-window'], [/^Our screen$/, 'screencast']
   ];
   function iconFor(label) {
     var t = String(label == null ? '' : label).trim();
