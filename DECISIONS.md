@@ -1908,3 +1908,26 @@ Ben, later on December 8: "I feel like the page that spoke to the add-on and lea
 **At the call back the rooms get the thirty-second countdown, with *Back to the main call in 0:30. This room's call ends then.* and Back to the main call as the room card's one filled button; at zero the leader's panel (an open room's host panel) ends each room's call that the app made, with Meet's `spaces.endActiveConference`. A pasted, pool, or standing room's call is never ended. A room that asked for more time and was given Add 5 minutes keeps its own clock and is ended at its own zero.**
 **Why:** Ben, December 9, 2026, multiple choice after two measurements: "Countdown, then end room calls." One account can be in two calls at once, and a window the add-on opens cannot move Meet's tab (BREAKOUT-CONNECTIONS.md, "Measured, December 9"), so nothing the app does moves a learner; it can only offer the way back and end the call it made.
 **How to apply:** how each call was made is kept at the launch: `groups.app_made` (set by `launch_breakouts` for a fresh call only) and a room's own end `groups.ends_at`, with `live_requests` kind `time` for Ask for more time (migration 20261209050000); in an open room the relay keeps `appMade`, `roomsTime`, and a room's own `endsAt`. Which rooms end, and when, is `BreakoutsLib.callsToEnd` / `roomClock`; `MyDrive.endCall` counts 404 and 400 as ended, and each room is asked once (the tried map is kept for the tab), never retried. The panel ends calls only with the Meet token it already holds, never asking Google at zero. The Worker (humanshaped-rooms) must be deployed for the open-room half. ADDON-DESIGN.md, The rooms, rule 16, and Open rooms, rule 21.
+
+## The end-of-cohort survey (G2, December 9, 2026)
+**A cohort ends with a survey its leader builds and sends from Human Shaped, as it began with a time poll. Learners answer under their own account. The leader reads the answers without names, and only once at least three people have answered. A learner can choose to let their leader follow up, and only then does their name appear beside their answers. A survey has a few questions about any cohort, which ship as defaults, and questions the leader writes about what happened in this cohort. It is sent through the cohort's notices, stays open seven days, and reminds only the people who haven't answered, on days 2 and 5. After it closes, the leader writes what will change, and every learner sees it.**
+**Why:** Ben, December 9, 2026: "we need to build a survey tool within Human Shaped for the end of the cohort like we built a scheduling tool for the beginning of the cohort." His multiple-choice answers the same day:
+- "Confidential";
+- "Cohort notice + 2 reminders";
+- on the questions: "we can have a few "generic" questions that work for feedback about the experience, but we need the other ones to be relevant."
+The research (research/sessions-loop/G-survey-research.md) found:
+- in a small group, candor needs protection;
+- growth and moments are worth more than satisfaction scores;
+- at five to thirty people, a single score misleads;
+- time in a session and closing the loop are what raise response.
+**How to apply:**
+- **Pages** (PAGES.md):
+  - `/survey/?s=` is one survey for the person answering: answer it, and change your answers until it closes.
+  - `/teach/surveys/` is your surveys.
+  - `/teach/surveys/new/?c=` makes one for a cohort.
+  - `/teach/surveys/survey/?s=` is one survey for its leaders: its questions, editable until it is sent; Send; how many have answered; the answers once three have; and What will change.
+- **Kinds of question:** named choices (never agree/disagree), one choice with an optional "say more" box, open, and a before-and-now pair. One ask per question (session content rules). Answers show as counts and words, never a percentage or a grade.
+- **Data:** `surveys` and `survey_answers`. A learner reads and writes only their own answers. Leaders read through a function that returns answers without names when three or more have answered, and names only where the learner chose a follow-up.
+- **Notices:** the cohort's existing notification path. A survey reaches real people, so the first one goes out only after Ben approves its questions.
+- **Learners see it** in Waiting for you and on the cohort's This week until they answer or it closes.
+- *No check yet.*
