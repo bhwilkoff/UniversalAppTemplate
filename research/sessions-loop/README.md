@@ -1635,9 +1635,9 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 ### B. Breakouts: what travels between the rooms and the main call (BREAKOUT-MESSAGES.md, Ben's December 5 decisions)
 
 - [ ] **B1 (M1).** The room's question travels with the room: on the room card, and as the board's first note.
-- [ ] **B2 (M2).** A room answers a session question the way it was asked (each person, or the group).
-- [ ] **B3 (M3).** What comes up from a room is a designed row with its context: room, who sent it, when, what question it answers, and one action.
-- [ ] **B4 (M4).** A room can send as many messages up as it wants, as a thread with replies; the leader's message arrives as a designed card.
+- [x] **B2 (M2).** A room answers a session question the way it was asked (each person, or the group). *(Verified live December 9 (call paq-igxr-kkw, room call hra-snmb-mot made by the app): the setup showed the open question with Each person answers by default; the room card asked it with Your answer and Send my answer; the answer showed under the question on The rooms and as "Their answer to …" in the debrief.)*
+- [x] **B3 (M3).** What comes up from a room is a designed row with its context: room, who sent it, when, what question it answers, and one action. *(Verified live December 9: Room 1 (1 new), "1 of 1 answered" with the question, "Sent a message, just now", then a row with the message icon, room, sender, "just now", the words, and Reply.)*
+- [x] **B4 (M4).** A room can send as many messages up as it wants, as a thread with replies; the leader's message arrives as a designed card. *(Verified live December 9: Message your leader reached the leader as a row; Reply arrived on the room card as "From Sample host 9:52 AM", with Earlier messages folded.)*
 - [ ] **B5 (M5).** Launch any content into a breakout: workbook, board, any question type, slide, website, or model.
 
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
@@ -1652,7 +1652,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 ### D. Left from the December 5 handoff
 
 - [ ] **D1.** "Each part its own board" (Ben, December 5).
-- [ ] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5).
+- [x] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5). *(Verified live December 9: the leader's chip read "1 open" with one learner tab.)*
 - [ ] **D3.** Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
 - [ ] **D4.** Live test of the Drive records' near-limit warning.
 - [ ] **D5.** After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
@@ -1864,3 +1864,17 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Seen live:** the About this session row reads "Wed, Dec 30, 3:00 PM". Add from Drive opens Google's picker titled "Choose what people open before the session", with My Drive and Shared with me.
 - **Bug found live:** folders were listed but could not be selected ("Select" stayed grey). Fixed with `setSelectFolderEnabled(true)`.
 - **Still to check:** picking a real file. Only the app's own folder or a test file will be picked, never Ben's personal files.
+
+**Tick L2-22 (December 9). Real-call check of breakouts (B1 to B4, D2) and the Meet settings (E2).** The leader was in Meet. The learner was a /room/ tab as "Phone Tester (delete me)".
+- **Passed:**
+  - "1 open". "Send to breakouts" on the tile and the launch button. "Add 5 minutes".
+  - The app made the room's call itself with no sign-in, so `MyDrive.space` with the attendance config, or its fallback, works.
+  - The learner's main-call card shows the room, its prompt, the time, and Join your room.
+  - The room card shows the prompt, the question with Send my answer, Ask your leader to come, Message your leader, and Back to the main room.
+  - The answer showed on The rooms and as "Their answer to …" in the debrief.
+  - The message came up as a designed row with Reply, and the reply arrived on the room card ("From Sample host 9:52 AM").
+  - The countdown read "Finish your sentence: everyone goes back to the main room when the clock reaches zero."
+- **B2, B3, B4, and D2 are checked off.**
+- **Bug found:** in a breakout room's own call (/room/ for the room's code), the stage read "This session has not started yet." It should show the room: its name, prompt, and question, and its board once it is put up. Fixing it next.
+- **Seen for C1:** after zero the panel read "1 still in a room". The learner's tab stayed in the room, which is the gap Ben asked about. C2's measurements decide how to close it.
+- **Cleaned up:** End breakouts, End activity, left the call, and both tabs closed.
