@@ -1697,7 +1697,7 @@ Ben: "I have also finished my last cohort session and it is now time incorporate
 
 Ben: "research the best questions to ask for a feedback survey on such a cohort experience that will produce the best possible iteration once we have received it from the cohort members (i.e., we need to build a survey tool within Human Shaped for the end of the cohort like we built a scheduling tool for the beginning of the cohort)."
 
-- [ ] **G1.** Research: questions that lead to the best next version. That means program evaluation and course feedback research, plus design research on actionable feedback: specific over general, behavior over satisfaction, and open questions tied to decisions. Write it up in `research/sessions-loop/G-survey-research.md`, with sources, and a recommended question set mapped to what each answer would change.
+- [x] **G1.** Research: questions that lead to the best next version. That means program evaluation and course feedback research, plus design research on actionable feedback: specific over general, behavior over satisfaction, and open questions tied to decisions. Write it up in `research/sessions-loop/G-survey-research.md`, with sources, and a recommended question set mapped to what each answer would change.
 - [ ] **G2.** Design rule first: the survey's pages next to the time polls (`/times/`, `/teach/times/`), in PAGES.md and a design doc section. Cover who sees what, anonymity choices, the reminder through the cohort's notices, and the results view for the leader. Ask Ben the open choices as multiple choice.
 - [ ] **G3.** Build the survey tool: make one from the recommended set or edit it, send it to a cohort, members answer it, and the leader reads the results. Check it end to end with test accounts, and record it in DECISIONS.md.
 - [ ] **G4.** Send the Minerva cohort's survey once Ben approves the questions. Sending reaches real people, so it needs his yes.
@@ -2038,3 +2038,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - cohort: a short last session, Google Cloud account setup.
 - **G1:** research is running in the background.
 - **C1 recheck started** (call uxw-jwzb-qbf, 2-minute room). Making the room's call opened Google's account chooser, because the Meet token from the morning had expired. It's waiting on Ben's account click (benwilkoff@gmail.com), which I can't press.
+
+**Tick L2-41 (December 9). G1 done:** `G-survey-research.md` has 10 principles with sources, 11 questions (about 6 minutes), each with what its answer would change, leader toggles, anonymity options, and timing. Question 5's choices are now the five-part hour's names. Ben's choices for G2 are asked as multiple choice.
