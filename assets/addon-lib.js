@@ -738,6 +738,16 @@
     return { board: q + t, stage: q + '&view=stage' + t, group: !!g };
   }
 
+  // The part a board link carries: every On the board part, whose board is its
+  // own (Board templates, rule 5) and starts from its setting, and an In groups
+  // part with a setting, for each room's own board to start from. A part from
+  // the method, with no row, carries none.
+  function boardPart(p, groupId) {
+    if (!p || !p.own || !p.id) return null;
+    if (p.kind === 'design') return p.id;
+    return p.kind === 'rooms' && groupId && p.config && p.config.board ? p.id : null;
+  }
+
   // The only board a stage message may put on the main stage: a stage
   // view of a board on this site, in exactly the shape boardLinks makes.
   var STAGE_BOARD = /^\/board\/\?c=[A-Za-z0-9%._~-]{1,120}&s=week-\d{1,2}(&g=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?&view=stage(&t=[a-z][a-z-]{0,39})?(&p=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/;
@@ -1038,7 +1048,7 @@
   var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
-    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
+    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };

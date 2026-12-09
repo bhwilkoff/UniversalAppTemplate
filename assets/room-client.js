@@ -48,7 +48,7 @@
         else if (m.t === 'pointer' && on.pointer) on.pointer(m);
         else if (m.t === 'wbMine' && on.wbMine) on.wbMine(m.mine);
         else if (m.t === 'wbAll' && on.wbAll) on.wbAll(m);
-        else if (m.t === 'drawing' && on.drawing) on.drawing(m.elements);
+        else if (m.t === 'drawing' && on.drawing) on.drawing(m.elements, typeof m.key === 'string' ? m.key : null);
         else if (m.t === 'myWork' && on.myWork) on.myWork(m.url);
         else if (m.t === 'floats' && on.floats) on.floats(m.floats);
         else if (m.t === 'ready' && on.ready) on.ready(m.session, m.file);

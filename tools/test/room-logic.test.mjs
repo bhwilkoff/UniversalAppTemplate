@@ -368,6 +368,46 @@ test('drawing together: anyone adds to the drawing, a newer version wins, and th
   assert.deepEqual(r.drawing, {});
 });
 
+test('each part its own drawing: a part opens fresh, going back brings its drawing back, and a clear clears only the one up', () => {
+  const r = started(), el = (id, v) => ({ id, version: v, versionNonce: 1, type: 'rectangle' });
+  assert.deepEqual(apply(r, A, { t: 'draw', part: '1' }, 2), { room: true, drawing: true });
+  apply(r, B, { t: 'strokes', elements: [el('one', 1)] }, 3);
+  assert.deepEqual(apply(r, A, { t: 'draw', part: '4' }, 4), { room: true, drawing: true });
+  assert.deepEqual(r.drawing, {}, 'a second Draw together part starts fresh');
+  apply(r, B, { t: 'strokes', elements: [el('four', 1)] }, 5);
+  assert.deepEqual(apply(r, A, { t: 'draw', part: '1' }, 6), { room: true, drawing: true });
+  assert.deepEqual(Object.keys(r.drawing), ['one'], 'going back brings the first part’s drawing back');
+  assert.deepEqual(apply(r, A, { t: 'draw', part: '1' }, 7), { room: true, drawing: false }, 'running the same part again keeps its drawing');
+  assert.deepEqual(Object.keys(r.drawing), ['one']);
+  apply(r, A, { t: 'draw', clear: true }, 8);
+  apply(r, A, { t: 'draw', part: '4' }, 9);
+  assert.deepEqual(Object.keys(r.drawing), ['four'], 'Start a new drawing clears only the drawing that is up');
+  assert.equal(r.drawingBytes, JSON.stringify(el('four', 1)).length);
+  apply(r, A, { t: 'draw' }, 10);
+  assert.deepEqual(Object.keys(r.drawing), ['four'], 'Put the drawing up, with no part, keeps the one up');
+  assert.equal(publicRoom(r).drawn, undefined, 'the other parts’ drawings never go out with the room');
+});
+
+test('each part its own drawing: a call keeps at most drawParts drawings, dropping the one used longest ago', () => {
+  const r = started(), el = (id) => ({ id, version: 1, versionNonce: 1, type: 'rectangle' });
+  for (let i = 0; i <= LIMITS.drawParts; i++) { apply(r, A, { t: 'draw', part: 'p' + i }, 2 + i); apply(r, A, { t: 'strokes', elements: [el('e' + i)] }, 2 + i); }
+  assert.equal(Object.keys(r.drawn).length + 1, LIMITS.drawParts);
+  apply(r, A, { t: 'draw', part: 'p0' }, 50);
+  assert.deepEqual(r.drawing, {}, 'the oldest part’s drawing was dropped');
+  apply(r, A, { t: 'draw', part: 'p2' }, 51);
+  assert.deepEqual(Object.keys(r.drawing), ['e2']);
+  assert.deepEqual(apply(r, A, { t: 'draw', part: 'bad key!' }, 52), { room: true, drawing: true }, 'a key that is not one is the call’s own drawing');
+  assert.deepEqual(r.drawing, {});
+});
+
+test('each part its own drawing: a breakout room’s call cannot change the part', () => {
+  const r = blank(), el = (id) => ({ id, version: 1, versionNonce: 1, type: 'rectangle' });
+  apply(r, B, { t: 'draw' }, 1, { linked: true });
+  apply(r, B, { t: 'strokes', elements: [el('ours')] }, 2, { linked: true });
+  assert.deepEqual(apply(r, B, { t: 'draw', part: '3' }, 3, { linked: true }), { room: true, drawing: false });
+  assert.deepEqual(Object.keys(r.drawing), ['ours']);
+});
+
 test('a drawing has a size, and one element too large to carry is left out', () => {
   const r = started();
   apply(r, A, { t: 'draw' }, 2);

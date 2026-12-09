@@ -528,7 +528,7 @@
         if (first && first.shown) send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: true, at: first.slide, shown: first.shown });
         else sendTalk(true);
       }
-      else P.messages(part).forEach(send);
+      else P.messages(part, i).forEach(send);
       nowKey = null; drawNow(); drawTop();
     }
     // The session from the host's Drive, as the card's run of show: one line

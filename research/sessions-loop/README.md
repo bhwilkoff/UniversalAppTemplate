@@ -1754,3 +1754,13 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 - messages go both ways as threads with Reply.
 
 The build waits for D1's merge, because both change the relay and the cohort functions.
+
+**Tick L2-10 (December 9).** D1 merged (each part its own board).
+- **Migration** `20261209010000_board_per_part.sql`, applied live; the live function bodies matched their sources before and after.
+  - `boards.part_key` is new, and the unique key is (session, group, part).
+  - `open_board` takes the part as an optional fourth argument.
+- **Policy suite:** 1405/1405, with 12 new checks that failed first.
+- **Cohort client:** each On the board part opens its own board. The session page's After view lists each part's board.
+- **Open rooms:** the relay keeps up to 8 parts' drawings (rooms Worker 719ad839, deployed before the push), and a re-run part no longer wipes its drawing.
+- **Tests:** 1255/1255.
+- **Not seen in a call yet.**

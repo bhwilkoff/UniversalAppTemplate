@@ -3,7 +3,7 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
@@ -17,7 +17,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function int(v, lo, hi) { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; }
 
 export function blank() {
-  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0 };
+  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0 };
 }
 
 // A website a host shows by its address: https only, and never this site or the
@@ -388,6 +388,27 @@ function cleanAnswer(q, m) {
   return body ? { body } : null;
 }
 
+// Each part its own drawing (ADDON-DESIGN.md, Board templates, rules 5 and 7):
+// the drawing up is room.drawing, under room.drawKey; the others wait in
+// room.drawn (as 'k:' + key), at most drawParts in all, the one used longest
+// ago dropped past that.
+const PART_KEY = /^[A-Za-z0-9_-]{1,64}$/;
+function partKey(v) { const k = String(v == null ? '' : v); return PART_KEY.test(k) ? k : ''; }
+function switchDrawing(room, key) {
+  const was = room.drawKey || '';
+  if (key === was) return false;
+  room.drawn = room.drawn || {};
+  room.drawOrder = (room.drawOrder || []).filter((k) => k !== was && k !== key);
+  if (room.drawing && Object.keys(room.drawing).length) { room.drawn['k:' + was] = room.drawing; room.drawOrder.push(was); }
+  else delete room.drawn['k:' + was];
+  room.drawing = room.drawn['k:' + key] || {};
+  delete room.drawn['k:' + key];
+  room.drawKey = key;
+  while (room.drawOrder.length > LIMITS.drawParts - 1) delete room.drawn['k:' + room.drawOrder.shift()];
+  room.drawingBytes = Object.values(room.drawing).reduce((n, d) => n + (d.n || 0), 0);
+  return true;
+}
+
 const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
@@ -657,14 +678,15 @@ export function apply(room, who, m, now, opts) {
       return { room: true };
     }
     // Drawing together: a drawing on every stage that anyone in the call can
-    // add to. Elements merge the way Excalidraw's own collaboration merges
+    // add to, one for each part that names itself. Elements merge the way Excalidraw's own collaboration merges
     // them: a higher version wins, and of two equal versions the lower
     // versionNonce. The drawing lives only in the room and goes when it ends.
     case 'draw': {
+      const switched = m.part != null && !roomCall ? switchDrawing(room, partKey(m.part)) : false;
       const clear = m.clear === true && !roomCall;
       if (clear || !room.drawing) { room.drawing = {}; room.drawingBytes = 0; }
       room.show = 'draw';
-      return { room: true, drawing: clear };
+      return { room: true, drawing: clear || switched };
     }
     // A board template (ADDON-DESIGN.md, Board templates, rules 3 and 7): its
     // pieces alone, laid only on a drawing nothing was ever on, erased pieces

@@ -110,6 +110,15 @@ test('Propose and vote and Draw together can be planned and run', () => {
   assert.deepEqual(P.messages(parts[1]), [{ t: 'draw', clear: true }]);
 });
 
+test('each part its own drawing: a Draw together part run from a session names its part and never clears another’s', () => {
+  const el = { id: 'a', type: 'rectangle', version: 1, versionNonce: 7 };
+  const [d] = P.clean([{ kind: 'draw', elements: [el] }]);
+  const m = P.messages(d, 3);
+  assert.deepEqual(m[0], { t: 'draw', part: '3' });
+  assert.equal(m.some((x) => x.clear), false);
+  assert.deepEqual(m[1], { t: 'strokes', elements: [el] });
+});
+
 test('a board set up ahead keeps its drawn elements, leaves out pictures and deleted ones, and runs in batches the room takes', () => {
   const el = (id, extra) => Object.assign({ id, type: 'rectangle', version: 1, versionNonce: 7 }, extra);
   const els = [el('a'), el('b', { isDeleted: true }), el('c', { type: 'image' }), { id: 'bad id!', version: 1, versionNonce: 1 }];

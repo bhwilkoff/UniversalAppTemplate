@@ -122,7 +122,7 @@
   }
 
   function openBoard() {
-    return db.rpc('open_board', { c: S.cohort.id, s: S.session.id, g: S.group ? S.group.id : null }).then(function (r) {
+    return db.rpc('open_board', { c: S.cohort.id, s: S.session.id, g: S.group ? S.group.id : null, p: S.group ? null : P.part }).then(function (r) {
       if (r.error) return fail('The board could not be opened: ' + r.error.message);
       var row = (r.data || [])[0];
       if (!row) {
