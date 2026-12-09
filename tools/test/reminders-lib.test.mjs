@@ -120,3 +120,34 @@ test('a learner’s reply reaches the leader as a link to the note, never its wo
   assert.ok(!m.includes('ask her'));
   assert.equal(R.leaderMessage({ login: 'ben', slug: 'c1', zone: Z, events: [{ kind: 'moment_reply', token: 'f1', session_number: null }] }), null);
 });
+
+// The end-of-cohort survey (migration 20261209070000): a notice when it is
+// sent, then a reminder on day 2 and day 5, each only to someone who has
+// not answered.
+test('an open survey is a line in Waiting for you that opens it', () => {
+  assert.deepEqual(R.line({ kind: 'survey', token: 'abc', label: 'How it went' }), { text: 'Answer the survey: How it went', href: '/survey/?s=abc' });
+});
+
+test('a survey notice goes when it is sent, then on day 2 and day 5', () => {
+  const sent = '2026-12-09T18:00:00Z', closesAt = '2026-12-16T18:00:00Z';
+  assert.equal(R.surveyStage(sent, at('2026-12-09T18:05:00Z')), 0);
+  assert.equal(R.surveyStage(sent, at('2026-12-11T17:59:00Z')), 0);
+  assert.equal(R.surveyStage(sent, at('2026-12-11T18:00:00Z')), 1);
+  assert.equal(R.surveyStage(sent, at('2026-12-14T18:00:00Z')), 2);
+  assert.equal(R.surveyDue({ sentAt: sent, closesAt, now: at('2026-12-09T18:05:00Z'), last: null }), 0);
+  assert.equal(R.surveyDue({ sentAt: sent, closesAt, now: at('2026-12-10T18:05:00Z'), last: 0 }), null);
+  assert.equal(R.surveyDue({ sentAt: sent, closesAt, now: at('2026-12-12T18:05:00Z'), last: 0 }), 1);
+  assert.equal(R.surveyDue({ sentAt: sent, closesAt, now: at('2026-12-15T18:05:00Z'), last: null }), 2, 'one message for someone missed');
+  assert.equal(R.surveyDue({ sentAt: sent, closesAt, now: at('2026-12-16T18:00:00Z'), last: 0 }), null, 'never once it has closed');
+  assert.equal(R.surveyDue({ sentAt: null, closesAt: null, now: at('2026-12-12T18:00:00Z'), last: null }), null, 'never before Send');
+});
+
+test('a survey notice names the survey, links to it, and says when it closes', () => {
+  const o = { login: 'bea', id: 'abc', title: 'How it went', closesAt: '2026-12-16T18:00:00Z', zone: Z };
+  const first = R.surveyMessage({ ...o, stage: 0 });
+  assert.match(first, /^@bea/);
+  assert.match(first, /\[Answer the survey: How it went\]\(https:\/\/humanshaped\.org\/survey\/\?s=abc\)/);
+  assert.match(first, /Open until Wednesday, December 16(,| at) 11:00 AM MST\./);
+  assert.match(R.surveyMessage({ ...o, stage: 1 }), /Still open until Wednesday, December 16/);
+  assert.match(first, /Stop these reminders/);
+});

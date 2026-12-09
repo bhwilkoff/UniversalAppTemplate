@@ -94,7 +94,8 @@ role you hold and the role named on the page, never a switcher.
   1. **Home**
   2. **Learning**: each cohort you are in
   3. **Leading** (leaders): each cohort you lead, then Feedback, Polls,
-     Requests to lead (approvers), Signing (signers), and the Leader's guide
+     Surveys, Requests to lead (approvers), Signing (signers), and the
+     Leader's guide
   4. **Exchanges**, then **Admin** (admins)
   5. Below a rule, quieter, in the menu's order and names: Principles, Method, Cohorts, Sessions, Apps, Events
   From 64rem it collapses to its icons (the choice is the browser's own);
@@ -164,7 +165,7 @@ role you hold and the role named on the page, never a switcher.
 | `/showcase/?c=` | One cohort's public showing | Read, come to it |
 | `/credential/?id=` | One credential | Check it |
 | `/times/#<link>` | One poll, for the person answering | Answer, change or take back an answer; join the cohort if invited |
-| `/survey/?s=` | One end-of-cohort survey, for the person answering (signed in, a member of its cohort) | Answer it; change your answers until it closes; choose whether your leader may follow up |
+| `/survey/?s=` | One end-of-cohort survey, for the person answering (signed in, a member of its cohort); until they answer or it closes, it is in their Waiting for you and on the cohort's This week | Answer it; change your answers until it closes; choose whether your leader may follow up; once it closes, read What will change |
 | `/teach/guide/` | The leader's guide: each step of leading a cohort, named as the platform names it | Read |
 | `/teach/guide/course/`, `/teach/guide/weeks/`, `/teach/guide/week-N/` | The course, and each session's guide, from the template | Read |
 
@@ -201,7 +202,7 @@ role you hold and the role named on the page, never a switcher.
 | `/teach/times/` | Your polls | Open one, make one |
 | `/teach/times/new/` | Making a poll | Fill it in; saving opens the poll |
 | `/teach/times/poll/?p=` | One poll | Share it, mark your times, read the answers, make it a cohort |
-| `/teach/surveys/` | Your surveys | Open one, make one |
+| `/teach/surveys/` | Your surveys; a closed survey without What will change is a row in `/teach/`'s Waiting for you | Open one, make one |
 | `/teach/surveys/new/?c=` | Making a survey for a cohort | Start from the questions for any cohort, write this cohort's own; saving opens the survey |
 | `/teach/surveys/survey/?s=` | One survey | Change its questions until it is sent, send it, see how many have answered, read the answers once three have, write what will change |
 

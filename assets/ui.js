@@ -31,6 +31,7 @@
     cohort: { draft: ['off', 'Draft'], open: ['active', 'Open'], running: ['active', 'Running'], finished: ['done', 'Finished'] },
     session: { planned: ['waiting', 'Planned'], ready: ['active', 'Ready'], live: ['active', 'Live now'], finished: ['done', 'Finished'], own: ['active', 'On your own'] },
     poll: { open: ['active', 'Open'], closed: ['off', 'Closed'], answered: ['done', 'Answered'] },
+    survey: { draft: ['off', 'Draft'], open: ['active', 'Open'], closed: ['off', 'Closed'], answered: ['done', 'Answered'] },
     request: { waiting: ['waiting', 'Waiting'], approved: ['done', 'Approved'], declined: ['off', 'Declined'] },
     credential: { none: ['off', 'Not earned yet'], waiting: ['waiting', 'Waiting to be signed'], signed: ['done', 'Signed'], revoked: ['problem', 'Revoked'] },
     app: { submitted: ['done', 'Submitted'], notyet: ['waiting', 'Not submitted'], hidden: ['off', 'Hidden'] },

@@ -816,6 +816,32 @@
     });
   }
 
+  // The end-of-cohort survey, for a learner, until they answer it or it
+  // closes (DECISIONS.md, "The end-of-cohort survey").
+  function drawSurvey(mine) {
+    var box = $('[data-week-survey]');
+    box.replaceChildren();
+    box.hidden = true;
+    if (!mine) return;
+    db.from('surveys').select('id, title, closes_at').eq('cohort_id', cohort.id).not('sent_at', 'is', null).gt('closes_at', new Date().toISOString()).then(function (r) {
+      var open = r.data || [];
+      if (!open.length) return;
+      return db.from('survey_answers').select('survey_id').eq('user_id', me.id).in('survey_id', open.map(function (s) { return s.id; })).then(function (a) {
+        var done = (a.data || []).map(function (x) { return x.survey_id; });
+        box.replaceChildren();
+        open.filter(function (s) { return done.indexOf(s.id) < 0; }).forEach(function (s) {
+          var row = el('div', 'week-due-row');
+          row.appendChild(el('span', null, s.title + ', open until ' + when(s.closes_at)));
+          var go = link('/survey/?s=' + encodeURIComponent(s.id), 'Answer the survey');
+          go.className = 'btn-primary small';
+          row.appendChild(go);
+          box.appendChild(row);
+          box.hidden = false;
+        });
+      });
+    });
+  }
+
   function draw(people, mine, sessions, groups, shares, contact, teachers) {
     $('[data-title]').textContent = cohort.title;
     document.title = cohort.title + ' | Human Shaped';
@@ -834,6 +860,7 @@
     $('[data-week-scope]').hidden = !scope;
     drawHour(lead);
     drawDue(t.next, mine);
+    drawSurvey(mine);
     drawWeekMove(t.current ? t.current.number : null);
     // The plan now lives on the session's own page (JOURNEYS.md, the
     // walk-through audit), so This week links there instead of repeating it.

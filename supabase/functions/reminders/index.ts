@@ -50,7 +50,11 @@ Deno.serve(async (req) => {
   if (input.only) cq = cq.eq('slug', input.only);
   const cohorts = (await cq).data || [];
   const ids = cohorts.map((c) => c.id);
-  if (!ids.length) return reply(200, { sent: [], note: 'No cohorts.' });
+  if (!ids.length) {
+    // A survey can still be open after its cohort has finished (below).
+    const any = await db.from('surveys').select('id', { count: 'exact', head: true }).not('sent_at', 'is', null).gt('closes_at', now.toISOString());
+    if (!any.count) return reply(200, { sent: [], note: 'No cohorts.' });
+  }
 
   const [members, leaders, threads, stops, sessions, access, roles, feedback, calendars] = await Promise.all([
     db.from('enrollments').select('cohort_id, user_id, status, profiles(github_login, display_name)').in('cohort_id', ids).neq('status', 'left'),
@@ -245,8 +249,51 @@ Deno.serve(async (req) => {
     }
     await pause();
   }
+  // The end-of-cohort survey (migration 20261209070000): nothing until a
+  // leader presses Send, then a notice, and a reminder on days 2 and 5, each
+  // only to a member who has not answered, into their own thread. Its cohort
+  // may have finished, so it is read apart from the cohorts above.
+  const surveyed: unknown[] = [];
+  const openSurveys = await db.from('surveys').select('id, cohort_id, title, sent_at, closes_at, cohorts(id, slug, title, time_zone)')
+    .not('sent_at', 'is', null).gt('closes_at', now.toISOString());
+  if (openSurveys.error) problems.push(`surveys: ${openSurveys.error.message}`);
+  for (const s of openSurveys.data || []) {
+    // deno-lint-ignore no-explicit-any
+    const c = s.cohorts as any;
+    if (!c || (input.only && c.slug !== input.only)) continue;
+    const [svMembers, svAnswered, svNotices, svLeaders, svThreads] = await Promise.all([
+      db.from('enrollments').select('user_id, role, profiles(github_login)').eq('cohort_id', c.id).neq('status', 'left').neq('role', 'teacher'),
+      db.from('survey_answers').select('user_id').eq('survey_id', s.id),
+      db.from('survey_notices').select('user_id, stage').eq('survey_id', s.id),
+      db.from('cohort_teachers').select('user_id').eq('cohort_id', c.id),
+      db.from('reminder_threads').select('*').eq('cohort_id', c.id),
+    ]);
+    const svBad = [svMembers, svAnswered, svNotices, svLeaders, svThreads].find((r) => r.error);
+    if (svBad) { problems.push(`survey ${s.id}: ${svBad.error!.message}`); continue; }
+    const answered = new Set(svAnswered.data!.map((a) => a.user_id));
+    const leads = new Set(svLeaders.data!.map((l) => l.user_id));
+    const lastOf = new Map(svNotices.data!.map((n) => [n.user_id, n.stage]));
+    for (const m of svMembers.data!) {
+      if (answered.has(m.user_id) || leads.has(m.user_id) || stopped.has(m.user_id)) continue;
+      const who = login(m.profiles);
+      const stage = R.surveyDue({ sentAt: s.sent_at, closesAt: s.closes_at, now, last: lastOf.get(m.user_id) ?? null });
+      if (!who || stage == null) continue;
+      const item = `deliver:${m.user_id}:${c.id}`;
+      if (skip(item)) continue;
+      const body = R.surveyMessage({ login: who, id: s.id, title: s.title, closesAt: s.closes_at, zone: c.time_zone, stage });
+      if (dry) { surveyed.push({ to: who, cohort: c.slug, stage, body }); continue; }
+      const t = svThreads.data!.find((x) => x.user_id === m.user_id) || null;
+      const why = await deliver(db, gh, m.user_id, who, c, t, body, false, now);
+      if (why) { await failed(item, why); continue; }
+      await cleared(item);
+      await db.from('survey_notices').upsert({ survey_id: s.id, user_id: m.user_id, stage, sent_at: now.toISOString() });
+      surveyed.push({ to: who, cohort: c.slug, stage });
+      await pause();
+    }
+  }
+
   const stopped_trying = [...failures.values()].filter(givenUp).map((r) => `${r.item}: ${r.reason}`);
-  return reply(problems.length ? 207 : 200, { dry, repaired, sent, posted, given, problems, stopped_trying });
+  return reply(problems.length ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying });
 });
 
 // deno-lint-ignore no-explicit-any

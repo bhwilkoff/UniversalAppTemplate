@@ -4570,6 +4570,141 @@ def main():
     check("a leader cannot take their own name off a question while they are here",
           not attempt(as_user("ben"), "update public.live_checks set created_by = null where created_by = %s", (people["ben"],)) and "stays in the session" in last_reason[0])
 
+    # The end-of-cohort survey (migration 20261209070000): leaders make and
+    # send it; each member reads it once sent and writes only their own
+    # answers until it closes; leaders read answers without names, only once
+    # three have answered, with a name only where a member chose a follow-up.
+    as_system()
+    sv_lead = new_account("svlead", {"provider": "github"}, {"user_name": "svlead", "provider_id": "7801"})
+    sv_co = new_account("svco", {"provider": "github"}, {"user_name": "svco", "provider_id": "7802"})
+    sv_out = new_account("svout", {"provider": "github"}, {"user_name": "svout", "provider_id": "7803"})
+    sv_m = [new_account("svm%d" % i, {"provider": "github"}, {"user_name": "svm%d" % i, "provider_id": "781%d" % i}) for i in range(4)]
+    su.execute("insert into public.teachers (user_id) values (%s), (%s)", (sv_lead, sv_co))
+    su.execute("insert into public.cohorts (slug, title, created_by, status) values ('survey-test', 'Survey test', %s, 'running') returning id", (sv_lead,))
+    svc = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (svc, sv_co))
+    for m in sv_m:
+        su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (svc, m))
+    svq = json.dumps([
+        {"id": "then-now", "kind": "pair", "prompt": "How would you build an app with an AI agent?", "choices": ["I would not have tried", "On my own"]},
+        {"id": "can-do", "kind": "open", "prompt": "What can you do now?"},
+        {"id": "tool", "kind": "choice", "prompt": "Which tool got in your way most?", "choices": ["Slides", "Board"], "more": "What happened?"}])
+    mk = "insert into public.surveys (cohort_id, title, questions, created_by) values (%s, %s, %s, %s) returning id"
+    check("a learner cannot make a survey",
+          not attempt(as_user("svm0"), mk, (svc, "Mine", svq, sv_m[0])))
+    check("a leader of another cohort cannot make one for this cohort",
+          not attempt(as_user("ben"), mk, (svc, "Not mine", svq, people["ben"])))
+    check("a leader's agent cannot make one",
+          not attempt(as_agent("svlead"), mk, (svc, "Agent", svq, sv_lead)))
+    check("a survey needs questions that fit",
+          not attempt(as_user("svlead"), mk, (svc, "Bad", json.dumps([{"id": "x", "kind": "choice", "prompt": "One?", "choices": ["Only"]}]), sv_lead)))
+    check("a survey starts as a draft",
+          not attempt(as_user("svlead"), "insert into public.surveys (cohort_id, title, questions, created_by, sent_at, closes_at) values (%s, 'Sent', %s, %s, now(), now() + interval '7 days')", (svc, svq, sv_lead)))
+    check("a cohort's leader makes a survey for it", attempt(as_user("svlead"), mk, (svc, "How it went", svq, sv_lead)))
+    sv = last_rows[0][0]
+    check("another leader of the cohort can change its questions while it is a draft",
+          attempt(as_user("svco"), "update public.surveys set title = 'How the cohort went' where id = %s returning 1", (sv,)) and len(last_rows) == 1)
+    check("a member cannot see a survey that has not been sent",
+          attempt(as_user("svm0"), "select count(*) from public.surveys where id = %s", (sv,)) and last_rows == [(0,)])
+    check("no one can send it by writing the row",
+          not attempt(as_user("svlead"), "update public.surveys set sent_at = now(), closes_at = now() + interval '7 days' where id = %s", (sv,)))
+    check("a learner cannot send it", not attempt(as_user("svm0"), "select public.send_survey(%s)", (sv,)))
+    check("a leader's agent cannot send it", not attempt(as_agent("svlead"), "select public.send_survey(%s)", (sv,)))
+    check("no member can answer before it is sent",
+          not attempt(as_user("svm0"), "insert into public.survey_answers (survey_id, user_id, answers) values (%s, %s, %s)", (sv, sv_m[0], json.dumps({"can-do": {"text": "Ship it"}}))))
+    check("a leader sends it, open for seven days",
+          attempt(as_user("svlead"), "select public.send_survey(%s) - now() > interval '6 days 23 hours'", (sv,)) and last_rows == [(True,)])
+    check("it is sent once", not attempt(as_user("svlead"), "select public.send_survey(%s)", (sv,)))
+    check("a sent survey keeps its questions",
+          not attempt(as_user("svlead"), "update public.surveys set questions = %s where id = %s", (json.dumps([{"id": "a", "kind": "open", "prompt": "New?"}]), sv)))
+    check("a sent survey cannot be deleted",
+          attempt(as_user("svlead"), "delete from public.surveys where id = %s returning 1", (sv,)) and last_rows == [])
+    check("a member reads it once it is sent",
+          attempt(as_user("svm0"), "select title from public.surveys where id = %s", (sv,)) and last_rows == [("How the cohort went",)])
+    check("someone outside the cohort cannot",
+          attempt(as_user("svout"), "select count(*) from public.surveys where id = %s", (sv,)) and last_rows == [(0,)])
+    check("it waits for each member who has not answered",
+          attempt(as_user("svm0"), "select kind, token, label from public.my_open_items() where kind = 'survey'") and last_rows == [("survey", str(sv), "How the cohort went")])
+    check("and not for a leader",
+          attempt(as_user("svlead"), "select count(*) from public.my_open_items() where kind = 'survey'") and last_rows == [(0,)])
+    ans = "insert into public.survey_answers (survey_id, user_id, answers, follow_up) values (%s, %s, %s, %s)"
+    check("answers must fit the questions",
+          not attempt(as_user("svm0"), ans, (sv, sv_m[0], json.dumps({"tool": {"pick": "Sheets"}}), False)))
+    check("no one answers for someone else",
+          not attempt(as_user("svm0"), ans, (sv, sv_m[1], json.dumps({"can-do": {"text": "Hi"}}), False)))
+    check("someone outside the cohort cannot answer",
+          not attempt(as_user("svout"), ans, (sv, sv_out, json.dumps({"can-do": {"text": "Hi"}}), False)))
+    check("a leader cannot answer",
+          not attempt(as_user("svlead"), ans, (sv, sv_lead, json.dumps({"can-do": {"text": "Hi"}}), False)))
+    check("a member's agent cannot answer",
+          not attempt(as_agent("svm0"), ans, (sv, sv_m[0], json.dumps({"can-do": {"text": "Hi"}}), False)))
+    check("a member answers",
+          attempt(as_user("svm0"), ans, (sv, sv_m[0], json.dumps({"then-now": {"before": "I would not have tried", "now": "On my own"}, "tool": {"pick": "Board", "more": "It froze."}}), False)))
+    check("and then it no longer waits for them",
+          attempt(as_user("svm0"), "select count(*) from public.my_open_items() where kind = 'survey'") and last_rows == [(0,)])
+    check("a member changes their answers while it is open",
+          attempt(as_user("svm0"), "update public.survey_answers set answers = %s where survey_id = %s returning 1", (json.dumps({"can-do": {"text": "Ship a web app."}}), sv)) and len(last_rows) == 1)
+    attempt(as_user("svm1"), ans, (sv, sv_m[1], json.dumps({"can-do": {"text": "Read a diff."}}), True))
+    check("a member never reads another member's answers",
+          attempt(as_user("svm1"), "select count(*) from public.survey_answers where survey_id = %s", (sv,)) and last_rows == [(1,)])
+    check("a leader never reads answers directly",
+          attempt(as_user("svlead"), "select count(*) from public.survey_answers where survey_id = %s", (sv,)) and last_rows == [(0,)])
+    res = "select public.survey_results(%s)"
+    ok = attempt(as_user("svlead"), res, (sv,))
+    r = last_rows[0][0] if ok else {}
+    check("with two answers, a leader sees only how many answered of how many",
+          ok and r == {"answered": 2, "members": 4, "shown": False, "answers": []})
+    check("a learner sees no results", attempt(as_user("svm0"), res, (sv,)) and last_rows == [(None,)])
+    check("a leader of another cohort sees none", attempt(as_user("ben"), res, (sv,)) and last_rows == [(None,)])
+    attempt(as_user("svm2"), ans, (sv, sv_m[2], json.dumps({"tool": {"pick": "Slides"}}), False))
+    ok = attempt(as_user("svco"), res, (sv,))
+    r = last_rows[0][0] if ok else {}
+    rows = r.get("answers", []) if ok else []
+    check("with three, a leader reads every answer",
+          ok and r["shown"] is True and r["answered"] == 3 and len(rows) == 3)
+    check("without names or ids",
+          ok and all(set(x) == {"answers", "follow_up", "name"} for x in rows) and sorted(str(x["name"]) for x in rows) == ["None", "None", "svm1"])
+    check("a name only beside the answers of the member who chose a follow-up",
+          ok and [x["answers"] for x in rows if x["name"] == "svm1"] == [{"can-do": {"text": "Read a diff."}}])
+    check("a leader cannot write what will change while it is open",
+          not attempt(as_user("svlead"), "select public.set_survey_change_note(%s, 'Shorter weeks.')", (sv,)))
+    check("nor by writing the row",
+          not attempt(as_user("svlead"), "update public.surveys set change_note = 'Shorter weeks.' where id = %s", (sv,)))
+    as_system()
+    su.execute("update public.surveys set sent_at = sent_at - interval '8 days', closes_at = closes_at - interval '8 days' where id = %s", (sv,))
+    check("once it closes, a member cannot change their answers",
+          attempt(as_user("svm0"), "update public.survey_answers set follow_up = true where survey_id = %s returning 1", (sv,)) and last_rows == [])
+    check("nor can a member who has not answered start",
+          not attempt(as_user("svm3"), ans, (sv, sv_m[3], json.dumps({"can-do": {"text": "Late."}}), False)))
+    check("and it no longer waits for them",
+          attempt(as_user("svm3"), "select count(*) from public.my_open_items() where kind = 'survey'") and last_rows == [(0,)])
+    check("a learner cannot write what will change",
+          not attempt(as_user("svm0"), "select public.set_survey_change_note(%s, 'Mine.')", (sv,)))
+    check("once it closes, a leader writes what will change",
+          attempt(as_user("svlead"), "select public.set_survey_change_note(%s, 'Shorter weeks.')", (sv,)))
+    check("and each member reads it",
+          attempt(as_user("svm3"), "select change_note from public.surveys where id = %s", (sv,)) and last_rows == [("Shorter weeks.",)])
+    as_system()
+    su.execute("insert into public.survey_notices (survey_id, user_id, stage) values (%s, %s, 0)", (sv, sv_m[3]))
+    check("no one reads the notices sent",
+          not attempt(as_user("svlead"), "select count(*) from public.survey_notices") or last_rows == [(0,)])
+    check("or writes one",
+          not attempt(as_user("svm3"), "insert into public.survey_notices (survey_id, user_id, stage) values (%s, %s, 2)", (sv, sv_m[3])))
+    attempt(as_user("svlead"), mk, (svc, "Draft", svq, sv_lead))
+    draft = last_rows[0][0]
+    check("a leader deletes a draft",
+          attempt(as_user("svlead"), "delete from public.surveys where id = %s returning 1", (draft,)) and len(last_rows) == 1)
+    check("a member who answered can delete their account, and their answers go with them",
+          attempt(as_user("svm1"), "select public.delete_my_account()") and not exists_user(sv_m[1]))
+    as_system()
+    su.execute("select count(*) from public.survey_answers where survey_id = %s", (sv,))
+    check("only their answers", su.fetchone()[0] == 2)
+    check("the leader who made it can delete their account",
+          attempt(as_user("svlead"), "select public.delete_my_account()") and not exists_user(sv_lead))
+    as_system()
+    su.execute("select created_by, title from public.surveys where id = %s", (sv,))
+    check("and the survey stays with its cohort, without saying who made it", su.fetchall() == [(None, "How the cohort went")])
+
     # A leader deletes their account, and the cohort stays (migration
     # 20261124030000).
     as_system()
