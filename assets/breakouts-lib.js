@@ -269,7 +269,7 @@
       Object.keys(s.placed).slice(0, 300).forEach(function (id) { var at = whole(s.placed[id], 0, 39); if (ID.test(id) && at != null) placed[id] = at; });
     }
     return { count: whole(s.count, 1, 40), minutes: whole(s.minutes, 1, 120), placed: placed,
-      names: texts(s.names, 60), prompts: texts(s.prompts, 300), back: s.back !== false, record: s.record === true };
+      names: texts(s.names, 60), prompts: texts(s.prompts, 300), back: s.back !== false, record: s.record === true, ask: s.ask === 'room' ? 'room' : 'each' };
   }
 
   // When each person was first seen in each room this launch, from the 'here'
@@ -406,7 +406,14 @@
     helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
     going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,
-    phase: phase, phaseKey: phaseKey, roomsOpen: roomsOpen, END_CLEARS: END_CLEARS, clearOnEnd: clearOnEnd };
+    phase: phase, phaseKey: phaseKey, roomsOpen: roomsOpen, END_CLEARS: END_CLEARS, clearOnEnd: clearOnEnd, roomsQuestion: roomsQuestion };
+  // The question a launch's rooms answer (B2): the newest one still open in
+  // this session, asked of each person or of the room (setupOf's ask).
+  function roomsQuestion(checks, sessionId) {
+    var open = (checks || []).filter(function (k) { return k && k.state === 'open' && k.session_id === sessionId; });
+    open.sort(function (a, b) { return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0); });
+    return open[0] || null;
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.BreakoutsLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

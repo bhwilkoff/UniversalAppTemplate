@@ -61,8 +61,54 @@
       n.appendChild(el('p', null, note.body));
       box.appendChild(n);
     });
+    // The leader's latest message as a card, and the rest of the thread
+    // folded under Earlier messages (B4). v.messages: RoomPostsLib.roomMessages.
+    if (v.messages && v.messages.latest) box.appendChild(messageCard(v.messages.latest, 'div', 'signal-note room-message'));
+    if (v.messages && v.messages.earlier.length) {
+      var fold = PC.disclosure({ title: 'Earlier messages', icon: 'chat-circle-text', cls: 'room-messages-earlier' });
+      var ul = el('ul', 'room-messages');
+      v.messages.earlier.forEach(function (m) { ul.appendChild(messageCard(m, 'li', 'room-message')); });
+      fold.appendChild(ul); box.appendChild(fold);
+    }
     (v.extra || []).forEach(function (x) { if (x) box.appendChild(x); });
+    if (v.say) box.appendChild(sayForm(v.say, v.sayFull));
     if (v.wayBack) { var way = el('div', 'actions'); way.appendChild(link('Back to the main room', 'outline', v.wayBack)); box.appendChild(way); }
+  }
+  // A message in the room: its icon, who it is from and when, and its words.
+  function messageCard(m, tag, cls) {
+    var RP = root.RoomPostsLib, n = el(tag, cls);
+    var head = el('p', 'p2-label room-message-head');
+    head.appendChild(PC.icon(m.icon || 'paper-plane-right'));
+    head.appendChild(el('span', null, m.from));
+    if (RP && m.at) head.appendChild(el('time', 'small', RP.clock(m.at)));
+    n.appendChild(head);
+    n.appendChild(el('p', 'room-message-body', m.body));
+    return n;
+  }
+  // Message your leader (B4): up to 200 characters, as many as the room wants.
+  // send(body) -> Promise<error or null>.
+  function sayForm(send, full) {
+    var f = el('form', 'cohort-form room-say');
+    var lab = el('label', null, 'Message your leader');
+    var inp = el('input'); inp.type = 'text'; inp.maxLength = 200; inp.disabled = !!full;
+    lab.appendChild(inp); f.appendChild(lab);
+    var acts = el('div', 'actions'), said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
+    var go = PC.submit('Send', 'icon room-say-go', { icon: 'paper-plane-right', aria: 'Send to your leader' });
+    go.disabled = !!full;
+    acts.appendChild(go); acts.appendChild(said); f.appendChild(acts);
+    if (full) said.textContent = 'Your room has sent 50 messages, the most a room keeps.';
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var RP = root.RoomPostsLib, m = RP ? RP.message(inp.value) : { body: String(inp.value || '').trim() };
+      if (m.error) { said.textContent = m.error; return; }
+      go.disabled = true; said.textContent = 'Sending…';
+      Promise.resolve(send(m.body)).then(function (err) {
+        go.disabled = false;
+        said.textContent = err ? 'Not sent: ' + err : 'Sent.';
+        if (!err) inp.value = '';
+      });
+    });
+    return f;
   }
   // Everyone called back: the time is up, or the leader called. v: { because:
   // 'time' | 'called', mainUrl, inRoom }
@@ -106,9 +152,11 @@
       var roomReads = here ? Promise.all([
         db.from('room_recordings').select('id, group_id, created_by, started_at, stopped_at').eq('group_id', here.id),
         db.from('room_recording_declines').select('group_id').eq('group_id', here.id),
-        opts.teaching ? Promise.resolve({ data: [] }) : db.from('live_requests').select('id, user_id, going_by').eq('session_id', opts.session.id).eq('kind', 'help').eq('state', 'waiting').eq('body', String(here.name || 'A room').slice(0, 200))
-      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [], help: r[2].error ? [] : r[2].data || [] }; }, function () { return { recs: [], declined: [], help: [] }; })
-        : Promise.resolve({ recs: [], declined: [], help: [] });
+        opts.teaching ? Promise.resolve({ data: [] }) : db.from('live_requests').select('id, user_id, going_by').eq('session_id', opts.session.id).eq('kind', 'help').eq('state', 'waiting').eq('body', String(here.name || 'A room').slice(0, 200)),
+        // The room's thread (B4): what it sent its leaders, and their replies.
+        db.from('room_posts').select('id, kind, user_id, body, created_at').eq('group_id', here.id).in('kind', ['say', 'reply']).order('created_at')
+      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [], help: r[2].error ? [] : r[2].data || [], thread: r[3].error ? [] : r[3].data || [] }; }, function () { return { recs: [], declined: [], help: [], thread: [] }; })
+        : Promise.resolve({ recs: [], declined: [], help: [], thread: [] });
       return Promise.all([Promise.all(reads), roomReads]).then(function (both) {
         var res = both[0];
         if (res[0].error) return;
@@ -266,6 +314,13 @@
     }
 
     function drawWhere(w) {
+      // A message or an answer half typed in the room card waits for the next
+      // draw until its field is left, so a reply arriving never erases it.
+      var typing = document.activeElement;
+      if (typing && m.where.contains(typing) && /^(INPUT|TEXTAREA)$/.test(typing.tagName) && typing.value) {
+        typing.addEventListener('blur', function () { setTimeout(function () { draw(true); }, 0); }, { once: true });
+        return;
+      }
       var box = m.where; box.replaceChildren();
       box.hidden = !w;
       box.classList.toggle('is-warn', !!(w && w.warn));
@@ -284,12 +339,23 @@
         // What the room will show at the debrief (ADDON-DESIGN.md, The rooms):
         // the panel that mounted this view draws it and keeps it current.
         var shows = here && opts.roomShows ? opts.roomShows(here) : null;
+        // The room's answer to what it was asked (B2).
+        var answerBox = here && opts.roomAnswer ? opts.roomAnswer(here) : null;
         // The room's board on its own call's stage (The rooms, rule 8).
         var stage = here && opts.roomStage ? opts.roomStage(here) : null;
+        // The leader's notes to every room and the room's own thread, as one
+        // set of messages (B4).
+        var RP = root.RoomPostsLib, nm = opts.nameOf || function () { return null; };
+        var thread = K.notesFor(st, here && here.id).map(function (note) { return { from: 'leader', name: note.created_by ? nm(note.created_by) : null, body: note.body, at: Date.parse(note.created_at) }; })
+          .concat((roomRec.thread || []).map(function (p) { return { from: p.kind === 'reply' ? 'leader' : 'room', name: p.user_id ? (p.user_id === opts.meId ? 'You' : nm(p.user_id)) : null, body: p.body, at: Date.parse(p.created_at) }; }));
         roomCard(box, {
           name: here && here.name, prompt: here && here.prompt, endsAt: w.signal.ends_at,
-          notes: K.notesFor(st, here && here.id).map(function (note) { return { label: note.group_id ? 'From your leader, to your room' : 'From your leader, to every room', body: note.body }; }),
-          extra: [stage, here ? roomRecordControl(here) : null, helpControl(), shows],
+          messages: RP ? RP.roomMessages(thread, 'Your leader') : null,
+          extra: [stage, answerBox, here ? roomRecordControl(here) : null, helpControl(), shows],
+          say: here && !opts.teaching ? function (body) {
+            return db.rpc('room_say', { room: here.id, body: body }).then(function (r) { if (r.error) return r.error.message; refresh(); return null; });
+          } : null,
+          sayFull: RP ? RP.full(roomRec.thread || []) : false,
           wayBack: mainUrl && K.wayBack(here) ? mainUrl : null
         });
         return;
@@ -615,6 +681,8 @@
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'session_notes', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recordings', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recording_declines', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
+      // A room's thread (B4): its own messages and its leaders' replies.
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_posts', filter: 'cohort_id=eq.' + opts.cohort.id }, function () { if (opts.roomGroup && opts.roomGroup()) nudge(); });
       if (!opts.teaching) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'live_requests', filter: 'cohort_id=eq.' + opts.cohort.id }, function () { if (opts.roomGroup && opts.roomGroup()) nudge(); });
       poll(true);
       channel.subscribe(function (s) {

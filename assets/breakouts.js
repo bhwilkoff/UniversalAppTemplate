@@ -35,7 +35,8 @@
   // Go to the room and Done on its own line, in place of Visit (rule 17).
   function roomRow(r) {
     var li = el('li');
-    li.appendChild(el('span', 'breakouts-room-name', r.name));
+    var head = li.appendChild(el('span', 'breakouts-room-name', r.name));
+    if (r.unread) head.appendChild(el('span', 'room-post-unread', r.unread));
     if (r.prompt) li.appendChild(el('span', 'small breakouts-prompt', r.prompt));
     if (r.line) li.appendChild(el('span', 'small', r.line));
     if (r.names) li.appendChild(el('span', 'small breakouts-names', r.names));
@@ -47,19 +48,91 @@
       if (r.activity.text) li.appendChild(el('span', 'small breakouts-activity', r.activity.text));
       if (r.activity.quiet) { li.classList.add('is-quiet'); li.appendChild(el('strong', 'small breakouts-quiet', r.activity.quietText)); }
     }
+    // A help request is a row like every other post (B3): its icon, the
+    // room, who asked, and how long ago, with Go to the room and Done.
+    var helpGo = false;
     if (r.help) {
-      li.classList.add('is-asking'); li.appendChild(el('strong', 'breakouts-help', r.help.who + ' asks you to come'));
-      if (r.help.going) li.appendChild(el('span', 'small breakouts-going', r.help.going));
-      var acts = el('span', 'breakouts-help-acts');
+      li.classList.add('is-asking');
+      var acts = [];
       if (r.help.go && r.visit) {
         var g = PC.a('tonal small breakouts-go', 'Go to the room', { aria: 'Go to ' + r.name }); g.href = r.visit; g.target = '_blank'; g.rel = 'noopener';
-        g.addEventListener('click', r.help.go); acts.appendChild(g);
+        g.addEventListener('click', r.help.go); acts.push(g); helpGo = true;
       }
-      if (r.help.done) acts.appendChild(PC.b('Done', 'text small', r.help.done));
-      if (acts.children.length) { li.appendChild(acts); if (r.help.go) return li; }
+      if (r.help.done) acts.push(PC.b('Done', 'text small', r.help.done));
+      var hr = postRow({ icon: 'hand-waving', title: r.name, who: r.help.who, ago: r.help.ago || '', words: 'Asks you to come' }, acts, 'div');
+      hr.classList.add('breakouts-help', 'is-wide');
+      if (r.help.going) hr.querySelector('.ctl-row-text').appendChild(el('span', 'small breakouts-going', r.help.going));
+      li.appendChild(hr);
     }
-    if (r.visit) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
+    if (r.posts && r.posts.length) li.appendChild(threadBox(r));
+    if (r.visit && !helpGo) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
     return li;
+  }
+
+  // One post as a row (B3): the kind's icon, the room's name, who sent it and
+  // how long ago, the question it answers in small type, the words, and a
+  // website as a card. p: a RoomPostsLib.rows() row; acts: its action.
+  function postRow(p, acts, tag) {
+    var row = PC.row({ tag: tag || 'li', icon: p.icon, title: p.title, sub: [p.who, p.ago].filter(Boolean).join(' · '), actions: acts || [], cls: 'room-post is-' + (p.kind || 'help') + (p.kind === 'answer' ? ' is-wide' : '') });
+    var text = row.querySelector('.ctl-row-text');
+    if (p.question) text.appendChild(el('span', 'small room-post-q', p.question));
+    if (p.words) text.appendChild(el('span', 'room-post-words', p.words));
+    if (p.site) {
+      var card = el('a', 'room-post-site'); card.href = p.site.url; card.target = '_blank'; card.rel = 'noopener';
+      card.appendChild(PC.icon('globe-simple')); card.appendChild(el('span', null, p.site.host));
+      text.appendChild(card);
+    }
+    return row;
+  }
+
+  // A room's thread in its section (B3, B4): newest first, the three newest
+  // in view and the rest under Earlier messages, and one reply field, which
+  // Reply on a message opens. r: { name, posts: rows, reply(body) ->
+  // Promise<error or null>, stage(row), replying, onReplying(on), onRead() }.
+  function threadBox(r) {
+    var box = el('div', 'room-thread');
+    var list = el('ul', 'room-posts'), more = null;
+    var form = null, input = null;
+    function openReply() {
+      if (r.onReplying) r.onReplying(true);
+      if (r.onRead) r.onRead();
+      if (form) { form.hidden = false; input.focus(); }
+    }
+    function actFor(p) {
+      if (p.action === 'stage' && r.stage) return [PC.b('Show on the stage', 'text small', function () { r.stage(p); })];
+      if (p.action === 'reply' && r.reply) return [PC.b('Reply', 'text small', openReply, { aria: 'Reply to ' + r.name })];
+      return [];
+    }
+    (r.posts || []).forEach(function (p, i) {
+      var row = postRow(p, actFor(p));
+      if (i < 3) { list.appendChild(row); return; }
+      if (!more) { more = PC.disclosure({ title: 'Earlier messages', icon: 'chat-circle-text', cls: 'room-posts-more' }); more.appendChild(el('ul', 'room-posts')); }
+      more.lastChild.appendChild(row);
+    });
+    if (list.childElementCount) box.appendChild(list);
+    if (more) { more.addEventListener('toggle', function () { if (more.open && r.onRead) r.onRead(); }); box.appendChild(more); }
+    if (r.reply) {
+      form = el('form', 'cohort-form room-reply');
+      var lab = el('label', 'visually-hidden', 'Reply to ' + r.name);
+      input = el('input'); input.type = 'text'; input.maxLength = 200; input.setAttribute('aria-label', 'Reply to ' + r.name);
+      var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
+      var go = PC.submit('Send', 'icon room-reply-go', { icon: 'paper-plane-right', aria: 'Send to ' + r.name });
+      form.appendChild(lab); form.appendChild(input); form.appendChild(go); form.appendChild(said);
+      form.hidden = !r.replying;
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var RP = window.RoomPostsLib, m = RP ? RP.message(input.value) : { body: String(input.value || '').trim() };
+        if (m.error) { said.textContent = m.error; return; }
+        go.disabled = true;
+        Promise.resolve(r.reply(m.body)).then(function (err) {
+          go.disabled = false;
+          said.textContent = err ? 'Not sent: ' + err : '';
+          if (!err) { input.value = ''; if (r.onReplying) r.onReplying(false); if (r.onRead) r.onRead(); }
+        });
+      });
+      box.appendChild(form);
+    }
+    return box;
   }
 
   // A message every room's panel shows while the rooms run, or one room's
@@ -94,9 +167,20 @@
     return f;
   }
 
+  // The question the rooms take with them, and who answers it (B2): each
+  // person, as in the main call, or the room as one.
+  function askChoice(prompt, by, onPick) {
+    var box = el('div', 'breakouts-ask');
+    box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Who answers in each room');
+    box.appendChild(el('p', 'small room-post-q', prompt));
+    box.appendChild(PC.radio({ label: 'Each person answers', icon: 'user', checked: by !== 'room', onClick: function () { onPick('each'); } }));
+    box.appendChild(PC.radio({ label: 'The room answers as one', icon: 'users-three', checked: by === 'room', onClick: function () { onPick('room'); } }));
+    return box;
+  }
+
   function start(o) {
     var overTimer = null, workTimer = null;
-    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true, recordRooms = false;
+    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true, recordRooms = false, askBy = 'each';
     var S = window.SignalsLib;
     var QUIET_MS = 5 * 60000;
 
@@ -134,11 +218,11 @@
     // breakout_setups and writes it as they change it, so a second leader
     // sees the same rooms, names, prompts, and checkboxes, and can launch.
     var kept = '', keepTimer = null, waitingSetup = null, setupChannel = null;
-    function setupNow() { return { count: count, minutes: minutesSet ? minutes : null, placed: placed, names: roomNames, prompts: roomPrompts, back: backOnOwn, record: recordRooms }; }
+    function setupNow() { return { count: count, minutes: minutesSet ? minutes : null, placed: placed, names: roomNames, prompts: roomPrompts, back: backOnOwn, record: recordRooms, ask: askBy }; }
     function applySetup(raw) {
       var s = L.setupOf(raw);
       count = s.count; minutesSet = s.minutes != null; if (s.minutes != null) minutes = s.minutes;
-      placed = s.placed; roomNames = s.names; roomPrompts = s.prompts; backOnOwn = s.back; recordRooms = s.record;
+      placed = s.placed; roomNames = s.names; roomPrompts = s.prompts; backOnOwn = s.back; recordRooms = s.record; askBy = s.ask;
       kept = JSON.stringify(L.setupOf(setupNow()));
     }
     // Another leader's change waits while this one is typing in the setup,
@@ -210,10 +294,12 @@
           return o.db.rpc('launch_breakouts', args);
         });
       });
-      var back = backOnOwn, rec = recordRooms && !fixedRooms, missed = '';
+      var back = backOnOwn, rec = recordRooms && !fixedRooms, missed = '', asked = fixedRooms ? null : roomsQuestion(), by = askBy;
       Promise.resolve(ready).then(function (r) {
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
-        return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; }).then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return o.reload(); }).then(function () {
+        return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; })
+          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return asked ? setAsk(asked, by) : ''; })
+          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return o.reload(); }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
         }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; keepSetup(true); status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
       });
@@ -254,6 +340,13 @@
       return o.db.from('groups').update({ record_asked: true }).eq('cohort_id', o.cohort.id).eq('breakout', true).is('ended_at', null)
         .then(function (r) { return r.error ? 'The rooms are not asked to record: ' + r.error.message : ''; });
     }
+    // The session question the rooms answer (B2), the way the setup says it
+    // is asked: each person, or the room as one.
+    function roomsQuestion() { return L.roomsQuestion(o.checks ? o.checks() : [], o.session.id); }
+    function setAsk(q, by) {
+      return o.db.rpc('ask_rooms', { session: o.session.id, q: q.id, by_whom: by })
+        .then(function (r) { return r.error ? 'The rooms do not have the question: ' + r.error.message : ''; });
+    }
     // Where each asked room's recording stands, read with the room's work.
     var recs = { recs: [], declined: [] };
     function readRecordings(ids) {
@@ -284,10 +377,56 @@
       var body = String(text || '').replace(/\s+/g, ' ').trim();
       if (!body) { said.textContent = 'Write the message first.'; return Promise.resolve(false); }
       if (body.length > 200) { said.textContent = 'At most 200 characters.'; return Promise.resolve(false); }
+      // A message to one room is a reply in its thread (B4); to every room, a note.
+      if (room) return reply(room, body).then(function (err) { said.textContent = err ? 'Not sent: ' + err : ''; return !err; });
       var row = { cohort_id: o.cohort.id, session_id: o.session.id, created_by: o.meId, kind: 'note', body: body };
-      if (room) row.group_id = room;
       return o.db.from('live_signals').insert(row)
         .then(function (r) { said.textContent = r.error ? 'Not sent: ' + r.error.message : ''; return o.signals.refresh().then(function () { return !r.error; }); });
+    }
+    // Each room's thread and answer (room_posts), and what this leader has
+    // read, kept for the tab per launch.
+    var posts = {}, postChannel = null, replying = {}, readAt = {}, readFor = null;
+    function readKey() { var st = o.signals.state() || {}; return 'hs-room-read:' + (st.rooms ? st.rooms.id : o.session.id); }
+    function readMap() {
+      var k = readKey();
+      if (k !== readFor) { readFor = k; try { readAt = JSON.parse(sessionStorage.getItem(k) || '{}') || {}; } catch (e) { readAt = {}; } }
+      return readAt;
+    }
+    function markRead(gid) { readMap()[gid] = Date.now(); try { sessionStorage.setItem(readFor, JSON.stringify(readAt)); } catch (e) {} }
+    function readPosts() {
+      var ids = o.groups().filter(function (g) { return g.breakout; }).map(function (g) { return g.id; });
+      if (!ids.length) return Promise.resolve();
+      listenPosts();
+      return o.db.from('room_posts').select('id, group_id, kind, user_id, check_id, body, choice, value, created_at, updated_at').in('group_id', ids).order('created_at')
+        .then(function (r) {
+          if (r.error) return;
+          var next = {};
+          (r.data || []).forEach(function (p) { (next[p.group_id] = next[p.group_id] || []).push(p); });
+          var changed = JSON.stringify(next) !== JSON.stringify(posts);
+          posts = next;
+          if (changed && !box.querySelector('input:focus, select:focus')) draw();
+        }, function () {});
+    }
+    function listenPosts() {
+      if (postChannel || !o.db.channel) return;
+      postChannel = o.db.channel('room-posts:' + o.session.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'room_posts', filter: 'session_id=eq.' + o.session.id }, function () { readPosts(); });
+      postChannel.subscribe();
+    }
+    function reply(gid, body) {
+      return o.db.rpc('room_reply', { room: gid, body: body }).then(function (r) {
+        if (r.error) return r.error.message;
+        markRead(gid); return readPosts().then(function () { return null; });
+      });
+    }
+    // A room's posts as rows (B3), with its question for an answer.
+    function postRows(g) {
+      var RP = window.RoomPostsLib, list = posts[g.id] || [];
+      if (!RP || !list.length) return [];
+      var check = o.checkOf && g.room_check ? o.checkOf(g.room_check) : null;
+      var mine = RP.fromCohort(list, { room: g.name, nameOf: function (id) { return id === o.meId ? 'You' : o.nameOf(id); }, question: check ? check.prompt : null,
+        textOf: function (row) { return check && window.LiveLib ? window.LiveLib.answerText(check, row) : row.body; } });
+      return RP.rows(mine, Date.now());
     }
     // Each room's group workbook so far, read at most every fifteen seconds.
     var work = {}, workAt = 0;
@@ -295,6 +434,7 @@
       var ids = o.groups().filter(function (g) { return g.breakout; }).map(function (g) { return g.id; });
       if (!ids.length || Date.now() - workAt < 10000) return;
       workAt = Date.now();
+      readPosts();
       readRecordings(o.groups().filter(function (g) { return g.breakout && g.record_asked; }).map(function (g) { return g.id; }));
       o.db.from('workbook_answers').select('group_id, value, updated_at').in('group_id', ids).then(function (r) {
         if (r.error) return;
@@ -313,7 +453,8 @@
     // leader is going, unless another already is (rule 17), and Done.
     function helpRow(h) {
       var q = h.request, going = q ? L.going(q, o.meId) : { kind: 'open' }, act = o.help || {};
-      var row = { who: q ? o.nameOf(q.user_id) : 'The room', going: q ? L.goingWords(going, o.nameOf) : null };
+      var row = { who: q ? o.nameOf(q.user_id) : 'The room', going: q ? L.goingWords(going, o.nameOf) : null,
+        ago: q && q.created_at && window.RoomPostsLib ? window.RoomPostsLib.ago(Date.parse(q.created_at), Date.now()) : '' };
       if (going.kind !== 'other') row.go = function () { if (q && going.kind === 'open' && act.go) act.go(q); else if (!q && act.clear) act.clear(h.group.id); };
       row.done = function () { if (q && act.done) act.done(q); else if (!q && act.clear) act.clear(h.group.id); };
       return row;
@@ -358,6 +499,9 @@
       bc.addEventListener('change', function () { backOnOwn = bc.checked; keepSetup(true); });
       bl.appendChild(bc); bl.appendChild(document.createTextNode(' Learners can come back early'));
       d.appendChild(bl);
+      // The open question goes with the rooms (B2), asked of each person or of the room.
+      var openQ = fixed.length ? null : roomsQuestion();
+      if (openQ) d.appendChild(askChoice(openQ.prompt, askBy, function (v) { askBy = v; keepSetup(true); d.open = true; draw(true); }));
       if (!fixed.length) {
         var rl = el('label', 'check breakouts-record'), rc = el('input'); rc.type = 'checkbox'; rc.checked = recordRooms;
         rc.addEventListener('change', function () { recordRooms = rc.checked; keepSetup(true); });
@@ -519,6 +663,11 @@
           work: g.breakout && w ? w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook' : null, recording: rec,
           activity: g.breakout && st && st.rooms ? activityOf(g, st) : null,
           help: h ? helpRow(h) : null,
+          posts: g.breakout ? postRows(g) : null,
+          unread: g.breakout && window.RoomPostsLib ? window.RoomPostsLib.unreadWords(window.RoomPostsLib.unread(window.RoomPostsLib.fromCohort(posts[g.id] || [], {}), readMap()[g.id] || 0)) : '',
+          reply: g.breakout && !g.ended_at ? function (body) { return reply(g.id, body); } : null,
+          replying: !!replying[g.id], onReplying: function (on) { replying[g.id] = on; }, onRead: function () { markRead(g.id); },
+          stage: o.showRoom ? function () { o.showRoom(g.id); } : null,
           visit: /^https:/.test(g.meet_url || '') ? g.meet_url : null
         }));
       });
@@ -709,5 +858,5 @@
     readSetup(); listenSetup();
     return { draw: function () { if (!box.querySelector('select:focus, input:focus')) draw(!!box.querySelector('details[open]')); } };
   }
-  window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm, callBackRows: callBackRows };
+  window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm, callBackRows: callBackRows, postRow: postRow, threadBox: threadBox, askChoice: askChoice };
 })();

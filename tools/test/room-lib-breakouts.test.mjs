@@ -42,19 +42,23 @@ test('Meet\'s names tie to the names people typed: whole, or a first name only o
   assert.deepEqual([p.inCall, p.others], [['a', 'c'], ['Guest 7']]);
 });
 
-test('the host\'s list says who is there, who came back, what the room marked, and who asks', () => {
-  const b = bk({ rooms: bk().rooms.map((r, i) => i === 0 ? Object.assign({}, r, { mark: { text: 'One price', at: 3000 } }) : r) });
-  const h = { here: [['c'], []], back: [['a'], []], help: [{ room: 0, by: 'c', name: 'Cy', at: 2000, going: null }], seen: { '0:a': 1000, '0:c': 1500 } };
-  const rows = R.runRows(b, h, null, 4000, { view: RV, breakouts: BL, hostName: 'Ben' });
+test('the host\'s list says who is there, who came back, what the room sent up as rows, and who asks', () => {
+  const RP = require('../../assets/room-posts-lib.js');
+  const b = bk({ rooms: bk().rooms.map((r, i) => i === 0 ? Object.assign({}, r, { answer: { body: 'One price https://ana.github.io/p', at: 3000 } }) : r) });
+  const h = { here: [['c'], []], back: [['a'], []], help: [{ room: 0, by: 'c', name: 'Cy', at: 2000, going: null }], seen: { '0:a': 1000, '0:c': 1500 },
+    threads: [[{ from: 'room', name: 'Cy', body: 'Five more minutes?', at: 3500 }], []], answerBy: ['Ana Ruiz', null] };
+  const rows = R.runRows(b, h, null, 4000, { view: RV, breakouts: BL, hostName: 'Ben', posts: RP });
   assert.equal(rows[0].name, 'Pricing');
   assert.equal(rows[0].line, '1 of 2 there');
   assert.deepEqual(rows[0].back, ['Ana Ruiz']);
-  assert.equal(rows[0].work, 'Marked to show: One price');
+  assert.equal(rows[0].work, null, 'never the bare text of what the room sent');
+  assert.deepEqual(rows[0].posts.map((p) => [p.kind, p.who, p.words, p.action]), [['say', 'Cy', 'Five more minutes?', 'reply'], ['answer', 'Ana Ruiz', 'One price', 'stage']]);
+  assert.equal(rows[0].posts[1].site.host, 'ana.github.io');
   assert.deepEqual(rows[0].help, { who: 'Cy', going: null });
-  assert.match(rows[0].activity.text, /^Marked what to show/);
+  assert.match(rows[0].activity.text, /^Sent a message/);
   assert.equal(rows[0].visit, L1);
   assert.equal(rows[1].activity.quiet, false);
-  const later = bk({ rooms: bk().rooms.map((r, i) => i === 0 ? Object.assign({}, r, { mark: { text: 'One price', at: 4 * 60000 } }) : r) });
+  const later = bk({ rooms: bk().rooms.map((r, i) => i === 0 ? Object.assign({}, r, { answer: { body: 'One price', at: 4 * 60000 } }) : r) });
   assert.deepEqual(R.runRows(later, h, null, 6 * 60000, { view: RV, breakouts: BL }).map((r) => r.activity.quiet), [false, true], 'Room 2 did nothing for five minutes');
   h.help[0].going = 'Ben';
   assert.equal(R.runRows(b, h, null, 4000, { view: RV, breakouts: BL, hostName: 'Ben' })[0].help.going, 'You are going');
@@ -70,12 +74,18 @@ test('the stage shows every room while they run, presence only on the host\'s st
   assert.equal(host.rooms.rooms[1].asking, true);
   const guest = R.toView(room, { roomsView: RV });
   assert.deepEqual(guest.rooms.rooms[0].people.map((p) => p.state), [null, null]);
-  const marked = bk({ called: 5, rooms: bk().rooms.map((r, i) => i === 1 ? Object.assign({}, r, { mark: { text: 'https://bo.github.io/', at: 1 } }) : r) });
+  const marked = bk({ called: 5, rooms: bk().rooms.map((r, i) => i === 1 ? Object.assign({}, r, { answer: { body: 'https://bo.github.io/', at: 1 } }) : r) });
   const d = R.toView({ on: true, show: 'rooms', breakout: marked }, { roomsView: RV });
   assert.equal(d.rooms.phase, 'debrief');
   assert.deepEqual(d.rooms.rooms.map((c) => c.pick || null), [null, 'Their link']);
+  assert.deepEqual(d.rooms.rooms[1].answers, [{ q: '', a: 'bo.github.io' }]);
   const up = R.toView({ on: true, show: 'rooms', breakout: Object.assign(marked, { up: 0 }) }, { roomsView: RV });
-  assert.deepEqual(up.room, { name: 'Pricing', people: ['Ana Ruiz', 'Cy'], shows: 'Nothing marked to show', items: [] });
+  assert.deepEqual(up.room, { name: 'Pricing', people: ['Ana Ruiz', 'Cy'], shows: 'No answer yet', items: [] });
+  const each = bk({ called: 5, question: { kind: 'words', prompt: 'One word?', by: 'each' }, rooms: bk().rooms.map((r, i) => i === 0 ? Object.assign({}, r, { each: [{ body: 'Flat' }, { body: 'Seat' }] }) : r) });
+  globalThis.LiveLib = require('../../assets/live-lib.js'); globalThis.RoomPostsLib = require('../../assets/room-posts-lib.js');
+  const e = R.toView({ on: true, show: 'rooms', breakout: each }, { roomsView: RV });
+  delete globalThis.LiveLib; delete globalThis.RoomPostsLib;
+  assert.deepEqual(e.rooms.rooms[0].answers.map((x) => x.a), ['Flat', 'Seat'], 'each person’s answer at the debrief, with no names');
 });
 
 test('an empty deck is one slide named for the session, never ready-made slides (Ben, December 9, 2026)', () => {

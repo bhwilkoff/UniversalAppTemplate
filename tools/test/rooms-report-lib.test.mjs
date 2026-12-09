@@ -73,6 +73,22 @@ test('the report: people with their minutes, nobody marked absent, a visiting le
   assert.equal(onb.board, false);
 });
 
+test('the report keeps each room’s answer and every message both ways, in order (B2 to B4)', () => {
+  const g = { id: 'r1', name: 'Room 1', breakout: true, ended_at: '2026-12-09T15:30:00Z', group_members: [{ user_id: A }] };
+  const posts = [
+    { group_id: 'r1', kind: 'reply', user_id: LEAD, body: 'Take five more', created_at: '2026-12-09T15:12:00Z' },
+    { group_id: 'r1', kind: 'say', user_id: A, body: 'We need five more minutes', created_at: '2026-12-09T15:10:00Z' },
+    { group_id: 'r1', kind: 'answer', user_id: A, body: 'Per seat', check_id: null, created_at: '2026-12-09T15:05:00Z', updated_at: '2026-12-09T15:20:00Z' },
+    { group_id: 'other', kind: 'say', user_id: B, body: 'Not this room', created_at: '2026-12-09T15:11:00Z' }
+  ];
+  const room = lib.report({ groups: [g], signals: [], posts, nameOf })[0].rooms[0];
+  assert.deepEqual(room.messages.map((m) => [m.kind, m.by, m.body]), [['say', A, 'We need five more minutes'], ['reply', LEAD, 'Take five more']]);
+  assert.deepEqual([room.answer.by, room.answer.body, room.answer.at], [A, 'Per seat', '2026-12-09T15:20:00Z']);
+  assert.equal(lib.messageLine(room.messages[0], nameOf, () => '3:10 PM'), 'Ana at 3:10 PM: We need five more minutes');
+  assert.equal(lib.messageLine({ kind: 'say', by: null, body: 'Hi', at: 'x' }, nameOf, null), 'Someone in the room: Hi');
+  assert.equal(lib.report({ groups: [g], signals: [], nameOf })[0].rooms[0].answer, null);
+});
+
 test('no rooms asked to record say nothing about recording', () => {
   assert.equal(lib.recordingOf({ id: 'r1', record_asked: false }, [], []), null);
   assert.deepEqual(lib.recordingOf({ id: 'r1', record_asked: true }, [], []), { kind: 'asked', ids: [] });

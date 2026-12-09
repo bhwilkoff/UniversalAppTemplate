@@ -104,8 +104,22 @@
       o.people = people.length ? people : old.people || [];
       if (x.mark && x.mark.text) o.mark = clip(x.mark.text, 600);
       else if (old.mark) o.mark = old.mark;
+      // The room's answer to what it was asked, and every message both ways
+      // (B2 to B4): kept as written, by the names people typed.
+      if (x.answer) o.answer = x.answer.body != null ? clip(x.answer.body, 600) : x.answer.a;
+      else if (old.answer) o.answer = old.answer;
+      if (x.each && x.each.length) o.each = x.each.slice(0, 300);
+      else if (old.each) o.each = old.each;
+      var thread = hostR && hostR.threads ? hostR.threads[i] || [] : [];
+      if (thread.length) o.messages = thread.map(function (msg) {
+        var e = { m: Math.max(0, Math.floor((msg.at - when(rec.startedAt)) / MIN)), from: msg.from === 'leader' ? 'leader' : 'room', text: clip(msg.body, 200) }, by = who(rec, msg.name);
+        if (by >= 0) e.by = by;
+        return e;
+      });
+      else if (old.messages) o.messages = old.messages;
       return o;
     });
+    if (bk.question) r.question = { prompt: clip(bk.question.prompt, 300), kind: bk.question.kind, by: bk.question.by };
     ((hostR && hostR.help) || []).forEach(function (h) {
       var hm = Math.max(0, Math.floor((h.at - when(rec.startedAt)) / MIN));
       if (r.help.some(function (x) { return x.room === h.room && x.t === h.at; })) return;

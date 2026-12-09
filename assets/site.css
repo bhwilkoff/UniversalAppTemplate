@@ -1783,6 +1783,31 @@ div.slide-pick { cursor: default; }
 .breakouts-help { font-weight: 600; }
 .breakouts-help-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); margin-top: var(--space-1); }
 .breakouts-note { margin-top: var(--space-2); }
+/* What a room sends up and what comes back (ADDON-DESIGN.md, B2 to B4): rows
+   with an icon, the room, who and when, the question, the words, a site card. */
+.room-thread { align-self: stretch; display: grid; gap: var(--space-1); margin-top: var(--space-1); }
+.room-posts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-0-5); }
+.breakouts-rooms .room-posts > li.ctl-row, .breakouts-rooms li > .ctl-row.breakouts-help { display: grid; align-self: stretch; align-items: start; }
+.room-post .ctl-row-icon { margin-top: 2px; }
+.room-post.is-reply .ctl-row-icon { color: var(--accent); }
+.room-post-q { color: var(--muted); }
+.room-post-words { overflow-wrap: anywhere; white-space: pre-line; }
+.room-post-site { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; margin-top: var(--space-0-5); padding: var(--space-0-5) var(--space-1-5); border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--card); color: var(--ink); text-decoration: none; font-size: 14px; }
+.room-post-site .icon, .room-post-site svg { width: 16px; height: 16px; fill: currentColor; color: var(--muted); }
+.room-post-unread { margin-left: var(--space-1); padding: 0 var(--space-1); border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); font-size: 12px; font-weight: 600; vertical-align: middle; }
+.room-reply { display: flex; align-items: center; gap: var(--space-1); }
+.room-reply input { flex: 1; min-width: 0; min-height: 36px; font: inherit; border: 1px solid var(--rule); border-radius: var(--radius-md); padding: 0 var(--space-1-5); background: var(--card); color: var(--ink); }
+.room-message-head { display: flex; align-items: center; gap: var(--space-1); }
+.room-message-head svg { width: 16px; height: 16px; fill: currentColor; }
+.room-message-head time { margin-left: auto; color: var(--muted); font-weight: 400; }
+.room-message-body { overflow-wrap: anywhere; }
+.room-messages { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: var(--space-1-5); }
+.room-messages .room-message p { margin: 0; }
+.room-say { margin-top: var(--space-2); }
+.room-answer { margin-top: var(--space-2); }
+.breakouts-ask { display: grid; gap: var(--space-0-5); margin-top: var(--space-1); }
+.session-room-messages { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: var(--space-0-5); }
+.session-room-messages .is-reply { color: var(--muted); }
 .signal-note { border: 1px solid var(--rule); border-radius: var(--radius-md); padding: var(--space-2) var(--space-2-5); margin-top: var(--space-2); background: var(--card); }
 .signal-note p { margin: 0; }
 .signal-help { margin-top: var(--space-2); }
@@ -4522,6 +4547,11 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-panel .breakouts-rooms li > * { grid-column: 1; }
 .p2-panel .breakouts-rooms li > .breakouts-visit { grid-column: 2; grid-row: 1 / span 2; align-self: start; margin: 0; }
 .p2-panel .breakouts-room-name { font-weight: 600; }
+/* A room's posts are rows of their own inside its row (B3). */
+.p2-panel .breakouts-rooms .room-posts > li.ctl-row { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; padding: 6px 0; }
+.p2-panel .breakouts-rooms .room-posts > li.ctl-row > * { grid-column: auto; }
+.p2-panel .breakouts-rooms .room-posts > li.ctl-row.is-wide > .ctl-row-acts, .p2-panel .breakouts-rooms .room-posts > li.ctl-row > .ctl-row-acts { align-self: start; }
+.p2-panel form.room-reply { display: flex; align-items: center; gap: 4px; margin: 0; }
 
 /* Everyone, as a status (ADDON-DESIGN.md, Controls in the panel, rule 11):
    a count is an icon, its words, and a thin bar filled to its share; who has
