@@ -1002,7 +1002,7 @@
   function roomDraw() {
     if (!roomState) return;
     var mine = roomMine && roomState.question && roomMine.id === roomState.question.id ? roomMine.answer : null;
-    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.STARTER } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost, breakout: roomBrk });
+    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.blank(roomState && roomState.title) } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost, breakout: roomBrk });
     show('ready'); draw();
     // The rooms become the debrief when their clock reaches zero, with no message.
     clearTimeout(roomsTimer);

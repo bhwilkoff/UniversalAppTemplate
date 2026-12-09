@@ -4,7 +4,11 @@
 (function (root) {
   var CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
   var TEMPLATE = 'https://github.com/new?template_owner=humanshaped&template_name=stage-template';
-  var STARTER = '# What are we building today?\n\n> Say why you called this group together.\n\n---\n\n# One thing we want to be true by the end\n\n> Ask the room, and let them answer on the board.\n\n---\n\n# Try it\n\n> Show your page on the main stage. Everyone gets their own copy to use.\n'; // kit: content
+  // An empty deck opens as one slide named for the session, never as
+  // ready-made slides nobody wrote (Ben, December 9, 2026: "There is no
+  // reason for that to show.").
+  var STARTER = '';
+  function blank(title) { var t = String(title || '').replace(/\s+/g, ' ').trim(); return '# ' + (t || 'Slide 1') + '\n'; }
 
   function code(s) { s = String(s == null ? '' : s).trim().toLowerCase(); return CODE.test(s) ? s : null; }
   // The room's address carries its code as the whole query: /room/?abc-defg-hij.
@@ -384,7 +388,7 @@
     return f && f.k === 'room' ? f : null;
   }
 
-  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
+  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

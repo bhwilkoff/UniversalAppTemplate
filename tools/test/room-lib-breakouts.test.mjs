@@ -77,3 +77,10 @@ test('the stage shows every room while they run, presence only on the host\'s st
   const up = R.toView({ on: true, show: 'rooms', breakout: Object.assign(marked, { up: 0 }) }, { roomsView: RV });
   assert.deepEqual(up.room, { name: 'Pricing', people: ['Ana Ruiz', 'Cy'], shows: 'Nothing marked to show', items: [] });
 });
+
+test('an empty deck is one slide named for the session, never ready-made slides (Ben, December 9, 2026)', () => {
+  assert.equal(R.STARTER, '');
+  assert.equal(R.blank('  Base   rates '), '# Base rates\n');
+  assert.equal(R.blank(''), '# Slide 1\n');
+  assert.doesNotMatch(R.blank('x'), /What are we building|Try it/);
+});
