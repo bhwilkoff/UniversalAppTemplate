@@ -463,14 +463,25 @@
   // A new Meet call that belongs to the person, opened at its own address so
   // Meet shows its preview before anyone joins.
   function newCall(token) {
-    return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces', '{}').then(function (sp) {
+    // Meet's attendance report on (Ben, December 9, 2026, E2); who may join stays Meet's default.
+    return space(token, { config: { attendanceReportGenerationType: 'GENERATE_REPORT' } }).then(function (sp) {
       if (!sp || !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(sp.meetingUri || '')) throw new Error('Google Meet did not make a call.');
       return sp.meetingUri;
     });
   }
   // A Meet call made with a given config (a breakout room's, OPEN), as
   // Google returns it; the caller checks its address.
-  function space(token, body) { return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces', JSON.stringify(body || {})); }
+  // An account whose Meet cannot make an attendance report refuses the field;
+  // the call is then made without it, so a report never stops a call.
+  function space(token, body) {
+    body = body || {};
+    var post = function (b) { return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces', JSON.stringify(b)); };
+    return post(body).catch(function (e) {
+      if (!(body.config && body.config.attendanceReportGenerationType)) throw e;
+      var c = Object.assign({}, body.config); delete c.attendanceReportGenerationType;
+      return post(Object.assign({}, body, { config: c }));
+    });
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
   // A copy of a session file, next to it, under drive.file (the copy is the
   // app's own file). A run that has used up the file's kept revisions moves

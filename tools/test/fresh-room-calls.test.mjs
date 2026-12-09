@@ -7,7 +7,7 @@ const root = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 
 test('each room asks Google for an open call', () => {
-  assert.deepEqual(lib.spaceRequest(), { config: { accessType: 'OPEN' } });
+  assert.deepEqual(lib.spaceRequest(), { config: { accessType: 'OPEN', attendanceReportGenerationType: 'GENERATE_REPORT' } });
 });
 
 test('a call is taken only from a Meet address', () => {

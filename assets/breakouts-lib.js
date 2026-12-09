@@ -302,7 +302,9 @@
   var NO_CALLS = 'Google could not make the calls. Paste a Meet link for each room.';
   // OPEN, so learners and guests from any Google account join without
   // knocking while the leader stays in the main call.
-  function spaceRequest() { return { config: { accessType: 'OPEN' } }; }
+  // Ben, December 9, 2026 (E2): anyone with the room's link joins without
+  // knocking, host controls stay Meet's, and Meet makes its attendance report.
+  function spaceRequest() { return { config: { accessType: 'OPEN', attendanceReportGenerationType: 'GENERATE_REPORT' } }; }
   function spaceLink(space) {
     var u = space && space.meetingUri;
     return typeof u === 'string' && MEET_LINK.test(u) ? u : null;

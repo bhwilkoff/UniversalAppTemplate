@@ -1776,3 +1776,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **E1 cancel, built:** Cancel the event takes a second press ("Cancel it and tell guests"). It deletes the event with `sendUpdates=all`, the file forgets the call, and Run in Meet stops offering it. An event already gone counts as cancelled.
 - **Tests:** 1257/1257.
 - **E1's series of sessions is left for later.** A Drive session is one meeting, and a series would be a new design.
+
+**Tick L2-13 (December 9).**
+- **E2 decided and built.** Ben chose: rooms open to anyone with the link (already so), moderation off, and attendance report on.
+  - Every room and every new session call asks Meet for its attendance report.
+  - If an account refuses the field, the call is made once more without it.
+- **DECISIONS.md:** entry added. Tests 1257/1257.
+- **Not verified:** whether a personal Google account accepts `attendanceReportGenerationType`. The retry covers it, but neither path has been seen live yet.

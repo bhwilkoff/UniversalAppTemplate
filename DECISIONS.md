@@ -1868,3 +1868,8 @@ Ben, later on December 8: "I feel like the page that spoke to the add-on and lea
 **Making a Meet call first is on for everyone (`HUB.meetCreate: true`), and the hidden reviewers' routes (`/cohort/?review=calendar`, `/plan/?review=meet`) stay for a future review.**
 **Why:** Google approved the human-shaped project's verification for `calendar.events.owned` and `meetings.space.created` on December 8, 2026. The Meet switch existed only "until Google verifies it." Google's note: a new scope, or any change to the consent screen's configuration, needs a new verification request.
 **How to apply:** don't add a sensitive scope or edit the consent screen (name, logo, domains, scopes) without planning a new review; the reviewers' routes and the demo video process (review-demo-video) are how the next one is passed.
+
+## Meet settings on the calls the app makes (December 9, 2026)
+**Breakout rooms' calls let anyone with the link join without knocking. Host controls (moderation) stay Meet's, so the app turns none on. Meet's attendance report is on for every call the app makes (the rooms, and Start a new call).**
+**Why:** Ben chose these (E2, multiple choice, December 9) once Google verified `meetings.space.created`. Learners and guests on personal accounts must reach their room while the leader is in the main call. The report is Meet's own record of who came.
+**How to apply:** `BreakoutsLib.spaceRequest` and `MyDrive.newCall` carry the config. An account whose Meet refuses the attendance report gets its call without it (`MyDrive.space` retries once), so a report never stops a launch. Calls that Google Calendar makes for an event are Calendar's, and the app cannot set them.
