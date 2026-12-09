@@ -1660,7 +1660,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 
 ### D. Left from the December 5 handoff
 
-- [ ] **D1.** "Each part its own board" (Ben, December 5).
+- [x] **D1.** "Each part its own board" (Ben, December 5). *(Verified December 9 in call zqd-ortv-bja: two Draw together parts opened their own boards, Two columns and then Timeline. Marks carrying across boards were not tried.)*
 - [x] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5). *(Verified live December 9: the leader's chip read "1 open" with one learner tab.)*
 - [ ] **D3.** Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
 - [ ] **D4.** Live test of the Drive records' near-limit warning.
@@ -1984,3 +1984,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Gaps:** the room stage and main stage follow the shared clock, not a room's own end. The title "Come back to the main room" and some alt text still say "main room". End breakouts does not end calls (question for Ben).
 
 **Tick L2-36 (December 9).** Ben chose "Yes, end them too": End breakouts now ends every room call the app made, at once, in both the cohort panel and open rooms. This uses `callsToEnd(..., all)`, with a new test seen failing first. Suite 1352/1352. Design rules updated (The rooms 16, Open rooms 21).
+
+**Tick L2-37 (December 9). D1 verified in a real call.** The Drive file was opened from the panel's session list, which read it fresh with no sign-in window (A7 holds). The Run of show showed Question, Board, Board. Next opened the Two columns board, then the Timeline board, each its own.
+- **"Run another session" not reproduced after a reload:** on the reloaded panel it opened the list at once. The earlier panel only drew it after a later change. It's recorded as a one-off; watch for it.
+- **Small visual leftover:** with the list open, the slide strip ("Edit on your stage" and the thumbnail) stays under it.
+- **Diagnostics are blind to a no-account panel:** by design (ADDON-DESIGN rule 2), they only switch on for a leader's or a signed-in host's panel.
+- **Re-read fix still unverified:** the stale-copy fix (`startRoom` reads the file again) wasn't exercised, because the room stayed on through End activity and the session list path reads fresh anyway.
+- **Cleanup:** activity ended, call left, tab closed, diagnostics off.
