@@ -1783,3 +1783,18 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - If an account refuses the field, the call is made once more without it.
 - **DECISIONS.md:** entry added. Tests 1257/1257.
 - **Not verified:** whether a personal Google account accepts `attendanceReportGenerationType`. The retry covers it, but neither path has been seen live yet.
+
+**Tick L2-14 (December 9).** C1 asked.
+- **Ben, verbatim:** "I like the idea of ending them after a countdown, but I want to make sure that no one has trouble getting back to the main room. Is there any way to ensure that they always have access to the main room without having to be in two calls at once (a popup, an api call, etc)?"
+- **Answer, from BREAKOUT-CONNECTIONS.md:**
+  - **No API:** no Google API moves a person into another call.
+  - **Measured:** the add-on's frame cannot send the Meet tab to another address.
+  - **Unmeasured:** two routes are not yet measured (C2). One is a popup the add-on opens, which sends its opener tab to the main call. The other is what Meet does when someone joins a second call while in one.
+- **Proposed design:**
+  - During the 30-second countdown, the room card's one primary is "Back to the main call". The link has been on the card all along.
+  - The app ends the room's call only after the countdown.
+  - After it ends, Meet's own end screen shows, so the main call's link must already be in hand. It is in the calendar invitation and on the room card from the start.
+- **C1 build waits** on measuring C2 in a real call, which needs the leader Chrome profile. Then a design with the best route goes to Ben.
+
+### Waiting on Ben (loop 2, updated)
+- **Open the benwilkoff@gmail.com Chrome profile and the test profiles** with the Claude extension, so the loop can verify A1 to A6, D1, D2, B1, and E1 to E2, and measure C2 before C1.
