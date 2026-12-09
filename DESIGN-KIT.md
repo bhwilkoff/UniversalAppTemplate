@@ -206,6 +206,7 @@ labeled ("Exchange" Your cohort, "Video file" Anyone with the link).
 | me | Only you | lock-simple |
 | teachers | You and your leaders | user |
 | staff | Only leaders | user |
+| unnamed | Leaders, without your name | user |
 | approvers | You and approvers | user |
 | them | Them and leaders | user |
 | cohort | Your cohort | users |

@@ -106,9 +106,11 @@
       box.appendChild(sec);
     });
     form.querySelectorAll('input[name="follow_up"]').forEach(function (r) {
+      r.onchange = whoSees;
       r.checked = (r.value === 'yes') === !!(mine && mine.follow_up);
       r.disabled = closed;
     });
+    whoSees();
     $('[data-actions]').hidden = closed;
     $('[data-submit]').textContent = mine ? 'Save my changes' : 'Send my answers';
     show('survey');
@@ -129,6 +131,13 @@
     return raw;
   }
 
+  // Who sees the answers follows the follow-up choice: without a name,
+  // unless the learner lets their leader ask (DECISIONS.md, G2).
+  function whoSees() {
+    var line = root.querySelector('[data-survey-vis]');
+    var yes = (form.querySelector('input[name="follow_up"]:checked') || {}).value === 'yes';
+    if (line) line.replaceChildren(U.visibility(yes ? 'staff' : 'unnamed', 'Your answers'));
+  }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var say = $('[data-say]');

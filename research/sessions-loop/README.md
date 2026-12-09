@@ -2061,3 +2061,20 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Draft 2 approved:** 12 questions in learners' words, rewritten from the transcripts (Ben: "Approve these 12").
 - **Send date:** "As soon as it's verified". G4 sends once the G3 tool passes an end-to-end check with test accounts.
 - **Method updated:** the G-survey-research method gets the same rule.
+
+**Tick L2-45 (December 9). G3 merged and checked end to end on the live site.**
+- **Shipped:** migration 20261209070000_surveys applied live; policy suite 1562/1562; site suite 1370/1370. The reminders function is deployed with survey notices.
+- **Test data, labeled:** cohort "(delete me) Survey test" (5fe14a73), with Ben as creator and learners @benhstest1 and @benhstest2, created through SQL.
+- **As Ben** (38101408, signed in through GitHub with no password asked):
+  - "Surveys" is in the sidebar;
+  - `/teach/surveys/new/` started from the three defaults; I added a choice question, which lands before the last one;
+  - Make the survey, then Send, then the in-page confirm: "Open", closes Dec 16, "0 of 2 answered", and "Answers show once three have answered".
+- **As @benhstest1:**
+  - home Waiting for you showed "Answer the survey: …";
+  - the before/now columns, the choices, and the open boxes work;
+  - Send my answers, then "Sent" and "Save my changes";
+  - the row stored follow_up = true with every answer;
+  - the row left Waiting for you.
+- **Fixed after looking:** answer boxes were a third of the width (`.survey-form textarea`). The chip read "Only leaders". It now reads "Leaders, without your name", and switches to "Only leaders" when the learner allows a follow-up (new `unnamed` audience in ui.js and DESIGN-KIT.md).
+- **Not seen in a browser:** the results with three or more answers. Only two test accounts have GitHub, and making a third bypassed the GitHub check, which I won't do. The policy suite covers it.
+- **Next:** the survey notice reaching @benhstest1 on the next reminders run, then the change note after closing. Then G4: load Ben's 12 into a Minerva survey and send, as he chose ("As soon as it's verified").

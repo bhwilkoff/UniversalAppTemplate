@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261209zb">
+  <link rel="stylesheet" href="/assets/site.css?v=20261209sv2">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -26,11 +26,11 @@
     })();
   </script>
   <script src="/assets/site.js?v=20261209sv" defer></script>
-  <script src="/assets/ui.js?v=20261209sv" defer></script>
+  <script src="/assets/ui.js?v=20261209sv2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261208a" defer></script>
   <script src="/assets/survey-lib.js?v=20261209a" defer></script>
-  <script src="/assets/survey.js?v=20261209a" defer></script>
+  <script src="/assets/survey.js?v=20261209sv2" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -87,14 +87,14 @@
             <p data-change-note></p>
           </section>
 
-          <form class="cohort-form" data-form novalidate>
+          <form class="cohort-form survey-form" data-form novalidate>
             <div data-questions></div>
             <fieldset>
               <legend>May your leader ask you about your answers?</legend>
               <label class="check"><input type="radio" name="follow_up" value="yes"> Yes</label>
               <label class="check"><input type="radio" name="follow_up" value="no" checked> No</label>
             </fieldset>
-            <p class="ui-meta-line"><span data-vis="staff" data-vis-what="Your answers"></span></p>
+            <p class="ui-meta-line" data-survey-vis><span data-vis="unnamed" data-vis-what="Your answers"></span></p>
             <div class="actions" data-actions>
               <button class="btn-primary" type="submit" data-submit>Send my answers</button>
               <span class="small" role="status" data-say></span>

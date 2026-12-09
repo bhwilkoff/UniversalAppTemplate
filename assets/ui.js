@@ -64,6 +64,7 @@
     me: ['lock-simple', 'Only you', 'No one else, including your leaders.'],
     teachers: ['user', 'You and your leaders', 'You and the leaders of this cohort.'],
     staff: ['user', 'Only leaders', 'The leaders of this cohort, and no one in it.'],
+    unnamed: ['user', 'Leaders, without your name', 'The leaders of this cohort see them once three people have answered, never with your name.'],
     approvers: ['user', 'You and approvers', 'You and the people who decide requests to lead.'],
     them: ['user', 'Them and leaders', 'The person it is written to, and this cohort’s leaders.'],
     cohort: ['users', 'Your cohort', 'The people in this cohort and its leaders.'],
