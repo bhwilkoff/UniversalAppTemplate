@@ -94,3 +94,12 @@ test('an empty deck is one slide named for the session, never ready-made slides 
   assert.equal(R.blank(''), '# Slide 1\n');
   assert.doesNotMatch(R.blank('x'), /What are we building|Try it/);
 });
+
+test('a breakout room’s own stage shows the room, its prompt, and its question before the board is up, never “not started” (found live, December 9, 2026)', () => {
+  const v = R.toView({ on: false }, { breakout: { phase: 'running', endsAt: 1000, name: 'Room 1', prompt: 'Agree on one problem', ask: 'What problem is worth solving?' } });
+  assert.equal(v.mode, 'scene');
+  assert.equal(v.scene.title, 'Room 1');
+  assert.deepEqual(v.scene.lines, ['Agree on one problem', 'What problem is worth solving?']);
+  assert.notEqual(v.waiting, true);
+  assert.equal(R.toView({ on: false, show: 'draw' }, { breakout: { phase: 'running', endsAt: 1000 } }).mode, 'roomdraw');
+});

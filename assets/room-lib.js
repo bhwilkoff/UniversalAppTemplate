@@ -356,7 +356,10 @@
   function roomCallView(room, b) {
     if (!b || room.on) return null;
     if (b.phase === 'back') return { mode: 'card', part: null, card: { body: 'Come back to the main room', endsAt: null } };
-    if (b.phase !== 'running' || room.show !== 'draw') return null;
+    if (b.phase !== 'running') return null;
+    // A breakout room's own call, before its board is up: the room, what it
+    // was asked, and its clock, never "has not started" (found live, December 9, 2026).
+    if (room.show !== 'draw') return { mode: 'scene', part: typeof b.endsAt === 'number' ? { key: 'clock', name: '', endsAt: b.endsAt } : null, scene: { eyebrow: 'Your room', title: b.name || 'Your room', lines: [b.prompt, b.ask].filter(Boolean), items: [], note: null, board: null } };
     return { mode: 'roomdraw', part: typeof b.endsAt === 'number' ? { key: 'clock', name: '', endsAt: b.endsAt } : null };
   }
 

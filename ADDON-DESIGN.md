@@ -743,3 +743,5 @@ From BREAKOUT-MESSAGES.md and Ben's December 5 decisions: "Rooms should be able 
 - each person answers by default, and the leader can switch to "The room answers as one" at launch;
 - a message to one room is a reply in that room's thread;
 - in cohort rooms, "Our answer" and the debrief pick list both stay.
+
+**A breakout room's own stage, before its board is up** (found live, December 9, 2026): it shows "Your room", the room's name, its prompt, the question it was sent with, and the rooms' clock. It never shows "This session has not started yet". The panel sends name, prompt, and question with the room's phase. *Check: tools/test/room-lib-breakouts.test.mjs.*

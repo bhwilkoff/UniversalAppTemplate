@@ -758,7 +758,10 @@
     // the room's call keeps no clock of its own.
     function roomToStage(force) {
       if (!bview) return;
-      var ph = bPhase(Date.now()), data = { phase: ph.phase === 'running' ? 'running' : 'back', endsAt: bview.endsAt || null }, k = JSON.stringify(data);
+      var ph = bPhase(Date.now()), q = bview.question || null;
+      var data = { phase: ph.phase === 'running' ? 'running' : 'back', endsAt: bview.endsAt || null };
+      data.name = bview.name || ''; data.prompt = bview.prompt || ''; data.ask = (q && q.prompt) || '';
+      var k = JSON.stringify(data);
       if (!force && k === roomSent) return;
       roomSent = k;
       toStage('room', data);

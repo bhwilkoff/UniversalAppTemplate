@@ -71,7 +71,7 @@ test('an open room’s breakout call shows its drawing with the rooms’ clock, 
   const ends = 1800000000000;
   assert.deepEqual(R.toView(unstarted({ show: 'draw' }), { breakout: { phase: 'running', endsAt: ends } }), { mode: 'roomdraw', part: { key: 'clock', name: '', endsAt: ends } });
   assert.equal(R.toView(unstarted({ show: 'draw' }), {}).mode, 'roomwelcome', 'no panel word, no drawing');
-  assert.equal(R.toView(unstarted(), { breakout: { phase: 'running', endsAt: ends } }).mode, 'roomwelcome', 'nobody put it up yet');
+  assert.equal(R.toView(unstarted(), { breakout: { phase: 'running', endsAt: ends } }).mode, 'scene', 'nobody put it up yet');
   assert.deepEqual(R.toView(unstarted({ show: 'draw' }), { breakout: { phase: 'back', endsAt: ends } }).card.body, 'Come back to the main room');
   assert.equal(R.roomCallView({ on: true, show: 'draw' }, { phase: 'running' }), null, 'a room with its own session runs as before');
   const f = R.readFrame(R.frameMessage('room', { phase: 'running', endsAt: ends }));

@@ -983,7 +983,13 @@
   function heardFrame(m) {
     if (m.k === 'go') return goStage(m.url);
     // In a breakout room's own call, the panel says where the rooms stand.
-    if (m.k === 'room') { var was = JSON.stringify(roomBrk); roomBrk = m.phase ? { phase: m.phase, endsAt: m.endsAt == null ? null : m.endsAt } : null; if (JSON.stringify(roomBrk) !== was) roomDraw(); return; }
+    if (m.k === 'room') {
+      var was = JSON.stringify(roomBrk);
+      roomBrk = m.phase ? { phase: m.phase, endsAt: m.endsAt == null ? null : m.endsAt } : null;
+      if (roomBrk) { roomBrk.name = String(m.name || '').slice(0, 60); roomBrk.prompt = String(m.prompt || '').slice(0, 300); roomBrk.ask = String(m.ask || '').slice(0, 300); }
+      if (JSON.stringify(roomBrk) !== was) roomDraw();
+      return;
+    }
     if (m.k === 'you') {
       heardPanel = true;
       room.adopt(m.secret);
