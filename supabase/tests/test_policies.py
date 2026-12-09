@@ -3700,6 +3700,88 @@ def main():
     d = as_user("dee"); d.execute("select generation, saved from public.save_board(%s, 0, %s)", (gb_on, json.dumps([el("dee1", 1, 1)])))
     check("nor draw on it", d.fetchall() == [(None, False)])
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    # What travels between the rooms and the main call (migration
+    # 20261209020000; Ben, December 5, 2026: "Rooms should be able to send as
+    # many messages back as they want. The session question should be
+    # answered in the way that it has been asked.").
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb)", (ss, json.dumps([[people["bea"]], [gid]]), json.dumps(["Pricing", "Onboarding"])))
+    su.execute("reset role")
+    su.execute("select name, id from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    rm = dict(su.fetchall())
+    rm_a, rm_b = rm["Pricing"], rm["Onboarding"]
+    su.execute("delete from public.live_signals where cohort_id = %s and kind in ('rooms', 'together')", (cc,))
+    su.execute("insert into public.live_signals (cohort_id, session_id, created_by, kind, ends_at) values (%s, %s, %s, 'rooms', now() + interval '10 minutes') returning id", (cc, ss, people["ben"]))
+    rm_sig = su.fetchone()[0]
+    say, reply, answer = "select public.room_say(%s, %s)", "select public.room_reply(%s, %s)", "select public.room_answer(%s, %s::jsonb)"
+    check("someone in a room messages their leader", attempt(as_user("bea"), say, (rm_a, "We need five more minutes")))
+    check("a member of room A cannot post in room B's thread", not attempt(as_user("bea"), say, (rm_b, "Hello")))
+    check("a guest learner posts in their own room", attempt(as_user("gus"), say, (rm_b, "Is the second question about pricing?")))
+    check("and only in their own room", not attempt(as_user("gus"), say, (rm_a, "Hello")))
+    check("someone outside the cohort cannot post", not attempt(as_user("dee"), say, (rm_a, "Hello")))
+    check("an agent cannot post", not attempt(as_agent("bea"), say, (rm_a, "Hello")))
+    check("a message is at most 200 characters", not attempt(as_user("bea"), say, (rm_a, "x" * 201)))
+    check("an empty message is refused", not attempt(as_user("bea"), say, (rm_a, "   ")))
+    check("no one writes a message directly",
+          not attempt(as_user("bea"), "insert into public.room_posts (cohort_id, session_id, group_id, kind, user_id, body) values (%s, %s, %s, 'say', %s, 'hi')", (cc, ss, rm_a, people["bea"])))
+    check("a learner cannot reply", not attempt(as_user("bea"), reply, (rm_a, "Yes")))
+    check("nor can a guest", not attempt(as_user("gus"), reply, (rm_b, "Yes")))
+    check("nor a leader's agent", not attempt(as_agent("ben"), reply, (rm_a, "Yes")))
+    check("only leaders reply, to that room alone", attempt(as_user("ben"), reply, (rm_a, "Take five more")))
+    seen = {}
+    for who, room in [("bea", rm_a), ("bea", rm_b), ("gus", rm_b), ("gus", rm_a), ("ben", rm_a), ("ben", rm_b), ("cal", rm_a), ("dee", rm_a)]:
+        x = as_user(who); x.execute("select count(*) from public.room_posts where group_id = %s", (room,)); seen[who + ":" + ("A" if room == rm_a else "B")] = x.fetchall()[0][0]
+    check("a room's thread is read by that room and the leaders, and nobody else",
+          seen == {"bea:A": 2, "bea:B": 0, "gus:B": 1, "gus:A": 0, "ben:A": 2, "ben:B": 1, "cal:A": 0, "dee:A": 0})
+    # A room with only a prompt answers in its own words.
+    check("someone in a room gives its answer in words", attempt(as_user("bea"), answer, (rm_a, json.dumps({"body": "Per seat, with a free tier"}))))
+    check("and anyone in it changes it, keeping one answer", attempt(as_user("bea"), answer, (rm_a, json.dumps({"body": "Per seat"}))))
+    su.execute("reset role")
+    su.execute("select count(*), max(body) from public.room_posts where group_id = %s and kind = 'answer'", (rm_a,))
+    check("so the room has one answer", su.fetchall() == [(1, "Per seat")])
+    check("an answer in words is at most 400 characters", not attempt(as_user("bea"), answer, (rm_a, json.dumps({"body": "x" * 401}))))
+    check("someone in another room cannot answer for this one", not attempt(as_user("gus"), answer, (rm_a, json.dumps({"body": "No"}))))
+    check("nor can the leader", not attempt(as_user("ben"), answer, (rm_a, json.dumps({"body": "No"}))))
+    # The session question, asked of the room: one answer, the way it was asked.
+    su.execute("insert into public.live_checks (cohort_id, session_id, created_by, prompt, choices) values (%s, %s, %s, 'Which price first?', array['Per seat', 'Flat']) returning id", (cc, ss, people["ben"]))
+    rq = su.fetchone()[0]
+    check("a learner cannot give the rooms a question", not attempt(as_user("bea"), "select public.ask_rooms(%s, %s, 'room')", (ss, rq)))
+    check("a question from no session of this cohort is refused", not attempt(as_user("ben"), "select public.ask_rooms(%s, %s, 'room')", (ss, str(uuid.uuid4()))))
+    check("a leader gives every open room the question, asked of the room",
+          attempt(as_user("ben"), "select public.ask_rooms(%s, %s, 'room')", (ss, rq)) and last_rows == [(2,)])
+    check("a room answers it as the question asks", attempt(as_user("bea"), answer, (rm_a, json.dumps({"choice": 2}))))
+    check("an answer that does not fit is refused", not attempt(as_user("bea"), answer, (rm_a, json.dumps({"choice": 5}))))
+    check("so are words for a choice", not attempt(as_user("bea"), answer, (rm_a, json.dumps({"body": "Flat"}))))
+    attempt(as_user("ben"), show_rooms, (ss, cc))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    pr = [r for r in b.fetchall()[0][0]["rooms"] if r["name"] == "Pricing"][0]
+    check("the debrief reads the room's question and its one answer",
+          pr["asked"]["prompt"] == "Which price first?" and pr["asked"]["by"] == "room" and pr["answer"]["choice"] == 2 and pr["each"] is None)
+    # Asked of each person: everyone answers in their own name, as in the main call.
+    attempt(as_user("ben"), "select public.ask_rooms(%s, %s, 'each')", (ss, rq))
+    check("asked of each person, the room gives no one answer", not attempt(as_user("bea"), answer, (rm_a, json.dumps({"choice": 1}))) and "Each person" in last_reason[0])
+    attempt(as_user("bea"), "insert into public.live_answers (check_id, cohort_id, user_id, choice) values (%s, %s, %s, 1)", (rq, cc, people["bea"]))
+    b = as_user("bea"); b.execute("select public.on_stage(%s)", (ss,))
+    pr = [r for r in b.fetchall()[0][0]["rooms"] if r["name"] == "Pricing"][0]
+    check("and the debrief reads each person's answer, with no names",
+          pr["each"] == [{"body": None, "choice": 1, "value": None}] and "user_id" not in json.dumps(pr["each"]))
+    su.execute("reset role")
+    check("the table refuses a question from another cohort",
+          not attempt(su, "update public.groups set room_check = (select id from public.live_checks where cohort_id <> %s limit 1), answer_by = 'room' where id = %s", (cc, rm_a)))
+    # As many messages as a room wants, up to the 50 a thread keeps.
+    for i in range(48):
+        attempt(as_user("bea"), say, (rm_a, "Message %d" % i))
+    check("a thread keeps at most 50 messages", not attempt(as_user("bea"), say, (rm_a, "One more")) and "50" in last_reason[0])
+    check("a reply counts toward them too", not attempt(as_user("ben"), reply, (rm_a, "One more")))
+    su.execute("reset role")
+    su.execute("update public.live_signals set cleared_at = now() where id = %s", (rm_sig,))
+    check("after the call back the room's answer is set", not attempt(as_user("gus"), answer, (rm_b, json.dumps({"body": "Late"}))) and "called back" in last_reason[0])
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    check("a closed room takes no more messages", not attempt(as_user("gus"), say, (rm_b, "Still here?")))
+    b = as_user("ben"); b.execute("select count(*) from public.room_posts where group_id in (%s, %s)", (rm_a, rm_b))
+    check("and its thread and answers stay for the Rooms report", b.fetchall() == [(53,)])
+    attempt(as_user("ben"), "update public.show_state set stage = 'scene', stage_ref = null where session_id = %s returning 1", (ss,))
+    su.execute("reset role")
+    su.execute("delete from public.live_signals where id = %s", (rm_sig,))
     # Matching Meet's participants to members by the Google accounts they tied.
     su.execute("reset role")
     su.execute("insert into auth.identities (user_id, provider, provider_id) values (%s, 'google', 'g-bea-1'), (%s, 'google', 'g-dee-1'), (%s, 'google', 'g-gus-1')",
