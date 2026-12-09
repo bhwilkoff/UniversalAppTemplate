@@ -2136,3 +2136,7 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - the People rows;
   - @benhstest1 as a cohort learner, including Show my work through the cohort path (the F4a gap);
   - F4c, the notes in the Session tab.
+
+**Tick L2-56 (December 9). E1 series and C1-a merged** (no deploy needed). Suite 1395/1395. Fixed on merge: "Cancelling" and "cancelled" are now US spelling.
+- **Unverified:** a real calendar series (whether PATCH with `recurrence: []` turns a series back into one event; the call on every occurrence), and the asking line in a real call.
+- **Building:** a series' "Your call" uses the next session; the show queue shows each builder's slice.
