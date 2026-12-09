@@ -1815,3 +1815,9 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **The web-address fix is live:** "humanshaped.org/path/" plus Return made a row with the link icon, "humanshaped.org", and Remove.
 - **The When row still wrapped,** because a stronger rule (`.plan-app .plan-field input:not(...)`, specificity 0,4,1) set the width. The fix matches that specificity. Injected in the live page, the row measured on one line ("When [12/30/2026, 03:00 PM] for [60 minutes] Ends 4:00 PM"); pushed.
 - **A3 is checked off.** A2 still needs the Drive picker tried and the Purpose seen on the welcome stage in a call.
+
+**Tick L2-17 (December 9).** The real Meet call has started.
+- **Setup:** the test call meet.google.com/paq-igxr-kkw, in the leader profile with camera and microphone off. A Question part was added to the test file.
+- **What happened:** Human Shaped opened from Add-ons, and Show my Drive sessions opened Google's account chooser as its own window, outside the tab group.
+- **Blocked:** the account click did not register (Chrome was not frontmost), and the second try was refused by the permission check. This is the same as December 3: an account choice in Google's sign-in needs Ben's click.
+- **Waiting on Ben:** choose benwilkoff@gmail.com in the "Sign in - Google Accounts" window, so the panel can list the Drive sessions and run the test session for A4, A5, A6, D2, and the Purpose.
