@@ -1685,6 +1685,23 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
 
 **Order:** E5 and E1 after A1 is verified; E4 with A2; E3 with C4 and C1; E2 as a Ben decision (Waiting on Ben) before building.
 
+### F. The final cohort session: feedback into the work (Ben, December 9, 2026, verbatim)
+
+Ben: "I have also finished my last cohort session and it is now time incorporate the session (and its transcript into the site - looking for feedback to improve the cohorts and the add-on)."
+
+- [ ] **F1.** Make sure Week 5 ("Finishing Touches for 1.0", December 9) is complete on the site: the recording (20:01 to 20:34), its 140 caption lines, and who spoke. The transcript stays private in `~/.humanshaped/minerva-session-5-transcript.txt`, as the earlier ones do.
+- [ ] **F2.** Read Weeks 0 to 5 (transcripts, plus the Week 4 debrief) for feedback on the cohort and on the add-on. Write the findings without names in `research/sessions-loop/F-cohort-feedback.md`: what learners said worked, what got in the way, and what Ben noticed. Rank them, and turn each into a backlog item or an Out of scope line.
+- [ ] **F3.** Ask Ben the decisions F2 raises, as multiple choice, then build the ranked add-on and cohort fixes in turn.
+
+### G. An end-of-cohort feedback survey in Human Shaped (Ben, December 9, 2026, verbatim)
+
+Ben: "research the best questions to ask for a feedback survey on such a cohort experience that will produce the best possible iteration once we have received it from the cohort members (i.e., we need to build a survey tool within Human Shaped for the end of the cohort like we built a scheduling tool for the beginning of the cohort)."
+
+- [ ] **G1.** Research: questions that lead to the best next version. That means program evaluation and course feedback research, plus design research on actionable feedback: specific over general, behavior over satisfaction, and open questions tied to decisions. Write it up in `research/sessions-loop/G-survey-research.md`, with sources, and a recommended question set mapped to what each answer would change.
+- [ ] **G2.** Design rule first: the survey's pages next to the time polls (`/times/`, `/teach/times/`), in PAGES.md and a design doc section. Cover who sees what, anonymity choices, the reminder through the cohort's notices, and the results view for the leader. Ask Ben the open choices as multiple choice.
+- [ ] **G3.** Build the survey tool: make one from the recommended set or edit it, send it to a cohort, members answer it, and the leader reads the results. Check it end to end with test accounts, and record it in DECISIONS.md.
+- [ ] **G4.** Send the Minerva cohort's survey once Ben approves the questions. Sending reaches real people, so it needs his yes.
+
 ### Loop 2 tick log
 
 **Tick L2-1 (December 9).**
