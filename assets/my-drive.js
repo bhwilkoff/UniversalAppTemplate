@@ -31,6 +31,7 @@
 //   MyDrive.borrow(opt) / adopt(store, opt) -> the site's shared token in the Meet panel, or null
 //   MyDrive.shareable(t) / borrowable(t, opt, now) -> what may be shared; whether it serves
 //   MyDrive.callOf(session) / callWhere(call, code, now) / callFirst(files, calls, code) -> the session's own call in the list
+//   MyDrive.endCall(token, code)      -> Promise<{ ended, already }>  (a room call this app made)
 //   MyDrive.meetGet(token, url)       -> Promise<body>  (Meet's records of a call this app made; error.status)
 (function (root) {
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -636,6 +637,16 @@
     if (!/^https:\/\/meet\.googleapis\.com\/v2\/conferenceRecords/.test(String(url || ''))) return Promise.reject(new Error('Not a Meet record'));
     return call(token, 'GET', url);
   }
+  // Ends a breakout room's call the app made (ADDON-DESIGN.md, The rooms,
+  // rule 16): Meet REST spaces.endActiveConference, addressed by the call's
+  // code. A call already over (404) or with no one in it (400) is ended as
+  // far as the room is concerned; any other answer rejects with its status.
+  function endCall(token, code) {
+    if (!/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(String(code || ''))) return Promise.reject(new Error('Not a Meet call'));
+    return call(token, 'POST', 'https://meet.googleapis.com/v2/spaces/' + code + ':endActiveConference', '{}').then(
+      function () { return { ended: true }; },
+      function (e) { if (e && (e.status === 404 || e.status === 400)) return { ended: true, already: true }; throw e; });
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
   // A copy of a session file, next to it, under drive.file (the copy is the
   // app's own file). A run that has used up the file's kept revisions moves
@@ -686,5 +697,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, callOf: callOf, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

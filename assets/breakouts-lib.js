@@ -404,7 +404,103 @@
       .eq('session_id', sessionId).in('kind', END_CLEARS).is('cleared_at', null);
   }
 
-  var lib = { spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, pastedRooms: pastedRooms, roomChoiceName: roomChoiceName, relabelRooms: relabelRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
+  // Countdown, then end room calls (ADDON-DESIGN.md, The rooms, rule 16;
+  // Ben, December 9, 2026: "Countdown, then end room calls"). At the call
+  // back the rooms get thirty seconds, and at zero the leader's panel ends
+  // each room's call the app made. A room given more time keeps its own clock.
+  var CODE = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})$/;
+  function meetCode(url) { var m = CODE.exec(String(url || '')); return m ? m[1] : null; }
+  function msOf(v) {
+    if (v == null || v === '') return null;
+    var t = typeof v === 'number' ? v : Date.parse(v);
+    return isFinite(t) ? t : null;
+  }
+  // One room's clock. shared: the rooms' end (ISO or ms; null for none);
+  // called: everyone was called back at once; own: the room's own end, set
+  // when a leader gave it more time. The room's own end counts once it is
+  // later than the shared one, and then a call back does not touch it.
+  // -> { ends (ms or null), own (bool), running (bool), left (seconds) }
+  function roomClock(shared, called, own, now) {
+    var s = msOf(shared), o = msOf(own);
+    var mine = o != null && (s == null || o > s);
+    var ends = mine ? o : s;
+    var running = mine ? o > now : !called && (s == null || s > now);
+    var left = ends == null ? null : running ? Math.ceil((ends - now) / 1000) : 0;
+    return { ends: ends, own: mine, running: running, left: left };
+  }
+  // The room calls to end now: calls the app made whose room's clock has
+  // reached zero, each tried once. rooms: [{ id, url, appMade, own }];
+  // clock: { ends, called }; tried: { id: true }. -> [{ id, code }]
+  function callsToEnd(rooms, clock, tried, now) {
+    var c0 = clock || {}, out = [];
+    (rooms || []).forEach(function (r) {
+      var code = r && r.appMade ? meetCode(r.url) : null;
+      if (!code || (tried || {})[r.id]) return;
+      if (!roomClock(c0.ends, c0.called, r.own, now).running) out.push({ id: r.id, code: code });
+    });
+    return out;
+  }
+  // When the next of those calls is due, for a timer; null when none is.
+  function nextEnd(rooms, clock, tried, now) {
+    var c0 = clock || {}, soon = null;
+    (rooms || []).forEach(function (r) {
+      if (!r || !r.appMade || !meetCode(r.url) || (tried || {})[r.id]) return;
+      var c = roomClock(c0.ends, c0.called, r.own, now);
+      if (c.running && c.ends != null && (soon == null || c.ends < soon)) soon = c.ends;
+    });
+    return soon;
+  }
+  // Ends each due call once (drive: MyDrive, whose endCall counts a call
+  // already over as ended). tried is written before each call, and nothing
+  // is asked again whatever Google answers. No token: nothing is asked.
+  // -> Promise<[{ id, ended, why }]>
+  function endCalls(drive, token, due, tried) {
+    return Promise.all((due || []).map(function (d) {
+      tried[d.id] = true;
+      if (!token || !drive || !drive.endCall) return Promise.resolve({ id: d.id, ended: false, why: NO_PERMISSION });
+      return Promise.resolve().then(function () { return drive.endCall(token, d.code); }).then(
+        function () { return { id: d.id, ended: true, why: null }; },
+        function (e) { return { id: d.id, ended: false, why: (e && e.message) || 'Google did not answer' }; });
+    }));
+  }
+  var NO_PERMISSION = 'this panel has no permission from Google to end it';
+  // What the leader's status line says after endings: the rooms whose calls
+  // stay open, and why. Nothing when every call ended.
+  function endedWords(results, nameOf) {
+    var open = (results || []).filter(function (r) { return r && !r.ended; });
+    if (!open.length) return '';
+    return open.map(function (r) { return (nameOf ? nameOf(r.id) : 'A room') + '’s call is still open: ' + r.why + '.'; }).join(' ');
+  }
+  // The room card's words in the last thirty seconds: plain and true, so a
+  // room whose call the app did not make is not told it ends.
+  function countdownTime(left) {
+    var s = Math.max(0, Math.ceil(Number(left) || 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function countdownWords(left, endsCall) {
+    return 'Back to the main call in ' + countdownTime(left) + '.' + (endsCall ? ' This room’s call ends then.' : '');
+  }
+  // Rooms asking for more time (live_requests kind 'time', the room card's
+  // Ask for more time), as helpAsks reads Ask your leader to come.
+  // -> [{ group, request, at }]
+  function timeAsks(groups, requests) {
+    var out = [];
+    (groups || []).forEach(function (g) {
+      var ids = (g.group_members || []).map(function (m) { return m.user_id; });
+      var r = (requests || []).filter(function (q) { return q && q.kind === 'time' && q.state === 'waiting' && (ids.indexOf(q.user_id) >= 0 || q.body === g.name); })[0] || null;
+      if (r) out.push({ group: g, request: r, at: r.created_at });
+    });
+    return out;
+  }
+  // A room's own end after Add 5 minutes: five minutes past whichever is
+  // later of its clock and now.
+  function moreFor(shared, own, now, minutes) {
+    var c = roomClock(shared, false, own, now), from = Math.max(c.ends == null ? now : c.ends, now);
+    return from + (minutes || 5) * 60000;
+  }
+
+  var lib = { meetCode: meetCode, roomClock: roomClock, callsToEnd: callsToEnd, nextEnd: nextEnd, endCalls: endCalls, endedWords: endedWords, countdownTime: countdownTime, countdownWords: countdownWords, timeAsks: timeAsks, moreFor: moreFor, NO_PERMISSION: NO_PERMISSION,
+    spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, pastedRooms: pastedRooms, roomChoiceName: roomChoiceName, relabelRooms: relabelRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,
     going: going, goingWords: goingWords, setupOf: setupOf, arrivalsFrom: arrivalsFrom, mergeArrivals: mergeArrivals,

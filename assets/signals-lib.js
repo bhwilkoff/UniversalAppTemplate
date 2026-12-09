@@ -144,7 +144,7 @@
     return [mine, st && st.note].filter(Boolean).sort(newestFirst);
   }
 
-  // Whether a learner inside a room sees Back to the main room before the
+  // Whether a learner inside a room sees Back to the main call before the
   // leader calls everyone back (ADDON-DESIGN.md, breakouts rule 11): always,
   // unless the leader unchecked it for this launch. A room from before the
   // choice existed has no answer, and keeps the way back.

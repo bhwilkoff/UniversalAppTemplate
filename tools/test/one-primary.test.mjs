@@ -191,7 +191,7 @@ test('where to be outranks everything a learner sees, and the panel keeps one fi
   // Every source that draws these says how much each matters.
   const sig = read('assets/signals.js');
   assert.ok(/'Join ' \+[^\n]*rank: 3/.test(sig), 'Join your room is where to be (rank 3)');
-  assert.ok(/link\('Back to the main room', 'primary', v\.mainUrl, \{ rank: 3 \}\)/.test(sig), 'Back to the main room is where to be (rank 3)');
+  assert.ok(/link\('Back to the main call', 'primary', v\.mainUrl, \{ rank: 3 \}\)/.test(sig), 'Back to the main call is where to be (rank 3)');
   assert.ok(/rank: 2/.test(read('assets/question-view.js')), 'Send my answer is an answer to send (rank 2)');
 });
 

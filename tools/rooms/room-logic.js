@@ -828,7 +828,7 @@ export function apply(room, who, m, now, opts) {
       const all = workbookAnswers(room);
       return all ? { reply: Object.assign({ t: 'wbAll' }, all) } : { error: 'There is no workbook to collect.' };
     }
-    case 'roomsBack': case 'roomsMore': case 'roomsNote': case 'roomsGoing': case 'roomsDone': case 'roomsUp': case 'roomsHelp': case 'roomsMark':
+    case 'roomsBack': case 'roomsMore': case 'roomsNote': case 'roomsGoing': case 'roomsDone': case 'roomsUp': case 'roomsHelp': case 'roomsMark': case 'roomsTime': case 'roomsTimeNo':
     case 'roomsAnswer': case 'roomsSay': case 'roomsReply': case 'roomsSend': case 'roomsWb':
       return applyBreakout(room, who, m, now, isHost);
     default:
@@ -874,8 +874,11 @@ export function startBreakout(room, m, now) {
   const min = int(m.minutes, 0, BREAKOUT.minutes);
   room.breakout = {
     at: now, endsAt: min ? now + min * 60000 : null, called: null, ended: null, back: m.back !== false,
-    rooms: (room.groups || []).map((g, i) => ({ code: CODE_OF.exec(g.link)[1], link: g.link, name: line(names[i], BREAKOUT.name) || 'Room ' + (i + 1), prompt: line(prompts[i], BREAKOUT.prompt), members: g.members.slice(), names: (g.names || []).slice() })),
-    notes: { all: null, each: {} }, help: {}, marks: {}, seen: {}, up: null, shown: {}, board: breakoutBoard(m.board),
+    // appMade: the host's panel made these calls (Meet REST), so it ends each
+    // at its room's zero (Open rooms, rule 21); pasted calls are never ended.
+    // endsAt: a room's own end, once the host gives it more time.
+    rooms: (room.groups || []).map((g, i) => ({ code: CODE_OF.exec(g.link)[1], link: g.link, name: line(names[i], BREAKOUT.name) || 'Room ' + (i + 1), prompt: line(prompts[i], BREAKOUT.prompt), members: g.members.slice(), names: (g.names || []).slice(), appMade: m.made === true, endsAt: null })),
+    notes: { all: null, each: {} }, help: {}, time: {}, marks: {}, seen: {}, up: null, shown: {}, board: breakoutBoard(m.board),
     question: roomsQuestion(room.question, m.ask), answers: {}, each: {}, thread: {}
   };
   room.show = 'rooms';
@@ -905,6 +908,17 @@ export function breakoutPhase(b, now) {
   if (b.endsAt != null && b.endsAt <= now) return { phase: 'back', because: 'time' };
   return { phase: 'running', because: null };
 }
+// One room's phase (Open rooms, rule 21): a room the host gave more time
+// keeps its own end once it is later than the rooms' clock, and a call back
+// does not touch it; otherwise the rooms' phase.
+function ownEnd(b, r) { return r && r.endsAt != null && (b.endsAt == null || r.endsAt > b.endsAt) ? r.endsAt : null; }
+export function roomPhase(b, i, now) {
+  const p = breakoutPhase(b, now), own = b && ownEnd(b, b.rooms[i]);
+  if (!p || p.phase === 'ended' || own == null) return p;
+  return own > now ? { phase: 'running', because: null } : { phase: 'back', because: 'time' };
+}
+// A room's end: its own, or the rooms' clock.
+export function roomEndsAt(b, i) { const own = ownEnd(b, b.rooms[i]); return own != null ? own : b.endsAt; }
 // Which room a call is, by its Meet code, while the rooms have not ended.
 export function roomOfCode(room, code) {
   const b = room.breakout;
@@ -1048,7 +1062,8 @@ export function publicBreakout(room, now) {
       const wb = workbookOf(b, i);
       return {
         name: r.name, prompt: r.prompt, link: r.link, members: r.members.slice(), names: r.names.slice(), mark: markOut(b.marks[i]), answer: answerOut(b, i, false), each: eachOut(b, i),
-        asked: b.asked && b.asked[i] ? questionOut(questionOf(b, i)) : null, sent: sentBrief(b, i), wb: wb ? { title: wb.title, answered: Object.keys(wb.a).length } : null
+        asked: b.asked && b.asked[i] ? questionOut(questionOf(b, i)) : null, sent: sentBrief(b, i), wb: wb ? { title: wb.title, answered: Object.keys(wb.a).length } : null,
+        appMade: !!r.appMade, ownEnds: ownEnd(b, r)
       };
     })
   };
@@ -1061,14 +1076,15 @@ export function publicBreakout(room, now) {
 export function breakoutView(room, code, pid, now) {
   const b = room.breakout, at = roomOfCode(room, code);
   if (!b || at < 0) return { on: false };
-  const r = b.rooms[at], p = breakoutPhase(b, now), h = b.help[at] || null;
+  const r = b.rooms[at], p = roomPhase(b, at, now), h = b.help[at] || null, tm = (b.time || {})[at] || null;
   const notes = [b.notes.each[at] ? { to: 'room', body: b.notes.each[at].body, at: b.notes.each[at].at } : null, b.notes.all ? { to: 'all', body: b.notes.all.body, at: b.notes.all.at } : null]
     .filter(Boolean).sort((x, y) => y.at - x.at);
   const i = r.members.indexOf(pid), q = questionOf(b, at), mineNow = q && q.by === 'each' && b.each && b.each[at] && b.each[at][pid];
   return {
-    on: true, at, name: r.name, prompt: r.prompt, endsAt: b.endsAt, phase: p.phase, because: p.because, back: b.back,
+    on: true, at, name: r.name, prompt: r.prompt, endsAt: roomEndsAt(b, at), phase: p.phase, because: p.because, back: b.back, appMade: !!r.appMade,
     with: r.names.filter((n, k) => r.members[k] !== pid && n), mine: i >= 0, host: room.hostName || '', title: room.title || '',
     notes, help: h ? { mine: h.by === pid, going: h.going ? h.going.name || 'Your leader' : null } : null,
+    time: tm ? { mine: tm.by === pid } : null,
     mark: markOut(b.marks[at]), canMark: p.phase === 'running', board: b.board || null,
     question: questionOut(q), answer: answerOut(b, at, true), canAnswer: p.phase === 'running',
     myAnswer: mineNow ? Object.assign({}, mineNow.a) : null,
@@ -1087,6 +1103,9 @@ export function hostRooms(room, presence) {
   const back = b.ended ? b.rooms.map(() => []) : b.rooms.map((r, i) => r.members.filter((id) => b.seen[i + ':' + id] && here[i].indexOf(id) < 0 && main.has(id)));
   const help = Object.keys(b.help).map(Number).filter((i) => b.rooms[i]).map((i) => ({ room: i, by: b.help[i].by, name: b.help[i].name, at: b.help[i].at, going: b.help[i].going ? b.help[i].going.name : null }))
     .sort((x, y) => x.at - y.at);
+  // Rooms asking for more time (Open rooms, rule 21), oldest first.
+  const time = Object.keys(b.time || {}).map(Number).filter((i) => b.rooms[i]).map((i) => ({ room: i, by: b.time[i].by, name: b.time[i].name, at: b.time[i].at }))
+    .sort((x, y) => x.at - y.at);
   // Each room's thread, and who has answered, for the host alone.
   const threads = b.rooms.map((r, i) => threadOut(b, i));
   const answered = b.rooms.map((r, i) => Object.values((b.each && b.each[i]) || {}).map((x) => x.name || 'Someone'));
@@ -1097,17 +1116,19 @@ export function hostRooms(room, presence) {
   const wb = b.rooms.map((r, i) => (b.wb && b.wb[i] ? { id: b.wb[i].id, a: Object.assign({}, b.wb[i].a), at: b.wb[i].at } : null));
   const wbSends = {};
   wb.forEach((w) => { const s = w && b.sends && b.sends[w.id]; if (s) wbSends[w.id] = { title: s.title, blocks: s.blocks }; });
-  return { here, back, help, seen: Object.assign({}, b.seen), threads, answered, answerBy, kept, wb, wbSends };
+  return { here, back, help, time, seen: Object.assign({}, b.seen), threads, answered, answerBy, kept, wb, wbSends };
 }
 
 function applyBreakout(room, who, m, now, isHost) {
   const b = room.breakout, t = m.t, p = breakoutPhase(b, now);
-  const hostOnly = ['roomsBack', 'roomsMore', 'roomsNote', 'roomsGoing', 'roomsDone', 'roomsUp', 'roomsReply', 'roomsSend'];
+  const hostOnly = ['roomsBack', 'roomsMore', 'roomsNote', 'roomsGoing', 'roomsDone', 'roomsUp', 'roomsReply', 'roomsSend', 'roomsTimeNo'];
   if (hostOnly.includes(t) && !isHost) return { error: 'Only the host can do that.' };
   if (!b) return { error: 'There are no breakout rooms.' };
   // A launch kept from before answers and threads existed starts them empty.
-  b.answers = b.answers || {}; b.each = b.each || {}; b.thread = b.thread || {}; sendsOf(b);
+  b.answers = b.answers || {}; b.each = b.each || {}; b.thread = b.thread || {}; b.time = b.time || {}; sendsOf(b);
   const at =(v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n < b.rooms.length ? n : -1; };
+  // What a room's own panels do follows that room's clock (Open rooms, rule 21).
+  const mineOpen = (i) => roomPhase(b, i, now).phase === 'running';
   switch (t) {
     // Call everyone back gives the rooms thirty seconds to finish, as Meet's
     // own breakouts do; with thirty seconds or less left, it is at once.
@@ -1117,9 +1138,35 @@ function applyBreakout(room, who, m, now, isHost) {
       else b.called = now;
       return { room: true };
     }
+    // Add 5 minutes: to every room, or (room given) to one room that asked
+    // for more time, which then keeps its own clock and is not ended at this
+    // call back (Open rooms, rule 21).
     case 'roomsMore': {
+      if (m.room != null) {
+        const i = at(m.room);
+        if (i < 0 || !mineOpen(i)) return { error: 'That room has closed.' };
+        b.rooms[i].endsAt = Math.max(roomEndsAt(b, i) || 0, now) + BREAKOUT.moreS * 1000;
+        delete b.time[i];
+        return { room: true };
+      }
       if (p.phase !== 'running') return { error: 'The rooms are coming back.' };
       b.endsAt = Math.max(b.endsAt || 0, now) + BREAKOUT.moreS * 1000;
+      b.rooms.forEach((r) => { if (r.endsAt != null && r.endsAt <= b.endsAt) r.endsAt = null; });
+      return { room: true };
+    }
+    // Ask for more time: one ask a room; only who asked takes it back, and
+    // the host answers with Add 5 minutes for that room or Not now.
+    case 'roomsTime': {
+      const i = who.room == null ? -1 : at(who.room);
+      if (i < 0 || !mineOpen(i)) return { error: 'Your room is not open.' };
+      const k = b.time[i];
+      if (m.on === false) { if (k && k.by === who.pid) delete b.time[i]; return { room: true }; }
+      if (!k) b.time[i] = { by: who.pid, name: line(who.name, LIMITS.name), at: now };
+      return { room: true };
+    }
+    case 'roomsTimeNo': {
+      const i = at(m.room);
+      if (i >= 0) delete b.time[i];
       return { room: true };
     }
     // A message to every room, or to one room; the newest of each stays.
@@ -1134,7 +1181,7 @@ function applyBreakout(room, who, m, now, isHost) {
     // Ask your leader to come: one call per room; only who asked takes it back.
     case 'roomsHelp': {
       const i = who.room == null ? -1 : at(who.room);
-      if (i < 0 || p.phase !== 'running') return { error: 'Your room is not open.' };
+      if (i < 0 || !mineOpen(i)) return { error: 'Your room is not open.' };
       const h = b.help[i];
       if (m.on === false) { if (h && h.by === who.pid) delete b.help[i]; return { room: true }; }
       if (!h) b.help[i] = { by: who.pid, name: line(who.name, LIMITS.name), at: now, going: null };
@@ -1157,7 +1204,7 @@ function applyBreakout(room, who, m, now, isHost) {
     case 'roomsMark': {
       const i = who.room == null ? -1 : at(who.room);
       if (i < 0) return { error: 'Your room is not open.' };
-      if (p.phase !== 'running') return { error: 'The rooms have been called back.' };
+      if (!mineOpen(i)) return { error: 'The rooms have been called back.' };
       const text = text_(m.text);
       if (!text) delete b.marks[i]; else b.marks[i] = { text, by: who.pid, name: line(who.name, LIMITS.name), at: now };
       return { room: true };
@@ -1169,7 +1216,7 @@ function applyBreakout(room, who, m, now, isHost) {
     case 'roomsAnswer': {
       const i = who.room == null ? -1 : at(who.room);
       if (i < 0) return { error: 'Your room is not open.' };
-      if (p.phase !== 'running') return { error: 'The rooms have been called back.' };
+      if (!mineOpen(i)) return { error: 'The rooms have been called back.' };
       const q = questionOf(b, i);
       if (!q) {
         const words = text_(m.body);
@@ -1227,7 +1274,7 @@ function applyBreakout(room, who, m, now, isHost) {
     case 'roomsWb': {
       const i = who.room == null ? -1 : at(who.room), w = i >= 0 ? workbookOf(b, i) : null;
       if (!w) return { error: 'Your room has no workbook.' };
-      if (p.phase !== 'running') return { error: 'The rooms have been called back.' };
+      if (!mineOpen(i)) return { error: 'The rooms have been called back.' };
       const blk = w.blocks.find((x) => x.key === m.key);
       const v = blk && blk.type !== 'text' ? wbValue(blk, m.value) : null;
       if (v == null) return { error: 'That answer could not be read.' };

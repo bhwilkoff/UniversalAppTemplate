@@ -801,7 +801,8 @@
       S.roomCard(box, {
         name: b.name, prompt: b.prompt, endsAt: iso(b.endsAt),
         messages: RP ? RP.roomMessages(thread, b.host || 'Your leader') : null,
-        extra: [sentBox(b), stageBox(), answerBox(b), helpBox(b)], wayBack: b.back ? mainUrl : null,
+        extra: [sentBox(b), stageBox(), answerBox(b), helpBox(b), timeBox(b, c)], wayBack: b.back ? mainUrl : null,
+        mainUrl: mainUrl, endsCall: !!b.appMade,
         say: function (body) { sendUp({ t: 'roomsSay', body: body }); return Promise.resolve(null); },
         sayFull: RP ? (b.thread || []).length >= RP.LIMITS.thread : false
       });
@@ -881,6 +882,20 @@
       wrap.appendChild(btn('Ask your leader to come', 'tonal', function () { sendUp({ t: 'roomsHelp', on: true }); }));
       return wrap;
     }
+    // Ask for more time (Open rooms, rule 21), in the room's last two
+    // minutes: one ask a room, taken back only by who asked. The host's Add 5
+    // minutes for this room gives it its own clock.
+    function timeBox(b, c) {
+      if (!c || c.done || c.left > 120) return null;
+      var wrap = el('div', 'actions signal-more-time');
+      if (b.time) {
+        wrap.appendChild(el('p', 'small', 'Your leader has been asked for more time.'));
+        if (b.time.mine) wrap.appendChild(btn('Take it back', 'text small', function () { sendUp({ t: 'roomsTime', on: false }); }));
+        return wrap;
+      }
+      wrap.appendChild(btn('Ask for more time', 'tonal', function () { sendUp({ t: 'roomsTime', on: true }); }));
+      return wrap;
+    }
     // The room answers what it was asked, the way it was asked (B2; it
     // replaces the mark): asked of each person, everyone answers; asked of
     // the room, one answer anyone in it changes until the call back; with only
@@ -929,7 +944,7 @@
       if (F && frameRole === 'guest') Array.prototype.forEach.call(F.el.querySelectorAll('[data-ends-at]'), tickLeft);
       if (inBreakout()) { var ph = bPhase(now), left = bview.endsAt ? bview.endsAt - now : Infinity; k = ph.phase + (left <= 30000 ? 't' : left <= 120000 ? 'w' : ''); }
       var bk = room && room.breakout;
-      if (bk && isHost()) { var l2 = bk.endsAt ? bk.endsAt - now : Infinity; k += '|' + R.roomsPhase(bk, now).phase + (l2 <= 31000 ? 'n' : '') + Math.floor(now / 15000); }
+      if (bk && isHost()) { endRoomCalls(); var l2 = bk.endsAt ? bk.endsAt - now : Infinity; k += '|' + R.roomsPhase(bk, now).phase + (l2 <= 31000 ? 'n' : '') + Math.floor(now / 15000); }
       // Everyone else's card follows the rooms coming back when their time
       // runs out, which no message from the room says.
       else if (bk && room.on) k += '|' + R.roomsPhase(bk, now).phase;
@@ -946,12 +961,40 @@
         posts: RP, textOf: function (q, a) { return RP && LL ? LL.answerText(q, RP.toRow(q.kind, a)) : ''; } });
       return rows.map(function (r, i) {
         var key = bk.at + ':' + i, thread = (r.thread || []).map(function (m) { return { kind: m.from === 'leader' ? 'reply' : 'say', at: m.at }; });
+        // Ask for more time, and a room on its own clock (Open rooms, rule 21).
+        var tk = ((hostR && hostR.time) || []).filter(function (x) { return x.room === i; })[0], own = bk.rooms[i] && bk.rooms[i].ownEnds, BL = window.BreakoutsLib;
         return Object.assign({}, r, {
+          more: tk ? { who: tk.name || 'Someone', ago: BL ? BL.agoText(Date.now() - tk.at) : '',
+            add: function () { send({ t: 'roomsMore', room: i }); }, later: function () { send({ t: 'roomsTimeNo', room: i }); } } : null,
+          own: own && own > Date.now() ? 'More time, until ' + new Date(own).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null,
           unread: RP ? RP.unreadWords(RP.unread(thread, readAt[key] || 0)) : '',
           reply: R.roomsPhase(bk, Date.now()).phase !== 'ended' ? function (body) { send({ t: 'roomsReply', room: i, body: body }); readAt[key] = Date.now(); return Promise.resolve(null); } : null,
           replying: !!replying[key], onReplying: function (on) { replying[key] = on; }, onRead: function () { readAt[key] = Date.now(); },
           stage: function () { send({ t: 'roomsUp', room: i }); }
         });
+      });
+    }
+    // Countdown, then end room calls (Open rooms, rule 21; Ben, December 9,
+    // 2026): at each room's zero the host's panel ends that room's call if
+    // this panel made it, with the token that made it, once per room. The
+    // relay only keeps which calls the app made.
+    var callsTried = null, callsFor = null, callsEnding = false;
+    function endRoomCalls() {
+      var bk = room && room.breakout, B = window.BreakoutsLib;
+      if (!isHost() || !bk || bk.ended || !B || callsEnding) return;
+      var key = 'hs-open-room-calls-ended:' + o.code + ':' + bk.at;
+      if (callsFor !== key) { callsFor = key; callsTried = {}; try { callsTried = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {} }
+      var rooms = bk.rooms.map(function (r, i) { return { id: String(i), url: r.link, appMade: !!r.appMade, own: r.ownEnds || null }; });
+      var due = B.callsToEnd(rooms, { ends: bk.endsAt, called: !!bk.called }, callsTried, Date.now());
+      if (!due.length) return;
+      var D = window.MyDrive, token = D && D.held ? D.held({ meet: true }) : null;
+      callsEnding = true;
+      B.endCalls(D, token, due, callsTried).then(function (results) {
+        callsEnding = false;
+        try { sessionStorage.setItem(key, JSON.stringify(callsTried)); } catch (e) {}
+        results.forEach(function (r) { console.log('[open-room] room call ' + r.id + (r.ended ? ' ended' : ' still open: ' + r.why)); });
+        var words = B.endedWords(results, function (id) { return (bk.rooms[Number(id)] || {}).name || 'A room'; });
+        if (words) say(words);
       });
     }
     // Meet's own list of who is in each room's call, read with the token
@@ -1737,12 +1780,12 @@
           st.busy = false;
           // A launch that went some other way meanwhile is not sent again.
           if (senders[o.key] !== st || (room && room.groups)) return;
-          if (links) return launch(links);
+          if (links) return launch(links, true);
           st.open = true; st.said = B ? B.NO_CALLS : 'Paste a Meet link for each room.';
           paint();
         });
       });
-      function launch(links) { delete senders[o.key]; st.said = ''; st.view = null; o.sent(links); }
+      function launch(links, made) { delete senders[o.key]; st.said = ''; st.view = null; o.sent(links, made === true); }
       box.appendChild(go); box.appendChild(said);
       st.view = { paste: paste, said: said, go: go };
       paint();
@@ -1756,9 +1799,9 @@
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
       var back = backCheck(), ask = askRow();
       if (ask) box.appendChild(ask);
-      box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
+      box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links, made) {
         // The part's board goes with it, for every room's drawing to start from (Board templates, rule 7).
-        send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp), ask: askNow() });
+        send({ t: 'groups', links: links, made: made, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp), ask: askNow() });
         sendQueued();
       } }));
       var ls = relaySendBox(true, null);
@@ -1805,9 +1848,9 @@
       }
       n.addEventListener('change', function () { n.value = roomsFor(n.value); drawBoxes(); }); drawBoxes();
       [count, mins, boxes, back.label, askRow()].forEach(function (x) { if (x) form.appendChild(x); });
-      pane.appendChild(roomsSender({ key: 'tool', count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
+      pane.appendChild(roomsSender({ key: 'tool', count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links, made) {
         var c = links.length;
-        send({ t: 'groups', links: links, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c), ask: askNow() });
+        send({ t: 'groups', links: links, made: made, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c), ask: askNow() });
         sendQueued();
         setupPrompts = [];
         done();

@@ -977,7 +977,7 @@
       roomGroup: function () { return S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })[0] || null : null; },
       memberId: function () { return S.asMember || S.me.id; },
       roomShows: roomShowsBox, roomAnswer: roomAnswerBox,
-      roomStage: roomStageBox,
+      roomStage: roomStageBox, reloadRoom: function () { reloadGroups(); },
       // A card a leader shows goes on the main stage too, the one place
       // the whole call is looking (found in the loop's live Meet test: it
       // reached learners' panels and nowhere else).
@@ -3327,7 +3327,7 @@
   }
 
   // Anything a leader can do, a learner can ask for, and a leader decides.
-  var ASKS = { question: 'a question for everyone', card: 'a message on the stage', board: 'the board', breakouts: 'breakouts', other: 'their own question', help: 'you to come to their room' };
+  var ASKS = { question: 'a question for everyone', card: 'a message on the stage', board: 'the board', breakouts: 'breakouts', other: 'their own question', help: 'you to come to their room', time: 'more time in their room' };
   // What the leader's button does for each ask, in the words of what happens (doRequest).
   var DO_ASK = { question: 'Ask everyone', card: 'Put it on the stage', board: 'Put the board on the main stage', breakouts: 'Set up breakout rooms' };
   // The room a help request came from: the asker's breakout group.
@@ -3630,9 +3630,19 @@
     (S.requests || []).filter(function (r) { return r.state === 'waiting'; }).forEach(function (r) {
       // A row: who asks, what they ask under it, and the answers to it at its
       // foot; Not now is the familiar close icon.
-      var row = PC.row({ tag: 'div', icon: r.kind === 'help' ? 'hand-waving' : 'chat-centered-text', title: nameOf(r.user_id),
-        sub: r.kind === 'help' ? 'Asks you to come to ' + (r.body || 'their room') : r.kind === 'other' && r.body ? '\u201c' + r.body + '\u201d' : 'Asks for ' + ASKS[r.kind] + (r.body ? ': \u201c' + r.body + '\u201d' : ''), cls: 'p2-ask is-request is-wide' });
+      var row = PC.row({ tag: 'div', icon: r.kind === 'help' ? 'hand-waving' : r.kind === 'time' ? 'timer' : 'chat-centered-text', title: nameOf(r.user_id),
+        sub: r.kind === 'help' ? 'Asks you to come to ' + (r.body || 'their room') : r.kind === 'time' ? 'Asks for more time in ' + (r.body || 'their room')
+          : r.kind === 'other' && r.body ? '\u201c' + r.body + '\u201d' : 'Asks for ' + ASKS[r.kind] + (r.body ? ': \u201c' + r.body + '\u201d' : ''), cls: 'p2-ask is-request is-wide' });
       var acts = row.acts;
+      // Ask for more time (The rooms, rule 16): Add 5 minutes gives that room
+      // its own clock, and its call is not ended at this call back.
+      if (r.kind === 'time') {
+        var tg = helpGroup(r);
+        if (tg && S.breakouts && S.breakouts.moreTime) acts.appendChild(button('Add 5 minutes', 'tonal small', function () { S.breakouts.moreTime(tg.id, r.id); }));
+        acts.appendChild(button('Not now', 'icon small p2-ask-later', function () { decide(r, 'declined'); }));
+        box.appendChild(row);
+        return;
+      }
       // A learner's question is answered aloud, or put to everyone; "Do it"
       // meant nothing for a question (Ben, November 12, 2026).
       var helpRoom = r.kind === 'help' ? helpGroup(r) : null;

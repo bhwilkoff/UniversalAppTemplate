@@ -36,8 +36,34 @@
     if (!box) return;
     box.querySelectorAll('[data-ends]').forEach(function (s) {
       var c = K.countdown(s.getAttribute('data-ends'), now, coarse);
-      if (c) s.textContent = (s.getAttribute('data-prefix') || '') + c.text;
+      if (c) s.textContent = s.hasAttribute('data-bare') ? K.clock(c.left) : (s.getAttribute('data-prefix') || '') + c.text;
     });
+  }
+  // The way back to the main call, through /back/, which asks the room's tab
+  // to move to the main call so the person is in one call; Meet refuses, and
+  // then it opens the call in a new tab (C2, measured December 9, 2026). The
+  // opener must stay, so no noopener.
+  function wayBackLink(url, primary) {
+    var back = primary ? link('Back to the main call', 'primary', url, { rank: 3 }) : link('Back to the main call', 'outline', url);
+    var code = (/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(url) || [])[1];
+    if (code) back.addEventListener('click', function (e) { if (root.open('/back/?to=' + code, 'hs-back')) e.preventDefault(); });
+    var way = el('div', 'actions');
+    way.appendChild(back);
+    return way;
+  }
+  // "Back to the main call in 0:30. This room's call ends then." (The rooms,
+  // rule 16). The time ticks with the card's clock, and the second sentence
+  // is there only when it is true.
+  function countdownLine(endsAt, left, endsCall) {
+    var BL = root.BreakoutsLib, p = el('p', 'signal-countdown');
+    var time = BL ? BL.countdownTime(left) : K.clock(left);
+    var words = BL ? BL.countdownWords(left, endsCall) : 'Back to the main call in ' + time + '.';
+    var at = words.indexOf(time), span = el('span', 'signal-clock', time);
+    span.setAttribute('data-ends', endsAt); span.setAttribute('data-bare', '');
+    p.appendChild(document.createTextNode(words.slice(0, at)));
+    p.appendChild(span);
+    p.appendChild(document.createTextNode(words.slice(at + time.length)));
+    return p;
   }
 
   // A breakout room's card, in the room's own call (ADDON-DESIGN.md,
@@ -46,14 +72,20 @@
   // what the panel adds (recording, help, what the room shows), and the way
   // back. A cohort's panel and an open room's panel both draw it here.
   // v: { name, prompt, endsAt (ISO), notes: [{ label, body }], extra: [node],
-  // wayBack: url or null }
+  // wayBack: url or null, mainUrl: the main call, endsCall: the app ends
+  // this room's call at zero }
   function roomCard(box, v) {
     var now = Date.now(), coarse = reduced(), c = v.endsAt ? K.countdown(v.endsAt, now, coarse) : null;
+    // The thirty seconds before the call back (The rooms, rule 16): the
+    // countdown's words, and the way back as the card's one filled button,
+    // whether or not learners could come back early.
+    var soon = !!(c && !c.done && c.left <= 30 && v.mainUrl);
     if (v.name) box.appendChild(el('p', 'p2-label', 'Your room'));
     box.appendChild(el('p', 'signal-title', v.name || 'You are in your room'));
     if (v.prompt) box.appendChild(el('p', 'signal-prompt', v.prompt));
     if (v.endsAt) box.appendChild(el('p', 'signal-time')).appendChild(clockFor(v.endsAt, now, coarse, ''));
-    if (c && c.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main room when the clock reaches zero.'));
+    if (soon) { box.appendChild(countdownLine(v.endsAt, c.left, !!v.endsCall)); box.appendChild(wayBackLink(v.mainUrl, true)); }
+    else if (c && c.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main room when the clock reaches zero.'));
     else if (c && c.warn) box.appendChild(el('p', null, 'Two minutes left: finish the thought you are on, and save what your room made.'));
     (v.notes || []).forEach(function (note) {
       var n = el('div', 'signal-note');
@@ -72,15 +104,7 @@
     }
     (v.extra || []).forEach(function (x) { if (x) box.appendChild(x); });
     if (v.say) box.appendChild(sayForm(v.say, v.sayFull));
-    if (v.wayBack) {
-      var way = el('div', 'actions'), back = link('Back to the main room', 'outline', v.wayBack);
-      // Through /back/, which asks the room's tab to move to the main call so
-      // the person is in one call; Meet may refuse, and then it opens the call
-      // (C2, measured December 9, 2026). The opener must stay, so no noopener.
-      var code = (/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(v.wayBack) || [])[1];
-      if (code) back.addEventListener('click', function (e) { if (root.open('/back/?to=' + code, 'hs-back')) e.preventDefault(); });
-      way.appendChild(back); box.appendChild(way);
-    }
+    if (v.wayBack && !soon) box.appendChild(wayBackLink(v.wayBack, false));
   }
   // A message in the room: its icon, who it is from and when, and its words.
   function messageCard(m, tag, cls) {
@@ -125,7 +149,7 @@
     box.appendChild(el('p', null, v.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
     var acts = el('div', 'actions');
     // Where to be outranks every other filled button (Controls in the panel, rule 12).
-    if (v.mainUrl) acts.appendChild(link('Back to the main room', 'primary', v.mainUrl, { rank: 3 }));
+    if (v.mainUrl) acts.appendChild(link('Back to the main call', 'primary', v.mainUrl, { rank: 3 }));
     else acts.appendChild(el('p', 'small', 'The main room is the session’s own Meet call.'));
     box.appendChild(acts);
     if (v.inRoom) box.appendChild(el('p', 'small', 'Then leave this room.'));
@@ -162,9 +186,11 @@
         db.from('room_recording_declines').select('group_id').eq('group_id', here.id),
         opts.teaching ? Promise.resolve({ data: [] }) : db.from('live_requests').select('id, user_id, going_by').eq('session_id', opts.session.id).eq('kind', 'help').eq('state', 'waiting').eq('body', String(here.name || 'A room').slice(0, 200)),
         // The room's thread (B4): what it sent its leaders, and their replies.
-        db.from('room_posts').select('id, kind, user_id, body, created_at').eq('group_id', here.id).in('kind', ['say', 'reply']).order('created_at')
-      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [], help: r[2].error ? [] : r[2].data || [], thread: r[3].error ? [] : r[3].data || [] }; }, function () { return { recs: [], declined: [], help: [], thread: [] }; })
-        : Promise.resolve({ recs: [], declined: [], help: [], thread: [] });
+        db.from('room_posts').select('id, kind, user_id, body, created_at').eq('group_id', here.id).in('kind', ['say', 'reply']).order('created_at'),
+        // The room's Ask for more time, while it waits (The rooms, rule 16).
+        opts.teaching ? Promise.resolve({ data: [] }) : db.from('live_requests').select('id, user_id').eq('session_id', opts.session.id).eq('kind', 'time').eq('state', 'waiting').eq('body', String(here.name || 'A room').slice(0, 200))
+      ]).then(function (r) { return { recs: r[0].error ? [] : r[0].data || [], declined: r[1].error ? [] : r[1].data || [], help: r[2].error ? [] : r[2].data || [], thread: r[3].error ? [] : r[3].data || [], time: r[4].error ? [] : r[4].data || [] }; }, function () { return { recs: [], declined: [], help: [], thread: [], time: [] }; })
+        : Promise.resolve({ recs: [], declined: [], help: [], thread: [], time: [] });
       return Promise.all([Promise.all(reads), roomReads]).then(function (both) {
         var res = both[0];
         if (res[0].error) return;
@@ -173,7 +199,8 @@
         note = res[1].error ? undefined : res[1].data;
         if (res[2] && !res[2].error) saved = res[2].data || [];
         roomRec = both[1];
-        seen = JSON.stringify([rows, saved, note, roomRec]);
+        if (timeAsked && !(roomRec.time || []).some(function (x) { return x.id === timeAsked.id; })) timeAsked = null;
+        seen =JSON.stringify([rows, saved, note, roomRec]);
         // Redraw in full only when something changed, so a nudge that
         // changed nothing never moves anyone's focus.
         draw(seen !== before);
@@ -191,7 +218,7 @@
       st = K.state(rows, now);
       var w = K.where(st, now, coarse), sc = K.screen(st, now, coarse);
       var next = [w && w.kind, w && w.because, w && w.warn, w && w.signal.id, st.card && st.card.id, st.note && st.note.id, Object.keys(st.roomNotes || {}).map(function (k) { return st.roomNotes[k].id; }).join(','), asked && asked.id, st.stage && st.stage.id,
-        st.recording && st.recording.id, st.talk && st.talk.id, note && note.teacher_talk_share, sc && sc.kind, sc && sc.clock && sc.clock.done, coarse, roomRecSig()].join('|');
+        st.recording && st.recording.id, st.talk && st.talk.id, note && note.teacher_talk_share, sc && sc.kind, sc && sc.clock && sc.clock.done, coarse, roomRecSig(), roomSig(now)].join('|');
       if (force || next !== sig) {
         sig = next;
         if (m.recording) drawRecording();
@@ -205,7 +232,22 @@
         updateClocks(now, coarse);
       }
       clearTimeout(tickTimer);
-      tickTimer = setTimeout(function () { draw(false); }, K.nextTick(st, now, coarse));
+      var rc = roomClock(now);
+      tickTimer = setTimeout(function () { draw(false); }, rc && rc.own && rc.running ? 1000 : K.nextTick(st, now, coarse));
+    }
+    // This room's clock, in a room's own call (The rooms, rule 16): a room
+    // its leader gave more time keeps its own end. null outside a room.
+    function roomClock(now) {
+      var here = opts.inRoom && opts.inRoom() && opts.roomGroup ? opts.roomGroup() : null, BL = root.BreakoutsLib;
+      if (!here || !BL) return null;
+      return BL.roomClock(st.rooms ? st.rooms.ends_at : null, !!st.together, here.ends_at, now);
+    }
+    // Changes when the room card must be drawn again: its own clock starts
+    // or runs out, the last thirty seconds begin, or a time request changes.
+    function roomSig(now) {
+      var rc = roomClock(now), here = rc && opts.roomGroup();
+      if (!rc) return '';
+      return [rc.own, rc.running, rc.ends, rc.left != null && rc.left <= 30, rc.left != null && rc.left <= 120, here.app_made, (roomRec.time || []).map(function (x) { return x.id; }).join(','), timeAsked && timeAsked.id].join(',');
     }
 
     function updateClocks(now, coarse) {
@@ -249,6 +291,29 @@
         var who = opts.memberId ? opts.memberId() : opts.meId;
         db.from('live_requests').insert({ cohort_id: opts.cohort.id, session_id: opts.session.id, user_id: who, kind: 'help', body: String(group.name || 'A room').slice(0, 200) })
           .select('id').single().then(function (r) { if (!r.error) { asked = { id: r.data.id, groupId: group.id }; draw(true); } });
+      }));
+      return wrap;
+    }
+    // Ask for more time (The rooms, rule 16): a request to the leader, offered
+    // in the room's last two minutes. A leader who answers with Add 5 minutes
+    // gives this room its own clock, and its call is not ended at this call back.
+    var timeAsked = null;
+    function timeControl(rc) {
+      var group = opts.roomGroup ? opts.roomGroup() : null;
+      if (!group || opts.teaching || !rc || !rc.running || rc.left == null || rc.left > 120) return null;
+      var wrap = el('div', 'actions signal-more-time');
+      var who0 = opts.memberId ? opts.memberId() : opts.meId;
+      var waiting = (roomRec.time || [])[0] || (timeAsked && timeAsked.groupId === group.id ? { id: timeAsked.id, user_id: who0 } : null);
+      if (waiting) {
+        wrap.appendChild(el('p', 'small', 'Your leader has been asked for more time.'));
+        if (waiting.user_id === who0) wrap.appendChild(button('Take it back', 'text small', function () {
+          db.from('live_requests').delete().eq('id', waiting.id).then(function () { timeAsked = null; refresh(); });
+        }));
+        return wrap;
+      }
+      wrap.appendChild(button('Ask for more time', 'tonal', function () {
+        db.from('live_requests').insert({ cohort_id: opts.cohort.id, session_id: opts.session.id, user_id: who0, kind: 'time', body: String(group.name || 'A room').slice(0, 200) })
+          .select('id').single().then(function (r) { if (!r.error) { timeAsked = { id: r.data.id, groupId: group.id }; refresh(); } });
       }));
       return wrap;
     }
@@ -335,7 +400,11 @@
       box.classList.toggle('is-back', !!(w && w.kind === 'back'));
       if (!w) return;
       var now = Date.now(), coarse = reduced();
-      if (w.kind === 'back') {
+      // A room its leader gave more time keeps running on its own clock after
+      // the call back, until its own zero (The rooms, rule 16).
+      var rc = roomClock(now), ownTime = !!(rc && rc.own && rc.running);
+      if (ownTime) { box.classList.remove('is-back'); box.classList.toggle('is-warn', rc.left <= 120); }
+      if (w.kind === 'back' && !ownTime) {
         stopRoomRecorder();
         backCard(box, { because: w.because, mainUrl: mainUrl, inRoom: !!(opts.inRoom && opts.inRoom()) });
         return;
@@ -357,9 +426,10 @@
         var thread = K.notesFor(st, here && here.id).map(function (note) { return { from: 'leader', name: note.created_by ? nm(note.created_by) : null, body: note.body, at: Date.parse(note.created_at) }; })
           .concat((roomRec.thread || []).map(function (p) { return { from: p.kind === 'reply' ? 'leader' : 'room', name: p.user_id ? (p.user_id === opts.meId ? 'You' : nm(p.user_id)) : null, body: p.body, at: Date.parse(p.created_at) }; }));
         roomCard(box, {
-          name: here && here.name, prompt: here && here.prompt, endsAt: w.signal.ends_at,
+          name: here && here.name, prompt: here && here.prompt, endsAt: rc && rc.ends != null ? new Date(rc.ends).toISOString() : w.signal.ends_at,
+          mainUrl: mainUrl, endsCall: !!(here && here.app_made),
           messages: RP ? RP.roomMessages(thread, 'Your leader') : null,
-          extra: [stage, answerBox, here ? roomRecordControl(here) : null, helpControl(), shows],
+          extra: [stage, answerBox, here ? roomRecordControl(here) : null, helpControl(), timeControl(rc), shows],
           say: here && !opts.teaching ? function (body) {
             return db.rpc('room_say', { room: here.id, body: body }).then(function (r) { if (r.error) return r.error.message; refresh(); return null; });
           } : null,
@@ -691,7 +761,11 @@
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_recording_declines', filter: 'cohort_id=eq.' + opts.cohort.id }, nudge);
       // A room's thread (B4): its own messages and its leaders' replies.
       channel.on('postgres_changes', { event: '*', schema: 'public', table: 'room_posts', filter: 'cohort_id=eq.' + opts.cohort.id }, function () { if (opts.roomGroup && opts.roomGroup()) nudge(); });
-      if (!opts.teaching) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'live_requests', filter: 'cohort_id=eq.' + opts.cohort.id }, function () { if (opts.roomGroup && opts.roomGroup()) nudge(); });
+      // A leader's answer to Ask for more time also gives the room its own
+      // end, so the room's row is read again with it (The rooms, rule 16).
+      if (!opts.teaching) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'live_requests', filter: 'cohort_id=eq.' + opts.cohort.id }, function () {
+        if (opts.roomGroup && opts.roomGroup()) { nudge(); if (opts.reloadRoom) opts.reloadRoom(); }
+      });
       poll(true);
       channel.subscribe(function (s) {
         if (s === 'SUBSCRIBED') { poll(false); refresh(); }
