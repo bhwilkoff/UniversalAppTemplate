@@ -1622,7 +1622,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 
 ### A. Plan and Meet consistency (Ben, December 9, verbatim)
 
-- [ ] **A1.** "If you create a calendar event and it generates a new meeting for the session, that should be the default session that should populate when you choose "Run in Meet." You should be able to create a separate testing session or a separate one from the calendar event, but the default should be to leverage the meeting you just created (if you created one)"
+- [x] **A1.** *(Verified live December 9 in the leader profile: the event was made with its Meet call, the card showed "On your calendar, Wed, Dec 30, 3:00 PM, with its call at meet.google.com/zvt-vsnw-nvv", and Run in Meet listed Join the session's call first.)* "If you create a calendar event and it generates a new meeting for the session, that should be the default session that should populate when you choose "Run in Meet." You should be able to create a separate testing session or a separate one from the calendar event, but the default should be to leverage the meeting you just created (if you created one)"
 - [ ] **A2.** "We should work to iterate upon the first page of the Plan interface. It still doesn't seem like the the right set of questions to ask someone as they are setting up a session. Ideally, those things on the first page of the Plan are the core components of a session that are fundamental to everyone understanding what the session is for and what they can expect. The pre-work section should also be upgraded to allow for attachment of Google Drive items or links. It should be well designed for the purpose and consistent with the look and feel of the icons we've been developing."
 - [ ] **A3.** "The title at the top of the screen seems almost hidden on the plan page. It should be obvious that this is the first thing to do when you are creating a session. (Also, When you create a calendar event, there should be a default title of the event that comes from the title of the session. I think this happens now, but because the title field wasn't obvious, it wasn't clear that it would happen that way.)"
   - From his first list: "The Session title in the plan page should remember the session title from the first page of your "plan" interface (I had to fill it out again)."
@@ -1798,3 +1798,14 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 
 ### Waiting on Ben (loop 2, updated)
 - **Open the benwilkoff@gmail.com Chrome profile and the test profiles** with the Claude extension, so the loop can verify A1 to A6, D1, D2, B1, and E1 to E2, and measure C2 before C1.
+
+**Tick L2-15 (December 9). Live checks begin.** Ben connected the leader profile (38101408) and said "You can use any and all profiles to check."
+- **Plan page in real Chrome, test file "(delete me) Loop 2 plan test":**
+  - The seven-field first page renders, and the header title stays in step with the big field.
+  - The invitation shows the purpose and "By the end, you will:". "Ends 4:00 PM" is right.
+- **A1 verified live:** Create a calendar event made the event with a Meet call; no consent screen, since the grant already existed. Run in Meet lists Join the session's call first.
+- **E1 cancel verified live:** two presses, "The event is cancelled.", and the event is gone from Google Calendar (a connector search finds nothing).
+- **Two bugs found live and fixed:**
+  - The web-address field's native URL check refused "humanshaped.org/path/". It is now a text field with no browser check, and PreworkLib checks it instead.
+  - The When row wrapped "for" and the select onto their own lines; they now sit on one row.
+- **Next:** check those two fixes once Pages serves them, then the add-on in a real Meet call for A4, A5, A6, B1, and D2.
