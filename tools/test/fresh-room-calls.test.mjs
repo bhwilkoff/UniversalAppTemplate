@@ -107,7 +107,9 @@ test('an open room\'s open tool sits in the one box the shared frame shows', () 
 });
 
 test('a Meet token asks only when a grant is missing', () => {
-  assert.match(read('assets/my-drive.js'), /requestAccessToken\(opt\.meet \? \{ prompt: '' \} : undefined\)/);
+  const src = read('assets/my-drive.js');
+  assert.match(src, /var quiet = opt\.meet \|\| framed\(\);/);
+  assert.match(src, /requestAccessToken\(quiet \? \{ prompt: '' \} : undefined\)/);
 });
 
 test('the plan editor asks for rooms and minutes, never Meet links', () => {

@@ -302,6 +302,22 @@ A `.humanshaped` file is plain JSON. The editor owns six top-level keys:
   run with no end saved reads Running now while its panel saved it in the
   last three hours, and No end saved after that, never a length that looks
   finished.
+- **The Drive connection is shared with the Meet panel, and nothing else**
+  (A7; Ben, December 9, 2026: "If the leader has already connected their
+  Google Drive in order to launch the session from Google Drive, is there
+  any way to avoid having them reconnect their Google Drive once in the
+  session?"). When this page, on humanshaped.org itself and not in a frame,
+  gets a token from Google, it keeps it for the tab as before and also in
+  this browser's storage for humanshaped.org (`hs-drive-shared`): the
+  token, when it expires, the grants it carries (install, Meet, calendar),
+  and the Google account it was asked for. It is kept only when every
+  permission Google gave is `drive.file`, `drive.install`,
+  `meetings.space.created`, or `calendar.events.owned`; a token that
+  carries any other is not kept. It lasts until Google's hour ends, and
+  is removed when it has expired or when a check finds it revoked. It
+  never leaves the browser: not through the relay, not through Supabase.
+  What the panel does with it is in ADDON-DESIGN.md, Google Drive in the
+  panel. *Check: `tools/test/drive-shared-token.test.mjs`.*
 
 ## Rules
 

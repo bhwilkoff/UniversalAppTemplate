@@ -699,6 +699,19 @@ The Session tab holds only what runs the session. The session file's rarer actio
 There is no Drive block at the foot of the Session tab, and no separate Open from my Drive, because Run another session lists the Drive sessions. This follows the pattern of a document's title with its File menu (Google Docs, Slides) and an add-on's overflow menu at the top of its panel. Ben, December 9, 2026: "it doesn't make sense to clutter the main session interface with actions that a typical leader is not going to do very often as they are running a session. We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
 
 
+## Google Drive in the panel, without connecting again (A7, December 9, 2026)
+
+Ben, December 9, 2026: "If the leader has already connected their Google Drive in order to launch the session from Google Drive, is there any way to avoid having them reconnect their Google Drive once in the session?"
+
+1. **The site's own token first.** Before the panel asks Google, `MyDrive.connect()` asks the browser for humanshaped.org's own storage and takes the token /plan/ kept there (PLAN-DESIGN.md, The file). It is used only while it has at least five minutes left, carries the grants the action needs, and, when the action names a Google account, was asked for that account. `MyDrive.held()` then returns it, so the breakouts' presence reads Meet with it too.
+2. **Only when the browser lends it.** The storage is asked for only when the browser lends it without a prompt (already granted to humanshaped.org, or third-party cookies allowed), because a prompt or a refusal can spend the click that Google's window needs. When the panel borrows the site's sign-in at its start, it takes the Drive token from that same storage at once. The clicks that try it are Show my Drive sessions, Connect Google Drive and Meet, and Send to breakouts (any launch that makes the rooms' calls).
+3. **Otherwise, Google, quietly.** The panel asks Google with an empty prompt and the account hint it has, so a leader who granted Drive before sees Google's window close itself, as today.
+4. **Nothing travels.** The token is never sent through the relay or Supabase, and the panel never writes it to the site's storage. It only takes it, and removes it there when it has expired or a check finds it revoked.
+
+Measured November 6, 2026 (Sign-in in Meet, above): Meet's frame refused the Storage Access request then, so rule 1 may not apply in Meet today, and rule 3 is what a leader sees until a real call shows otherwise.
+
+*Check: `tools/test/drive-shared-token.test.mjs`.*
+
 ## The open rooms' count (Ben, December 5, 2026; built December 9)
 
 The leader's count in a Drive session reads "2 open", and its answer meter reads "1 of 2 answered". Each carries the tooltip "Counts browser tabs with this session open, not people." The words no longer say "tabs" (Ben's choice: "2 open", with a tooltip, rather than "2 tabs open"). This amends Open rooms rule 20. *Check: tools/test/open-room-here-words.test.mjs.*

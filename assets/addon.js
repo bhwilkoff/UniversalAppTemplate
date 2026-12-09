@@ -97,6 +97,8 @@
         if (!quiet) { status.textContent = 'Your browser did not let the panel use it, so sign in with GitHub in a small window instead.'; $('[data-fallback]').hidden = false; }
         return null;
       }
+      // The same storage holds the Drive token /plan/ shared (A7).
+      if (window.MyDrive && window.MyDrive.adopt) window.MyDrive.adopt(store, {});
       var client = window.supabase.createClient(window.HUB.url, window.HUB.key, { auth: { storage: store } });
       return sessionOf(client).then(function (s) {
         if (s) { db = client; borrowed = true; return s; }
