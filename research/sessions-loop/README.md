@@ -1651,7 +1651,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
 
-- [ ] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time.
+- [x] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time. *(Verified December 9 at 3:13 PM in call uxw-jwzb-qbf: at the room's zero, the learner's room call ivn-rdes-gne showed "Your host ended the meeting for everyone".)*
 - [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
 - [ ] ~~**C3.**~~ *(Ben, December 9: not now. Left in the backlog.)* Voice notes both ways, recorded in a popup.
 - [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
@@ -2048,3 +2048,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 **Tick L2-41 (December 9). G1 done:** `G-survey-research.md` has 10 principles with sources, 11 questions (about 6 minutes), each with what its answer would change, leader toggles, anonymity options, and timing. Question 5's choices are now the five-part hour's names. Ben's choices for G2 are asked as multiple choice.
 
 **Tick L2-42 (December 9). G2 written:** DECISIONS.md "The end-of-cohort survey" and the PAGES.md rows. G1b, the review of the whole cohort for grounded questions and the F2 sweep, is running in the background. G3, the build, starts when it returns (one agent at a time).
+
+**Tick L2-43 (December 9). C1 verified in a real call.**
+- **What happened:** after Ben's account click, Send to breakouts made room call ivn-rdes-gne (2 minutes). The test learner joined it, and at zero Meet showed the learner "Your host ended the meeting for everyone". Ending by the space name works. The leader's panel showed no error line.
+- **Found on the way:** the first press waited on Google's chooser until it timed out, then quietly fell back to the paste-links box. A leader whose token expired needs to be told that Google is asking. Logged as **C1-a**.
+- **Still untested:** End breakouts mid-room.
+- **Cleanup:** both profiles closed.
+- **G1b returned** (see the next entry).

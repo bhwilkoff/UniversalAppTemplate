@@ -134,3 +134,25 @@ The confidential default, with the optional "May your leader talk with you about
 - Closing the loop: https://www.imperial.ac.uk/staff/tools-and-reference/quality-assurance-enhancement/student-surveys/good-practice-guidance/responding-to-student-feedback/
 - Small-group candor: https://www.otago.ac.nz/__data/assets/pdf_file/0016/312136/student-feedback-evaluating-small-groups-621216.pdf
 - Confidential feedback at ANU: https://services.anu.edu.au/learning-teaching/education-data/student-experience-of-learning-teaching-selt/confidential-selt-feedback
+
+## Grounding questions in the cohort (method)
+
+The generic set above works for any cohort, but learners answer best about what they lived through. A question that names a part of the hour in the abstract, like "which part should change first?", asks people to remember a structure they never noticed. A question about the afternoon an app would not open on the stage asks them to remember an event. Most of a survey should be the second kind, and only three or four questions should come from the generic set: the then-and-now pair, "what can you do now", and "one thing to change" last.
+
+### Turning a cohort's moments into questions
+
+1. **Read the record before writing anything.** Read every session's transcript and the leader's own debriefs, then what the site saved: in-session answers, pre-work, exchange replies, builds and their feedback, and which tools were used at all. Write a half page, week by week, of what actually happened.
+2. **Mark the moments that would change a decision.** A moment is worth a question when its answer could keep, cut, or redesign something. Good candidates are something that broke more than once, a tool that went unused, a part that ran long or got squeezed, a routine people named on their own, and help that happened off the platform. A moment that would change nothing gets no question, however vivid it was.
+3. **Count before you ask.** A count can turn a hunch into a question. If eleven builds drew no written feedback, ask where feedback would help, not whether people liked posting builds. If a tool was never used, leave it out. People cannot judge what they never touched.
+4. **Name things the way learners saw them.** Use the button and part titles from the screen, such as "Show my work", "Try each app", and "Write your next round". Never use internal names. Say when it happened if that helps memory ("in the last call", "when classmates tried your app").
+5. **Ask for the event, then offer the incident.** Use a choice question with item-specific answers about what usually happened, followed by an optional "What happened the last time…?" box (principles 2 and 3).
+6. **Keep one ask per question.** A routine with two halves, such as a plan said aloud and a round written for the agent, gets one question about the half whose answer would change something.
+7. **Write choices that more than one person could pick.** In a group of five, a choice only one learner could select, like an introduction only one of them received, names them, even under the confidential default (principle 10).
+8. **Note each question's moment and decision beside it.** For the leader's review, every question carries the moment it refers to and what its answer would change. A question that cannot fill in both is cut (principle 7).
+9. **Cut to time last.** Rank the grounded questions by the size of the decision behind them, then keep as many as fit under seven minutes with the generic three or four (principle 6). The ones that do not fit become optional questions the leader can turn on.
+
+### What the survey tool can do to help
+
+- **Start the leader from the record.** When a leader opens a new survey, show the cohort's counts: answers per session, exchange replies, builds and feedback, and which tools were used. Also show the session titles and part names, so grounded questions start from real words.
+- **Suggest grounded questions by fixed rules over the data** (not written by a model), for the leader to edit and approve. If a tool was never used, suggest dropping its question. If a recurring failure appears in debriefs, suggest an event question with an incident box. Never write the final wording without the leader.
+- **Keep a moment and decision field on every question,** visible only to leaders, so the survey can be read back against what it was meant to change.
