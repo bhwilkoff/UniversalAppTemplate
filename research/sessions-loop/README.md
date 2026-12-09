@@ -1857,3 +1857,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - B1 to B4 need a breakout launch with learners.
   - The rest of A4's renames.
 - **Cleaned up:** the activity was ended, I left the call, and the tab is closed.
+
+**Tick L2-20 (December 9, light; load about 12).** The About this session row now names what the first page still needs, or else when the session is. It redraws on title, purpose, outcome, and When changes. Plan tests 16/16; only the touched tests were run.

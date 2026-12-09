@@ -432,8 +432,13 @@
     drawHere();
   }
   function aboutLine() {
+    // What the first page still needs, else when the session is (PLAN-DESIGN.md).
     var a = about(plan.about), n = a.outcomes.filter(function (x) { return x.trim(); }).length;
-    return n ? n + (n === 1 ? ' outcome' : ' outcomes') + ', invitation' : 'Outcomes, invitation';
+    if (!(plan.title || '').trim()) return 'Needs a title';
+    if (!a.purpose) return 'Needs a purpose';
+    if (!n) return 'Needs what everyone will do';
+    var when = (extra.call && extra.call.start) || extra.when;
+    return when && window.PlanCalendar ? window.PlanCalendar.whenLine(when) : 'No time set';
   }
   function row(id, icon, title, sub, mins, fam, warn) {
     var li = el('li', 'plan-row' + (sel === id ? ' is-on' : ''));
@@ -1103,7 +1108,7 @@
     // everyone leaves with, who it is for, what to do before, what is good to
     // know, and when. What happens comes from the run of show.
     function optional(f) { var l = f.querySelector('.plan-label'); if (l) l.appendChild(el('span', 'plan-optional', ' (optional)')); return f; }
-    var pf = field('Purpose', text(a.purpose || '', 600, function (val) { a.purpose = val; paintInvite(); }, { long: true, rows: 2, placeholder: 'What will we figure out together?' }));
+    var pf = field('Purpose', text(a.purpose || '', 600, function (val) { a.purpose = val; paintInvite(); drawRail(); }, { long: true, rows: 2, placeholder: 'What will we figure out together?' }));
     pf.appendChild(el('span', 'plan-field-cue', 'A question you will explore together works well, like \u201cWhat makes a problem worth solving?\u201d'));
     box.appendChild(pf);
     var oh = el('div', 'plan-field');
@@ -1124,7 +1129,7 @@
     whenF.appendChild(el('span', 'plan-label', 'When'));
     var whenRow = el('div', 'plan-when-row');
     var whenIn = el('input'); whenIn.type = 'datetime-local'; whenIn.value = extra.when || ''; whenIn.setAttribute('aria-label', 'When the session starts');
-    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); paintEnds(); });
+    whenIn.addEventListener('change', function () { extra.when = whenIn.value || null; keep(); paintInvite(); paintEnds(); drawRail(); });
     var lenSel = el('select'); lenSel.setAttribute('aria-label', 'How long');
     LENGTHS.forEach(function (n) { var o = el('option', null, n + ' minutes'); o.value = n; if ((plan.length || 60) === n) o.selected = true; lenSel.appendChild(o); });
     lenSel.addEventListener('change', function () { plan.length = +lenSel.value; keep(); drawRail(); paintInvite(); paintEnds(); });
