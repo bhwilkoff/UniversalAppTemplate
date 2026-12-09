@@ -2098,3 +2098,9 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Test data:** "(delete me) Survey test" and its survey stay until then for that check, then get cleaned up.
 
 **Tick L2-48 (December 9). F4e done in the template.** See the backlog line. I committed to UniversalAppTemplate main and pushed. The US English and agent-file checks pass. The COURSE.md wording on 1.0 is marked "awaiting Ben's review" in a comment.
+
+**Tick L2-49 (December 9). F4d, part one: the session page links straight to the last session.**
+- **Built:** SESSION-DESIGN.md rule 12, and `session.js`. A session not yet held shows *Last session's recording*, or *Last session* if there is no recording, beside Join the call. Suite 1370/1370.
+- **Test data, labeled:** two sessions in "(delete me) Survey test", a past one with a recording link and a next one.
+- **Not seen yet:** the browser still had the cached page (`session.js?v=20261209t`), so I'll recheck next tick.
+- **Still to do for F4d:** the recording warning in the panel waits for F4a to merge, because it touches the same panel files.
