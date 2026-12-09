@@ -60,6 +60,7 @@ async function launchedAndEnded(h) {
   await h.press('Close the question');
   await h.press('Next: In groups');
   await h.press('Send to breakouts');
+  await h.press('Paste links instead');
   type(h, pasteBoxes(h)[0], LINK + '\nhttps://meet.google.com/ddd-eeee-fff');
   await h.press('Send to breakouts');
   assert.equal(h.relay.room.show, 'rooms', 'the first launch went');
@@ -76,15 +77,17 @@ test('a second launch’s paste box, its words, and what is typed in it outlast 
   await launchedAndEnded(h);
   await h.press('Send to breakouts');
   assert.equal(h.google.asked, 2);
-  assert.equal(pasteBoxes(h).length, 1, 'the box shows after Google’s chooser closed');
-  assert.match(h.text(), /Google could not make the calls/);
+  assert.equal(pasteBoxes(h).length, 0, 'a closed sign-in never opens the paste box by itself (C1-a)');
+  assert.match(h.text(), /Google’s sign-in was closed, so the rooms’ calls weren’t made\./);
+  await h.press('Paste links instead');
+  assert.equal(pasteBoxes(h).length, 1, 'the box shows when the host chooses it');
   pasteBoxes(h)[0].focus();
   // Someone joins (the room changes) and the debrief's clock ticks: both draw the card again.
   h.relay.guests.push({ id: 'g3', name: 'Cy' }); h.relay.flush();
   await h.advance(16000);
   assert.equal(pasteBoxes(h).length, 1, 'clicked into, the box is still there after a redraw');
   assert.ok(h.w.document.activeElement === pasteBoxes(h)[0], 'and still has the cursor');
-  assert.match(h.text(), /Google could not make the calls/, 'and its words');
+  assert.equal(h.buttons().some((b) => b.textContent.trim() === 'Try again'), false, 'Try again is put away once the box is chosen');
   type(h, pasteBoxes(h)[0], LINK);
   h.w.document.body.focus();
   await h.advance(46000);
@@ -106,15 +109,29 @@ test('while Google’s chooser is open, a redraw keeps the launch waiting, and a
   assert.equal(h.google.asked, 2);
   h.relay.guests.push({ id: 'g3', name: 'Cy' }); h.relay.flush();
   await h.advance(16000);
-  assert.match(h.text(), /Making a call for each room…/, 'the wait outlasts the redraw');
+  assert.match(h.text(), /Google is asking which account to use\./, 'the wait says Google is asking, and outlasts the redraw (C1-a)');
+  assert.doesNotMatch(h.text(), /Making a call for each room…/);
   const go = h.button('Send to breakouts');
   assert.ok(go.disabled, 'and the button stays held');
   go.disabled = false; go.click(); await h.advance(0);
   assert.equal(h.google.asked, 2, 'a press while waiting asks Google nothing');
   h.google.pending[0].rej(new Error('The Google window closed before Drive was connected.'));
   await h.advance(0);
-  assert.equal(pasteBoxes(h).length, 1, 'the answer reaches the card on screen, not the one drawn before');
-  assert.match(h.text(), /Google could not make the calls/);
+  assert.match(h.text(), /Google’s sign-in was closed, so the rooms’ calls weren’t made\./, 'the answer reaches the card on screen, not the one drawn before');
+  assert.equal(pasteBoxes(h).length, 0, 'and the paste box stays put away');
   await h.advance(46000);
   assert.equal(h.google.asked, 2, 'nothing asks again by itself');
+  await h.press('Try again');
+  assert.equal(h.google.asked, 3, 'Try again asks Google again');
+});
+
+test('a sign-in nobody answers times out, says the calls weren’t made, and offers Try again', async () => {
+  const h = session(['closed', 'pending']);
+  await launchedAndEnded(h);
+  await h.press('Send to breakouts');
+  await h.advance(91000);
+  assert.match(h.text(), /Google’s sign-in timed out, so the rooms’ calls weren’t made\./);
+  assert.equal(pasteBoxes(h).length, 0);
+  assert.ok(h.button('Try again'));
+  assert.equal(h.relay.room.breakout.ended != null, true, 'nothing launched');
 });

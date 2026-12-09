@@ -2,7 +2,8 @@
 // The event is made through Calendar's API with its own Google Meet call, so
 // the call is known and kept in the session file as its call, and Run in Meet
 // offers it first (Ben, December 9, 2026).
-//   PlanCalendar.event({ title, details, start, minutes, zone }) -> the event's body
+//   PlanCalendar.event({ title, details, start, minutes, zone, repeat }) -> the event's body
+//   PlanCalendar.rrule({ every: 1|2, count }) -> 'RRULE:FREQ=WEEKLY;…' or null
 //   PlanCalendar.callOf(event)  -> { meet, code, event, link, start } or null
 //   PlanCalendar.make(token, body, fetch) -> Promise<call>
 //   PlanCalendar.update(token, call, body, fetch) -> Promise<call>
@@ -14,8 +15,8 @@
     var start = new Date(o.start), mins = Math.max(5, Math.round(Number(o.minutes) || 60));
     if (isNaN(start)) throw new Error('Choose when the session starts first.');
     var end = new Date(start.getTime() + mins * 60000), zone = o.zone || 'UTC';
-    var guests = emails(o.guests);
-    return {
+    var guests = emails(o.guests), rule = rrule(o.repeat);
+    var body = {
       summary: String(o.title || '').trim() || 'Untitled session',
       description: String(o.details || ''),
       start: { dateTime: start.toISOString(), timeZone: zone },
@@ -27,6 +28,38 @@
       conferenceData: o.meetCode ? { conferenceId: o.meetCode, conferenceSolution: { key: { type: 'hangoutsMeet' } }, entryPoints: [{ entryPointType: 'video', uri: 'https://meet.google.com/' + o.meetCode, label: 'meet.google.com/' + o.meetCode }] }
         : { createRequest: { requestId: 'hs-plan-' + start.getTime().toString(36) + Math.random().toString(36).slice(2, 8), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
     };
+    // A series (E1): one event with one call, repeating on the host's clock.
+    if (rule) body.recurrence = [rule];
+    return body;
+  }
+
+  // A session that repeats (E1): every week or every two weeks, 2 to 20 times.
+  function repeatOf(r) {
+    var every = r && Number(r.every);
+    if (every !== 1 && every !== 2) return null;
+    return { every: every, count: Math.max(2, Math.min(20, Math.round(Number(r.count) || 2))) };
+  }
+  function rrule(r) {
+    r = repeatOf(r);
+    return r ? 'RRULE:FREQ=WEEKLY;INTERVAL=' + r.every + ';COUNT=' + r.count : null;
+  }
+  // The last session's date, counted on the host's own calendar: "Tue, Jan 19".
+  function lastDay(r, startLocal, locale) {
+    r = repeatOf(r);
+    var d = new Date(startLocal);
+    if (!r || !startLocal || isNaN(d)) return '';
+    d.setDate(d.getDate() + (r.count - 1) * 7 * r.every);
+    return d.toLocaleDateString(locale || undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  // Beside Repeats: "Last on Tue, Jan 19"
+  function lastLine(r, startLocal, locale) { var d = lastDay(r, startLocal, locale); return d ? 'Last on ' + d : ''; }
+  // "Every week, 6 sessions, the last on Tue, Jan 19"
+  function seriesLine(r, startLocal, locale) {
+    r = repeatOf(r);
+    if (!r) return '';
+    var out = (r.every === 1 ? 'Every week' : 'Every two weeks') + ', ' + r.count + ' sessions';
+    var d = lastDay(r, startLocal, locale);
+    return d ? out + ', the last on ' + d : out;
   }
 
   // Guests' addresses, each checked, lowercased, and kept once (at most 100).
@@ -60,9 +93,11 @@
       });
   }
   function make(token, body, f) { return send(f || root.fetch.bind(root), token, 'POST', API + '?conferenceDataVersion=1&sendUpdates=all', body); }
-  // An update keeps the event's call: only its title, invitation, and time change.
+  // An update keeps the event's call: only its title, invitation, time, and
+  // repeats change. It patches the series' own event, so it acts on every
+  // session in it; no repeats clears the RRULE.
   function update(token, call, body, f) {
-    var b = { summary: body.summary, description: body.description, start: body.start, end: body.end, attendees: body.attendees || [] };
+    var b = { summary: body.summary, description: body.description, start: body.start, end: body.end, attendees: body.attendees || [], recurrence: body.recurrence || [] };
     return send(f || root.fetch.bind(root), token, 'PATCH', API + '/' + encodeURIComponent(call.event) + '?conferenceDataVersion=1&sendUpdates=all', b);
   }
 
@@ -78,7 +113,7 @@
     return d.toLocaleString(locale || undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
 
-  var api = { event: event, emails: emails, callOf: callOf, make: make, update: update, cancel: cancel, whenLine: whenLine };
+  var api = { event: event, emails: emails, repeatOf: repeatOf, rrule: rrule, seriesLine: seriesLine, lastLine: lastLine, callOf: callOf, make: make, update: update, cancel: cancel, whenLine: whenLine };
   root.PlanCalendar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1800,7 +1800,7 @@
     var senders = {};
     function roomsSender(o) {
       var B = window.BreakoutsLib, box = el('div', 'open-add is-stack open-groups-send');
-      var st = senders[o.key] || (senders[o.key] = { open: false, text: '', said: '', busy: false, view: null });
+      var st = senders[o.key] || (senders[o.key] = { open: false, text: '', said: '', busy: false, view: null, missed: false });
       var paste = field('textarea', 'A Meet link for each room, one per line'); paste.rows = 3;
       paste.setAttribute('data-keep-focus', 'rooms-paste-' + o.key);
       paste.value = st.text;
@@ -1813,6 +1813,24 @@
         var v = st.view;
         if (!v) return;
         v.paste.hidden = !st.open; v.said.textContent = st.said; v.go.disabled = st.busy;
+        v.retry.hidden = !st.missed || st.busy;
+      }
+      // While Google asks, the line says so; a sign-in that was closed or
+      // timed out says the calls weren't made and offers Try again, with
+      // the paste box only as a choice (Open rooms, rule 11a; C1-a).
+      function makeCalls(n) {
+        st.missed = false; st.said = B ? B.MAKING : 'Making a call for each room…'; st.busy = true; paint();
+        var asked = B && window.MyDrive ? B.callsFor(window.MyDrive, n, { asking: function () { st.said = B.ASKING; paint(); }, making: function () { st.said = B.MAKING; paint(); } })
+          : Promise.resolve({ calls: true });
+        asked.then(function (r) {
+          st.busy = false;
+          // A launch that went some other way meanwhile is not sent again.
+          if (senders[o.key] !== st || (room && room.groups)) return;
+          if (r.links) return launch(r.links, true);
+          if (r.signin) { st.missed = true; st.said = B.signinWords(r.signin); return paint(); }
+          st.open = true; st.said = B ? B.NO_CALLS : 'Paste a Meet link for each room.';
+          paint();
+        });
       }
       var go = btn('Send to breakouts', 'primary', function () {
         if (st.busy) return;
@@ -1821,19 +1839,17 @@
         var got = st.open && B ? B.pastedRooms(pasted, n) : null;
         if (got && got.links) return launch(got.links);
         if (got) { st.said = got.line; return paint(); }
-        st.said = 'Making a call for each room…'; st.busy = true; paint();
-        (B && window.MyDrive ? B.makeCalls(window.MyDrive, n) : Promise.resolve(null)).then(function (links) {
-          st.busy = false;
-          // A launch that went some other way meanwhile is not sent again.
-          if (senders[o.key] !== st || (room && room.groups)) return;
-          if (links) return launch(links, true);
-          st.open = true; st.said = B ? B.NO_CALLS : 'Paste a Meet link for each room.';
-          paint();
-        });
+        makeCalls(n);
       });
+      var retry = el('div', 'actions');
+      retry.appendChild(btn('Try again', 'outline', function () { if (!st.busy) makeCalls(o.rooms()); }));
+      retry.appendChild(btn('Paste links instead', 'text', function () {
+        st.missed = false; st.open = true; st.said = ''; paint();
+        if (st.view) st.view.paste.focus();
+      }));
       function launch(links, made) { delete senders[o.key]; st.said = ''; st.view = null; o.sent(links, made === true); }
-      box.appendChild(go); box.appendChild(said);
-      st.view = { paste: paste, said: said, go: go };
+      box.appendChild(go); box.appendChild(said); box.appendChild(retry);
+      st.view = { paste: paste, said: said, go: go, retry: retry };
       paint();
       if (window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
       return box;

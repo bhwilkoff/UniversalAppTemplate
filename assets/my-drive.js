@@ -227,7 +227,12 @@
     if (usable(opt)) return Promise.resolve(held.token);
     if (!root.HUB || !root.HUB.googleClientId) return Promise.reject(new Error('Google is not set up on this site'));
     // In the Meet panel, the site's own token first; then Google, quietly.
-    return borrow(opt).then(function (token) { return token || ask(opt); });
+    // opt.asking: the caller says Google is asking (C1-a, ADDON-DESIGN.md).
+    return borrow(opt).then(function (token) {
+      if (token) return token;
+      if (opt.asking) opt.asking();
+      return ask(opt);
+    });
   }
   function ask(opt) {
     var email = opt.hint || (framed() ? lentHint() : null);
