@@ -4697,3 +4697,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 
 /* The welcome's purpose under the title (PLAN-DESIGN.md, About this session). */
 .stage-purpose { margin: 0; font-size: clamp(1.2rem, 3.4vmin, 2.25rem); font-weight: 400; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* Guests (PLAN-DESIGN.md, About this session). */
+.plan-guest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.plan-guest { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 0 0 var(--space-2); border: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); border-radius: 999px; }

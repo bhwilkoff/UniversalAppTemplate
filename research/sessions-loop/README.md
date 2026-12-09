@@ -1764,3 +1764,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Open rooms:** the relay keeps up to 8 parts' drawings (rooms Worker 719ad839, deployed before the push), and a re-run part no longer wipes its drawing.
 - **Tests:** 1255/1255.
 - **Not seen in a call yet.**
+
+**Tick L2-11 (December 9).** E1 guests, built:
+- **The field:** a Guests field under When takes checked email addresses as removable chips, kept in the file.
+- **What Calendar does:** the event's attendees are those guests. Google Calendar invites them on Create and tells them of each Update (`sendUpdates=all`).
+- **The button says what happens:** "Create the event and invite 3 people", or "Update the event and tell guests".
+- **Tests:** a new PlanCalendar test; 1256/1256.
+- **Still open in E1:** cancelling the event, and series.

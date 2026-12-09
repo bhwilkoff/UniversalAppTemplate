@@ -39,7 +39,7 @@ test('make posts to the primary calendar with conference data on, and returns th
   const c = await C.make('tok', C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), f);
   assert.equal(c.code, 'abc-defg-hij');
   assert.equal(calls[0].method, 'POST');
-  assert.match(calls[0].url, /calendars\/primary\/events\?conferenceDataVersion=1$/);
+  assert.match(calls[0].url, /calendars\/primary\/events\?conferenceDataVersion=1&sendUpdates=all$/);
 });
 
 test('update patches only title, invitation, and time, keeping the call', async () => {
@@ -54,4 +54,15 @@ test('update patches only title, invitation, and time, keeping the call', async 
 test('a refusal from Google is a sentence, and an event without a call is an error', async () => {
   await assert.rejects(C.make('t', C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), fake(403, { error: { message: 'Insufficient Permission' } }).f), /Google Calendar said Insufficient Permission/);
   await assert.rejects(C.make('t', C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), fake(200, { id: 'x' }).f), /without a Google Meet call/);
+});
+
+test('guests are checked, lowercased, kept once, and become the event’s attendees; Google emails them', async () => {
+  assert.deepEqual(C.emails('Ada@Example.org, bob@x.io; not-an-email <cy@z.co> ada@example.org'), ['ada@example.org', 'bob@x.io', 'cy@z.co']);
+  const b = C.event({ title: 'S', start: '2026-12-15T22:00:00Z', guests: ['a@x.org', 'bad'] });
+  assert.deepEqual(b.attendees, [{ email: 'a@x.org' }]);
+  const { f, calls } = fake(200, EV);
+  await C.make('t', b, f);
+  assert.match(calls[0].url, /sendUpdates=all/);
+  await C.update('t', { event: 'ev1' }, b, f);
+  assert.deepEqual(calls[1].body.attendees, [{ email: 'a@x.org' }]);
 });

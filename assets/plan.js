@@ -139,7 +139,7 @@
   // One save through MyDrive.save (PLAN-DESIGN.md, The file): it downloads
   // the file only when someone saved since `known`, and merges any copy it
   // meets here, including one that slipped in while this tab was writing.
-  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); }
+  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when', 'guests'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); }
   var CONFLICT = 'Someone else saved at the same moment, so this did not save. Your changes are kept and save again in ten seconds.';
   function saveNow() {
     if (saving) { again = true; return; }
@@ -1000,8 +1000,8 @@
   // session's call (extra.call) and is the first way to Run in Meet.
   var CAL = window.PlanCalendar;
   function zone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } }
-  function eventBody() { return CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone() }); }
-  function eventKey() { return JSON.stringify([(plan.title || '').trim(), invitation(), extra.when || '', plan.length || 60]); }
+  function eventBody() { return CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone(), guests: extra.guests || [] }); }
+  function eventKey() { return JSON.stringify([(plan.title || '').trim(), invitation(), extra.when || '', plan.length || 60, extra.guests || []]); }
   function calendarToken() {
     var opt = { hint: drive && drive.user, calendar: true };
     if (D.connected(opt)) return D.connect(opt);
@@ -1132,6 +1132,32 @@
     function paintEnds() { var d = extra.when ? new Date(extra.when) : null; ends.textContent = d && !isNaN(d) ? 'Ends ' + new Date(d.getTime() + (plan.length || 60) * 60000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''; }
     whenRow.appendChild(whenIn); whenRow.appendChild(el('span', null, 'for')); whenRow.appendChild(lenSel); whenRow.appendChild(ends);
     whenF.appendChild(whenRow); box.appendChild(whenF); paintEnds();
+    // Guests: the people Google Calendar invites when the event is made or
+    // updated (E1). Kept in the file, so co-editors see who is invited.
+    var gf = el('div', 'plan-field plan-guests');
+    gf.appendChild(el('span', 'plan-label', 'Guests'));
+    var glist = el('ul', 'plan-guest-list'), gform = el('form', 'plan-prework-link'), gin = el('input');
+    gin.type = 'text'; gin.inputMode = 'email'; gin.placeholder = 'Email addresses'; gin.setAttribute('aria-label', 'Guests to invite');
+    var gadd = el('button', 'btn-secondary small'); gadd.type = 'submit'; gadd.replaceChildren(U.icon('user-plus'), el('span', null, 'Add'));
+    gform.appendChild(gin); gform.appendChild(gadd);
+    function drawGuests() {
+      glist.replaceChildren();
+      (extra.guests || []).forEach(function (e, i) {
+        var li = el('li', 'plan-guest');
+        li.appendChild(el('span', null, e));
+        var rm = U.button('', 'plan-icon-button', function () { extra.guests.splice(i, 1); keep(); drawGuests(); paintInvite(); });
+        rm.appendChild(U.icon('x')); rm.setAttribute('aria-label', 'Remove ' + e); rm.title = 'Remove';
+        li.appendChild(rm); glist.appendChild(li);
+      });
+      glist.hidden = !(extra.guests || []).length;
+    }
+    gform.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var got = CAL.emails(gin.value);
+      if (!got.length) return said('No email address there.', 'problem');
+      extra.guests = CAL.emails((extra.guests || []).concat(got)); gin.value = ''; keep(); drawGuests(); paintInvite();
+    });
+    gf.appendChild(glist); gf.appendChild(gform); box.appendChild(gf); drawGuests();
 
     // The invitation, as the people coming will read it in their calendar.
     var inv = el('section', 'plan-invite'); inv.setAttribute('aria-label', 'Invitation');
@@ -1153,7 +1179,8 @@
     function paintInvite() {
       ct.textContent = (plan.title || '').trim() || 'Untitled session'; cd.textContent = invitation();
       var c = extra.call, changed = c && c.sent !== eventKey();
-      cal.replaceChildren(U.icon('calendar-blank'), el('span', null, c ? 'Update the event' : 'Create a calendar event'));
+      var ng = (extra.guests || []).length;
+      cal.replaceChildren(U.icon('calendar-blank'), el('span', null, c ? (ng ? 'Update the event and tell guests' : 'Update the event') : ng ? 'Create the event and invite ' + (ng === 1 ? '1 person' : ng + ' people') : 'Create a calendar event'));
       cal.hidden = !!c && !changed; cal.className = c ? 'btn-secondary' : 'btn-primary';
       open.hidden = !(c && c.link); if (c && c.link) open.href = c.link + (me ? (c.link.indexOf('?') < 0 ? '?' : '&') + 'authuser=' + encodeURIComponent(me) : '');
       onCal.hidden = !c; onCal.textContent = c ? 'On your calendar' + (c.start ? ', ' + CAL.whenLine(c.start) : '') + ', with its call at ' + c.meet.replace('https://', '') + '.' : '';
