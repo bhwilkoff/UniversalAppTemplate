@@ -1632,6 +1632,12 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **A6.** *(Verified live December 9: the Session file menu (folder icon) reads "In your Drive as (delete me) Loop 2 plan test", then Run another session, Edit the plan, and Save to my Drive. The Session tab ends with the run of show and slides, with no Drive block.)* "Why does "plan a whole session", Save to my Drive, and Open from my drive show at the bottom of the Session tab. [...] We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
   - Research first: how Meet add-ons and comparable tools put rare actions (account, file, plan) out of the running view. Then write the design rule, then build.
 
+- [ ] **A7.** Ben, December 9 (verbatim): "If the leader has already connected their Google Drive in order to launch the session from Google Drive, is there any way to avoid having them reconnect their Google Drive once in the session?"
+  - **Plan:** the plan page keeps its Drive token, which lasts up to one hour and covers `drive.file` plus `meet` once granted, where the panel can borrow it through the Storage Access API (as it already borrows the site sign-in). The panel uses it when it opens in the call.
+  - **Fallback:** a quiet token request (prompt none, with a login hint) on the panel's first click.
+  - **Never:** a token sent through the relay.
+  - **Verify:** Run in Meet from /plan/, then open the panel in the call; no second Connect.
+
 ### B. Breakouts: what travels between the rooms and the main call (BREAKOUT-MESSAGES.md, Ben's December 5 decisions)
 
 - [ ] **B1 (M1).** The room's question travels with the room: on the room card, and as the board's first note.
@@ -1657,7 +1663,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [ ] **D4.** Live test of the Drive records' near-limit warning.
 - [ ] **D5.** After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
 
-**Order:** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
+**Order (A7 added December 9, next after B5):** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
 
 ### E. Use everything the verified scopes allow (Ben, December 9, 2026)
 
