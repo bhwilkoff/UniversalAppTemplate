@@ -28,6 +28,8 @@
 //   MyDrive.space(token, body)        -> Promise<Meet space>   (breakout rooms' fresh calls)
 //   MyDrive.prepare()                 -> loads Google's sign-in early, so a later click opens its window at once
 //   MyDrive.held({ meet: true })      -> the kept token, or null; never asks
+//   MyDrive.callOf(session) / callWhere(call, code, now) / callFirst(files, calls, code) -> the session's own call in the list
+//   MyDrive.meetGet(token, url)       -> Promise<body>  (Meet's records of a call this app made; error.status)
 (function (root) {
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
   // Making a Meet call for Run in Meet (research-run-in-meet.md): asked for
@@ -149,7 +151,7 @@
       .then(function (r) {
         return r.text().then(function (t) {
           var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* not JSON */ }
-          if (!r.ok) throw new Error((j && j.error && j.error.message) || 'Drive answered ' + r.status);
+          if (!r.ok) { var err = new Error((j && j.error && j.error.message) || 'Drive answered ' + r.status); err.status = r.status; throw err; }
           return j;
         });
       });
@@ -182,6 +184,27 @@
   function markRun(token, id) {
     var props = {}; props[RUN] = String(Date.now());
     return call(token, 'PATCH', API + '/files/' + encodeURIComponent(id) + '?supportsAllDrives=true&fields=id', JSON.stringify({ appProperties: props }));
+  }
+  // The session's own call, from its calendar event (the file's `call`; ADDON-DESIGN.md,
+  // E5), or null.
+  function callOf(sess) {
+    var c = sess && sess.call;
+    return c && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(c.code || '') ? c : null;
+  }
+  // A listed session's line for its call: This call, in that very call;
+  // Your call: <time>, for a call no more than six hours past; else null.
+  function callWhere(c, code, now, locale, timeZone) {
+    if (!c) return null;
+    if (code && c.code === code) return 'This call';
+    var t = Date.parse(c.start || '');
+    if (!isFinite(t) || t < (now || Date.now()) - FRESH) return null;
+    return 'Your call: ' + new Date(t).toLocaleString(locale || undefined, Object.assign({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, timeZone ? { timeZone: timeZone } : {}));
+  }
+  // The session whose call this is comes first; the rest keep their order.
+  function callFirst(files, calls, code) {
+    if (!code) return files.slice();
+    var mine = files.filter(function (f) { var c = calls && calls[f.id]; return c && c.code === code; });
+    return mine.concat(files.filter(function (f) { return mine.indexOf(f) < 0; }));
   }
   // Where a listed session is, in a few words.
   function where(f) { return f.runNext ? 'Ready to run' : f.ownedByMe === false ? 'Shared with you' : 'In your Drive';
@@ -482,6 +505,13 @@
       return post(Object.assign({}, body, { config: c }));
     });
   }
+  // A read of Meet's records of a call this app made (meetings.space.created):
+  // breakout rooms' presence and Who came (assets/meet-presence.js, open-room.js).
+  // Only Meet's own address; an error carries Google's status.
+  function meetGet(token, url) {
+    if (!/^https:\/\/meet\.googleapis\.com\/v2\/conferenceRecords/.test(String(url || ''))) return Promise.reject(new Error('Not a Meet record'));
+    return call(token, 'GET', url);
+  }
   function title(f) { return String(f && f.name || '').replace(/\.(json|humanshaped)$/, ''); }
   // A copy of a session file, next to it, under drive.file (the copy is the
   // app's own file). A run that has used up the file's kept revisions moves
@@ -532,5 +562,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, space: space, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, space: space, meetGet: meetGet, callOf: callOf, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

@@ -36,7 +36,8 @@
     put(TALK, talk || '');
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
     put(RUNF, file.id || '');
-    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), parts: parts, at: null } : null;
+    var call = window.MyDrive ? window.MyDrive.callOf(sess) : null;
+    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), when: (call && call.start) || '', parts: parts, at: null } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
     if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
     return { plan: plan, talk: talk };
@@ -141,7 +142,7 @@
       }
       var chosen = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
       var startTitle = (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk);
-      send({ t: 'start', title: startTitle, goals: (plan && plan.goals) || [], purpose: (plan && plan.purpose) || '', keeps: !!runFile() && canKeep() });
+      send({ t: 'start', title: startTitle, goals: (plan && plan.goals) || [], purpose: (plan && plan.purpose) || '', when: (plan && plan.when) || '', keeps: !!runFile() && canKeep() });
       sendTalk(false);
       if (!stageUp() && !handed) openStage();
     }
@@ -177,6 +178,7 @@
       rk = { rec: rec, target: t, keeper: RR.keeper({ on: on, write: t.write }) };
       if (room.keeps !== on) send({ t: 'keeps', on: on });
       t.count();
+      watchRunMeet();
     }
     function partNow() { var p = plan && plan.at != null && plan.parts[plan.at]; return p ? { i: plan.at, title: p.title, kind: p.kind } : null; }
     function observe() {
@@ -191,8 +193,51 @@
       if (w) w.catch(function () {});
     }
     setInterval(keepTick, 15000);
+    // Who came, from Meet's own records of this call, when this app made it
+    // (ADDON-DESIGN.md, Who came, from Meet's own records, rule 4): once a
+    // minute while the run lasts, through MyDrive, with the Meet token the
+    // panel already holds, never asking. A refusal, or no record after ten
+    // minutes, stops it and leaves one line in the keep box.
+    var runMeet = { timer: null, run: null, failures: 0, reads: 0, found: false, quiet: false, joins: {} };
+    function meetKey() { return [runMeet.found, runMeet.quiet]; }
+    function watchRunMeet() {
+      var MA = window.MeetAttendance;
+      if (!rk || !MA || !window.MyDrive || !window.MyDrive.meetGet || runMeet.timer) return;
+      if (runMeet.run !== rk.rec.id) runMeet = { timer: null, run: rk.rec.id, failures: 0, reads: 0, found: false, quiet: false, joins: {} };
+      var ms = MA.runNext({ stopped: runMeet.quiet, found: runMeet.found, failures: runMeet.failures, startedAt: Date.parse(rk.rec.startedAt), now: Date.now() });
+      if (ms == null) { if (!runMeet.found && !runMeet.quiet) { runMeet.quiet = true; nowKey = null; drawNow(); } return; }
+      runMeet.timer = setTimeout(readRunMeet, runMeet.reads++ ? ms : 5000);
+    }
+    function readRunMeet() {
+      var MA = window.MeetAttendance, D = window.MyDrive, tok = D.held({ meet: true }), mine = rk, url = MA.recordsForCodeUrl(o.code);
+      runMeet.timer = null;
+      if (!mine || !isHost()) return;
+      if (!tok || !url) { runMeet.timer = setTimeout(readRunMeet, 60000); return; }
+      var started = Date.parse(mine.rec.startedAt);
+      D.meetGet(tok, url).then(function (b) {
+        var recs = MA.recordsDuring(b, started - 60 * 60000).slice(0, 5);
+        if (!recs.length) return null;
+        return Promise.all(recs.map(function (r) { return D.meetGet(tok, MA.allParticipantsUrl(r)); })).then(function (bodies) {
+          var all = { participants: [] };
+          bodies.forEach(function (x) { all.participants = all.participants.concat((x && x.participants) || []); });
+          return Promise.all(MA.needSessions(all, runMeet.joins).slice(0, 60).map(function (n) {
+            return D.meetGet(tok, MA.sessionsUrl(n)).then(function (sb) { MA.keepSessions(runMeet.joins, all, n, sb); });
+          })).then(function () { return MA.people(all, runMeet.joins); });
+        });
+      }).then(function (people) {
+        runMeet.failures = 0;
+        if (people && rk === mine) { RR.meet(mine.rec, people); if (!runMeet.found) { runMeet.found = true; nowKey = null; drawNow(); } }
+        watchRunMeet();
+      }, function (e) {
+        runMeet.failures += 1;
+        if (MA.afterError(e && e.status) === 'stop') { runMeet.quiet = true; nowKey = null; drawNow(); return; }
+        watchRunMeet();
+      });
+    }
+    function stopRunMeet() { clearTimeout(runMeet.timer); runMeet.timer = null; }
     function endRun() {
       if (!rk) return;
+      stopRunMeet();
       var r = rk; rk = null;
       put(RUN, '');
       var w = r.keeper.finish(r.rec, Date.now());
@@ -225,6 +270,7 @@
           window.MyDrive.connect().then(function () { t.count(); nowKey = null; drawNow(); if (confirmEnd) drawPeople(); }, function (e) { say(e.message); });
         }));
       } else if (on && t.error) box.appendChild(el('p', 'small', t.error));
+      if (on && runMeet.quiet && runMeet.run === rk.rec.id && window.MeetAttendance) box.appendChild(el('p', 'small', window.MeetAttendance.QUIET));
       // Drive keeps at most 200 revisions of a file forever, and each run's
       // final save keeps one: near the limit, the run can move to a copy.
       if (on && RR.nearLimit(t.kept)) {
@@ -387,9 +433,11 @@
         li.appendChild(b); ul.appendChild(li);
       }
       var on = !!room && room.on;
-      if (drive) drive.list.forEach(function (f) {
+      // The session's own call (ADDON-DESIGN.md, E5): This call first, else Your call: <time>.
+      if (drive) window.MyDrive.callFirst(drive.list, drive.calls || {}, o.code).forEach(function (f) {
         var title = window.MyDrive.title(f), current = on && held && held.id === f.id && !!plan;
-        row(title, window.MyDrive.where(f), current, function () {
+        var callLine = window.MyDrive.callWhere((drive.calls || {})[f.id], o.code, Date.now());
+        row(title, callLine || window.MyDrive.where(f), current, function () {
           said.textContent = 'Opening ' + title + '…';
           window.MyDrive.open(drive.token, f.id).then(function (sess) {
             var k = keep(sess, f, false);
@@ -421,7 +469,8 @@
       if (window.MyDrive && !drive) wrap.insertBefore(btn('Show my Drive sessions', 'outline', function () {
         said.textContent = 'Reading your Drive…';
         window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (l) {
-          drive = { token: token, list: l };
+          drive = { token: token, list: l, calls: {} };
+          readCalls(drive);
           said.textContent = l.length ? '' : 'No sessions in your Drive yet. Plan one at humanshaped.org/plan.';
           if (frameRole === 'lobby') { var typed = lobby && lobby.input.value; build('lobby'); if (typed != null) lobby.input.value = typed; }
           else { nowKey = null; drawNow(); }
@@ -436,6 +485,21 @@
       }
       wrap.appendChild(said);
       return wrap;
+    }
+    // Each listed session's own call, read from its file (MyDrive.open), the
+    // first twelve, three at a time; the list draws again once they are in.
+    function readCalls(d) {
+      var calls = d.calls, queue = d.list.slice(0, 12);
+      function one() {
+        var f = queue.shift();
+        if (!f) return Promise.resolve();
+        return window.MyDrive.open(d.token, f.id).then(function (s) { calls[f.id] = window.MyDrive.callOf(s); }, function () {}).then(one);
+      }
+      Promise.all([one(), one(), one()]).then(function () {
+        if (drive !== d || !Object.keys(calls).some(function (k) { return calls[k]; })) return;
+        if (frameRole === 'lobby') { var typed = lobby && lobby.input.value; build('lobby'); if (typed != null) lobby.input.value = typed; }
+        else { nowKey = null; drawNow(); }
+      });
     }
     // The running session's name, and the way to every other.
     function sessionBar(pane) {
@@ -471,7 +535,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), keepKey(), room.keeps]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -835,6 +899,7 @@
     function roomRowsNow() {
       var bk = room.breakout, readings = meetP ? meetP.readings() : null, RP = window.RoomPostsLib, LL = window.LiveLib;
       var rows = R.runRows(bk, hostR, readings ? R.meetTies(readings, bk) : null, Date.now(), { view: window.RoomsViewLib, breakouts: window.BreakoutsLib, hostName: room.hostName,
+        attendanceLib: window.MeetAttendance, attendance: meetP && meetP.attendance ? meetP.attendance() : null,
         posts: RP, textOf: function (q, a) { return RP && LL ? LL.answerText(q, RP.toRow(q.kind, a)) : ''; } });
       return rows.map(function (r, i) {
         var key = bk.at + ':' + i, thread = (r.thread || []).map(function (m) { return { kind: m.from === 'leader' ? 'reply' : 'say', at: m.at }; });
@@ -854,6 +919,7 @@
       if (!meetP) meetP = window.MeetPresence.start({
         groups: function () { return room && room.breakout && !room.breakout.ended ? R.roomsAsGroups(room.breakout) : []; },
         running: function () { return !!(room && room.breakout && R.roomsPhase(room.breakout, Date.now()).phase === 'running'); },
+        launchedAt: function () { return room && room.breakout ? room.breakout.at : null; },
         token: function () { return window.MyDrive.held({ meet: true }); },
         onChange: function () { drawNow(); }
       });
@@ -874,6 +940,7 @@
         var rows = BR.callBackRows(leftMs, function () { send({ t: 'roomsBack' }); }, [btn('Add 5 minutes', 'outline', function () { send({ t: 'roomsMore' }); })]);
         box.appendChild(rows[0]); if (rows[1]) box.appendChild(rows[1]);
         helpRows(box);
+        if (meetP && meetP.refused && meetP.refused() && window.MeetAttendance) box.appendChild(el('p', 'small breakouts-meet-quiet', window.MeetAttendance.QUIET));
         var ul = el('ul', 'breakouts-rooms');
         roomRowsNow().forEach(function (r) { ul.appendChild(BR.roomRow(r)); });
         box.appendChild(ul);

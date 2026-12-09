@@ -150,6 +150,30 @@
     return rec;
   }
 
+  // Who came, from Meet's own records, for a call this app made (ADDON-DESIGN.md,
+  // Who came, from Meet's own records): the name Meet shows and each join's
+  // minutes from the run's start; no account IDs. people: MeetAttendance.people().
+  function meet(rec, people) {
+    if (!rec || !Array.isArray(people)) return rec;
+    var t0 = when(rec.startedAt);
+    function m(t) { return Math.max(0, Math.floor((t - t0) / MIN)); }
+    rec.meet = { people: people.slice(0, 300).map(function (p) {
+      return { name: clip(p.name, 60) || 'Someone', joins: (p.spans || []).slice(0, 50).map(function (s) { return [m(s[0]), s[1] == null ? null : m(s[1])]; }) };
+    }) };
+    return rec;
+  }
+  // Past runs' Who came: each person with their times, in the reader's clock.
+  function came(run, locale, timeZone) {
+    var ps = run && run.meet && Array.isArray(run.meet.people) ? run.meet.people : [], t0 = when(run && run.startedAt);
+    function at(mn) { return new Date(t0 + mn * MIN).toLocaleTimeString(locale || 'en-US', Object.assign({ hour: 'numeric', minute: '2-digit' }, timeZone ? { timeZone: timeZone } : {})); }
+    return ps.map(function (p) {
+      var j = (p.joins || []).filter(function (x) { return Array.isArray(x); });
+      if (!j.length) return { name: p.name, line: '' };
+      var a = j[0][0], b = j[j.length - 1][1];
+      return { name: p.name, line: b == null ? 'From ' + at(a) : at(a) + ' to ' + at(b) };
+    });
+  }
+
   function finish(rec, now) { if (rec && !rec.endedAt) rec.endedAt = iso(now || Date.now()); return rec; }
 
   // The record as written: a copy without the panel's own keys, cut down in
@@ -298,7 +322,7 @@
       .slice().sort(function (a, b) { return when(b.startedAt) - when(a.startedAt); }).map(function (r) { return summary(r, now); });
   }
 
-  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
+  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, meet: meet, came: came, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RunRecord = lib;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

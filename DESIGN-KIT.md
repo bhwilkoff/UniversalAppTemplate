@@ -71,6 +71,8 @@ light and dark.
 | Show a website (an open room's tool; a website is any site shown on the main stage) | page, Page tool, embed |
 | Ask where people stand (the leader's tool for stances: Agree, Not sure, Disagree) | poll, vote, reactions |
 | A leader's tools say what they do to the room: Send to breakouts, Put up instructions, Put up the board, Start a timer, Feature someone, Record the session, Read the answers | Breakouts, A card for everyone, A clock, Who is presenting, Recording, Questions (as tile names) |
+| Who came (Meet's own record of who joined a call Human Shaped made, and when; a run's fold in Past runs) | attendance, roll call, participation |
+| Your call (a Drive session's call from its calendar event), This call (that call, when the panel is open in it) | meeting, event link, your meeting |
 | Files (the cohort's shared files, in its repository) | resources page, library, uploads |
 | leader (anyone who leads a cohort), learner (anyone in one, including someone returning) | teacher, co-teacher, student, mentor, instructor, facilitator (Ben, October 22, 2026: "the people inside of the system are either Learners or Leaders") |
 | Leading (the area), Leader's guide | Teaching, the teaching page, the teaching guide |

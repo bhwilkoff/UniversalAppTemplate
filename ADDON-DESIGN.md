@@ -743,3 +743,26 @@ From BREAKOUT-MESSAGES.md and Ben's December 5 decisions: "Rooms should be able 
 - each person answers by default, and the leader can switch to "The room answers as one" at launch;
 - a message to one room is a reply in that room's thread;
 - in cohort rooms, "Our answer" and the debrief pick list both stay.
+
+## Who came, from Meet's own records (E3 and C4, December 9, 2026)
+
+Ben, December 9, 2026: "we should leverage everything we can from our newfound scopes for Google Drive, Google Calendar, and Google Meet APIs." The verified `meetings.space.created` permission reads Meet's records of calls this app made, and only those: each breakout room's fresh call (`MyDrive.space`) and Start a new call (`MyDrive.newCall`).
+
+1. **What is read.** For a call this app made: the conference (`conferenceRecords`), everyone who joined it (`participants`, with the name Meet shows), and each join's start and end (`participantSessions`). Only a participant whose first join or last leave changed since the last read has its joins read again, so a quiet room costs the same two reads as before (breakouts rule 16). Every read goes through `MyDrive`'s one client, from the leader's panel alone.
+2. **Arrivals, drops, and wrong breakouts, in the control center, for the leader only.** While breakouts run, each room's row adds at most these lines under its count:
+   - *Ada arrived 2 min ago*: a join that came late (more than two minutes after the launch) or came back after a drop, for ten minutes;
+   - *Bo left 1 min ago*: someone placed in this room whose every join here has ended, for as long as they are out;
+   - *Cy is here, placed in Room 2*: someone placed in another room who is in this room's call, in place of *is visiting*.
+   A name comes from the member it is tied to (a cohort's Google account tie; an open room's typed name, matched whole across every room), else from Meet. Nothing shows on any stage or to learners.
+3. **The reads stop.** Reads run only while breakouts run, every twenty seconds, slower after a failure (forty, eighty, then every two minutes). A room whose call ended is read every two minutes until breakouts end; the call back and End breakouts stop every read. A run record's reads (rule 4) run once a minute while the session runs and stop when it ends.
+4. **Who came, in a Drive session's run record.** When a Drive session runs in a call this app made, the host's panel reads that call's records and keeps them in the run's entry in the `.humanshaped` file, as `meet`: each person by the name Meet shows and the minutes of each join, counted from the run's start (PLAN-DESIGN.md, The file). The plan editor's Past runs shows them to whoever can open the file.
+5. **When Meet will not say.** An account that cannot read, or a call Meet refuses, answers 401, 403, or 404. That is a quiet state: the reads stop for that launch or run, and one line says so where the reading would be: *Meet shares who came only for calls Human Shaped made.* Never a retry loop, never an error banner. A call this app did not make (a calendar event's call, a saved link, a cohort's standing rooms) usually answers with no record at all, which cannot be told from a call nobody has joined yet: a breakout keeps the add-on's own presence, as before, and a run in such a call keeps no `meet`; after ten minutes with no record, a run's reads stop and the same line shows.
+6. **What is never read or kept.** No talk time, no microphone or camera state, no words, no Google account IDs in the file, and nothing about a call this app did not make. *Check: `tools/test/meet-attendance-lib.test.mjs`.*
+
+## The session's own call, wherever the session is (E5, December 9, 2026)
+
+A Drive session whose calendar event made a Meet call keeps it in the file as `call` (`{ meet, code, event, link, start }`, A1). It is read only through `MyDrive.open`.
+
+1. **In Show my Drive sessions** (Your sessions, in the add-on), the session's row reads *Your call: Wed, Dec 30, 3:00 PM* in place of where it is, for a call starting no more than six hours ago or later. The panel reads the first twelve listed files for their call.
+2. **In that very call, it comes first, marked *This call*.** When the panel's own meeting code is the session's call's code, that row moves to the top of the list and says *This call*, whatever its time.
+3. **On the welcome stage of a Drive session,** under its title, the call's time in each viewer's own time zone (*Wed, Dec 30, 3:00 PM*), when the session has one. A session with no call shows nothing there. *Check: `tools/test/session-call.test.mjs`.*
