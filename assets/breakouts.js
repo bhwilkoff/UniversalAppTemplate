@@ -67,6 +67,15 @@
       if (r.help.going) hr.querySelector('.ctl-row-text').appendChild(el('span', 'small breakouts-going', r.help.going));
       li.appendChild(hr);
     }
+    // Ask for more time (The rooms, rule 16): Add 5 minutes gives this room
+    // its own clock; a room on its own clock says until when.
+    if (r.more) {
+      var mr = postRow({ icon: 'timer', title: r.name, who: r.more.who, ago: r.more.ago || '', words: 'Asks for more time' },
+        [PC.b('Add 5 minutes', 'tonal small', r.more.add), PC.b('Not now', 'text small', r.more.later)], 'div');
+      mr.classList.add('breakouts-more', 'is-wide');
+      li.appendChild(mr);
+    }
+    if (r.own) li.appendChild(el('span', 'small breakouts-own', r.own));
     if (r.posts && r.posts.length) li.appendChild(threadBox(r));
     if (r.visit && !helpGo) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
     return li;
@@ -370,6 +379,54 @@
 
     function status(text) { said = text || ''; var s = box.querySelector('[data-breakout-status]'); if (s) s.textContent = said; }
 
+    // Countdown, then end room calls (ADDON-DESIGN.md, The rooms, rule 16;
+    // Ben, December 9, 2026: "Countdown, then end room calls"). At each
+    // room's zero this panel ends that room's call if the app made it, with
+    // the Meet permission it made the calls with, and never asks Google twice
+    // about one room (the rooms tried are kept for this tab).
+    var ENDED = 'hs-room-calls-ended', MADE = 'hs-room-calls-made:' + o.cohort.id, endTimer = null, ending = false;
+    var tried = {};
+    try { tried = JSON.parse(sessionStorage.getItem(ENDED) || '{}') || {}; } catch (e) {}
+    function callRooms() {
+      return o.groups().filter(function (g) { return g.breakout && !g.ended_at; })
+        .map(function (g) { return { id: g.id, url: g.meet_url, appMade: !!g.app_made, own: g.ends_at || null }; });
+    }
+    function callClock() { var st = o.signals.state() || {}; return { ends: st.rooms ? st.rooms.ends_at : null, called: !!st.together }; }
+    function endDue() {
+      if (practice || ending) return;
+      var rooms = callRooms(), clock = callClock(), now = Date.now();
+      var due = L.callsToEnd(rooms, clock, tried, now);
+      clearTimeout(endTimer);
+      var next = L.nextEnd(rooms, clock, tried, now);
+      if (next != null) endTimer = setTimeout(endDue, Math.max(500, next - now + 300));
+      if (!due.length) return;
+      var D = window.MyDrive, token = D && D.held ? D.held({ meet: true }) : null;
+      var madeHere = false;
+      try { madeHere = sessionStorage.getItem(MADE) === '1'; } catch (e) {}
+      ending = true;
+      L.endCalls(D, token, due, tried).then(function (results) {
+        ending = false;
+        try { sessionStorage.setItem(ENDED, JSON.stringify(tried)); } catch (e) {}
+        results.forEach(function (r) { console.log('[breakouts] room call ' + r.id + (r.ended ? ' ended' : ' still open: ' + r.why)); });
+        // A co-leader's panel, which did not make the calls, says nothing.
+        if (!token && !madeHere) return;
+        var words = L.endedWords(results, function (id) { var g = o.groups().filter(function (x) { return x.id === id; })[0]; return g ? g.name : 'A room'; });
+        if (words) status(words);
+      });
+    }
+    // Add 5 minutes for one room that asked for more time: the room gets its
+    // own end, so its call is not ended at this call back, only at its own zero.
+    function moreTime(gid, requestId) {
+      var g = o.groups().filter(function (x) { return x.id === gid; })[0], st = o.signals.state() || {};
+      if (!g) return Promise.resolve();
+      var to = new Date(L.moreFor(st.rooms ? st.rooms.ends_at : null, g.ends_at, Date.now(), 5)).toISOString();
+      return o.db.from('groups').update({ ends_at: to }).eq('id', gid).then(function (r) {
+        if (r.error) { status(g.name + ' did not get more time: ' + r.error.message); return; }
+        return requestId ? o.db.from('live_requests').update({ state: 'done' }).eq('id', requestId) : null;
+      }).then(function () { return o.reload(); }).then(function () { draw(); });
+    }
+    function timeFor(g) { return L.timeAsks([g], o.requests ? o.requests() : [])[0] || null; }
+
     // What is being set up for the next launch lives with the session, not
     // in this browser (rule 17): every leader's panel reads the same row of
     // breakout_setups and writes it as they change it, so a second leader
@@ -479,10 +536,11 @@
       }
       return Promise.race([L.makeCalls(window.MyDrive, n), stop]).then(function (links) {
         if (now && now.parentNode) now.parentNode.removeChild(now);
+        if (links) { try { sessionStorage.setItem(MADE, '1'); } catch (e) {} }
         return links;
       });
     }
-    // Whether learners see Back to the main room before a call back (rule
+    // Whether learners see Back to the main call before a call back (rule
     // 11), kept on each launched room before the rooms signal goes, so a
     // panel never shows the way back and then takes it away. New rooms keep
     // it by default; a cohort's standing rooms are reset at every launch.
@@ -704,7 +762,11 @@
       if (!st.rooms) return;
       var from = Math.max(Date.parse(st.rooms.ends_at) || 0, Date.now());
       var to = Math.max(Date.now() + 60000, from + (typeof n === 'number' ? n : 5) * 60000);
-      o.db.from('live_signals').update({ ends_at: new Date(to).toISOString() }).eq('id', st.rooms.id).then(function () { return o.signals.refresh(); }).then(draw);
+      // A room's own end the rooms' clock now passes is the rooms' clock again (The rooms, rule 16).
+      var own = o.groups().filter(function (g) { return g.breakout && g.ends_at && Date.parse(g.ends_at) <= to; }).map(function (g) { return g.id; });
+      o.db.from('live_signals').update({ ends_at: new Date(to).toISOString() }).eq('id', st.rooms.id)
+        .then(function () { return own.length ? o.db.from('groups').update({ ends_at: null }).in('id', own).then(function () { return o.reload(); }) : null; })
+        .then(function () { return o.signals.refresh(); }).then(draw);
     }
     function finish() {
       var missed = '';
@@ -906,8 +968,13 @@
           var rs = S.roomRecording(g, recs.recs, recs.declined);
           rec = { text: S.roomRecordingStatus(rs, o.nameOf), on: rs.kind === 'recording' };
         }
-        var h = helpFor(g);
+        var h = helpFor(g), tk = g.breakout && !g.ended_at ? timeFor(g) : null;
+        var rc = g.breakout ? L.roomClock(st && st.rooms ? st.rooms.ends_at : null, !st || !st.rooms, g.ends_at, Date.now()) : null;
         ul.appendChild(roomRow({
+          more: tk ? { who: o.nameOf(tk.request.user_id), ago: L.agoText(Date.now() - Date.parse(tk.request.created_at)),
+            add: function () { moreTime(g.id, tk.request.id); },
+            later: function () { o.db.from('live_requests').update({ state: 'declined' }).eq('id', tk.request.id).then(function () { draw(); }); } } : null,
+          own: rc && rc.own && rc.running ? 'More time, until ' + new Date(rc.ends).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null,
           name: g.name, prompt: g.prompt, line: pw.line, names: names, notes: pw.notes, back: a.back.map(o.nameOf),
           work: g.breakout && w ? w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook' : null, recording: rec,
           activity: g.breakout && st && st.rooms ? activityOf(g, st) : null,
@@ -1107,10 +1174,11 @@
         s.open = open;
         box.appendChild(s);
       }
+      endDue();
     }
     draw();
     readSetup(); listenSetup();
-    return { draw: function () { if (!box.querySelector('select:focus, input:focus')) draw(!!box.querySelector('details[open]')); } };
+    return { draw: function () { if (!box.querySelector('select:focus, input:focus')) draw(!!box.querySelector('details[open]')); }, moreTime: moreTime };
   }
   window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm, sendForm: sendForm, siteCheck: siteCheck, questionWriter: questionWriter, callBackRows: callBackRows, postRow: postRow, threadBox: threadBox, askChoice: askChoice };
 })();

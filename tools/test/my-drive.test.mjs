@@ -67,3 +67,19 @@ test('a Drive link gives its file id; other text does not', () => {
   assert.equal(D.idFromLink('https://example.org/'), null);
   assert.equal(D.idFromLink(''), null);
 });
+
+test('endCall ends a room call by its code, and a call already over counts as ended', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url, init }); return { ok: true, text: async () => '{}' }; };
+  assert.deepEqual(await D.endCall('t', 'abc-defg-hij'), { ended: true });
+  assert.equal(calls[0].url, 'https://meet.googleapis.com/v2/spaces/abc-defg-hij:endActiveConference');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer t');
+  for (const status of [404, 400]) {
+    globalThis.fetch = async () => ({ ok: false, status, text: async () => JSON.stringify({ error: { message: 'gone' } }) });
+    assert.deepEqual(await D.endCall('t', 'abc-defg-hij'), { ended: true, already: true });
+  }
+  globalThis.fetch = async () => ({ ok: false, status: 403, text: async () => JSON.stringify({ error: { message: 'The caller does not have permission' } }) });
+  await assert.rejects(D.endCall('t', 'abc-defg-hij'), (e) => e.status === 403);
+  await assert.rejects(D.endCall('t', 'https://meet.google.com/abc-defg-hij'), /Not a Meet call/);
+});

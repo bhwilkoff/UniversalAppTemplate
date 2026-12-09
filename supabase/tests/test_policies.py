@@ -3500,11 +3500,26 @@ def main():
     su.execute("reset role")
     su.execute("select (select array_agg(meet_url order by name) from public.groups where cohort_id = %s and breakout and ended_at is null), (select count(*) from public.breakout_rooms where cohort_id is not null)", (cc,))
     check("each room is its fresh call, and no pool link is lent", su.fetchall() == [(["https://meet.google.com/ccc-cccc-ccc", "https://meet.google.com/ddd-dddd-ddd"], 0)])
+    # Countdown, then end room calls (migration 20261209050000): a fresh call
+    # is marked as the app's, so the leader's panel may end it at zero.
+    su.execute("select array_agg(app_made order by name) from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    check("a room in a fresh call is marked as a call the app made", su.fetchall() == [([True, True],)])
+    check("a learner cannot mark a room's call as the app's, or give it more time",
+          attempt(as_user("bea"), "update public.groups set app_made = false, ends_at = now() + interval '5 minutes' where cohort_id = %s and breakout and ended_at is null returning id", (cc,)) and last_rows == [])
+    check("a leader gives one room more time",
+          attempt(as_user("ben"), "update public.groups set ends_at = now() + interval '5 minutes' where cohort_id = %s and breakout and ended_at is null and meet_url = 'https://meet.google.com/ccc-cccc-ccc' returning id", (cc,)) and len(last_rows) == 1)
+    b = as_user("bea"); b.execute("select count(*) from public.groups where cohort_id = %s and breakout and ended_at is null and ends_at is not null", (cc,))
+    check("and the cohort reads that room's own end", b.fetchall() == [(1,)])
+    check("a learner asks for more time",
+          attempt(as_user("bea"), "insert into public.live_requests (cohort_id, session_id, user_id, kind, body) values (%s, %s, %s, 'time', 'Room 1') returning id", (cc, ss, people["bea"])) and len(last_rows) == 1)
+    su.execute("reset role")
     check("one call for each room, or none", not attempt(as_user("ben"), launch5, (ss, two, None, None, json.dumps(["https://meet.google.com/ccc-cccc-ccc"]))))
     check("a link that is not a Meet call, or is a pool link, takes the pool", attempt(as_user("ben"), launch5, (ss, two, None, None, json.dumps(["https://example.com/abc-defg-hij", "https://meet.google.com/aaa-aaaa-aaa"]))))
     su.execute("reset role")
     su.execute("select (select count(*) from public.groups g join public.breakout_rooms b on b.url = g.meet_url where g.cohort_id = %s and g.breakout and g.ended_at is null), (select count(*) from public.breakout_rooms where cohort_id = %s)", (cc, cc))
     check("so both rooms are lent from the pool", su.fetchall() == [(2, 2)])
+    su.execute("select bool_or(app_made) from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    check("and no pool room, even a pool link passed as fresh, is marked as the app's", su.fetchall() == [(False,)])
     attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
     # Back to the main room, hidden per launch (migration 20261203080000).
     attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb)", (ss, json.dumps([[people["bea"]]])))

@@ -367,7 +367,7 @@ export class Room extends DurableObject {
       return;
     }
     if (!me.pid) return;
-    if (me.role === 'breakout' && !['roomsHelp', 'roomsMark', 'roomsAnswer', 'roomsSay', 'name'].includes(m.t)) return;
+    if (me.role === 'breakout' && !['roomsHelp', 'roomsTime', 'roomsMark', 'roomsAnswer', 'roomsSay', 'name'].includes(m.t)) return;
     if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer')) return;
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.

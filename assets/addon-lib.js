@@ -1024,7 +1024,7 @@
   function myAsks(requests, me, since) {
     var t = since ? Date.parse(since) : NaN;
     return (requests || []).filter(function (r) {
-      if (!r || r.user_id !== me || r.kind === 'help') return false;
+      if (!r || r.user_id !== me || r.kind === 'help' || r.kind === 'time') return false;
       if (r.state === 'waiting') return true;
       return isFinite(t) && Date.parse(r.created_at) >= t;
     }).slice(-3).reverse();

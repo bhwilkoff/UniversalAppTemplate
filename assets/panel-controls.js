@@ -66,7 +66,7 @@
     'Keep these groups': 'check', 'Move': 'arrows-left-right', 'Visit': 'door-open', 'Join your room': 'door-open', 'Join your group’s room': 'door-open', 'Visit its room': 'door-open',
     'Call everyone back': 'megaphone', 'Call everyone back now': 'megaphone', 'Add 5 minutes': 'plus',
     'End breakouts': 'stop-circle', 'End practice': 'stop-circle', 'Send to every room': 'paper-plane-right', 'Use the saved links now': 'link',
-    'Back to the main room': 'arrow-u-up-left', 'The main room': 'arrow-u-up-left', 'Put our board on the stage': 'projector-screen', 'Mark it to show': 'push-pin',
+    'Back to the main call': 'arrow-u-up-left', 'Ask for more time': 'timer', 'The main room': 'arrow-u-up-left', 'Put our board on the stage': 'projector-screen', 'Mark it to show': 'push-pin',
     'Start the first turn': 'play', 'Next step': 'arrow-right', 'Start the turns again': 'arrow-counter-clockwise', 'Make its board': 'palette', 'The room’s board': 'palette',
     'Record this room': 'record', 'Record again': 'record',
     // Instructions, timers, video, models
