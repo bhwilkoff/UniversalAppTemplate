@@ -676,7 +676,7 @@
       var href = /^https:\/\//.test(workDraft) ? workDraft : '';
       var fit = A.showRoute(href, href ? workSays[href] : null);
       var route = workPick && workPick.url === href && (workPick.route === 'screen' || fit[workPick.route]) ? workPick.route : fit.route;
-      var f = el('form', 'open-add'), i = field('input', W.workAddress, workDraft);
+      var f = el('form', 'open-add is-stack'), i = field('input', W.workAddress, workDraft);
       i.type = 'url'; i.placeholder = 'https://'; i.maxLength = 2000;
       i.addEventListener('input', function () { workDraft = i.value.trim(); });
       // Checked when the link is in: on leaving the box, or on Enter.
