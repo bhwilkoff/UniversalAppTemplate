@@ -114,5 +114,5 @@ test('every writer saves through MyDrive.save with only drive.file', async () =>
   assert.match(read('assets/session-merge.js'), /drive\.save\(token, id, body\)/);
   assert.match(read('assets/session-runs.js'), /drive\(\)\.save\(token, fileId,/);
   const md = read('assets/my-drive.js');
-  assert.equal((md.match(/https:\/\/www\.googleapis\.com\/auth\/[\w.]+/g) || []).filter(s => !/drive\.file|drive\.install|meetings\.space\.created|calendar\.events\.owned/.test(s)).length, 0);
+  assert.equal((md.match(/https:\/\/www\.googleapis\.com\/auth\/[\w.]+/g) || []).filter(s => !/drive\.file|drive\.install|meetings\.space\.created|calendar\.events\.owned|userinfo\.email|userinfo\.profile/.test(s)).length, 0);
 });

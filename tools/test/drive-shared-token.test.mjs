@@ -22,7 +22,8 @@ test('only drive.file, drive.install, meet, and calendar are ever shared', () =>
   assert.deepEqual(s, { token: 'ya29.x', expires: NOW + 50 * 60000, scope: [FILE, INSTALL, MEET, CAL].join(' '),
     install: true, meet: true, calendar: true, hint: 'u1' });
   assert.equal(D.shareable(tok(FILE + ' ' + G + 'calendar.freebusy')), null);
-  assert.equal(D.shareable(tok(FILE + ' openid ' + G + 'userinfo.email')), null);
+  // Google's basic identity rides along from Google sign-in; Ben allowed it (December 9, 2026).
+  assert.ok(D.shareable(tok(FILE + ' openid email profile ' + G + 'userinfo.email ' + G + 'userinfo.profile')));
   assert.equal(D.shareable(tok(MEET)), null, 'not without drive.file');
   assert.equal(D.shareable(tok('')), null);
   assert.equal(D.shareable({ expires: NOW, scope: FILE }), null, 'no token');

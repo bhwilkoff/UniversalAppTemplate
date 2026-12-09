@@ -802,3 +802,5 @@ Ben, December 5, 2026: "I'd really like to be able to launch any kind of content
 6. **No second set of tools.** The form uses the main call's own pieces: QuestionView's builder, the board templates, the workbook form, the slide renderer, Show a website's check, and the model picker. Their words stay the same.
 
 *Check: `tools/test/room-sends.test.mjs`, `tools/test/room-logic.test.mjs` (roomsSend), `supabase/tests/test_policies.py` (send_to_rooms, room_sends).*
+
+**A7, Ben's choice (December 9, 2026):** the kept Drive token may also carry Google's basic identity (openid, email, profile, userinfo.email, userinfo.profile), which Google bundles from Google sign-in on the same client. Measured live, every real token carried them, so the strict rule kept none. Nothing else is allowed.

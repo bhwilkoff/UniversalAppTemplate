@@ -73,7 +73,10 @@
   var SHAREABLE = ['https://www.googleapis.com/auth/drive.file',
     'https://www.googleapis.com/auth/drive.install',
     'https://www.googleapis.com/auth/meetings.space.created',
-    'https://www.googleapis.com/auth/calendar.events.owned'];
+    'https://www.googleapis.com/auth/calendar.events.owned',
+    // Google's basic identity, bundled from Google sign-in (same client); it
+    // reaches no files (Ben, December 9, 2026: allow them).
+    'openid', 'email', 'profile', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/userinfo.profile'];
   var lent = null;
   function framed() { try { return root.top !== root; } catch (e) { return true; } }
   function record(token, expiresIn, scope, hint) {
