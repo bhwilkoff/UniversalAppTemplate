@@ -1628,8 +1628,8 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
   - From his first list: "The Session title in the plan page should remember the session title from the first page of your "plan" interface (I had to fill it out again)."
 - [ ] **A4.** "Within the meeting (on Google Meet), there were some very odd language in the leader panel. For example, "Put away the session" doesn't mean anything and seemed to have no effect."
   - Audit every leader panel string by meaning (memory: audit-by-meaning).
-- [ ] **A5.** "When I clicked "Edit on your stage" and there was only a single question in the title, three slides automatically generated: "what are we building today", "one thing we want to be true by the end", and "Try it". There is no reason for that to show."
-- [ ] **A6.** "Why does "plan a whole session", Save to my Drive, and Open from my drive show at the bottom of the Session tab. [...] We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
+- [x] **A5.** *(Verified live December 9 in a real Meet call: Edit on your stage opened on "1 of 1", one slide titled with the session's name, with no starter slides.)* "When I clicked "Edit on your stage" and there was only a single question in the title, three slides automatically generated: "what are we building today", "one thing we want to be true by the end", and "Try it". There is no reason for that to show."
+- [x] **A6.** *(Verified live December 9: the Session file menu (folder icon) reads "In your Drive as (delete me) Loop 2 plan test", then Run another session, Edit the plan, and Save to my Drive. The Session tab ends with the run of show and slides, with no Drive block.)* "Why does "plan a whole session", Save to my Drive, and Open from my drive show at the bottom of the Session tab. [...] We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
   - Research first: how Meet add-ons and comparable tools put rare actions (account, file, plan) out of the running view. Then write the design rule, then build.
 
 ### B. Breakouts: what travels between the rooms and the main call (BREAKOUT-MESSAGES.md, Ben's December 5 decisions)
@@ -1845,3 +1845,15 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - At most one background agent, and none during Ben's calls.
 - Test calls and tabs close as soon as their check is done.
 - Check `vm.loadavg` first, and keep the tick light above about 8.
+
+**Tick L2-19 (December 9). Real Meet call, test call paq-igxr-kkw, leader profile.** Ben chose the account; the Drive sign-in held on the second opening of the panel.
+- **Seen live:**
+  - The welcome stage shows the Purpose ("What makes a problem worth solving?") under the title, and "By the end, you will" over the outcome (A2's stage part).
+  - The leader's button reads "Next: Question" (A4 naming).
+  - The Session file menu and its items, with no Drive block on the Session tab (A6 checked off).
+  - Edit on your stage opened one slide named for the session (A5 checked off).
+- **Not checked this pass,** to keep the load light (Ben's Mac was crawling):
+  - D2's "2 open" needs a learner tab in a second profile.
+  - B1 to B4 need a breakout launch with learners.
+  - The rest of A4's renames.
+- **Cleaned up:** the activity was ended, I left the call, and the tab is closed.
