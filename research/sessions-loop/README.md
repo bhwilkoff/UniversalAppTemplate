@@ -1659,6 +1659,23 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 
 **Order:** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
 
+### E. Use everything the verified scopes allow (Ben, December 9, 2026)
+
+Ben (verbatim): "our OAuth scopes were approved and we should leverage everything we can from our newfound scopes for Google Drive, Google Calendar, and Google Meet APIs."
+
+What is verified: `calendar.events.owned` and `meetings.space.created` (December 8). `drive.file` and `drive.install` need no review. A new scope, or a change to the consent screen, needs a new review, so this works inside these.
+- [ ] **E1. Calendar on Drive sessions.**
+  - The event made from the plan (A1) also takes guests from the plan: emails typed or pasted, then sent through Calendar.
+  - It stays in step when the title, invitation, or time changes (Update the event).
+  - It is cancelled when the session file is deleted, or on the leader's word.
+  - A series for a session that repeats.
+- [ ] **E2. Meet settings on every call the app makes** (`spaces.patch` on the session's call and every room). These are proposals for Ben's choice: who can join without knocking, moderation on, and chat or presenting limited in rooms where it helps.
+- [ ] **E3. Meet records of calls the app made** (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
+- [ ] **E4. Drive (`drive.file`) for pre-work and attachments** (A2): Google's Picker to attach Drive items to Before the session and to parts, with each file opened to the app only, and links shown as cards. Run records and revisions are already in the file.
+- [ ] **E5. The session's own call everywhere.** A session with a call from its event (A1) shows that call on the stage welcome, in the invitation, and in the add-on's Show my Drive sessions ("Your call: <time>").
+
+**Order:** E5 and E1 after A1 is verified; E4 with A2; E3 with C4 and C1; E2 as a Ben decision (Waiting on Ben) before building.
+
 ### Loop 2 tick log
 
 **Tick L2-1 (December 9).**
