@@ -688,3 +688,12 @@ A session with no slides opens the slide editor on one slide named for the sessi
 
 - **The feature is Breakout Rooms, and the shorthand is Breakouts.** "Rooms" alone is used only where it plainly means breakout rooms. The action that starts them and sends people is **Send to breakouts**, in every panel, on the tool's tile, and on the launch button. Ben: "We should do \"Send to breakouts\" because that describes the full action of what is happening. You are starting the Breakout Rooms and sending learners to them." Also: "Breakout Rooms are the full title of the feature. Breakouts is a shorthand way of referring to them and Send to Breakouts fits far better."
 - **The leader's Next names what comes next**, as "Next: <part title>", in cohort and Drive sessions alike (Ben chose it, December 9).
+
+## The session file (December 9, 2026)
+
+The Session tab holds only what runs the session. The session file's rarer actions sit in one menu on the session's name at the top of the panel, labeled **Session file** (a folder icon). Its card's heading says where the session is kept ("In your Drive as <name>", or "Kept in this browser only"), and its items are:
+- **Run another session**, which opens the session list;
+- **Edit the plan**, which opens /plan/ on this file in a new tab, or **Plan a whole session** when the session has no file yet;
+- **Save to my Drive**.
+
+There is no Drive block at the foot of the Session tab, and no separate Open from my Drive, because Run another session lists the Drive sessions. This follows the pattern of a document's title with its File menu (Google Docs, Slides) and an add-on's overflow menu at the top of its panel. Ben, December 9, 2026: "it doesn't make sense to clutter the main session interface with actions that a typical leader is not going to do very often as they are running a session. We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."

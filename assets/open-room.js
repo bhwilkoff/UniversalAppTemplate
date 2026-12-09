@@ -442,9 +442,13 @@
       t.appendChild(el('span', 'open-label', 'Session'));
       t.appendChild(el('span', 'open-session-name', (plan && plan.title) || room.title || 'Your session'));
       bar.appendChild(t);
-      var b = btn(picking ? 'Close' : 'Run another session', 'text small', function () { picking = !picking; nowKey = null; drawNow(); });
-      b.setAttribute('aria-expanded', String(picking));
-      bar.appendChild(b);
+      // The session file's rarer actions sit in one menu on the session's name,
+      // never on the Session tab while it runs (ADDON-DESIGN.md, The session file).
+      if (picking) {
+        var b = btn('Close', 'text small', function () { picking = false; nowKey = null; drawNow(); });
+        b.setAttribute('aria-expanded', 'true');
+        bar.appendChild(b);
+      } else if (isHost()) bar.appendChild(fileMenu());
       pane.appendChild(bar);
       if (picking) pane.appendChild(sessionsPick());
     }
@@ -1393,60 +1397,35 @@
       });
       if (pics.length) pane.appendChild(grid);
       pane.appendChild(slideLine);
-      if (window.MyDrive) { var mine2 = el('div', 'p2-group'); pane.appendChild(mine2); drawDrive(mine2); }
-      if (!get(DRIVE)) pane.appendChild(el('p', 'small', 'Until you keep them in your Drive, they stay in this browser.'));
     }
     // Keep them in your Drive (MyDrive): a file you own in a "Human Shaped
     // sessions" folder, through the Google account you already use in Meet.
     // No GitHub and no account here.
-    var driveFiles = null;
     function firstTalk() { var i = -1; (plan ? plan.parts : []).some(function (p, n) { if (p.kind === 'talk') { i = n; return true; } return false; }); return i; }
-    function drawDrive(box) {
-      var D = window.MyDrive, line = slideLine, held = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
-      box.appendChild(el('h2', null, 'Keep them in your Drive'));
-      if (held && held.name) box.appendChild(el('p', 'small', 'In your Drive as ' + held.name));
-      var acts = el('div', 'open-acts');
-      acts.appendChild(btn('Save to my Drive', 'outline', function () {
-        line.textContent = 'Saving to your Drive…';
-        var title = (room && room.title) || R.titleOf(talk) || 'A session';
-        var P = window.SessionPlan, body = plan && P ? P.session(plan.title || title, plan.parts.map(function (p, i) { return p.kind === 'talk' && i === firstTalk() ? Object.assign({}, p, { slides: talk }) : p; })) : D.session(title, talk);
-        if (plan) title = body.title;
-        D.connect().then(function (token) { return window.SessionMerge.saveOver(D, token, body, held && held.id); })
-          .then(function (id) { put(DRIVE, JSON.stringify({ id: id, name: title })); line.textContent = 'Saved in your Drive.'; slidesKey = null; drawSlides(); }, function (e) { line.textContent = e.message; });
-      }));
-      acts.appendChild(btn('Open from my Drive', 'outline', function () {
-        line.textContent = 'Reading your Drive…';
-        D.connect().then(function (token) { return D.list(token).then(function (l) { driveFiles = { token: token, list: l }; line.textContent = l.length ? '' : 'No sessions in your Drive yet.'; slidesKey = null; drawSlides(); }); }, function (e) { line.textContent = e.message; });
-      }));
-      box.appendChild(acts);
-      box.appendChild(out('Plan a whole session', '/plan/'));
-      if (driveFiles && driveFiles.list.length) {
-        var ul = el('ul', 'open-sites');
-        driveFiles.list.forEach(function (f) {
-          var li = el('li'), b = el('button', 'open-site'); b.type = 'button';
-          b.appendChild(el('span', 'open-site-name', window.MyDrive.title(f)));
-          b.addEventListener('click', function () {
-            line.textContent = 'Opening…';
-            D.open(driveFiles.token, f.id).then(function (sess) {
-              put(TALK, D.talkOf(sess) || ''); put(DRIVE, JSON.stringify({ id: f.id, name: sess.title || f.name }));
-              var parts = window.SessionPlan ? window.SessionPlan.clean(sess.parts) : [];
-              plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', goals: goalsOf(sess), parts: parts, at: null } : null;
-              talk = D.talkOf(sess) || (plan ? '' : R.STARTER);
-              put(PLAN, plan ? JSON.stringify(plan) : ''); nowKey = null; drawNow();
-              if (room && room.on && isHost()) { send({ t: 'title', title: (plan && plan.title) || sess.title || '' }); send({ t: 'goals', goals: (plan && plan.goals) || [] }); }
-              driveFiles = null; sendTalk(room && room.show === 'slides'); line.textContent = 'Opened.'; slidesKey = null; drawSlides();
-            }, function (e) { line.textContent = e.message; });
-          });
-          li.appendChild(b); ul.appendChild(li);
-        });
-        box.appendChild(ul);
-      }
+    function heldFile() { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } }
+    function fileMenu() {
+      var held = heldFile(), D = window.MyDrive;
+      var items = [{ label: 'Run another session', icon: 'folder-open', onClick: function () { picking = true; nowKey = null; drawNow(); } }];
+      items.push(held && held.id ? { label: 'Edit the plan', icon: 'pencil-simple', href: '/plan/?file=' + encodeURIComponent(held.id) } : { label: 'Plan a whole session', icon: 'pencil-simple', href: '/plan/' });
+      if (D) items.push({ label: 'Save to my Drive', icon: 'cloud-arrow-up', onClick: saveToDrive });
+      var m = PC.menu({ label: 'Session file', icon: 'folder-open', title: held && held.name ? 'In your Drive as ' + held.name : 'Kept in this browser only', items: items, cls: 'open-file-menu' });
+      m.querySelectorAll('a').forEach(function (x) { x.target = '_blank'; x.rel = 'noopener'; });
+      return m;
+    }
+    function saveToDrive() {
+      var D = window.MyDrive, line = slideLine, held = heldFile();
+      line.textContent = 'Saving to your Drive…'; nowKey = null; drawNow();
+      var title = (room && room.title) || R.titleOf(talk) || 'A session';
+      var P = window.SessionPlan, body = plan && P ? P.session(plan.title || title, plan.parts.map(function (p, i) { return p.kind === 'talk' && i === firstTalk() ? Object.assign({}, p, { slides: talk }) : p; })) : D.session(title, talk);
+      if (plan) title = body.title;
+      D.connect().then(function (token) { return window.SessionMerge.saveOver(D, token, body, held && held.id); })
+        .then(function (id) { put(DRIVE, JSON.stringify({ id: id, name: title })); line.textContent = 'Saved in your Drive.'; slidesKey = null; nowKey = null; drawSlides(); drawNow(); }, function (e) { line.textContent = e.message; });
     }
     // --------------------------------------------------------------
     // Tools
     // --------------------------------------------------------------
 
-    var TOOLS = [['question', 'Ask a question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['video', 'Show a video', 'play'], ['work', 'Ask for work', 'hand-tap'], ['groups', 'Breakout rooms', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Start a timer', 'clock'], ['message', 'Put up instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
+    var TOOLS = [['question', 'Ask a question', 'chats-circle'], ['board', 'Propose and vote', 'check-circle'], ['site', 'Show a website', 'globe-simple'], ['model', 'Give everyone a model', 'book-open-text'], ['video', 'Show a video', 'play'], ['work', 'Ask for work', 'hand-tap'], ['groups', 'Send to breakouts', 'door-open'], ['draw', 'Draw together', 'pencil-simple-line'], ['workbook', 'Workbook', 'book-open-text'], ['clock', 'Start a timer', 'clock'], ['message', 'Put up instructions', 'megaphone-simple'], ['clear', 'Clear stage', 'eye-slash']];
     function drawTools() {
       var pane = paneFor('kit');
       if (!pane) return;

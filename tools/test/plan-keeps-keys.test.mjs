@@ -113,7 +113,7 @@ test('Save to my Drive keeps runs', async () => {
   assert.equal(D.file.notes2, 'x');
   // The add-on's button saves through it.
   const room = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
-  assert.match(room, /btn\('Save to my Drive'[\s\S]{0,700}SessionMerge\.saveOver\(D, token, body, held && held\.id\)/);
+  assert.match(room, /label: 'Save to my Drive'[\s\S]{0,1600}SessionMerge\.saveOver\(D, token, body, held && held\.id\)/);
   for (const page of ['room/index.html', 'addon/index.html']) {
     const html = readFileSync(new URL('../../' + page, import.meta.url), 'utf8');
     assert.ok(html.indexOf('/assets/session-merge.js') > 0 && html.indexOf('/assets/session-merge.js') < html.indexOf('/assets/open-room.js'), page + ' loads SessionMerge before open-room.js');
