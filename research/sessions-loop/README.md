@@ -1652,7 +1652,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
 
 - [ ] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time.
-- [ ] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call.
+- [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
 - [ ] **C3.** Voice notes both ways, recorded in a popup.
 - [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
 - [ ] **C5.** A room shows its screen on the main stage, across two calls.
@@ -1969,3 +1969,5 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 
 ### Waiting on Ben (loop 2)
 - **Open a test Chrome profile** (benhstest1 or a reviewer account) with the Claude extension connected, for the C2 part 2 measurement. That measurement decides C1's final design.
+
+**Tick L2-32 (December 9). C2 complete, measured with two profiles.** "Back to the main room" from the learner's card in a room's Meet call: `blocked: SecurityError`. The room tab stayed put, and the main call opened in a new tab. C2 is checked off, and the C1 decision goes to Ben. Cleanup: the learner left, End activity, the leader left, and all tabs in both profiles are closed.

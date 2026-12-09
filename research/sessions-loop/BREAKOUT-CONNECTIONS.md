@@ -248,3 +248,10 @@ breakouts (paid, and no API), and Meet chat (no API).
   - the learner keeps the main call's tab, so after the room's call ends they are already in the main call;
   - or the room card's "Back to the main call" opens it during the countdown.
 - **Still to measure (C2, part 2):** whether a window the add-on opens can send its opener tab to the main call.
+
+## Measured, December 9, 2026 (C2, part 2): a window the add-on opens cannot move Meet's tab
+
+- **Setup:** two profiles. The leader (38101408) launched one room from main call mfe-otcw-tnp. The learner (465d58b6, benhstest1) joined the room's call fdh-hhux-rga in Meet, opened Human Shaped, and pressed "Back to the main room".
+- **What it did:** it opened `/back/?to=mfe-otcw-tnp` with the opener kept, and that page tried `window.opener.top.location.href = <main call>`.
+- **Result:** `localStorage['hs-back-last']` read `blocked: SecurityError`. The room's tab stayed on fdh-hhux-rga, and the fallback opened the main call in a new tab.
+- **Conclusion:** nothing the add-on can do moves a learner's tab from the room call to the main call. The options are the learner's own press (a new tab) and the app ending the room's call at zero. Together with part 1 (two calls at once are allowed), C1's design follows: the countdown's primary is "Back to the main call", and the room's call ends at zero.
