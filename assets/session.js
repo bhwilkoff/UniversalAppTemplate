@@ -116,6 +116,9 @@
     var play = window.RecordLib && safe(session.recording_url) ? window.RecordLib.playUrl(session.recording_url, window.HUB.videoRelay) : null;
     if (!play && safe(session.recording_url)) acts.appendChild(link('Watch the recording', session.recording_url, finished ? 'btn-primary' : 'btn-secondary', true));
     drawRecording(session.recording_url, play);
+    // The session before this one, one press away (SESSION-DESIGN.md, rule 12).
+    var before = !finished && sessions.filter(function (x) { return x.number === session.number - 1; })[0];
+    if (before) acts.appendChild(link(safe(before.recording_url) ? 'Last session\u2019s recording' : 'Last session', lib.sessionUrl(cohort.slug, before.number), 'btn-secondary'));
     var roomsReady = drawRooms(session);
     acts.hidden = !acts.children.length;
 

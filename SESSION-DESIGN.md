@@ -154,3 +154,4 @@ Launched at 1:14 PM
 9. Every field, select, and button is the site's own (DESIGN-KIT.md), with nothing restyled here. Size comes from the kit's `.small`, color from its button classes.
 10. A part saves itself, on purpose: this inverts the kit's rule that text saves with a button, because a slide edited in place has no moment to press Save.
 11. Slides are always drawn in the stage's dark colors; the page around them follows light and dark.
+12. **A session that has not happened yet links straight to the one before it** (F4d, December 9, 2026). Ben chose "Last session + recording warning" after the first cohort's review: in Week 4, a learner looked for the last session's notes and gave up. Beside Join the call, a secondary link names it: *Last session's recording* when the last one was recorded, otherwise *Last session*. It opens that session's page, which holds its recording, moments, and feedback. This is also the catch-up path for anyone who missed a call.
