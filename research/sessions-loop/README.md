@@ -2108,3 +2108,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 **Tick L2-50 (December 9). F4d part one verified on the live site.** On "(delete me) Survey test" Week 2 (not yet held), *Last session's recording* sits at the top right. Pressing it opens Week 1 on its Recording tab, with Moments below. The test link is fake, so the video says it didn't play, as expected. Part two, the recording warning in the panel, waits for F4a to merge.
 
 **Tick L2-51 (December 9).** I wrote the draft rules for F4b (the leader sees each learner's panel place and what they've chosen to show) and F4d part two (a *Not recording* chip until the cohort recorder runs) in `F4-panel-drafts.md`. F4c turns out to be addressed already by the December 3 Session tab redesign (ADDON-DESIGN.md, "The leader's Session tab is the part on now", and the review's item 8). I'll check it off after a live look at a running part's notes. The builds wait for F4a to merge.
+
+**Tick L2-52 (December 9). F4a merged and deployed.**
+- **Shipped:** one Show my work with three routes; the link check (`/frame`) reports X-Frame-Options and frame-ancestors, sign-in pages, and downloads, and waits 45 seconds for cold-start hosts; a stage card for pages that open in each person's own tab; Open in a new tab on every panel.
+- **Migration** 20261209080000_show_route applied; policy suite 1577/1577; site suite 1376/1376. Worker deployed (version 7ed4e2a1).
+- **Live check of `/frame`:** the Week 5 learner's Render app returns `refuses` (XFO DENY, frame-ancestors 'none'), and a GitHub Pages site returns `ok`.
+- **F-A2 found:** the old check gave up after 6 seconds on a 33-second cold start, so the app read "not found". Even warm it would have read "refuses", and nothing could hand everyone the link. Both are fixed.
+- **Next:** a real-call look at the three routes after Meet's panel cache clears. F4b and the recording warning are building in the background.
