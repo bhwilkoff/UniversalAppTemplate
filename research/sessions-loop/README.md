@@ -2029,3 +2029,11 @@ The build waits for D1's merge, because both change the relay and the cohort fun
    - room stages follow the shared clock, not a room's extra minutes.
 6. **Still open:** D3, D4, D5 (re-film the breakouts demo, review-demo-video skill), E1, E3, E4, and C4. C3 is not now (Ben).
 - **Clean state:** no test calls, tabs, or agents left running; diagnostics are off.
+
+**Tick L2-40 (December 9, evening). Loop resumed with scopes F and G added.**
+- **F1:** Week 5 is on the site. Its recording is linked, and its 140 caption lines are kept; the transcript is saved privately as `~/.humanshaped/minerva-session-5-transcript.txt`.
+- **F2 started:** `F-cohort-feedback.md` has first findings from Week 5 and the Week 4 debrief, without names, ranked:
+  - kept: weekly feedback acted on, the routine, ending with a real next step;
+  - add-on: F-A1 one "Show my work" choice that says which route fits, F-A2 a learner's link that would not share, F-A3 a split stage nobody could read;
+  - cohort: a short last session, Google Cloud account setup.
+- **G1:** research is running in the background.
