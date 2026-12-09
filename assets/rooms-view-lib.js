@@ -165,12 +165,21 @@
     return people + ', ' + (label ? 'shows ' + (/^(Their|One) /.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label) : debrief ? 'nothing marked' : 'nothing marked yet');
   }
 
+  // A room's answer to what it was asked (B2), as the card's lines: its one
+  // answer, or each person's, with no names. r.reply: { q, a, each: [words] }.
+  function said(r) {
+    var x = r && r.reply;
+    if (!x) return [];
+    if (x.a) return [{ q: cut(x.q || '', 90), a: cut(x.a, 220) }];
+    return (x.each || []).filter(Boolean).map(function (a) { return { q: cut(x.q || '', 90), a: cut(a, 220) }; });
+  }
   function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }); }
   // The debrief's order: rooms that marked something first, then the rest,
   // each in room order.
   function debriefOrder(rooms) {
     var all = (rooms || []).slice().sort(byName);
-    return all.filter(function (r) { return r.pick; }).concat(all.filter(function (r) { return !r.pick; })).map(function (r) { return r.id; });
+    function shows(r) { return !!(r.pick || said(r).length); }
+    return all.filter(shows).concat(all.filter(function (r) { return !shows(r); })).map(function (r) { return r.id; });
   }
   // The room to put up next: the next in order after the one up now that
   // has not been up yet, else the first not yet up, else none.
@@ -217,12 +226,16 @@
       if (pk && pk.kind === 'answer') items = items.filter(function (x) { return x.workbook === pk.workbook && x.block === pk.block; });
       else if (pk && pk.kind !== 'workbook') items = [];
       var place = o.places ? o.places[r.id] : null;
-      var card = { id: r.id, name: cut(r.name || 'A room', 60), prompt: cut(r.prompt || '', 160), people: people.slice(0, 14), answers: items.slice(0, 3).map(function (x) { return { q: cut(x.q || '', 90), a: cut(x.a, 220) }; }), more: Math.max(0, items.length - 3) };
+      var own = said(r), lines = own.concat(items.map(function (x) { return { q: cut(x.q || '', 90), a: cut(x.a, 220) }; }));
+      var card = { id: r.id, name: cut(r.name || 'A room', 60), prompt: cut(r.prompt || '', 160), people: people.slice(0, 14), answers: lines.slice(0, Math.min(14, Math.max(3, own.length))), more: Math.max(0, lines.length - Math.min(14, Math.max(3, own.length))) };
       if (place && place.text && !debrief) card.board = cut(place.text, 80);
       // Something drawn or written on the room's own board is saved work too.
       if (!debrief && r.boardAt) card.drawn = true;
       if (!debrief && o.help && o.help[r.id]) card.asking = true;
-      if (debrief) { card.pick = pickLabel(r.pick, items, nameOf); card.shown = !!(o.shown && o.shown[r.id]); }
+      if (debrief) {
+        card.pick = pickLabel(r.pick, items, nameOf) || (own.length ? (r.reply.q ? 'Their answer to “' + cut(r.reply.q, 70) + '”' : 'Their answer') : null);
+        card.shown = !!(o.shown && o.shown[r.id]);
+      }
       return card;
     });
     return { phase: debrief ? 'debrief' : 'running', endsAt: isFinite(o.endsAt) ? Number(o.endsAt) : null, rooms: rooms, questions: answerCounts(o.rooms, o.questions).slice(0, 8) };

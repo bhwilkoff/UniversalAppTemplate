@@ -276,7 +276,10 @@
         db.from('workbooks').select('id, title, blocks').eq('session_id', session.id),
         db.from('enrollments').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id),
         db.from('cohort_teachers').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id),
-        db.from('call_guests').select('user_id, name, member_id').eq('cohort_id', cohort.id)
+        db.from('call_guests').select('user_id, name, member_id').eq('cohort_id', cohort.id),
+        // Each room's answer and its thread both ways (B2 to B4), and the questions answered.
+        db.from('room_posts').select('group_id, kind, user_id, body, check_id, choice, value, created_at, updated_at').in('group_id', ids).order('created_at'),
+        db.from('live_checks').select('id, kind, prompt, choices, points').eq('session_id', session.id)
       ]).then(function (res) {
         if (res[1].error || res[2].error) { box.appendChild(el('p', 'small', 'The rooms could not be read.')); box.hidden = false; return; }
         var names = {}, leaders = [], questions = {}, titles = {};
@@ -287,8 +290,10 @@
         (res[7].data || []).forEach(function (w) { titles[w.id] = w.title; (w.blocks || []).forEach(function (b) { if (b && b.key) questions[w.id + ':' + b.key] = b.text; }); });
         function nameOf(id) { return names[id] || 'Someone'; }
         var launches = RR.newestFirst(RR.report({ groups: groups, signals: res[0].data, events: res[1].data, requests: res[2].data, recordings: res[3].data, declined: res[4].data,
-          answers: res[5].data, boards: res[6].data, leaders: leaders, nameOf: nameOf }));
-        drawRoomsLaunches(box, launches, { cohort: cohort, session: session, nameOf: nameOf, questions: questions, titles: titles });
+          answers: res[5].data, boards: res[6].data, leaders: leaders, nameOf: nameOf, posts: res[11].error ? [] : res[11].data }));
+        var checks = {};
+        (res[12].error ? [] : res[12].data || []).forEach(function (k) { checks[k.id] = k; });
+        drawRoomsLaunches(box, launches, { cohort: cohort, session: session, nameOf: nameOf, questions: questions, titles: titles, checks: checks });
       });
     }, function () {});
   }
@@ -358,6 +363,22 @@
           sp.appendChild(el('span', 'session-room-label', 'Marked to show'));
           sp.appendChild(document.createTextNode(' ' + shown));
           card.appendChild(sp);
+        }
+        // The room's answer, as it gave it, with the question it answers (B2).
+        if (r.answer) {
+          var k = r.answer.check ? (o.checks || {})[r.answer.check] : null;
+          var said = k && window.LiveLib ? window.LiveLib.answerText(k, r.answer) : r.answer.body;
+          var ap = el('p', 'small session-room-shown');
+          ap.appendChild(el('span', 'session-room-label', k ? 'Their answer to “' + k.prompt + '”' : 'Their answer'));
+          ap.appendChild(document.createTextNode(' ' + (said || '')));
+          card.appendChild(ap);
+        }
+        // Every message both ways, in order (B4).
+        if (r.messages.length) {
+          var thread = window.PanelControls.disclosure({ title: r.messages.length === 1 ? '1 message' : r.messages.length + ' messages', icon: 'chat-circle-text', cls: 'session-room-thread' });
+          var tl = el('ul', 'session-room-messages');
+          r.messages.forEach(function (m) { tl.appendChild(el('li', 'small' + (m.kind === 'reply' ? ' is-reply' : ''), window.RoomsReportLib.messageLine(m, o.nameOf, clock))); });
+          thread.appendChild(tl); card.appendChild(thread);
         }
         var work = el('p', 'session-room-work');
         r.workbooks.forEach(function (id) { work.appendChild(viewLink(o.titles[id] || 'Workbook', 'before', 'workbook-' + id, 'btn-secondary small')); });

@@ -21,6 +21,19 @@ function drive(start = file()) { const d = fakeDrive(start); globalThis.fetch = 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'Person ' + i }));
 const room = (o = {}) => ({ on: true, title: 'Fractions', people: people(3), question: null, summary: null, notes: [], board: '', breakout: null, ...o });
 
+test('the record keeps each room’s answer, the question it answers, and every message both ways (B2 to B4)', () => {
+  const rec = RR.start({ title: 'Fractions', at: T0 });
+  const bk = { at: T0 + MIN, endsAt: T0 + 11 * MIN, question: { prompt: 'Which price first?', kind: 'choice', by: 'room' },
+    rooms: [{ name: 'Room 1', names: ['Ada'], answer: { a: { choice: 2 }, at: T0 + 3 * MIN } }, { name: 'Room 2', names: ['Ben'], each: [{ choice: 1 }] }] };
+  const hostR = { help: [], threads: [[{ from: 'room', name: 'Ada', body: 'Five more?', at: T0 + 2 * MIN }, { from: 'leader', name: 'Lee', body: 'Yes', at: T0 + 3 * MIN }], []] };
+  RR.observe(rec, { room: room({ people: [], breakout: bk }), rooms: hostR }, T0 + 4 * MIN);
+  const run = RR.out(rec);
+  assert.deepEqual(run.rooms[0].question, { prompt: 'Which price first?', kind: 'choice', by: 'room' });
+  assert.deepEqual(run.rooms[0].rooms[0].answer, { choice: 2 });
+  assert.deepEqual(run.rooms[0].rooms[1].each, [{ choice: 1 }]);
+  assert.deepEqual(run.rooms[0].rooms[0].messages, [{ m: 2, from: 'room', text: 'Five more?', by: 0 }, { m: 3, from: 'leader', text: 'Yes', by: run.names.indexOf('Lee') }]);
+});
+
 test('the record: names once, presence as minute ranges, parts, questions, votes, breakouts, help, and work', () => {
   const rec = RR.start({ title: 'Fractions', at: T0 });
   const r1 = room({ people: [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Ben' }, { id: 'c', name: '' }] });

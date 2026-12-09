@@ -714,10 +714,14 @@
       }
       var c = b.endsAt && window.SignalsLib ? window.SignalsLib.countdown(iso(b.endsAt), now, false) : null;
       box.classList.toggle('is-warn', !!(c && c.warn));
+      // The host's notes and the room's own thread, as one set of messages (B4).
+      var RP = window.RoomPostsLib, thread = (b.notes || []).map(function (n) { return { from: 'leader', name: b.host || '', body: n.body, at: n.at }; }).concat(b.thread || []);
       S.roomCard(box, {
         name: b.name, prompt: b.prompt, endsAt: iso(b.endsAt),
-        notes: (b.notes || []).map(function (n) { return { label: n.to === 'room' ? 'From your leader, to your room' : 'From your leader, to every room', body: n.body }; }),
-        extra: [stageBox(), helpBox(b), markBox(b)], wayBack: b.back ? mainUrl : null
+        messages: RP ? RP.roomMessages(thread, b.host || 'Your leader') : null,
+        extra: [stageBox(), answerBox(b), helpBox(b)], wayBack: b.back ? mainUrl : null,
+        say: function (body) { sendUp({ t: 'roomsSay', body: body }); return Promise.resolve(null); },
+        sayFull: RP ? (b.thread || []).length >= RP.LIMITS.thread : false
       });
       pane.appendChild(box);
     }
@@ -770,24 +774,41 @@
       wrap.appendChild(btn('Ask your leader to come', 'tonal', function () { sendUp({ t: 'roomsHelp', on: true }); }));
       return wrap;
     }
-    // What the room shows when everyone is back (The rooms, rule 5): a few
-    // words or a link to what it made. The marked one is outlined, and a
-    // second press unmarks it. It can change until the call back.
-    function markBox(b) {
-      var box = el('div', 'room-shows');
-      box.appendChild(el('p', 'p2-label', 'What your room shows when everyone is back'));
-      if (b.mark) {
-        var ul = el('ul', 'room-shows-list'), m = btn(b.mark.text, 'text ctl-choice', function () { if (b.canMark) sendUp({ t: 'roomsMark', text: '' }); });
-        m.setAttribute('aria-pressed', 'true'); m.disabled = !b.canMark;
-        ul.appendChild(el('li')).appendChild(m);
-        box.appendChild(ul);
+    // The room answers what it was asked, the way it was asked (B2; it
+    // replaces the mark): asked of each person, everyone answers; asked of
+    // the room, one answer anyone in it changes until the call back; with only
+    // a prompt, "Our answer" in the room's own words, up to 400 characters,
+    // where a website shows as a card at the debrief.
+    function answerBox(b) {
+      var RP = window.RoomPostsLib, Q = window.QuestionView, q = b.question, open = b.canAnswer !== false && b.canMark !== false;
+      var box = el('div', 'room-answer');
+      if (q && Q && RP) {
+        var check = { id: 'room-' + (q.id || 'q'), kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points };
+        var each = q.by === 'each', given = each ? RP.toRow(q.kind, b.myAnswer) : b.answer ? RP.toRow(q.kind, b.answer.a) : null;
+        var card = el('article', 'cohort-card live-check room-answer-card');
+        if (!each) card.appendChild(el('p', 'p2-label', 'Our answer'));
+        card.appendChild(el('h3', null, q.prompt));
+        var said = given && window.LiveLib ? window.LiveLib.answerText(check, given) : null;
+        if (said) card.appendChild(el('p', 'small', (each ? 'You' : b.answer && b.answer.name || 'Someone in your room') + ' answered: ' + said));
+        if (open) card.appendChild(Q.answer(check, given, { label: each ? 'Your answer' : 'Our answer', field: q.kind === 'dot' || q.kind === 'mark' ? { svg: roomSlide() } : null,
+          onSend: function (row) { sendUp(Object.assign({ t: 'roomsAnswer' }, RP.toRelay(q.kind, row))); return Promise.resolve(null); } }));
+        box.appendChild(card);
         return box;
       }
-      if (!b.canMark) { box.appendChild(el('p', 'small', 'Nothing marked.')); return box; }
-      var f = el('form', 'open-add is-stack'), t = field('textarea', 'Your room’s answer, or a link to what you made'); t.rows = 2; t.maxLength = 400;
-      var go = PC.submit('Mark it to show', 'outline small');
-      f.appendChild(t); f.appendChild(go);
-      f.addEventListener('submit', function (e) { e.preventDefault(); if (t.value.trim()) { sendUp({ t: 'roomsMark', text: t.value }); t.value = ''; t.blur(); } });
+      var f = el('form', 'cohort-form room-answer-words');
+      f.appendChild(el('p', 'p2-label', 'Our answer'));
+      var t = field('textarea', 'Our answer', b.answer && b.answer.body || ''); t.rows = 3; t.maxLength = 400; t.disabled = !open;
+      f.appendChild(t);
+      if (b.answer && b.answer.body) f.appendChild(el('p', 'small', (b.answer.name || 'Someone in your room') + ' wrote it.'));
+      var acts = el('div', 'actions'), st = el('span', 'ui-inline-status'); st.setAttribute('role', 'status');
+      if (open) acts.appendChild(PC.submit(b.answer ? 'Change our answer' : 'Send our answer', 'outline', { rank: 2 }));
+      acts.appendChild(st); f.appendChild(acts);
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var a = RP ? RP.answerWords(t.value) : { body: t.value.trim() };
+        if (a.error) { st.textContent = a.error; return; }
+        sendUp({ t: 'roomsAnswer', body: a.body }); t.blur();
+      });
       box.appendChild(f);
       return box;
     }
@@ -808,9 +829,22 @@
       if (k !== bTick) { bTick = k; nowKey = null; draw(); return; }
       if (window.LiveSignals && F) window.LiveSignals.tick(F.el, now, false);
     }
+    // Each room's thread, unread since the host last read it, Reply to that
+    // room alone, and an answer's Show on the stage (B3, B4).
+    var readAt = {}, replying = {};
     function roomRowsNow() {
-      var bk = room.breakout, readings = meetP ? meetP.readings() : null;
-      return R.runRows(bk, hostR, readings ? R.meetTies(readings, bk) : null, Date.now(), { view: window.RoomsViewLib, breakouts: window.BreakoutsLib, hostName: room.hostName });
+      var bk = room.breakout, readings = meetP ? meetP.readings() : null, RP = window.RoomPostsLib, LL = window.LiveLib;
+      var rows = R.runRows(bk, hostR, readings ? R.meetTies(readings, bk) : null, Date.now(), { view: window.RoomsViewLib, breakouts: window.BreakoutsLib, hostName: room.hostName,
+        posts: RP, textOf: function (q, a) { return RP && LL ? LL.answerText(q, RP.toRow(q.kind, a)) : ''; } });
+      return rows.map(function (r, i) {
+        var key = bk.at + ':' + i, thread = (r.thread || []).map(function (m) { return { kind: m.from === 'leader' ? 'reply' : 'say', at: m.at }; });
+        return Object.assign({}, r, {
+          unread: RP ? RP.unreadWords(RP.unread(thread, readAt[key] || 0)) : '',
+          reply: R.roomsPhase(bk, Date.now()).phase !== 'ended' ? function (body) { send({ t: 'roomsReply', room: i, body: body }); readAt[key] = Date.now(); return Promise.resolve(null); } : null,
+          replying: !!replying[key], onReplying: function (on) { replying[key] = on; }, onRead: function () { readAt[key] = Date.now(); },
+          stage: function () { send({ t: 'roomsUp', room: i }); }
+        });
+      });
     }
     // Meet's own list of who is in each room's call, read with the token
     // that made the calls (breakouts rule 16), while the rooms run.
@@ -846,7 +880,7 @@
         var each = {};
         Object.keys(bk.notes.each || {}).forEach(function (k) { if (bk.notes.each[k]) each[k] = bk.notes.each[k].body; });
         box.appendChild(BR.noteForm({ rooms: bk.rooms.map(function (r, i) { return { id: String(i), name: r.name }; }), all: bk.notes.all ? bk.notes.all.body : null, each: each,
-          send: function (body, to) { send({ t: 'roomsNote', body: body, to: to == null ? null : Number(to) }); return Promise.resolve(true); } }));
+          send: function (body, to) { send(to == null ? { t: 'roomsNote', body: body, to: null } : { t: 'roomsReply', room: Number(to), body: body }); return Promise.resolve(true); } }));
       } else if (ph.phase === 'back' && BR) {
         box.appendChild(el('h3', null, 'Coming back'));
         // Where Call everyone back was, words; End breakouts at the row's other end.
@@ -883,9 +917,9 @@
     function debriefList(box, folded) {
       var bk = room.breakout, RV = window.RoomsViewLib;
       if (!RV) return;
-      var rooms = bk.rooms.map(function (r, i) { return { id: String(i), name: r.name, pick: r.mark ? true : null, r: r }; });
+      var rooms = bk.rooms.map(function (r, i) { return { id: String(i), name: r.name, pick: R.answered(R.roomAnswer(bk, r)) ? true : null, r: r }; });
       var order = RV.debriefOrder(rooms);
-      function linkOf(r) { return r.mark ? R.markLink(r.mark.text) : null; }
+      function linkOf(r) { var rep = R.roomAnswer(bk, r); return rep && rep.a && !bk.question ? R.markLink(rep.a) : null; }
       function isUp(i) {
         var r = bk.rooms[i], u = linkOf(r);
         if (u && room.show === 'page' && room.page && room.page.url === u) return true;
@@ -910,7 +944,8 @@
         var i = Number(id), r = bk.rooms[i], up = isUp(i);
         var li = el('li', 'p2-room-row');
         li.appendChild(el('span', null, r.name + ' (' + r.members.length + ')'));
-        li.appendChild(el('span', 'small p2-room-shows', r.mark ? (linkOf(r) ? 'Their link: ' : 'Their words: ') + (function (t) { return t.length > 60 ? t.slice(0, 59) + '…' : t; })(R.markWords(r.mark)) : 'Nothing marked'));
+        var rep = R.roomAnswer(bk, r), cut60 = function (t) { return t.length > 60 ? t.slice(0, 59) + '…' : t; };
+        li.appendChild(el('span', 'small p2-room-shows', !R.answered(rep) ? 'No answer' : rep.a ? (linkOf(r) ? 'Their link: ' + R.markWords({ text: rep.a }) : 'Their answer: ' + cut60(rep.a)) : rep.each.length + ' of ' + r.members.length + ' answered'));
         li.appendChild(btn(up ? 'Take it down' : 'Put on stage', 'text', function () { if (up) send({ t: 'roomsUp', room: null }); else putUp(i); }));
         list.appendChild(li);
       });
@@ -1561,12 +1596,22 @@
     function groupsLaunch(gp) {
       var box = el('div', 'p2-group open-groups-launch');
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
-      var back = backCheck();
+      var back = backCheck(), ask = askRow();
+      if (ask) box.appendChild(ask);
       box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
         // The part's board goes with it, for every room's drawing to start from (Board templates, rule 7).
-        send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp) });
+        send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp), ask: askNow() });
       } }));
       return box;
+    }
+    // The question open now goes with the rooms (B2), asked of each person or
+    // of the room; with none open, the rooms answer in their own words.
+    var askBy = 'each';
+    function askNow() { return room && room.question && room.question.open ? askBy : null; }
+    function askRow() {
+      var BR = window.Breakouts;
+      if (!askNow() || !BR || !BR.askChoice) return null;
+      return BR.askChoice(room.question.prompt, askBy, function (v) { askBy = v; nowKey = null; drawNow(); });
     }
     // Learners can come back early (breakouts rule 11), checked for every launch.
     function backCheck() {
@@ -1598,10 +1643,10 @@
         })(i);
       }
       n.addEventListener('change', function () { n.value = roomsFor(n.value); drawBoxes(); }); drawBoxes();
-      [count, mins, boxes, back.label].forEach(function (x) { form.appendChild(x); });
+      [count, mins, boxes, back.label, askRow()].forEach(function (x) { if (x) form.appendChild(x); });
       pane.appendChild(roomsSender({ key: 'tool', count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
         var c = links.length;
-        send({ t: 'groups', links: links, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c) });
+        send({ t: 'groups', links: links, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c), ask: askNow() });
         setupPrompts = [];
         done();
       } }));

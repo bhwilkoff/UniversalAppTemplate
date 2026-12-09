@@ -115,9 +115,17 @@
         });
         var wbs = [];
         (o.answers || []).forEach(function (a) { if (a && a.group_id === g.id && filled(a.value) && wbs.indexOf(a.workbook_id) < 0) wbs.push(a.workbook_id); });
+        // Its answer and every message both ways (room_posts; B2 to B4).
+        var mine = (o.posts || []).filter(function (p) { return p && p.group_id === g.id; });
+        var messages = mine.filter(function (p) { return p.kind === 'say' || p.kind === 'reply'; })
+          .sort(function (a, b) { return (ms(a.created_at) || 0) - (ms(b.created_at) || 0); })
+          .map(function (p) { return { kind: p.kind, by: p.user_id || null, body: p.body, at: p.created_at }; });
+        var ans = mine.filter(function (p) { return p.kind === 'answer'; }).sort(function (a, b) { return (ms(b.updated_at || b.created_at) || 0) - (ms(a.updated_at || a.created_at) || 0); })[0];
         return { id: g.id, name: g.name || 'A room', prompt: g.prompt || '', people: people, visits: visits.sort(byName(nameOf)), help: asks, pick: g.show_pick || null,
           recording: recordingOf(g, o.recordings, o.declined), workbooks: wbs,
-          board: (o.boards || []).some(function (b) { return b && b.group_id === g.id; }) };
+          board: (o.boards || []).some(function (b) { return b && b.group_id === g.id; }),
+          answer: ans ? { by: ans.user_id || null, body: ans.body, check: ans.check_id || null, choice: ans.choice == null ? null : ans.choice, value: ans.value == null ? null : ans.value, at: ans.updated_at || ans.created_at } : null,
+          messages: messages };
       });
       return { startedAt: l.startedAt, endedAt: l.endedAt, rooms: rooms };
     });
@@ -144,6 +152,12 @@
     return parts.join(' · ');
   }
 
+  // One message in a room's thread, in a line: who wrote it and when, and its words.
+  function messageLine(m, nameOf, clock) {
+    var who = (m.by && nameOf(m.by)) || (m.kind === 'reply' ? 'A leader' : 'Someone in the room');
+    return who + (clock && m.at ? ' at ' + clock(m.at) : '') + ': ' + m.body;
+  }
+
   // Many launches (a test session had 27): newest first, so the launch a
   // leader just ran is the open one and every earlier one folds to a line.
   function newestFirst(launches) {
@@ -163,7 +177,7 @@
     return (room && room.people || []).some(function (p) { return p.minutes > 0; }) ? 'Human Shaped open in this room' : null;
   }
 
-  var lib = { peopleHead: peopleHead, newestFirst: newestFirst, launchLine: launchLine, minutesByRoom: minutesByRoom, launchesOf: launchesOf, roomOfRequest: roomOfRequest, recordingOf: recordingOf, report: report, pickWords: pickWords, helpLine: helpLine };
+  var lib = { peopleHead: peopleHead, newestFirst: newestFirst, launchLine: launchLine, minutesByRoom: minutesByRoom, launchesOf: launchesOf, roomOfRequest: roomOfRequest, recordingOf: recordingOf, report: report, pickWords: pickWords, helpLine: helpLine, messageLine: messageLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomsReportLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

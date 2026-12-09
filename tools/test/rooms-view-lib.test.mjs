@@ -174,6 +174,23 @@ test('the stage’s cards show presence only from the leader’s panel, and the 
   assert.equal(none.rooms[0].pick, null);
 });
 
+test('a room’s answer to what it was asked leads its card, and the debrief puts answering rooms first (B2)', () => {
+  const nameOf = () => 'Someone';
+  const rooms = [
+    { id: 'a', name: 'Room 1', members: [], items: [], pick: null, reply: null },
+    { id: 'b', name: 'Room 2', members: [], items: [{ workbook: WB, block: 'b1', q: 'Price?', a: 'Per seat' }], pick: null, reply: { q: 'Which price first?', a: 'Flat' } },
+    { id: 'c', name: 'Room 3', members: [], items: [], pick: null, reply: { q: 'Which price first?', each: ['Flat', 'Per seat'] } }
+  ];
+  assert.deepEqual(lib.debriefOrder(rooms), ['b', 'c', 'a']);
+  const back = lib.cards({ phase: 'debrief', rooms, nameOf });
+  const b = back.rooms.filter((x) => x.id === 'b')[0], c = back.rooms.filter((x) => x.id === 'c')[0];
+  assert.deepEqual(b.answers[0], { q: 'Which price first?', a: 'Flat' });
+  assert.equal(b.pick, 'Their answer to “Which price first?”');
+  assert.deepEqual(c.answers, [{ q: 'Which price first?', a: 'Flat' }, { q: 'Which price first?', a: 'Per seat' }], 'each person’s answer, with no names');
+  const run = lib.cards({ phase: 'running', rooms, nameOf });
+  assert.deepEqual(run.rooms.filter((x) => x.id === 'b')[0].answers.map((x) => x.a), ['Flat', 'Per seat']);
+});
+
 test('the panel and the stage read Meet only through this library', () => {
   const panel = read('assets/meet-presence.js');
   assert.match(panel, /var R = window\.RoomsViewLib/);

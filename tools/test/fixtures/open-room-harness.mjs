@@ -12,7 +12,7 @@ const SCRIPTS = ['assets/ui.js', 'assets/panel-controls.js', 'assets/live-lib.js
   'assets/react-lib.js', 'assets/slides-lib.js', 'assets/panel-frame.js', 'assets/room-lib.js', 'assets/room-client.js',
   'assets/video-sync-lib.js', 'assets/video-part.js', 'assets/model-modes.js', 'assets/model-picker.js', 'assets/board-templates-lib.js', 'assets/session-plan.js',
   'assets/learner-glance.js', 'assets/part-card-lib.js', 'assets/part-card.js', 'assets/signals-lib.js', 'assets/signals.js', 'assets/rooms-view-lib.js', 'assets/pick-list.js',
-  'assets/breakouts-lib.js', 'assets/open-room.js', 'assets/breakouts.js'];
+  'assets/breakouts-lib.js', 'assets/room-posts-lib.js', 'assets/open-room.js', 'assets/breakouts.js'];
 
 export function openRoomHost(o) {
   o = o || {};

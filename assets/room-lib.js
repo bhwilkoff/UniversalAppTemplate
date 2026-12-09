@@ -220,12 +220,19 @@
       var ev = [];
       Object.keys((h && h.seen) || {}).forEach(function (k) { if (k.indexOf(i + ':') === 0) ev.push({ what: nameOf(k.slice(String(i).length + 1)) + ' arrived', at: h.seen[k] }); });
       if (ask) ev.push({ what: 'Asked for help', at: ask.at });
-      if (r.mark) ev.push({ what: 'Marked what to show', at: r.mark.at });
-      var phase = roomsPhase(b, now).phase;
+      if (r.answer) ev.push({ what: 'Answered', at: r.answer.at });
+      var thread = (h && h.threads && h.threads[i]) || [];
+      thread.forEach(function (m) { if (m.from === 'room') ev.push({ what: 'Sent a message', at: m.at }); });
+      var phase = roomsPhase(b, now).phase, q = b.question || null, RP = libs && libs.posts;
+      // What the room sent up, as rows (B3): its messages, the host's replies,
+      // and its answer, newest first, never bare text.
+      var posts = RP ? RP.rows(RP.fromRelay({ name: r.name, answer: r.answer, answerBy: h && h.answerBy ? h.answerBy[i] : null }, thread, q && q.by === 'room' ? q : null, { textOf: libs.textOf }), now) : null;
+      var asked = q && q.by === 'each' ? ((h && h.answered && h.answered[i]) || []).length : null;
       return {
         name: r.name, prompt: r.prompt, line: pw.line, names: roomNames(r).join(', '), notes: pw.notes,
         back: ((h && h.back && h.back[i]) || []).map(nameOf),
-        work: r.mark ? 'Marked to show: ' + (function (t) { return t.length > 80 ? t.slice(0, 79) + '…' : t; })(markWords(r.mark)) : null,
+        work: asked != null ? asked + ' of ' + r.members.length + ' answered “' + (q.prompt.length > 60 ? q.prompt.slice(0, 59) + '…' : q.prompt) + '”' : null,
+        posts: posts, thread: thread,
         activity: BL && phase === 'running' ? BL.roomActivity(ev, b.at, now, quietMs) : null,
         help: ask ? { who: ask.name || 'Someone', going: ask.going ? (ask.going === (libs && libs.hostName) ? 'You are going' : ask.going + ' is going') : null } : null,
         visit: phase !== 'ended' ? r.link : null
@@ -236,11 +243,24 @@
   // card while they run and at the debrief, or one room put up. h is the
   // host's own reading (who is where, and calls for the host); every other
   // stage draws the rooms' work alone.
+  // A room's answer to what it was asked (B2), as words: its own words (the
+  // mark, from a relay before answers), its one answer, or each person's,
+  // with no names. -> { q, a } or { q, each } or null.
+  function roomAnswer(b, r) {
+    var q = b.question || null, a = r.answer || (r.mark ? { body: r.mark.text, at: r.mark.at } : null);
+    var RP = root.RoomPostsLib, LL = root.LiveLib;
+    function words(x) { return RP && LL && q ? LL.answerText(q, RP.toRow(q.kind, x)) || '' : ''; }
+    if (q && q.by === 'each') return { q: q.prompt, each: (r.each || []).map(words).filter(Boolean) };
+    if (!a) return q ? { q: q.prompt } : null;
+    return { q: q ? q.prompt : '', a: a.body != null ? a.body : words(a.a) };
+  }
+  function answered(rep) { return !!(rep && (rep.a || (rep.each && rep.each.length))); }
   function roomsStage(b, h, now, RV) {
     var p = roomsPhase(b, now), debrief = p.phase !== 'running';
     if (b.up != null && b.rooms[b.up]) {
-      var r = b.rooms[b.up];
-      return { mode: 'room', part: null, room: { name: r.name, people: roomNames(r), shows: r.mark ? null : 'Nothing marked to show', items: r.mark ? [{ q: '', a: r.mark.text }] : [] } };
+      var r = b.rooms[b.up], rep = roomAnswer(b, r);
+      var items = !answered(rep) ? [] : rep.a ? [{ q: rep.q || '', a: rep.a }] : rep.each.map(function (x) { return { q: rep.q || '', a: x }; });
+      return { mode: 'room', part: null, room: { name: r.name, people: roomNames(r), shows: items.length ? null : 'No answer yet', items: items } };
     }
     if (!RV) return { mode: 'blank', part: null };
     var help = {};
@@ -255,12 +275,17 @@
       phase: debrief ? 'debrief' : 'running', endsAt: b.endsAt, who: who, help: help, shown: b.shown || {},
       nameOf: function (id) { return nameIn(b, id); },
       rooms: b.rooms.map(function (r, i) {
-        var it = r.mark ? [{ workbook: 'mark', block: 'mark', q: '', a: markWords(r.mark) }] : [];
-        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: it, pick: r.mark ? { kind: 'answer', workbook: 'mark', block: 'mark' } : null };
+        var rep = roomAnswer(b, r);
+        // A website in a room's words shows as its site, not its address.
+        if (rep && rep.a && !b.question) rep = { q: '', a: markWords({ text: rep.a }) };
+        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: [], pick: null, reply: answered(rep) ? rep : null };
       })
     });
-    // An open room marks words or a link, not a saved answer.
-    v.rooms.forEach(function (c) { var r = b.rooms[Number(c.id)]; if (debrief && r && r.mark) c.pick = markLink(r.mark.text) ? 'Their link' : 'Their words'; });
+    // A room's own words are words or a link, not a saved answer.
+    v.rooms.forEach(function (c) {
+      var r = b.rooms[Number(c.id)], rep = r ? roomAnswer(b, r) : null;
+      if (debrief && answered(rep) && !b.question) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
+    });
     return { mode: 'rooms', part: null, rooms: v };
   }
   // How many have the room open, in words that say what the relay counts
@@ -392,7 +417,7 @@
   }
 
   var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
-    roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage };
+    roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

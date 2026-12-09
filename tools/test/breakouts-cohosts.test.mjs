@@ -20,7 +20,9 @@ test('who is going to a room that asked: nobody, this leader, or another, in eac
 
 test('a kept setup is read back safely, whatever another panel wrote', () => {
   const id = 'aaaaaaaa-0000-4000-8000-000000000001';
-  assert.deepEqual(lib.setupOf(null), { count: null, minutes: null, placed: {}, names: [], prompts: [], back: true, record: false });
+  assert.deepEqual(lib.setupOf(null), { count: null, minutes: null, placed: {}, names: [], prompts: [], back: true, record: false, ask: 'each' });
+  assert.equal(lib.setupOf({ ask: 'room' }).ask, 'room', 'the open question can be asked of the room');
+  assert.equal(lib.setupOf({ ask: 'everyone' }).ask, 'each');
   const s = lib.setupOf({ count: 3, minutes: 15, placed: { [id]: 2, 'not-an-id': 1, [id.replace('01', '02')]: 99 }, names: ['Pricing', 7, 'x'.repeat(90)], prompts: ['Who pays?'], back: false, record: true });
   assert.equal(s.count, 3);
   assert.equal(s.minutes, 15);
@@ -32,6 +34,17 @@ test('a kept setup is read back safely, whatever another panel wrote', () => {
   assert.equal(lib.setupOf({ count: 0, minutes: 500 }).count, null);
   assert.equal(lib.setupOf({ count: 2.5 }).count, null);
   assert.equal(lib.setupOf({ record: 'yes' }).record, false);
+});
+
+test('the rooms answer the newest question still open in the session', () => {
+  const checks = [
+    { id: 'k1', session_id: 's1', state: 'open', created_at: '2026-12-09T15:00:00Z' },
+    { id: 'k2', session_id: 's1', state: 'closed', created_at: '2026-12-09T15:05:00Z' },
+    { id: 'k3', session_id: 's1', state: 'open', created_at: '2026-12-09T15:03:00Z' },
+    { id: 'k4', session_id: 's2', state: 'open', created_at: '2026-12-09T15:09:00Z' }
+  ];
+  assert.equal(lib.roomsQuestion(checks, 's1').id, 'k3');
+  assert.equal(lib.roomsQuestion([], 's1'), null);
 });
 
 test('first arrivals come from the here rows every panel keeps, so any leader knows who went', () => {
