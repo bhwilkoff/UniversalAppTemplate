@@ -66,3 +66,12 @@ test('guests are checked, lowercased, kept once, and become the event’s attend
   await C.update('t', { event: 'ev1' }, b, f);
   assert.deepEqual(calls[1].body.attendees, [{ email: 'a@x.org' }]);
 });
+
+test('cancel deletes the event and tells guests; an event already gone counts as cancelled', async () => {
+  const calls = [];
+  const f = (url, init) => { calls.push({ url, method: init.method }); return Promise.resolve({ ok: false, status: 410 }); };
+  assert.equal(await C.cancel('t', { event: 'ev1' }, f), true);
+  assert.equal(calls[0].method, 'DELETE');
+  assert.match(calls[0].url, /events\/ev1\?sendUpdates=all$/);
+  await assert.rejects(C.cancel('t', { event: 'ev1' }, () => Promise.resolve({ ok: false, status: 403 })), /said 403/);
+});

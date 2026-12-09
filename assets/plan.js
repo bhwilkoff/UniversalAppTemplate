@@ -1174,7 +1174,16 @@
       var t = ((plan.title || '').trim() || 'Untitled session') + '\n\n' + invitation();
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { said('Invitation copied.'); }, function () { said('The invitation could not be copied here.', 'problem'); });
     });
-    acts.appendChild(cal); acts.appendChild(open); acts.appendChild(copy); inv.appendChild(acts);
+    // Cancel the event: a second press confirms, since guests are told.
+    var stop = U.button('', 'text-button plan-event-cancel', function () {
+      if (!stop.armed) { stop.armed = true; stop.replaceChildren(el('span', null, 'Cancel it and tell guests')); return; }
+      var c = extra.call; if (!c || !c.event) return;
+      said('Cancelling the event…');
+      calendarToken().then(function (t) { return CAL.cancel(t, c); }).then(function () {
+        extra.call = null; keep(); saveNow(); stop.armed = false; paintInvite(); paintRunCall(); said('The event is cancelled.');
+      }, function (e) { said(e.message, 'problem'); });
+    });
+    acts.appendChild(cal); acts.appendChild(open); acts.appendChild(copy); acts.appendChild(stop); inv.appendChild(acts);
     v.appendChild(inv);
     function paintInvite() {
       ct.textContent = (plan.title || '').trim() || 'Untitled session'; cd.textContent = invitation();
@@ -1183,6 +1192,7 @@
       cal.replaceChildren(U.icon('calendar-blank'), el('span', null, c ? (ng ? 'Update the event and tell guests' : 'Update the event') : ng ? 'Create the event and invite ' + (ng === 1 ? '1 person' : ng + ' people') : 'Create a calendar event'));
       cal.hidden = !!c && !changed; cal.className = c ? 'btn-secondary' : 'btn-primary';
       open.hidden = !(c && c.link); if (c && c.link) open.href = c.link + (me ? (c.link.indexOf('?') < 0 ? '?' : '&') + 'authuser=' + encodeURIComponent(me) : '');
+      stop.hidden = !(c && c.event); if (!stop.armed) stop.replaceChildren(el('span', null, 'Cancel the event'));
       onCal.hidden = !c; onCal.textContent = c ? 'On your calendar' + (c.start ? ', ' + CAL.whenLine(c.start) : '') + ', with its call at ' + c.meet.replace('https://', '') + '.' : '';
     }
     paintInvite();

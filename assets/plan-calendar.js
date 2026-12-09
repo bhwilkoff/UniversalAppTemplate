@@ -62,13 +62,19 @@
     return send(f || root.fetch.bind(root), token, 'PATCH', API + '/' + encodeURIComponent(call.event) + '?conferenceDataVersion=1&sendUpdates=all', b);
   }
 
+  // Cancelling the event: Google removes it from guests' calendars and tells them.
+  function cancel(token, call, f) {
+    f = f || root.fetch.bind(root);
+    return f(API + '/' + encodeURIComponent(call.event) + '?sendUpdates=all', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } })
+      .then(function (r) { if (!r.ok && r.status !== 410 && r.status !== 404) throw new Error('Google Calendar said ' + r.status); return true; });
+  }
   function whenLine(iso, locale) {
     var d = new Date(iso);
     if (isNaN(d)) return '';
     return d.toLocaleString(locale || undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
 
-  var api = { event: event, emails: emails, callOf: callOf, make: make, update: update, whenLine: whenLine };
+  var api = { event: event, emails: emails, callOf: callOf, make: make, update: update, cancel: cancel, whenLine: whenLine };
   root.PlanCalendar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

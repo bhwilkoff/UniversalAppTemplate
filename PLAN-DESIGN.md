@@ -336,3 +336,4 @@ The invitation reads, in order:
 Your notes stay at the bottom, marked for editors only. The file keeps `about.purpose`, `about.who`, and `about.good` only when written, so older files read as unchanged.
 
 - **Guests** (E1, December 9, 2026): under When, email addresses (each checked, kept once, at most 100) as removable chips, kept in the file. Google Calendar invites them when the event is made, and tells them of every update (`sendUpdates=all`). The button says it: "Create the event and invite 3 people", or "Update the event and tell guests".
+- **Cancel the event** (E1): a text button beside the invitation's actions while the session has an event. The first press turns it into "Cancel it and tell guests", and the second deletes the event. Google tells the guests, the file forgets the call, and Run in Meet no longer offers it.

@@ -1771,3 +1771,8 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **The button says what happens:** "Create the event and invite 3 people", or "Update the event and tell guests".
 - **Tests:** a new PlanCalendar test; 1256/1256.
 - **Still open in E1:** cancelling the event, and series.
+
+**Tick L2-12 (December 9).**
+- **E1 cancel, built:** Cancel the event takes a second press ("Cancel it and tell guests"). It deletes the event with `sendUpdates=all`, the file forgets the call, and Run in Meet stops offering it. An event already gone counts as cancelled.
+- **Tests:** 1257/1257.
+- **E1's series of sessions is left for later.** A Drive session is one meeting, and a series would be a new design.
