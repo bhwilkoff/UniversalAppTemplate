@@ -47,14 +47,19 @@
     action: { saving: ['waiting', 'Saving'], signing: ['waiting', 'Signing'], failed: ['problem', 'Failed'] },
     feedback: { draft: ['waiting', 'Draft'], shared: ['done', 'Shared'], sent: ['done', 'In their repository'] },
     file: { saving: ['waiting', 'Saving'], saved: ['done', 'Saved to Drive'], unsaved: ['problem', 'Not saved'] },
-    announcement: { scheduled: ['waiting', 'Scheduled'], sending: ['waiting', 'Posting'], posted: ['done', 'Posted'], failed: ['problem', 'Not posted'] }
+    announcement: { scheduled: ['waiting', 'Scheduled'], sending: ['waiting', 'Posting'], posted: ['done', 'Posted'], failed: ['problem', 'Not posted'] },
+    panel: { session: ['active', 'Session'], tools: ['active', 'Tools'], room: ['active', 'In a room'], closed: ['off', 'Not open'] },
+    shown: { asking: ['waiting', 'Asking to show'], stage: ['active', 'On the stage'], tab: ['active', 'In their own tab'], screen: ['active', 'Their screen'] }
   };
-  function status(thing, state) {
+  // name: a thing's own name in place of the word (a breakout room's), with
+  // the registry's word kept as its tooltip.
+  function status(thing, state, name) {
     var s = STATUS[thing] && STATUS[thing][state];
     if (!s) throw new Error('No status ' + thing + '.' + state + ' in DESIGN-KIT.md');
     var span = el('span', 'ui-status ui-status-' + s[0]);
     span.appendChild(icon(TONES[s[0]]));
-    span.appendChild(el('span', null, s[1]));
+    span.appendChild(el('span', null, name || s[1]));
+    if (name) span.title = s[1];
     return span;
   }
 

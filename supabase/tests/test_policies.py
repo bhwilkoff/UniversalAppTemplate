@@ -4446,6 +4446,34 @@ def main():
     check("a guest cannot change the rest of their row",
           attempt(as_user("dee"), "update public.call_guests set member_id = %s where user_id = %s returning 1", (people["bea"], people["dee"])) and last_rows == [])
 
+    # Where a learner's panel is (migration 20261209090000; ADDON-DESIGN.md,
+    # "See what each learner sees"): each person writes their own row, and only
+    # the cohort's leaders read anyone else's.
+    place = "insert into public.panel_places (cohort_id, user_id, at, showing) values (%s, %s, %s, %s::jsonb) on conflict (cohort_id, user_id) do update set at = excluded.at, showing = excluded.showing returning at"
+    check("a learner keeps where their panel is and what they chose to show",
+          attempt(as_user("bea"), place, (cc, people["bea"], "session", '{"route": "tab", "name": "Garden Swap", "asking": true}')) and last_rows == [("session",)])
+    check("and changes it", attempt(as_user("bea"), place, (cc, people["bea"], "room:6f1c2a", None)) and last_rows == [("room:6f1c2a",)])
+    check("a guest in the call keeps theirs too", attempt(as_user("dee"), place, (cc, people["dee"], "session", '{"route": "screen", "name": "", "asking": false}')))
+    check("nobody writes someone else's", not attempt(as_user("dee"), place, (cc, people["bea"], "tools", None)))
+    check("nobody outside the cohort writes one", not attempt(as_user("cal"), place, (cc, people["cal"], "session", None)))
+    check("a learner's own AI agent cannot write one", not attempt(as_agent("bea"), place, (cc, people["bea"], "session", None)))
+    check("a place is one of the panel's own", not attempt(as_user("bea"), place, (cc, people["bea"], "their screen", None)))
+    check("and what they show carries no address", not attempt(as_user("bea"), place, (cc, people["bea"], "session", '{"route": "stage", "name": "x", "asking": false, "url": "https://bea.example/"}')))
+    check("nor a route the panel does not have", not attempt(as_user("bea"), place, (cc, people["bea"], "session", '{"route": "video", "name": "x", "asking": false}')))
+    lead = as_user("ben"); lead.execute("select user_id::text, at from public.panel_places where cohort_id = %s order by at", (cc,))
+    check("the cohort's leader reads everyone's", sorted(lead.fetchall()) == sorted([(people["bea"], "room:6f1c2a"), (people["dee"], "session")]))
+    g = as_user("dee"); g.execute("select user_id::text from public.panel_places where cohort_id = %s", (cc,))
+    check("a guest reads only their own", g.fetchall() == [(people["dee"],)])
+    g = as_user("bea"); g.execute("select user_id::text from public.panel_places where cohort_id = %s", (cc,))
+    check("a learner reads only their own", g.fetchall() == [(people["bea"],)])
+    g = as_user("cal"); g.execute("select count(*) from public.panel_places where cohort_id = %s", (cc,))
+    check("someone outside the cohort reads none", g.fetchall() == [(0,)])
+    g = as_user(None)
+    check("and someone signed out reads nothing", not attempt(g, "select count(*) from public.panel_places") or last_rows == [(0,)])
+    check("a learner cannot move their row to another person",
+          not attempt(as_user("bea"), "update public.panel_places set user_id = %s where user_id = %s returning 1", (people["dee"], people["bea"])) or last_rows == [])
+    check("and can clear their own", attempt(as_user("dee"), "delete from public.panel_places where user_id = %s returning 1", (people["dee"],)) and len(last_rows) == 1)
+
     # Pictures a deck owns (migration 20261127010000): a cohort's leaders add
     # them in a part's own folder and remove them; anyone in the cohort, a call
     # guest too, reads them; nobody else does anything.

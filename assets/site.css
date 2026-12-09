@@ -4511,6 +4511,14 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-panel .p2-stage { min-height: 36px; }
 .p2-panel .p2-stage-btn { min-height: 36px; margin-right: -8px; }
 .p2-panel .p2-chips.is-empty { min-height: 22px; }
+/* Not recording: the warning color, and its Record inside the chip at the
+   chip's own height; the pressable area reaches 36px without growing the
+   line (ADDON-DESIGN.md, Say when the session is not recording). */
+.p2-chip.is-warn { color: var(--ink); border-color: var(--warning); background: color-mix(in srgb, var(--warning) 32%, transparent); }
+.p2-chips .p2-chip-act { position: relative; min-height: 0; padding: 0; margin-left: 2px; gap: 3px; font-size: 12px; line-height: 16px; vertical-align: top; color: var(--ink); text-decoration: underline; }
+.p2-chips .p2-chip-act > svg { width: 12px; height: 12px; }
+.p2-chips .p2-chip-act::after { content: ""; position: absolute; inset: -10px -6px; }
+.p2-chips .p2-chip-act:hover { background: none; }
 /* The clock keeps one height with or without its nudges, and its row keeps it
    when there is no clock. */
 .p2-panel .p2-clock { box-sizing: border-box; height: 38px; min-height: 0; }
@@ -4641,6 +4649,12 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .roster-avatar { display: none; }
 .p2-panel .roster-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--tonal); color: var(--on-tonal); font-size: 12px; font-weight: 600; }
 .p2-panel .roster-list li.is-missing .roster-avatar { background: var(--card); color: var(--muted); }
+/* Where each learner's panel is and what they chose to show, at the row's end
+   (ADDON-DESIGN.md, See what each learner sees). */
+.p2-place { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 8px; margin-left: auto; font-size: 12px; line-height: 16px; min-width: 0; }
+.p2-place .ui-status { gap: 4px; font-size: 12px; }
+.p2-place-app { color: var(--muted); overflow-wrap: anywhere; }
+.open-people .p2-place { margin-left: auto; }
 
 /* A room's card in its own call: room between its parts. */
 .p2-panel .signal-where .signal-time { margin-bottom: 8px; }

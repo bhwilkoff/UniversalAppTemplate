@@ -662,6 +662,7 @@
       }
     });
     S.classChannel.onNudge('guests', function () { if (S.isGuest || S.teaching) { loadGuests(); refreshLive(); } });
+    if (S.teaching) { S.classChannel.onNudge('places', loadPlaces); loadPlaces(); setInterval(loadPlaces, 60000); }
     // A leader's move reaches learners at once over the call's channel; the
     // database's own change events, seconds slower, stay as the fallback
     // (found in a learner's real call: their stage trailed by about five seconds).
@@ -841,6 +842,7 @@
       var status = el('span', 'roster-sub', g.member_id ? 'Is ' + (S.names[g.member_id] || 'a member') : 'Guest'); status.setAttribute('role', 'status');
       who.appendChild(status);
       li.appendChild(who);
+      if (present[g.user_id] && !g.member_id) li.appendChild(placePieces(g.user_id));
       var items = S.people.map(function (p) {
         var nm = S.names[p.user_id] || 'Someone';
         return { label: nm, icon: g.member_id === p.user_id ? 'check' : 'user', onClick: function () { tieGuest(g.user_id, p.user_id, status); } };
@@ -921,6 +923,7 @@
         li.appendChild(el('span', 'roster-name', x.name));
         if (S.sayLike && S.sayLike[x.id]) li.appendChild(el('span', 'roster-say', 'say it like ' + S.sayLike[x.id]));
         if (x.stage) li.appendChild(el('span', 'roster-stage', RL.STAGE_SHORT[x.stage]));
+        if (!missing && x.id !== S.me.id) li.appendChild(placePieces(x.id));
         if (asking) li.appendChild(el('span', x.answered ? 'roster-answered' : 'roster-waiting', x.answered ? 'Answered' : 'Not yet'));
         ul.appendChild(li);
       });
@@ -1435,6 +1438,8 @@
   function startFrame() {
     S.frame = window.PanelFrame.mount({ root: root, teaching: S.teaching });
     var F = S.frame, mine = S.teaching ? 'tools' : 'mine';
+    // Not recording's Record opens the recorder, as Before you start does.
+    if (S.teaching) F.onChip(function (act) { if (act !== 'Record') return; var b = root.querySelector('[data-sig-rec-open]'); if (b) b.click(); });
     S.frameTools = el('div', 'p2-group p2-toolset');
     root.querySelector('.addon-head').hidden = true;
     // Now: where to go and what is said to everyone, then the part's own needs.
@@ -1915,7 +1920,10 @@
     if (S.teaching) {
       var place = slideInfo();
       if (place) chips.push({ text: 'Slide ' + (place.at + 1) + ' of ' + place.count });
-      if (S.recording) chips.push({ text: 'Recording', on: true });
+      // Not recording until the session's recorder runs (ADDON-DESIGN.md, "Say
+      // when the session is not recording"; Ben, December 9, 2026).
+      var rc = PK.recordChip({ started: begun(part), recording: !!S.recording, canRecord: !!root.querySelector('[data-sig-rec-open]') });
+      if (rc) chips.push(rc);
       if (S.callRun) chips.push({ text: lib.sessionName(S.session.number, S.cohort) + ' again', on: true });
       if (st.rooms) chips.push({ text: 'In breakouts', on: true });
       if (st.together) chips.push({ text: 'Coming back', on: true });
@@ -1987,6 +1995,50 @@
     // the breakout test, 2026-11-18: Join your room sat below the question);
     // AddonLib.learnerOrder keeps that order.
     if (!S.teaching) arrangeLearner();
+    if (!S.teaching) sendPlace();
+  }
+
+  // See what each learner sees (ADDON-DESIGN.md; Ben chose it December 9,
+  // 2026). A learner's panel keeps where it is and what its person chose to
+  // show in panel_places, only when either changes, and nudges the leaders'
+  // panels to read it; only the cohort's leaders can read another's row.
+  function sendPlace() {
+    if (S.teaching || !S.cohort || !S.me || !S.classChannel) return;
+    var q = L.queue(S.items || []), onId = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
+    var mine = q.waiting.concat(q.shown).filter(function (x) { return x.user_id === who(); });
+    var item = mine.filter(function (x) { return x.id === onId; })[0] || q.waiting.filter(function (x) { return x.user_id === who(); })[0];
+    var self = (S.people || []).filter(function (p) { return p.user_id === who(); })[0];
+    var p = A.cleanPlace(A.panelAt({ roomId: S.room && S.room.groupId }), item ? A.showingOf({ item: item, onStage: item.id === onId, name: self && self.app_url === item.url ? self.app_name : '' }) : null);
+    var k = p && JSON.stringify(p);
+    if (!p || k === S.placeSent) return;
+    S.placeSent = k;
+    db.from('panel_places').upsert({ cohort_id: S.cohort.id, user_id: S.me.id, at: p.at, showing: p.showing }).then(function (r) {
+      if (r.error) { S.placeSent = null; console.log('[addon] place not kept: ' + r.error.message); return; }
+      S.classChannel.nudge('places');
+    });
+  }
+  // A leader's panel reads every row of its cohort; Not open still comes from
+  // presence, so an old row never says someone is here.
+  function loadPlaces() {
+    if (!S.teaching || !S.cohort) return;
+    db.from('panel_places').select('user_id, at, showing').eq('cohort_id', S.cohort.id).then(function (r) {
+      if (r.error) return;
+      S.places = {};
+      (r.data || []).forEach(function (x) { S.places[x.user_id] = x; });
+      drawRoster();
+    });
+  }
+  function placeOf(id) {
+    var at = (S.places || {})[id];
+    if (at) return at;
+    var g = (S.guests || []).filter(function (x) { return x.member_id === id && (S.presence || {})[x.user_id]; })[0];
+    return g ? (S.places || {})[g.user_id] || null : null;
+  }
+  function placePieces(id) {
+    var x = placeOf(id), c = x ? A.cleanPlace(x.at, x.showing) : null;
+    var gid = c && /^room:/.test(c.at) ? c.at.slice(5) : null;
+    var g = gid ? (S.allGroups || S.groups || []).filter(function (y) { return y.id === gid; })[0] : null;
+    return PC.placePieces(A.placeLine({ open: true, at: c ? c.at : 'session', roomName: g ? g.name : null, showing: c ? c.showing : null }));
   }
 
   // ------------------------------------------------------------------

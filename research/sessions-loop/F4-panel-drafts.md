@@ -4,6 +4,8 @@ Ben chose all four add-on fixes after the first cohort's review (F-cohort-feedba
 
 ## F4b. See what each learner sees (F-A5)
 
+**Built December 9, 2026. The rules moved to ADDON-DESIGN.md, "See what each learner sees"; that section is binding, and this draft is kept as the record.**
+
 Ben, Week 2 debrief: he should never have to ask what is on a learner's screen. In Week 4, a learner pressed the app rather than the button at the top, and nobody could tell.
 
 **Draft rule:** in the leader's People tab, each person's row shows two things from that person's own panel, as the kit's status pieces, never sentences:
@@ -19,6 +21,8 @@ Already addressed by "The leader's Session tab is the part on now" (December 3, 
 **Left to do:** check in a real call that a running part's notes show in the Session tab without opening anything else. If they do, check F4c off. If they don't, that is the fix.
 
 ## F4d, part two. Say when the call is not being recorded (F-A11)
+
+**Built December 9, 2026. The rules moved to ADDON-DESIGN.md, "Say when the session is not recording"; that section is binding, and this draft is kept as the record.**
 
 In Week 1 the recording missed the first half of the call. Meet does not tell an add-on whether Meet itself is recording, but a cohort session's own recorder (`/record/`, RecordLib) does tell it.
 
