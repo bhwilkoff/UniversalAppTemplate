@@ -262,7 +262,7 @@ Deno.serve(async (req) => {
     const c = s.cohorts as any;
     if (!c || (input.only && c.slug !== input.only)) continue;
     const [svMembers, svAnswered, svNotices, svLeaders, svThreads] = await Promise.all([
-      db.from('enrollments').select('user_id, role, profiles(github_login)').eq('cohort_id', c.id).neq('status', 'left').neq('role', 'teacher'),
+      db.from('enrollments').select('user_id, role, profiles(github_login)').eq('cohort_id', c.id).neq('status', 'left'),
       db.from('survey_answers').select('user_id').eq('survey_id', s.id),
       db.from('survey_notices').select('user_id, stage').eq('survey_id', s.id),
       db.from('cohort_teachers').select('user_id').eq('cohort_id', c.id),
