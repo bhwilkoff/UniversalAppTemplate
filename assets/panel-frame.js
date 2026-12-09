@@ -158,7 +158,7 @@
         title.textContent = s.title || '';
         step.textContent = s.step || ''; step.hidden = !s.step;
         chips.replaceChildren();
-        (s.chips || []).forEach(function (c) { chips.appendChild(el('li', 'p2-chip' + (c.on ? ' is-on' : ''), c.text)); });
+        (s.chips || []).forEach(function (c) { var li = el('li', 'p2-chip' + (c.on ? ' is-on' : ''), c.text); if (c.tip) li.title = c.tip; chips.appendChild(li); });
         // A leader's line of chips keeps its height when empty (rule 14).
         chips.classList.toggle('is-empty', !(s.chips || []).length);
         chips.hidden = !(s.chips || []).length && !o.teaching;

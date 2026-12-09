@@ -52,6 +52,7 @@
     }
     if (x.icon) { var ic = C.icon(x.icon); ic.setAttribute('class', 'pc-line-icon'); li.appendChild(ic); }
     li.appendChild(el('span', 'pc-line-text', x.text));
+    if (x.tip) li.title = x.tip;
     if (x.as === 'meter' && x.of) {
       var bar = el('span', 'pc-meter'); bar.setAttribute('aria-hidden', 'true');
       var fill = el('span', 'pc-meter-fill'); fill.style.width = Math.max(0, Math.min(100, Math.round(100 * x.n / x.of))) + '%';

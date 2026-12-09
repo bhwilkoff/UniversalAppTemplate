@@ -294,7 +294,7 @@
       if (host) chips.push({ text: on ? 'Stage on' : 'Stage off', on: on });
       // The count is the host's alone, and counts what the answer meter does.
       var tabs = host ? R.here(Math.max(0, (room.here || 1) - 1)) : '';
-      if (tabs) chips.push({ text: tabs, on: false });
+      if (tabs) chips.push({ text: tabs, on: false, tip: R.HERE_TIP });
       if (!online) chips.push({ text: 'Reconnecting', on: false });
       F.draw({
         title: room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,

@@ -20,23 +20,23 @@ const R = require('../../assets/room-lib.js');
 const K = require('../../assets/part-card-lib.js');
 
 test('the count says tabs, one or many, and nothing for none', () => {
-  assert.equal(R.here(1), '1 tab open');
-  assert.equal(R.here(3), '3 tabs open');
+  assert.equal(R.here(1), '1 open');
+  assert.equal(R.here(3), '3 open');
   assert.equal(R.here(0), '');
 });
 
 test('an open room’s answer count and leave guard say tabs; a cohort’s still count people', () => {
-  assert.equal(K.roomLines({ asking: true, answered: 1, here: 2, tabs: true })[0].text, '1 of 2 tabs answered');
-  assert.equal(K.roomLines({ asking: true, answered: 1, here: 2, tabs: true, dots: true })[0].text, '1 of 2 tabs placed dots');
+  assert.equal(K.roomLines({ asking: true, answered: 1, here: 2, tabs: true })[0].text, '1 of 2 answered');
+  assert.equal(K.roomLines({ asking: true, answered: 1, here: 2, tabs: true, dots: true })[0].text, '1 of 2 placed dots');
   assert.equal(K.roomLines({ asking: true, answered: 1, here: 2 })[0].text, '1 of 2 answered');
-  assert.equal(K.leaveWords({ answered: 1, here: 2, tabs: true }, 'In groups'), '1 of 2 tabs answered. Go to In groups?');
+  assert.equal(K.leaveWords({ answered: 1, here: 2, tabs: true }, 'In groups'), '1 of 2 answered. Go to In groups?');
   assert.equal(K.leaveWords({ answered: 1, here: 2 }, 'In groups'), '1 of 2 answered. Go to In groups?');
 });
 
 test('one tab is a tab, not tabs', () => {
-  assert.equal(K.roomLines({ asking: true, answered: 1, here: 1, tabs: true })[0].text, '1 of 1 tab answered');
-  assert.equal(K.roomLines({ asking: true, answered: 0, here: 1, tabs: true, marks: true })[0].text, '0 of 1 tab marked');
-  assert.equal(K.leaveWords({ answered: 0, here: 1, tabs: true }, 'In groups'), '0 of 1 tab answered. Go to In groups?');
+  assert.equal(K.roomLines({ asking: true, answered: 1, here: 1, tabs: true })[0].text, '1 of 1 answered');
+  assert.equal(K.roomLines({ asking: true, answered: 0, here: 1, tabs: true, marks: true })[0].text, '0 of 1 marked');
+  assert.equal(K.leaveWords({ answered: 0, here: 1, tabs: true }, 'In groups'), '0 of 1 answered. Go to In groups?');
 });
 
 test('one learner in Meet and on /room/ is two tabs to the relay, and the host reads it so', async () => {
@@ -47,13 +47,13 @@ test('one learner in Meet and on /room/ is two tabs to the relay, and the host r
   await h.advance(100);
   await h.press('Start a session');
   await h.advance(100);
-  assert.match(h.text(), /2 tabs open/, 'the learner in Meet and the learner on /room/, not the host');
+  assert.match(h.text(), /2 open/, 'the learner in Meet and the learner on /room/, not the host');
   assert.doesNotMatch(h.text(), /Open in \d+ tabs?/);
   assert.doesNotMatch(h.text(), /\b3 here\b/, 'never "3 here", which reads as three people');
   await h.press('Next: First question');
   h.relay.answer('page-key', { id: h.relay.room.question.id, body: 'Curious' });
   await h.advance(100);
-  assert.match(h.text(), /1 of 2 tabs answered/, 'the learner answered once, from one of their two tabs');
+  assert.match(h.text(), /1 of 2 answered/, 'the learner answered once, from one of their two tabs');
 });
 
 test('the chip and the meter count the same tabs', async () => {
@@ -65,9 +65,9 @@ test('the chip and the meter count the same tabs', async () => {
   await h.press('Next: First question');
   h.relay.answer('g1', { id: h.relay.room.question.id, body: 'Curious' });
   await h.advance(100);
-  assert.match(h.text(), /1 tab open/);
-  assert.match(h.text(), /1 of 1 tab answered/);
-  assert.doesNotMatch(h.text(), /tabs answered|2 tabs/);
+  assert.match(h.text(), /1 open/);
+  assert.match(h.text(), /1 of 1 answered/);
+  assert.doesNotMatch(h.text(), /tabs? answered|2 open/);
 });
 
 async function learner() {
@@ -95,4 +95,10 @@ test('with a picked answer on the stage, the learner’s line says so, not the w
   assert.equal(h.relay.room.show, 'answer');
   assert.doesNotMatch(h.text(), /With Ben, on the main stage|Follow along on the main stage/);
   assert.match(h.text(), /One answer is on the stage\./);
+});
+
+test('an open room says what its count counts in a tooltip (Ben, December 5, 2026)', () => {
+  assert.match(K.roomLines({ asking: true, answered: 1, here: 2, tabs: true })[0].tip, /browser tabs/);
+  assert.equal(K.roomLines({ asking: true, answered: 1, here: 2 })[0].tip, '');
+  assert.match(R.HERE_TIP, /browser tabs/);
 });

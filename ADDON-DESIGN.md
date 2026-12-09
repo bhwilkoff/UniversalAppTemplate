@@ -697,3 +697,8 @@ The Session tab holds only what runs the session. The session file's rarer actio
 - **Save to my Drive**.
 
 There is no Drive block at the foot of the Session tab, and no separate Open from my Drive, because Run another session lists the Drive sessions. This follows the pattern of a document's title with its File menu (Google Docs, Slides) and an add-on's overflow menu at the top of its panel. Ben, December 9, 2026: "it doesn't make sense to clutter the main session interface with actions that a typical leader is not going to do very often as they are running a session. We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
+
+
+## The open rooms' count (Ben, December 5, 2026; built December 9)
+
+The leader's count in a Drive session reads "2 open", and its answer meter reads "1 of 2 answered". Each carries the tooltip "Counts browser tabs with this session open, not people." The words no longer say "tabs" (Ben's choice: "2 open", with a tooltip, rather than "2 tabs open"). This amends Open rooms rule 20. *Check: tools/test/open-room-here-words.test.mjs.*
