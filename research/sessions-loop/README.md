@@ -1705,8 +1705,8 @@ Ben: "research the best questions to ask for a feedback survey on such a cohort 
   - **So the tool needs:** a few generic questions that ship as defaults, plus questions a leader writes for this cohort from what happened. For Minerva, I draft those from the full review (G1b), and Ben approves them.
 - [x] **G1b.** *(Done December 9. Draft 1 was rejected by Ben for using part labels and asking what happened. Draft 2 is in learners' words and asks what worked and what didn't, and Ben approved it: "Approve these 12". Private file: `~/.humanshaped/minerva-survey/draft-v2.md`.)* Review everything the Minerva cohort did: every session's plan and scenes, the transcripts and the Week 4 debrief, exchanges, pre-work and builds, and the cohort repository. Draft cohort-specific questions tied to real moments, plus 3 or 4 generic ones from G1. The draft goes in a private file; the repo gets the method and the generic set.
 - [x] **G2.** *(Design rule written December 9: DECISIONS.md "The end-of-cohort survey" and PAGES.md rows. Ben's choices are recorded above.)* Design rule first: the survey's pages next to the time polls (`/times/`, `/teach/times/`), in PAGES.md and a design doc section. Cover who sees what, anonymity choices, the reminder through the cohort's notices, and the results view for the leader. Ask Ben the open choices as multiple choice.
-- [ ] **G3.** Build the survey tool: make one from the recommended set or edit it, send it to a cohort, members answer it, and the leader reads the results. Check it end to end with test accounts, and record it in DECISIONS.md.
-- [ ] **G4.** Send the Minerva cohort's survey once Ben approves the questions. Sending reaches real people, so it needs his yes.
+- [x] **G3.** *(Verified December 9 on the live site with test accounts: make, send, answer, the row leaves Waiting for you, and the notice delivered to @benhstest2's reminder issue. The results view with three or more answers is covered by the policy suite only.)* Build the survey tool: make one from the recommended set or edit it, send it to a cohort, members answer it, and the leader reads the results. Check it end to end with test accounts, and record it in DECISIONS.md.
+- [x] **G4.** *(Sent December 9 at 3:52 PM MST: "Looking back on the cohort", 12 questions, open to Dec 16, 4 learners.)* Send the Minerva cohort's survey once Ben approves the questions. Sending reaches real people, so it needs his yes.
 
 ### Loop 2 tick log
 
@@ -2083,3 +2083,11 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Bug found live and fixed:** the 22:40 reminders run refused the test survey ("invalid input value for enum member_role: teacher"). The survey block filtered on a role that doesn't exist, so I removed the filter; leaders are already left out through `cohort_teachers`. Reminders redeployed. The 22:50 run should notify @benhstest2.
 - **G4 prepared:** a Minerva draft, "Looking back on the cohort" (60104a18), with Ben's 12 approved questions word for word. It is not sent. Every question can be left blank (the tool's rule), so no question is marked optional.
 - **The notice reads:** "@login / Answer the survey: Looking back on the cohort (link) / Open until <day, date, time>." with the usual footer.
+
+**Tick L2-47 (December 9). The survey tool is verified, and the Minerva survey is sent.**
+- **Test notice delivered:** the 22:50 run returned `surveyed: [benhstest2, stage 0]`. humanshaped/reminders-benhstest2 issue 1 reads "Answer the survey: (delete me) End of cohort test" with its link and "Open until Wednesday, December 16 at 3:37 PM MST."
+- **Learners can't open the leader page:** the test learner opening it saw "Only leaders can open this".
+- **Sent as Ben:** the Minerva survey 60104a18, "Looking back on the cohort", 12 questions word for word, at 3:52 PM MST. Ben's choice: "As soon as it's verified". The page shows "0 of 4 answered", closing Wed, Dec 16, 3:52 PM MST.
+- **Reminders:** they go out at the next run, then on day 2 and day 5, only to learners who haven't answered.
+- **Still to check:** What will change, after it closes (Dec 16).
+- **Test data:** "(delete me) Survey test" and its survey stay until then for that check, then get cleaned up.
