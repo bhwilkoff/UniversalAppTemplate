@@ -28,6 +28,8 @@
 //   MyDrive.space(token, body)        -> Promise<Meet space>   (breakout rooms' fresh calls)
 //   MyDrive.prepare()                 -> loads Google's sign-in early, so a later click opens its window at once
 //   MyDrive.held({ meet: true })      -> the kept token, or null; never asks
+//   MyDrive.borrow(opt) / adopt(store, opt) -> the site's shared token in the Meet panel, or null
+//   MyDrive.shareable(t) / borrowable(t, opt, now) -> what may be shared; whether it serves
 //   MyDrive.callOf(session) / callWhere(call, code, now) / callFirst(files, calls, code) -> the session's own call in the list
 //   MyDrive.meetGet(token, url)       -> Promise<body>  (Meet's records of a call this app made; error.status)
 (function (root) {
@@ -62,14 +64,122 @@
 
   // A token is kept for this tab only (sessionStorage), so a reload or a
   // return from Google's page does not ask again within the hour.
-  var STORE = 'hs-drive-token', NONCE = 'hs-drive-nonce';
-  function remember(t) { held = t; try { root.sessionStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {} }
+  var STORE = 'hs-drive-token', NONCE = 'hs-drive-nonce', HINT = 'hs-drive-hint';
+  // On the site's own top-level pages it is also shared, until it expires,
+  // with the Meet add-on's panel, which borrows humanshaped.org's storage
+  // (PLAN-DESIGN.md, The file; ADDON-DESIGN.md, Drive in the panel).
+  var SHARED = 'hs-drive-shared', BORROW_MS = 5 * 60000;
+  // Only these permissions: a token with any other is never shared.
+  var SHAREABLE = ['https://www.googleapis.com/auth/drive.file',
+    'https://www.googleapis.com/auth/drive.install',
+    'https://www.googleapis.com/auth/meetings.space.created',
+    'https://www.googleapis.com/auth/calendar.events.owned'];
+  var lent = null;
+  function framed() { try { return root.top !== root; } catch (e) { return true; } }
+  function record(token, expiresIn, scope, hint) {
+    var ms = (+expiresIn || 3600) * 1000;
+    var t = Object.assign({ token: token, expires: Date.now() + ms }, grants(scope));
+    t.scope = String(scope || '');
+    if (hint) t.hint = String(hint);
+    return t;
+  }
+  // What may be shared: the token, its expiry, grants, and account hint,
+  // and only when every permission Google gave is in SHAREABLE.
+  function shareable(t) {
+    if (!t || !t.token || !(t.expires > 0)) return null;
+    var got = String(t.scope || '').split(/\s+/).filter(Boolean);
+    if (got.indexOf(SCOPE) < 0) return null;
+    if (got.some(function (x) { return SHAREABLE.indexOf(x) < 0; })) return null;
+    var g = grants(got.join(' '));
+    var out = { token: t.token, expires: t.expires, scope: got.join(' ') };
+    out.install = g.install; out.meet = g.meet; out.calendar = g.calendar;
+    if (t.hint) out.hint = String(t.hint);
+    return out;
+  }
+  // Whether a shared token serves this request: shareable, five minutes
+  // left, the grants asked for, and the same account when one is named.
+  function borrowable(t, opt, now) {
+    opt = opt || {};
+    var s = shareable(t);
+    if (!s || !(s.expires > (now || Date.now()) + BORROW_MS)) return null;
+    if (opt.install && !s.install) return null;
+    if (opt.meet && !s.meet) return null;
+    if (opt.calendar && !s.calendar) return null;
+    var want = String(opt.hint || '').toLowerCase();
+    if (want && String(s.hint || '').toLowerCase() !== want) return null;
+    return s;
+  }
+  function share(t) {
+    if (framed()) return;
+    try {
+      var s = shareable(t);
+      if (s) root.localStorage.setItem(SHARED, JSON.stringify(s));
+      else root.localStorage.removeItem(SHARED);
+    } catch (e) {}
+  }
+  function unshare() {
+    var stores = [lent, framed() ? null : root.localStorage];
+    stores.forEach(function (st) { try { if (st) st.removeItem(SHARED); } catch (e) {} });
+  }
+  function remember(t) {
+    held = t;
+    try { root.sessionStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {}
+    share(t);
+  }
   function recall() {
     if (held) return held;
     try { var t = JSON.parse(root.sessionStorage.getItem(STORE) || 'null'); if (t && t.token && t.expires > Date.now() + 60000) held = t; } catch (e) {}
     return held;
   }
   function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install) && (!(opt && opt.meet) || t.meet) && (!(opt && opt.calendar) || t.calendar)); }
+  // In the panel: the site's shared token, from a storage handle the
+  // browser lent (requestStorageAccess). One that has expired or is not
+  // shareable is removed there. Resolves the token, or null.
+  function adopt(store, opt) {
+    if (!store) return null;
+    var t = null;
+    try { t = JSON.parse(store.getItem(SHARED) || 'null'); } catch (e) { t = null; }
+    lent = store;
+    if (!t) return null;
+    if (!shareable(t) || !(t.expires > Date.now() + 60000)) {
+      try { store.removeItem(SHARED); } catch (e) {}
+      return null;
+    }
+    var s = borrowable(t, opt);
+    if (!s) return null;
+    held = s;
+    try { root.sessionStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {}
+    return s.token;
+  }
+  // From a click in the panel: ask the browser for humanshaped.org's own
+  // storage, then adopt. Never on the site's own pages. Asked only when the
+  // browser lends it without a prompt (already granted, or third-party
+  // cookies allowed): a prompt or a refusal can spend the click, and
+  // Google's window, which follows, needs it.
+  function lends(d) {
+    var n = root.navigator;
+    var has = d.hasStorageAccess ? Promise.resolve().then(function () { return d.hasStorageAccess(); }) : Promise.resolve(false);
+    return has.then(function (yes) {
+      if (yes) return true;
+      if (!n || !n.permissions || !n.permissions.query) return false;
+      return n.permissions.query({ name: 'storage-access' }).then(function (p) { return p.state === 'granted'; });
+    }).catch(function () { return false; });
+  }
+  function borrow(opt) {
+    var d = root.document;
+    if (!framed() || !d || !d.requestStorageAccess) return Promise.resolve(null);
+    return lends(d).then(function (ok) {
+      if (!ok) return null;
+      return Promise.resolve()
+        .then(function () { return d.requestStorageAccess({ localStorage: true }); })
+        .then(function (h) { return adopt(h && h.localStorage, opt); }, function () { return null; });
+    });
+  }
+  // The shared token's account, even once it no longer serves, for the
+  // quiet request to Google that follows.
+  function lentHint() {
+    try { var t = lent && JSON.parse(lent.getItem(SHARED) || 'null'); return t && t.hint; } catch (e) { return null; }
+  }
 
   // Signing in by going to Google's page in this same tab and coming back
   // (/plan/; PLAN-DESIGN.md), rather than in a pop-up window: a file opened
@@ -79,7 +189,7 @@
     opt = opt || {};
     if (!root.HUB || !root.HUB.googleClientId) throw new Error('Google is not set up on this site');
     var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    try { root.sessionStorage.setItem(NONCE, nonce); } catch (e) {}
+    try { root.sessionStorage.setItem(NONCE, nonce); root.sessionStorage.setItem(HINT, opt.hint || ''); } catch (e) {}
     var q = new URLSearchParams({
       client_id: root.HUB.googleClientId, redirect_uri: root.location.origin + root.location.pathname,
       response_type: 'token', scope: scopes(opt), include_granted_scopes: 'true',
@@ -97,35 +207,43 @@
     var h = new URLSearchParams(String(root.location.hash || '').slice(1));
     if (!h.get('access_token') && !h.get('error')) return null;
     try { root.history.replaceState(null, '', root.location.pathname + root.location.search); } catch (e) {}
-    var st = String(h.get('state') || ''), dot = st.indexOf('.'), want = null, state = null;
+    var st = String(h.get('state') || ''), dot = st.indexOf('.');
+    var want = null, state = null, hint = null;
     try { want = root.sessionStorage.getItem(NONCE); root.sessionStorage.removeItem(NONCE); } catch (e) {}
+    try { hint = root.sessionStorage.getItem(HINT); root.sessionStorage.removeItem(HINT); } catch (e) {}
     if (!want || dot < 0 || st.slice(0, dot) !== want) return { error: 'The return from Google could not be checked. Try again.' };
     try { state = JSON.parse(decodeURIComponent(escape(atob(st.slice(dot + 1))))); } catch (e) { state = null; }
     if (h.get('error')) return { state: state, error: h.get('error') === 'access_denied' ? 'Google Drive was not connected.' : 'Google said ' + h.get('error').replace(/_/g, ' ') };
-    remember(Object.assign({ token: h.get('access_token'), expires: Date.now() + (+h.get('expires_in') || 3600) * 1000 }, grants(h.get('scope'))));
+    remember(record(h.get('access_token'), h.get('expires_in'), h.get('scope'), hint));
     return { state: state };
   }
 
   function connect(opt) {
     opt = typeof opt === 'object' && opt ? opt : { hint: opt };
-    var email = opt.hint;
     if (usable(opt)) return Promise.resolve(held.token);
     if (!root.HUB || !root.HUB.googleClientId) return Promise.reject(new Error('Google is not set up on this site'));
-    // For Meet calls (breakout rooms), prompt '' asks only when a grant is
-    // missing, so a leader who granted it before sees the window close itself.
+    // In the Meet panel, the site's own token first; then Google, quietly.
+    return borrow(opt).then(function (token) { return token || ask(opt); });
+  }
+  function ask(opt) {
+    var email = opt.hint || (framed() ? lentHint() : null);
+    // For Meet calls (breakout rooms) and in the panel, prompt '' asks
+    // only when a grant is missing, so a leader who granted it before
+    // sees the window close itself.
+    var quiet = opt.meet || framed();
     return loadGoogle().then(function (oauth) {
       return new Promise(function (resolve, reject) {
         oauth.initTokenClient({
           client_id: root.HUB.googleClientId, scope: scopes(opt), login_hint: email || undefined,
           callback: function (r) {
             if (!r || r.error || !r.access_token) return reject(new Error(r && r.error ? 'Google said ' + r.error.replace(/_/g, ' ') : 'Google did not connect Drive'));
-            remember(Object.assign({ token: r.access_token, expires: Date.now() + (+r.expires_in || 3600) * 1000 }, grants(r.scope)));
+            remember(record(r.access_token, r.expires_in, r.scope, email));
             resolve(r.access_token);
           },
           error_callback: function (e) {
             reject(new Error(e && e.type === 'popup_closed' ? 'The Google window closed before Drive was connected.' : e && e.type === 'popup_failed_to_open' ? 'The Google window could not open here.' : 'Google did not connect Drive.'));
           }
-        }).requestAccessToken(opt.meet ? { prompt: '' } : undefined);
+        }).requestAccessToken(quiet ? { prompt: '' } : undefined);
       });
     });
   }
@@ -143,7 +261,10 @@
     if (!t) return Promise.resolve(false);
     return fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(t.token))
       .then(function (r) { return r.ok; }, function () { return true; })
-      .then(function (ok) { if (!ok) { held = null; try { root.sessionStorage.removeItem(STORE); } catch (e) {} } return ok; });
+      .then(function (ok) {
+        if (!ok) { held = null; try { root.sessionStorage.removeItem(STORE); } catch (e) {} unshare(); }
+        return ok;
+      });
   }
 
   function call(token, method, url, body, type) {
@@ -562,5 +683,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, space: space, meetGet: meetGet, callOf: callOf, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, callOf: callOf, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

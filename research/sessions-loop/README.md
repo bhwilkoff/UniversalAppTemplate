@@ -1637,6 +1637,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
   - **Fallback:** a quiet token request (prompt none, with a login hint) on the panel's first click.
   - **Never:** a token sent through the relay.
   - **Verify:** Run in Meet from /plan/, then open the panel in the call; no second Connect.
+  - *(Built December 9, not yet verified in a real call: `hs-drive-shared`, `MyDrive.borrow`/`adopt`, and the quiet fallback in the panel. Meet's frame refused Storage Access on November 6, so the real call decides whether the borrow happens or the quiet window does.)*
 
 ### B. Breakouts: what travels between the rooms and the main call (BREAKOUT-MESSAGES.md, Ben's December 5 decisions)
 
