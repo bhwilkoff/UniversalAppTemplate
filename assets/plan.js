@@ -1008,7 +1008,7 @@
   function eventBody() { return CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone(), guests: extra.guests || [] }); }
   function eventKey() { return JSON.stringify([(plan.title || '').trim(), invitation(), extra.when || '', plan.length || 60, extra.guests || []]); }
   function calendarToken() {
-    var opt = { hint: drive && drive.user, calendar: true };
+    var opt = { hint: drive && drive.user, calendar: true, meet: true };
     if (D.connected(opt)) return D.connect(opt);
     try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
     said('Going to Google…');
@@ -1021,8 +1021,12 @@
     var had = extra.call;
     said(had ? 'Updating the event…' : 'Making the event…');
     calendarToken().then(function (t) {
-      var b = eventBody();
-      return had && had.event ? CAL.update(t, had, b) : CAL.make(t, b);
+      if (had && had.event) return CAL.update(t, had, eventBody());
+      // The call first, made by the app so it can be joined, then the event around it.
+      return D.newCall(t).then(function (uri) {
+        var code = uri.split('/').pop();
+        return CAL.make(t, CAL.event({ title: plan.title, details: invitation(), start: extra.when, minutes: plan.length || 60, zone: zone(), guests: extra.guests || [], meetCode: code }));
+      });
     }).then(function (c) {
       extra.call = Object.assign({}, c, { sent: eventKey() });
       keep(); saveNow();

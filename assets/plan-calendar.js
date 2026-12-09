@@ -21,7 +21,11 @@
       start: { dateTime: start.toISOString(), timeZone: zone },
       end: { dateTime: end.toISOString(), timeZone: zone },
       attendees: guests.map(function (e) { return { email: e }; }),
-      conferenceData: { createRequest: { requestId: 'hs-plan-' + start.getTime().toString(36) + Math.random().toString(36).slice(2, 8), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+      // A call the app made (Meet's API) is attached by its code: a call that
+      // Calendar made for the app could not be joined, even by its organizer
+      // (measured December 9, 2026, twice).
+      conferenceData: o.meetCode ? { conferenceId: o.meetCode, conferenceSolution: { key: { type: 'hangoutsMeet' } }, entryPoints: [{ entryPointType: 'video', uri: 'https://meet.google.com/' + o.meetCode, label: 'meet.google.com/' + o.meetCode }] }
+        : { createRequest: { requestId: 'hs-plan-' + start.getTime().toString(36) + Math.random().toString(36).slice(2, 8), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
     };
   }
 

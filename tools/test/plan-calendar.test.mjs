@@ -75,3 +75,10 @@ test('cancel deletes the event and tells guests; an event already gone counts as
   assert.match(calls[0].url, /events\/ev1\?sendUpdates=all$/);
   await assert.rejects(C.cancel('t', { event: 'ev1' }, () => Promise.resolve({ ok: false, status: 403 })), /said 403/);
 });
+
+test('an event takes a call the app made by its code, so it can be joined (measured December 9, 2026)', () => {
+  const b = C.event({ title: 'S', start: '2026-12-15T22:00:00Z', meetCode: 'abc-defg-hij' });
+  assert.equal(b.conferenceData.conferenceId, 'abc-defg-hij');
+  assert.equal(b.conferenceData.createRequest, undefined);
+  assert.equal(b.conferenceData.entryPoints[0].uri, 'https://meet.google.com/abc-defg-hij');
+});

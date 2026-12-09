@@ -1896,3 +1896,10 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - the time on the welcome stage (rooms Worker deployed before the push).
 - **Ben chose:** "Connect Google Drive and Meet" in the keep box asks for both at once.
 - **Tests:** 1294/1294, run with `nice -n 15` only. Background QoS (`taskpolicy -b`) stalled the full suite past 10 minutes, so the rule now uses nice alone.
+
+**Tick L2-24 (December 9). A1 regression found live, and fixed.**
+- **What happened:** a new event at 10:30 AM made its call, meet.google.com/ajv-dhyb-efq. The event was fine in Calendar (organizer benwilkoff, the link attached, and the invitation with "What happens"). But Meet showed "You can't join this video call" to the organizer, both times I tried.
+- **The comparison:** the call that Meet's API made for a breakout room (hra-snmb-mot) opened normally ("This call is open to anyone", the E2 setting).
+- **The fix:** the plan page now makes the call through Meet's API first (`MyDrive.newCall`; the token asks for calendar and meet), then makes the event with that call attached by its code. Test added; plan tests 17/17.
+- **The cohort calendar** also uses `createRequest` for sessions without a call, so it may have the same problem; it needs checking.
+- **Next:** re-test live once Pages serves the fix. Cancel the broken event first.
