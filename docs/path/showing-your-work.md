@@ -124,6 +124,17 @@ final showing, and whenever you say "not yet" about the same stage for
 a second time. `COURSE.md` says how each live session makes room for all
 of it.
 
+Where your app lives decides how it can be shown in a call, so it is
+worth knowing before your turn. A plain website, like the one GitHub
+Pages publishes from the template, can open right on everyone's screen
+in the call. An app that asks people to sign in, a site that refuses to
+be shown inside another page, a browser extension, or something people
+download opens instead in each person's own tab, from a link and a code
+on the screen, or you share your screen and walk everyone through it.
+None of these is worse than the others, but finding out which one you
+have while everyone waits is, and the first cohort lost part of a turn
+to it almost every week.
+
 ## On your own
 
 Most people who build from this template will not be in a cohort, and

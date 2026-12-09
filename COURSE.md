@@ -145,6 +145,17 @@ three questions from [Showing your work](docs/path/showing-your-work.md),
 so that the first time anyone answers them about a classmate's app, they
 have already done it about an app that belongs to nobody.
 
+<!-- Written by Claude from the first cohort's feedback (December 9,
+2026; Ben chose "Say what 1.0 means in Week 0"), awaiting Ben's
+review of the wording. -->
+And it is when everyone hears what the cohort means by 1.0, because the
+first cohort kept asking, in its first weeks, whether to build
+everything or one piece and what would count as finished, and the word
+only arrived in the title of its last session. A 1.0 is the version its
+people can use for the one thing it is for, without you beside them to
+explain it, and it is shown at the last session to people who did not
+watch it being built. Everything else waits for the next version.
+
 ## Four rules for how we talk to one another
 
 These are said aloud in the week before, and again whenever one of them
@@ -212,7 +223,9 @@ happens inside the call, in the Human Shaped panel or on the main stage.
 
 1. **Your plans from last week** (6 minutes). Each person says what they
    set out to do and what actually happened. The commits already know,
-   so it stays short.
+   so it stays short, and the clock holds it to its six minutes, because
+   when it ran long in the first cohort, the plan for next week was
+   what got squeezed.
 2. **One lesson from the method** (8 minutes). The leader teaches the move
    from this week's stage, with one real moment from an app that taught
    it, and ends on the week's challenge, the stage's "Be ready to..."
@@ -223,6 +236,11 @@ happens inside the call, in the Human Shaped panel or on the main stage.
    before they say what they think. The whole call does this by
    default, with the leader picking who shows next from a queue; groups
    of three only from eight learners.
+   The 30 minutes are shared by the people who are there that day, so
+   each builder knows their slice before the session starts: five
+   people get six minutes each, and three people get ten. A short
+   session or a full room means fewer demos with more time each, never
+   a demo cut for time at the end.
 4. **Plan your next week** (10 minutes). What each person will try,
    what they will change, and how they will know it worked, in their
    own words, then handed to their agent before they leave. The clock
