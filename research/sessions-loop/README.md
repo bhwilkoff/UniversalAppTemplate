@@ -1821,3 +1821,20 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **What happened:** Human Shaped opened from Add-ons, and Show my Drive sessions opened Google's account chooser as its own window, outside the tab group.
 - **Blocked:** the account click did not register (Chrome was not frontmost), and the second try was refused by the permission check. This is the same as December 3: an account choice in Google's sign-in needs Ben's click.
 - **Waiting on Ben:** choose benwilkoff@gmail.com in the "Sign in - Google Accounts" window, so the panel can list the Drive sessions and run the test session for A4, A5, A6, D2, and the Purpose.
+
+**Tick L2-18 (December 9).** B2 to B4 merged (df1d23ac).
+- **Migration** `20261209020000_room_answers_messages.sql`, applied live; `on_stage()` was identical to its source before.
+  - `room_posts` holds three kinds (answer, say, reply), written only through RPCs.
+  - `groups.room_check` and `groups.answer_by` are new.
+- **Policy suite:** 1440/1440. Node tests 1278/1278 after the merge.
+- **Rooms Worker 4ada09de**, deployed before the push.
+- **New `room-posts-lib.js`:**
+  - rows with the icon, room, sender, how long ago, question, words, and one action;
+  - threads with an "N new" count and Reply;
+  - "Message your leader";
+  - the leader's card with Earlier messages;
+  - answers as asked;
+  - rooms that answered come first in the debrief;
+  - everything kept in the Rooms report and the run record.
+- **Not verified in a call.**
+- **Open questions for Ben** (from the build): the default way rooms answer; whether a message to one room is a Reply; whether "Our answer" replaces the cohort rooms' pick list.
