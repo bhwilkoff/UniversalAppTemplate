@@ -414,7 +414,7 @@
       return new Promise(function (resolve) {
         var G = root.google.picker;
         new G.PickerBuilder()
-          .addView(new G.DocsView(G.ViewId.DOCS).setIncludeFolders(true).setMode(G.DocsViewMode.LIST))
+          .addView(new G.DocsView(G.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(G.DocsViewMode.LIST))
           .addView(new G.DocsView(G.ViewId.DOCS).setOwnedByMe(false).setMode(G.DocsViewMode.LIST))
           .enableFeature(G.Feature.MULTISELECT_ENABLED)
           .setOAuthToken(token).setAppId(root.HUB.googleProject)

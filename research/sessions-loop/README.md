@@ -1859,3 +1859,8 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Cleaned up:** the activity was ended, I left the call, and the tab is closed.
 
 **Tick L2-20 (December 9, light; load about 12).** The About this session row now names what the first page still needs, or else when the session is. It redraws on title, purpose, outcome, and When changes. Plan tests 16/16; only the touched tests were run.
+
+**Tick L2-21 (December 9; load about 7).**
+- **Seen live:** the About this session row reads "Wed, Dec 30, 3:00 PM". Add from Drive opens Google's picker titled "Choose what people open before the session", with My Drive and Shared with me.
+- **Bug found live:** folders were listed but could not be selected ("Select" stayed grey). Fixed with `setSelectFolderEnabled(true)`.
+- **Still to check:** picking a real file. Only the app's own folder or a test file will be picked, never Ben's personal files.
