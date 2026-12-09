@@ -2125,3 +2125,13 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 - **Small fix:** the leader's "Reload it for everyone" is now hidden for an own-tab card, since nothing is framed.
 - **Unverified:** the cohort path (Try my app and the queue) in a real cohort call. The cohort-panel form wasn't squeezed in the code read.
 - **Cleanup:** End activity, both left, and tabs closed.
+
+**Tick L2-55 (December 9). F4b and F4d part two merged and deployed.**
+- **Shipped:** migration 20261209090000_panel_places applied live; policy suite 1593/1593; site suite 1382/1382. Worker deployed (2e1856bb) before the Pages push.
+- **People rows:** they show where each panel is and what each person chose to show. Cohort sessions use the new `panel_places` table, which only the cohort's leaders can read. Open rooms use the relay's host-only `place` message.
+- **The chip:** cohort sessions show *Not recording* with Record, from the start until the recorder runs.
+- **Next tick, one real cohort call covering all of it:** point the test cohort's Week 2 session at a new call, then:
+  - the leader's chip;
+  - the People rows;
+  - @benhstest1 as a cohort learner, including Show my work through the cohort path (the F4a gap);
+  - F4c, the notes in the Session tab.
