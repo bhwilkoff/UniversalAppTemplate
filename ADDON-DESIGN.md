@@ -738,3 +738,8 @@ From BREAKOUT-MESSAGES.md and Ben's December 5 decisions: "Rooms should be able 
    - The leader's message arrives in a room as a card with an icon, "From <leader>", the time, and its words. The latest message from the leader stays on the card; earlier ones fold into "Earlier messages".
    - Every message is kept in the Rooms report (cohort) and in the run record (Drive sessions).
 4. **Nothing summarizes a room for anyone.** The leader reads the room's own words, and the debrief shows them as written.
+
+**Decided by Ben, December 9, 2026 (B2 to B4, multiple choice):**
+- each person answers by default, and the leader can switch to "The room answers as one" at launch;
+- a message to one room is a reply in that room's thread;
+- in cohort rooms, "Our answer" and the debrief pick list both stay.
