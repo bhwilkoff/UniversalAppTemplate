@@ -702,3 +702,13 @@ There is no Drive block at the foot of the Session tab, and no separate Open fro
 ## The open rooms' count (Ben, December 5, 2026; built December 9)
 
 The leader's count in a Drive session reads "2 open", and its answer meter reads "1 of 2 answered". Each carries the tooltip "Counts browser tabs with this session open, not people." The words no longer say "tabs" (Ben's choice: "2 open", with a tooltip, rather than "2 tabs open"). This amends Open rooms rule 20. *Check: tools/test/open-room-here-words.test.mjs.*
+
+
+## The room's question travels with the room (B1, December 9, 2026)
+
+A breakout room's prompt appears in three places:
+- on the room card in the main call;
+- on the room card in the room's own call (already so, in both panels);
+- on the room's own stage, as the line under its name, above its board.
+
+A Drive session's room board also lays the prompt in as its first note (`SessionPlan.layMessages`). Ben, December 5, 2026: "there are two questions that are asked of the breakouts and in no iteration do the breakouts actually see those questions or have the ability to respond to them." Answering them is B2. *Check: tools/test/room-stage.test.mjs.*

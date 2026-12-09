@@ -1074,7 +1074,7 @@
     var g = (S.groups || []).filter(function (x) { return x.id === S.room.groupId; })[0] || null;
     var ph = roomPhase(), rp = roomsPart() || roomsScene();
     var links = A.boardLinks(S.cohort, S.session, S.room.groupId, null, boardPartId(rp, S.room.groupId));
-    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name, groupOpen: !!g });
+    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name, prompt: g && g.prompt, groupOpen: !!g });
   }
   function readRoomItems(g) {
     if (S.roomItemsFor === g.id && Date.now() - (S.roomItemsAt || 0) < 10000) return;

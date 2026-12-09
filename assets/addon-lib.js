@@ -788,7 +788,7 @@
     // has a new room and a new board (The rooms, rule 11).
     if (!board || o.groupOpen === false) return null;
     var ends = num(o.endsAt);
-    return { mode: 'scene', part: ends ? { key: 'clock', name: '', endsAt: ends } : null, scene: { eyebrow: '', title: cut(o.name || 'Our board', 60), lines: [], items: [], note: null, board: board } };
+    return { mode: 'scene', part: ends ? { key: 'clock', name: '', endsAt: ends } : null, scene: { eyebrow: '', title: cut(o.name || 'Our board', 60), lines: o.prompt ? [cut(o.prompt, 300)] : [], items: [], note: null, board: board } };
   }
 
   // What a stage view shows, in a few words, for the leader's top frame.

@@ -126,5 +126,12 @@ test('the stage drops an ended room’s board', () => {
   assert.equal(A.roomStage({ inRoom: true, phase: 'running', board: links.stage, groupOpen: false }), null);
   assert.equal(A.roomStage({ inRoom: true, phase: 'back', board: links.stage, groupOpen: false }).scene.title, 'Come back to the main room');
   const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  assert.match(src, /name: g && g\.name, groupOpen: !!g \}\)/);
+  assert.match(src, /name: g && g\.name, prompt: g && g\.prompt, groupOpen: !!g \}\)/);
+});
+
+test('a room’s own stage carries its question under its name, so the room sees what it was asked (Ben, December 9, 2026)', () => {
+  const links = A.boardLinks(cohort, session, G, null, P);
+  const v = A.roomStage({ inRoom: true, phase: 'running', board: links.stage, name: 'Pricing', prompt: 'What would you charge, and why?' });
+  assert.deepEqual(v.scene.lines, ['What would you charge, and why?']);
+  assert.deepEqual(A.roomStage({ inRoom: true, phase: 'running', board: links.stage, name: 'Pricing' }).scene.lines, []);
 });
