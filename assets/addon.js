@@ -1245,6 +1245,9 @@
     var choices = RV.pickChoices({ items: S.roomItems || [], board: !!A.boardLinks(S.cohort, S.session, g.id), members: members, apps: appUrls(), you: who(), nameOf: function (id) { return S.names[id] || 'Someone'; } });
     var pick = now.show_pick || null, said = box.querySelector('[role="status"]');
     var keep = said ? said.textContent : '';
+    // The room's screen is its pick while it shares (C5).
+    var SL = window.RoomScreenLib, sharing = SL ? SL.screenOf(pick) : null;
+    if (sharing) choices.push({ pick: pick, label: 'Our screen' });
     box.replaceChildren();
     var lab = el('p', 'p2-label', 'What your room shows when everyone is back'); lab.id = 'room-shows-label';
     box.appendChild(lab);
@@ -1270,6 +1273,18 @@
     box.appendChild(ul);
     var status = el('p', 'small'); status.setAttribute('role', 'status'); status.textContent = keep;
     box.appendChild(status);
+    if (SL) box.appendChild(SL.box({
+      sharing: sharing, canShare: !!(g.breakout && !g.ended_at),
+      url: function (id) { return SL.shareUrl(location.origin, { screen: id, name: g.name, cohort: S.cohort.slug, session: S.session.number, group: g.id }); },
+      set: function (id) {
+        var next = SL.pick(id);
+        return db.rpc('pick_room_show', { room: g.id, pick: next }).then(function (r) { if (!r.error) now.show_pick = next; else status.textContent = r.error.message; });
+      },
+      clear: function (id) {
+        return db.rpc('stop_room_screen', { room: g.id, screen: id }).then(function (r) { if (!r.error && r.data) now.show_pick = null; });
+      },
+      redraw: function () { drawRoomShows(g); }
+    }) || el('span'));
   }
 
   // ------------------------------------------------------------------
@@ -2679,6 +2694,7 @@
         return ready.then(function () {
           d.items = answerItems(d.answers);
           withRoomPick(d, on.id);
+          withRoomScreen(d);
           // The room's answer to what it was asked comes first (B2).
           var rep = roomReply(d);
           if (rep) d.items = (rep.a ? [{ q: rep.q, a: rep.a }] : (rep.each || []).map(function (e) { return { q: rep.q, a: e }; })).concat(d.items || []);          settled(d);
@@ -2724,6 +2740,17 @@
     if (pk.kind === 'answer') d.items = d.items.filter(function (x) { return x.workbook === pk.workbook && x.block === pk.block; });
     if (pk.kind === 'board') { var l = A.boardLinks(S.cohort, S.session, id); if (l) d.board = l.stage; }
     if (pk.kind === 'app') { var u = appUrls()[pk.user]; if (u && A.frameable(u)) d.app = { who: (S.names[pk.user] || 'Someone') + '\u2019s app', url: u }; }
+    return d;
+  }
+  // The room's screen, when the leader's press put up the one it shares now,
+  // else a line that it stopped (C5, RoomScreenLib.stageFor). While a room's
+  // screen is up, on_stage() is read again every ten seconds, so a screen
+  // that stops leaves the stage without anyone pressing.
+  function withRoomScreen(d) {
+    var SL = window.RoomScreenLib, s = SL ? SL.stageFor(d.name, SL.screenOf(d.pick), d.screen_up, location.origin) : null;
+    clearTimeout(S.roomScreenTimer);
+    if (s && s.url) { d.screenUrl = s.url; S.roomScreenTimer = setTimeout(loadStageDetail, 10000); }
+    if (s && s.stopped) d.shows = s.stopped;
     return d;
   }
   // The rooms (ADDON-DESIGN.md, "The rooms"): every room of the latest
@@ -3178,6 +3205,15 @@
     (S.roomsDetail || []).forEach(function (x) { detail[x.id] = x; });
     // The newest marks come with the rooms read through on_stage().
     function pickOf(g) { return (detail[g.id] ? detail[g.id].pick : g.show_pick) || null; }
+    // A room sharing its screen goes up as its screen, and only by this press
+    // (C5): the press records the screen it puts up, or none.
+    var SL = window.RoomScreenLib;
+    function sharingOf(g) { return SL ? SL.screenOf(pickOf(g)) : null; }
+    function putRoomUp(g) {
+      var sid = SL ? SL.press(sharingOf(g)) : null;
+      var press = SL ? db.rpc('put_up_room_screen', { room: g.id, screen: sid }) : Promise.resolve({});
+      press.then(function (r) { if (!r.error) g.screen_up = sid; setPin({ kind: 'room', id: g.id }); }, function () { setPin({ kind: 'room', id: g.id }); });
+    }
     if (RV && debrief) {
       var order = RV.debriefOrder(rooms.map(function (g) { return { id: g.id, name: g.name, pick: pickOf(g), reply: detail[g.id] ? detail[g.id].reply : null }; }));
       rooms = order.map(function (id) { return rooms.filter(function (g) { return g.id === id; })[0]; });
@@ -3185,7 +3221,7 @@
       var nav = el('div', 'actions');
       if (!S.onStage || S.onStage.kind !== 'rooms') nav.appendChild(button(upNow ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { setPin({ kind: 'rooms' }); }));
       var nxg = nx ? rooms.filter(function (g) { return g.id === nx; })[0] : null;
-      if (nxg) nav.appendChild(button((upNow ? 'Next: ' : 'Put up ') + nxg.name, 'tonal small', function () { setPin({ kind: 'room', id: nxg.id }); }));
+      if (nxg) nav.appendChild(button(SL ? SL.upLabel(nxg.name, sharingOf(nxg), !!upNow) : (upNow ? 'Next: ' : 'Put up ') + nxg.name, 'tonal small', function () { putRoomUp(nxg); }));
       if (nav.childElementCount && near) box.appendChild(nav);
     }
     rooms.forEach(function (g) {
@@ -3198,7 +3234,8 @@
         var label = pickOf(g) ? RV.pickLabel(pickOf(g), items, function (id) { return S.names[id] || 'Someone'; }) : answered ? (rep.q ? 'Their answer to “' + rep.q.slice(0, 70) + '”' : 'Their answer') : null;
         li.appendChild(el('span', 'small p2-room-shows', RV.workLine((g.group_members || []).length, label, debrief)));
       }
-      li.appendChild(button(up ? 'Take it down' : 'Put on stage', 'text', function () { setPin(up ? { kind: 'rooms' } : { kind: 'room', id: g.id }); }));
+      var upWords = sharingOf(g) && !(up && S.onStageDetail && S.onStageDetail.screenUrl) ? SL.upLabel(g.name, sharingOf(g)) : up ? 'Take it down' : 'Put on stage';
+      li.appendChild(button(upWords, 'text', function () { if (up && upWords === 'Take it down') setPin({ kind: 'rooms' }); else putRoomUp(g); }));
       ul.appendChild(li);
     });
     if (near) box.appendChild(ul);

@@ -3,6 +3,13 @@
 // handoff as /record/, captures the screen the learner picks, puts it in the
 // session's show queue as a screen, and streams it to every stage that asks
 // (assets/screen-share.js). Stopping, or closing the window, takes it down.
+//
+// A breakout room's screen (/share/?screen=<id>&room=<name>, ADDON-DESIGN.md,
+// "A room shows its screen (C5)"): the room card chose the stream's id and
+// records it; this window streams on it, tells the card when it starts and
+// stops, and, since it may outlive the card's panel (the room's call ends),
+// takes the screen back itself as it stops: a cohort's through
+// stop_room_screen(), an open room's through the relay (&code=).
 (function () {
   var A = window.AddonLib, X = window.ScreenShare;
   var root = document.querySelector('[data-share]');
@@ -12,6 +19,21 @@
   var slug = params.get('c') || '', number = Number(params.get('s')), member = params.get('m') || null;
   var db = window.HUB.client ? window.HUB.client() : window.supabase.createClient(window.HUB.url, window.HUB.key);
   var K = { me: null, cohort: null, session: null }, live = null, row = null, stream = null;
+  var SL = window.RoomScreenLib, roomScreen = params.get('screen'), roomName = (params.get('room') || '').slice(0, 60);
+  var asRoom = !!(SL && roomScreen && SL.pick(roomScreen) && roomName), group = params.get('g'), relayCode = params.get('code');
+  function tellCard(on) { try { if (window.opener) window.opener.postMessage(SL.message(roomScreen, on), location.origin); } catch (e) {} }
+  // Taken back as the window goes: a beacon or a kept-alive request finishes
+  // after the page has gone.
+  function clearRoom() {
+    if (relayCode && /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(relayCode) && window.MEET_ADDON && navigator.sendBeacon) {
+      navigator.sendBeacon(window.MEET_ADDON.rooms + '/room/' + relayCode + '/screen', JSON.stringify({ screen: roomScreen }));
+    }
+    if (group && K.token) {
+      fetch(window.HUB.url + '/rest/v1/rpc/stop_room_screen', { method: 'POST', keepalive: true,
+        headers: { apikey: window.HUB.key, authorization: 'Bearer ' + K.token, 'content-type': 'application/json' },
+        body: JSON.stringify({ room: group, screen: roomScreen }) }).catch(function () {});
+    }
+  }
 
   function fromOpener() {
     var opener = window.opener;
@@ -37,6 +59,7 @@
   function load() {
     return db.auth.getSession().then(function (s) { return s.data && s.data.session ? s.data.session : null; }, function () { return null; })
       .then(function (s) { return s || fromOpener(); }).then(function (s) {
+        if (s) K.token = s.access_token;
         if (!s || !slug) return null;
         K.me = s.user;
         return db.from('cohorts').select('id, slug').eq('slug', slug).maybeSingle().then(function (c) {
@@ -66,6 +89,7 @@
     return c.captureStream(15);
   }
   function stop() {
+    if (asRoom && live) { tellCard(false); clearRoom(); }
     if (live) { live.stop(); live = null; }
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null;
@@ -83,6 +107,16 @@
     var pick = params.get('test') === '1' ? Promise.resolve(testPicture()) : navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
     pick.then(function (s) {
       stream = s;
+      if (asRoom) {
+        $('[data-preview]').srcObject = s;
+        live = X.present({ db: db, id: roomScreen, stream: s, onCount: function (n) {
+          $('[data-line]').textContent = n ? 'On the main stage.' : 'Your leader puts it on the stage.';
+        } });
+        tellCard(true);
+        s.getVideoTracks()[0].addEventListener('ended', function () { stop().then(function () { show('done'); }); });
+        show('sharing');
+        return;
+      }
       var id = X.uuid();
       return db.from('live_queue').insert({ cohort_id: K.cohort.id, session_id: K.session.id, user_id: member || K.me.id, kind: 'screen', url: X.urlOf(location.origin, id) })
         .select('id').single().then(function (r) {
@@ -99,6 +133,18 @@
   });
   $('[data-stop]').addEventListener('click', function () { stop().then(function () { show('done'); }); });
   window.addEventListener('pagehide', function () { stop(); });
+  // The room card's Stop sharing reaches this window.
+  window.addEventListener('message', function (e) {
+    var m = asRoom && e.origin === location.origin && SL.readMessage(e.data);
+    if (m && m.stop && m.screen === roomScreen && live) stop().then(function () { show('done'); });
+  });
 
-  load().then(function (s) { show(s ? 'ready' : 'none'); }, function () { show('none'); });
+  if (asRoom) {
+    $('[data-state="ready"] h1').textContent = 'Share ' + roomName + '’s screen';
+    $('[data-state="ready"] h1 + p').textContent = 'Your leader can put it on the main stage when everyone is back.';
+    $('[data-state="sharing"] h1').textContent = roomName + '’s screen is ready';
+    // A cohort's room takes the panel's sign-in only to take the screen back;
+    // sharing needs none.
+    (group ? load() : Promise.resolve()).then(function () { show('ready'); }, function () { show('ready'); });
+  } else load().then(function (s) { show(s ? 'ready' : 'none'); }, function () { show('none'); });
 })();

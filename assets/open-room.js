@@ -802,12 +802,25 @@
       S.roomCard(box, {
         name: b.name, prompt: b.prompt, endsAt: iso(b.endsAt),
         messages: RP ? RP.roomMessages(thread, b.host || 'Your leader') : null,
-        extra: [sentBox(b), stageBox(), answerBox(b), helpBox(b), timeBox(b, c)], wayBack: b.back ? mainUrl : null,
+        extra: [sentBox(b), stageBox(), answerBox(b), screenBox(b), helpBox(b), timeBox(b, c)], wayBack: b.back ? mainUrl : null,
         mainUrl: mainUrl, endsCall: !!b.appMade,
         say: function (body) { sendUp({ t: 'roomsSay', body: body }); return Promise.resolve(null); },
         sayFull: RP ? (b.thread || []).length >= RP.LIMITS.thread : false
       });
       pane.appendChild(box);
+    }
+    // A room shows its screen (C5): Share our screen opens /share/, and the
+    // stream's id is the room's screen in the main call's room until it stops.
+    function screenBox(b) {
+      var SL = window.RoomScreenLib;
+      if (!SL) return null;
+      return SL.box({
+        sharing: b.screen, canShare: true,
+        url: function (id) { return SL.shareUrl(location.origin, { screen: id, name: b.name, code: parentFor }); },
+        set: function (id) { sendUp({ t: 'roomsScreen', screen: id }); },
+        clear: function (id) { sendUp({ t: 'roomsScreen', screen: id, on: false }); },
+        redraw: function () {}
+      });
     }
     // The room's drawing on its own call's stage (The rooms, rule 8): anyone
     // in the room puts it up, and Meet's activity starts from that press.
@@ -1115,7 +1128,7 @@
     function debriefList(box, folded) {
       var bk = room.breakout, RV = window.RoomsViewLib;
       if (!RV) return;
-      var rooms = bk.rooms.map(function (r, i) { return { id: String(i), name: r.name, pick: R.answered(R.roomAnswer(bk, r)) ? true : null, r: r }; });
+      var rooms = bk.rooms.map(function (r, i) { return { id: String(i), name: r.name, pick: r.screen || R.answered(R.roomAnswer(bk, r)) ? true : null, r: r }; });
       var order = RV.debriefOrder(rooms);
       function linkOf(r) { var rep = R.roomAnswer(bk, r); return rep && rep.a && !bk.question ? R.markLink(rep.a) : null; }
       function isUp(i) {
@@ -1123,8 +1136,12 @@
         if (u && room.show === 'page' && room.page && room.page.url === u) return true;
         return room.show === 'rooms' && bk.up === i;
       }
+      // A room sharing its screen goes up as its screen, by this press alone (C5).
+      var SL = window.RoomScreenLib;
+      function screenUp(i) { return bk.up === i && !!bk.upScreen && bk.upScreen === bk.rooms[i].screen; }
       function putUp(i) {
         var r = bk.rooms[i], u = linkOf(r);
+        if (r.screen) return send({ t: 'roomsUp', room: i, screen: true });
         send({ t: 'roomsUp', room: i });
         if (u) canFrame(u).then(function (c) { if (c.ok) send({ t: 'site', url: c.url, name: r.name + '’s work' }); else say(c.text); });
       }
@@ -1136,15 +1153,16 @@
       else { var rh = el('h3', 'roster-head p2-rooms-head'); rh.appendChild(PC.icon('squares-four')); rh.appendChild(el('span', null, 'Each room’s work')); box.appendChild(rh); }
       var nav = el('div', 'actions'), nx = RV.nextRoom(order, bk.shown || {}, upNow);
       if (!(room.show === 'rooms' && bk.up == null)) nav.appendChild(btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { send({ t: 'roomsUp', room: null }); }));
-      if (nx != null) nav.appendChild(btn((upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'outline small', function () { putUp(Number(nx)); }));
+      if (nx != null) nav.appendChild(btn(SL ? SL.upLabel(bk.rooms[Number(nx)].name, bk.rooms[Number(nx)].screen, upNow != null) : (upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'outline small', function () { putUp(Number(nx)); }));
       if (nav.childElementCount) wrap.appendChild(nav);
       order.forEach(function (id) {
         var i = Number(id), r = bk.rooms[i], up = isUp(i);
         var li = el('li', 'p2-room-row');
         li.appendChild(el('span', null, r.name + ' (' + r.members.length + ')'));
         var rep = R.roomAnswer(bk, r), cut60 = function (t) { return t.length > 60 ? t.slice(0, 59) + '…' : t; };
-        li.appendChild(el('span', 'small p2-room-shows', !R.answered(rep) ? 'No answer' : rep.a ? (linkOf(r) ? 'Their link: ' + R.markWords({ text: rep.a }) : 'Their answer: ' + cut60(rep.a)) : rep.each.length + ' of ' + r.members.length + ' answered'));
-        li.appendChild(btn(up ? 'Take it down' : 'Put on stage', 'text', function () { if (up) send({ t: 'roomsUp', room: null }); else putUp(i); }));
+        li.appendChild(el('span', 'small p2-room-shows', r.screen ? 'Their screen' : !R.answered(rep) ? 'No answer' : rep.a ? (linkOf(r) ? 'Their link: ' + R.markWords({ text: rep.a }) : 'Their answer: ' + cut60(rep.a)) : rep.each.length + ' of ' + r.members.length + ' answered'));
+        var words = r.screen && SL && !screenUp(i) ? SL.upLabel(r.name, r.screen) : up ? 'Take it down' : 'Put on stage';
+        li.appendChild(btn(words, 'text', function () { if (words === 'Take it down') send({ t: 'roomsUp', room: null }); else putUp(i); }));
         list.appendChild(li);
       });
       wrap.appendChild(list);

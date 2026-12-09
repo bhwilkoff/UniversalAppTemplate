@@ -829,7 +829,7 @@ export function apply(room, who, m, now, opts) {
       return all ? { reply: Object.assign({ t: 'wbAll' }, all) } : { error: 'There is no workbook to collect.' };
     }
     case 'roomsBack': case 'roomsMore': case 'roomsNote': case 'roomsGoing': case 'roomsDone': case 'roomsUp': case 'roomsHelp': case 'roomsMark': case 'roomsTime': case 'roomsTimeNo':
-    case 'roomsAnswer': case 'roomsSay': case 'roomsReply': case 'roomsSend': case 'roomsWb':
+    case 'roomsAnswer': case 'roomsSay': case 'roomsReply': case 'roomsSend': case 'roomsWb': case 'roomsScreen':
       return applyBreakout(room, who, m, now, isHost);
     default:
       return { error: 'That message was not understood.' };
@@ -1056,6 +1056,7 @@ export function publicBreakout(room, now) {
   const p = breakoutPhase(b, now);
   return {
     at: b.at, endsAt: b.endsAt, called: b.called, ended: b.ended, back: b.back, phase: p.phase, because: p.because, up: b.up, shown: Object.assign({}, b.shown),
+    upScreen: b.upScreen || null,
     notes: { all: noteOut(b.notes.all), each: Object.fromEntries(Object.keys(b.notes.each).map((k) => [k, noteOut(b.notes.each[k])])) },
     question: questionOut(b.question),
     rooms: b.rooms.map((r, i) => {
@@ -1063,7 +1064,7 @@ export function publicBreakout(room, now) {
       return {
         name: r.name, prompt: r.prompt, link: r.link, members: r.members.slice(), names: r.names.slice(), mark: markOut(b.marks[i]), answer: answerOut(b, i, false), each: eachOut(b, i),
         asked: b.asked && b.asked[i] ? questionOut(questionOf(b, i)) : null, sent: sentBrief(b, i), wb: wb ? { title: wb.title, answered: Object.keys(wb.a).length } : null,
-        appMade: !!r.appMade, ownEnds: ownEnd(b, r)
+        appMade: !!r.appMade, ownEnds: ownEnd(b, r), screen: (b.screens || {})[i] || null
       };
     })
   };
@@ -1088,7 +1089,7 @@ export function breakoutView(room, code, pid, now) {
     mark: markOut(b.marks[at]), canMark: p.phase === 'running', board: b.board || null,
     question: questionOut(q), answer: answerOut(b, at, true), canAnswer: p.phase === 'running',
     myAnswer: mineNow ? Object.assign({}, mineNow.a) : null,
-    thread: threadOut(b, at), sent: sentOut(b, at), wb: workbookOf(b, at)
+    thread: threadOut(b, at), sent: sentOut(b, at), wb: workbookOf(b, at), screen: (b.screens || {})[at] || null
   };
 }
 
@@ -1125,7 +1126,7 @@ function applyBreakout(room, who, m, now, isHost) {
   if (hostOnly.includes(t) && !isHost) return { error: 'Only the host can do that.' };
   if (!b) return { error: 'There are no breakout rooms.' };
   // A launch kept from before answers and threads existed starts them empty.
-  b.answers = b.answers || {}; b.each = b.each || {}; b.thread = b.thread || {}; b.time = b.time || {}; sendsOf(b);
+  b.answers = b.answers || {}; b.each = b.each || {}; b.thread = b.thread || {}; b.time = b.time || {}; b.screens = b.screens || {}; sendsOf(b);
   const at =(v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n < b.rooms.length ? n : -1; };
   // What a room's own panels do follows that room's clock (Open rooms, rule 21).
   const mineOpen = (i) => roomPhase(b, i, now).phase === 'running';
@@ -1283,16 +1284,43 @@ function applyBreakout(room, who, m, now, isHost) {
       b.wb[i].a = next; b.wb[i].at = now; b.wb[i].by = line(who.name, LIMITS.name);
       return { room: true };
     }
-    // The main stage: every room's card (room null), or one room's at the debrief.
+    // The main stage: every room's card (room null), or one room's at the
+    // debrief; screen: true puts up the screen the room shares now (C5), and
+    // nothing else ever puts a screen up.
     case 'roomsUp': {
-      if (m.room == null) { b.up = null; room.show = 'rooms'; return { room: true }; }
+      if (m.room == null) { b.up = null; b.upScreen = null; room.show = 'rooms'; return { room: true }; }
       const i = at(m.room);
       if (i < 0) return { error: 'That room has closed.' };
+      if (m.screen === true && !b.screens[i]) return { error: b.rooms[i].name + ' is not sharing its screen.' };
+      b.upScreen = m.screen === true ? b.screens[i] : null;
       b.up = i; b.shown[i] = true; room.show = 'rooms';
+      return { room: true };
+    }
+    // A room shows its screen (C5): someone in the room shares from /share/
+    // while the room runs; stopping it, from any panel in the room, takes
+    // back only that screen, at any time.
+    case 'roomsScreen': {
+      const i = who.room == null ? -1 : at(who.room);
+      if (i < 0) return { error: 'Your room is not open.' };
+      if (!SCREEN.test(m.screen || '')) return { error: 'That screen could not be read.' };
+      if (m.on === false) { if (b.screens[i] === m.screen) delete b.screens[i]; return { room: true }; }
+      if (!mineOpen(i)) return { error: 'The rooms have been called back.' };
+      b.screens[i] = m.screen;
       return { room: true };
     }
   }
   return {};
+}
+const SCREEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// The /share/ window closing clears its screen by its id, which only the
+// room's panels and the stages know (worker.js, /room/<code>/screen).
+export function stopScreen(room, id) {
+  const b = room && room.breakout;
+  if (!b || !b.screens || !SCREEN.test(id || '')) return false;
+  const i = Object.keys(b.screens).find((k) => b.screens[k] === id);
+  if (i == null) return false;
+  delete b.screens[i];
+  return true;
 }
 function threadAdd(b, i, msg) {
   if (!msg.body) return { error: 'Write the message first.' };

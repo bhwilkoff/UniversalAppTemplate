@@ -122,9 +122,11 @@
     if (p.kind === 'workbook') return keys === 'kind,workbook' && UUID.test(p.workbook);
     if (p.kind === 'board') return keys === 'kind';
     if (p.kind === 'app') return keys === 'kind,user' && UUID.test(p.user);
+    // The room's screen, shared from /share/ (C5, migration 20261209060000).
+    if (p.kind === 'screen') return keys === 'kind,screen' && UUID.test(p.screen);
     return false;
   }
-  function samePick(a, b) { return !!a && !!b && a.kind === b.kind && a.workbook === b.workbook && a.block === b.block && a.user === b.user; }
+  function samePick(a, b) { return !!a && !!b && a.kind === b.kind && a.workbook === b.workbook && a.block === b.block && a.user === b.user && a.screen === b.screen; }
 
   // What a room can mark, from what it has made: each answer saved, the
   // whole workbook once it has two, its board, and each member's app.
@@ -152,6 +154,7 @@
     if (p.kind === 'workbook') return 'Their whole workbook';
     if (p.kind === 'board') return 'Their board';
     if (p.kind === 'app') return (nameOf ? nameOf(p.user) : 'Someone') + '’s app';
+    if (p.kind === 'screen') return 'Their screen';
     return null;
   }
 
