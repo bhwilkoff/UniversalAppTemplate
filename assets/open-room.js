@@ -785,7 +785,7 @@
       S.roomCard(box, {
         name: b.name, prompt: b.prompt, endsAt: iso(b.endsAt),
         messages: RP ? RP.roomMessages(thread, b.host || 'Your leader') : null,
-        extra: [stageBox(), answerBox(b), helpBox(b)], wayBack: b.back ? mainUrl : null,
+        extra: [sentBox(b), stageBox(), answerBox(b), helpBox(b)], wayBack: b.back ? mainUrl : null,
         say: function (body) { sendUp({ t: 'roomsSay', body: body }); return Promise.resolve(null); },
         sayFull: RP ? (b.thread || []).length >= RP.LIMITS.thread : false
       });
@@ -795,8 +795,10 @@
     // in the room puts it up, and Meet's activity starts from that press.
     var stageSaid = null, stageElsewhere = false, roomSent = '';
     function stageBox() {
-      var wrap = el('div', 'room-stage-offer'), up = room.show === 'draw', mine = !!o.stageHere || stageUp();
-      var offer = A.roomStageOffer({ inRoom: true, phase: 'running', stageOn: up && mine, othersOn: (up && !mine && (room.stages || []).length > 0) || stageElsewhere, said: stageElsewhere ? null : stageSaid });
+      var sent = bview && bview.sent ? bview.sent.kind : null, other = sent && sent !== 'board';
+      // A board is up once its drawing is; anything else the room was sent is up once a stage is open.
+      var wrap = el('div', 'room-stage-offer'), up = other ? (room.stages || []).length > 0 || stageOn : room.show === 'draw', mine = !!o.stageHere || stageUp();
+      var offer = A.roomStageOffer({ inRoom: true, phase: 'running', stageOn: up && mine, othersOn: (up && !mine && (room.stages || []).length > 0) || stageElsewhere, said: stageElsewhere ? null : stageSaid, sent: sent });
       if (!offer) return null;
       if (offer.button) wrap.appendChild(el('div', 'actions')).appendChild(btn(offer.button, 'primary', putBoardUp));
       if (offer.line) { var p = el('p', 'small', offer.line); p.setAttribute('role', 'status'); wrap.appendChild(p); }
@@ -808,9 +810,12 @@
       if (o.side && !o.stageHere) {
         try { started = o.side.startActivity({ mainStageUrl: location.origin + '/addon/stage/?room=' + o.code, sidePanelUrl: location.origin + '/addon/' }); } catch (e) { started = Promise.reject(e); }
       }
-      // The launch's board template, laid only on a drawing nothing was ever on (Board templates, rule 7).
-      var lay = bview && window.SessionPlan ? window.SessionPlan.layMessages(bview.board, bview.prompt) : [];
-      if (lay.length) lay.forEach(function (m) { send(m); }); else send({ t: 'draw' });
+      // The launch's board template, or the one the room was sent, laid only
+      // on a drawing nothing was ever on (Board templates, rule 7). Anything
+      // else the room was sent needs only the stage (Sending content into the rooms).
+      var sent = bview && bview.sent, other = !!(sent && sent.kind !== 'board'), shape = sent && sent.kind === 'board' ? sent.board : bview && bview.board;
+      var lay = bview && window.SessionPlan && !other ? window.SessionPlan.layMessages(shape, bview.prompt) : [];
+      if (!other) { if (lay.length) lay.forEach(function (m) { send(m); }); else send({ t: 'draw' }); }
       if (!started) { nowKey = null; draw(); return; }
       Promise.resolve(started).then(function () {
         stageOn = true; nowKey = null; draw();
@@ -827,10 +832,27 @@
       var ph = bPhase(Date.now()), q = bview.question || null;
       var data = { phase: ph.phase === 'running' ? 'running' : 'back', endsAt: bview.endsAt || null };
       data.name = bview.name || ''; data.prompt = bview.prompt || ''; data.ask = (q && q.prompt) || '';
+      // What the room was sent, for its stage; a workbook is answered in the panel, so only its title goes.
+      var sv = bview.sent || null;
+      data.sent = sv && sv.kind === 'workbook' ? { kind: 'workbook', id: sv.id, title: sv.title } : sv;
       var k = JSON.stringify(data);
       if (!force && k === roomSent) return;
       roomSent = k;
       toStage('room', data);
+    }
+    // What the room was sent (Sending content into the rooms, rule 3): a row
+    // with the kind's icon and what it is, and a workbook to fill in together.
+    function sentBox(b) {
+      var RS = window.RoomSendsLib, row = RS && b.sent ? RS.cardRow(b.sent) : null;
+      if (!row) return null;
+      var box = el('div', 'room-sent');
+      box.appendChild(PC.row({ tag: 'div', icon: row.icon, title: row.title, sub: row.sub }));
+      if (b.sent.kind === 'workbook' && b.wb) {
+        var sec = el('section', 'open-workbook room-sent-workbook');
+        wbBlocks(sec, b.wb, b.wb.a || {}, function (key, value) { sendUp({ t: 'roomsWb', key: key, value: value }); });
+        box.appendChild(sec);
+      }
+      return box;
     }
     // Ask your leader to come: one call a room, taken back only by who asked.
     function helpBox(b) {
@@ -930,6 +952,48 @@
       });
       meetP.wake(bk.at);
     }
+    // Send to breakouts (B5): the plan's own questions, boards, workbooks, and
+    // slides, a website, or a model, to every room or to one, through the
+    // relay (roomsSend). At launch it waits and goes to every room with them.
+    var sendState = {}, launchSendState = {}, queuedSend = null;
+    function relaySources() {
+      var SP = window.SessionPlan, RS = window.RoomSendsLib, BT = window.BoardTemplates, parts = plan ? plan.parts : [];
+      var out = { question: [], board: [{ label: 'Blank', pick: { name: 'Blank', board: null } }], workbook: [], slide: [] };
+      var q = room && room.question && room.question.open ? room.question : null;
+      if (q) out.question.push({ label: q.prompt, pick: { q: q } });
+      parts.forEach(function (p) {
+        var m = p.kind === 'question' && SP ? SP.messages(p)[0] : null;
+        if (m && m.prompt && !(q && q.prompt === m.prompt)) out.question.push({ label: m.prompt, pick: { q: m } });
+        if ((p.kind === 'draw' || p.kind === 'groups') && p.board) out.board.push({ label: 'From ' + p.title, pick: { name: p.title, board: p.board } });
+        if (p.kind === 'workbook') out.workbook.push({ label: p.title, pick: { title: p.title, blocks: p.blocks } });
+        if (p.kind === 'talk' && RS) RS.slideChoices(p.slides, window.SlidesLib).forEach(function (x) { out.slide.push({ label: x.label, group: p.title, pick: { title: x.title, text: x.text } }); });
+      });
+      (BT ? BT.SHAPES : []).forEach(function (x) { if (x.key !== 'blank') out.board.push({ label: x.name, pick: { name: x.name, board: { shape: x.key } } }); });
+      return out;
+    }
+    function relaySendBox(atLaunch, bk) {
+      var BR = window.Breakouts, RS = window.RoomSendsLib;
+      if (!BR || !BR.sendForm || !RS) return null;
+      var f = BR.sendForm({
+        state: atLaunch ? launchSendState : sendState, sources: relaySources(), checkSite: BR.siteCheck, what: RS.relayWhat,
+        writeQuestion: function () { return BR.questionWriter(function (parsed) { return Promise.resolve({ q: parsed }); }); },
+        rooms: atLaunch || !bk ? [] : bk.rooms.map(function (r, i) { return { id: String(i), name: r.name }; }),
+        title: atLaunch ? 'Send with the rooms' : 'Send to breakouts', label: atLaunch ? 'Send with the rooms' : null,
+        send: function (w, to) {
+          if (atLaunch) { queuedSend = w; nowKey = null; drawNow(); return Promise.resolve(null); }
+          send({ t: 'roomsSend', to: to == null ? null : Number(to), what: w });
+          return Promise.resolve(null);
+        }
+      });
+      if (!f || !atLaunch || !queuedSend) return f;
+      var wrap = el('div', 'open-send-launch');
+      wrap.appendChild(PC.row({ tag: 'div', icon: RS.ICONS[queuedSend.kind], title: RS.NAMES[queuedSend.kind], sub: RS.titleOf(queuedSend),
+        actions: [btn('Remove', 'text small', function () { queuedSend = null; nowKey = null; drawNow(); })], cls: 'breakouts-queued' }));
+      wrap.appendChild(f);
+      return wrap;
+    }
+    // What was set to go with the rooms goes right after the launch.
+    function sendQueued() { if (queuedSend) { send({ t: 'roomsSend', to: null, what: queuedSend }); queuedSend = null; } }
     // The host's list (breakouts rules 10 to 13), and the debrief (The rooms).
     function breakoutHost(pane) {
       var bk = room.breakout, BR = window.Breakouts, now = Date.now(), ph = R.roomsPhase(bk, now);
@@ -953,6 +1017,8 @@
         Object.keys(bk.notes.each || {}).forEach(function (k) { if (bk.notes.each[k]) each[k] = bk.notes.each[k].body; });
         box.appendChild(BR.noteForm({ rooms: bk.rooms.map(function (r, i) { return { id: String(i), name: r.name }; }), all: bk.notes.all ? bk.notes.all.body : null, each: each,
           send: function (body, to) { send(to == null ? { t: 'roomsNote', body: body, to: null } : { t: 'roomsReply', room: Number(to), body: body }); return Promise.resolve(true); } }));
+        var sf = relaySendBox(false, bk);
+        if (sf) box.appendChild(sf);
       } else if (ph.phase === 'back' && BR) {
         box.appendChild(el('h3', null, 'Coming back'));
         // Where Call everyone back was, words; End breakouts at the row's other end.
@@ -1047,8 +1113,14 @@
     function workbookGuest(pane) {
       var w = room.workbook, a = (wbMine && wbMine.id === w.id && wbMine.a) || {};
       var box = el('section', 'p2-group open-workbook');
+      wbBlocks(box, w, a, function (key, value) { send({ t: 'wbAnswer', id: w.id, key: key, value: value }); });
+      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
+      pane.appendChild(box);
+    }
+    // A workbook's title and blocks, each answer saved as it is given: a
+    // person's own (wbAnswer) or, sent into a breakout room, the room's (roomsWb).
+    function wbBlocks(box, w, a, save) {
       box.appendChild(el('h2', null, w.title));
-      function save(key, value) { send({ t: 'wbAnswer', id: w.id, key: key, value: value }); }
       w.blocks.forEach(function (b) {
         var part = el('div', 'open-wb-block');
         if (b.type === 'text') { part.appendChild(el('p', 'open-wb-words', b.text)); box.appendChild(part); return; }
@@ -1090,8 +1162,6 @@
         }
         box.appendChild(part);
       });
-      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
-      pane.appendChild(box);
     }
     // Meet's panel frame cannot download, so the copy opens in its own
     // window, where it can be saved or copied (found in a real call).
@@ -1673,7 +1743,10 @@
       box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links) {
         // The part's board goes with it, for every room's drawing to start from (Board templates, rule 7).
         send({ t: 'groups', links: links, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp), ask: askNow() });
+        sendQueued();
       } }));
+      var ls = relaySendBox(true, null);
+      if (ls) box.appendChild(ls);
       return box;
     }
     // The question open now goes with the rooms (B2), asked of each person or
@@ -1719,9 +1792,12 @@
       pane.appendChild(roomsSender({ key: 'tool', count: form, rooms: function () { return roomsFor(n.value); }, sent: function (links) {
         var c = links.length;
         send({ t: 'groups', links: links, minutes: Math.max(1, Math.min(120, Number(m.value) || 10)), back: back.input.checked, names: setupNames.slice(0, c), prompts: setupPrompts.slice(0, c), ask: askNow() });
+        sendQueued();
         setupPrompts = [];
         done();
       } }));
+      var ls = relaySendBox(true, null);
+      if (ls) pane.appendChild(ls);
     }
     function workTool(pane) {
       if (room && room.worksOpen) return pane.appendChild(btn('Stop asking', 'outline', function () { send({ t: 'works', open: false }); done(); }));

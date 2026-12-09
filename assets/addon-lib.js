@@ -762,13 +762,20 @@
   // when the stage is already open, or both after a refusal.
   var ROOM_STAGE_BUTTON = 'Put our board on the stage';
   var ROOM_STAGE_JOIN = 'The stage is already open in this call. To see it, press Join activity at the top right of Meet.';
+  // o.sent: the kind of what the room was sent (Sending content into the
+  // rooms, rule 3), which the button names; with nothing sent, the board.
+  function sends() {
+    if (root.RoomSendsLib) return root.RoomSendsLib;
+    try { return typeof require === 'function' ? require('./room-sends-lib.js') : null; } catch (e) { return null; }
+  }
   function roomStageOffer(o) {
     o = o || {};
     if (!o.inRoom || o.phase !== 'running') return null;
-    if (o.stageOn) return { button: null, line: 'Our board is on the stage.' };
+    var RS = o.sent ? sends() : null;
+    if (o.stageOn) return { button: null, line: RS ? RS.onStage(o.sent) : 'Our board is on the stage.' };
     if (o.othersOn) return { button: null, line: ROOM_STAGE_JOIN };
     var said = typeof o.said === 'string' && o.said ? o.said : null;
-    return { button: ROOM_STAGE_BUTTON, line: said };
+    return { button: RS ? RS.stageButton(o.sent) : ROOM_STAGE_BUTTON, line: said };
   }
   // Why the room's stage did not open. Meet allows one activity per call, so
   // a refusal most often means someone in the room already opened it.
@@ -796,9 +803,52 @@
     var board = typeof o.board === 'string' && STAGE_BOARD.test(o.board) && /&g=/.test(o.board) ? o.board : null;
     // An ended room's board is never the stage: a relaunch onto the same call
     // has a new room and a new board (The rooms, rule 11).
-    if (!board || o.groupOpen === false) return null;
+    if (o.groupOpen === false) return null;
+    // What the room was sent comes first (Sending content into the rooms, rule 3).
+    var sent = o.sent && o.sent.kind !== 'board' ? sentView(o.sent, { endsAt: o.endsAt, check: o.check, mstate: o.mstate }) : null;
+    if (sent) return sent;
+    if (!board) return null;
     var ends = num(o.endsAt);
     return { mode: 'scene', part: ends ? { key: 'clock', name: '', endsAt: ends } : null, scene: { eyebrow: '', title: cut(o.name || 'Our board', 60), lines: o.prompt ? [cut(o.prompt, 300)] : [], items: [], note: null, board: board } };
+  }
+  // What a breakout room was sent, as its stage draws it (ADDON-DESIGN.md,
+  // Sending content into the rooms, rule 3), with the rooms' clock as the
+  // pill. s: a RoomSendsLib send; o: { endsAt, check (a cohort's live_checks
+  // row for a question), board (a cohort board's stage link), roomCall (an
+  // open room's call, whose board is its drawing), mstate (a shared model's
+  // state) }. Null for anything a stage may not show.
+  function sentView(s, o) {
+    o = o || {};
+    if (!s || typeof s !== 'object') return null;
+    var ends = num(o.endsAt), part = ends ? { key: 'clock', name: '', endsAt: ends } : null;
+    if (s.kind === 'question') {
+      var q = s.q || {};
+      var k = o.check || { id: 'room-' + cut(s.id || 'q', 30), kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, see_after: q.seeAfter === true };
+      var v = stageView({ part: part, onStage: { kind: 'check', id: k.id }, answerable: false, checks: [Object.assign({}, k, { state: 'open', show_tally: false })] });
+      return v.mode === 'check' ? v : null;
+    }
+    if (s.kind === 'board') {
+      if (o.roomCall) return { mode: 'roomdraw', part: part };
+      var b = typeof o.board === 'string' && STAGE_BOARD.test(o.board) ? o.board : null;
+      return b ? { mode: 'scene', part: part, scene: { eyebrow: '', title: cut(s.name || 'Our board', 60), lines: [], items: [], note: null, board: b } } : null;
+    }
+    if (s.kind === 'workbook') return { mode: 'card', part: null, card: { body: 'Answer “' + cut(s.title || 'the workbook', 120) + '” in the panel.', endsAt: ends } };
+    if (s.kind === 'slide') {
+      var SL = root.SlidesLib, text = typeof s.text === 'string' ? s.text.slice(0, 4000) : '';
+      var sl = text ? slidesOf({ text: SL && SL.deck ? SL.deck(text) : text, at: 0, shown: 0 }) : null;
+      return sl ? { mode: 'slides', part: part, slides: sl } : null;
+    }
+    if (s.kind === 'site' || s.kind === 'model') {
+      var url = frameable(s.url);
+      if (!url) return null;
+      var page = { url: url, v: 0, name: cut(s.name || '', 80) };
+      if (s.kind === 'site') return { mode: 'page', part: part, page: page, mstate: null, html: null };
+      var use = s.use === 'together' ? 'together' : 'own';
+      page.use = use; page.together = use === 'together'; page.lead = false;
+      var ms = use === 'together' && o.mstate && typeof o.mstate.state === 'string' ? { state: o.mstate.state, seq: Math.max(0, Math.floor(num(o.mstate.seq) || 0)) } : null;
+      return { mode: 'page', part: part, page: page, mstate: ms, html: null };
+    }
+    return null;
   }
 
   // What a stage view shows, in a few words, for the leader's top frame.
@@ -1048,7 +1098,7 @@
   var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
-    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
+    handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };

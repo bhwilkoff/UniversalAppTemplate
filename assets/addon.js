@@ -1107,14 +1107,22 @@
   }
   function drawRoomStage() {
     var box = S.roomStage;
+    readRoomSent();
     if (!box) return;
-    var o = A.roomStageOffer({ inRoom: !!(S.room && S.room.groupId), phase: roomPhase().phase, stageOn: !!S.stageOn, othersOn: !!S.roomStageElsewhere, said: S.roomStageSaid });
-    var key = JSON.stringify(o);
+    var RS = window.RoomSendsLib, sent = S.roomSent || null;
+    var o = A.roomStageOffer({ inRoom: !!(S.room && S.room.groupId), phase: roomPhase().phase, stageOn: !!S.stageOn, othersOn: !!S.roomStageElsewhere, said: S.roomStageSaid, sent: sent ? sent.kind : null });
+    var key = JSON.stringify([o, sent && sent.id]);
     if (key === S.roomStageKey) return;
+    if (box.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
     S.roomStageKey = key;
     box.replaceChildren();
     box.hidden = !o;
     if (!o) return;
+    // What the room was sent (Sending content into the rooms, rule 3): a row
+    // with the kind's icon and what it is; a workbook is filled in right here.
+    var row = sent && RS ? RS.cardRow(sent) : null;
+    if (row) box.appendChild(PC.row({ tag: 'div', icon: row.icon, title: row.title, sub: row.sub, cls: 'room-sent' }));
+    if (sent && sent.kind === 'workbook') drawSentWorkbook(box, sent);
     if (o.button) box.appendChild(el('div', 'actions')).appendChild(button(o.button, 'primary', openRoomStage));
     if (o.line) { var p = el('p', 'small', o.line); p.setAttribute('role', 'status'); box.appendChild(p); }
   }
@@ -1140,9 +1148,78 @@
   function roomView() {
     if (!S.room || !S.room.groupId) return null;
     var g = (S.groups || []).filter(function (x) { return x.id === S.room.groupId; })[0] || null;
-    var ph = roomPhase(), rp = roomsPart() || roomsScene();
-    var links = A.boardLinks(S.cohort, S.session, S.room.groupId, null, boardPartId(rp, S.room.groupId));
-    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name, prompt: g && g.prompt, groupOpen: !!g });
+    var ph = roomPhase(), rp = roomsPart() || roomsScene(), sent = S.roomSent || null;
+    // A board sent to the room is its own board, laid from the template it was sent with.
+    var sb = sent && sent.kind === 'board' ? sent : null;
+    var links = A.boardLinks(S.cohort, S.session, S.room.groupId, sb ? sb.template : null, sb ? sb.part || null : boardPartId(rp, S.room.groupId));
+    var check = sent && sent.kind === 'question' ? (S.checks || []).filter(function (k) { return k.id === sent.check; })[0] || null : null;
+    return A.roomStage({ inRoom: true, phase: ph.phase, because: ph.because, endsAt: ph.endsAt, board: links && links.stage, name: g && g.name, prompt: g && g.prompt, groupOpen: !!g,
+      sent: sent && (sent.kind !== 'question' || check) ? sent : null, check: check, mstate: S.roomMstate || null });
+  }
+  // What this room was sent (ADDON-DESIGN.md, Sending content into the rooms):
+  // its newest room_sends row, read when the room changes, on each new row,
+  // and at most every few seconds as the card redraws.
+  function readRoomSent() {
+    var gid = S.room && S.room.groupId, RS = window.RoomSendsLib;
+    if (!gid || !RS) { if (S.roomSentFor) { S.roomSentFor = null; S.roomSent = null; openRoomModel(null); } return; }
+    if (S.roomSentFor !== gid) {
+      S.roomSentFor = gid; S.roomSent = null; S.roomSentAt = 0;
+      if (S.roomSentChannel && db.removeChannel) { try { db.removeChannel(S.roomSentChannel); } catch (e) {} }
+      S.roomSentChannel = db.channel ? db.channel('room-sends-room:' + gid)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_sends', filter: 'group_id=eq.' + gid }, function () { S.roomSentAt = 0; readRoomSent(); }) : null;
+      if (S.roomSentChannel) S.roomSentChannel.subscribe();
+      openRoomModel(gid);
+    }
+    if (Date.now() - (S.roomSentAt || 0) < 5000) return;
+    S.roomSentAt = Date.now();
+    db.from('room_sends').select('id, group_id, kind, ref, every, created_at').eq('group_id', gid).order('created_at', { ascending: false }).limit(1).then(function (r) {
+      if (r.error || S.roomSentFor !== gid) return;
+      var s = RS.latest(r.data || [], gid);
+      if (JSON.stringify(s) === JSON.stringify(S.roomSent || null)) return;
+      var was = S.roomSent;
+      S.roomSent = s; S.roomStageKey = null;
+      // A question sent to the room is its question now: the card's answer form follows.
+      if (s && s.kind === 'question' && (!was || was.id !== s.id)) { reloadGroups(); if (typeof refreshLive === 'function') refreshLive(); }
+      drawRoomStage(); sendStage();
+    }, function () {});
+  }
+  // A model sent to be shared moves on the room's own private channel
+  // ('room-model:<group>', migration 20261209030000): each stage's change goes
+  // to the others in the room, and theirs come back to this person's stage.
+  function openRoomModel(gid) {
+    if (S.roomModel && db.removeChannel) { try { db.removeChannel(S.roomModel); } catch (e) {} }
+    S.roomModel = null; S.roomMstate = null;
+    if (!gid || !db.channel) return;
+    S.roomModel = db.channel('room-model:' + gid, { config: { private: true, broadcast: { self: false } } })
+      .on('broadcast', { event: 'mstate' }, function (m) {
+        var p = (m && m.payload) || {};
+        if (typeof p.state !== 'string' || p.state.length > 20000) return;
+        S.roomMstate = { state: p.state, seq: ((S.roomMstate && S.roomMstate.seq) || 0) + 1 };
+        sendStage();
+      });
+    S.roomModel.subscribe();
+  }
+  function roomModelSend(state) {
+    if (typeof state !== 'string' || state.length > 20000) return;
+    try { S.roomModel.send({ type: 'broadcast', event: 'mstate', payload: { state: state } }); } catch (e) { console.log('[addon] room model: ' + (e && e.message)); }
+  }
+  // A workbook sent to the room, answered together on the room card, as a
+  // breakout part's group workbook is (drawRoomWorkbook).
+  function drawSentWorkbook(box, sent) {
+    var gid = S.room && S.room.groupId;
+    S.workbooks = S.workbooks || {};
+    var w = S.workbooks[sent.workbook];
+    if (!w) { needWorkbooks([sent.workbook]).then(function () { if (S.workbooks[sent.workbook]) { S.roomStageKey = null; drawRoomStage(); } }); return; }
+    if (!window.WorkbookView || !gid) return;
+    var sec = el('section', 'p2-workbook room-sent-workbook'), body = el('div');
+    sec.appendChild(el('h2', 'p2-run-name', w.title)); sec.appendChild(body); box.appendChild(sec);
+    db.from('workbook_answers').select('*').eq('workbook_id', w.id).eq('group_id', gid).then(function (r) {
+      var given = {};
+      (r.data || []).forEach(function (a) { given[a.block] = a.value; });
+      window.WorkbookView.form(body, { workbook: w, answers: given, image: window.WorkbookView.images(db, w), onSave: function (key, value) {
+        return db.from('workbook_answers').upsert({ workbook_id: w.id, cohort_id: S.cohort.id, group_id: gid, block: key, value: value }, { onConflict: 'workbook_id,group_id,block' }).then(function (q) { return q.error ? q.error.message : null; });
+      } });
+    });
   }
   function readRoomItems(g) {
     if (S.roomItemsFor === g.id && Date.now() - (S.roomItemsAt || 0) < 10000) return;
@@ -2400,6 +2477,8 @@
       meId: S.me.id, requests: function () { return S.requests || []; },
       // The question the rooms take (B2), and an answer put on the stage (B3).
       checks: function () { return S.checks || []; },
+      // The session's parts, for the slides and board templates sent into the rooms.
+      parts: function () { return S.list && S.list.length ? S.list : S.parts || []; },
       checkOf: function (id) { return (S.checks || []).filter(function (k) { return k.id === id; })[0] || null; },
       showRoom: function (gid) { setPin({ kind: 'room', id: gid }); },
       groups: function () { return S.groups; }, presence: function () { return S.presence || {}; }, reload: reloadGroups,
@@ -4037,6 +4116,8 @@
   }
   function stageAct(a) {
     if (a.a === 'coach') return a.do === 'next' ? coachNext() : coachClose();
+    // A model a breakout room was sent to share moves on the room's own channel.
+    if (a.a === 'room' && a.m && a.m.t === 'mstate' && S.room && S.room.groupId && S.roomModel) return roomModelSend(a.m.state);
     if (a.a === 'room' && S.svc && a.m && ['vote', 'note', 'unnote', 'stance', 'mstate'].indexOf(a.m.t) >= 0) return S.svc.send(a.m);
     if (a.a === 'modelCopy') return saveModelCopy(a);
     if (a.a === 'react' && S.classChannel) return S.classChannel.press({ key: String(a.key), target: {} });
@@ -4098,7 +4179,9 @@
   function drawChecks() {
     // In a room's call, the room's own question is answered on the room card (B2).
     var inRoom = !S.teaching && S.room && S.room.groupId ? (S.groups || []).filter(function (g) { return g.id === S.room.groupId; })[0] : null;
-    var open = S.checks.filter(function (k) { return k.state === 'open' && !(inRoom && inRoom.room_check === k.id); });
+    // A question sent to other rooms is theirs, never this room's (Sending content into the rooms, rule 4).
+    var others = inRoom ? (S.groups || []).filter(function (g) { return g.breakout && g.id !== inRoom.id && g.room_check; }).map(function (g) { return g.room_check; }) : [];
+    var open = S.checks.filter(function (k) { return k.state === 'open' && !(inRoom && inRoom.room_check === k.id) && others.indexOf(k.id) < 0; });
     var box = $('[data-checks]');
     // A mark being drawn is not wiped by a refresh; the checks are drawn again once it is done.
     if (box.querySelector('.mark-field.is-drawing')) { window.addEventListener('pointerup', function () { setTimeout(drawChecks, 0); }, { once: true }); return; }
@@ -4310,7 +4393,7 @@
   // the words as they type, before anyone else sees them.
   function currentView() {
     var rs = roomView();
-    if (rs) return rs;
+    if (rs) return withModelCopy(rs);
     var v = cohortView();
     if (v && S.svc && !(S.teaching && S.studioKey)) {
       var rv = S.svc.view(v.part);

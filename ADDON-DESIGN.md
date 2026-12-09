@@ -770,3 +770,22 @@ A Drive session whose calendar event made a Meet call keeps it in the file as `c
 3. **On the welcome stage of a Drive session,** under its title, the call's time in each viewer's own time zone (*Wed, Dec 30, 3:00 PM*), when the session has one. A session with no call shows nothing there. *Check: `tools/test/session-call.test.mjs`.*
 
 **Connect Google Drive and Meet** (Ben, December 9, 2026, multiple choice): the keep box's one connect button asks for Drive and Meet together (`meetings.space.created`, already verified), so a session run without breakouts still records who came.
+
+## Sending content into the rooms (B5, December 9, 2026)
+
+Ben, December 5, 2026: "I'd really like to be able to launch any kind of content into a breakout, including workbooks, boards, or other question types." (research/sessions-loop/BREAKOUT-MESSAGES.md, M5, and "Decided by Ben".)
+
+1. **Send to breakouts, while they run, to Every room or to one room.** In the leader's control center, under the rooms and the message field, one form sends content into the rooms. It has the kind, the content, and where it goes (Every room, or one room by name). Its button says where: *Send to breakouts* for Every room, *Send to Room 2* for one room. The same form, with the same words, is in a cohort's panel and in a Drive session's. Before the launch, the setup holds the same form as *Send with the rooms*: what it holds shows as a row (with Remove) and goes to every room as they open.
+2. **Six kinds, named for the session's parts:**
+   - **Question:** any of the session's questions, or a new one written in the question builder. It is any kind (choice, scale, words, rank, sort, dot, or mark), with Each person answers or The room answers as one (B2's rules).
+   - **Board:** the room's own board, blank or from a board template. A template is laid only on a board nothing was ever on (Board templates, rule 3), so a room's work is never drawn over.
+   - **Workbook:** one of the session's workbooks (a cohort), or a Workbook part of the plan (a Drive session), answered by the room together.
+   - **Slide:** one slide from the session's deck.
+   - **Website:** any website, checked first as Show a website checks it. It fills the room's stage.
+   - **Interactive model:** a model from Ideas at Play, used as One model everyone shares or A copy for each person, as the main call's model tool uses it.
+3. **What a room was sent goes on its stage and its card.** The room's own stage shows the newest thing sent, with the rooms' clock. The room card shows it as a row with the kind's icon, its name, and what it is, and one button puts it on the stage (*Put the question on the stage*, *Put the slide on the stage*, and so on). A question is answered on the card, and a workbook is filled in on the card. Nothing else on the card changes.
+4. **Each room sees only what was sent to it, or to Every room.** Sending to Every room gives each open room its own copy. A room never sees what another room was sent, and only a leader sends.
+5. **What comes back comes back the way the main call's does.** A question's answers are B3 rows in the room's section and sit beside the class's in the debrief. A workbook's answers are the room's group answers. A board's work is the room's board, and a model's copies are each person's saved copies. The leader's row for each room says what it was sent last, by its kind's icon and name.
+6. **No second set of tools.** The form uses the main call's own pieces: QuestionView's builder, the board templates, the workbook form, the slide renderer, Show a website's check, and the model picker. Their words stay the same.
+
+*Check: `tools/test/room-sends.test.mjs`, `tools/test/room-logic.test.mjs` (roomsSend), `supabase/tests/test_policies.py` (send_to_rooms, room_sends).*

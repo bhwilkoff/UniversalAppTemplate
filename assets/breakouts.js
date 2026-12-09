@@ -38,6 +38,9 @@
     var head = li.appendChild(el('span', 'breakouts-room-name', r.name));
     if (r.unread) head.appendChild(el('span', 'room-post-unread', r.unread));
     if (r.prompt) li.appendChild(el('span', 'small breakouts-prompt', r.prompt));
+    // What the room was sent last (Sending content into the rooms, rule 5).
+    var RS = window.RoomSendsLib, sent = r.sent && RS ? RS.leaderLine(r.sent) : '';
+    if (sent) { var sl = li.appendChild(el('span', 'small breakouts-sent')); sl.appendChild(PC.icon(RS.ICONS[r.sent.kind])); sl.appendChild(document.createTextNode(sent)); }
     if (r.line) li.appendChild(el('span', 'small', r.line));
     if (r.names) li.appendChild(el('span', 'small breakouts-names', r.names));
     (r.notes || []).forEach(function (n) { li.appendChild(el('span', 'small breakouts-presence-note is-' + n.kind, n.text)); });
@@ -165,6 +168,160 @@
       Promise.resolve(o.send(body, to.value || null, said)).then(function (ok) { go.disabled = false; if (ok) { inp.value = ''; if (o.sent) o.sent(); } });
     });
     return f;
+  }
+
+  // Send to breakouts (ADDON-DESIGN.md, Sending content into the rooms, B5):
+  // the kind, the content, and where it goes, the same in a cohort's panel and
+  // a Drive session's. o: {
+  //   rooms: [{ id, name }] (none at launch: it goes to every room),
+  //   state: kept across redraws, sources: { question, board, workbook,
+  //   slide }: each [{ label, pick, group }], writeQuestion() -> { el,
+  //   read() -> Promise<pick or { error }> } or null, checkSite(url) ->
+  //   Promise<{ ok, url, text }>, what(kind, pick) -> what or { error },
+  //   send(what, to) -> Promise<error or null>, label (the button at launch) }
+  function sendForm(o) {
+    var RS = window.RoomSendsLib, st = o.state;
+    if (!RS) return null;
+    if (RS.KINDS.indexOf(st.kind) < 0) st.kind = 'question';
+    var d = PC.disclosure({ title: o.title || 'Send to breakouts', icon: 'paper-plane-right', cls: 'breakouts-send', open: !!st.open });
+    d.addEventListener('toggle', function () { st.open = d.open; });
+    var inner = el('div', 'breakouts-send-inner');
+    d.appendChild(inner);
+    function list(kind) { return (o.sources && o.sources[kind]) || []; }
+    function radios(label, items, cur, onPick) {
+      var g = el('div', 'breakouts-send-pick'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label);
+      items.forEach(function (it) { g.appendChild(PC.radio({ label: it.label, icon: it.icon, checked: cur === it.key, onClick: function () { onPick(it.key); } })); });
+      return g;
+    }
+    function build() {
+      inner.replaceChildren();
+      inner.appendChild(PC.segmented({ label: 'What to send', items: RS.KINDS.map(function (k) {
+        return { label: RS.NAMES[k], icon: RS.ICONS[k], pressed: st.kind === k, onClick: function () { st.kind = k; st.pick = null; build(); } };
+      }) }));
+      var f = el('form', 'cohort-form breakouts-send-form'), body = el('div', 'breakouts-send-body');
+      f.appendChild(body);
+      var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status'); said.textContent = st.said || '';
+      var k = st.kind, items = list(k), go = null;
+      if (k === 'question') {
+        var qs = items.map(function (x, i) { return { key: i, label: x.label, icon: RS.ICONS.question }; });
+        if (o.writeQuestion) qs.push({ key: 'new', label: 'Write a question', icon: 'pencil-simple' });
+        if (st.pick == null) st.pick = qs.length ? qs[0].key : null;
+        body.appendChild(radios('Which question', qs, st.pick, function (v) { st.pick = v; build(); }));
+        if (st.pick === 'new' && o.writeQuestion) { st.qf = st.qf || o.writeQuestion(); if (st.qf) body.appendChild(st.qf.el); }
+        body.appendChild(radios('Who answers in each room', [{ key: 'each', label: 'Each person answers', icon: 'user' }, { key: 'room', label: 'The room answers as one', icon: 'users-three' }],
+          st.by === 'room' ? 'room' : 'each', function (v) { st.by = v; build(); }));
+      } else if (k === 'board' || k === 'workbook') {
+        if (!items.length && k === 'workbook') body.appendChild(el('p', 'small', 'This session has no workbooks.'));
+        if (st.pick == null && items.length) st.pick = 0;
+        if (items.length) body.appendChild(radios(k === 'board' ? 'How the board starts' : 'Which workbook', items.map(function (x, i) { return { key: i, label: x.label, icon: RS.ICONS[k] }; }), st.pick, function (v) { st.pick = v; build(); }));
+      } else if (k === 'slide') {
+        if (!items.length) body.appendChild(el('p', 'small', 'This session has no slides.'));
+        else {
+          var sel = el('select'); sel.setAttribute('aria-label', 'Which slide');
+          var groups = {};
+          items.forEach(function (x, i) {
+            var parent = sel;
+            if (x.group) { parent = groups[x.group] || (groups[x.group] = sel.appendChild(el('optgroup'))); parent.label = x.group; }
+            parent.appendChild(new Option(x.label, String(i)));
+          });
+          if (st.pick == null) st.pick = 0;
+          sel.value = String(st.pick);
+          sel.addEventListener('change', function () { st.pick = Number(sel.value); });
+          body.appendChild(sel);
+        }
+      } else if (k === 'site') {
+        var u = el('input'); u.type = 'url'; u.inputMode = 'url'; u.autocomplete = 'off'; u.placeholder = 'Paste a link'; u.setAttribute('aria-label', 'Paste a link'); u.value = st.url || '';
+        u.addEventListener('input', function () { st.url = u.value; });
+        body.appendChild(u);
+      } else if (k === 'model' && window.ModelPicker) {
+        window.ModelPicker.mount(body, { uses: ['together', 'own'], use: st.use === 'own' ? 'own' : 'together', chose: function (v) { st.use = v; },
+          sentWords: '', send: function (m) { submit({ url: m.url, name: m.name, use: m.use }); }, done: function () {} });
+      }
+      var acts = el('div', 'actions breakouts-send-to');
+      if (o.rooms && o.rooms.length) {
+        var to = el('select'); to.setAttribute('aria-label', 'Send to');
+        to.appendChild(new Option('Every room', ''));
+        o.rooms.forEach(function (g) { to.appendChild(new Option(g.name, String(g.id))); });
+        to.value = st.to && o.rooms.some(function (g) { return String(g.id) === String(st.to); }) ? String(st.to) : '';
+        to.addEventListener('change', function () { st.to = to.value || null; if (go) PC.relabel(go, RS.sendButton(st.to, o.rooms)); });
+        acts.appendChild(to);
+      }
+      if (k !== 'model') {
+        go = PC.submit(o.label || RS.sendButton(st.to, o.rooms || []), 'tonal', { icon: 'paper-plane-right' });
+        go.disabled = (k === 'workbook' || k === 'slide') && !items.length;
+        acts.appendChild(go);
+      }
+      acts.appendChild(said);
+      f.appendChild(acts);
+      function say(t) { st.said = t; said.textContent = t; }
+      function submit(pick) {
+        var w = o.what(k, pick);
+        if (w.error) { say(w.error); return; }
+        if (go) go.disabled = true;
+        say('Sending…');
+        Promise.resolve(o.send(w, st.to || null)).then(function (err) {
+          if (go) go.disabled = false;
+          say(err ? 'Not sent: ' + err : 'Sent.');
+          if (!err && k === 'question' && st.pick === 'new' && st.qf && st.qf.reset) st.qf.reset();
+        });
+      }
+      f.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (k === 'question') {
+          var by = st.by === 'room' ? 'room' : 'each';
+          if (st.pick === 'new') {
+            if (!st.qf) return;
+            say('Sending…');
+            Promise.resolve(st.qf.read()).then(function (p) { if (p && p.error) say(p.error); else submit(Object.assign({}, p, { by: by })); });
+            return;
+          }
+          var q = items[st.pick];
+          if (!q) { say('Choose a question first.'); return; }
+          submit(Object.assign({}, q.pick, { by: by }));
+          return;
+        }
+        if (k === 'site') {
+          var href = String(st.url || '').trim();
+          if (!href) { say('Paste a link first.'); return; }
+          say('Checking that it can be shown…');
+          Promise.resolve(o.checkSite ? o.checkSite(href) : { ok: true, url: href }).then(function (c) { if (c.ok) submit({ url: c.url || href, name: '' }); else say(c.text); });
+          return;
+        }
+        var it = items[st.pick];
+        if (!it) { say(k === 'workbook' ? 'Choose a workbook first.' : 'Choose one first.'); return; }
+        submit(it.pick);
+      });
+      inner.appendChild(f);
+    }
+    build();
+    return d;
+  }
+
+  // Show a website's check, for a website sent into the rooms: a GitHub
+  // account or repository becomes its Pages site, and any address is asked
+  // whether it lets itself be shown inside another page.
+  function siteCheck(text) {
+    var R = window.RoomLib, x = R ? R.siteOf(text) : null;
+    if (!x) return Promise.resolve({ ok: false, text: 'That link could not be read. Paste the whole address.' });
+    var href = x.kind === 'url' ? x.url : x.kind === 'repo' ? R.pagesUrl({ owner: x.owner, repo: x.repo }, x.path) : 'https://' + x.owner.toLowerCase() + '.github.io/';
+    var rooms = window.MEET_ADDON && window.MEET_ADDON.rooms;
+    if (!rooms) return Promise.resolve({ ok: true, url: href });
+    return fetch(rooms + '/frame?url=' + encodeURIComponent(href)).then(function (r) { return r.json(); }).then(function (c) {
+      if (c.ok) return { ok: true, url: c.url || href };
+      return { ok: false, text: c.why === 'address' ? 'That address cannot be shown here.'
+        : c.why === 'refuses' ? 'That site does not allow itself to be shown inside another page.' : 'That site did not answer. Check the link and try again.' };
+    }, function () { return { ok: false, text: 'The check did not answer. Try again in a minute.' }; });
+  }
+  // The question builder, for a question written to send into the rooms.
+  // ask(parsed) -> Promise<pick or { error }> asks it where the panel keeps questions.
+  function questionWriter(ask) {
+    var Q = window.QuestionView, LL = window.LiveLib;
+    if (!Q || !LL) return null;
+    var f = Q.fields({ bank: [] });
+    return { el: f.el, reset: f.reset, read: function () {
+      var parsed = LL.parseQuestion(f.read());
+      return parsed.error ? Promise.resolve({ error: parsed.error }) : ask(parsed);
+    } };
   }
 
   // The question the rooms take with them, and who answers it (B2): each
@@ -295,11 +452,13 @@
         });
       });
       var back = backOnOwn, rec = recordRooms && !fixedRooms, missed = '', asked = fixedRooms ? null : roomsQuestion(), by = askBy;
+      var withRooms = queued;
       Promise.resolve(ready).then(function (r) {
         if (r.error) { status('Not launched: ' + r.error.message); return null; }
         return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; })
           .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return asked ? setAsk(asked, by) : ''; })
-          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return o.reload(); }).then(function () {
+          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return withRooms ? sendNow(withRooms, null).then(function (err) { return err ? 'The rooms did not get what you sent: ' + err : ''; }) : ''; })
+          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); queued = null; return o.reload(); }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
         }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; keepSetup(true); status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
       });
@@ -419,13 +578,88 @@
         markRead(gid); return readPosts().then(function () { return null; });
       });
     }
+    // Send to breakouts (B5): what the session holds, offered with the main
+    // call's own pieces, and sent through send_to_rooms(). At launch it waits
+    // for the rooms (queued) and goes to every room once they open.
+    var sendState = {}, launchState = {}, queued = null, wbList = null;
+    function readWorkbooks() {
+      if (wbList) return;
+      wbList = [];
+      o.db.from('workbooks').select('id, title, position').eq('session_id', o.session.id).order('position')
+        .then(function (r) { if (!r.error && (r.data || []).length) { wbList = r.data; if (!box.querySelector('input:focus, select:focus, textarea:focus')) draw(true); } }, function () {});
+    }
+    function sendSources() {
+      var RS = window.RoomSendsLib, BL = window.BoardLib, parts = o.parts ? o.parts() || [] : [];
+      var out = { question: [], board: [{ label: 'Blank', pick: { name: 'Blank' } }], workbook: [], slide: [] };
+      (o.checks ? o.checks() : []).filter(function (k) { return k.session_id === o.session.id; }).forEach(function (k) { out.question.push({ label: k.prompt, pick: { check: k.id } }); });
+      (BL ? BL.TEMPLATES : []).forEach(function (t) { if (t.key !== 'blank') out.board.push({ label: t.name, pick: { template: t.key, name: t.name } }); });
+      parts.forEach(function (p) { if (p.own && p.id && p.config && p.config.board) out.board.push({ label: 'From ' + p.name, pick: { part: p.id, name: p.name } }); });
+      (wbList || []).forEach(function (w) { out.workbook.push({ label: w.title, pick: { workbook: w.id, title: w.title } }); });
+      parts.forEach(function (p) {
+        if (p.slides && RS) RS.slideChoices(p.slides, window.SlidesLib).forEach(function (x) { out.slide.push({ label: x.label, group: p.name, pick: { title: x.title, text: x.text } }); });
+      });
+      return out;
+    }
+    function askForRooms(parsed) {
+      var Q = window.QuestionView;
+      return o.db.from('live_checks').insert(Q.askRow({ cohort_id: o.cohort.id, session_id: o.session.id, created_by: o.meId, show_tally: false }, parsed, true)).select('id').single()
+        .then(function (r) { return r.error ? { error: 'Not asked: ' + r.error.message } : { check: r.data.id }; });
+    }
+    function sendNow(what, to) {
+      return o.db.rpc('send_to_rooms', { session: o.session.id, what: what, room: to || null }).then(function (r) {
+        if (r.error) return r.error.message;
+        readSends();
+        return what.kind === 'question' ? Promise.resolve(o.reload()).then(function () { return null; }) : null;
+      });
+    }
+    function sendBox(atLaunch) {
+      readWorkbooks();
+      var RS = window.RoomSendsLib, open = o.groups().filter(function (g) { return g.breakout && !g.ended_at; });
+      var f = sendForm({
+        state: atLaunch ? launchState : sendState, sources: sendSources(), checkSite: siteCheck, what: RS ? RS.cohortWhat : null,
+        writeQuestion: function () { return questionWriter(askForRooms); },
+        rooms: atLaunch ? [] : open.map(function (g) { return { id: g.id, name: g.name }; }),
+        title: atLaunch ? 'Send with the rooms' : 'Send to breakouts', label: atLaunch ? 'Send with the rooms' : null,
+        send: atLaunch ? function (w) { queued = w; draw(true); return Promise.resolve(null); } : sendNow
+      });
+      if (!f || !atLaunch || !queued) return f;
+      var wrap = document.createDocumentFragment(), row = PC.row({ tag: 'div', icon: RS.ICONS[queued.kind], title: RS.NAMES[queued.kind], sub: RS.titleOf(queued) || 'Goes to every room at launch',
+        actions: [PC.b('Remove', 'text small', function () { queued = null; draw(true); })], cls: 'breakouts-queued' });
+      wrap.appendChild(row); wrap.appendChild(f);
+      return wrap;
+    }
+    // What each room was sent last, for its row (rule 5).
+    var sentRows = [], sendChannel = null;
+    function readSends() {
+      var ids = o.groups().filter(function (g) { return g.breakout; }).map(function (g) { return g.id; });
+      if (!ids.length) return Promise.resolve();
+      if (!sendChannel && o.db.channel) {
+        sendChannel = o.db.channel('room-sends:' + o.session.id)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_sends', filter: 'session_id=eq.' + o.session.id }, function () { readSends(); });
+        sendChannel.subscribe();
+      }
+      return o.db.from('room_sends').select('id, group_id, kind, ref, every, created_at').in('group_id', ids).order('created_at').then(function (r) {
+        if (r.error) return;
+        var changed = JSON.stringify(r.data || []) !== JSON.stringify(sentRows);
+        sentRows = r.data || [];
+        if (changed && !box.querySelector('input:focus, select:focus, textarea:focus')) draw();
+      }, function () {});
+    }
+    function sentFor(g) {
+      var RS = window.RoomSendsLib, s = RS ? RS.latest(sentRows, g.id) : null;
+      return s ? { kind: s.kind, title: RS.titleOf(s), every: s.every } : null;
+    }
     // A room's posts as rows (B3), with its question for an answer.
     function postRows(g) {
       var RP = window.RoomPostsLib, list = posts[g.id] || [];
       if (!RP || !list.length) return [];
       var check = o.checkOf && g.room_check ? o.checkOf(g.room_check) : null;
+      // Each answer under the question it answers: a room sent a second
+      // question keeps its first answer (Sending content into the rooms).
+      function checkFor(id) { return id && o.checkOf ? o.checkOf(id) : check; }
       var mine = RP.fromCohort(list, { room: g.name, nameOf: function (id) { return id === o.meId ? 'You' : o.nameOf(id); }, question: check ? check.prompt : null,
-        textOf: function (row) { return check && window.LiveLib ? window.LiveLib.answerText(check, row) : row.body; } });
+        questionOf: function (id) { var k = checkFor(id); return k ? k.prompt : null; },
+        textOf: function (row) { var k = checkFor(row.check_id); return k && window.LiveLib ? window.LiveLib.answerText(k, row) : row.body; } });
       return RP.rows(mine, Date.now());
     }
     // Each room's group workbook so far, read at most every fifteen seconds.
@@ -435,6 +669,7 @@
       if (!ids.length || Date.now() - workAt < 10000) return;
       workAt = Date.now();
       readPosts();
+      readSends();
       readRecordings(o.groups().filter(function (g) { return g.breakout && g.record_asked; }).map(function (g) { return g.id; }));
       o.db.from('workbook_answers').select('group_id, value, updated_at').in('group_id', ids).then(function (r) {
         if (r.error) return;
@@ -555,6 +790,7 @@
       if (before.earlier && o.sessionName) acts.appendChild(button('Rooms from ' + o.sessionName(before.earlierSession), 'outline', function () { launch(before.earlier); }));
       acts.appendChild(button('Practice with pretend learners', 'outline', startPractice));
       d.appendChild(acts);
+      if (!fixed.length) { var ws = sendBox(true); if (ws) d.appendChild(ws); }
       if (!fixed.length) d.appendChild(keepForm(rooms, d));
       d.appendChild(statusLine());
       return d;
@@ -675,7 +911,7 @@
           work: g.breakout && w ? w.n + (w.n === 1 ? ' answer' : ' answers') + ' in their workbook' : null, recording: rec,
           activity: g.breakout && st && st.rooms ? activityOf(g, st) : null,
           help: h ? helpRow(h) : null,
-          posts: g.breakout ? postRows(g) : null,
+          posts: g.breakout ? postRows(g) : null, sent: g.breakout ? sentFor(g) : null,
           unread: g.breakout && window.RoomPostsLib ? window.RoomPostsLib.unreadWords(window.RoomPostsLib.unread(window.RoomPostsLib.fromCohort(posts[g.id] || [], {}), readMap()[g.id] || 0)) : '',
           reply: g.breakout && !g.ended_at ? function (body) { return reply(g.id, body); } : null,
           replying: !!replying[g.id], onReplying: function (on) { replying[g.id] = on; }, onRead: function () { markRead(g.id); },
@@ -843,6 +1079,8 @@
         box.appendChild(placeBox(presence));
         box.appendChild(statusLine());
         box.appendChild(roomNoteForm(st));
+        var sb = sendBox(false);
+        if (sb) box.appendChild(sb);
         readWork();
         // Nothing tells this panel when a room saves, so it reads again while
         // the rooms run (found in the breakout test: the count never moved).
@@ -873,5 +1111,5 @@
     readSetup(); listenSetup();
     return { draw: function () { if (!box.querySelector('select:focus, input:focus')) draw(!!box.querySelector('details[open]')); } };
   }
-  window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm, callBackRows: callBackRows, postRow: postRow, threadBox: threadBox, askChoice: askChoice };
+  window.Breakouts = { start: start, roomRow: roomRow, noteForm: noteForm, sendForm: sendForm, siteCheck: siteCheck, questionWriter: questionWriter, callBackRows: callBackRows, postRow: postRow, threadBox: threadBox, askChoice: askChoice };
 })();
