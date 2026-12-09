@@ -629,6 +629,25 @@ Ben chose "Showing a learner's app" on December 9, 2026, after a review of every
 
 What Week 5 showed (F-A2), measured December 9, 2026: the learner's Render app sends `X-Frame-Options: DENY` and `frame-ancestors 'none'`, and took 33 seconds to answer from cold. The /frame check gave up at 6 seconds and called it "not found"; warm, it said the site refuses. Either way Show my app to everyone was disabled, and the only way left was a screen share, which the learner did not take. Nothing let her give everyone the link itself. Rules 3 and 4 are that missing route.
 
+## See what each learner sees (Ben chose it December 9, 2026)
+
+Ben chose "See what each learner sees" on December 9, 2026, after a review of every cohort recording (research/sessions-loop/F-cohort-feedback.md, Weeks 0 to 5, item 2; F-A5). His Week 2 debrief: "I should never have to ask the learners what is on their screen." In Week 4, a learner pressed the app rather than the button at the top, and nobody could tell.
+
+1. **Each person's row in the leader's People tab shows two things, as the kit's status pieces, never sentences** (`UI.status`, registry `panel` and `shown`): **where their panel is** (Session, Tools, the name of the breakout room it is in, or Not open), and **what they have chosen to show**: the app's name with its route (On the stage, In their own tab, Their screen), Asking to show, or nothing. The route words are the routes of Showing a learner's app (`AddonLib.showRoute`). *Check: `tools/test/learner-place.test.mjs`.*
+2. **Only the learner's own choices, never what is on their screen.** The leader sees no screen, no video, and no typing: which part of the panel is open, and what the learner pressed Show my work for. This passes learning-orientation because the leader helps the person instead of guessing, and the learner keeps the choice of what to show.
+3. **The learner's panel sends two small fields, `at` and `showing`, only when they change.** `at` is `session`, `tools`, or `room:<id>`; `showing` is `{ route, name, asking }` or nothing (`AddonLib.panelAt`, `AddonLib.showingOf`, `AddonLib.cleanPlace`). A leader's panel sends nothing.
+4. **Only the cohort's leaders read them.** In a cohort session they are one row per person in `panel_places` (migration 20261209090000), which its person writes and only that cohort's leaders read; a nudge on the class channel (`places`) tells the leader's panel to read again. They never ride the class channel's presence, which everyone in the cohort can read. In an open room they go to the room's relay (`place`, room-logic.js), which sends them to the host alone and derives a breakout room from the call the panel is in (`hostPlaces`); they are erased with the room. *Check: `supabase/tests/test_policies.py` (where a learner's panel is), `tools/test/room-logic.test.mjs`.*
+5. **Not open comes from who has the panel open now** (presence in a cohort, the room's sockets in an open room), never from an old row, so a row left from an earlier call never says someone is here. Each row's one action stays as it was.
+
+## Say when the session is not recording (Ben chose it December 9, 2026)
+
+Ben chose "Last session + recording warning" on December 9, 2026 (F-cohort-feedback.md, item 8; F-A11). In Week 1 the recording missed the first half of the call. Meet does not tell an add-on whether Meet itself is recording, but a cohort session's own recorder (`/record/`, RecordLib) sends the recording notice that the panel already reads for its Recording chip.
+
+1. **From the moment the leader starts a cohort session until its recorder is running, the leader's line of chips shows Not recording, in the warning color, with Record as its action.** Record opens the recorder in its own window, the same way Before you start's Recording row does. *Check: `tools/test/learner-place.test.mjs` (`PartCardLib.recordChip`).*
+2. **When recording starts, the chip becomes the existing Recording.** When it stops, Not recording comes back.
+3. **Never in open rooms or Drive sessions**, which keep no recording, and never in a session whose panel has no recorder.
+4. **A status with one action, not a sentence** (rule 11), and the header keeps its height (Controls in the panel, rule 14): Record is drawn inside the chip at the chip's own height, and its pressable area reaches 36 pixels without growing the line (rule 8).
+
 ## Learners see (December 3, 2026)
 
 Ben, debrief after Week 4: "it's a little bit harder to know what's on somebody else's screen, right? What's on the learner screen instead of the leader screen." After Week 2: "I should never have to ask the learners what is on their screen." What learners see now had become a closed list of sentences that had fallen behind the learner's panel (it still promised Show my app to everyone at the top after Show your work became two choices).

@@ -182,6 +182,42 @@
     return fetch(cfg.rooms + '/frame?url=' + encodeURIComponent(url)).then(function (r) { return r.json(); })
       .then(checkWord, function () { return null; });
   }
+  // See what each learner sees (ADDON-DESIGN.md; Ben chose it December 9,
+  // 2026: "I should never have to ask the learners what is on their screen").
+  // A learner's panel sends two small fields, only the learner's own choices:
+  // at, where the panel is ('session', 'tools', or 'room:<id>'), and showing,
+  // what they chose to show ({ route, name, asking }), or null.
+  var PLACE_AT = /^(session|tools|room:[A-Za-z0-9-]{1,64})$/, ROUTES = ['stage', 'tab', 'screen'];
+  function panelAt(o) {
+    o = o || {};
+    if (o.roomId) return 'room:' + o.roomId;
+    return o.tab === 'tools' ? 'tools' : 'session';
+  }
+  // o: { item, onStage, name } for a cohort's queue row; { url, tab } for an
+  // open room's offer; { route } for a route chosen with nothing queued.
+  function showingOf(o) {
+    o = o || {};
+    var it = o.item, url = it ? it.url : o.url;
+    var route = it ? (it.kind === 'screen' ? 'screen' : it.kind === 'tab' ? 'tab' : 'stage') : o.url ? (o.tab ? 'tab' : 'stage') : o.route;
+    if (ROUTES.indexOf(route) < 0) return null;
+    var name = route === 'screen' ? '' : String(o.name || hostName(url) || '').slice(0, 80);
+    return { route: route, name: name, asking: !!(it || o.url) && !o.onStage };
+  }
+  function cleanPlace(at, showing) {
+    if (typeof at !== 'string' || !PLACE_AT.test(at)) return null;
+    var s = showing && typeof showing === 'object' && ROUTES.indexOf(showing.route) >= 0
+      ? { route: showing.route, name: String(showing.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), asking: showing.asking === true } : null;
+    return { at: at, showing: s };
+  }
+  // The leader's row: states of the kit's registry (UI.STATUS panel and shown),
+  // with the room's or the app's name where it has one.
+  function placeLine(o) {
+    o = o || {};
+    if (!o.open) return { at: { state: 'closed' }, shown: null };
+    var at = typeof o.at === 'string' && /^room:/.test(o.at) ? { state: 'room', name: o.roomName || 'A breakout room' } : { state: o.at === 'tools' ? 'tools' : 'session' };
+    var s = o.showing && ROUTES.indexOf(o.showing.route) >= 0 ? o.showing : null;
+    return { at: at, shown: s ? { state: s.asking ? 'asking' : s.route, name: s.name || '' } : null };
+  }
   // The route's own words (PanelWords), for the kind of session.
   function routeWords(route, kind) {
     var w = words(kind || 'cohort');
@@ -1164,7 +1200,7 @@
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
     stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
-    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
+    needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, panelAt: panelAt, showingOf: showingOf, cleanPlace: cleanPlace, placeLine: placeLine, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

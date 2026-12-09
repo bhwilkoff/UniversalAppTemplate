@@ -61,11 +61,15 @@
     // of who is where (hostRooms), and, in a breakout room's own call, the
     // main call's room joined as role 'breakout' and this room's part of it.
     var hostR = null, parent = null, parentFor = null, bview = null, meetP = null, bTick = '';
+    // See what each learner sees (ADDON-DESIGN.md): the host's reading of where
+    // each panel is and what its person chose to show (hostPlaces), and what
+    // this panel last sent of its own.
+    var places = [], placeSent = null, myWorkTab = false, myScreen = false;
 
     var wait = el('p', 'small open-wait', 'Opening the room…');
     box.replaceChildren(wait);
     var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, on: {
-      welcome: function (m) { you = m.you; mine = m.mine; },
+      welcome: function (m) { you = m.you; mine = m.mine; placeSent = null; },
       room: function (r) {
         room = r; if (r.on) ended = false; linkUp(r.link); draw();
         if (r.on && r.host === you && !rk) startRun();
@@ -86,7 +90,8 @@
       words: function (w) { words = w; observe(); drawNow(); },
       rooms: function (h) { hostR = h; observe(); drawNow(); },
       works: function (w) { works = w; observe(); drawNow(); },
-      myWork: function (u) { myWork = u; drawNow(); },
+      myWork: function (u) { myWork = u; if (!u) myWorkTab = false; drawNow(); },
+      places: function (p) { places = p || []; if (F && F.current() === 'people') drawPeople(); },
       wbMine: function (m) { wbMine = m; if (room && room.workbook && room.workbook.id === m.id) lastWb = { w: room.workbook, a: m.a }; drawNow(); },
       wbAll: function (all) { keepAnswers(all); },
       talk: function (t) { roomDeck = t; drawNow(); drawTop(); drawSlides(); },
@@ -318,7 +323,18 @@
       drawTop(); drawNow();
       if (role === 'host') drawSlides();
       if (F.current() === 'people') drawPeople();
+      sendPlace(role);
       watch();
+    }
+    // Only this person's own choices, and only when they change.
+    function sendPlace(role) {
+      if (role !== 'guest' || !room || !room.on) return;
+      var on = !!(myWork && room.show === 'page' && room.page && room.page.url === myWork);
+      var p = A.cleanPlace(A.panelAt({ tab: F ? F.current() : 'now' }), myWork ? A.showingOf({ url: myWork, tab: myWorkTab, onStage: on }) : myScreen ? A.showingOf({ route: 'screen' }) : null);
+      var k = JSON.stringify(p);
+      if (!p || k === placeSent) return;
+      placeSent = k;
+      send({ t: 'place', at: p.at, showing: p.showing });
     }
     function build(role) {
       frameRole = role;
@@ -697,16 +713,16 @@
         var h = workDraft = i.value.trim();
         // The link may be newer than the routes drawn: its own route, then.
         var now = A.showRoute(h, workSays[h] || null), r = h === href ? route : now.route;
-        if (r === 'screen') { workSaid = 'Use Share screen at the foot of the Meet window.'; nowKey = null; drawNow(); return; }
+        if (r === 'screen') { workSaid = 'Use Share screen at the foot of the Meet window.'; myScreen = true; nowKey = null; drawNow(); sendPlace(frameRole); return; }
         if (!/^https:\/\//.test(h)) { said.textContent = 'That address cannot be shown here. Use a page that starts with https://.'; return; }
-        if (r === 'tab') { workSaid = ''; send({ t: 'work', url: h, tab: true }); i.blur(); return; }
+        if (r === 'tab') { workSaid = ''; myWorkTab = true; myScreen = false; send({ t: 'work', url: h, tab: true }); i.blur(); return; }
         said.textContent = 'Checking that it can be shown…';
         canFrame(h).then(function (c) {
           workSays[h] = c.word || null;
           // The check says no after all: the tab is chosen, and nothing is offered.
           if (!A.showRoute(h, c.word || null).stage) { workPick = null; workSaid = ''; nowKey = null; drawNow(); return; }
           if (!c.ok && c.word !== 'slow' && c.word !== 'unreachable') { said.textContent = c.text; return; }
-          workSaid = ''; send({ t: 'work', url: c.url || h }); i.blur();
+          workSaid = ''; myWorkTab = false; myScreen = false; send({ t: 'work', url: c.url || h }); i.blur();
         });
       });
       f.appendChild(go);
@@ -2133,6 +2149,8 @@
       room.people.forEach(function (p) {
         var li = el('li');
         li.appendChild(el('span', null, (p.name || 'Guest') + (p.id === you ? ' (you)' : '')));
+        var at = places.filter(function (x) { return x.id === p.id; })[0];
+        if (at && window.PanelControls.placePieces) li.appendChild(window.PanelControls.placePieces(A.placeLine({ open: true, at: at.at, roomName: at.room, showing: at.showing })));
         if (p.id !== you) li.appendChild(btn(W.makeLeader, 'text', function () { send({ t: 'hand', to: p.id, name: p.name }); }));
         ul.appendChild(li);
       });

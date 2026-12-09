@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, roomOfCode, breakoutCodes, noteSeen, stopScreen } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -294,6 +294,7 @@ export class Room extends DurableObject {
     const out = JSON.stringify({ t: 'room', room: this.pub() });
     const words = hostAnswers(this.room), works = hostWorks(this.room), now = Date.now();
     const rooms = this.room.breakout ? hostRooms(this.room, this.presence()) : null;
+    const places = hostPlaces(this.room, this.presence());
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
@@ -301,6 +302,7 @@ export class Room extends DurableObject {
       if (rooms && s.who.pid === this.room.host) this.send(s.ws, { t: 'rooms', rooms });
       if (words && s.who.pid === this.room.host) this.send(s.ws, Object.assign({ t: 'words' }, words));
       if (works && s.who.pid === this.room.host) this.send(s.ws, Object.assign({ t: 'works' }, works));
+      if (places && s.who.pid === this.room.host) this.send(s.ws, Object.assign({ t: 'places' }, places));
     });
     // One row is written per save, so a busy room saves at most every five
     // seconds. A pending timer keeps the object awake, so nothing is lost to
@@ -387,6 +389,8 @@ export class Room extends DurableObject {
       const works = hostWorks(this.room);
       if (works && me.pid === this.room.host) this.send(ws, Object.assign({ t: 'works' }, works));
       if (this.room.breakout && me.pid === this.room.host) this.send(ws, { t: 'rooms', rooms: hostRooms(this.room, this.presence()) });
+      const places = me.pid === this.room.host ? hostPlaces(this.room, this.presence()) : null;
+      if (places) this.send(ws, Object.assign({ t: 'places' }, places));
       if (me.role === 'stage' && this.room.drawing && Object.keys(this.room.drawing).length) this.send(ws, { t: 'drawing', key: this.room.drawKey || '', elements: Object.values(this.room.drawing).map((d) => d.e) });
       const wa = this.room.workbook && this.room.wbAnswers && this.room.wbAnswers[me.pid];
       if (wa) this.send(ws, { t: 'wbMine', mine: { id: this.room.workbook.id, a: wa.a } });
@@ -461,6 +465,10 @@ export class Room extends DurableObject {
     if (did.drawing) { this.toStages({ t: 'drawing', key: this.room.drawKey || '', elements: Object.values(this.room.drawing || {}).map((d) => d.e) }); this.drawnDirty = true; this.drawingSoon(); }
     if (did.myWork !== undefined) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'myWork', url: did.myWork }); });
     if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'mine', mine: did.mine }); });
+    if (did.places) {
+      const places = hostPlaces(this.room, this.presence());
+      this.sockets().forEach((s) => { if (places && s.who.pid === this.room.host && s.who.role !== 'breakout') this.send(s.ws, Object.assign({ t: 'places' }, places)); });
+    }
     if (did.watch) this.watchSoon();
     if (did.room) this.soon();
   }

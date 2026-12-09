@@ -132,7 +132,7 @@
     }
     show('now');
 
-    var drawn = '';
+    var drawn = '', onChip = null;
     return {
       el: shell, low: low,
       // What the tour points at, and its own button.
@@ -141,6 +141,8 @@
       stageLine: function () { return stage; },
       markSlot: function () { return markSlot; },
       onHelp: function (fn) { onHelp = fn; help.hidden = !fn; },
+      // What a chip's action does, by its words: fn(act).
+      onChip: function (fn) { onChip = fn; drawn = null; },
       pane: paneOf,
       show: show,
       current: function () { return current; },
@@ -161,7 +163,14 @@
         title.textContent = s.title || '';
         step.textContent = s.step || ''; step.hidden = !s.step;
         chips.replaceChildren();
-        (s.chips || []).forEach(function (c) { var li = el('li', 'p2-chip' + (c.on ? ' is-on' : ''), c.text); if (c.tip) li.title = c.tip; chips.appendChild(li); });
+        (s.chips || []).forEach(function (c) {
+          var li = el('li', 'p2-chip' + (c.on ? ' is-on' : '') + (c.warn ? ' is-warn' : ''), c.text);
+          if (c.tip) li.title = c.tip;
+          // A chip's one action (Not recording's Record) sits inside it, at the
+          // chip's height, so the line never grows (rule 14).
+          if (c.act && onChip) { li.appendChild(document.createTextNode(' ')); li.appendChild(C.b(c.act, 'text p2-chip-act', function () { if (onChip) onChip(c.act); })); }
+          chips.appendChild(li);
+        });
         // A leader's line of chips keeps its height when empty (rule 14).
         chips.classList.toggle('is-empty', !(s.chips || []).length);
         chips.hidden = !(s.chips || []).length && !o.teaching;

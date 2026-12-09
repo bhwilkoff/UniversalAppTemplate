@@ -193,6 +193,8 @@ mirrors it; a test checks they match):
 - feedback: Draft (waiting), Shared (done), In their repository (done)
 - announcement: Scheduled (waiting), Posting (waiting), Posted (done), Not posted (problem)
 - file: Saving (waiting), Saved to Drive (done), Not saved (problem)
+- learner panel: Session (active), Tools (active), In a room (active), Not open (off)
+- learner shows: Asking to show (waiting), On the stage (active), In their own tab (active), Their screen (active)
 
 ### Visibility marker — `UI.visibility(audience)` (R§6.5, R§2.15)
 Who can see this, as an icon and fixed words, narrow to wide. Each word is

@@ -154,6 +154,18 @@
     return rows;
   }
 
+  // The leader's recording chip (ADDON-DESIGN.md, "Say when the session is
+  // not recording"; Ben chose "Last session + recording warning", December 9,
+  // 2026): from the start of a cohort session until its recorder runs, Not
+  // recording with Record; then Recording. A panel with no recorder (an open
+  // room, a Drive session) has neither.
+  function recordChip(r) {
+    r = r || {};
+    if (r.recording) return { text: 'Recording', on: true };
+    if (!r.canRecord || !r.started) return null;
+    return { text: 'Not recording', warn: true, act: 'Record' };
+  }
+
   // The part on the Plan page, in a new tab: its own address when the part is
   // one of the session's own scenes, or else the session's plan.
   function planHref(slug, number, part) {
@@ -198,7 +210,7 @@
 
   var lib = {
     cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, nowKind: nowKind, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
-    openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
+    openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, recordChip: recordChip, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
     sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

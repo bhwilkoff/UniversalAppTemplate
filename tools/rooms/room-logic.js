@@ -333,6 +333,30 @@ export function hostWorks(room) {
   return { works: Object.keys(w).map((id) => ({ id, name: w[id].name, url: w[id].url, at: w[id].at, ...(w[id].tab ? { tab: true } : {}) })).sort((a, b) => a.at - b.at) };
 }
 
+// Where each panel here is and what its person chose to show, for the host
+// alone: a panel in a breakout room's call is in that room, whatever it sent;
+// anyone who has left is not listed.
+export function hostPlaces(room, presence) {
+  if (!room.on) return null;
+  const p = room.places || {}, b = room.breakout, out = [], seen = new Set([room.host]);
+  const rooms = (presence && presence.rooms) || {};
+  ((presence && presence.main) || []).forEach((id) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push({ id, at: p[id] ? p[id].at : 'session', showing: p[id] ? p[id].showing : null });
+  });
+  Object.keys(rooms).forEach((i) => {
+    const r = b && b.rooms && b.rooms[i];
+    if (!r) return;
+    rooms[i].forEach((id) => {
+      if (seen.has(id)) { const x = out.find((y) => y.id === id); if (x) { x.at = 'room:' + i; x.room = r.name; } return; }
+      seen.add(id);
+      out.push({ id, at: 'room:' + i, room: r.name, showing: p[id] ? p[id].showing : null });
+    });
+  });
+  return { places: out };
+}
+
 // The words behind a question's count, for the host, with no names; for a dot
 // or mark question, the dots or marks, so the host sees them before revealing them.
 export function hostWords(room) {
@@ -709,6 +733,19 @@ export function apply(room, who, m, now, opts) {
       room.works[who.pid] = { url: href, name: line(who.name, LIMITS.name), at: now };
       if (m.tab === true) room.works[who.pid].tab = true;
       return { room: true, myWork: href };
+    }
+    // See what each learner sees (ADDON-DESIGN.md): where this panel is and
+    // what its person chose to show, kept for the host alone (hostPlaces) and
+    // erased with the room. A breakout room is known from the call itself.
+    case 'place': {
+      if (!room.on) return {};
+      if (m.at !== 'session' && m.at !== 'tools') return { error: 'That message was not understood.' };
+      const s = m.showing, routes = ['stage', 'tab', 'screen'];
+      const showing = s && typeof s === 'object' && routes.includes(s.route) ? { route: s.route, name: line(s.name, 80), asking: s.asking === true } : null;
+      room.places = room.places || {};
+      if (!room.places[who.pid] && Object.keys(room.places).length >= LIMITS.people) return {};
+      room.places[who.pid] = { at: m.at, showing };
+      return { places: true };
     }
     case 'feature': {
       const w = room.works && room.works[m.id];

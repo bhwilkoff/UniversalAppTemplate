@@ -68,7 +68,7 @@
     'End breakouts': 'stop-circle', 'End practice': 'stop-circle', 'Send to every room': 'paper-plane-right', 'Use the saved links now': 'link',
     'Back to the main call': 'arrow-u-up-left', 'Ask for more time': 'timer', 'The main room': 'arrow-u-up-left', 'Put our board on the stage': 'projector-screen', 'Mark it to show': 'push-pin',
     'Start the first turn': 'play', 'Next step': 'arrow-right', 'Start the turns again': 'arrow-counter-clockwise', 'Make its board': 'palette', 'The room’s board': 'palette',
-    'Record this room': 'record', 'Record again': 'record',
+    'Record this room': 'record', 'Record again': 'record', 'Record': 'record',
     // Instructions, timers, video, models
     'Put up instructions': 'megaphone', 'Save it for next time': 'floppy-disk', 'Save it for this session': 'floppy-disk', 'Stop the clock': 'stop',
     'Start this part’s clock': 'timer', '−30 sec': 'minus', '+30 sec': 'plus', 'Take 30 seconds off the clock': 'minus', 'Add 30 seconds to the clock': 'plus', 'Play': 'play', 'Pause': 'pause', 'Back 10 s': 'clock-counter-clockwise',
@@ -198,6 +198,21 @@
     // The short form every panel uses: C.b('Reveal answers', 'tonal', fn).
     lib.b = function (label, variant, onClick, extra) { return lib.button(Object.assign({ label: label, variant: variant, onClick: onClick }, extra || {})); };
     lib.link = function (label, href, variant, extra) { return lib.button(Object.assign({ label: label, href: href, variant: variant || 'text' }, extra || {})); };
+    // See what each learner sees (ADDON-DESIGN.md): a person's row in the
+    // leader's People, as the kit's status pieces (UI.status, registry panel
+    // and shown) from AddonLib.placeLine, with the room's or the app's name.
+    lib.placePieces = function (line) {
+      var box = document.createElement('span');
+      box.className = 'p2-place';
+      var U = root.UI;
+      if (!U || !line || !line.at) return box;
+      box.appendChild(U.status('panel', line.at.state, line.at.name));
+      if (line.shown) {
+        if (line.shown.name) { var n = document.createElement('span'); n.className = 'p2-place-app'; n.textContent = line.shown.name; box.appendChild(n); }
+        box.appendChild(U.status('shown', line.shown.state));
+      }
+      return box;
+    };
     lib.submit = function (label, variant, extra) { return lib.button(Object.assign({ label: label, variant: variant, type: 'submit' }, extra || {})); };
     // A link that looks like a control, its address set after: C.a('tonal small', 'Visit').
     lib.a = function (variant, label, extra) { var n = lib.button(Object.assign({ label: label, variant: variant, href: '#', newTab: false }, extra || {})); n.removeAttribute('href'); return n; };
