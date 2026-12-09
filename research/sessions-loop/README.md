@@ -1604,3 +1604,59 @@ After it merges, deploy the Worker if `room-logic.js` changed, then push and rec
   - There were no secrets, and Pages built 928b6c01.
   - Site tests passed 1232/1232, and the template checks passed (spelling, agent files, secrets, runs of show).
   - The `claude/project-thread-0roenl` branch is already merged.
+
+
+## Loop 2 backlog (December 9, 2026)
+
+The loop works through this list in order. It runs one item, or one coherent part of one, per tick. It follows the rules at the top of this file:
+- invoke learning-orientation-design;
+- write the design rule before the UI;
+- keep one panel everywhere;
+- verify in real Chrome and real Meet calls with the test profiles;
+- touch only my own windows;
+- keep everything at $0.
+
+Each item is checked off with the evidence. Decisions only Ben can make go under Waiting on Ben, with a recommendation, asked as multiple choice.
+
+Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented before I hit my limit last week. I'd like you to pull all of that and add the following items to it as we continue to iterate upon both the add-on and the way in which we create sessions to be used by the add-on. This should be done in an autonomous loop to make sure we get through both the backlog and these items."
+
+### A. Plan and Meet consistency (Ben, December 9, verbatim)
+
+- [ ] **A1.** "If you create a calendar event and it generates a new meeting for the session, that should be the default session that should populate when you choose "Run in Meet." You should be able to create a separate testing session or a separate one from the calendar event, but the default should be to leverage the meeting you just created (if you created one)"
+- [ ] **A2.** "We should work to iterate upon the first page of the Plan interface. It still doesn't seem like the the right set of questions to ask someone as they are setting up a session. Ideally, those things on the first page of the Plan are the core components of a session that are fundamental to everyone understanding what the session is for and what they can expect. The pre-work section should also be upgraded to allow for attachment of Google Drive items or links. It should be well designed for the purpose and consistent with the look and feel of the icons we've been developing."
+- [ ] **A3.** "The title at the top of the screen seems almost hidden on the plan page. It should be obvious that this is the first thing to do when you are creating a session. (Also, When you create a calendar event, there should be a default title of the event that comes from the title of the session. I think this happens now, but because the title field wasn't obvious, it wasn't clear that it would happen that way.)"
+  - From his first list: "The Session title in the plan page should remember the session title from the first page of your "plan" interface (I had to fill it out again)."
+- [ ] **A4.** "Within the meeting (on Google Meet), there were some very odd language in the leader panel. For example, "Put away the session" doesn't mean anything and seemed to have no effect."
+  - Audit every leader panel string by meaning (memory: audit-by-meaning).
+- [ ] **A5.** "When I clicked "Edit on your stage" and there was only a single question in the title, three slides automatically generated: "what are we building today", "one thing we want to be true by the end", and "Try it". There is no reason for that to show."
+- [ ] **A6.** "Why does "plan a whole session", Save to my Drive, and Open from my drive show at the bottom of the Session tab. [...] We need to research and develop a better solution for these administrative functions that should be present but not front and center or cluttering up the session tab."
+  - Research first: how Meet add-ons and comparable tools put rare actions (account, file, plan) out of the running view. Then write the design rule, then build.
+
+### B. Breakouts: what travels between the rooms and the main call (BREAKOUT-MESSAGES.md, Ben's December 5 decisions)
+
+- [ ] **B1 (M1).** The room's question travels with the room: on the room card, and as the board's first note.
+- [ ] **B2 (M2).** A room answers a session question the way it was asked (each person, or the group).
+- [ ] **B3 (M3).** What comes up from a room is a designed row with its context: room, who sent it, when, what question it answers, and one action.
+- [ ] **B4 (M4).** A room can send as many messages up as it wants, as a thread with replies; the leader's message arrives as a designed card.
+- [ ] **B5 (M5).** Launch any content into a breakout: workbook, board, any question type, slide, website, or model.
+
+### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
+
+- [ ] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time.
+- [ ] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call.
+- [ ] **C3.** Voice notes both ways, recorded in a popup.
+- [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only).
+- [ ] **C5.** A room shows its screen on the main stage, across two calls.
+- [ ] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account.
+
+### D. Left from the December 5 handoff
+
+- [ ] **D1.** "Each part its own board" (Ben, December 5).
+- [ ] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5).
+- [ ] **D3.** Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
+- [ ] **D4.** Live test of the Drive records' near-limit warning.
+- [ ] **D5.** After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
+
+**Order:** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
+
+### Loop 2 tick log
