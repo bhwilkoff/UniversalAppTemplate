@@ -162,6 +162,7 @@
       leading.forEach(function (c) { item(t.list, '/cohort/?c=' + encodeURIComponent(c.slug), c.title, 'chalkboard-teacher', cohortHere(c), c.status === 'draft' ? 'Draft' : null); });
       item(t.list, '/teach/feedback/', 'Feedback', 'chat-circle-text', here === '/teach/feedback/');
       item(t.list, '/teach/times/', 'Polls', 'calendar-check', /^\/teach\/times\//.test(here));
+      item(t.list, '/teach/surveys/', 'Surveys', 'chat-centered-text', /^\/teach\/surveys\//.test(here));
       if (r.can_approve) item(t.list, '/teach/requests/', 'Requests to lead', 'user-plus', here === '/teach/requests/');
       if (r.can_sign) item(t.list, '/teach/signing/', 'Signing', 'seal-check', here === '/teach/signing/');
       item(t.list, '/teach/guide/', "Leader's guide", 'book-open-text', /^\/teach\/guide\//.test(here));

@@ -60,6 +60,7 @@ light and dark.
 | group | trio, room, rehearsal room (a group's Meet link is its room) |
 | the apps page | humanshaped.org/apps/, the app directory |
 | live session | main session, main room, session page |
+| survey (a cohort's end-of-cohort survey; DECISIONS.md, December 9, 2026) | evaluation, feedback form, poll, questionnaire |
 | Open (a cohort, a poll, an exchange taking part) | Open for joining, Open for people to join, Taking answers |
 | exchange | thread, video thread |
 | (no stage on any cohort surface until they are revised; Ben, November 6, 2026) | stage, path, Stage 04 |
@@ -174,6 +175,7 @@ mirrors it; a test checks they match):
 - cohort: Draft (off), Open (active), Running (active), Finished (done)
 - session: Planned (waiting), Ready (active), Live now (active), Finished (done), On your own (active)
 - poll: Open (active), Closed (off), Answered (done)
+- survey: Draft (off), Open (active), Closed (off), Answered (done)
 - request to teach: Waiting (waiting), Approved (done), Declined (off)
 - credential: Not earned yet (off), Waiting to be signed (waiting), Signed (done), Revoked (problem)
 - app: Submitted (done), Not submitted (waiting), Hidden (off)

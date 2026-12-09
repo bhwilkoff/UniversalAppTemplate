@@ -25,6 +25,7 @@
     if (i.kind === 'repo') return { text: 'Add your repository and address', href: cohortUrl(i.slug, 'mine') };
     if (i.kind === 'calendar') return { text: 'Update your calendar invitations', href: cohortUrl(i.slug) };
     if (i.kind === 'invite') return { text: 'Accept your GitHub invitation', href: 'https://github.com/orgs/humanshaped/invitation' };
+    if (i.kind === 'survey') return { text: 'Answer the survey' + (i.label ? ': ' + i.label : ''), href: '/survey/?s=' + encodeURIComponent(i.token) };
     return null;
   }
 
@@ -136,10 +137,31 @@
     return String(o.body || '').trim() + '\n\n' + '_From ' + (o.author || 'a leader') + ', for ' + (o.cohort || 'this cohort') + ', on [humanshaped.org](' + SITE + cohortUrl(o.slug) + ')._';
   }
 
+  // The end-of-cohort survey (migration 20261209070000): a notice when a
+  // leader sends it (stage 0), then a reminder on day 2 (1) and day 5 (2),
+  // each only to a member who has not answered, and nothing once it closes.
+  // Someone missed earlier gets one message, for the latest stage.
+  var SURVEY_DAYS = [0, 2, 5];
+  function surveyStage(sentAt, now) {
+    var days = (now.getTime() - Date.parse(sentAt)) / 864e5, stage = 0;
+    SURVEY_DAYS.forEach(function (d, i) { if (days >= d) stage = i; });
+    return stage;
+  }
+  function surveyDue(o) {
+    if (!o.sentAt || !o.closesAt || o.now.getTime() >= Date.parse(o.closesAt)) return null;
+    var stage = surveyStage(o.sentAt, o.now);
+    return o.last == null || stage > o.last ? stage : null;
+  }
+  function surveyMessage(o) {
+    var href = SITE + '/survey/?s=' + encodeURIComponent(o.id);
+    var until = new Intl.DateTimeFormat('en-US', { timeZone: o.zone, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(o.closesAt));
+    return ['@' + o.login, md({ text: 'Answer the survey: ' + o.title, href: href }), (o.stage ? 'Still open until ' : 'Open until ') + until + '.', footer()].join('\n\n');
+  }
+
   function issueTitle(cohortTitle) { return 'What is open for you: ' + cohortTitle; }
   function repoFor(login) { return 'reminders-' + String(login).toLowerCase(); }
 
-  var lib = { line: line, eventLine: eventLine, sorted: sorted, digestDue: digestDue, localDay: localDay, learnerMessage: learnerMessage, leaderMessage: leaderMessage, issueTitle: issueTitle, repoFor: repoFor, feedbackMessage: feedbackMessage, announcementBody: announcementBody, clock: clock, HOUR: HOUR, WINDOW: WINDOW };
+  var lib = { line: line, eventLine: eventLine, sorted: sorted, digestDue: digestDue, localDay: localDay, learnerMessage: learnerMessage, leaderMessage: leaderMessage, issueTitle: issueTitle, repoFor: repoFor, feedbackMessage: feedbackMessage, announcementBody: announcementBody, clock: clock, surveyStage: surveyStage, surveyDue: surveyDue, surveyMessage: surveyMessage, HOUR: HOUR, WINDOW: WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else if (typeof globalThis !== 'undefined') globalThis.ReminderLib = lib;
   if (root && root !== globalThis) root.ReminderLib = lib;

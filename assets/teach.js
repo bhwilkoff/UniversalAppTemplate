@@ -38,7 +38,10 @@
         });
       }),
       teacher.can_approve ? db.from('teacher_requests').select('user_id, state, created_at').eq('state', 'waiting').then(function (r) { return r.error ? null : lib.waitingRequests(r.data).length; }) : 0,
-      teacher.can_sign ? db.rpc('credentials_to_sign').then(function (r) { return r.error ? null : r.data.length; }) : 0
+      teacher.can_sign ? db.rpc('credentials_to_sign').then(function (r) { return r.error ? null : r.data.length; }) : 0,
+      // Surveys that have closed, waiting for what will change.
+      db.from('surveys').select('id').not('sent_at', 'is', null).lt('closes_at', new Date().toISOString()).is('change_note', null)
+        .then(function (r) { return r.error ? null : r.data.length; })
     ];
     return Promise.all(jobs).then(function (n) {
       var box = $('[data-needs]');
@@ -46,7 +49,8 @@
       if (n[0]) row(box, n[0], 'Feedback', '/teach/feedback/', 'waiting');
       if (n[1]) row(box, n[1], 'Requests to lead', '/teach/requests/', 'waiting');
       if (n[2]) row(box, n[2], 'Signing', '/teach/signing/', 'to sign');
-      if (n[0] == null || n[1] == null || n[2] == null) box.appendChild(window.UI.row({ title: 'Some counts could not load', status: window.UI.status('action', 'failed') }));
+      if (n[3]) row(box, n[3], 'What will change', '/teach/surveys/', 'to write');
+      if (n[0] == null || n[1] == null || n[2] == null || n[3] == null) box.appendChild(window.UI.row({ title: 'Some counts could not load', status: window.UI.status('action', 'failed') }));
       if (!box.children.length) box.appendChild(window.UI.empty('Nothing waiting'));
     });
   }
