@@ -6,7 +6,7 @@
 // The list is read from Ideas at Play's pages (tools/ideas-at-play/catalog.py),
 // each model at its newest version, and every model is CC BY 4.0, so wherever
 // one shows, its title, author, source, and licence show with it.
-// ModelPicker.mount(box, { send(message), done(), use, chose(use), current, how(use) })
+// ModelPicker.mount(box, { send(message), done(), use, uses, chose(use), current, how(use) })
 // ModelPicker.controls(box, room, send, copies) the leader's row while a model is up;
 //   copies, in a cohort: { list, peek, open(user), back() } (each learner's saved copy)
 // ModelPicker.credit(url) -> Promise of { title, author, url } or null
@@ -94,7 +94,8 @@
     var use = MM.useOf(o), current = PLAY.exec(String(o.current || ''));
     var how = el('div', 'model-how'); how.setAttribute('role', 'radiogroup'); how.setAttribute('aria-label', 'Who moves it');
     var group = 'model-how-' + Math.random().toString(36).slice(2, 7);
-    MM.USES.forEach(function (u) {
+    // o.uses: the ways offered here (a breakout room has no leader to lead it).
+    MM.USES.filter(function (u) { return !o.uses || o.uses.indexOf(u) >= 0; }).forEach(function (u) {
       var lab = el('label', 'check'), r = el('input'); r.type = 'radio'; r.name = group; r.checked = u === use;
       r.addEventListener('change', function () {
         if (!r.checked) return;
@@ -138,7 +139,7 @@
           b.addEventListener('click', function () {
             var u = m.copy ? use : 'own';
             o.send({ t: 'site', url: playUrl(m), name: m.title.slice(0, 80), use: u, together: u === 'together' });
-            line.textContent = u !== use ? MM.WORDS.noCopy : 'On everyone’s stage.';
+            line.textContent = u !== use ? MM.WORDS.noCopy : o.sentWords != null ? o.sentWords : 'On everyone’s stage.';
             if (o.done) o.done();
           });
           li.appendChild(b); list.appendChild(li);

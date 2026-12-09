@@ -89,5 +89,7 @@ test('a lay never draws over anything, takes only template pieces, and only in a
 test('the open room sends the part’s board with a planned launch, and a room’s first press lays it', () => {
   const src = read('assets/open-room.js');
   assert.match(src, /board: window\.SessionPlan\.launchBoard\(gp\)/, 'a planned launch carries the part’s board');
-  assert.match(src, /window\.SessionPlan\.layMessages\(bview\.board, bview\.prompt\)/, 'Put our board on the stage lays it');
+  // The launch's board, or a board the room was sent (Sending content into the rooms).
+  assert.match(src, /shape = sent && sent\.kind === 'board' \? sent\.board : bview && bview\.board/, 'a sent board takes the launch board’s place');
+  assert.match(src, /window\.SessionPlan\.layMessages\(shape, bview\.prompt\)/, 'Put our board on the stage lays it');
 });

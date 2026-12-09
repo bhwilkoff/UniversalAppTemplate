@@ -287,7 +287,7 @@ export function publicRoom(room, here, now) {
     question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}) : null,
     summary: summary(room),
     pin: publicPin(room),
-    notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead') && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
+    notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead' || !room.on) && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
     people: here.people.slice(0, LIMITS.people), here: here.count, hostHere: here.hostHere, stages: here.stages,
     canTakeOver: room.on && !here.hostHere && room.hostLeft != null, worksOpen: room.worksOpen === true,
     workbook: room.workbook ? { id: room.workbook.id, title: room.workbook.title, blocks: room.workbook.blocks, open: room.workbook.open } : null,
@@ -411,6 +411,24 @@ function switchDrawing(room, key) {
   return true;
 }
 
+// A question as asked (Ask a question, and a question sent into the rooms):
+// its kind, prompt, choices, and points, cut to the room's limits.
+function cleanQuestion(m) {
+  const kind = KINDS.includes(m && m.kind) ? m.kind : null;
+  const prompt = line(m && m.prompt, LIMITS.prompt);
+  if (!kind || !prompt) return { error: 'Write the question first.' };
+  const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
+  if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
+  const sort = kind === 'sort' ? sortQuestion(m) : null;
+  if (kind === 'sort' && !sort) return { error: 'Give two to four piles and at least two cards.' };
+  const out = {
+    kind, prompt, choices: sort ? sort.choices : kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices,
+    points: sort ? sort.points : kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' || kind === 'mark' ? int(m.points, 1, 3) : null
+  };
+  if (m.seeAfter === true && kind !== 'short') out.seeAfter = true;
+  return out;
+}
+
 const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
@@ -475,17 +493,12 @@ export function apply(room, who, m, now, opts) {
       return { room: true };
     }
     case 'ask': {
-      const kind = KINDS.includes(m.kind) ? m.kind : null;
-      const prompt = line(m.prompt, LIMITS.prompt);
-      if (!kind || !prompt) return { error: 'Write the question first.' };
-      const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
-      if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
-      const sort = kind === 'sort' ? sortQuestion(m) : null;
-      if (kind === 'sort' && !sort) return { error: 'Give two to four piles and at least two cards.' };
+      const q = cleanQuestion(m);
+      if (q.error) return q;
       room.seq += 1;
-      room.question = { id: 'q' + room.seq, kind, prompt, choices: sort ? sort.choices : kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices, points: sort ? sort.points : kind === 'scale' ? int(m.points, 2, 10) : kind === 'dot' || kind === 'mark' ? int(m.points, 1, 3) : null, reveal: m.reveal === true, open: true };
+      room.question = { id: 'q' + room.seq, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: m.reveal === true, open: true };
       // See the answers after answering: each person's page shows the results once they have answered.
-      if (m.seeAfter === true && kind !== 'short') room.question.seeAfter = true;
+      if (q.seeAfter) room.question.seeAfter = true;
       room.answers = {}; room.show = 'question'; clearPicks(room);
       return { room: true };
     }
@@ -591,6 +604,17 @@ export function apply(room, who, m, now, opts) {
       return { room: true };
     }
     case 'mstate': {
+      // A breakout room's own call keeps the state of a model sent to it as
+      // One model everyone shares; anyone in that call moves it (Sending
+      // content into the rooms, rule 2).
+      if (roomCall) {
+        const st = text(m.state, LIMITS.mstate + 1);
+        if (st.length > LIMITS.mstate) return { error: 'That is too much to share.' };
+        try { JSON.parse(st); } catch (e) { return { error: 'That could not be shared.' }; }
+        if (room.mstate && room.mstate.state === st) return {};
+        room.mstate = { state: st, seq: ((room.mstate && room.mstate.seq) || 0) + 1, by: who.pid };
+        return { room: true };
+      }
       const use = room.page && room.page.use;
       if (!room.on || room.show !== 'page' || (use !== 'together' && use !== 'lead')) return { error: 'No shared model is up.' };
       if (use === 'lead' && !isHost) return { error: 'Only the host moves this model.' };
@@ -805,7 +829,7 @@ export function apply(room, who, m, now, opts) {
       return all ? { reply: Object.assign({ t: 'wbAll' }, all) } : { error: 'There is no workbook to collect.' };
     }
     case 'roomsBack': case 'roomsMore': case 'roomsNote': case 'roomsGoing': case 'roomsDone': case 'roomsUp': case 'roomsHelp': case 'roomsMark':
-    case 'roomsAnswer': case 'roomsSay': case 'roomsReply':
+    case 'roomsAnswer': case 'roomsSay': case 'roomsReply': case 'roomsSend': case 'roomsWb':
       return applyBreakout(room, who, m, now, isHost);
     default:
       return { error: 'That message was not understood.' };
@@ -904,21 +928,106 @@ export function noteSeen(room, at, pid, now) {
   return true;
 }
 
+// ----------------------------------------------------------------------
+// Sending content into the rooms (ADDON-DESIGN.md, "Sending content into the
+// rooms (B5, December 9, 2026)"). Ben, December 5, 2026: "I'd really like to
+// be able to launch any kind of content into a breakout, including
+// workbooks, boards, or other question types." The host sends one thing to
+// every room or to one room; what is sent is kept once (b.sends, by id) and
+// each room points at the newest it was sent (b.sent), the question it
+// answers (b.asked), and the workbook it fills in together (b.wb).
+// ----------------------------------------------------------------------
+export const SEND = { kinds: ['question', 'board', 'workbook', 'slide', 'site', 'model'], slide: 4000, name: 80, kept: 8, wbRoom: 6000 };
+export function cleanSend(w) {
+  if (!w || typeof w !== 'object' || !SEND.kinds.includes(w.kind)) return { error: 'That cannot be sent to the rooms.' };
+  if (w.kind === 'question') {
+    if (w.by !== 'each' && w.by !== 'room') return { error: 'A question is asked of each person or of the room.' };
+    const q = cleanQuestion(w.q);
+    return q.error ? q : { kind: 'question', q: Object.assign(q, { by: w.by }) };
+  }
+  if (w.kind === 'board') {
+    const shape = breakoutBoard(w.board);
+    return { kind: 'board', board: shape, name: line(w.name, SEND.name) || 'Blank' };
+  }
+  if (w.kind === 'workbook') {
+    const blocks = workbookBlocks(w.blocks);
+    if (!blocks.length) return { error: 'That workbook has nothing to answer.' };
+    return { kind: 'workbook', title: line(w.title, LIMITS.title) || 'A workbook', blocks };
+  }
+  if (w.kind === 'slide') {
+    const t = text(w.text, SEND.slide).trim();
+    if (!t) return { error: 'That slide is empty.' };
+    return { kind: 'slide', title: line(w.title, LIMITS.title), text: t };
+  }
+  const href = siteOk(w.url);
+  if (w.kind === 'site') {
+    if (!href || MODEL.test(href)) return { error: 'That address cannot be shown here.' };
+    return { kind: 'site', url: href, name: line(w.name, SEND.name) || new URL(href).hostname };
+  }
+  if (!href || !MODEL.test(href)) return { error: 'Choose a model from Ideas at Play.' };
+  // No leader is in a room to lead a model, so it is shared or each person's own.
+  return { kind: 'model', url: href, name: line(w.name, SEND.name), use: w.use === 'together' ? 'together' : 'own' };
+}
+function sendsOf(b) { b.sends = b.sends || {}; b.sent = b.sent || {}; b.asked = b.asked || {}; b.wb = b.wb || {}; b.kept = b.kept || {}; return b; }
+// The question a room answers: the one it was sent, else the launch's.
+export function questionOf(b, i) {
+  const id = b.asked && b.asked[i], s = id && b.sends && b.sends[id];
+  return s ? Object.assign({ id }, s.q) : b.question;
+}
+function workbookOf(b, i) {
+  const w = b.wb && b.wb[i], s = w && b.sends && b.sends[w.id];
+  return s ? { id: w.id, title: s.title, blocks: s.blocks, a: Object.assign({}, w.a) } : null;
+}
+function sentOut(b, i) {
+  const x = b.sent && b.sent[i], s = x && b.sends && b.sends[x.id];
+  return s ? Object.assign({ id: x.id, every: x.every, at: x.at }, JSON.parse(JSON.stringify(s))) : null;
+}
+// What every panel in the main call may know of what a room was sent: its kind and name.
+function sentBrief(b, i) {
+  const s = sentOut(b, i);
+  if (!s) return null;
+  const title = s.kind === 'question' ? s.q.prompt : s.kind === 'site' || s.kind === 'model' || s.kind === 'board' ? s.name : s.title;
+  return { kind: s.kind, title: title || '', every: s.every, at: s.at };
+}
+// What a room answered before it was sent something new, for the host.
+function keepOld(b, i, now) {
+  const q = questionOf(b, i), list = b.kept[i] = b.kept[i] || [];
+  if (q && (b.answers[i] || (b.each[i] && Object.keys(b.each[i]).length))) list.push({ question: questionOut(q), answer: answerOut(b, i, true), each: eachOut(b, i), at: now });
+  delete b.answers[i]; delete b.each[i];
+  while (list.length > SEND.kept) list.shift();
+}
+function keepOldWb(b, i, now) {
+  const w = workbookOf(b, i), list = b.kept[i] = b.kept[i] || [];
+  if (w && Object.keys(w.a).length) list.push({ workbook: w, at: now });
+  while (list.length > SEND.kept) list.shift();
+}
+// Content no room points at any more is let go.
+function dropUnsent(b) {
+  const used = new Set();
+  Object.values(b.sent).forEach((x) => used.add(x.id));
+  Object.values(b.asked).forEach((id) => used.add(id));
+  Object.values(b.wb).forEach((w) => used.add(w.id));
+  Object.values(b.kept).forEach((list) => list.forEach((k) => { if (k.workbook) used.add(k.workbook.id); }));
+  Object.keys(b.sends).forEach((id) => { if (!used.has(id)) delete b.sends[id]; });
+}
+
 function noteOut(n) { return n ? { body: n.body, at: n.at } : null; }
 function markOut(k) { return k ? { text: k.text, at: k.at } : null; }
 // A room's one answer: its words when it was asked nothing, else its answer
 // to the question asked of the room. named adds who gave it, for the room.
 function answerOut(b, i, named) {
-  const k = b.question ? (b.question.by === 'room' ? b.answers && b.answers[i] : null) : b.marks[i];
+  const q = questionOf(b, i);
+  const k = q ? (q.by === 'room' ? b.answers && b.answers[i] : null) : b.marks[i];
   if (!k) return null;
-  const out = b.question ? { a: Object.assign({}, k.a) } : { body: k.text };
+  const out = q ? { a: Object.assign({}, k.a) } : { body: k.text };
   if (named) out.name = k.name || '';
   out.at = k.at;
   return out;
 }
 // Each person's answer in a room, with no names, in the order first given.
 function eachOut(b, i) {
-  if (!b.question || b.question.by !== 'each') return null;
+  const q = questionOf(b, i);
+  if (!q || q.by !== 'each') return null;
   return Object.values((b.each && b.each[i]) || {}).map((x) => Object.assign({}, x.a));
 }
 function questionOut(q) { return q ? Object.assign({}, q, { choices: q.choices ? q.choices.slice() : null }) : null; }
@@ -935,7 +1044,13 @@ export function publicBreakout(room, now) {
     at: b.at, endsAt: b.endsAt, called: b.called, ended: b.ended, back: b.back, phase: p.phase, because: p.because, up: b.up, shown: Object.assign({}, b.shown),
     notes: { all: noteOut(b.notes.all), each: Object.fromEntries(Object.keys(b.notes.each).map((k) => [k, noteOut(b.notes.each[k])])) },
     question: questionOut(b.question),
-    rooms: b.rooms.map((r, i) => ({ name: r.name, prompt: r.prompt, link: r.link, members: r.members.slice(), names: r.names.slice(), mark: markOut(b.marks[i]), answer: answerOut(b, i, false), each: eachOut(b, i) }))
+    rooms: b.rooms.map((r, i) => {
+      const wb = workbookOf(b, i);
+      return {
+        name: r.name, prompt: r.prompt, link: r.link, members: r.members.slice(), names: r.names.slice(), mark: markOut(b.marks[i]), answer: answerOut(b, i, false), each: eachOut(b, i),
+        asked: b.asked && b.asked[i] ? questionOut(questionOf(b, i)) : null, sent: sentBrief(b, i), wb: wb ? { title: wb.title, answered: Object.keys(wb.a).length } : null
+      };
+    })
   };
 }
 
@@ -949,15 +1064,15 @@ export function breakoutView(room, code, pid, now) {
   const r = b.rooms[at], p = breakoutPhase(b, now), h = b.help[at] || null;
   const notes = [b.notes.each[at] ? { to: 'room', body: b.notes.each[at].body, at: b.notes.each[at].at } : null, b.notes.all ? { to: 'all', body: b.notes.all.body, at: b.notes.all.at } : null]
     .filter(Boolean).sort((x, y) => y.at - x.at);
-  const i = r.members.indexOf(pid);
+  const i = r.members.indexOf(pid), q = questionOf(b, at), mineNow = q && q.by === 'each' && b.each && b.each[at] && b.each[at][pid];
   return {
     on: true, at, name: r.name, prompt: r.prompt, endsAt: b.endsAt, phase: p.phase, because: p.because, back: b.back,
     with: r.names.filter((n, k) => r.members[k] !== pid && n), mine: i >= 0, host: room.hostName || '', title: room.title || '',
     notes, help: h ? { mine: h.by === pid, going: h.going ? h.going.name || 'Your leader' : null } : null,
     mark: markOut(b.marks[at]), canMark: p.phase === 'running', board: b.board || null,
-    question: questionOut(b.question), answer: answerOut(b, at, true), canAnswer: p.phase === 'running',
-    myAnswer: b.question && b.question.by === 'each' && b.each && b.each[at] && b.each[at][pid] ? Object.assign({}, b.each[at][pid].a) : null,
-    thread: threadOut(b, at)
+    question: questionOut(q), answer: answerOut(b, at, true), canAnswer: p.phase === 'running',
+    myAnswer: mineNow ? Object.assign({}, mineNow.a) : null,
+    thread: threadOut(b, at), sent: sentOut(b, at), wb: workbookOf(b, at)
   };
 }
 
@@ -976,16 +1091,22 @@ export function hostRooms(room, presence) {
   const threads = b.rooms.map((r, i) => threadOut(b, i));
   const answered = b.rooms.map((r, i) => Object.values((b.each && b.each[i]) || {}).map((x) => x.name || 'Someone'));
   const answerBy = b.rooms.map((r, i) => { const a = answerOut(b, i, true); return a ? a.name || null : null; });
-  return { here, back, help, seen: Object.assign({}, b.seen), threads, answered, answerBy };
+  // What each room answered before it was sent something new.
+  const kept = b.rooms.map((r, i) => ((b.kept && b.kept[i]) || []).map((k) => JSON.parse(JSON.stringify(k))));
+  // Each room's workbook answers, and each workbook sent once, by its id.
+  const wb = b.rooms.map((r, i) => (b.wb && b.wb[i] ? { id: b.wb[i].id, a: Object.assign({}, b.wb[i].a), at: b.wb[i].at } : null));
+  const wbSends = {};
+  wb.forEach((w) => { const s = w && b.sends && b.sends[w.id]; if (s) wbSends[w.id] = { title: s.title, blocks: s.blocks }; });
+  return { here, back, help, seen: Object.assign({}, b.seen), threads, answered, answerBy, kept, wb, wbSends };
 }
 
 function applyBreakout(room, who, m, now, isHost) {
   const b = room.breakout, t = m.t, p = breakoutPhase(b, now);
-  const hostOnly = ['roomsBack', 'roomsMore', 'roomsNote', 'roomsGoing', 'roomsDone', 'roomsUp', 'roomsReply'];
+  const hostOnly = ['roomsBack', 'roomsMore', 'roomsNote', 'roomsGoing', 'roomsDone', 'roomsUp', 'roomsReply', 'roomsSend'];
   if (hostOnly.includes(t) && !isHost) return { error: 'Only the host can do that.' };
   if (!b) return { error: 'There are no breakout rooms.' };
   // A launch kept from before answers and threads existed starts them empty.
-  b.answers = b.answers || {}; b.each = b.each || {}; b.thread = b.thread || {};
+  b.answers = b.answers || {}; b.each = b.each || {}; b.thread = b.thread || {}; sendsOf(b);
   const at =(v) => { const n = Number(v); return Number.isInteger(n) && n >= 0 && n < b.rooms.length ? n : -1; };
   switch (t) {
     // Call everyone back gives the rooms thirty seconds to finish, as Meet's
@@ -1049,7 +1170,7 @@ function applyBreakout(room, who, m, now, isHost) {
       const i = who.room == null ? -1 : at(who.room);
       if (i < 0) return { error: 'Your room is not open.' };
       if (p.phase !== 'running') return { error: 'The rooms have been called back.' };
-      const q = b.question;
+      const q = questionOf(b, i);
       if (!q) {
         const words = text_(m.body);
         if (!words) delete b.marks[i]; else b.marks[i] = { text: words, by: who.pid, name: line(who.name, LIMITS.name), at: now };
@@ -1080,6 +1201,40 @@ function applyBreakout(room, who, m, now, isHost) {
       const i = at(m.room);
       if (i < 0 || b.ended) return { error: 'That room has closed.' };
       return threadAdd(b, i, { from: 'leader', name: line(room.hostName || who.name, LIMITS.name), body: line(m.body, BREAKOUT.say), at: now });
+    }
+    // Send to breakouts (B5): one thing to every room (to null) or to one.
+    // A question becomes the room's to answer and a workbook the room's to
+    // fill in; what the room answered before is kept for the host.
+    case 'roomsSend': {
+      if (p.phase !== 'running') return { error: 'The rooms are coming back.' };
+      const s = cleanSend(m.what);
+      if (s.error) return s;
+      const every = m.to == null || m.to === '';
+      const list = every ? b.rooms.map((r, k) => k) : [at(m.to)];
+      if (list[0] < 0) return { error: 'That room has closed.' };
+      room.seq = (room.seq || 0) + 1;
+      const id = 's' + room.seq;
+      b.sends[id] = s;
+      list.forEach((i) => {
+        if (s.kind === 'question') { keepOld(b, i, now); b.asked[i] = id; }
+        if (s.kind === 'workbook') { keepOldWb(b, i, now); b.wb[i] = { id, a: {}, at: now }; }
+        b.sent[i] = { id, every, at: now };
+      });
+      dropUnsent(b);
+      return { room: true };
+    }
+    // The room's workbook, filled in together by anyone in it until the call back.
+    case 'roomsWb': {
+      const i = who.room == null ? -1 : at(who.room), w = i >= 0 ? workbookOf(b, i) : null;
+      if (!w) return { error: 'Your room has no workbook.' };
+      if (p.phase !== 'running') return { error: 'The rooms have been called back.' };
+      const blk = w.blocks.find((x) => x.key === m.key);
+      const v = blk && blk.type !== 'text' ? wbValue(blk, m.value) : null;
+      if (v == null) return { error: 'That answer could not be read.' };
+      const next = Object.assign({}, w.a, { [blk.key]: v });
+      if (JSON.stringify(next).length > SEND.wbRoom) return { error: 'That is more than a room’s workbook can hold.' };
+      b.wb[i].a = next; b.wb[i].at = now; b.wb[i].by = line(who.name, LIMITS.name);
+      return { room: true };
     }
     // The main stage: every room's card (room null), or one room's at the debrief.
     case 'roomsUp': {

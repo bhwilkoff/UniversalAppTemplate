@@ -117,7 +117,8 @@
   function full(posts) { return (posts || []).filter(function (p) { return p && (p.kind === 'say' || p.kind === 'reply'); }).length >= LIMITS.thread; }
 
   // A cohort room's room_posts rows. o: { room, nameOf(id) -> name or null,
-  // question (the prompt the room answers), textOf(row) -> the answer's words }.
+  // question (the prompt the room answers), questionOf(checkId) -> the prompt
+  // of the question an answer answers, textOf(row) -> the answer's words }.
   function fromCohort(list, o) {
     o = o || {};
     return (list || []).map(function (r) {
@@ -126,7 +127,7 @@
         id: r.id, kind: r.kind, room: o.room, by: r.user_id && o.nameOf ? o.nameOf(r.user_id) || null : null,
         at: when(answer ? r.updated_at || r.created_at : r.created_at),
         body: answer && r.check_id && o.textOf ? o.textOf(r) || '' : r.body || '',
-        question: answer ? (r.check_id ? o.question || null : null) : null
+        question: answer && r.check_id ? (o.questionOf ? o.questionOf(r.check_id) : o.question) || null : null
       };
     });
   }

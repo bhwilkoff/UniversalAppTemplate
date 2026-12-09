@@ -1806,6 +1806,17 @@ div.slide-pick { cursor: default; }
 .room-say { margin-top: var(--space-2); }
 .room-answer { margin-top: var(--space-2); }
 .breakouts-ask { display: grid; gap: var(--space-0-5); margin-top: var(--space-1); }
+/* Sending content into the rooms (ADDON-DESIGN.md, B5): the kinds as a
+   three-wide grid, each kind's choices stacked, and what a room was sent. */
+.breakouts-send { margin-top: var(--space-2); }
+.breakouts-send .ctl-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--radius-md); }
+.breakouts-send-body, .breakouts-send-pick { display: grid; gap: var(--space-0-5); margin-top: var(--space-1); }
+.breakouts-send-body select, .breakouts-send-body input[type="url"] { width: 100%; }
+.breakouts-send-to { margin-top: var(--space-1); }
+.breakouts-sent { display: flex; align-items: center; gap: var(--space-1); }
+.breakouts-sent svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
+.room-sent { margin-top: var(--space-2); }
+.room-sent-workbook { margin-top: var(--space-1); }
 .session-room-messages { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: var(--space-0-5); }
 .session-room-messages .is-reply { color: var(--muted); }
 .signal-note { border: 1px solid var(--rule); border-radius: var(--radius-md); padding: var(--space-2) var(--space-2-5); margin-top: var(--space-2); background: var(--card); }

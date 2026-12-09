@@ -987,6 +987,8 @@
       var was = JSON.stringify(roomBrk);
       roomBrk = m.phase ? { phase: m.phase, endsAt: m.endsAt == null ? null : m.endsAt } : null;
       if (roomBrk) { roomBrk.name = String(m.name || '').slice(0, 60); roomBrk.prompt = String(m.prompt || '').slice(0, 300); roomBrk.ask = String(m.ask || '').slice(0, 300); }
+      // What the room was sent (Sending content into the rooms); RL.toView draws it only through AddonLib.sentView.
+      if (roomBrk && m.sent && typeof m.sent === 'object' && JSON.stringify(m.sent).length <= 8000) roomBrk.sent = m.sent;
       if (JSON.stringify(roomBrk) !== was) roomDraw();
       return;
     }

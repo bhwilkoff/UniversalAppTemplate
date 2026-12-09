@@ -239,15 +239,19 @@
       if (r.answer) ev.push({ what: 'Answered', at: r.answer.at });
       var thread = (h && h.threads && h.threads[i]) || [];
       thread.forEach(function (m) { if (m.from === 'room') ev.push({ what: 'Sent a message', at: m.at }); });
-      var phase = roomsPhase(b, now).phase, q = b.question || null, RP = libs && libs.posts;
+      var phase = roomsPhase(b, now).phase, q = r.asked || b.question || null, RP = libs && libs.posts;
       // What the room sent up, as rows (B3): its messages, the host's replies,
       // and its answer, newest first, never bare text.
       var posts = RP ? RP.rows(RP.fromRelay({ name: r.name, answer: r.answer, answerBy: h && h.answerBy ? h.answerBy[i] : null }, thread, q && q.by === 'room' ? q : null, { textOf: libs.textOf }), now) : null;
       var asked = q && q.by === 'each' ? ((h && h.answered && h.answered[i]) || []).length : null;
+      // A workbook sent to the room (Sending content into the rooms): how many of its blocks it answered.
+      var wb = h && h.wb && h.wb[i], wn = wb ? Object.keys(wb.a || {}).filter(function (k) { var v = wb.a[k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); }).length : 0;
+      if (wb && wb.at && wn) ev.push({ what: 'Saved work', at: wb.at });
       return {
-        name: r.name, prompt: r.prompt, line: pw.line, names: roomNames(r).join(', '), notes: pw.notes,
+        name: r.name, prompt: r.prompt, sent: r.sent || null, line: pw.line, names: roomNames(r).join(', '), notes: pw.notes,
         back: ((h && h.back && h.back[i]) || []).map(nameOf),
-        work: asked != null ? asked + ' of ' + r.members.length + ' answered “' + (q.prompt.length > 60 ? q.prompt.slice(0, 59) + '…' : q.prompt) + '”' : null,
+        work: asked != null ? asked + ' of ' + r.members.length + ' answered “' + (q.prompt.length > 60 ? q.prompt.slice(0, 59) + '…' : q.prompt) + '”'
+          : wn ? wn + (wn === 1 ? ' answer' : ' answers') + ' in their workbook' : null,
         posts: posts, thread: thread,
         activity: BL && phase === 'running' ? BL.roomActivity(ev, b.at, now, quietMs) : null,
         help: ask ? { who: ask.name || 'Someone', going: ask.going ? (ask.going === (libs && libs.hostName) ? 'You are going' : ask.going + ' is going') : null } : null,
@@ -263,7 +267,7 @@
   // mark, from a relay before answers), its one answer, or each person's,
   // with no names. -> { q, a } or { q, each } or null.
   function roomAnswer(b, r) {
-    var q = b.question || null, a = r.answer || (r.mark ? { body: r.mark.text, at: r.mark.at } : null);
+    var q = r.asked || b.question || null, a = r.answer || (r.mark ? { body: r.mark.text, at: r.mark.at } : null);
     var RP = root.RoomPostsLib, LL = root.LiveLib;
     function words(x) { return RP && LL && q ? LL.answerText(q, RP.toRow(q.kind, x)) || '' : ''; }
     if (q && q.by === 'each') return { q: q.prompt, each: (r.each || []).map(words).filter(Boolean) };
@@ -293,14 +297,14 @@
       rooms: b.rooms.map(function (r, i) {
         var rep = roomAnswer(b, r);
         // A website in a room's words shows as its site, not its address.
-        if (rep && rep.a && !b.question) rep = { q: '', a: markWords({ text: rep.a }) };
+        if (rep && rep.a && !(r.asked || b.question)) rep = { q: '', a: markWords({ text: rep.a }) };
         return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: [], pick: null, reply: answered(rep) ? rep : null };
       })
     });
     // A room's own words are words or a link, not a saved answer.
     v.rooms.forEach(function (c) {
       var r = b.rooms[Number(c.id)], rep = r ? roomAnswer(b, r) : null;
-      if (debrief && answered(rep) && !b.question) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
+      if (debrief && answered(rep) && !(r.asked || b.question)) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
     });
     return { mode: 'rooms', part: null, rooms: v };
   }
@@ -323,7 +327,7 @@
   function toView(room, c) {
     c = c || {};
     var A = c.addon, part = room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null;
-    var rc = roomCallView(room, c.breakout);
+    var rc = roomCallView(room, c.breakout, A);
     if (rc) return rc;
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
     if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null);
@@ -369,10 +373,14 @@
   // session of its own, its stage shows the room's drawing with the rooms'
   // clock as the pill, and the way back after the call back. b is what this
   // person's panel heard from the main call's room: { phase, endsAt }.
-  function roomCallView(room, b) {
+  function roomCallView(room, b, A) {
     if (!b || room.on) return null;
     if (b.phase === 'back') return { mode: 'card', part: null, card: { body: 'Come back to the main room', endsAt: null } };
     if (b.phase !== 'running') return null;
+    // What the room was sent fills its stage (Sending content into the rooms,
+    // rule 3); a sent board is the room's drawing once someone puts it up.
+    var sent = A && A.sentView && b.sent && b.sent.kind !== 'board' ? A.sentView(b.sent, { endsAt: b.endsAt, roomCall: true, mstate: room.mstate || null }) : null;
+    if (sent) return sent;
     // A breakout room's own call, before its board is up: the room, what it
     // was asked, and its clock, never "has not started" (found live, December 9, 2026).
     if (room.show !== 'draw') return { mode: 'scene', part: typeof b.endsAt === 'number' ? { key: 'clock', name: '', endsAt: b.endsAt } : null, scene: { eyebrow: 'Your room', title: b.name || 'Your room', lines: [b.prompt, b.ask].filter(Boolean), items: [], note: null, board: null } };
@@ -399,6 +407,8 @@
     if (m.k === 'room') {
       if (m.phase !== 'running' && m.phase !== 'back' && m.phase !== null) return null;
       if (m.endsAt != null && !(typeof m.endsAt === 'number' && isFinite(m.endsAt))) return null;
+      // What the room was sent; the stage draws it only through sentView.
+      if (m.sent != null && (typeof m.sent !== 'object' || Array.isArray(m.sent))) return null;
     }
     return m;
   }

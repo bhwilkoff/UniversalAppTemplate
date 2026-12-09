@@ -3782,6 +3782,93 @@ def main():
     attempt(as_user("ben"), "update public.show_state set stage = 'scene', stage_ref = null where session_id = %s returning 1", (ss,))
     su.execute("reset role")
     su.execute("delete from public.live_signals where id = %s", (rm_sig,))
+    # Sending content into the rooms (migration 20261209030000; Ben, December
+    # 5, 2026: "I'd really like to be able to launch any kind of content into a
+    # breakout, including workbooks, boards, or other question types.").
+    attempt(as_user("ben"), "select public.launch_breakouts(%s, %s::jsonb, %s::jsonb)", (ss, json.dumps([[people["bea"]], [gid]]), json.dumps(["Pricing", "Onboarding"])))
+    su.execute("reset role")
+    su.execute("select name, id from public.groups where cohort_id = %s and breakout and ended_at is null", (cc,))
+    rm = dict(su.fetchall())
+    sa, sb = rm["Pricing"], rm["Onboarding"]
+    send = "select public.send_to_rooms(%s, %s::jsonb, %s)"
+    site = json.dumps({"kind": "site", "url": "https://example.org/plan", "name": "The plan"})
+    check("a learner cannot send to the rooms", not attempt(as_user("bea"), send, (ss, site, None)))
+    check("nor a guest", not attempt(as_user("gus"), send, (ss, site, sb)))
+    check("nor a leader's agent", not attempt(as_agent("ben"), send, (ss, site, None)))
+    check("nor a leader of another cohort", not attempt(as_user("dee"), send, (ss, site, None)))
+    check("no one writes a send directly",
+          not attempt(as_user("ben"), "insert into public.room_sends (cohort_id, session_id, group_id, kind, ref) values (%s, %s, %s, 'site', '{}')", (cc, ss, sa)))
+    check("a leader sends a website to one room", attempt(as_user("ben"), send, (ss, site, sb)) and last_rows == [(1,)])
+    slide = json.dumps({"kind": "slide", "title": "Price", "text": "# Price\n\nOne price for everyone?"})
+    check("and a slide to every room", attempt(as_user("ben"), send, (ss, slide, None)) and last_rows == [(2,)])
+    seen = {}
+    for who, room in [("bea", sa), ("bea", sb), ("gus", sb), ("gus", sa), ("ben", sa), ("ben", sb), ("cal", sa), ("dee", sb)]:
+        x = as_user(who); x.execute("select kind from public.room_sends where group_id = %s order by created_at, kind", (room,)); seen[who + ":" + ("A" if room == sa else "B")] = [r[0] for r in x.fetchall()]
+    check("a room sees only what was sent to it or to every room, and the leaders see all",
+          seen == {"bea:A": ["slide"], "bea:B": [], "gus:B": ["site", "slide"], "gus:A": [], "ben:A": ["slide"], "ben:B": ["site", "slide"], "cal:A": [], "dee:B": []})
+    su.execute("reset role")
+    su.execute("select every from public.room_sends where group_id = %s order by created_at", (sb,))
+    check("each room's copy says whether it went to every room", [r[0] for r in su.fetchall()] == [False, True])
+    bad = [
+        ("a site that is not https", {"kind": "site", "url": "http://example.org"}),
+        ("this site itself", {"kind": "site", "url": "https://humanshaped.org/x"}),
+        ("GitHub, which refuses frames", {"kind": "site", "url": "https://github.com/a/b"}),
+        ("a model not from Ideas at Play", {"kind": "model", "url": "https://example.org/play/x?v=1"}),
+        ("an empty slide", {"kind": "slide", "text": "   "}),
+        ("a board template that is not ours", {"kind": "board", "template": "Not One"}),
+        ("a part from no session of this cohort", {"kind": "board", "part": str(uuid.uuid4())}),
+        ("a workbook from no session of this cohort", {"kind": "workbook", "workbook": str(uuid.uuid4())}),
+        ("a question asked of no one", {"kind": "question", "check": str(uuid.uuid4()), "by": "all"}),
+        ("a question from no session of this cohort", {"kind": "question", "check": str(uuid.uuid4()), "by": "room"}),
+        ("a kind there is no part for", {"kind": "video"}),
+    ]
+    for name, what in bad:
+        check("sending %s is refused" % name, not attempt(as_user("ben"), send, (ss, json.dumps(what), None)))
+    check("a room that is not open is refused", not attempt(as_user("ben"), send, (ss, site, str(uuid.uuid4()))) and "closed" in last_reason[0])
+    model = json.dumps({"kind": "model", "url": "https://ideasatplay.org/play/base-rates?v=3", "name": "Base rates", "use": "lead"})
+    attempt(as_user("ben"), send, (ss, model, sa))
+    su.execute("select ref->>'use' from public.room_sends where group_id = %s and kind = 'model'", (sa,))
+    check("a model is shared or each person's own, never led, in a room", su.fetchall() == [("own",)])
+    attempt(as_user("ben"), send, (ss, json.dumps({"kind": "board", "template": "moves", "name": "Write, play, publish"}), None))
+    su.execute("select ref from public.room_sends where group_id = %s and kind = 'board'", (sa,))
+    check("a board keeps its template", su.fetchall()[0][0] == {"template": "moves", "part": None, "name": "Write, play, publish"})
+    su.execute("insert into public.workbooks (cohort_id, session_id, kind, title) values (%s, %s, 'group', 'Our plan') returning id", (cc, ss))
+    wbk = su.fetchone()[0]
+    check("a leader sends one of the session's workbooks", attempt(as_user("ben"), send, (ss, json.dumps({"kind": "workbook", "workbook": wbk}), sa)))
+    su.execute("reset role")
+    su.execute("select ref->>'title' from public.room_sends where group_id = %s and kind = 'workbook'", (sa,))
+    check("and the room reads its title", su.fetchall() == [("Our plan",)])
+    su.execute("insert into public.live_checks (cohort_id, session_id, created_by, kind, prompt, choices) values (%s, %s, %s, 'rank', 'Rank these', array['A', 'B', 'C']) returning id", (cc, ss, people["ben"]))
+    sq = su.fetchone()[0]
+    check("a question sent to one room becomes that room's question, asked as the leader chose",
+          attempt(as_user("ben"), send, (ss, json.dumps({"kind": "question", "check": sq, "by": "room"}), sa)))
+    su.execute("reset role")
+    su.execute("select name, room_check::text, answer_by from public.groups where id in (%s, %s) order by name", (sa, sb))
+    check("and only that room's", su.fetchall() == [("Onboarding", None, None), ("Pricing", sq, "room")])
+    su.execute("delete from public.live_signals where cohort_id = %s and kind in ('rooms', 'together')", (cc,))
+    su.execute("insert into public.live_signals (cohort_id, session_id, created_by, kind, ends_at) values (%s, %s, %s, 'rooms', now() + interval '10 minutes') returning id", (cc, ss, people["ben"]))
+    sg = su.fetchone()[0]
+    check("the room answers it the way it was asked", attempt(as_user("bea"), answer, (sa, json.dumps({"value": [2, 1, 3]}))))
+    check("and the other room cannot", not attempt(as_user("gus"), answer, (sa, json.dumps({"value": [1, 2, 3]}))))
+    b = as_user("ben"); b.execute("select check_id::text, value from public.room_posts where group_id = %s and kind = 'answer' and check_id is not null", (sa,))
+    check("its answer comes back to the leader as a row for that question", b.fetchall() == [(sq, [2, 1, 3])])
+    # A shared model's state travels on the room's own private channel.
+    topic_a, topic_b = "room-model:" + str(sa), "room-model:" + str(sb)
+    check("someone in a room hears its model's channel", can_listen("bea", topic_a))
+    check("and sends on it", can_send(as_user("bea"), topic_a))
+    check("a guest in the other room hears its own", can_listen("gus", topic_b))
+    check("but not this room's", not can_listen("gus", topic_a))
+    check("nor sends on it", not can_send(as_user("gus"), topic_a))
+    check("a leader hears every room's", can_listen("ben", topic_a) and can_listen("ben", topic_b))
+    check("someone outside the cohort hears none", not can_listen("dee", topic_a))
+    check("an agent sends on none", not can_send(as_agent("bea"), topic_a))
+    su.execute("reset role")
+    su.execute("delete from public.live_signals where id = %s", (sg,))
+    attempt(as_user("ben"), "select public.end_breakouts(%s)", (cc,))
+    check("an ended room takes nothing more", not attempt(as_user("ben"), send, (ss, site, sa)))
+    check("and sending to every room says none is open", not attempt(as_user("ben"), send, (ss, site, None)) and "No breakout rooms" in last_reason[0])
+    b = as_user("bea"); b.execute("select count(*) from public.room_sends where group_id = %s", (sa,))
+    check("what a room was sent stays with it after it ends", b.fetchall() == [(5,)])
     # Matching Meet's participants to members by the Google accounts they tied.
     su.execute("reset role")
     su.execute("insert into auth.identities (user_id, provider, provider_id) values (%s, 'google', 'g-bea-1'), (%s, 'google', 'g-dee-1'), (%s, 'google', 'g-gus-1')",

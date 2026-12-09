@@ -1913,3 +1913,11 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   - The Calendar invitation carried the "What happens" agenda.
 - **E5 is checked off.** A1 stays checked off, now with a call that can be joined.
 - **Cleaned up:** the activity was ended, I left the call, and the tab is closed. The test event was deleted, with no notifications sent.
+
+**Tick L2-26 (December 9). B5 merged and deployed; not yet seen in a call.**
+- **Send to breakouts can send content** to every room or one: a question of any type, a board (blank or from a template), a workbook, a slide, a website, or an interactive model. It can send at launch ("Send with the rooms") or while the rooms run. It reuses the main call's tools.
+- **In the room:** what was sent shows on the room's stage and card, and it comes back through B2 to B4's rows and the debrief.
+- **Migration** `20261209030000_room_content.sql`, applied: `room_sends`, `send_to_rooms()`, and a `room-model:` channel. Policy suite 1481/1481.
+- **Node tests:** 1314/1314 after the merge. Rooms Worker deployed before the push.
+- **Open question for Ben:** a question written to send into the rooms is a session-wide open question, so the main call sees it too. A "rooms only" flag would need another migration.
+- **Next:** A7 (no second Drive connect in the call).
