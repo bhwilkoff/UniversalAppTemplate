@@ -2502,13 +2502,9 @@
       wrap.appendChild(el('p', 'kicker', 'What ' + (S.teaching ? 'you' : 'your leader') + ' heard in ' + (S.cohort && S.cohort.schedule === 'custom' ? 'session ' : 'week ') + S.prev.number + '’s checks'));
       heard.split(/\n{2,}/).forEach(function (para) { wrap.appendChild(el('p', null, para)); });
       box.appendChild(wrap);
-    } else if (S.teaching && S.prev) {
-      var hint = el('p', 'small');
-      hint.appendChild(document.createTextNode('What you heard in ' + (S.cohort && S.cohort.schedule === 'custom' ? 'session ' : 'week ') + S.prev.number + '’s checks shows here once you write it '));
-      hint.appendChild(newTab(Object.assign(el('a', null, 'in Sessions'), { href: '/cohort/?c=' + encodeURIComponent(S.cohort.slug) + '&t=sessions' })));
-      hint.appendChild(document.createTextNode('.'));
-      box.appendChild(hint);
     }
+    // No caption while it is empty: an empty state's words stay off the
+    // leader's card (One card, one button, rule 3; H5).
   }
 
   // The room board (C2): every group for a teacher in the main room, the

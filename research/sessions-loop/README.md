@@ -1724,7 +1724,7 @@ Ben: "The next real scope of work is to continually refine the Sessions tab of t
 - [x] **H4.** *(Verified in three real calls on December 9, L2-65 to L2-68: frame, Next, writing, rooms before, during, and after, Everyone with a learner, board over slides, the ⋮ menu, and What everyone sees. Two bugs were found and fixed on the way.)* Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
 - [ ] **H5.** Keep refining (Ben: "continually refine"):
   - ~~Next says "Slide 2 of 2" while the board covers the slides~~ (fixed and seen in a call, L2-70);
-  - point-by-point builds on a kinetic slide are still unseen in a call (the demo session has none; needs a test session with a slide that builds);
+  - ~~point-by-point builds unseen in a call~~ (seen, L2-71);
   - Everyone's "4 of 9 here" line is unseen in a cohort with members.
 
 ### Loop 2 tick log
@@ -2320,3 +2320,8 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Board part:** with the board over the slides, Next read "Next, Back to the slides". The press took the board down, the stage was back on slide 1, and Next returned to "Slide 2 of 2", with Open the board offered again.
 - **Slides part** ("Every round has three moves", 5 slides): Next stepped "Slide 2 of 5" through "Slide 5 of 5", then named the next part, "Your first sentence".
 - **Not seen:** no slide in the demo builds point by point, so "Point 2 of 3" is still unseen.
+
+**Tick L2-71 (December 9). H5: points, seen in a real call** (arv-vetb-kst, leader; a labeled test part on the "(delete me) Survey test" cohort's session 2, deleted afterward).
+- **Builds:** a `{.build}` slide added one point per press. Next read "Slide 2 of 2", then "Point 2 of 3", "Point 3 of 3", and "Last part" (disabled).
+- **Before the session:** "1 part · Stage: closed", Before you start (Main stage, Recording), Everyone, and the run of show. After Open, the stage showed the welcome naming the first part.
+- **Found and fixed:** under Everyone, the leader's card said "What you heard in week 1's checks shows here once you write it in Sessions". That's an empty-state caption, against rule 3. Removed; the card with what the leader heard still shows when there is something. A check was added, seen failing on the old code. Suite 1438/1438.

@@ -113,3 +113,9 @@ test('Next over the board reads Back to the slides and comes before slide steps'
   assert.ok(board > 0 && step > board, 'the board check must come before the slide step');
   assert.ok(src.includes("if (n.go === 'unpin') return setPin(null);"), 'the press takes the board down');
 });
+
+// Rule 3 (H5, December 9, 2026): the leader's card had "What you heard in
+// week 1's checks shows here once you write it in Sessions" under Everyone.
+test('no empty-state caption for what the leader heard', () => {
+  assert.ok(!read('assets/addon.js').includes('checks shows here once you write it'));
+});
