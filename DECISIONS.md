@@ -1949,3 +1949,12 @@ The research (research/sessions-loop/G-survey-research.md) found:
 - A queue row of kind `tab` (an open room's `tab` on an offer or a page) draws the stage's card: name, address, a code to scan, and Open.
 - Every panel's On the stage line opens what is on the stage in a tab of one's own.
 - *Check: `tools/test/show-route.test.mjs`, and `supabase/tests/test_policies.py` (the tab and check rules).*
+
+## Speaker notes name only what the panel has (H2, December 9, 2026)
+**A speaker note never sends the leader to a tab that is gone (Now, Plan, Mine), and never sends them to Tools for something the part itself holds. For a part's own action it says what to press on this part, in the button's words, or it says nothing about buttons and is about what to say to people.**
+**Why:** Ben chose "Rewrite stale speaker notes" on December 9, 2026, after the Session tab audit (research/sessions-loop/H-session-tab-audit.md, finding 5) found the demo's notes telling the leader to "press Open the main stage in Now", "open Tools and press Ask where people stand", and "Open Send to breakouts in Tools". The Session tab is being redesigned, so a note that names fewer places stays true longer.
+**How to apply:**
+- The template's docs/teaching/runs-of-show.json and leader guides were rewritten on its main (the learner's button is Show my work); the fixture here is re-synced, and curriculum-lib.js's fallback was already clean.
+- The demo cohort's notes and slides (human-shaped-demo, sessions 1 and 2) were rewritten in the database and in ~/.humanshaped/demo-session/build.py and build2.py, so a rebuild keeps the new words.
+- Real cohorts' notes are left for Ben: Minerva's Weeks 2 to 5 still name Mine, Now, Next part, and Show my app to everyone.
+- *Check: `tools/test/speaker-notes.test.mjs` (the published plan and the fallback, with a negative control), and the template's `tools/test_runs_of_show.py`.*
