@@ -766,6 +766,7 @@
         answers: (Array.isArray(r.answers) ? r.answers : []).slice(0, 3).filter(function (a) { return a && typeof a.a === 'string' && a.a; }).map(function (a) { return { q: cut(a.q || '', 90), a: cut(a.a, 220) }; }),
         more: Math.max(0, Math.min(99, Math.floor(num(r.more) || 0))), board: r.board ? cut(r.board, 80) : null, asking: r.asking === true,
         pick: typeof r.pick === 'string' && r.pick ? cut(r.pick, 120) : null, shown: r.shown === true, drawn: r.drawn === true };
+      if (r.sharing === true) card.sharing = true;
       // A room given more time: its own end, and still running at the debrief.
       if (num(r.endsAt) != null) card.endsAt = num(r.endsAt);
       if (r.running === true) card.running = true;

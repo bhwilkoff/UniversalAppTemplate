@@ -152,12 +152,14 @@ test('a clock counts from now, and zero takes it away', () => {
   assert.equal(r.clock, null);
 });
 
-test('a talk reaches the room without changing what it means, and a closed question goes back to it', () => {
+test('a talk reaches the room without changing what it means, and a closed question stays up until the host moves on', () => {
   const r = started();
   apply(r, A, { t: 'talk', text: '# One', show: true }, 2);
   assert.equal(r.talkV, 1); assert.equal(r.show, 'slides');
   apply(r, A, { t: 'ask', kind: 'short', prompt: 'x' }, 3);
   apply(r, A, { t: 'close' }, 4);
+  assert.equal(r.show, 'question', 'Close only ends answering (Ben, December 9, 2026)');
+  apply(r, A, { t: 'show', show: 'slides' }, 5);
   assert.equal(r.show, 'slides');
 });
 

@@ -220,6 +220,7 @@
     var c = B.roomClock(o.clock.ends, !!o.clock.called, r.own, o.now == null ? Date.now() : o.now);
     return c.own && c.running ? c.ends : null;
   }
+  var SHARING = 'Sharing its screen';
   function cards(o) {
     var nameOf = o.nameOf || function () { return 'Someone'; };
     var rooms = (o.rooms || []).slice().sort(byName).slice(0, 40).map(function (r) {
@@ -245,7 +246,11 @@
       if (!debrief && r.boardAt) card.drawn = true;
       if (!debrief && o.help && o.help[r.id]) card.asking = true;
       if (ownEnds != null) { card.endsAt = ownEnds; if (o.phase === 'debrief') card.running = true; }
-      if (debrief) {
+      // A room sharing its screen has something to show (C5); its card says so.
+      var sharing = !!(r.pick && r.pick.kind === 'screen');
+      if (sharing) card.sharing = true;
+      if (debrief && sharing) { card.pick = SHARING; card.shown = !!(o.shown && o.shown[r.id]); }
+      else if (debrief) {
         card.pick = pickLabel(r.pick, items, nameOf) || (own.length ? (r.reply.q ? 'Their answer to “' + cut(r.reply.q, 70) + '”' : 'Their answer') : null);
         card.shown = !!(o.shown && o.shown[r.id]);
       }

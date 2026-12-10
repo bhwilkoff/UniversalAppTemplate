@@ -1219,10 +1219,14 @@
       // A row that opens in place, or the section's heading (Controls in the panel, rule 17).
       if (folded) { var fold = PC.disclosure({ title: 'Each room’s work', icon: 'squares-four', cls: 'p2-rooms-fold' }); box.appendChild(fold); wrap = fold; }
       else { var rh = el('h3', 'roster-head p2-rooms-head'); rh.appendChild(PC.icon('squares-four')); rh.appendChild(el('span', null, 'Each room’s work')); box.appendChild(rh); }
-      var nav = el('div', 'actions'), nx = RV.nextRoom(order, bk.shown || {}, upNow);
-      if (!(room.show === 'rooms' && bk.up == null)) nav.appendChild(btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { send({ t: 'roomsUp', room: null }); }));
-      if (nx != null) nav.appendChild(btn(SL ? SL.upLabel(bk.rooms[Number(nx)].name, bk.rooms[Number(nx)].screen, upNow != null) : (upNow != null ? 'Next: ' : 'Put up ') + bk.rooms[Number(nx)].name, 'outline small', function () { putUp(Number(nx)); }));
-      if (nav.childElementCount) wrap.appendChild(nav);
+      // Each room is put up from its own row; the section keeps only Back to
+      // the rooms, in a place held while the stage shows them, so a press
+      // never moves the rows under the pointer (Controls in the panel, 14).
+      var nav = el('div', 'actions p2-rooms-nav'), all = room.show === 'rooms' && bk.up == null;
+      var back = btn(upNow != null ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { send({ t: 'roomsUp', room: null }); });
+      if (all) { back.style.visibility = 'hidden'; back.disabled = true; back.setAttribute('aria-hidden', 'true'); }
+      nav.appendChild(back);
+      wrap.appendChild(nav);
       order.forEach(function (id) {
         var i = Number(id), r = bk.rooms[i], up = isUp(i);
         var li = el('li', 'p2-room-row');

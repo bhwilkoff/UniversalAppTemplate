@@ -49,7 +49,7 @@ function editor(D, { live = false } = {}) {
     P: { KIND }, D: D.api, U: { say: (b, t) => { if (t) said.push(t); }, status() { return {}; }, button() { return {}; }, el: node },
     el: node, root: node(), draw() {}, tour() {}, refresh() {}, readyCall() {}
   };
-  const body = src.slice(from, to) + '\n;var callAfterOpen = false, eventAfterOpen = false;\nreturn { fromDrive: fromDrive, saveNow: saveNow, whole: whole, plan: function () { return plan; }, busy: function () { return saving; } };';
+  const body = src.slice(from, to) + '\n;var callAfterOpen = false, eventAfterOpen = false;\nreturn { fromDrive: fromDrive, saveNow: saveNow, whole: whole, plan: function () { return plan; }, busy: function () { return saving; }, forgetCall: typeof forgetCall === "function" ? forgetCall : null, call: function () { return extra.call; } };';
   const api = new Function(...Object.keys(env), body)(...Object.values(env));
   return Object.assign(api, { said, live: () => joined });
 }
@@ -102,6 +102,29 @@ test('after a co-editor\'s relay save, this tab\'s save still keeps runs written
   assert.equal(D.file.parts[0].body, 'ONE');
   assert.deepEqual(D.file.runs, [run('r1', '2026-12-04T10:05:00Z')]);
   assert.doesNotMatch(ed.said.join(' '), /saved too|another window/);
+});
+
+// Real call, December 9, 2026 (tick L2-60): after "The event is canceled.",
+// Cancel the event still showed. A save that met a newer copy of the file
+// took the canceled call back from it.
+test('a canceled event stays forgotten through a merge with a newer copy', async () => {
+  const call = { event: 'ev1', meet: 'https://meet.google.com/abc-defg-hij', link: 'https://calendar.google.com/e' };
+  const D = fakeDrive(file('A', [card('a', 'one')], { call }));
+  const ed = editor(D);
+  ed.fromDrive(); await settle();
+  assert.equal(typeof ed.forgetCall, 'function', 'plan.js forgets a call in one place');
+  D.write(file('A', [card('a', 'ONE')], { call, runs: [run('r1', '2026-12-09T10:05:00Z')] }), { displayName: 'Ada' });
+  ed.forgetCall(); await settle();
+  assert.equal(ed.call() || null, null, 'the page holds no call');
+  assert.equal(D.file.call || null, null, 'and Drive holds none');
+  assert.deepEqual(D.file.runs, [run('r1', '2026-12-09T10:05:00Z')]);
+});
+
+test('Cancel and a deleted event repaint the invitation on screen now', () => {
+  const at = src.indexOf("var stop = U.button(");
+  const cancel = src.slice(at, src.indexOf('acts.appendChild(cal)', at));
+  assert.match(cancel, /forgetCall\(\);[^\n]*paintInviteIf\(\)/, 'the invitation drawn now, not one drawn before the press');
+  assert.match(src, /e\.gone\) \{ forgetCall\(\);/);
 });
 
 test('Save to my Drive keeps runs', async () => {
