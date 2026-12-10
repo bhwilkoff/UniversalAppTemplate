@@ -70,10 +70,13 @@
           if (code.slice(0, 2) !== 'zz') sessionStorage.setItem('hs-zoom-main', code);
           Z.addEventListener('onBreakoutRoomChange', function (e) {
             try { sessionStorage.setItem('hs-zoom-diag-ev', JSON.stringify(e)); } catch (x) {}
-            var P = window.HSPlatform, to = null;
-            if (e && e.action === 'join' && e.breakoutRoomUUID && P) to = P.zoomBreakoutCode(e.breakoutRoomUUID);
-            else if (e && e.action === 'leave') to = sessionStorage.getItem('hs-zoom-main');
-            if (to && to !== code) location.replace('/room/?' + to + '&in=zoom');
+            var P = window.HSPlatform;
+            var go = function (to) { if (to && to !== code) location.replace('/room/?' + to + '&in=zoom'); };
+            // The event's breakoutRoomUUID is the room's meeting UUID, not the
+            // breakoutRoomId the host's room list gives (measured December 10,
+            // 2026); getMeetingUUID inside the room gives that same id.
+            if (e && e.action === 'join' && P) Z.getMeetingUUID().then(function (u) { go(P.zoomBreakoutCode((u && u.breakoutRoomId) || e.breakoutRoomUUID)); }, function () { go(P.zoomBreakoutCode(e.breakoutRoomUUID)); });
+            else if (e && e.action === 'leave') go(sessionStorage.getItem('hs-zoom-main'));
           });
         } catch (e) {}
         // TEMPORARY (Z12 diagnosis): what this room is, as Zoom describes it here.
