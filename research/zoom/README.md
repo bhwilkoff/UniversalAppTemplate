@@ -590,3 +590,32 @@ before relying on it, and never change Minerva's account settings.
     settles around Zoom's prompt, so it's a small fix.
   - What a receiving participant sees still waits on the iPad.
 - Client back on Minerva after each meeting.
+
+### Tick 22 (December 10, 2026): Zoom's breakouts, part 1 (Z12)
+
+- Plan written: `Z12-zoom-breakouts.md`, from the live SDK types
+  (`createBreakoutRooms` names and assign, `configureBreakoutRooms`
+  close-after and countdown, assign by participantUUID, open and close,
+  `getBreakoutRoomList`, `onBreakoutRoomChange`). Each Zoom breakout room
+  gets its own room code, which stands where Meet's call links stood, so
+  the room server's linking, the room's question and board, sends, and Call
+  everyone back carry over unchanged. ADDON-DESIGN.md "In Zoom" rules 10
+  to 12.
+- Built, part 1:
+  - `HSPlatform.zoomBreakoutCode(roomId)` ("zz…", never a meeting's code;
+    6 platform tests pass).
+  - The room page in Zoom listens for `onBreakoutRoomChange`: on join it
+    opens the room's code; on leave, the meeting's code (kept in
+    `sessionStorage`).
+  - `room/index.html` loads `platform.js`. Suite 1459 pass.
+- Draft app: added `createBreakoutRooms`, `configureBreakoutRooms`,
+  `openBreakoutRooms`, `closeBreakoutRooms`, `changeBreakoutRoom`,
+  `assignParticipantToBreakoutRoom`, `getBreakoutRoomList`,
+  `broadcastVoiceToBreakoutRooms`, and the event `onBreakoutRoomChange`
+  (16 now).
+- Corrected: the method is **`createBreakoutRooms`** (plural), as the
+  Marketplace lists it. My tick-7 "correction" to the singular was wrong.
+  Matrix and plan fixed.
+- Next: check following alone (the host enters a room through Zoom's own
+  Breakout Rooms controls, and the app opens that room's page), then Send
+  to breakouts through the SDK.

@@ -29,3 +29,17 @@ test('the rooms Worker and the room page accept the code', () => {
   const rx = new RegExp(/const CODE = \/(.+?)\/;/.exec(worker)[1]);
   assert.ok(rx.test(P.zoomCode('74926846903')));
 });
+
+test('a Zoom breakout room makes its own Meet-shaped code starting with zz', () => {
+  const a = P.zoomBreakoutCode('8F3A2C1E-1111-2222-3333-444455556666');
+  assert.match(a, CODE);
+  assert.equal(a.slice(0, 2), 'zz');
+  assert.equal(a, P.zoomBreakoutCode('8F3A2C1E-1111-2222-3333-444455556666'));
+  assert.notEqual(a, P.zoomBreakoutCode('8F3A2C1E-1111-2222-3333-444455556667'));
+  assert.equal(P.zoomBreakoutCode(''), null);
+});
+test('a breakout code never equals a meeting code for real meeting numbers', () => {
+  for (const id of ['74926846903', '73652666613', '74973700044', '99999999999', '123456789']) {
+    assert.notEqual(P.zoomCode(id).slice(0, 2), 'zz');
+  }
+});

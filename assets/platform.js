@@ -16,8 +16,26 @@
     var c = 'z' + out;
     return c.slice(0, 3) + '-' + c.slice(3, 7) + '-' + c.slice(7);
   }
+  // A Zoom breakout room's code, from Zoom's breakoutRoomId (a string such as
+  // a UUID): "zz" and eight letters from a fixed hash, so it never equals a
+  // meeting's code (whose second letter stays near "a" for real meeting
+  // numbers) and every app in the same Zoom room lands in the same room.
+  function zoomBreakoutCode(roomId) {
+    var s = String(roomId == null ? '' : roomId).trim();
+    if (!s) return null;
+    var h = 2166136261 >>> 0, h2 = 5381 >>> 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h = Math.imul(h ^ c, 16777619) >>> 0;
+      h2 = (Math.imul(h2, 33) + c) >>> 0;
+    }
+    var n = BigInt(h) * 4294967296n + BigInt(h2), out = '';
+    for (var j = 0; j < 8; j++) { out = A[Number(n % 26n)] + out; n = n / 26n; }
+    var c2 = 'zz' + out;
+    return c2.slice(0, 3) + '-' + c2.slice(3, 7) + '-' + c2.slice(7);
+  }
   function inZoom() { return !!(root.zoomSdk && typeof root.zoomSdk.config === 'function'); }
-  var lib = { zoomCode: zoomCode, inZoom: inZoom };
+  var lib = { zoomCode: zoomCode, zoomBreakoutCode: zoomBreakoutCode, inZoom: inZoom };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.HSPlatform = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

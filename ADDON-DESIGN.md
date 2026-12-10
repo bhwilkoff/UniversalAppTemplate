@@ -969,3 +969,19 @@ not Meet's side panel plus a main stage everyone shares.
    (`sendAppInvitationToAllParticipants`). People with the Zoom app get
    Zoom's prompt; guests open it in Guest Mode; browser joiners still need
    the link (rule 5).
+10. **Breakouts are Zoom's own rooms** (Ben's choice). Send to breakouts, in
+    Zoom, as host, creates and opens Zoom breakout rooms through the SDK.
+    Each Zoom room gets its own room code from Zoom's room id
+    (`HSPlatform.zoomBreakoutCode`, "zz…"), and those codes stand where Meet's
+    call links stood, so the room's question, board, clock, sends, and Call
+    everyone back work unchanged. Each person's app follows them on
+    `onBreakoutRoomChange` and opens their room's page, then the meeting's
+    again on the way back. Plan: research/zoom/Z12-zoom-breakouts.md.
+11. **Rooms are assigned as in Meet:** planned groups, matched by name to
+    Zoom's participant list, else Zoom assigns about four to a room.
+    Letting learners choose a room is a later choice with a rule of its own.
+12. **Limits stay visible:** only the host (or a co-host on a paid plan) can
+    send people to rooms. A browser guest is moved by Zoom, but their tab
+    stays on the main room's page, and the rooms view says they weren't
+    seen in a room.
+

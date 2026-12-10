@@ -62,7 +62,19 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants'] }).then(function () {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange'] }).then(function () {
+        // Each person's app follows them into Zoom's breakout rooms
+        // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
+        // Zoom's room id, and the meeting's code again on the way back.
+        try {
+          if (code.slice(0, 2) !== 'zz') sessionStorage.setItem('hs-zoom-main', code);
+          Z.addEventListener('onBreakoutRoomChange', function (e) {
+            var P = window.HSPlatform, to = null;
+            if (e && e.action === 'join' && e.breakoutRoomUUID && P) to = P.zoomBreakoutCode(e.breakoutRoomUUID);
+            else if (e && e.action === 'leave') to = sessionStorage.getItem('hs-zoom-main');
+            if (to && to !== code) location.replace('/room/?' + to + '&in=zoom');
+          });
+        } catch (e) {}
         return Z.getUserContext();
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
