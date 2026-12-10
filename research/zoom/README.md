@@ -1073,3 +1073,18 @@ levels"; Z16 leads the backlog.
   Before Immersive could be pressed again the Mac's screen locked (13:36);
   the iPad learner showed only the host's tile. Z16b resumes when the screen
   is awake (the loop checks `CGSSessionScreenIsLocked` first).
+- **Measured, 13:36-13:37: Immersive puts the stage on the host's main
+  screen.** The panel asked (`not allowed: []`), Zoom answered
+  `{"message":"Success"}`, and the Mac's meeting window showed our stage in
+  its main area, full size, under a Zoom tab "My Human Shaped Dev": the
+  welcome ("The session is about to begin. With Ben Wilkoff"), the reaction
+  strip (emoji, Agree, Not sure, Disagree), and Take the stage down; the
+  panel beside it read "Stage: the welcome" and "Main stage · On". The
+  Meet shape, for the host. (The display had slept at 13:36; `caffeinate
+  -u` woke it, like a mouse move.)
+- **The iPad learner (Zoom mobile) saw only the host's tile.** Mobile Zoom
+  Apps have no Layers (its 8 APIs, tick 29), so Immersive does not reach a
+  phone or tablet learner. Open: does a desktop or web-client learner see
+  the canvas, and can they press on it? The next measurement, with a
+  browser learner in Zoom's web client (only one desktop Zoom runs on this
+  Mac).

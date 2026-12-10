@@ -46,7 +46,7 @@ reason.
 |---|---|---|---|---|---|---|
 | Leader's panel | Meet's side panel | Zoom side panel, the room page's panel (`open-room.js`) | ✅ | ✅ | ⏳ | T1 tick 11, 27, 31 (open room only; the cohort panel, `addon.js`, is not loaded in Zoom: Z15a) |
 | Learner's panel | Meet's side panel | Zoom side panel, the room page's panel | ✅ | ✅ | ⏳ | T1 tick 31 (iPad); one view, as a guest of an open room |
-| Each person's stage, the main screen | Meet's main stage (activity) | none since tick 37; Immersive built, unseen | ❌ | ❌ | ⏳ | Z16b |
+| Each person's stage, the main screen | Meet's main stage (activity) | host: Immersive canvas; learner: not yet | host ✅, learner ❌ | host ✅, learner ❌ | ⏳ | T1 tick 39: the host's meeting window shows the stage full size (tab "My Human Shaped Dev"); the iPad learner (mobile, no Layers) sees only the host's tile; desktop and web learners not yet measured |
 | A breakout room's page | the room's own Meet call | Zoom's breakout room, the room page with a `zz` code | ✅ | ✅ | ⏳ | T1 tick 27 (desktop), 31 (iPad) |
 | Phone and tablet | `/room/` in a browser (no add-on) | Zoom mobile app (installed app only) or `/room/` | ✅ | ✅ | ⏳ | T1 tick 29, 31; unpublished app installs only on its own account |
 | Browser guest | Meet in a browser, add-on | Zoom Web App has no Apps; `/room/` link from People | ✅ | ✅ | n/a | Copy link, T1 tick 11 (old bar); People tab placement 🔨 tick 37 |
@@ -60,7 +60,7 @@ reason.
 | Start a session (open room) | ✅ | ✅ | ⏳ | T1 tick 11, 31 |
 | Open a Drive session | 🔨 | ⏳ | ⏳ | Drive hand-off built (tick 35), unseen |
 | Run a cohort's session | ❌ | ❌ | ⏳ | Needs `addon.js` in Zoom (Z15a) and sign-in |
-| Open the main stage (Before you start, Main stage) | 🔨 | ⏳ | ⏳ | Immersive through the Zoom side (tick 37), unseen |
+| Open the main stage (Before you start, Main stage) | ✅ | ✅ | ⏳ | T1 tick 39: Zoom said Success; the stage filled the host's meeting window; Main stage reads On. Parity waits on learners seeing it |
 | Next, Back, the part's clock | ✅ | ✅ | ⏳ | T1 tick 11 (stage strip) |
 | Slides on the stage, Speaker notes | ✅ | ✅ | ⏳ | T1 tick 11 |
 | Ask a question; Read the answers; reveal; Pick for discussion; Ask it again | ✅ | ✅ | ⏳ | T1 tick 11 (ask, reveal); the rest T2 |
