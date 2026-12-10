@@ -859,6 +859,18 @@ python3 tools/win_run.py --only home,library
 - **`CopyPixels` returns each bitmap's native format.** A captured frame is
   RGBA, a decoded PNG is BGRA. Normalize both through one decode path, or
   the visual gate reports drift that does not exist.
+- **On a person's own PC, capture one app's window, never the desktop.**
+  `tools/win-window/winwin.py` (`list`, `shot`, `names`, `press`, `open`)
+  reads only the pixels of a window owned by the named process
+  (`PrintWindow` with `PW_RENDERFULLCONTENT`, which draws that window alone
+  even when covered, and measured working on a locked session), and presses
+  controls through UI Automation by name inside that process's windows. A
+  desktop capture once caught the owner's mail (December 10, 2026). A blank
+  window capture exits 1. A window wider than the display is cut at its edge.
+- **Send PowerShell on standard input.** The OpenSSH shell on Windows is cmd,
+  which cuts a command line at 8,191 characters; a longer `-EncodedCommand`
+  ran nothing and reported nothing. `powershell -Command -` with the script
+  on stdin has no such limit.
 
 ---
 

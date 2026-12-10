@@ -1,0 +1,212 @@
+"""See and drive ONE app's windows on a Windows PC over SSH, never the desktop.
+
+winbox.py photographs the whole screen. On a person's own PC that captures
+whatever else is open (December 10, 2026: a capture of the desktop caught a
+Gmail window), so this tool only ever reads the pixels of a window that
+belongs to the named process, using PrintWindow with PW_RENDERFULLCONTENT,
+which draws that window alone even when another window covers it. Clicks go
+through UI Automation by an element's name, inside that same process's
+windows. Nothing here types a password or touches another app.
+
+Every GUI step runs in the person's interactive session through a scheduled
+task with an Interactive principal (an SSH session is session 0, which has no
+visible desktop; see winbox.py run_in_console).
+
+    WIN_HOST=user@10.0.0.85 WIN_KEY=~/.ssh/key python3 tools/win-window/winwin.py check
+    ... list Zoom                      windows of Zoom: handle, size, title
+    ... shot Zoom out.png [--title T]  that window's own pixels, nothing else
+    ... names Zoom [--title T]         UI Automation names in that window
+    ... press Zoom "Join" [--title T]  invoke (or click) the element named so
+    ... open "zoommtg://..."           open a link with its registered app
+
+Exit status 2 means the session is locked: the capture would be the lock
+screen, and unlocking needs the person's password, which this never handles.
+"""
+import argparse
+import base64
+import os
+import subprocess
+import sys
+
+HOST = os.environ.get("WIN_HOST", "")
+KEY = os.path.expanduser(os.environ.get("WIN_KEY", "~/.ssh/win"))
+SSH = ["ssh", "-i", KEY, "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "LogLevel=ERROR"]
+REMOTE = "winwin"  # under the user's home on the PC
+
+
+def ps(script, timeout=120):
+    # On standard input, not the command line: the PC's SSH shell is cmd,
+    # which cuts a command line at 8,191 characters (measured: a longer
+    # -EncodedCommand ran nothing and said nothing).
+    return subprocess.run(SSH + [HOST, "powershell -NoProfile -NonInteractive -Command -"],
+                          input=script + "\n", capture_output=True, text=True, timeout=timeout)
+
+
+def locked():
+    r = ps("if (Get-Process LogonUI -ErrorAction SilentlyContinue) { 'LOCKED' } else { 'UNLOCKED' }", 60)
+    return "LOCKED" in r.stdout
+
+
+def home():
+    r = ps(f"$d = Join-Path $env:USERPROFILE '{REMOTE}'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $d", 60)
+    return r.stdout.strip().splitlines()[-1].replace("\\", "/")
+
+
+def interactive(body, timeout=120):
+    """Run PowerShell in the person's session; its output comes back as text."""
+    d = home()
+    script = f"$ErrorActionPreference='Continue'\n$out = '{d}/_out.txt'\ntry {{\n{body}\n}} catch {{ \"ERROR: $($_.Exception.Message)\" | Out-File -Append -Encoding utf8 $out }}\n"
+    b64 = base64.b64encode(script.encode("utf-8")).decode()
+    setup = f"""
+$d = '{d}'
+Remove-Item "$d/_out.txt" -ErrorAction SilentlyContinue
+[IO.File]::WriteAllBytes("$d/_task.ps1", [Convert]::FromBase64String('{b64}'))
+$n = 'WinWin'
+Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+$a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + "$d/_task.ps1" + '"')
+$p = New-ScheduledTaskPrincipal -UserId (whoami) -LogonType Interactive
+Register-ScheduledTask -TaskName $n -Action $a -Principal $p -Force | Out-Null
+Start-ScheduledTask -TaskName $n
+$end = (Get-Date).AddSeconds({timeout - 15})
+do {{ Start-Sleep -Milliseconds 700; $st = (Get-ScheduledTask -TaskName $n).State }} while ($st -eq 'Running' -and (Get-Date) -lt $end)
+Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+Get-Content "$d/_out.txt" -ErrorAction SilentlyContinue
+"""
+    return ps(setup, timeout), d
+
+
+WIN32 = r"""
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+public struct WR { public int L, T, R, B; }
+public class WW {
+  public delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out WR r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  public static List<IntPtr> Of(int[] pids) {
+    var got = new List<IntPtr>();
+    EnumWindows((h, p) => { int pid; GetWindowThreadProcessId(h, out pid);
+      if (IsWindowVisible(h) && Array.IndexOf(pids, pid) >= 0) got.Add(h); return true; }, IntPtr.Zero);
+    return got;
+  }
+  public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
+}
+'@
+function Windows-Of($proc, $title) {
+  $pids = @(Get-Process $proc -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  if (-not $pids.Count) { return @() }
+  [WW]::Of([int[]]$pids) | Where-Object {
+    $r = New-Object WR; [void][WW]::GetWindowRect($_, [ref]$r)
+    ($r.R - $r.L) -gt 80 -and ($r.B - $r.T) -gt 60 -and (-not $title -or [WW]::Title($_) -like "*$title*")
+  }
+}
+"""
+
+
+def cmd_list(a):
+    r, _ = interactive(WIN32 + f"""
+Windows-Of '{a.proc}' '' | ForEach-Object {{ $r = New-Object WR; [void][WW]::GetWindowRect($_, [ref]$r)
+  "$($_.ToInt64())`t$($r.R-$r.L)x$($r.B-$r.T)`t$([WW]::Title($_))" }} | Out-File -Encoding utf8 $out
+""")
+    print(r.stdout.strip() or "(no windows)")
+
+
+def cmd_shot(a):
+    r, d = interactive(WIN32 + f"""
+Add-Type -AssemblyName System.Drawing
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Sort-Object {{ $r = New-Object WR; [void][WW]::GetWindowRect($_, [ref]$r); -($r.R-$r.L)*($r.B-$r.T) }} | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$r = New-Object WR; [void][WW]::GetWindowRect($h, [ref]$r)
+$bmp = New-Object System.Drawing.Bitmap ($r.R-$r.L), ($r.B-$r.T)
+$g = [System.Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
+$ok = [WW]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc); $g.Dispose()
+$bmp.Save('{home()}/_shot.png')
+"OK $($r.R-$r.L)x$($r.B-$r.T) $ok $([WW]::Title($h))" | Out-File -Encoding utf8 $out
+""")
+    said = r.stdout.strip()
+    if not said.startswith("OK"):
+        print(said or "no answer from the PC"); return 1
+    got = subprocess.run(["scp", "-i", KEY, "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", f"{HOST}:{REMOTE}/_shot.png", a.out],
+                         capture_output=True, text=True, timeout=120)
+    if got.returncode:
+        print(got.stderr.strip()); return 1
+    # A blank capture is a broken capture, never a picture of the app.
+    try:
+        from PIL import Image
+        im = Image.open(a.out).convert("L"); lo, hi = im.getextrema()
+        if hi - lo < 8:
+            print(f"BLANK capture ({said}); fix the harness, do not read it"); return 1
+    except ImportError:
+        pass
+    print(said)
+    return 0
+
+
+UIA = r"""
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Uia-Root($h) { [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$h) }
+"""
+
+
+def cmd_names(a):
+    r, _ = interactive(WIN32 + UIA + f"""
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$all = (Uia-Root $h).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+$all | ForEach-Object {{ $n = $_.Current.Name; if ($n) {{ "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.','')`t$n" }} }} | Select-Object -Unique | Out-File -Encoding utf8 $out
+""", 150)
+    print(r.stdout.strip())
+
+
+def cmd_press(a):
+    name = a.name.replace("'", "''")
+    r, _ = interactive(WIN32 + UIA + f"""
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, '{name}')
+$e = (Uia-Root $h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
+if (-not $e) {{ 'NOTFOUND' | Out-File -Encoding utf8 $out; return }}
+$p = $null
+if ($e.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) {{ $p.Invoke(); 'INVOKED' | Out-File -Encoding utf8 $out; return }}
+if ($e.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) {{ $p.Toggle(); 'TOGGLED' | Out-File -Encoding utf8 $out; return }}
+if ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) {{ $p.Select(); 'SELECTED' | Out-File -Encoding utf8 $out; return }}
+'NOPATTERN' | Out-File -Encoding utf8 $out
+""", 150)
+    said = r.stdout.strip()
+    print(said or "no answer from the PC")
+    return 0 if said in ("INVOKED", "TOGGLED", "SELECTED") else 1
+
+
+def cmd_open(a):
+    url = a.url.replace("'", "''")
+    r, _ = interactive(f"Start-Process '{url}'; 'OPENED' | Out-File -Encoding utf8 $out")
+    print(r.stdout.strip())
+
+
+def main():
+    if not HOST:
+        print("Set WIN_HOST=user@address (and WIN_KEY)."); return 2
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check")
+    for n in ("list", "shot", "names", "press"):
+        p = sub.add_parser(n); p.add_argument("proc")
+        if n == "shot": p.add_argument("out")
+        if n == "press": p.add_argument("name")
+        if n != "list": p.add_argument("--title")
+    p = sub.add_parser("open"); p.add_argument("url")
+    a = ap.parse_args()
+    if locked():
+        print("LOCKED: the PC shows its lock screen; unlocking needs the person's password, which this never handles.")
+        return 2
+    if a.cmd == "check":
+        print("UNLOCKED, reachable"); return 0
+    return {"list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
