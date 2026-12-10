@@ -865,3 +865,14 @@ finding; then a second Zoom account for the learner.
   flag is set only from Zoom's mobile config). The suite's word checks
   caught the first, longer wording (27 words; "Apps" in the panel); suite
   1460 pass. Verify on the iPad in the next meeting.
+- Verified on the iPad in the real meeting (11:53-11:55): the room list
+  read "Go to your room · Room 1 · 10:00 left · Zoom moves you there and
+  closes this; reopen Human Shaped Dev in your room", and after Call
+  everyone back the card read "Come back to the main call · The time in
+  the rooms is up · Zoom brings everyone back when the rooms close, and
+  closes this; reopen Human Shaped Dev there." Zoom's own "Breakout rooms
+  will close in 58 seconds · Leave now" sits over it.
+- The stall reproduced: Leave now, then "Leaving breakout room..." for
+  30 s and more. Twice now, both with host and learner on the same Zoom
+  account. Next: the same cycle with the iPad on another account (no app)
+  to tell same-account from app.
