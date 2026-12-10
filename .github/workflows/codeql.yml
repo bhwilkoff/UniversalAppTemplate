@@ -1,0 +1,30 @@
+# Static analysis of the site's JavaScript and the Workers with GitHub's free
+# CodeQL, on the site branch itself (the repository's one-click setup scans
+# only the default branch, the template). Ben chose it December 10, 2026, for
+# Zoom's Request to Share (research/zoom/Z14-request-to-share.md). Results
+# show under the repository's Security tab.
+name: CodeQL (site)
+on:
+  push:
+    branches: [site]
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: site
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          paths-ignore: |
+            assets/vendor
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: site
