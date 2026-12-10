@@ -152,7 +152,7 @@
     if (v.mainUrl) acts.appendChild(link('Back to the main call', 'primary', v.mainUrl, { rank: 3 }));
     // In Zoom, Zoom closes its rooms and brings everyone back itself
     // (ADDON-DESIGN.md, "In Zoom", rule 10); a person can also leave early.
-    else if (/[?&](in|from)=zoom(&|$)/.test(location.search)) acts.appendChild(el('p', 'small', 'Zoom brings everyone back when the rooms close, or choose Leave room in Zoom.'));
+    else if (/[?&](in|from)=zoom(&|$)/.test(location.search)) acts.appendChild(el('p', 'small', window.HSZoomMobile ? 'Zoom brings everyone back when the rooms close, and closes this; reopen Human Shaped Dev there.' : 'Zoom brings everyone back when the rooms close, or choose Leave room in Zoom.'));
     else acts.appendChild(el('p', 'small', 'Go back to the session’s own Meet call.'));
     box.appendChild(acts);
     if (v.inRoom && !/[?&](in|from)=zoom(&|$)/.test(location.search)) box.appendChild(el('p', 'small', 'Then leave this room.'));

@@ -847,7 +847,7 @@
         li.appendChild(el('strong', null, bk && bk.rooms[i] ? bk.rooms[i].name : 'Room ' + (i + 1)));
         var names = g.members.map(function (id, k) { return id === you ? null : (g.names && g.names[k]) || personName(id); }).filter(function (x) { return x !== null; });
         li.appendChild(el('span', 'small', names.length ? (host ? '' : 'With ') + names.join(', ') : !host && i === mineAt ? 'Just you' : 'No one yet'));
-        if (IN_ZOOM) li.appendChild(el('span', 'small', host ? 'Visit from Zoom’s Breakout Rooms' : 'Zoom moves you there'));
+        if (IN_ZOOM) li.appendChild(el('span', 'small', host ? 'Visit from Zoom’s Breakout Rooms' : window.HSZoomMobile ? 'Zoom moves you there and closes this; reopen Human Shaped Dev in your room.' : 'Zoom moves you there'));
         else li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'tonal small' : 'primary', host ? null : { rank: 3 }));
         ol.appendChild(li);
       });

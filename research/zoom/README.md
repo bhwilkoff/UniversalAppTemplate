@@ -851,3 +851,17 @@ Next: on mobile, the room page should say before a move that Zoom will
 close it and how to reopen it (Apps, Human Shaped Dev); then the layout
 finding; then a second Zoom account for the learner.
 
+
+### Tick 32 (December 10, 2026): the mobile room move, said on screen
+
+- The iPad's "Leaving breakout room..." never cleared (over 8 minutes);
+  relaunching Zoom with the meeting link put it back in the main meeting.
+  Recorded as observed; not yet tried with two Zoom accounts.
+- Built: when Zoom reports its mobile client (`config` gives product
+  "mobile"), the learner's breakout line reads "Zoom moves you there and
+  closes this; reopen Human Shaped Dev in your room", and the back card
+  "Zoom brings everyone back when the rooms close, and closes this; reopen
+  Human Shaped Dev there." Desktop Zoom and Meet keep their lines (the
+  flag is set only from Zoom's mobile config). The suite's word checks
+  caught the first, longer wording (27 words; "Apps" in the panel); suite
+  1460 pass. Verify on the iPad in the next meeting.
