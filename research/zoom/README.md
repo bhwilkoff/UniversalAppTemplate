@@ -1,0 +1,97 @@
+# Human Shaped Sessions on Zoom: the parity loop
+
+Started December 10, 2026. Ben asked:
+
+> The big thing I'd like to start exploring is the ability to implement all
+> that we have done in Google Meet, but on the Zoom platform. Ideally we would
+> create a parity matrix for every feature we have and we would attempt to
+> create an equivalent feature within the zoom ecosystem. This would require
+> extensive research for how Zoom does its own add-ons (likely called something
+> different) and it would require us to set up new developer accounts and
+> capabilities. Likely, there are some capabilities we have for running
+> sessions in Google Meet that we won't be able to replicate on Zoom and there
+> may be new options and features that we could build specifically for the
+> Zoom platform. I'd like to learn what is possible and what it would take to
+> build, keeping the $0 requirement for our work. Likely you will need a loop
+> in order to complete this research and buildout.
+
+## Rules every tick follows
+
+- Read this file first; do the next unchecked item (or one coherent part of
+  it); record what was found, built, and verified in the tick log at the
+  bottom; commit and push.
+- Research cites the source: every claim about Zoom names the official doc
+  page (developers.zoom.us, support.zoom.com, marketplace) it came from, or
+  says "measured" with what was seen. A guess is labeled a guess.
+- $0, for us and for a leader with a free (Basic) Zoom account. Any Zoom
+  feature that needs a paid plan, a paid API, or a paid add-on is marked so in
+  the matrix with the plan it needs, never quietly assumed.
+- One panel everywhere: Zoom gets the same panel modules behind a platform
+  seam (what Meet's SDK does, Zoom's SDK does), never a second copy of the
+  panel.
+- Before any feature: `learning-orientation-design`. Before any Zoom UI: a
+  rule in `ZOOM-DESIGN.md` (written once the first prototype runs) or in
+  `ADDON-DESIGN.md`.
+- Verified means seen working in a real Zoom meeting with two accounts.
+  "Tests pass" is not verified.
+- Creating accounts, installing the Zoom app, and anything with a password or
+  code are Ben's (asked under Waiting on Ben, multiple choice, recommendation
+  first). The loop keeps researching while it waits.
+- Only my own windows; never record or capture the display.
+- Sip, don't chug: one background agent at most.
+
+## Backlog
+
+Research (each its own file in `research/zoom/`):
+
+- [ ] Z1. Inventory every Meet feature we have (from `ADDON-DESIGN.md`,
+      `PLAN-DESIGN.md`, `SESSION-DESIGN.md`, the breakouts, open rooms, Drive
+      session file, board, slides, models, video, recording, captions,
+      attendance, phones room page, calendar) into `ZOOM-PARITY.md`: one row
+      per feature, what it does for learners and leaders, and which Meet API
+      it rests on.
+- [ ] Z2. Zoom's platform, from the official docs: Zoom Apps (the in-meeting
+      app; the Apps SDK and its capability list, Collaborate mode, Immersive
+      mode / Layers, camera mode, app invitations), the Meeting SDK, Video SDK,
+      Realtime Media Streams, REST APIs and webhooks (breakout rooms, polls,
+      recordings, transcripts, participants), Zoom Whiteboard, Docs, Team Chat
+      apps, the Marketplace review, and what each costs. Which work on the
+      desktop client, mobile, and the web client.
+- [ ] Z3. $0 audit: what a free Basic account can and cannot do (meeting
+      length, breakout rooms, cloud recording, transcripts, polls, Zoom Apps),
+      and what the developer account and Marketplace listing cost.
+- [ ] Z4. Map every `ZOOM-PARITY.md` row: same, partial (what is lost), not
+      possible (the measured or documented reason), with the Zoom API named.
+- [ ] Z5. Zoom-only opportunities: what Zoom offers that Meet does not, and
+      the learner-centered version of each for us.
+- [ ] Z6. What it would take: the platform seam, hosting (Zoom's required
+      headers on the home URL; GitHub Pages cannot set headers), sign-in, the
+      build order, and the effort per row. Written as a plan Ben can choose
+      from.
+
+Build (each: design rule first, build, test in a real Zoom meeting, log):
+
+- [ ] Z7. Accounts and tools (waits on Ben): a Zoom account and developer
+      access, the Zoom desktop client on this Mac, and a second account for a
+      learner.
+- [ ] Z8. Hello panel: our panel loads as a Zoom App in a real meeting, knows
+      the meeting and the person's role.
+- [ ] Z9+. Features in the order Z6 ranks them, each verified in a real
+      meeting.
+
+## Waiting on Ben
+
+(none open)
+
+Answered December 10, 2026:
+
+- Zoom developer identity: **benwilkoff@gmail.com**, through Sign in with
+  Google.
+- Tools: Ben said "I have the zoom app and an benwilkoff@gmail.com account and
+  a ben.wilkoff@minerva.edu account already." So the Zoom desktop app is
+  installed, benwilkoff@gmail.com is the leader, and the Minerva account can
+  join as a second person. The Minerva account belongs to Minerva's Zoom, so
+  our unpublished app is never installed on it without asking; a second
+  person on the web client in a Chrome profile is the fallback.
+
+## Tick log
