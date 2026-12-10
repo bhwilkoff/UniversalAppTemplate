@@ -1330,3 +1330,17 @@ Windows harness waits for the single test pass (Z19e).
 - Suite 1466 pass. Meet unchanged (`o.zoom` only in Zoom; the new link shape
   is additive).
 
+### Tick 48 (December 10, 2026, 3:40 to 4:15 PM): the Windows learner's harness
+
+- Template `tools/win-window/winwin.py` (commit `3cc6e8aa8` there): only the
+  named process's windows are ever read (PrintWindow, full content) or
+  pressed (UI Automation by name); never the desktop. Measured on the PC: the
+  session is locked (LogonUI), yet `list Zoom` found "Zoom Workplace"
+  (1312x720, signed out) and `shot` returned that window alone (seen). The
+  PC's display is 1080 wide, so the window's right edge is cut.
+- Found: cmd on the PC cuts a command at 8,191 characters, which silently ran
+  nothing; scripts now go over standard input.
+- Next (Z19e): one meeting, Mac leader (host, gmail), iPad learner, PC guest
+  learner by `zoommtg://` link; measure whether a locked PC still joins and
+  takes UI Automation presses before asking Ben to unlock it.
+
