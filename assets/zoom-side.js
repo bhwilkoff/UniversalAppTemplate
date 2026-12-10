@@ -63,7 +63,7 @@
             if (u && (u.role === 'host' || u.role === 'coHost')) { host = true; if (root.HSZoomRooms) root.HSZoom = Object.assign({ host: true }, root.HSZoomRooms(Z)); }
             // runningContext doesn't say Collaborate runs in the copy it opens
             // (measured December 10, 2026), so the copy asks.
-            return Z.getCollaborateContext().then(function (c) { if (c && (c.collaborateId || c.initialUserUuid || c.collaborateUuid)) { changed(true); shared(); } });
+            return Z.callZoomApi('getCollaborateContext').then(function (c) { if (c && (c.collaborateId || c.initialUserUuid || c.collaborateUuid)) { changed(true); shared(); } });
           }).catch(function () {});
           // A wrapper, never the SDK itself: resolving with zoomSdk makes the
           // promise call Zoom's "then", which never returns (tick 39).
@@ -97,7 +97,7 @@
             if (collaborating) return Promise.resolve({ already: true });
             return Z.startCollaborate({ shareScreen: true }).then(function (r) { w.changed(true); w.wide(); w.shared(); return r; }, function (e) {
               // Already running, in a copy that missed it: that is the stage up.
-              return Promise.resolve(Z.getCollaborateContext()).then(function (c) { if (!c) throw e; w.changed(true); w.shared(); return { already: true }; }, function () { throw e; });
+              return Promise.resolve(Z.callZoomApi('getCollaborateContext')).then(function (c) { if (!c) throw e; w.changed(true); w.shared(); return { already: true }; }, function () { throw e; });
             });
           },
           endActivity: function () { return Z.endCollaborate().then(function () { w.changed(false); }); }

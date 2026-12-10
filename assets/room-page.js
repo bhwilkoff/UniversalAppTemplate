@@ -95,7 +95,9 @@
         shared = function () {
           if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640 || asked) return;
           asked = true;
-          Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function () {
+          console.log('[room-page] asking for the sidecar');
+          Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function (r) {
+            console.log('[room-page] sidecar: ' + JSON.stringify(r));
             document.body.classList.add('zoom-shared');
           }, function (e) { asked = false; console.log('[room-page] sidecar refused: ' + (e && e.message)); });
         };
@@ -112,9 +114,11 @@
         // The copy Collaborate opens as the leader's meeting tab doesn't learn
         // from runningContext that Collaborate runs (measured December 10,
         // 2026: it said Stage: closed, and a second start timed out), so it asks.
-        Promise.resolve().then(function () { return Z.getCollaborateContext(); }).then(function (c) {
+        Promise.resolve().then(function () { return Z.getRunningContext(); }).then(function (r) { console.log('[room-page] running context: ' + JSON.stringify(r)); }, function (e) { console.log('[room-page] running context refused: ' + (e && e.message)); });
+        Promise.resolve().then(function () { return Z.callZoomApi('getCollaborateContext'); }).then(function (c) {
+          console.log('[room-page] collaborate context: ' + JSON.stringify(c));
           if (c && (c.collaborateId || c.initialUserUuid || c.collaborateUuid)) { stageChanged(true); shared(); }
-        }).catch(function () {});
+        }, function (e) { console.log('[room-page] collaborate context refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message })); });
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -185,7 +189,7 @@
           }, function (e) {
             console.log('[room-page] collaborate refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message }));
             // Already running (a copy that missed it): that is the stage up.
-            return Promise.resolve(Z.getCollaborateContext()).then(function (c) {
+            return Promise.resolve(Z.callZoomApi('getCollaborateContext')).then(function (c) {
               if (!c) throw e;
               collaborating = true; window.dispatchEvent(new Event('hs-zoom-stage')); shared(); return { already: true };
             }, function () { throw e; });
