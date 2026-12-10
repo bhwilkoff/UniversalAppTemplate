@@ -89,6 +89,12 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 - [ ] Z14. Request to Share, started now (Ben's choice): the privacy policy
       and security answers Zoom asks for, drafted for Ben to read, and the
       request filed only with his yes.
+- [ ] Z14c. Move the operator keys still in `~/.humanshaped` files into the
+      Keychain, as the Cloudflare token was (Ben: Move them to Keychain).
+- [ ] Z14d. The privacy page and the security write-up gain the numbers in
+      one commit (Ben: Set common defaults): 72 hours to report an
+      incident, critical flaws fixed in 2 days, high in 7, the rest in 30,
+      and access requests answered within 30 days.
 - [ ] Z14b. Before filing (mine): triage CodeQL's 29 open alerts on the
       site branch, then run npm audit, osv-scanner, and a passive ZAP
       baseline against our own Zoom Worker. Reports go in
@@ -98,16 +104,12 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 - **Z14, from the rewrite** (`Z14-request-to-share.md`, now cited to the
   record):
-  - The write-up says secrets are kept outside the repository. Most are in
-    the Keychain, but a few operator keys are still files in
-    `~/.humanshaped` (tools/doctor.sh). Move them into the Keychain, or
-    keep the wording "outside the repository"?
   - Is two-factor sign-in on for the GitHub, Cloudflare, Supabase, Google
     Cloud, and Zoom admin accounts? The record doesn't say.
-  - The record never set three numbers Zoom's forms ask about: how soon
-    people are told of an incident, fix times by severity, and how soon
-    access requests are answered. Set them, or leave them out?
   - The final yes to file, after Z14b.
+
+Answered December 10, 2026, on Z14 (second round): operator keys **Move
+them to Keychain (Recommended)**; numbers **Set common defaults**.
 
 Answered December 10, 2026, on Z14:
 - Company: **Learning is Change, Inc.**
