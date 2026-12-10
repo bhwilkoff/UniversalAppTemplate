@@ -110,17 +110,17 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       like an approach that will take a huge number of tokens and multiple
       days worth of testing").** Build all of these, with the suite green and
       Meet untouched, before any meeting test:
-  - [ ] Z19a. Each copy is the whole session view: in Zoom the room page
+  - [x] Z19a (built, `848f81e99`; seen rendering at 420 and 1,000 wide). Each copy is the whole session view: in Zoom the room page
         shows the stage and the panel together when the copy is wide
         (expanded, popped out, the main meeting window: stage left, panel
         right; a phone or tablet: stage above panel), and in the narrow right
         panel offers to open wide (`expandApp`).
-  - [ ] Z19b. Collaborate: the leader's Main stage starts it
+  - [x] Z19b (built, `848f81e99`). Collaborate: the leader's Main stage starts it
         (`startCollaborate`), everyone's copy joins and opens wide
         (`onCollaborateChange`, `joinCollaborate`, `expandApp`); Close the
         stage ends it; the panel's Main stage row reads its state. The
         `shareApp` step comes out (it shared the leader's panel).
-  - [ ] Z19c. Marketplace: Collaborate mode and its APIs, `expandApp`,
+  - [x] Z19c (done in the Marketplace: Collaborate mode on, with its screen-sharing fallback, start and join immediately; `startCollaborate`, `endCollaborate`, `joinCollaborate`, `leaveCollaborate`, `getCollaborateContext`, the sidecar pair, `expandApp`, event `onCollaborateChange`). Marketplace: Collaborate mode and its APIs, `expandApp`,
         `appPopout` (Collaborate goes to Zoom's review, as Ben expects).
   - [ ] Z19d. The add-on's own panel in Zoom (cohort sessions): addon.js
         behind a Zoom side adapter, with sign-in through the browser hand-off
@@ -1211,3 +1211,30 @@ levels"; Z16 leads the backlog.
   check said "locked" on an open desktop. Next: a window-only capture of
   Zoom on the PC, and UI Automation to drive it, then the guest learner
   test against the model.
+
+### Tick 43 (December 10, 2026, 2:55 to 3:25 PM): building the model (Z19a-c)
+
+Ben: "building the features fully before we start doing the testing." The
+Windows harness waits for the single test pass (Z19e).
+- Z19a: in Zoom the room page holds its stage again; wide (40rem and up:
+  expanded, popped out, the main meeting window) the stage is large beside
+  the panel, narrow (the right panel) the panel alone, on a phone or tablet
+  the stage above the panel. Rendered live at 420 and 1,000 wide in my own
+  tab: as designed (at 1,000 the stage column is under 640, so the stage is
+  scaled with black below; an expanded copy is wider).
+- Z19b: the leader's Main stage starts Collaborate (`startCollaborate`, with
+  the screen-share fallback) and opens the leader's copy wide; a copy that
+  joins (`onCollaborateChange`, or `runningContext` "inCollaborate") opens
+  wide; the Main stage row reads Collaborate's state. `shareApp` removed.
+  The three open-room changes are gated on a Collaborate side that only
+  Zoom's room page passes. Suite 1462 pass.
+- Z19c: Marketplace Collaborate mode and APIs enabled (above).
+- Found: Zoom's docs say Collaborate is not for guests, so the PC joining
+  signed out will get Collaborate's fallback share of the leader's copy, not
+  its own copy. `startCollaborateSidecar` exists (SDK 0.16.22 changelog;
+  `onCollaborateChange` reports "end-sidecar") but is undocumented beyond
+  that; measure in Z19e, don't build on it.
+  ([changelog](https://developers.zoom.us/changelog/zoom-apps/0.16.22),
+  [forum](https://devforum.zoom.us/t/zoom-apps-startcollaborate-doesnt-change-the-runningcontext-to-incollaborate/129204))
+- Next: Z19d, the add-on's own panel in Zoom for cohort sessions.
+
