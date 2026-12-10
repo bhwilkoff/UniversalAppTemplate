@@ -200,6 +200,15 @@ notes** (only the people who can edit the file see them; they never reach
 the stage). Slides keep theirs as each slide's spoken words in the slide studio, so a slides part has no second notes field. Words on screens follow session-content-rules: a title that
 states the one point, a few short lines at most.
 
+### What to open during a part (E4, December 9, 2026)
+
+Ben, December 9, 2026: "we should leverage everything we can from our newfound scopes for Google Drive" (E4: Google's picker to attach Drive items to Before the session and to parts). Before the session already has What to open before (A2). Each part now has the same thing for its own minutes, **Open during this part**, under the part's own fields:
+
+- The same rows as What to open before, one component for both: each Drive item or link with its kind's icon (link, presentation, table, image, video, folder, or a document), its name opening it in a new tab, and Remove; then Add from Drive (Google's picker, several at once, `drive.file`; a file is shared as its owner left it) and a web-address field with Add.
+- At most 6 a part. Kept in the file as the part's `open: [{ kind, name, url, id? }]`, the same shape as the session's pre-work items.
+- Nothing is put on anyone's stage by it. A learner opens an item in their own tab when the part asks for it, which keeps the choice theirs; the leader shows something to everyone with Show a website or the part's own kind.
+- The invitation does not list these; only What to open before goes out ahead.
+
 ## Words
 
 - Field labels are what the field holds, three words at most: Title, What

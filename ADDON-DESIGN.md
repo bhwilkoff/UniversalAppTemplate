@@ -370,6 +370,15 @@ Ben, December 4, 2026: "I don't know why we continue to use the language of 'sho
 8. **An open room keeps no app or repository pitch:** its lobby, a guest's panel, and its closing stage invite people to use the tools in their own call, and nothing else. That invitation, Use it in your own call, goes to `/meet/`, Sessions in Google Meet (PAGES.md), from `PanelWords` `endHref`. Keeping slides is Drive's (Keep them in your Drive); the GitHub keeping and the GitHub username lookup left the open room, and a pasted link to an account or repository still works.
 9. **No phone.** The way in for anyone without the add-on says Without the add-on.
 
+## Open during this part (E4, December 9, 2026)
+
+A part from a Drive session that holds items to open (PLAN-DESIGN.md, "What to open during a part") shows them while it is the part on now, and only then, in both panels:
+
+1. **A learner's panel** gets one group under what to do now, **Open during this part**, with each item as a row: its kind's icon and its name, opening it in a new tab. No count, no caption. It goes when the part changes.
+2. **The leader's card** shows the same rows inside the part's own section, so the leader can open what learners are opening. No stage action of its own: Show a website stays the way to put a page on everyone's stage.
+3. One row component for pre-work and part items, in the editor and both panels (`OpenItems` or the existing pre-work row), so an item looks the same wherever it appears.
+4. A cohort session's parts (database scenes) do not have this yet; it is a Drive session's part field. Parity with cohort scenes waits until a cohort editor can attach items.
+
 ## Open rooms' tools in cohort sessions
 
 Ben, November 11, 2026: "I want you to bring everything in from our work on open rooms. There is no reason to wait until after the session, as I want to test the items we worked on for open rooms within the session."
