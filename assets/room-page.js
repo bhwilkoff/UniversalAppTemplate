@@ -40,7 +40,7 @@
     zoomReady.catch(function () {});
     window.HSZoomRoom = {
       isHost: function () { return zoomHost; },
-      invite: function () { return zoomReady.then(function (Z) { return Z.sendAppInvitationToAllParticipants(); }); },
+      invite: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.sendAppInvitationToAllParticipants(); }); },
       // Zoom's in-meeting browser refuses navigator.clipboard (measured
       // December 10, 2026), so the older copy command is tried next, and if
       // that fails too the link sits selected in a box for Cmd+C.
@@ -72,7 +72,10 @@
         // What Zoom does not allow this app yet (config's unsupportedApis), so a
         // refusal can say which, rather than wait without a word.
         zoomOff = (cfg && cfg.unsupportedApis) || [];
-        readyZ(Z);
+        // A wrapper, never the SDK itself: Zoom's SDK answers any property as an
+        // API, so resolving with it made the promise call Zoom's "then", which
+        // never came back (measured in diagnostics, December 10, 2026).
+        readyZ({ sdk: Z });
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -145,7 +148,7 @@
   var zoomSide = inZoom ? {
     hostOnly: true, canDownload: true,
     startActivity: function () {
-      return zoomReady.then(function (Z) {
+      return zoomReady.then(function (w) { var Z = w.sdk;
         if (!zoomHost) throw new Error('In Zoom, the host puts the stage on everyone’s screen');
         if (zoomOff.indexOf('runRenderingContext') >= 0) throw new Error('Zoom does not allow this app to use its Immersive view yet');
         console.log('[room-page] asking Zoom for Immersive; not allowed: ' + JSON.stringify(zoomOff));
@@ -154,7 +157,7 @@
       });
     },
     notifyMainStage: function () { return Promise.resolve(); },
-    endActivity: function () { return zoomReady.then(function (Z) { return Z.closeRenderingContext(); }); }
+    endActivity: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.closeRenderingContext(); }); }
   } : null;
   window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, name: '', toStage: function (k, data) {
     var m = R.toRoomPage(k, data);
