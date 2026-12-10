@@ -94,7 +94,7 @@ possible** (documented or measured reason), **Zoom-only** (new).
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 5.1 | Send to breakouts | Rooms as separate Meet calls the leader creates and sends people to | REST `spaces` (Meet's own breakouts are closed to add-ons) | **same**: Zoom's own rooms: `createBreakoutRooms`, `openBreakoutRooms` (host only); one call, no separate calls; Basic includes breakouts |
+| 5.1 | Send to breakouts | Rooms as separate Meet calls the leader creates and sends people to | REST `spaces` (Meet's own breakouts are closed to add-ons) | **same**: Zoom's own rooms: `createBreakoutRoom`, `openBreakoutRooms` (host only); one call, no separate calls; Basic includes breakouts |
 | 5.2 | Room assignment | Rooms of about four, or planned groups | Ours | **same**: our groups via `assignParticipantToBreakoutRoom` (one per call, host only), IDs from `getMeetingParticipants`; REST pre-assign by email (plan unconfirmed) |
 | 5.3 | Call back | Everyone back to the main call at a set time | Ours | **same**: `closeBreakoutRooms` (host only), at our set time |
 | 5.4 | Room's question travels | Each room gets the part's prompt and board | Ours | **partial**: app stays loaded across room moves, prompt and board ride ours by room `meetingUUID`; no Collaborate in rooms; app in rooms desktop only |
@@ -212,7 +212,7 @@ Every claim traces to `Z2-zoom-platform.md` section 6 and its SDK tables;
 
 | # | Feature | What it could do for learners | Zoom API | Cost |
 |---|---|---|---|---|
-| 9.1 | Zoom's own breakout rooms from the panel | Groups form from what learners said or chose, and learners can pick a room themselves; moving is instant and the room's prompt and board stay with them | `createBreakoutRooms`, `assignParticipantToBreakoutRoom`, `openBreakoutRooms`, `closeBreakoutRooms`, `changeBreakoutRoom`, `onBreakoutRoomChange` | Free (breakouts on Basic, measured); host only; desktop for most calls |
+| 9.1 | Zoom's own breakout rooms from the panel | Groups form from what learners said or chose, and learners can pick a room themselves; moving is instant and the room's prompt and board stay with them | `createBreakoutRoom`, `assignParticipantToBreakoutRoom`, `openBreakoutRooms`, `closeBreakoutRooms`, `changeBreakoutRoom`, `onBreakoutRoomChange` | Free (breakouts on Basic, measured); host only; desktop for most calls |
 | 9.2 | Voice into every room | The leader gives one time check or a follow-up question to every room at once, so groups keep talking instead of waiting for a visit | `broadcastVoiceToBreakoutRooms` | Free; host only; desktop only |
 | 9.3 | Immersive scenes (Layers) | A builder appears beside their running app while they show it, or each group's faces sit next to their board, so the class sees people with their work | `runRenderingContext` (immersive), `drawParticipant`, `drawWebView` | Free (unconfirmed on Basic; Immersive View is on, measured); only the host starts it |
 | 9.4 | Camera mode | A learner presenting carries their app's name and the one question they want feedback on in their own video, so every viewer knows what to answer | `runRenderingContext` (camera), `drawWebView`, `drawImage` | Free (unconfirmed on Basic); anyone, own video only |
