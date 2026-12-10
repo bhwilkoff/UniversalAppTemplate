@@ -82,7 +82,7 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       measured.
 - [ ] Z10. Step 2, bring everyone in: Collaborate mode, the invitation to
       all, and what a learner without the app sees.
-- [ ] Z11. Step 3, asking and the board in Zoom's panel and popped out.
+- [x] Z11. Step 3, asking and the board in Zoom's panel and popped out.
 - [ ] Z12. Step 4, breakouts with Zoom's own rooms (Ben's choice).
 - [ ] Z13. Step 5, records: attendance on a free host; what the paid
       Minerva account adds, only if Minerva allows the app.
@@ -567,3 +567,26 @@ before relying on it, and never change Minerva's account settings.
     wording checks `in` or `from`.
   - Suite 1457 pass. ADDON-DESIGN.md "In Zoom" rules 5 and 9 updated.
 - Z11 stays open until the bar is seen in Zoom.
+
+### Tick 21 (December 10, 2026)
+
+- **Z11 verified** (real meetings on the free host, desktop client):
+  - Narrow side panel: the `room-zoom-bar` sits at the top of the panel,
+    and the stage keeps its third.
+  - Popped out and maximized: the stage fills the left side and the bar
+    sits at the top of the panel. The squashed stage from tick 20 is gone.
+  - **Copy link for browser guests** shows "Link copied"; `pbpaste`
+    returned `https://humanshaped.org/room/?zaj-pnya-ure&from=zoom`. So the
+    older copy command works in Zoom's in-meeting browser where
+    `navigator.clipboard` is refused.
+- **Z10, the invitation, host side, measured:**
+  - The first press of **Invite everyone to open this** brings up Zoom's
+    own prompt to the host: "Human Shaped Dev wants to send an invitation
+    to all meeting participants" (Allow or Don't allow). Ben said Allow.
+  - The first meeting had ended by then ("ended due to inactivity", after
+    60 minutes alone). In a new meeting, Allow, and then Zoom's notice:
+    "You invited everyone to use Human Shaped Dev".
+  - Our button never showed "Invitation sent". The SDK's promise likely
+    settles around Zoom's prompt, so it's a small fix.
+  - What a receiving participant sees still waits on the iPad.
+- Client back on Minerva after each meeting.
