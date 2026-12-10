@@ -28,11 +28,16 @@
           // to Zoom's sidecar (Ben, December 10, 2026: "Stage only while
           // shared"); only once the sidecar opens, or the leader loses the panel.
           var host = false;
+          var asked = false;
+          // The copy that starts Collaborate turns wide afterward (Zoom moves it
+          // into the meeting tab), so it asks for the sidecar when it does.
+          root.addEventListener('resize', function () { if (collaborating && !asked && root.innerWidth >= 640) shared(); });
           var shared = function () {
-            if (!host || mobile || root.innerWidth < 640) return;
+            if (!host || mobile || root.innerWidth < 640 || asked) return;
+            asked = true;
             Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function () {
               document.documentElement.classList.add('zoom-shared');
-            }, function (e) { console.log('[zoom-side] sidecar refused: ' + (e && e.message)); });
+            }, function (e) { asked = false; console.log('[zoom-side] sidecar refused: ' + (e && e.message)); });
           };
           try {
             Z.addEventListener('onCollaborateChange', function (e) {

@@ -86,11 +86,18 @@
         // in the right panel) and the shared copy shows the stage alone (Ben,
         // December 10, 2026: "Stage only while shared"). Only once the sidecar
         // opens: without it the leader would lose their panel.
+        // The copy that starts Collaborate is still the narrow right panel
+        // when it starts, and Zoom then widens that same copy into the
+        // meeting tab (measured December 10, 2026), so a copy that turns wide
+        // while Collaborate runs asks then; the sidecar copy stays narrow.
+        var asked = false;
+        window.addEventListener('resize', function () { if (collaborating && !asked && window.innerWidth >= 640) shared(); });
         shared = function () {
-          if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640) return;
+          if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640 || asked) return;
+          asked = true;
           Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function () {
             document.body.classList.add('zoom-shared');
-          }, function (e) { console.log('[room-page] sidecar refused: ' + (e && e.message)); });
+          }, function (e) { asked = false; console.log('[room-page] sidecar refused: ' + (e && e.message)); });
         };
         try {
           Z.addEventListener('onCollaborateChange', function (e) {
