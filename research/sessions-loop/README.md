@@ -1665,7 +1665,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **D1.** "Each part its own board" (Ben, December 5). *(Verified December 9 in call zqd-ortv-bja: two Draw together parts opened their own boards, Two columns and then Timeline. Marks carrying across boards were not tried.)*
 - [x] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5). *(Verified live December 9: the leader's chip read "1 open" with one learner tab.)*
 - [x] **D3.** *(Seen in a real call, December 9, L2-77.)* Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
-- [ ] **H7.** Open room question part: no Ask it again after Close, and Close on the card beside the bar's Close the question (found in L2-77).
+- [x] **H7.** *(Fixed and seen in a real call, December 9, L2-78 and L2-79.)* Open room question part: no Ask it again after Close, and Close on the card beside the bar's Close the question (found in L2-77).
 - [ ] **D4.** Live test of the Drive records' near-limit warning.
 - [ ] **D5.** *(Ben, December 9: "Another day".)* After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
 
@@ -2391,3 +2391,8 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Built** in open-room.js `hostNow`.
 - **Checks:** open-room-card-heading.test.mjs has one Close while asked, and Ask it again after closing asks afresh (new id, open, same prompt). Seen failing on the old code. Suite 1445/1445.
 - **Not yet seen in a real call.**
+
+**Tick L2-79 (December 9). H7 seen in a real call** (uyx-edcr-wia, an open room on "(delete me) Loop 2 plan test").
+- **While asked:** the card had no Close of its own, only the bar's Close the question.
+- **After closing:** the card showed Question with Ask it again. Pressing it reopened the question with 0 answers, and the bar returned to Close the question.
+- H7 is checked off.
