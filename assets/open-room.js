@@ -306,15 +306,22 @@
       // final save keeps one: near the limit, the run can move to a copy.
       if (on && RR.nearLimit(t.kept)) {
         box.appendChild(el('p', 'small', 'Drive keeps 200 versions of a file, and this one has kept ' + t.kept + '.'));
+        // Named as Drive names its own copies, and its progress under the
+        // button rather than at the panel's foot (ADDON-DESIGN.md, Open rooms; H8).
+        var copying = el('p', 'small'); copying.setAttribute('role', 'status');
         box.appendChild(btn('Make a copy to keep saving', 'tonal', function () {
-          if (!rk) return;
-          say('Making a copy…');
-          t.copy(RR.out(rk.rec)).then(function (f) {
+          if (!rk) { copying.textContent = 'Start the session first, then make the copy.'; return; }
+          copying.textContent = 'Making a copy…';
+          var was = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
+          var base = (was && was.name) || (plan && plan.title) || 'this session';
+          var name = 'Copy of ' + (/\.humanshaped$/i.test(base) ? base : base + '.humanshaped');
+          t.copy(RR.out(rk.rec), name).then(function (f) {
             put(RUNF, f.id);
-            put(DRIVE, JSON.stringify({ id: f.id, name: window.MyDrive.title(f) || (plan && plan.title) || '' }));
-            say('');
-          }, function (e) { say(e.message); });
+            put(DRIVE, JSON.stringify({ id: f.id, name: window.MyDrive.title(f) || name }));
+            copying.textContent = '';
+          }, function (e) { copying.textContent = e.message; });
         }));
+        box.appendChild(copying);
       }
       pane.appendChild(box);
     }

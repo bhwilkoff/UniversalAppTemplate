@@ -2408,3 +2408,14 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - three earlier presses in the same panel (one before the session started, two after) did nothing visible and made no copy. A press after reopening the panel worked. Cause not found; not guessed.
   - the status line sits at the panel's foot.
 - **Test files:** two "(delete me) Loop 2 plan test" files in benwilkoff@gmail.com's sessions folder. The connector can't trash them (canTrash false); left for cleanup.
+
+**Tick L2-81 (December 9). H8: the copy's name and status; one finding retracted.**
+- **Retracted (b):**
+  - The three "silent" presses in L2-80 were my own misses. The zoom was 1:1, so the button was at screen y≈431, and I clicked y=381, the "has kept 180." text.
+  - The press that worked was the first one on the button. No code fault.
+- **Fixed (a) and (c), rule first** (ADDON-DESIGN.md, Open rooms, the near-limit warning):
+  - the copy is named "Copy of" and the file's name, as Drive names its own copies;
+  - Making a copy… or Drive's refusal shows right under the button;
+  - a press before the session starts now says "Start the session first, then make the copy." rather than nothing.
+- **Check:** run-copy-name.test.mjs, seen failing on the old code. Suite 1447/1447.
+- **Not yet seen live:** the original test file still has 180 kept revisions, so it can be checked by opening that file in an open room after Meet's panel cache.
