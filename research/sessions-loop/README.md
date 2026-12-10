@@ -1674,7 +1674,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 Ben (verbatim): "our OAuth scopes were approved and we should leverage everything we can from our newfound scopes for Google Drive, Google Calendar, and Google Meet APIs."
 
 What is verified: `calendar.events.owned` and `meetings.space.created` (December 8). `drive.file` and `drive.install` need no review. A new scope, or a change to the consent screen, needs a new review, so this works inside these.
-- [ ] **E1. Calendar on Drive sessions.**
+- [x] **E1. Calendar on Drive sessions.** *(Series verified live December 9 with Ben's Google account, after he was back; see tick L2-60.)*
   - The event made from the plan (A1) also takes guests from the plan: emails typed or pasted, then sent through Calendar.
   - It stays in step when the title, invitation, or time changes (Update the event).
   - It is cancelled when the session file is deleted, or on the leader's word.
@@ -2180,3 +2180,11 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 **Tick L2-59 (December 9). The C1 gaps are closed and merged** (no deploy). Every on-screen "main room" is now "main call", including the template's Cohort Prep note, re-synced into curriculum-lib.js. A room given its own extra minutes keeps running on its own stage, on its card, and on the main call's rooms view, with its own clock. Suite 1411/1411.
 - **Unverified in a call:** the flip at a room's own zero on a cohort's main stage, which waits on the leader's next stage send, about 15 seconds.
 - **Small remainders:** the debrief kicker "The rooms, back together" and "N of M marked" while one room runs on.
+
+**Tick L2-60 (December 9, evening; Ben back). E1 verified on a real calendar.**
+- **Ben's rule, saved as a memory:** "If you want my attention, you have to send one of your push notifications. Also, I don't see an account login anywhere." So I open the window first, then push. This time Google's chooser opened in my own tab (/plan/'s redirect flow), and I chose benwilkoff@gmail.com myself; no password was asked.
+- **Bug found live and fixed:** the test file still held this morning's event, which had been deleted in Calendar. Update the series PATCHed it (Calendar accepts that and the event stays cancelled) and said "The series is updated." Now an update that comes back `status: cancelled` says "That event was deleted in Google Calendar. Make a new one when you are ready." and forgets it. Test seen failing first, suite 1412/1412, and seen live after deploy.
+- **Series, read back from Calendar** (connector, benwilkoff@gmail.com): Create a calendar series (weekly, 4) made recurring event mihvqlgoatr7qkbspgjeft8bvk with four sessions (Dec 9, 16, 23, and 30, 10:30 AM). Each carries the same call, meet.google.com/vqq-yjns-mtp.
+- **Back to one event:** Does not repeat, then Update, left one event, with no recurringEventId and the same call. So PATCH with `recurrence: []` works.
+- **Cancel, two presses** ("Cancel it and tell guests"): "The event is canceled.", and Calendar then held nothing for the title.
+- **Small leftover:** after canceling, "Cancel the event" still shows beside Create a calendar event.
