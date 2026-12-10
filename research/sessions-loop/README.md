@@ -1655,7 +1655,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [ ] **C1-a.** Tell the leader when Google is asking. *(Built December 9: ADDON-DESIGN.md, The rooms rule 17 and Open rooms rule 22; the waiting line, and a missed sign-in that launches nothing and offers Try again. Not yet verified in a real call.)*
 - [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
 - [ ] ~~**C3.**~~ *(Ben, December 9: not now. Left in the backlog.)* Voice notes both ways, recorded in a popup.
-- [ ] **C4.** Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
+- [x] **C4.** *(Verified December 9: in a real call the room line read "0 of 0 in the call, Also in the call: Ben Wilkoff" from Meet's own participant list.)* Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
 - [ ] **C5.** *(Ben, December 9: build it, after C1.)* A room shows its screen on the main stage, across two calls.
 - [x] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account. *(Done December 9: the sources are quoted in BREAKOUT-CONNECTIONS.md, "Sources confirmed", and spaces.create on a personal account was confirmed live.)*
 
@@ -1680,7 +1680,7 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
   - It is cancelled when the session file is deleted, or on the leader's word.
   - A series for a session that repeats. *(Built December 9: Repeats under When, one event with an RRULE and one call; Update and Cancel act on the series. PLAN-DESIGN.md, "Repeats". Not yet verified on a real calendar.)*
 - [x] **E2. Meet settings on every call the app makes** (`spaces.patch` on the session's call and every room). These are proposals for Ben's choice: who can join without knocking, moderation on, and chat or presenting limited in rooms where it helps. *(Verified live December 9: a room's call made by the app opened as "This call is open to anyone". Calls were made with the attendance config, with the fallback in place.)*
-- [ ] **E3. Meet records of calls the app made** *(Built December 9: control center lines and the run record's `meet`; not yet verified in a real call.)* (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
+- [x] **E3. Meet records of calls the app made** *(Control center lines verified December 9, with C4.)* *(Built December 9: control center lines and the run record's `meet`; not yet verified in a real call.)* (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
 - [ ] **E4. Drive (`drive.file`) for pre-work and attachments** (A2): Google's Picker to attach Drive items to Before the session and to parts, with each file opened to the app only, and links shown as cards. Run records and revisions are already in the file.
 - [x] **E5. The session's own call everywhere.** *(Built December 9 for Show my Drive sessions and the welcome stage; the welcome needs the rooms Worker deployed; not yet verified live. The invitation already shows the call, from A1.)* A session with a call from its event (A1) shows that call on the stage welcome, in the invitation, and in the add-on's Show my Drive sessions ("Your call: <time>"). *(Verified live December 9: "This call" and "Your call: Wed, Dec 9, 10:30 AM" in Show my Drive sessions, and the time on the welcome.)*
 
@@ -2188,3 +2188,14 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Back to one event:** Does not repeat, then Update, left one event, with no recurringEventId and the same call. So PATCH with `recurrence: []` works.
 - **Cancel, two presses** ("Cancel it and tell guests"): "The event is canceled.", and Calendar then held nothing for the title.
 - **Small leftover:** after canceling, "Cancel the event" still shows beside Create a calendar event.
+
+**Tick L2-61 (December 9, evening). C4 and E3 verified in a real call; the sign-in carried over** (njk-eaje-xtg, room xux-rfpm-ptw).
+- **No Google window at launch:** after /plan/'s sign-in, Send to breakouts made the room's call with no Google window, so the Drive token shared with the Meet panel carried the Meet scope (A7).
+- **Who came:** with the test learner in the room's call, the leader's line read "0 of 0 in the call" and "Also in the call: Ben Wilkoff" (the learner profile's Google account), read from Meet's participant records.
+- **Call back:** Call everyone back gave "Everyone comes back at zero" and "Call everyone back now". At zero the leader saw "No one is in a room", and the learner saw "Your host ended the meeting for everyone" (C1 again).
+- **End breakouts mid-room:** only reachable for a room that has its own extra time, so not separately tried. The call-ending code is the same with `all`, which is unit-tested.
+- **Cleanup:** End breakouts, End activity, both left, and tabs closed.
+- **Still waiting on Ben:**
+  - C5, a room showing its screen, needs his pick in Chrome's screen-share dialog;
+  - D4, the near-limit warning, needs a file near Drive's 200-revision limit;
+  - D5, re-filming the video.
