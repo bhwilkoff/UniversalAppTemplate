@@ -355,7 +355,8 @@
         answers.forEach(function (x) { if (x.q && !named) dl.appendChild(el('dt', null, x.q)); dl.appendChild(el('dd', null, x.a)); });
         li.appendChild(dl);
         if (r.more && !back) li.appendChild(el('p', 'rv-more', '+' + r.more + (r.more === 1 ? ' more answer' : ' more answers')));
-      } else if (!back && r.drawn) li.appendChild(el('p', 'rv-drawn', 'Work on their board'));
+      } else if (!back && r.sharing) li.appendChild(el('p', 'rv-drawn', 'Sharing its screen'));
+      else if (!back && r.drawn) li.appendChild(el('p', 'rv-drawn', 'Work on their board'));
       else if (!back) li.appendChild(el('p', 'rv-none', 'Nothing saved yet'));
       if (r.board) li.appendChild(el('p', 'rv-board', 'Board: ' + r.board));
       grid.appendChild(li);

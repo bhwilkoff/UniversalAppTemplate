@@ -120,7 +120,7 @@
   function nextStep(room, s) {
     s = s || {};
     if (!s.stageOn) return { label: 'Open the main stage', act: 'stage' };
-    if (room.show === 'question') return { label: 'Close the question', act: 'close' };
+    if (room.show === 'question' && !(room.question && room.question.open === false)) return { label: 'Close the question', act: 'close' };
     if (s.planned && s.partKind && s.partKind !== 'talk') return s.planNext ? { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part } : { label: 'Last part', act: null, disabled: true };
     var step = slideStep(room, s);
     if (s.planNext && step.act !== 'next') return { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part };
@@ -304,13 +304,13 @@
         var rep = roomAnswer(b, r);
         // A website in a room's words shows as its site, not its address.
         if (rep && rep.a && !(r.asked || b.question)) rep = { q: '', a: markWords({ text: rep.a }) };
-        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: [], pick: null, reply: answered(rep) ? rep : null, own: r.ownEnds || null };
+        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: [], pick: r.screen ? { kind: 'screen', screen: r.screen } : null, reply: answered(rep) ? rep : null, own: r.ownEnds || null };
       })
     });
     // A room's own words are words or a link, not a saved answer.
     v.rooms.forEach(function (c) {
       var r = b.rooms[Number(c.id)], rep = r ? roomAnswer(b, r) : null;
-      if (debrief && !c.running && answered(rep) && !(r.asked || b.question)) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
+      if (debrief && !c.running && !c.sharing && answered(rep) && !(r.asked || b.question)) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
     });
     return { mode: 'rooms', part: null, rooms: v };
   }
@@ -345,16 +345,17 @@
       ? A.pickedAnswer(room.question, room.pin.answer, { slide: (room.question.kind === 'dot' || room.question.kind === 'mark') && c.talk ? { text: c.talk, at: room.at, shown: room.shown } : null })
       : null;
     if (pinned && (pinned.kind || !room.question.open)) return { mode: 'answer', part: part, answer: pinned };
-    if ((room.show === 'question' || pinned) && room.question && room.question.open && A) {
+    // A closed question stays up with its answers until the host moves on.
+    if ((room.show === 'question' || pinned) && room.question && (room.question.open || room.show === 'question') && A) {
       var q = room.question, isHost = room.host === c.you;
       var hide = !isHost && !c.mine;
       var results = {}; results[q.id] = room.summary || { total: 0 };
       var v = A.stageView({
-        part: part, onStage: { kind: 'check', id: q.id }, answerable: !isHost, results: results,
+        part: part, onStage: { kind: 'check', id: q.id, results: !q.open }, answerable: !isHost && q.open, results: results,
         mineOf: function () { return c.mine || null; },
         // A dot or mark question is answered on the slide the room is on.
         besideSlides: (q.kind === 'dot' || q.kind === 'mark') && c.talk ? { text: c.talk, at: room.at, shown: room.shown } : null,
-        checks: [{ id: q.id, state: 'open', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true }]
+        checks: [{ id: q.id, state: q.open ? 'open' : 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true }]
       });
       v.host = isHost;
       if (pinned && v.mode === 'check') v.shown = pinned;

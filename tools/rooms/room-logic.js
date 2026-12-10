@@ -559,9 +559,9 @@ export function apply(room, who, m, now, opts) {
       return { room: true };
     case 'close':
       if (!room.question) return {};
+      // Close only ends answering: the stage keeps what it shows, and the
+      // host's Next moves on (Ben, December 9, 2026).
       room.question.open = false;
-      room.show = room.talk ? 'slides' : 'welcome';
-      room.pin = null;
       return { room: true };
     case 'answer': {
       const q = room.question;

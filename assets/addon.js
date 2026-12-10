@@ -2164,7 +2164,7 @@
       });
     }
     if (id === 'reveal') return changeCheck(k, { show_tally: !k.show_tally });
-    if (id === 'close') { if (S.onStage && S.onStage.id === k.id) setPin(null); return changeCheck(k, { state: 'closed' }); }
+    if (id === 'close') { if (S.onStage && S.onStage.kind === 'check' && S.onStage.id === k.id) setPin({ kind: 'check', id: k.id, results: true }); return changeCheck(k, { state: 'closed' }); }
   }
   // Change this part, the menu on the part's heading: its minutes (a stepper),
   // its timer, and what the stage shows now (a segmented control). The part
@@ -3280,12 +3280,15 @@
     if (RV && debrief) {
       var order = RV.debriefOrder(rooms.map(function (g) { return { id: g.id, name: g.name, pick: pickOf(g), reply: detail[g.id] ? detail[g.id].reply : null }; }));
       rooms = order.map(function (id) { return rooms.filter(function (g) { return g.id === id; })[0]; });
-      var upNow = S.onStage && S.onStage.kind === 'room' ? S.onStage.id : null, nx = RV.nextRoom(order, S.roomsShown || {}, upNow);
-      var nav = el('div', 'actions');
-      if (!S.onStage || S.onStage.kind !== 'rooms') nav.appendChild(button(upNow ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { setPin({ kind: 'rooms' }); }));
-      var nxg = nx ? rooms.filter(function (g) { return g.id === nx; })[0] : null;
-      if (nxg) nav.appendChild(button(SL ? SL.upLabel(nxg.name, sharingOf(nxg), !!upNow) : (upNow ? 'Next: ' : 'Put up ') + nxg.name, 'tonal small', function () { putRoomUp(nxg); }));
-      if (nav.childElementCount && near) box.appendChild(nav);
+      // Each room is put up from its own row; the section keeps only Back to
+      // the rooms, in a place held while the stage shows them, so a press
+      // never moves the rows under the pointer (Controls in the panel, 14).
+      var upNow = S.onStage && S.onStage.kind === 'room' ? S.onStage.id : null, all = !!S.onStage && S.onStage.kind === 'rooms';
+      var nav = el('div', 'actions p2-rooms-nav');
+      var back = button(upNow ? 'Back to the rooms' : 'Put up the rooms', 'outline small', function () { setPin({ kind: 'rooms' }); });
+      if (all) { back.style.visibility = 'hidden'; back.disabled = true; back.setAttribute('aria-hidden', 'true'); }
+      nav.appendChild(back);
+      if (near) box.appendChild(nav);
     }
     rooms.forEach(function (g) {
       var up = S.onStage && S.onStage.kind === 'room' && S.onStage.id === g.id;
@@ -3924,7 +3927,7 @@
     // end of Week 2: "open and close each one of the tools easily").
     var newest = (S.checks || []).filter(function (k) { return k.state === 'open'; })[0];
     function unpin() { setPin(null); }
-    add('Main stage', S.stageTools, { on: !!S.stageOn }); add('Ask a question', S.askTool, { on: asked, off: newest ? function () { if (S.onStage && S.onStage.id === newest.id) setPin(null); changeCheck(newest, { state: 'closed' }); } : null, offLabel: 'Close it' });
+    add('Main stage', S.stageTools, { on: !!S.stageOn }); add('Ask a question', S.askTool, { on: asked, off: newest ? function () { if (S.onStage && S.onStage.kind === 'check' && S.onStage.id === newest.id) setPin({ kind: 'check', id: newest.id, results: true }); changeCheck(newest, { state: 'closed' }); } : null, offLabel: 'Close it' });
     // While a breakout part's card carries the rooms tool, every use of it is there.
     add('Breakouts', S.breakTool && S.breakTool.parentNode === pane ? S.breakTool : null); add('The board', S.boardTool, { on: !!(S.onStage && S.onStage.kind === 'board'), off: unpin, offLabel: 'Take it down' });
     if (S.appsBox && S.appsBox.childElementCount && S.cohort.schedule !== 'custom') add('Apps', S.appsBox, { on: !!(S.onStage && S.onStage.kind === 'item'), off: unpin, offLabel: 'Take it down' });
@@ -4258,7 +4261,7 @@
     // The part's own question is revealed and closed from its card (rule 2).
     var onCard = !!(S.pc && ownCheck(partNow()) === k);
     if (!short && !onCard) acts.appendChild(button(k.show_tally ? 'Hide the results' : 'Show everyone the results', 'outline', function () { changeCheck(k, { show_tally: !k.show_tally }); }));
-    if (!onCard) acts.appendChild(button('Close it', 'outline', function () { if (S.onStage && S.onStage.id === k.id) setPin(null); changeCheck(k, { state: 'closed' }); }));
+    if (!onCard) acts.appendChild(button('Close it', 'outline', function () { if (S.onStage && S.onStage.kind === 'check' && S.onStage.id === k.id) setPin({ kind: 'check', id: k.id, results: true }); changeCheck(k, { state: 'closed' }); }));
     card.appendChild(acts);
     card.appendChild(againStatus);
     if (!mine.length && S.kinds) card.appendChild(editCheck(k));

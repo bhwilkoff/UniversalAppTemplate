@@ -139,7 +139,11 @@
   // One save through MyDrive.save (PLAN-DESIGN.md, The file): it downloads
   // the file only when someone saved since `known`, and merges any copy it
   // meets here, including one that slipped in while this tab was writing.
-  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when', 'guests', 'repeat'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); }
+  function takeExtra(theirs) { var was = extra; extra = extraOf(theirs); if (Merge && (was.runs || extra.runs)) extra.runs = Merge.runs(theirs.runs, was.runs); ['call', 'when', 'guests', 'repeat'].forEach(function (k) { if (was[k] && !extra[k]) extra[k] = was[k]; }); if (extra.call && gone[extra.call.event]) extra.call = null; }
+  // A canceled or deleted event is forgotten for good: a save that meets an
+  // older copy still holding it does not take it back (real call, December 9).
+  var gone = {};
+  function forgetCall() { if (extra.call && extra.call.event) gone[extra.call.event] = true; extra.call = null; keep(); saveNow(); }
   var CONFLICT = 'Someone else saved at the same moment, so this did not save. Your changes are kept and save again in ten seconds.';
   function saveNow() {
     if (saving) { again = true; return; }
@@ -1045,7 +1049,7 @@
       paintRunCall();
     }, function (e) {
       // Deleted in Calendar: the plan forgets it, so the next press makes a new one.
-      if (e && e.gone) { extra.call = null; keep(); saveNow(); if (invitePaint) invitePaint(); paintRunCall(); said(e.message + ' Make a new one when you are ready.', 'problem'); return; }
+      if (e && e.gone) { forgetCall(); paintInviteIf(); paintRunCall(); said(e.message + ' Make a new one when you are ready.', 'problem'); return; }
       said(e.message, 'problem');
     });
   }
@@ -1245,7 +1249,7 @@
       if (!c || !c.event) return;
       said('Canceling the ' + what + '…');
       calendarToken().then(function (t) { return CAL.cancel(t, c); }).then(function () {
-        extra.call = null; keep(); saveNow(); stop.armed = false; paintInvite(); paintRunCall(); said('The ' + what + ' is canceled.');
+        stop.armed = false; forgetCall(); paintInviteIf(); paintRunCall(); said('The ' + what + ' is canceled.');
       }, function (e) { said(e.message, 'problem'); });
     });
     acts.appendChild(cal); acts.appendChild(open); acts.appendChild(copy); acts.appendChild(stop); inv.appendChild(acts);
