@@ -86,6 +86,15 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 Answered December 10, 2026: Ben said yes to Zoom's Marketplace Terms of Use
 and, separately, to Zoom's API License and Terms of Use.
 
+Ben, December 10, 2026: "My benwilkoff@gmail.com zoom account is a personal
+free account. My ben.wilkoff@minerva.edu zoom account is a paid account via my
+university." So benwilkoff@gmail.com is the free-host case (40 minutes, no
+co-host, local recording) and owns the draft app. Minerva's paid account is
+the paid-host case: a real school's Zoom, where co-host, cloud recording,
+transcripts, and longer meetings should exist. It's managed by Minerva's
+admins, so an unpublished app may need their approval there. Measure it
+before relying on it, and never change Minerva's account settings.
+
 ## Tick log
 
 ### Tick 1 (December 10, 2026)
