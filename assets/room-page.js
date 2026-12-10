@@ -25,8 +25,9 @@
   // of its own (measured December 10, 2026: it showed an unstarted room). The
   // leader's shared copy writes its room every 20 seconds while Collaborate
   // runs; another copy on this computer that starts in a different main
-  // meeting room within a minute is that sidecar, and moves to the leader's.
-  if (/[?&]in=zoom(&|$)/.test(location.search) && code.slice(0, 2) === 'zy') {
+  // meeting room within a minute (by the meeting's UUID or, where Zoom
+  // refuses that, its number) is that sidecar, and moves to the leader's.
+  if (/[?&]in=zoom(&|$)/.test(location.search) && code.charAt(0) === 'z' && code.slice(0, 2) !== 'zz') {
     try {
       var lead = JSON.parse(localStorage.getItem('hs-zoom-sidecar') || 'null');
       if (lead && lead.code && lead.code !== code && Date.now() - lead.at < 60000) { location.replace('/room/?' + lead.code + '&in=zoom'); return; }
