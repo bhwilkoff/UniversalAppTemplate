@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#0b0c0d;font-family:-apple-system,"Google Sans",Roboto,sans-serif;color:#e8eaed;display:flex;gap:22px;padding:22px}
+.col{width:360px}
+.cap{font-size:15px;font-weight:700;margin:0 0 4px}
+.sub{font-size:12px;color:#9aa0a6;margin:0 0 10px;height:30px}
+.p{width:360px;height:640px;background:#1b1c1e;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border:1px solid #2c2d30}
+.hd{padding:12px 14px 8px;border-bottom:1px solid #2c2d30}
+.t{font-weight:700;font-size:15px}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#9aa0a6;margin-top:6px}
+.clock{border:1px solid #444;border-radius:16px;padding:3px 10px;color:#e8eaed;font-weight:600}
+.chip{display:inline-block;border:1px solid #444;border-radius:8px;padding:2px 7px;font-size:11px;margin:6px 4px 0 0;color:#cfd2d6}
+.warn{background:#5b4b1e;border-color:#c9a64a;color:#f1dfa8}
+.tabs{display:flex;justify-content:space-around;font-size:13px;padding:8px 0 6px;color:#cfd2d6}
+.tabs .on{color:#a8c7fa;border-bottom:2px solid #a8c7fa;padding-bottom:4px}
+.bd{flex:1;overflow:hidden;padding:10px 14px;font-size:13px;line-height:1.4}
+.h{font-weight:700;font-size:13px;margin:12px 0 6px;display:flex;justify-content:space-between}
+.notes{background:#26282b;border-radius:10px;padding:10px;font-size:13px}
+.btn{display:inline-block;background:#33363a;border-radius:16px;padding:6px 12px;font-size:12px;margin:4px 6px 0 0}
+.thumbs{display:flex;gap:6px;margin-top:6px}.thumbs div{width:92px;height:52px;background:#121417;border:1px solid #444;border-radius:5px}
+.thumbs div.cur{border-color:#a8c7fa}
+.muted{color:#9aa0a6;font-size:12px}
+.box{border:1px solid #333;border-radius:10px;padding:8px;margin-top:8px;font-size:12px;color:#9aa0a6}
+.bar{border-top:1px solid #2c2d30;padding:10px 14px;display:flex;gap:8px;align-items:center}
+.back{width:38px;height:38px;border-radius:50%;border:1px solid #444;display:flex;align-items:center;justify-content:center}
+.next{flex:1;background:#d7c8f5;color:#1b1c1e;border-radius:20px;padding:9px 12px;font-weight:700;font-size:13px;text-align:center}
+.next small{display:block;font-weight:500;font-size:11px;color:#3b3550}
+.dim{opacity:.55}
+.strike{position:relative}.x{color:#f28b82;font-size:11px;font-weight:700}
+.up{background:#222427;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:12px;display:flex;justify-content:space-between}
+.step{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #2c2d30;font-size:12px;color:#9aa0a6}
+.step b{color:#e8eaed;font-weight:600}
+.step.cur{display:block;background:#23262a;border-radius:10px;padding:10px;border:1px solid #3d4a63;color:#e8eaed}
+.n{width:18px;height:18px;border-radius:50%;border:1px solid #555;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+.big{font-size:15px;line-height:1.5}
+</style></head><body>
+
+<div class="col"><p class="cap">Today</p><p class="sub">16 blocks; the part gets ~370px of 640; the stage shown up to 4 times</p>
+<div class="p">
+ <div class="hd"><div class="t">Everyone in this call takes part</div>
+  <div class="row"><span>Part 1 of 15</span><span class="clock">−  ⏱ 3:56  +</span></div>
+  <div class="row"><span>On the stage <b style="color:#e8eaed">This part's slides</b></span><span>Open it</span></div>
+  <span class="chip">Slide 1 of 3</span><span class="chip warn">Not recording · Record</span>
+ </div>
+ <div class="tabs"><span class="on">Session</span><span>Tools</span><span>People</span></div>
+ <div class="bd">
+  <div>Everyone finds the three places they can act in this call.</div>
+  <div class="h">▤ Speaker notes</div>
+  <div class="notes">While people arrive, press Open the main stage in Now, so everyone sees the welcome… <span class="x">(stale: no "Now")</span></div>
+  <div class="h">▭ Slides <span>⋮</span></div>
+  <span class="btn">‹ Previous slide</span><span class="btn">Next slide ›</span>
+  <div class="thumbs"><div class="cur"></div><div></div><div></div></div>
+  <div class="h">⚇ Everyone</div>
+  <div class="h">▸ Pre-class work</div>
+  <div class="box">👁 Learners see …</div>
+  <div class="box" style="height:40px">[ a large stage preview ]</div>
+ </div>
+ <div class="bar"><div class="back">‹</div><div class="next">Next point →</div></div>
+</div></div>
+
+<div class="col"><p class="cap">A · One card, one button (recommended)</p><p class="sub">The frame is two lines; notes and this part's controls fill the panel; Next always says what it does</p>
+<div class="p">
+ <div class="hd"><div class="row" style="margin:0"><span class="t" style="color:#e8eaed">Everyone in this call takes part</span><span class="clock">3:56</span></div>
+  <div class="row"><span>1 of 15 · Stage: slide 1 of 3</span><span class="chip warn" style="margin:0">● Record</span></div>
+ </div>
+ <div class="tabs"><span class="on">Session</span><span>Tools</span><span>People</span></div>
+ <div class="bd">
+  <div class="muted">Everyone finds the three places they can act in this call.</div>
+  <div class="notes big" style="margin-top:8px">Point at each place as it appears. Anyone who joined after you opened the stage presses the activity icon at the top right of Meet, then Join activity…</div>
+  <div class="h">Slides</div>
+  <div class="thumbs"><div class="cur"></div><div></div><div></div></div>
+  <div class="h">⚇ Everyone <span class="muted" style="font-weight:400">2 of 9 here</span></div>
+  <div class="up"><span>Up next: <b style="color:#e8eaed">Who would you build for?</b></span><span style="color:#a8c7fa">All parts ›</span></div>
+ </div>
+ <div class="bar"><div class="back">‹</div><div class="next">Next →<small>Slide 2 of 3</small></div></div>
+</div></div>
+
+<div class="col"><p class="cap">B · Presenter notes</p><p class="sub">Notes fill the panel like a teleprompter; the part's controls and everything else are one press away</p>
+<div class="p">
+ <div class="hd"><div class="row" style="margin:0"><span class="t" style="color:#e8eaed">Everyone in this call takes part</span><span class="clock">3:56</span></div>
+  <div class="row"><span>1 of 15 · slide 1 of 3</span><span>Controls ▾</span></div>
+ </div>
+ <div class="tabs"><span class="on">Session</span><span>Tools</span><span>People</span></div>
+ <div class="bd">
+  <div class="notes big" style="height:330px">Point at each place as it appears.<br><br>Anyone who joined after you opened the stage presses the activity icon at the top right of Meet, then Join activity, and their panel and stage both open.<br><br>The same icon brings a stage back if it goes blank.</div>
+  <div class="up"><span>⚇ 2 of 9 here · ✋ 0</span><span style="color:#a8c7fa">People ›</span></div>
+ </div>
+ <div class="bar"><div class="back">‹</div><div class="next">Next →<small>Slide 2 of 3</small></div></div>
+</div></div>
+
+<div class="col"><p class="cap">C · The plan as the spine</p><p class="sub">The run of show is the tab; the current part opens in place with its notes and controls</p>
+<div class="p">
+ <div class="hd"><div class="row" style="margin:0"><span class="t" style="color:#e8eaed">An hour of Human Shaped</span><span class="clock">3:56</span></div>
+  <div class="row"><span>Stage: slide 1 of 3</span><span class="chip warn" style="margin:0">● Record</span></div>
+ </div>
+ <div class="tabs"><span class="on">Session</span><span>Tools</span><span>People</span></div>
+ <div class="bd" style="padding-top:6px">
+  <div class="step cur"><div style="display:flex;gap:8px"><span class="n" style="border-color:#a8c7fa;color:#a8c7fa">1</span><b>Everyone in this call takes part</b></div>
+   <div class="notes" style="margin-top:8px">Point at each place as it appears. Anyone who joined after you opened the stage…</div>
+   <div class="thumbs"><div class="cur"></div><div></div><div></div></div>
+  </div>
+  <div class="step"><span class="n">2</span><span><b>Who would you build for?</b><br>Question · 2 min</span></div>
+  <div class="step"><span class="n">3</span><span><b>What do they need more of?</b><br>Question · 2 min</span></div>
+  <div class="step"><span class="n">4</span><span><b>How sure are you?</b><br>Question · 2 min</span></div>
+ </div>
+ <div class="bar"><div class="back">‹</div><div class="next">Next →<small>Slide 2 of 3</small></div></div>
+</div></div>
+
+</body></html>

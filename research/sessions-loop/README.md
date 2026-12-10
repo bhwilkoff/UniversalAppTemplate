@@ -1718,7 +1718,7 @@ Ben: "research the best questions to ask for a feedback survey on such a cohort 
 
 Ben: "The next real scope of work is to continually refine the Sessions tab of the Add-on sidebar. I noticed in the session today that there are still a large number of different things going on within the session tab between the notes for the current "part" of the session and the "next part" button. I'd like you to both audit that interface for one of the busiest sessions (most parts) to see if there is any way to further streamline or design that tab to ensure that it is both easy to use and is intelligible to people who are unfamiliar with running a session in human shaped."
 
-- [ ] **H1.** Audit: walk the leader's Session tab through every part of the busiest session in a real call. Capture each state, and list every element between the part's notes and Next: what it is, whether a newcomer would understand it, how often it's needed, and which rule it serves. The findings go in `research/sessions-loop/H-session-tab-audit.md`.
+- [x] **H1.** *(Done December 9 in a real call; see H-session-tab-audit.md.)* Audit: walk the leader's Session tab through every part of the busiest session in a real call. Capture each state, and list every element between the part's notes and Next: what it is, whether a newcomer would understand it, how often it's needed, and which rule it serves. The findings go in `research/sessions-loop/H-session-tab-audit.md`.
 - [ ] **H2.** Proposals: two or three ways to streamline the tab, as pictures (mockups rendered and looked at), with what each removes, moves, or renames. Ask Ben as multiple choice.
 - [ ] **H3.** Design rule first (ADDON-DESIGN.md), then build the chosen design, both paths, one panel.
 - [ ] **H4.** Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
@@ -2223,3 +2223,16 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 **Ben's decisions, December 9 (multiple choice):**
 - **Close the question:** "Close only; Next stays separate". Closing a question no longer moves on; the bar then shows Next. Building it, with the C5 fixes.
 - **D5, the demo video:** "Another day".
+
+**Tick L2-63 (December 9, evening). H1, the Session tab audit, in a real call** (vdo-szkh-evv; the demo cohort's "An hour of Human Shaped", 15 parts, every kind).
+- **Findings** (H-session-tab-audit.md):
+  1. The frame takes about 190 of 640px.
+  2. The stage is shown up to four times.
+  3. Next took four labels over six presses for part 1.
+  4. Pre-class work, an empty Everyone, Run another session, and "Learners see" sit on every part.
+  5. The demo's notes still name the old Now tab and Tools steps, and the notes box traps the wheel.
+  6. The board part says "Take the board down" while slides are up, and jumping ahead ticks skipped parts.
+  7. The rooms form has unlabeled boxes.
+  8. The run of show sits at the very bottom.
+- **H2 drawn:** three options next to today's tab, in `H-session-tab-mockups.png`: A, one card and one button; B, presenter notes; C, the plan as the spine.
+- **Cleanup:** the demo session's call was reset.
