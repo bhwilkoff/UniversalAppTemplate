@@ -80,6 +80,22 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       half unchanged, Zoom half new), the room page in the Zoom App, a leader
       and a learner seeing the same slide, the browser Web App and Guest Mode
       measured.
+- [ ] **Z15. A whole session runs in Zoom (Ben, December 10, 2026: "I really
+      like to see the actual meetings start to work in Zoom and for you to
+      actually build the functionality we need in order to have a session
+      run directly in Zoom").** First, ahead of everything below:
+  - [ ] Z15a. Sign in from Zoom: Zoom's browser has no humanshaped.org
+        sign-in, so the panel shows no cohorts or sessions (measured). "Sign
+        in" opens the person's own browser, they confirm a short code that
+        matches the one in Zoom, and the panel gets its own session.
+  - [ ] Z15b. Drive from Zoom: "Show my Drive sessions" says "Google could not
+        be reached" inside Zoom (measured); the same hand-off brings a
+        Drive token back, so Drive sessions open and records save.
+  - [ ] Z15c. The stage on everyone's screen: the host puts the stage on
+        Zoom's canvas (Immersive mode, Layers API), the nearest thing to
+        Meet's main stage.
+  - [ ] Z15d. The demo session run end to end in a real Zoom meeting, the
+        iPad as a learner.
 - [ ] Z10. Step 2, bring everyone in: Collaborate mode, the invitation to
       all, and what a learner without the app sees.
 - [x] Z11. Step 3, asking and the board in Zoom's panel and popped out.
