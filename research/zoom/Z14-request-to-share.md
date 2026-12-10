@@ -639,8 +639,8 @@ led to the "Not recording" warning (`ADDON-DESIGN.md`, December 9).
 > 6. **Learn.** Record the cause and the rule that prevents it in
 >    `DECISIONS.md`, in public, without anyone's personal information.
 
-Step 5 is the one step the record has not had to show, so its time window
-and Zoom's contact address are open items for Ben (open item 4).
+Step 5's window is **72 hours** from finding out (set by Ben December 10, 2026, and published on the privacy page, "If something goes wrong"). Zoom's contact
+address for its own notice is still to look up when filing.
 
 **A4. Vulnerability management procedures (draft)**
 
@@ -659,8 +659,11 @@ and Zoom's contact address are open items for Ben (open item 4).
 >
 > Anyone can report a weakness to meet@humanshaped.org.
 
-Not in the record, so left out of the draft until Ben sets them: fix-time
-targets by severity and a response time for reports (open item 4). The 29
+> The most serious flaws are fixed within **2 days** of learning of them,
+> serious ones within **7 days**, and every other within **30 days**, and the
+> reporter is told when it is fixed (set by Ben December 10, 2026, and published on the privacy page, "If something goes wrong").
+
+The report's first answer comes with the fix-time window. The 29
 CodeQL alerts from the first run (D2) are the first use of this procedure.
 
 ### R1. TLS 1.2 or higher
@@ -872,8 +875,8 @@ with:
 (The age line rests on the record: the site is for "adult creators who
 have never built an app," with "no minors' flows at launch" (`DECISIONS.md`,
 "Who it is for," October 2, 2026), and the terms say "these tools are meant
-for adults," so 16 is a floor that agrees with both. The 30-day answer
-window is not in the record (open item 4). "A copy of anything else"
+for adults," so 16 is a floor that agrees with both. The **30-day** answer
+window is on the privacy page (set by Ben December 10, 2026, and published on the privacy page, "If something goes wrong"). "A copy of anything else"
 promises an export done by hand, which is honest at this size but is a
 commitment.)
 
@@ -994,12 +997,14 @@ from it.
 3. **Account security for the administrator accounts** (GitHub, Cloudflare,
    Supabase, Google Cloud, and Zoom): the record does not say whether each
    has two-factor sign-in, which A2 would state.
-4. **The numbers the record has never set:** how soon affected people are
-   told after an incident, how fast findings are fixed by severity, how
-   fast a reported weakness is answered, and how fast an access request is
-   answered (Gap 6 proposes 30 days). Each should be a number Ben chooses,
-   or the draft leaves it out.
-5. **The Zoom data rules for later (Gap 3):** role not kept; screen name and
+4. ~~The numbers.~~ Set December 10, 2026: 72 hours to tell people of an
+   incident; fixes in 2, 7, and 30 days by severity; requests answered
+   within 30 days. All on the privacy page.
+5. **The Zoom data rules (Gap 2, and Gap 3's role and name):** published on
+   the privacy page December 10, 2026, as today's code behaves (the code goes
+   only to the rooms service; the name stays on the device and with the
+   room; the role isn't kept). Gap 3's attendance paragraph waits for Z13.
+   Earlier note: role not kept; screen name and
    Zoom's identifier kept with the room; attendance in a cohort's meeting
    kept as it is for Meet; and how long a guest's name is kept.
 6. **The diagnostics paragraph (Gap 5)**, which applies to Meet today, and

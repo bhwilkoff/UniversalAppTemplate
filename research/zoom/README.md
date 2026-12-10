@@ -91,7 +91,7 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       request filed only with his yes.
 - [x] Z14c. Move the operator keys still in `~/.humanshaped` files into the
       Keychain, as the Cloudflare token was (Ben: Move them to Keychain).
-- [ ] Z14d. The privacy page and the security write-up gain the numbers in
+- [x] Z14d. The privacy page and the security write-up gain the numbers in
       one commit (Ben: Set common defaults): 72 hours to report an
       incident, critical flaws fixed in 2 days, high in 7, the rest in 30,
       and access requests answered within 30 days.
@@ -468,3 +468,24 @@ before relying on it, and never change Minerva's account settings.
   - Suite 1457 pass. DECISIONS.md "Operator keys live in the Keychain".
     The Z14 write-up's Keychain caveat is resolved.
 - The iPad test still waits on Ben's "ready" for the one-time passcode.
+
+### Tick 17 (December 10, 2026)
+
+- Z14d done: the privacy page gains **If something goes wrong**:
+  - people affected by an incident are told within 72 hours, with what
+    happened, what it touched, and what's being done;
+  - security flaws are reported to meet@ and fixed within 2, 7, or 30 days
+    by severity, and the reporter is told.
+  "Questions" now names Learning is Change, Inc. (Ben's company choice),
+  offers a copy of what's kept, and answers within 30 days.
+- Same commit, under the site's rule "change the public promise in the same
+  commit as the practice": a **Zoom** section for what the app does today.
+  - It reads the meeting number and makes a room code that goes only to
+    the rooms service (checked: `room-page.js` touches no database).
+  - The name from Zoom stays on the device and with the room; the role is
+    used in the browser and not kept.
+  - It holds no Zoom token and reads no chat, recordings, or contacts.
+  - Removing the app is done in the Marketplace.
+  I left out the draft's exact menu path ("Manage, Added Apps"), since
+  nobody has checked it.
+- Z14 write-up updated to quote the published numbers. Suite 1457 pass.
