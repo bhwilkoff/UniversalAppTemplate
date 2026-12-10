@@ -1125,3 +1125,25 @@ levels"; Z16 leads the backlog.
   enabled in the Marketplace (29 selected). Suite 1462 pass.
 - Next: a real meeting, Mac host and iPad learner: the learner should see
   the stage as the meeting's share and answer in their own panel.
+
+### Tick 41 (December 10, 2026, 2:07 to 2:20 PM): what shareApp shares (measured)
+
+- Meeting 751 4888 3201, Mac host, iPad learner (gmail), device server
+  rebuilt: `/press` now finds controls in one catchable snapshot (a query
+  that timed out while Zoom launched had failed the test and ended the
+  server) and `type` checks for a keyboard first; `serve.sh` strips the
+  test log's trailing `\r`, which had made every readiness check miss.
+- Host: Main stage put the stage in Immersive; the stage called `shareApp`.
+  Zoom asked the host first ("Human Shaped Dev wants to start sharing this
+  app's screen with all computer audio", Allow / Don't allow), which my
+  window capture missed (Zoom draws it as its own window; harness gap).
+  After Allow (Ben pointed it out), "Participants can now see your
+  application" and the iPad showed "Displaying Ben Wilkoff's screen".
+- **But Zoom shared the side panel's copy of the app, the leader's panel,
+  not the Immersive stage.** `shareApp` shares the app's own window; the
+  Immersive stage is a separate copy it does not target. Stopped at once
+  (the leader's panel can hold speaker notes); the iPad went back to tiles.
+- So the shared stage has to be its own shared window. Established apps do
+  exactly that: Slido's host shares its Present view, Kahoot's host shares
+  the question screen, Wooclap shares its own window, each with Zoom's
+  ordinary Share, while their panel stays in the side panel (Z17).
