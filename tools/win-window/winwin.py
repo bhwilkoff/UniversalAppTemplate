@@ -17,10 +17,12 @@ visible desktop; see winbox.py run_in_console).
     ... shot Zoom out.png [--title T]  that window's own pixels, nothing else
     ... names Zoom [--title T]         UI Automation names in that window
     ... press Zoom "Join" [--title T]  invoke (or click) the element named so
+    ... click Zoom 560 479 [--title T] a click at that point of the window's picture
     ... open "zoommtg://..."           open a link with its registered app
 
-Exit status 2 means the session is locked: the capture would be the lock
-screen, and unlocking needs the person's password, which this never handles.
+`check` exits 2 when the session is locked. A locked session still draws the
+app's own window and takes UI Automation, so the other commands go on; only
+unlocking needs the person's password, which this never handles.
 """
 import argparse
 import base64
@@ -76,7 +78,7 @@ Get-Content "$d/_out.txt" -ErrorAction SilentlyContinue
 
 
 WIN32 = r"""
-Add-Type @'
+Add-Type -ReferencedAssemblies System.Drawing @'
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
 public struct WR { public int L, T, R, B; }
 public class WW {
@@ -87,6 +89,10 @@ public class WW {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out WR r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern IntPtr ChildWindowFromPointEx(IntPtr h, System.Drawing.Point p, uint f);
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref PT p);
   public static List<IntPtr> Of(int[] pids) {
     var got = new List<IntPtr>();
     EnumWindows((h, p) => { int pid; GetWindowThreadProcessId(h, out pid);
@@ -181,6 +187,24 @@ if ($e.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pa
     return 0 if said in ("INVOKED", "TOGGLED", "SELECTED") else 1
 
 
+def cmd_click(a):
+    """A click at (x, y) in the window's own picture (as `shot` saves it),
+    posted to that window: for apps whose controls UI Automation can't name
+    (Zoom's join preview exposes two unnamed panes)."""
+    r, _ = interactive(WIN32 + f"""
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$r = New-Object WR; [void][WW]::GetWindowRect($h, [ref]$r)
+$pt = New-Object WW+PT; $pt.X = $r.L + {a.x}; $pt.Y = $r.T + {a.y}
+[void][WW]::ScreenToClient($h, [ref]$pt)
+$l = [IntPtr](($pt.Y -shl 16) -bor ($pt.X -band 0xFFFF))
+[void][WW]::PostMessage($h, 0x0201, [IntPtr]1, $l); Start-Sleep -Milliseconds 80
+[void][WW]::PostMessage($h, 0x0202, [IntPtr]0, $l)
+"CLICKED $($pt.X),$($pt.Y)" | Out-File -Encoding utf8 $out
+""")
+    print(r.stdout.strip())
+
+
 def cmd_open(a):
     url = a.url.replace("'", "''")
     r, _ = interactive(f"Start-Process '{url}'; 'OPENED' | Out-File -Encoding utf8 $out")
@@ -193,6 +217,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
+    p = sub.add_parser("click"); p.add_argument("proc"); p.add_argument("x", type=int); p.add_argument("y", type=int); p.add_argument("--title")
     for n in ("list", "shot", "names", "press"):
         p = sub.add_parser(n); p.add_argument("proc")
         if n == "shot": p.add_argument("out")
@@ -200,12 +225,16 @@ def main():
         if n != "list": p.add_argument("--title")
     p = sub.add_parser("open"); p.add_argument("url")
     a = ap.parse_args()
-    if locked():
-        print("LOCKED: the PC shows its lock screen; unlocking needs the person's password, which this never handles.")
-        return 2
+    # A locked session still draws an app's own window and takes UI
+    # Automation (measured December 10, 2026: a locked PC joined a Zoom
+    # meeting and its window was captured), so the lock is reported, not a
+    # stop. Unlocking needs the person's password, which this never handles.
+    is_locked = locked()
     if a.cmd == "check":
-        print("UNLOCKED, reachable"); return 0
-    return {"list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
+        print(("LOCKED" if is_locked else "UNLOCKED") + ", reachable"); return 2 if is_locked else 0
+    if is_locked:
+        print("(the PC is locked; reading only the app's own window)", file=sys.stderr)
+    return {"click": cmd_click, "list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
 
 
 if __name__ == "__main__":
