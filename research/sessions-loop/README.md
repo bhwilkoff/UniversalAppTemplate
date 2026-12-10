@@ -2428,3 +2428,16 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - the original (180 kept versions);
   - "…, first copy";
   - "Copy of …".
+
+**Tick L2-83 (December 9). E4 built: Open during this part.**
+- **Rule first:** PLAN-DESIGN.md "What to open during a part" and ADDON-DESIGN.md "Open during this part". Learners open items in their own tab; nothing goes on a stage; Drive sessions only; cohort scenes wait.
+- **Built** (branch e4-open-during, fast-forwarded into site):
+  - **The editor:** one shared `openRows` for pre-work (12) and parts (6), saved as `part.open`.
+  - **`PreworkLib.row`:** the one row everywhere.
+  - **SessionPlan.clean** keeps `open`.
+  - **The open room:** sends `{ t: 'open', items }` at each part. The learner panel shows "Open during this part"; the host card shows the same rows.
+  - **The Worker** has a host-only `open` message with limits (6 items, title 120, url 2000, http/https only).
+- **Doc fix:** the item shape is pre-work's, `{ kind, title, url, id?, type? }`.
+- **Checks:** suite 1452/1452, with 5 new tests, each seen failing first. Offline PNGs of the editor part, learner panel, and host card were reviewed.
+- **Deployed:** the rooms Worker (version 858cf185) went out before the Pages push.
+- **Not yet seen** in a real call, or with the real Drive picker adding to a part.
