@@ -4869,6 +4869,7 @@ html.in-zoom.zoom-mobile .p2-mini-stage.zoom-stage { position: sticky; top: 0; z
 /* While Collaborate shares the leader's copy, it shows the stage alone; the
    leader's panel is in Zoom's sidecar, the narrow copy beside it. */
 @media (min-width: 40rem) {
+  .in-zoom.zoom-shared .room-page { grid-template-columns: 1fr; }
   .in-zoom.zoom-shared .room-panel { display: none; }
   .in-zoom.zoom-shared .room-stage { flex: 1 1 auto; width: 100%; }
   html.in-zoom.zoom-shared [data-addon] { display: none; }
