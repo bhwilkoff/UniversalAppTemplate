@@ -34,8 +34,19 @@
     share.addEventListener('click', function () {
       var url = 'https://humanshaped.org/room/?' + code;
       var done = function () { share.textContent = 'Link copied'; setTimeout(function () { share.textContent = 'Copy link for browser guests'; }, 2500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { share.textContent = url; });
-      else share.textContent = url;
+      // Zoom's in-meeting browser refuses navigator.clipboard (measured
+      // December 10, 2026), so the older copy command is tried next, and if
+      // that fails too the link sits selected in a box for Cmd+C.
+      var legacy = function () {
+        var box = document.createElement('input');
+        box.value = url; box.readOnly = true; box.className = 'room-share-box'; box.setAttribute('aria-label', 'Link for browser guests');
+        share.insertAdjacentElement('afterend', box);
+        box.select();
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        if (ok) { box.remove(); done(); } else { share.hidden = true; box.focus(); box.select(); }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, legacy);
+      else legacy();
     });
     document.querySelector('[data-room-size]').insertAdjacentElement('afterend', share);
   }

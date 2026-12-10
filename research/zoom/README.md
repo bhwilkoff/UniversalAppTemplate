@@ -384,3 +384,18 @@ before relying on it, and never change Minerva's account settings.
   framing is left.
 - Its two corrections to my brief are kept: not every key is in the
   Keychain yet, and only 82 of 118 CDN script tags carry integrity hashes.
+
+### Tick 13 (December 10, 2026)
+
+- **Measured in a real meeting on the free account** (leader alone, desktop
+  client):
+  - The narrow panel now gives the stage about a third of the height.
+  - **Copy link for browser guests** shows under the stage.
+  - The name field starts as "Ben Wilkoff", from Zoom.
+- **Measured:** Zoom's in-meeting browser refuses `navigator.clipboard`. The
+  button showed the link as its fallback, but a link on a button can't be
+  selected, so that's not good enough.
+- Fixed: after the refusal, the page tries the older copy command, and if
+  that fails too the link sits selected in a box for Cmd+C. Suite 1457
+  pass. Needs a look in the next meeting.
+- Meeting ended for all; the client is back on Minerva.

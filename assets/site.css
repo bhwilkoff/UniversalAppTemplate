@@ -4113,6 +4113,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
 /* In Zoom's narrow side panel the panel comes first: the stage keeps a third
    of the height (ADDON-DESIGN.md, "In Zoom"). The share button shows at
    every width there. */
+.in-zoom .room-share-box { flex: none; align-self: stretch; margin: var(--space-1-5) var(--space-2); font: 400 12px/1.4 Roboto, system-ui, sans-serif; padding: var(--space-1-5) var(--space-2); border-radius: 8px; border: 1px solid var(--rule); background: transparent; color: var(--ink); }
 .in-zoom .room-share-link { display: block; flex: none; align-self: flex-end; margin: var(--space-1-5) var(--space-2); font: 500 12px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: var(--space-1-5) var(--space-2-5); border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
 @media (max-width: 47.99rem) {
   .room-page { display: flex; flex-direction: column; }
