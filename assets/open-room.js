@@ -2314,10 +2314,7 @@
           });
           acts.appendChild(inv);
         }
-        var cp = btn('Copy link for browser guests', 'outline small', function () { ZR.copyLink(cp); });
-        acts.appendChild(cp);
-        bring.appendChild(acts);
-        pane.appendChild(bring);
+        if (acts.childNodes.length) { bring.appendChild(acts); pane.appendChild(bring); }
       }
       var inRoom = el('div', 'p2-group');
       inRoom.appendChild(el('h2', null, 'In the room'));
@@ -2334,9 +2331,12 @@
       pane.appendChild(inRoom);
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, W.withoutAddon));
-      var url = R.link(location.origin, o.code);
+      // In Zoom this page is served from the Zoom host's own address; a guest
+      // opens humanshaped.org's, which names Zoom (ADDON-DESIGN.md, "In Zoom", rule 5).
+      var url = IN_ZOOM ? 'https://humanshaped.org/room/?' + o.code + '&from=zoom' : R.link(location.origin, o.code);
       g.appendChild(el('p', 'small open-link', url));
       var copy = btn('Copy the link', 'outline', function () {
+        if (IN_ZOOM && window.HSZoomRoom) return window.HSZoomRoom.copyLink(copy);
         Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Select the link above to copy it'; });
       });
       g.appendChild(copy);

@@ -22,6 +22,10 @@ export function withZoomHeaders(res) {
   h.set('Content-Security-Policy', CSP);
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   h.delete('X-Frame-Options');
+  // Zoom's in-meeting browser kept a page about ten minutes (measured), so a
+  // fix reached a meeting only after that; pages are fetched fresh each time,
+  // and the scripts and styles they name carry their own version stamps.
+  if ((h.get('Content-Type') || '').includes('text/html')) h.set('Cache-Control', 'no-store');
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 

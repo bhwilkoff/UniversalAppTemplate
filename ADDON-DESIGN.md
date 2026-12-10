@@ -956,10 +956,10 @@ not Meet's side panel plus a main stage everyone shares.
 4. **Served through the `humanshaped-zoom` Worker**, which adds the four
    headers Zoom requires. GitHub Pages can't send them.
 5. **Browser guests have no Zoom Apps** (measured: the Web App's More menu
-   has no Apps for a guest), so the People tab, under **Bring people in**,
-   has **Copy link for browser guests**. It copies
-   `humanshaped.org/room/?<code>&from=zoom` to share in the meeting's chat,
-   and a guest opens it in another tab, as Meet's phone users do.
+   has no Apps for a guest), so they use the People tab's own **Without the
+   add-on** link, as Meet's phone users do; in Zoom it shows and copies
+   `humanshaped.org/room/?<code>&from=zoom` (not the Zoom host's address),
+   with the copy that works in Zoom's browser.
 6. **No stage strip, no wordmark bar, no top row of buttons in the side
    panel.** A control only Zoom needs goes where Meet keeps the same verb,
    never as a new row above the panel.
@@ -968,7 +968,7 @@ not Meet's side panel plus a main stage everyone shares.
 8. **Words say where it runs:** in Zoom, "Run your own" reads "Free in a
    Zoom meeting or any Google Meet call."
 9. **The host invites everyone in** with **Invite everyone in Zoom** under
-   Bring people in (People tab), which sends Zoom's own invitation
+   Bring people in (People tab, the host's only), which sends Zoom's own invitation
    (`sendAppInvitationToAllParticipants`). People with the Zoom app get it as
    a chat card with View (measured on an iPad); browser joiners still need
    the link (rule 5).
