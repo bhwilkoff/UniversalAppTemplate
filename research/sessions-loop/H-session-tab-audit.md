@@ -50,3 +50,77 @@ Everything else (previews, the full plan, switching sessions, pre-work, room set
 ## Next
 
 H2: three ways to get there, drawn as pictures, for Ben to choose (`H-session-tab-mockups.png`).
+
+## Complete inventory between the notes and the run of show (fine scroll, December 9, second pass)
+
+Ben, after the first pass: "I need you to actually scroll the sidebar to see all of the items there" and "The list of parts is not the issue. It is everything in between the part notes at the top and the next part button at the bottom of the scrolling sidebar." This pass scrolled two wheel-steps at a time, in a real call (pxy-akve-ewa), through every element from the speaker notes down to the run of show, on four part kinds. The run of show stays.
+
+**Rooms part ("Test one idea in a room of three"): 19 items**
+1. "Breakout rooms" heading, with ⋮
+2. "Breakouts", a second heading right under it
+3. Rooms and Minutes (number boxes)
+4. ☑ Learners can come back early
+5. ☐ Record the rooms
+6. Room 1 name, and Prompt for this room
+7. Send to breakouts (filled)
+8. Practice with pretend learners
+9. Send with the rooms ▾
+10. Keep these rooms as the cohort's groups ▾
+11. Go to a slide (thumbnails)
+12. The rooms' workbook (a link field)
+13. Everyone (an empty heading)
+14. ▸ Pre-class work
+15. "There are no groups yet, so everyone stays in the main call." (a caption)
+16. Learners see (a miniature: "Stage, in their panel / This part's slides", the title, Ask your leader, Your question)
+17. The large stage preview
+18. The session's name
+19. Run another session
+
+**Showing part ("Two people read their sentence"): 15 items**
+1. "Showing work" heading, with ⋮, and empty space under it
+2. Everyone heading
+3. Feature someone: At random ▾, 2, Pick
+4. ▸ Pre-class work
+5. Presenter ▾ (Choose someone)
+6. From the audience ▾ (Nobody)
+7. Also from the audience ▾ (Nobody)
+8. Put them on stage
+9. A four-line caption on pinning in Meet ("Then pin the same people for everyone in Meet…")
+10. "No one is waiting yet."
+11. Learners see (a miniature with all three Show my work choices)
+12. The large stage preview
+13. The session's name
+14. Run another session
+
+**Writing part ("Write your first prompt"): 12 items**
+1. "Writing" heading, with ⋮
+2. Close
+3. Everyone (empty)
+4. ▸ Pre-class work
+5. The question card: "In their own words", the question, "0 answers · Only leaders", **Take it off the main stage (filled)**, Change the question ▾
+6. Learners see (a miniature: the stage line, the question, Your answer, "Then Ask your leader")
+7. A stage preview, "This part's slide", with Enlarge
+8. The session's name
+9. Run another session
+
+At the same time the frame said "On the stage: Closed", and the bar's filled button was "Open the main stage". That's two filled buttons (against rule 12), and "Take it off the main stage" while the stage is closed.
+
+**Question and Slides parts** (first pass): the part heading with ⋮, Close / Ask it again, Change the question ▾, Everyone, Pre-class work, a results card that repeats the stage, Learners see, a "Main stage: …" line, the large preview, the session name, and Run another session. Slides parts add Previous and Next slide and the thumbnails.
+
+### What repeats on every part, whatever its kind
+- **Everyone:** a heading, often empty.
+- **▸ Pre-class work:** a bare triangle.
+- **Learners see:** a miniature of the learner panel.
+- **A large stage preview:** the stage itself is beside the panel.
+- **The session's name and Run another session.**
+
+That's 5 to 6 items, roughly 450px of scrolling on every part, none of them about what the leader does now.
+
+### What is confusing to a newcomer
+- **Two headings for one thing:** "Breakout rooms" over "Breakouts".
+- **A heading with nothing under it:** "Showing work".
+- **Our own phrases:** "Stage, in their panel", "This part's slides", "Then Ask your leader".
+- **Captions that explain:** pinning in Meet, "There are no groups yet…".
+- **Pick and Put them on stage both look like the next step** on a Showing part.
+- **Two Close-like actions:** Close and Take it off the main stage on a Writing part.
+- **Advanced choices always open:** Record the rooms, Practice with pretend learners, Keep these rooms…, Send with the rooms.
