@@ -58,11 +58,11 @@ test('the room’s stage never shows another board, and nothing outside a room�
 
 test('after the call back, the room’s stage says to come back', () => {
   const v = A.roomStage({ inRoom: true, phase: 'back', because: 'called', board: A.boardLinks(cohort, session, G).stage });
-  assert.equal(v.scene.title, 'Come back to the main room');
+  assert.equal(v.scene.title, 'Come back to the main call');
   assert.equal(v.scene.board, undefined);
   assert.deepEqual(v.scene.lines, ['Your leader is calling everyone back.']);
   assert.deepEqual(A.roomStage({ inRoom: true, phase: 'back', because: 'time' }).scene.lines, ['The time in the rooms is up.']);
-  assert.equal(A.readStageMessage(A.stageMessage(v)).scene.title, 'Come back to the main room');
+  assert.equal(A.readStageMessage(A.stageMessage(v)).scene.title, 'Come back to the main call');
 });
 
 const unstarted = (o) => Object.assign({ on: false, host: null, show: 'welcome', notes: [], people: [], clock: null }, o);
@@ -72,7 +72,7 @@ test('an open room’s breakout call shows its drawing with the rooms’ clock, 
   assert.deepEqual(R.toView(unstarted({ show: 'draw' }), { breakout: { phase: 'running', endsAt: ends } }), { mode: 'roomdraw', part: { key: 'clock', name: '', endsAt: ends } });
   assert.equal(R.toView(unstarted({ show: 'draw' }), {}).mode, 'roomwelcome', 'no panel word, no drawing');
   assert.equal(R.toView(unstarted(), { breakout: { phase: 'running', endsAt: ends } }).mode, 'scene', 'nobody put it up yet');
-  assert.deepEqual(R.toView(unstarted({ show: 'draw' }), { breakout: { phase: 'back', endsAt: ends } }).card.body, 'Come back to the main room');
+  assert.deepEqual(R.toView(unstarted({ show: 'draw' }), { breakout: { phase: 'back', endsAt: ends } }).card.body, 'Come back to the main call');
   assert.equal(R.roomCallView({ on: true, show: 'draw' }, { phase: 'running' }), null, 'a room with its own session runs as before');
   const f = R.readFrame(R.frameMessage('room', { phase: 'running', endsAt: ends }));
   assert.equal(f.phase, 'running');
@@ -124,7 +124,7 @@ test('the stage drops an ended room’s board', () => {
   const links = A.boardLinks(cohort, session, G);
   assert.ok(A.roomStage({ inRoom: true, phase: 'running', board: links.stage, groupOpen: true }));
   assert.equal(A.roomStage({ inRoom: true, phase: 'running', board: links.stage, groupOpen: false }), null);
-  assert.equal(A.roomStage({ inRoom: true, phase: 'back', board: links.stage, groupOpen: false }).scene.title, 'Come back to the main room');
+  assert.equal(A.roomStage({ inRoom: true, phase: 'back', board: links.stage, groupOpen: false }).scene.title, 'Come back to the main call');
   const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
   assert.match(src, /name: g && g\.name, prompt: g && g\.prompt, groupOpen: !!g,/);
 });

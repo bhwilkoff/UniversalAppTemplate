@@ -60,6 +60,7 @@ light and dark.
 | group | trio, room, rehearsal room (a group's Meet link is its room) |
 | the apps page | humanshaped.org/apps/, the app directory |
 | live session | main session, main room, session page |
+| the main call (where everyone is when no one is in a room) | the main room (room calls are separate Meet calls; December 9, 2026) |
 | survey (a cohort's end-of-cohort survey; DECISIONS.md, December 9, 2026) | evaluation, feedback form, poll, questionnaire |
 | Open (a cohort, a poll, an exchange taking part) | Open for joining, Open for people to join, Taking answers |
 | exchange | thread, video thread |

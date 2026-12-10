@@ -12,7 +12,7 @@
   // Longer than any session can run (sessions are at most 240 minutes),
   // so a signal the teacher forgot to clear never leaks into next week.
   var STALE_MS = 4 * 60 * MINUTE;
-  // How long "come back to the main room" stays up after it is sent, and
+  // How long "come back to the main call" stays up after it is sent, and
   // after the rooms' time runs out, when nobody takes it down.
   var BACK_FOR_MS = 10 * MINUTE;
   // The warning before the rooms' time is up.
@@ -330,7 +330,7 @@
     "    <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-rooms-back>Call everyone back now</button><button class=\"ctl\" type=\"button\" data-sig-rooms-more>Add 5 minutes</button></div>",
     "  </div>",
     "  <div data-sig-back-live hidden>",
-    "    <p class=\"signal-now\">Everyone sees “Come back to the main room” for ten minutes.</p>",
+    "    <p class=\"signal-now\">Everyone sees “Come back to the main call” for ten minutes.</p>",
     "    <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-back-clear>Take it down now</button></div>",
     "  </div>",
     "  <p class=\"small\" role=\"status\" data-sig-rooms-status></p>",

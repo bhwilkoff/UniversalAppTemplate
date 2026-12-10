@@ -85,7 +85,7 @@
     if (v.prompt) box.appendChild(el('p', 'signal-prompt', v.prompt));
     if (v.endsAt) box.appendChild(el('p', 'signal-time')).appendChild(clockFor(v.endsAt, now, coarse, ''));
     if (soon) { box.appendChild(countdownLine(v.endsAt, c.left, !!v.endsCall)); box.appendChild(wayBackLink(v.mainUrl, true)); }
-    else if (c && c.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main room when the clock reaches zero.'));
+    else if (c && c.left <= 30) box.appendChild(el('p', null, 'Finish your sentence: everyone goes back to the main call when the clock reaches zero.'));
     else if (c && c.warn) box.appendChild(el('p', null, 'Two minutes left: finish the thought you are on, and save what your room made.'));
     (v.notes || []).forEach(function (note) {
       var n = el('div', 'signal-note');
@@ -145,12 +145,12 @@
   // Everyone called back: the time is up, or the leader called. v: { because:
   // 'time' | 'called', mainUrl, inRoom }
   function backCard(box, v) {
-    box.appendChild(el('p', 'signal-title', 'Come back to the main room'));
+    box.appendChild(el('p', 'signal-title', 'Come back to the main call'));
     box.appendChild(el('p', null, v.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
     var acts = el('div', 'actions');
     // Where to be outranks every other filled button (Controls in the panel, rule 12).
     if (v.mainUrl) acts.appendChild(link('Back to the main call', 'primary', v.mainUrl, { rank: 3 }));
-    else acts.appendChild(el('p', 'small', 'The main room is the session’s own Meet call.'));
+    else acts.appendChild(el('p', 'small', 'Go back to the session’s own Meet call.'));
     box.appendChild(acts);
     if (v.inRoom) box.appendChild(el('p', 'small', 'Then leave this room.'));
   }
@@ -447,16 +447,16 @@
         var line = el('p', 'signal-time');
         line.appendChild(clockFor(w.signal.ends_at, now, coarse, ''));
         box.appendChild(line);
-        if (w.warn) box.appendChild(el('p', null, 'Finish the thought you are on, and then come back to the main room.'));
+        if (w.warn) box.appendChild(el('p', null, 'Finish the thought you are on, and then come back to the main call.'));
       }
       if (!opts.teaching && !mine) {
         title.textContent = 'Everyone is going to their groups’ rooms';
-        box.appendChild(el('p', null, 'You are not in a group yet, so stay in the main room, and your leader will say where to go.'));
+        box.appendChild(el('p', null, 'You are not in a group yet, so stay in the main call, and your leader will say where to go.'));
         return;
       }
       if (!opts.teaching && !mine.url) {
         title.textContent = 'Everyone is going to their groups’ rooms';
-        box.appendChild(el('p', null, 'Your group has no room of its own yet, so stay in the main room.'));
+        box.appendChild(el('p', null, 'Your group has no room of its own yet, so stay in the main call.'));
         return;
       }
       if (!opts.teaching && mine.name) {
@@ -471,12 +471,12 @@
         if (!r.url) return;
         acts2.appendChild(link(opts.teaching && !r.mine ? 'Visit ' + r.name : 'Join ' + (opts.teaching ? r.name + '’s' : 'your') + ' room', r.mine ? 'primary' : 'outline', r.url, { rank: 3 }));
       });
-      if (mainUrl && opts.teaching) acts2.appendChild(link('The main room', 'outline', mainUrl));
+      if (mainUrl && opts.teaching) acts2.appendChild(link('The main call', 'outline', mainUrl));
       box.appendChild(acts2);
       // Meet cannot leave a call for anyone, and two calls at once echo.
       if (!opts.teaching) box.appendChild(el('p', 'small', 'Then leave this call, and open Human Shaped in your room.'));
       var none = rooms.filter(function (r) { return !r.url; }).map(function (r) { return r.name; });
-      if (opts.teaching && none.length) box.appendChild(el('p', 'small', K.list(none) + (none.length === 1 ? ' has' : ' have') + ' no room yet, so ' + (none.length === 1 ? 'it stays' : 'they stay') + ' in the main room.'));
+      if (opts.teaching && none.length) box.appendChild(el('p', 'small', K.list(none) + (none.length === 1 ? ' has' : ' have') + ' no room yet, so ' + (none.length === 1 ? 'it stays' : 'they stay') + ' in the main call.'));
     }
 
     function drawCard(card, now, coarse) {
@@ -522,7 +522,7 @@
         box.appendChild(el('p', 'screen-title', 'Everyone is in their groups’ rooms'));
         if (sc.signal.ends_at) box.appendChild(el('p', 'screen-clock')).appendChild(clockFor(sc.signal.ends_at, now, coarse, ''));
       } else if (sc.kind === 'back') {
-        box.appendChild(el('p', 'screen-title', 'Come back to the main room'));
+        box.appendChild(el('p', 'screen-title', 'Come back to the main call'));
         box.appendChild(el('p', 'screen-sub', sc.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
       } else if (sc.kind === 'stage') {
         box.appendChild(el('p', 'screen-sub', 'On stage'));
@@ -593,8 +593,8 @@
         if (!opts.groups.length) none = null;
         if (none === null || none.length) {
           q('[data-sig-rooms-ask-text]').textContent = none === null
-            ? 'This cohort has no groups yet, so everyone will stay in the main room. Send the signal anyway?'
-            : K.list(none) + (none.length === 1 ? ' has' : ' have') + ' no room of its own yet, so ' + (none.length === 1 ? 'its people stay' : 'their people stay') + ' in the main room. Send everyone anyway?';
+            ? 'This cohort has no groups yet, so everyone will stay in the main call. Send the signal anyway?'
+            : K.list(none) + (none.length === 1 ? ' has' : ' have') + ' no room of its own yet, so ' + (none.length === 1 ? 'its people stay' : 'their people stay') + ' in the main call. Send everyone anyway?';
           ask.hidden = false;
           return;
         }

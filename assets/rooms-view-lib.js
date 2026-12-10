@@ -211,10 +211,19 @@
   // workbook }]. Presence, help, and the room board come only from the
   // leader's panel (who: { roomId: presenceOf(...) }); another person's
   // stage draws the work alone. During rooms a card shows the newest
-  // answers; at the debrief, the marked thing.
+  // answers; at the debrief, the marked thing. A room given more time (r.own,
+  // read through o.breakouts.roomClock with o.clock: { ends, called }) is
+  // still running at the debrief, with its own end (The rooms, rule 16).
+  function ownClock(o, r) {
+    var B = o.breakouts;
+    if (!B || !o.clock || r.own == null) return null;
+    var c = B.roomClock(o.clock.ends, !!o.clock.called, r.own, o.now == null ? Date.now() : o.now);
+    return c.own && c.running ? c.ends : null;
+  }
   function cards(o) {
-    var nameOf = o.nameOf || function () { return 'Someone'; }, debrief = o.phase === 'debrief';
+    var nameOf = o.nameOf || function () { return 'Someone'; };
     var rooms = (o.rooms || []).slice().sort(byName).slice(0, 40).map(function (r) {
+      var ownEnds = ownClock(o, r), debrief = o.phase === 'debrief' && ownEnds == null;
       // At the debrief everyone is back, so who was in which call no longer matters.
       var p = o.who && !debrief ? o.who[r.id] : null, people;
       if (p) {
@@ -235,13 +244,14 @@
       // Something drawn or written on the room's own board is saved work too.
       if (!debrief && r.boardAt) card.drawn = true;
       if (!debrief && o.help && o.help[r.id]) card.asking = true;
+      if (ownEnds != null) { card.endsAt = ownEnds; if (o.phase === 'debrief') card.running = true; }
       if (debrief) {
         card.pick = pickLabel(r.pick, items, nameOf) || (own.length ? (r.reply.q ? 'Their answer to “' + cut(r.reply.q, 70) + '”' : 'Their answer') : null);
         card.shown = !!(o.shown && o.shown[r.id]);
       }
       return card;
     });
-    return { phase: debrief ? 'debrief' : 'running', endsAt: isFinite(o.endsAt) ? Number(o.endsAt) : null, rooms: rooms, questions: answerCounts(o.rooms, o.questions).slice(0, 8) };
+    return { phase: o.phase === 'debrief' ? 'debrief' : 'running', endsAt: isFinite(o.endsAt) ? Number(o.endsAt) : null, rooms: rooms, questions: answerCounts(o.rooms, o.questions).slice(0, 8) };
   }
 
   var lib = { meetCode: meetCode, recordsUrl: recordsUrl, participantsUrl: participantsUrl, liveRecord: liveRecord, inCall: inCall, POLL_MS: POLL_MS, MOST_MS: MOST_MS,

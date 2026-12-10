@@ -114,7 +114,7 @@ test('a cohort room’s stage: what it was sent comes before its board, and the 
   const sent = { kind: 'site', url: 'https://example.org/', name: 'example.org' };
   assert.equal(A.roomStage({ inRoom: true, phase: 'running', board: link, groupOpen: true, sent }).mode, 'page');
   assert.equal(A.roomStage({ inRoom: true, phase: 'running', board: link, groupOpen: true, sent: { kind: 'board', name: 'Blank' } }).scene.board, link);
-  assert.equal(A.roomStage({ inRoom: true, phase: 'back', board: link, sent }).scene.title, 'Come back to the main room');
+  assert.equal(A.roomStage({ inRoom: true, phase: 'back', board: link, sent }).scene.title, 'Come back to the main call');
   assert.equal(A.roomStage({ inRoom: true, phase: 'running', board: link, groupOpen: false, sent }), null, 'an ended room shows nothing it was sent');
 });
 
@@ -126,7 +126,7 @@ test('an open room’s own call: a sent slide fills the stage; a sent board wait
   assert.equal(R.roomCallView({ on: false, show: 'draw' }, board, A).mode, 'roomdraw');
   const model = Object.assign({}, b, { sent: { kind: 'model', url: 'https://ideasatplay.org/play/base-rates?v=3', name: 'Base rates', use: 'together' } });
   assert.deepEqual(R.roomCallView({ on: false, show: 'welcome', mstate: { state: '{"n":1}', seq: 3 } }, model, A).mstate, { state: '{"n":1}', seq: 3 });
-  assert.equal(R.roomCallView({ on: false, show: 'welcome' }, Object.assign({}, b, { phase: 'back' }), A).card.body, 'Come back to the main room');
+  assert.equal(R.roomCallView({ on: false, show: 'welcome' }, Object.assign({}, b, { phase: 'back' }), A).card.body, 'Come back to the main call');
 });
 
 test('the frame message from the panel carries what the room was sent', () => {

@@ -133,7 +133,7 @@ test('a room’s board counts as saved work while the rooms run', () => {
   assert.equal(RV.cards({ phase: 'debrief', rooms }).rooms[0].drawn, undefined, 'at the debrief the card shows what the room marked');
   assert.equal(A.roomsOf(running).rooms[0].drawn, true, 'and it reaches the stage');
   assert.equal(A.roomsOf({ rooms: [{ name: 'x', drawn: 'yes' }] }).rooms[0].drawn, false);
-  assert.match(src('addon-stage.js'), /!debrief && r\.drawn\) li\.appendChild\(el\('p', 'rv-drawn', 'Work on their board'\)\)/);
+  assert.match(src('addon-stage.js'), /!back && r\.drawn\) li\.appendChild\(el\('p', 'rv-drawn', 'Work on their board'\)\)/);
   assert.match(src('breakouts.js'), /'Worked on their board'/, 'and in the leader’s last activity, so a drawing room is not quiet');
 });
 

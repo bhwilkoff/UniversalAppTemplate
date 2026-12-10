@@ -761,11 +761,15 @@
     if (Array.isArray(x)) x = { phase: 'running', rooms: x.map(function (r) { return r && { name: r.name, board: r.text, asking: r.asking }; }) };
     x = x && typeof x === 'object' ? x : {};
     var rooms = (Array.isArray(x.rooms) ? x.rooms : []).slice(0, 40).filter(function (r) { return r && typeof r.name === 'string'; }).map(function (r) {
-      return { id: cut(r.id || '', 40), name: cut(r.name, 60), prompt: cut(r.prompt || '', 160),
+      var card = { id: cut(r.id || '', 40), name: cut(r.name, 60), prompt: cut(r.prompt || '', 160),
         people: (Array.isArray(r.people) ? r.people : []).slice(0, 14).filter(function (p) { return p && typeof p.name === 'string'; }).map(function (p) { return { name: cut(p.name, 40), state: PEOPLE_STATES.indexOf(p.state) >= 0 ? p.state : null }; }),
         answers: (Array.isArray(r.answers) ? r.answers : []).slice(0, 3).filter(function (a) { return a && typeof a.a === 'string' && a.a; }).map(function (a) { return { q: cut(a.q || '', 90), a: cut(a.a, 220) }; }),
         more: Math.max(0, Math.min(99, Math.floor(num(r.more) || 0))), board: r.board ? cut(r.board, 80) : null, asking: r.asking === true,
         pick: typeof r.pick === 'string' && r.pick ? cut(r.pick, 120) : null, shown: r.shown === true, drawn: r.drawn === true };
+      // A room given more time: its own end, and still running at the debrief.
+      if (num(r.endsAt) != null) card.endsAt = num(r.endsAt);
+      if (r.running === true) card.running = true;
+      return card;
     });
     return { phase: x.phase === 'debrief' ? 'debrief' : 'running', endsAt: num(x.endsAt), rooms: rooms,
       questions: (Array.isArray(x.questions) ? x.questions : []).slice(0, 8).filter(function (q) { return q && typeof q.label === 'string'; }).map(function (q) {
@@ -896,7 +900,7 @@
     o = o || {};
     if (!o.inRoom || (o.phase !== 'running' && o.phase !== 'back')) return null;
     if (o.phase === 'back') {
-      return { mode: 'scene', part: null, scene: { eyebrow: '', title: 'Come back to the main room', lines: [o.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'], items: [], note: null } };
+      return { mode: 'scene', part: null, scene: { eyebrow: '', title: 'Come back to the main call', lines: [o.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'], items: [], note: null } };
     }
     var board = typeof o.board === 'string' && STAGE_BOARD.test(o.board) && /&g=/.test(o.board) ? o.board : null;
     // An ended room's board is never the stage: a relaunch onto the same call

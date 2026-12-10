@@ -275,7 +275,8 @@
     return { q: q ? q.prompt : '', a: a.body != null ? a.body : words(a.a) };
   }
   function answered(rep) { return !!(rep && (rep.a || (rep.each && rep.each.length))); }
-  function roomsStage(b, h, now, RV) {
+  // BL: BreakoutsLib, for a room's own end once the host gave it more time.
+  function roomsStage(b, h, now, RV, BL) {
     var p = roomsPhase(b, now), debrief = p.phase !== 'running';
     if (b.up != null && b.rooms[b.up]) {
       var r = b.rooms[b.up], rep = roomAnswer(b, r);
@@ -297,18 +298,19 @@
     }
     var v = RV.cards({
       phase: debrief ? 'debrief' : 'running', endsAt: b.endsAt, who: who, help: help, shown: b.shown || {},
+      clock: b.ended ? null : { ends: b.endsAt, called: !!b.called }, now: now, breakouts: BL || null,
       nameOf: function (id) { return nameIn(b, id); },
       rooms: b.rooms.map(function (r, i) {
         var rep = roomAnswer(b, r);
         // A website in a room's words shows as its site, not its address.
         if (rep && rep.a && !(r.asked || b.question)) rep = { q: '', a: markWords({ text: rep.a }) };
-        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: [], pick: null, reply: answered(rep) ? rep : null };
+        return { id: String(i), name: r.name, prompt: r.prompt, members: r.members, people: roomNames(r), items: [], pick: null, reply: answered(rep) ? rep : null, own: r.ownEnds || null };
       })
     });
     // A room's own words are words or a link, not a saved answer.
     v.rooms.forEach(function (c) {
       var r = b.rooms[Number(c.id)], rep = r ? roomAnswer(b, r) : null;
-      if (debrief && answered(rep) && !(r.asked || b.question)) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
+      if (debrief && !c.running && answered(rep) && !(r.asked || b.question)) c.pick = markLink(rep.a) ? 'Their link' : 'Their words';
     });
     return { mode: 'rooms', part: null, rooms: v };
   }
@@ -334,7 +336,7 @@
     var rc = roomCallView(room, c.breakout, A);
     if (rc) return rc;
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
-    if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null);
+    if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null, root.BreakoutsLib || c.breakouts || null);
     if (room.show === 'slides' && c.talk) return { mode: 'slides', part: part, slides: { text: c.talk, at: room.at, shown: room.shown } };
     // Pick for discussion: one answer the host put up, with no name, on the
     // slide the room is on when it is a dot or a mark. Words or a choice sit
@@ -385,7 +387,7 @@
   // person's panel heard from the main call's room: { phase, endsAt }.
   function roomCallView(room, b, A) {
     if (!b || room.on) return null;
-    if (b.phase === 'back') return { mode: 'card', part: null, card: { body: 'Come back to the main room', endsAt: null } };
+    if (b.phase === 'back') return { mode: 'card', part: null, card: { body: 'Come back to the main call', endsAt: null } };
     if (b.phase !== 'running') return null;
     // What the room was sent fills its stage (Sending content into the rooms,
     // rule 3); a sent board is the room's drawing once someone puts it up.

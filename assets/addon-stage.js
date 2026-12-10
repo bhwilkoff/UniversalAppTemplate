@@ -321,11 +321,19 @@
     if (!n) grid.appendChild(el('li', 'stage-quiet', 'No room has opened yet.'));
     var states = {};
     v.rooms.forEach(function (r) {
-      var li = el('li', 'rv-card' + (r.asking ? ' is-asking' : '') + (r.shown ? ' is-shown' : '') + (debrief && !r.pick ? ' is-unmarked' : ''));
+      // A room given more time is still running at the debrief, on its own
+      // clock (The rooms, rule 16).
+      var back = debrief && !r.running;
+      var li = el('li', 'rv-card' + (r.asking ? ' is-asking' : '') + (r.shown ? ' is-shown' : '') + (back && !r.pick ? ' is-unmarked' : ''));
       var head = el('div', 'rv-card-head');
       head.appendChild(el('h2', null, r.name));
       if (r.asking) head.appendChild(el('span', 'rv-flag', 'Asks for the leader'));
       else if (r.shown) head.appendChild(el('span', 'rv-flag is-quiet', 'Shown'));
+      if (r.endsAt) {
+        var own = el('span', 'rv-flag rv-card-clock' + (debrief ? '' : ' is-quiet'));
+        own.setAttribute('data-rooms-ends', String(r.endsAt));
+        head.appendChild(own);
+      }
       li.appendChild(head);
       if (r.prompt) li.appendChild(el('p', 'rv-prompt', r.prompt));
       if (r.people.length) {
@@ -338,17 +346,17 @@
         });
         li.appendChild(ul);
       }
-      if (debrief) li.appendChild(el('p', 'rv-pick', r.pick || 'Nothing marked to show'));
+      if (back) li.appendChild(el('p', 'rv-pick', r.pick || 'Nothing marked to show'));
       var answers = r.answers;
       if (answers.length) {
         var dl = el('dl', 'rv-answers');
         // A marked answer's label already names its question.
-        var named = debrief && /^Their answer to/.test(r.pick || '');
+        var named = back && /^Their answer to/.test(r.pick || '');
         answers.forEach(function (x) { if (x.q && !named) dl.appendChild(el('dt', null, x.q)); dl.appendChild(el('dd', null, x.a)); });
         li.appendChild(dl);
-        if (r.more && !debrief) li.appendChild(el('p', 'rv-more', '+' + r.more + (r.more === 1 ? ' more answer' : ' more answers')));
-      } else if (!debrief && r.drawn) li.appendChild(el('p', 'rv-drawn', 'Work on their board'));
-      else if (!debrief) li.appendChild(el('p', 'rv-none', 'Nothing saved yet'));
+        if (r.more && !back) li.appendChild(el('p', 'rv-more', '+' + r.more + (r.more === 1 ? ' more answer' : ' more answers')));
+      } else if (!back && r.drawn) li.appendChild(el('p', 'rv-drawn', 'Work on their board'));
+      else if (!back) li.appendChild(el('p', 'rv-none', 'Nothing saved yet'));
       if (r.board) li.appendChild(el('p', 'rv-board', 'Board: ' + r.board));
       grid.appendChild(li);
     });
@@ -1015,7 +1023,12 @@
     show('ready'); draw();
     // The rooms become the debrief when their clock reaches zero, with no message.
     clearTimeout(roomsTimer);
-    var bk = roomState.breakout, left = bk && roomState.show === 'rooms' && !bk.ended && !bk.called && bk.endsAt ? bk.endsAt - Date.now() : -1;
+    var bk = roomState.breakout, now = Date.now(), left = bk && roomState.show === 'rooms' && !bk.ended && !bk.called && bk.endsAt ? bk.endsAt - now : -1;
+    // A room given more time joins the debrief at its own zero.
+    if (bk && roomState.show === 'rooms' && !bk.ended) (bk.rooms || []).forEach(function (r) {
+      var o = r && r.ownEnds ? r.ownEnds - now : -1;
+      if (o > 0 && (left <= 0 || o < left)) left = o;
+    });
     if (left > 0) roomsTimer = setTimeout(roomDraw, Math.min(left + 500, 2147483000));
     // The room's own page enlarges this stage for what people use with their
     // hands (drawing, a website or model) and lets it go after.

@@ -28,6 +28,7 @@
 .rv-card h2 { margin: 0; font-size: 1.2em; line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rv-flag { flex: none; font-size: 0.82em; font-weight: 680; color: var(--accent); }
 .rv-flag.is-quiet { color: var(--muted); font-weight: 600; }
+.rv-card-clock { font-variant-numeric: tabular-nums; }
 .rv-prompt { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
 
 /* People as chips: in the call is filled; in it without Human Shaped is an

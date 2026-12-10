@@ -1091,9 +1091,15 @@
   // A room's own call has no main stage until someone in it opens one (ADDON-
   // DESIGN.md, The rooms, rule 8): the room card's one button starts Meet's
   // activity from the press, with the room's board on the stage (roomView).
+  // A room given more time runs on to its own end, past the call back (The
+  // rooms, rule 16), on its stage as on its card.
   function roomPhase() {
-    var st = S.signals ? S.signals.state() : null, w = st && window.SignalsLib ? window.SignalsLib.where(st, Date.now(), false) : null;
-    return w ? { phase: w.kind === 'back' ? 'back' : 'running', because: w.because || null, endsAt: w.signal && w.signal.ends_at ? Date.parse(w.signal.ends_at) : null } : { phase: null };
+    var st = S.signals ? S.signals.state() : null, now = Date.now(), w = st && window.SignalsLib ? window.SignalsLib.where(st, now, false) : null;
+    var ph = w ? { phase: w.kind === 'back' ? 'back' : 'running', because: w.because || null, endsAt: w.signal && w.signal.ends_at ? Date.parse(w.signal.ends_at) : null } : { phase: null };
+    var BL = window.BreakoutsLib, gid = S.room && S.room.groupId;
+    var g = gid ? (S.groups || []).filter(function (x) { return x.id === gid; })[0] : null;
+    if (!BL || !st || !g || !g.ends_at) return ph;
+    return BL.ownPhase(ph, st.rooms ? st.rooms.ends_at : null, !!st.together, g.ends_at, now);
   }
   // Only a leader may make a group's board (boards_open), so the launching
   // leader's panel makes each room's board at once: anyone in the room can
@@ -1342,7 +1348,7 @@
   function drawFrame() {
     $('[data-cohort-title]').textContent = S.cohort.title;
     var group = S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })[0] : null;
-    $('[data-where]').textContent = (window.CohortLib ? window.CohortLib.sessionName(S.session.number, S.cohort) : 'Week ' + S.session.number) + (group ? ', ' + (group.breakout ? group.name : group.name + '’s room') : S.groups.length ? ', the main room' : '') + (S.teaching ? '. You are leading.' : '.') + (S.room.ambiguous ? ' Another cohort uses this call too.' : '');
+    $('[data-where]').textContent = (window.CohortLib ? window.CohortLib.sessionName(S.session.number, S.cohort) : 'Week ' + S.session.number) + (group ? ', ' + (group.breakout ? group.name : group.name + '’s room') : S.groups.length ? ', the main call' : '') + (S.teaching ? '. You are leading.' : '.') + (S.room.ambiguous ? ' Another cohort uses this call too.' : '');
     var full = $('[data-full-link]'); full.href = '/session/?c=' + encodeURIComponent(S.cohort.slug) + '&s=' + S.session.number;
     // Outside Meet, this page already is the browser tab.
     full.hidden = standalone;
@@ -2618,7 +2624,7 @@
   function drawGroups(box) {
     var groups = S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })
       : S.teaching ? S.groups : S.groups.filter(function (g) { return g.group_members.some(function (m) { return m.user_id === S.me.id; }); });
-    if (!groups.length) { box.appendChild(el('p', 'small', 'There are no groups yet, so everyone stays in the main room.')); return; }
+    if (!groups.length) { box.appendChild(el('p', 'small', 'There are no groups yet, so everyone stays in the main call.')); return; }
     groups.forEach(function (g) {
       var card = el('article', 'addon-card');
       card.appendChild(el('h3', null, g.name));
@@ -2899,7 +2905,8 @@
       .map(function (x) {
         (x.people || []).forEach(function (p) { if (p.name) names[p.id] = p.name; });
         var g = byId[x.id];
-        return { id: x.id, name: x.name, prompt: x.prompt, pick: (detail ? x.pick : g && g.show_pick) || null, members: (x.people || []).map(function (p) { return p.id; }), items: x.items || [], workbook: dealt(x.name), boardAt: x.boardAt || null, reply: x.reply || null };
+        return { id: x.id, name: x.name, prompt: x.prompt, pick: (detail ? x.pick : g && g.show_pick) || null, members: (x.people || []).map(function (p) { return p.id; }), items: x.items || [], workbook: dealt(x.name), boardAt: x.boardAt || null, reply: x.reply || null,
+          own: g && g.ends_at || null };
       });
     var running = roomsRunning(), st = S.signals ? S.signals.state() : null, who = null, help = null;
     if (S.teaching && running) {
@@ -2920,7 +2927,10 @@
         questions.push({ workbook: id, block: b.key, q: said ? said.text.replace(/[*_#]/g, '').split('\n')[0] : '', title: w.title });
       });
     });
+    // Each room's own end, read through BreakoutsLib.roomClock (The rooms, rule 16).
+    var clock = st && (st.rooms || st.together) ? { ends: st.rooms ? st.rooms.ends_at : null, called: !!st.together } : null;
     return RV.cards({ phase: running ? 'running' : 'debrief', endsAt: running && st && st.rooms ? Date.parse(st.rooms.ends_at) : null, rooms: rooms, who: who, help: help,
+      clock: clock, now: Date.now(), breakouts: BL,
       nameOf: function (id) { return S.names[id] || names[id] || 'Someone'; }, places: boardSteps(), shown: S.roomsShown || {}, questions: questions });
   }
   // The room board's step, only for a room that has taken a turn, so a room

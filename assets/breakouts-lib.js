@@ -468,6 +468,16 @@
     var left = ends == null ? null : running ? Math.ceil((ends - now) / 1000) : 0;
     return { ends: ends, own: mine, running: running, left: left };
   }
+  // A room's phase for its own card and stage: the rooms' phase (ph: {
+  // phase, because, endsAt }), except that a room given more time runs on to
+  // its own end, past the call back. Outside the rooms, ph as it is.
+  function ownPhase(ph, shared, called, own, now) {
+    if (!ph || (ph.phase !== 'running' && ph.phase !== 'back')) return ph;
+    var c = roomClock(shared, called, own, now);
+    if (!c.own) return ph;
+    if (c.running) return { phase: 'running', because: null, endsAt: c.ends };
+    return { phase: 'back', because: 'time', endsAt: null };
+  }
   // The room calls to end now: calls the app made whose room's clock has
   // reached zero, each tried once. rooms: [{ id, url, appMade, own }];
   // clock: { ends, called }; tried: { id: true }. all: End breakouts, which
@@ -540,7 +550,7 @@
     return from + (minutes || 5) * 60000;
   }
 
-  var lib = { meetCode: meetCode, roomClock: roomClock, callsToEnd: callsToEnd, nextEnd: nextEnd, endCalls: endCalls, endedWords: endedWords, countdownTime: countdownTime, countdownWords: countdownWords, timeAsks: timeAsks, moreFor: moreFor, NO_PERMISSION: NO_PERMISSION,
+  var lib = { meetCode: meetCode, roomClock: roomClock, ownPhase: ownPhase, callsToEnd: callsToEnd, nextEnd: nextEnd, endCalls: endCalls, endedWords: endedWords, countdownTime: countdownTime, countdownWords: countdownWords, timeAsks: timeAsks, moreFor: moreFor, NO_PERMISSION: NO_PERMISSION,
     spaceRequest: spaceRequest, spaceLink: spaceLink, freshLinks: freshLinks, launchArgs: launchArgs, makeCalls: makeCalls, callsFor: callsFor, signinWords: signinWords, signinWhy: signinWhy, MAKING: MAKING, ASKING: ASKING, CALLS_MS: CALLS_MS, TOKEN_MS: TOKEN_MS, openRooms: openRooms, pastedRooms: pastedRooms, roomChoiceName: roomChoiceName, relabelRooms: relabelRooms, SAVED_LINKS: SAVED_LINKS, NO_CALLS: NO_CALLS,
     helpAsks: helpAsks, dealable: dealable, guestRows: guestRows, unplaced: unplaced, suggestRoom: suggestRoom, standingGroups: standingGroups, roomCount: roomCount, split: split, shuffle: shuffle, isIn: isIn, arrived: arrived, fromGroups: fromGroups, toGroups: toGroups,
     labels: labels, launches: launches, toRelaunch: toRelaunch, again: again, noteArrivals: noteArrivals, whereNow: whereNow, roomActivity: roomActivity, agoText: agoText,

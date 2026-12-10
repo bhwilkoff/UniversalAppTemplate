@@ -44,7 +44,7 @@
     if (r.line) li.appendChild(el('span', 'small', r.line));
     if (r.names) li.appendChild(el('span', 'small breakouts-names', r.names));
     (r.notes || []).forEach(function (n) { li.appendChild(el('span', 'small breakouts-presence-note is-' + n.kind, n.text)); });
-    if (r.back && r.back.length) li.appendChild(el('span', 'small breakouts-back', 'Back in the main room: ' + r.back.join(', ')));
+    if (r.back && r.back.length) li.appendChild(el('span', 'small breakouts-back', 'Back in the main call: ' + r.back.join(', ')));
     if (r.work) li.appendChild(el('span', 'small', r.work));
     if (r.recording) li.appendChild(el('span', 'small breakouts-recording' + (r.recording.on ? ' is-on' : ''), r.recording.text));
     if (r.activity) {
