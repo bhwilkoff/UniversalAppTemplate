@@ -710,3 +710,23 @@ before relying on it, and never change Minerva's account settings.
 - The temporary readout is removed. Suite 1459 pass.
 - Still to see: the close at time-up and on Call everyone back, and a
   second person moved by Zoom (the iPad).
+
+### Tick 27 (December 10, 2026): the breakout cycle closes
+
+- **Measured (free host alone, desktop client):**
+  1. Open session, Tools, Send to breakouts: Zoom's rooms opened ("All
+     participants have been invited…").
+  2. Our Call everyone back started the 30-second countdown ("Everyone
+     comes back at zero").
+  3. At zero, the panel read "The rooms, back together", and **Zoom's own
+     Breakout Rooms window read "Not started"**. The host's panel had
+     closed Zoom's rooms.
+  4. Meeting ended; client back on Minerva.
+- With tick 26 (a room's page shows its own breakout view), the whole cycle
+  runs from our panel: open Zoom's rooms, each app follows its person into
+  the room, call back, and Zoom's rooms close.
+- Left in Z12:
+  - planned groups assigned by name (`manually` plus
+    `assignParticipantToBreakoutRoom`);
+  - the "room's question and board" seen in a room;
+  - a second person moved by Zoom (the iPad).
