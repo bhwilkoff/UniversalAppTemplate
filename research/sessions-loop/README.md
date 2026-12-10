@@ -2157,3 +2157,22 @@ The build waits for D1's merge, because both change the relay and the cohort fun
   Not yet re-seen in a call.
 - **Also merged:** a series' "Your call" names the next session, and Try each app shows each builder's slice ("6 min each" and a "Name 5:12" clock). Site suite 1401/1401.
 - **Cleanup:** End activity, both left, and tabs closed in both profiles.
+
+**Tick L2-58 (December 9). D3, part checked in a real call** (zyf-engw-ebj, open room; the learner on /room/).
+- **Seen:**
+  - the leader's ad-hoc question showed "1 of 1 answered" and "1 answer, with no names.", with Read the answers (Put on stage, Pick);
+  - Put on stage quoted the answer on the main stage, under the question.
+- **Not seen:** the learner's "One answer is on the stage." The question was still open, which correctly keeps the learner on their answer box. Then the bar's "Close the question →" also moved the plan on to its first part, which replaced the pinned answer.
+- **Possible design issue (Waiting on Ben, low):** the bar reads "Close the question" but also advances to the next part. An ad-hoc question's close should perhaps stay on the answer until the leader presses Next.
+
+### Waiting on Ben (December 9, evening): steps that need his Google account click
+His Google sign-in from 3 PM has expired, and the account chooser needs his own click; I don't click Google sign-in for him. Blocked until then:
+1. **E1, a real calendar series:** make one from /plan/, then Update and Cancel. Check that PATCH with `recurrence: []` turns it back into one event, and that the call stays on every occurrence.
+2. **C1-a live:** the asking line, then Try again when Google's window closes.
+3. **D4:** the Drive records' near-limit warning.
+4. **C4/E3:** who-came lines from Meet's records in a call the app made.
+5. **C5:** a room shows its screen, which also needs a real screen pick in Chrome's dialog.
+6. **D5:** re-film the breakouts demo video, which needs app-made room calls.
+7. **End breakouts mid-room** ending app-made calls.
+
+All of these are one sitting with Ben at the Mac: one Google click, then I drive the rest.
