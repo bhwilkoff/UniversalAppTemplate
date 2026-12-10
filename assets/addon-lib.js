@@ -16,8 +16,11 @@
     if (/^https?:\/\//.test(s) || /^meet\.google\.com\//.test(s)) {
       var u;
       try { u = new URL(/^https?:\/\//.test(s) ? s : 'https://' + s); } catch (e) { return null; }
-      if (u.hostname !== 'meet.google.com') return null;
-      s = u.pathname.replace(/^\/+|\/+$/g, '');
+      // A Zoom room's address on humanshaped.org (/room/?zzx-xxxx-xxx&in=zoom)
+      // is that room's code (research/zoom, Z19d step 3).
+      if (u.hostname === 'humanshaped.org' && u.pathname === '/room/') s = (u.search.slice(1).split('&')[0] || '');
+      else if (u.hostname !== 'meet.google.com') return null;
+      else s = u.pathname.replace(/^\/+|\/+$/g, '');
     }
     var m = s.match(CODE);
     return m ? m[1] + '-' + m[2] + '-' + m[3] : null;

@@ -504,11 +504,18 @@
       var lab = L.labels(rooms.length, given ? given.names : roomNames, roomPrompts);
       var args = { session: o.session.id, rooms: rooms, names: lab.names };
       if (lab.prompts) args.prompts = lab.prompts;
-      var fixedRooms = !!stable().length, fellBack = false;
-      var calls = useSaved ? Promise.resolve(null) : freshCalls(rooms.length);
+      // In a Zoom meeting the rooms are Zoom's own: one per group, made first,
+      // each passed as its room's address (research/zoom, Z19d step 3).
+      var Zr = o.zoom ? o.zoom() : null, zoomMade = null;
+      var fixedRooms = !Zr && !!stable().length, fellBack = false;
+      var calls = Zr ? Zr.breakouts(rooms.length).then(function (m) {
+        zoomMade = m;
+        return m && m.codes.length === rooms.length ? { links: m.codes.map(function (c) { return 'https://humanshaped.org/room/?' + c + '&in=zoom'; }) } : { zoomless: true };
+      }, function (e) { return { zoomless: true, why: e && e.message }; }) : useSaved ? Promise.resolve(null) : freshCalls(rooms.length);
       var ready = fixedRooms ? Promise.resolve({}) : calls.then(function (got) {
         // A sign-in that was closed or timed out launches nothing (C1-a).
         if (got && got.signin) return got;
+        if (got && got.zoomless) return { error: { message: 'Zoom did not make the rooms' + (got.why ? ': ' + got.why : '') + '.' } };
         var links = got && got.links;
         // Anything else short of a launch in fresh calls launches from the pool.
         return Promise.resolve(links ? o.db.rpc('launch_breakouts', L.launchArgs(args, links)) : null).then(function (r) {
@@ -525,7 +532,18 @@
         return setBack(back).then(function (e) { missed = [fellBack ? L.SAVED_LINKS : '', e].filter(Boolean).join(' '); return rec ? setRecord() : ''; })
           .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return asked ? setAsk(asked, by) : ''; })
           .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); return withRooms ? sendNow(withRooms, null).then(function (err) { return err ? 'The rooms did not get what you sent: ' + err : ''; }) : ''; })
-          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); queued = null; return o.reload(); }).then(function () {
+          .then(function (e) { missed = [missed, e].filter(Boolean).join(' '); queued = null; return o.reload(); })
+          .then(function () {
+            if (!Zr || !zoomMade) return;
+            // Zoom moves each person into their group's room, matched by the
+            // name Zoom shows, then the rooms open.
+            var pairs = [];
+            rooms.forEach(function (ids, i) { ids.forEach(function (id) { pairs.push({ room: zoomMade.ids[i], name: o.nameOf(id) }); }); });
+            return Zr.assign(pairs).then(function (nobody) {
+              if (nobody.length) missed = [missed, 'Zoom has no one named ' + nobody.join(', ') + '; move them in Zoom’s Breakout rooms.'].filter(Boolean).join(' ');
+              return Zr.open();
+            }).catch(function (e) { missed = [missed, 'Zoom did not open the rooms: ' + ((e && e.message) || 'refused') + '.'].filter(Boolean).join(' '); });
+          }).then(function () {
           return o.signals.send('rooms', { ends_at: new Date(Date.now() + mins * 60000).toISOString() }, { textContent: '' });
         }).then(function () { placed = {}; roomPrompts = []; backOnOwn = true; recordRooms = false; keepSetup(true); status(missed); draw(); if (o.onLaunched) o.onLaunched(); });
       });
@@ -805,6 +823,8 @@
     function finish() {
       var missed = '';
       endDue(true);
+      var Zc = o.zoom ? o.zoom() : null;
+      if (Zc) Zc.close().catch(function () {});
       Promise.resolve(L.clearOnEnd(o.db, o.session.id)).then(function (r) { if (r && r.error) missed = 'The rooms may still show as running: ' + r.error.message; }, function () {})
         .then(function () { return o.db.rpc('end_breakouts', { c: o.cohort.id }); })
         .then(function (r) { status([r && r.error ? 'Not ended: ' + r.error.message : '', missed].filter(Boolean).join(' ')); return o.reload(); })

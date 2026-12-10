@@ -2621,6 +2621,8 @@
     $('[data-breakouts]').replaceChildren();
     S.breakouts = window.Breakouts.start({
       db: db, mount: $('[data-breakouts]'), cohort: S.cohort, session: S.session, signals: S.signals, nameOf: nameOf,
+      // In Zoom, the host's own Zoom rooms (assets/zoom-rooms.js via zoom-side.js).
+      zoom: ZOOM ? function () { return window.HSZoom && window.HSZoom.host ? window.HSZoom : null; } : null,
       meId: S.me.id, requests: function () { return S.requests || []; },
       // The question the rooms take (B2), and an answer put on the stage (B3).
       checks: function () { return S.allChecks || []; },

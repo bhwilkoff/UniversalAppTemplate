@@ -18,7 +18,7 @@
       s.onload = function () {
         var Z = root.zoomSdk;
         if (!Z) return reject(new Error('Open this inside Zoom'));
-        Z.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingUUID', 'getMeetingContext', 'getUserContext', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'openUrl', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange'] }).then(function (cfg) {
+        Z.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingUUID', 'getMeetingContext', 'getUserContext', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'openUrl', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'getBreakoutRoomList', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openBreakoutRooms', 'closeBreakoutRooms'] }).then(function (cfg) {
           mobile = /mobile/i.test(String((cfg && cfg.product) || ''));
           if (mobile) { root.HSZoomMobile = true; document.documentElement.classList.add('zoom-mobile'); }
           document.documentElement.classList.add('in-zoom');
@@ -42,6 +42,10 @@
                 .then(function (id) { var c = P.zoomBreakoutCode(id); if (c) location.replace('/room/?' + c + '&in=zoom'); });
             });
           } catch (e) {}
+          // The host's (or co-host's) Zoom rooms, for the cohort's Breakouts.
+          Promise.resolve(Z.getUserContext()).then(function (u) {
+            if (u && (u.role === 'host' || u.role === 'coHost') && root.HSZoomRooms) root.HSZoom = Object.assign({ host: true }, root.HSZoomRooms(Z));
+          }).catch(function () {});
           // A wrapper, never the SDK itself: resolving with zoomSdk makes the
           // promise call Zoom's "then", which never returns (tick 39).
           resolve({ sdk: Z, cfg: cfg, wide: wide, changed: changed });

@@ -129,8 +129,8 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
         panel when wide; a cohort's meeting opens `/addon/?in=zoom`. Step 2:
         sign-in through the browser hand-off and a leader's cohort sessions
         from the Zoom room page. Step 2b built (tick 46): the room page opens into the
-        cohort's panel once the meeting is a cohort's. Step 3: Zoom's own breakout rooms in a
-        cohort session (the add-on's breakouts make Meet calls). Was: addon.js
+        cohort's panel once the meeting is a cohort's. Step 3 built (tick 47): the cohort's Breakouts launch Zoom's own
+        rooms in Zoom. Then Z19e. Was: addon.js
         behind a Zoom side adapter, with sign-in through the browser hand-off
         (carrying the two Supabase tokens, as the Meet hand-off does).
   - [ ] Z19e. One test pass of everything in a real meeting: Mac leader,
@@ -1305,4 +1305,28 @@ Windows harness waits for the single test pass (Z19e).
   Zoom room per group, named for it, members assigned by participant), and
   a group's card maps its Zoom room's `zz` code to the group.
 - Suite 1463 pass.
+
+### Tick 47 (December 10, 2026, 3:30 to 4:05 PM): a cohort's Breakouts make Zoom's own rooms (Z19d step 3)
+
+- In Zoom the Breakouts tool's Launch makes one Zoom room per group first
+  (`createBreakoutRooms`, assigned by hand), passes each room's address
+  (`https://humanshaped.org/room/?zz…&in=zoom`) as that group's link, then
+  matches each member to Zoom's participant by the name Zoom shows, assigns
+  them, and opens the rooms; anyone Zoom can't match is named on the status
+  line to move in Zoom's Breakout rooms. End breakouts also closes Zoom's
+  rooms. No pool Meet call is ever used in Zoom: if Zoom makes no rooms,
+  nothing launches and the line says why.
+- Migration `20261210090000_zoom_room_links.sql` (applied; checked in
+  `pg_proc`): `launch_breakouts` accepts that one link shape as a made room.
+  `AddonLib.meetingCode` reads a humanshaped.org room address as its code, so
+  a Zoom room's copy finds its group (`findRoom`). Tests
+  `zoom-room-links.test.mjs`, two seen to fail without the parser change.
+- The host's room helpers moved to `assets/zoom-rooms.js`, used by the room
+  page (Send to breakouts) and the add-on (zoom-side.js sets `HSZoom` for a
+  host or co-host).
+- Open for Z19e: whether Zoom lets an app name its rooms (rooms keep Zoom's
+  Room 1, 2…; the panel shows the group's name); a learner's Join your room
+  link in Zoom points at the room page, which Zoom's own move makes moot.
+- Suite 1466 pass. Meet unchanged (`o.zoom` only in Zoom; the new link shape
+  is additive).
 
