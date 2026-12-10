@@ -62,14 +62,13 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingContext', 'getMeetingUUID'] }).then(function () {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID'] }).then(function () {
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
         try {
           if (code.slice(0, 2) !== 'zz') sessionStorage.setItem('hs-zoom-main', code);
           Z.addEventListener('onBreakoutRoomChange', function (e) {
-            try { sessionStorage.setItem('hs-zoom-diag-ev', JSON.stringify(e)); } catch (x) {}
             var P = window.HSPlatform;
             var go = function (to) { if (to && to !== code) location.replace('/room/?' + to + '&in=zoom'); };
             // The event's breakoutRoomUUID is the room's meeting UUID, not the
@@ -79,10 +78,6 @@
             else if (e && e.action === 'leave') go(sessionStorage.getItem('hs-zoom-main'));
           });
         } catch (e) {}
-        // TEMPORARY (Z12 diagnosis): what this room is, as Zoom describes it here.
-        Promise.all([Z.getMeetingContext().catch(function (e) { return { err: String(e && e.message) }; }), Z.getMeetingUUID().catch(function (e) { return { err: String(e && e.message) }; }), Z.getBreakoutRoomList().catch(function (e) { return { err: String(e && e.message) }; })]).then(function (a) {
-          try { sessionStorage.setItem('hs-zoom-diag-here', JSON.stringify({ ctx: a[0], uuid: a[1], list: a[2] && a[2].rooms ? a[2].rooms.map(function (r) { return [r.breakoutRoomId, r.name]; }) : a[2] })); } catch (x) {}
-        });
         return Z.getUserContext();
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
@@ -97,7 +92,7 @@
               .then(function () { return Z.configureBreakoutRooms({ automaticallyMoveParticipantsIntoRooms: true, allowParticipantsReturnToMainSession: true, countDown: 60 }).catch(function () {}); })
               .then(function () { return Z.openBreakoutRooms(); })
               .then(function () { return Z.getBreakoutRoomList(); })
-              .then(function (r) { try { sessionStorage.setItem('hs-zoom-diag-list', JSON.stringify((r && r.rooms || []).map(function (x) { return x.breakoutRoomId; }))); } catch (x) {} return ((r && r.rooms) || []).map(function (x) { return P.zoomBreakoutCode(x.breakoutRoomId); }).filter(Boolean); });
+              .then(function (r) { return ((r && r.rooms) || []).map(function (x) { return P.zoomBreakoutCode(x.breakoutRoomId); }).filter(Boolean); });
           },
           close: function () { return Z.closeBreakoutRooms(); }
         };
@@ -130,13 +125,6 @@
   } });
 
   if (bar) root.insertBefore(bar, root.firstChild);
-  // TEMPORARY (Z12 diagnosis, December 10, 2026): what this page is and what
-  // Zoom said, on screen, since Zoom's frame has no console to read.
-  if (bar) {
-    var dg = document.createElement('p'); dg.className = 'small'; dg.style.cssText = 'flex:1 1 100%;margin:0;opacity:.7;word-break:break-all';
-    var dgo = function () { var g = function (k) { try { return sessionStorage.getItem(k) || '-'; } catch (x) { return '?'; } }; dg.textContent = 'code ' + code + ' | ev ' + g('hs-zoom-diag-ev') + ' | list ' + g('hs-zoom-diag-list') + ' | here ' + g('hs-zoom-diag-here') + ' | main ' + g('hs-zoom-main') + ' | nav ' + (performance.getEntriesByType('navigation')[0] || {}).type + ' | ref ' + document.referrer.slice(-40); };
-    bar.appendChild(dg); dgo(); setInterval(dgo, 2000);
-  }
 
   var box = document.querySelector('[data-room-stage]');
   f.addEventListener('load', toFrame);

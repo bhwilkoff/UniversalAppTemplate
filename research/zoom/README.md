@@ -681,3 +681,32 @@ before relying on it, and never change Minerva's account settings.
   Meet call. In Zoom it now reads "Visit from Zoom's Breakout Rooms".
 - Meeting ended (Zoom: "This will close all breakout rooms and end the
   meeting"); client back on Minerva.
+
+### Tick 26 (December 10, 2026): the room-code mismatch, found and fixed
+
+- **Measured with the on-screen readout, inside Room 1:**
+  - `onBreakoutRoomChange` fires (the listener works, with no reload: the
+    page came from `/room/?<main>&in=zoom`).
+  - Its `breakoutRoomUUID` (C14A15F0-…) is the room's **meeting UUID**,
+    not the `breakoutRoomId` (B5D3EF5C-…) that `getBreakoutRoomList` gives
+    the host.
+  - Inside the room, `getMeetingUUID()` returns both: `breakoutRoomId`
+    B5D3EF5C-… and `meetingUUID` C14A15F0-…. `getMeetingContext().meetingID`
+    is the main meeting's number even inside a room.
+- **Fixed:** on join, the page makes the room's code from
+  `getMeetingUUID().breakoutRoomId`. `/zoom/` does the same when the app is
+  opened inside a room.
+- **Verified:** reopened in Room 1, the app took `zza-hnqu-fhp` and showed
+  **Room 1's breakout view** (the room's name; the time was up, so "Come
+  back to the main call. The time in the rooms is up."). The room's page now
+  links to the main room the way a Meet room's call does.
+- Fixed from that view:
+  - In Zoom the back card said "Go back to the session's own Meet call. Then
+    leave this room." It now says "Zoom brings everyone back when the rooms
+    close, or choose Leave room in Zoom."
+  - The host's panel closes Zoom's rooms, once, when the rooms' time is up,
+    on Call everyone back, or on End breakouts (`closeBreakoutRooms`, with
+    Zoom's 60-second countdown).
+- The temporary readout is removed. Suite 1459 pass.
+- Still to see: the close at time-up and on Call everyone back, and a
+  second person moved by Zoom (the iPad).

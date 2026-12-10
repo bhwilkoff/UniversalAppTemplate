@@ -834,7 +834,6 @@
       });
       box.appendChild(ol);
       if (host) box.appendChild(btn('End breakouts', 'outline', function () {
-        if (window.HSZoom && window.HSZoom.host) window.HSZoom.close().catch(function () {});
         endRoomCalls(true);
         send({ t: 'groups', open: false });
         // A planned In groups part started the rooms' clock; coming back ends it.
@@ -1101,6 +1100,13 @@
     function endRoomCalls(all) {
       var bk = room && room.breakout, B = window.BreakoutsLib;
       if (!isHost() || !bk || bk.ended || !B || callsEnding) return;
+      // In Zoom, the rooms' end closes Zoom's own rooms, once (ADDON-DESIGN.md,
+      // "In Zoom", rule 10); Zoom's countdown then brings everyone back.
+      if (window.HSZoom && window.HSZoom.host && (all === true || bk.called || (bk.endsAt && Date.now() >= bk.endsAt))) {
+        var zk = 'hs-zoom-rooms-closed:' + o.code + ':' + bk.at, zdone = false;
+        try { zdone = !!sessionStorage.getItem(zk); sessionStorage.setItem(zk, '1'); } catch (e) {}
+        if (!zdone) window.HSZoom.close().catch(function (e) { console.log('[open-room] Zoom rooms not closed: ' + (e && e.message)); });
+      }
       var key = 'hs-open-room-calls-ended:' + o.code + ':' + bk.at;
       if (callsFor !== key) { callsFor = key; callsTried = {}; try { callsTried = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {} }
       var rooms = bk.rooms.map(function (r, i) { return { id: String(i), url: r.link, appMade: !!r.appMade, own: r.ownEnds || null }; });
