@@ -1714,6 +1714,15 @@ Ben: "research the best questions to ask for a feedback survey on such a cohort 
 - [x] **G3.** *(Verified December 9 on the live site with test accounts: make, send, answer, the row leaves Waiting for you, and the notice delivered to @benhstest2's reminder issue. The results view with three or more answers is covered by the policy suite only.)* Build the survey tool: make one from the recommended set or edit it, send it to a cohort, members answer it, and the leader reads the results. Check it end to end with test accounts, and record it in DECISIONS.md.
 - [x] **G4.** *(Sent December 9 at 3:52 PM MST: "Looking back on the cohort", 12 questions, open to Dec 16, 4 learners.)* Send the Minerva cohort's survey once Ben approves the questions. Sending reaches real people, so it needs his yes.
 
+### H. The Session tab, refined (Ben, December 9, 2026, verbatim)
+
+Ben: "The next real scope of work is to continually refine the Sessions tab of the Add-on sidebar. I noticed in the session today that there are still a large number of different things going on within the session tab between the notes for the current "part" of the session and the "next part" button. I'd like you to both audit that interface for one of the busiest sessions (most parts) to see if there is any way to further streamline or design that tab to ensure that it is both easy to use and is intelligible to people who are unfamiliar with running a session in human shaped."
+
+- [ ] **H1.** Audit: walk the leader's Session tab through every part of the busiest session in a real call. Capture each state, and list every element between the part's notes and Next: what it is, whether a newcomer would understand it, how often it's needed, and which rule it serves. The findings go in `research/sessions-loop/H-session-tab-audit.md`.
+- [ ] **H2.** Proposals: two or three ways to streamline the tab, as pictures (mockups rendered and looked at), with what each removes, moves, or renames. Ask Ben as multiple choice.
+- [ ] **H3.** Design rule first (ADDON-DESIGN.md), then build the chosen design, both paths, one panel.
+- [ ] **H4.** Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
+
 ### Loop 2 tick log
 
 **Tick L2-1 (December 9).**
