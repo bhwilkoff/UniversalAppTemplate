@@ -40,6 +40,17 @@
         try { u = await zoomSdk.getMeetingUUID(); } catch (e) {}
         let code = HSPlatform.zoomMeetingCode(u && (u.parentUUID || u.meetingUUID));
         if (!code) { const m = await zoomSdk.getMeetingContext(); code = HSPlatform.zoomCode(m && m.meetingID); }
+        // While a test meeting's diagnostics are on, what this page saw goes to
+        // that room's log (the leader's copy names the room it logs to).
+        try {
+          const dc = localStorage.getItem('hs-zoom-diag-code');
+          if (dc) {
+            const d = document.createElement('script'); d.src = '/assets/diag.js?v=20261130j';
+            d.onload = function () { if (window.HSDiag) { window.HSDiag.code(dc); console.log('[zoom] router: ' + JSON.stringify({ context: cfg.runningContext, uuid: !!u, code: code })); } };
+            document.head.appendChild(d);
+            await new Promise(function (r) { setTimeout(r, 1500); });
+          }
+        } catch (e) {}
         // The room asks a newcomer's name; Zoom already knows it, so it starts
         // filled in (kept on this device only, as a name typed there is).
         try {

@@ -34,6 +34,7 @@
     var dg = document.createElement('script');
     dg.src = '/assets/diag.js?v=20261130j';
     dg.onload = function () { if (window.HSDiag) window.HSDiag.code(code); };
+    try { if (code.slice(0, 2) === 'zy') localStorage.setItem('hs-zoom-diag-code', code); } catch (e) {}
     document.head.appendChild(dg);
     var readyZ, failZ;
     zoomReady = new Promise(function (y, n) { readyZ = y; failZ = n; });
