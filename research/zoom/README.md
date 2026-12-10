@@ -104,6 +104,29 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       half unchanged, Zoom half new), the room page in the Zoom App, a leader
       and a learner seeing the same slide, the browser Web App and Guest Mode
       measured.
+- [ ] **Z19. Build the chosen model fully, then test it once (Ben, December
+      10, 2026: "building the features fully before we start doing the
+      testing. Building them one at a time and then testing each one feels
+      like an approach that will take a huge number of tokens and multiple
+      days worth of testing").** Build all of these, with the suite green and
+      Meet untouched, before any meeting test:
+  - [ ] Z19a. Each copy is the whole session view: in Zoom the room page
+        shows the stage and the panel together when the copy is wide
+        (expanded, popped out, the main meeting window: stage left, panel
+        right; a phone or tablet: stage above panel), and in the narrow right
+        panel offers to open wide (`expandApp`).
+  - [ ] Z19b. Collaborate: the leader's Main stage starts it
+        (`startCollaborate`), everyone's copy joins and opens wide
+        (`onCollaborateChange`, `joinCollaborate`, `expandApp`); Close the
+        stage ends it; the panel's Main stage row reads its state. The
+        `shareApp` step comes out (it shared the leader's panel).
+  - [ ] Z19c. Marketplace: Collaborate mode and its APIs, `expandApp`,
+        `appPopout` (Collaborate goes to Zoom's review, as Ben expects).
+  - [ ] Z19d. The add-on's own panel in Zoom (cohort sessions): addon.js
+        behind a Zoom side adapter, with sign-in through the browser hand-off
+        (carrying the two Supabase tokens, as the Meet hand-off does).
+  - [ ] Z19e. One test pass of everything in a real meeting: Mac leader,
+        Windows PC desktop learner (guest, signed out), iPad mobile learner.
 - [ ] **Z16. The Zoom port ledger and the stage surface (first, before more
       building).** (a) `ZOOM-LEDGER.md`: every leader verb and every learner
       verb from ADDON-DESIGN.md, three levels each in Zoom today; fix parity
