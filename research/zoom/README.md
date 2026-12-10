@@ -92,24 +92,25 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-- **Z14 Request to Share** (from `Z14-request-to-share.md`, section 5):
-  - the company name on the form (the terms say Learning is Change, Inc.)
-  - turning on GitHub's free CodeQL and Dependabot for the site repo
-  - whether the security write-up says openly that an AI agent writes the
-    code, one person reviews it, and there's been no pen test
-    (recommended: yes)
-  - two-factor sign-in on GitHub, Cloudflare, Supabase, and Zoom
-  - the numbers: 72-hour breach notice, fix times of 2, 7, and 30 days,
-    30 days to answer access requests, and 16 as the age floor
-  - the final yes to file
-  Asked in chat as multiple choice.
+(none open)
 
-Answered December 10, 2026, on Z6: **Build steps 1-5 (Recommended)**;
-breakouts with **Zoom's own rooms (Recommended)**; and **Start Request to
-Share now**.
-
-Answered December 10, 2026: Ben said yes to Zoom's Marketplace Terms of Use
-and, separately, to Zoom's API License and Terms of Use.
+Answered December 10, 2026, on Z14:
+- Company: **Learning is Change, Inc.**
+- Scanners: **turn them on**. Done: Dependabot alerts are on for the
+  repository, and CodeQL runs on the `site` branch from
+  `.github/workflows/codeql.yml`. GitHub's one-click setup scans only
+  `main`, the template. On the first push Dependabot reported 41 alerts on
+  `main` (the template's own dependencies, not the site); that's for Ben
+  to see, not part of Z14.
+- On the security write-up, Ben corrected the draft: "We have multiple
+  people who are using the platform and who have tested it thoroughly. We
+  have an entire methodology for human-shaped app development that
+  specifically centers the human within the process. None of what you are
+  describing is accurate for how we have developed this app. We should use
+  the full context of how human shaped is built. We have had privacy and
+  security in mind from the very beginning, and we have documented it
+  thoroughly." Z14 is being rewritten from the documented record, with
+  citations.
 
 Ben, December 10, 2026: "My benwilkoff@gmail.com zoom account is a personal
 free account. My ben.wilkoff@minerva.edu zoom account is a paid account via my
