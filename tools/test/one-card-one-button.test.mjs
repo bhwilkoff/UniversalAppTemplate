@@ -99,3 +99,17 @@ test('rooms states are lines under the one heading, with no repeating chip', () 
   }
   assert.ok(!/text: 'In breakouts'|text: 'Coming back'/.test(read('addon.js')), 'the frame still has a rooms chip');
 });
+
+// Rule 9 (H5, December 9, 2026): while the board covers a part's slides, Next
+// reads Back to the slides and takes the board down, before any slide step.
+test('Next over the board reads Back to the slides and comes before slide steps', () => {
+  const PK = require('../../assets/part-card-lib.js');
+  const b = PK.nextButton({ label: 'Back to the slides' }, {});
+  assert.equal(b.label, 'Next');
+  assert.equal(b.sub, 'Back to the slides');
+  const src = read('assets/addon.js');
+  const board = src.indexOf("S.onStage.kind === 'board' && info) return { label: 'Back to the slides', go: 'unpin' }");
+  const step = src.indexOf("if (info && info.next !== 'Next part') return { label: info.next, go: 'step' };");
+  assert.ok(board > 0 && step > board, 'the board check must come before the slide step');
+  assert.ok(src.includes("if (n.go === 'unpin') return setPin(null);"), 'the press takes the board down');
+});

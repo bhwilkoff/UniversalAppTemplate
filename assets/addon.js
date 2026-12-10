@@ -1853,6 +1853,9 @@
     // Its words name what comes up (Ben, December 9, 2026: the label must say
     // what pressing does; the session is already running here).
     if (S.onStage && S.onStage.kind === 'welcome') return { label: 'Show: ' + (part.title || part.name || 'this part'), go: 'unwelcome' };
+    // The board pinned over a part with slides: the first press takes it
+    // down, as an open room's does (One card, one button, rule 9; H5).
+    if (S.onStage && S.onStage.kind === 'board' && info) return { label: 'Back to the slides', go: 'unpin' };
     if (info && info.next !== 'Next part') return { label: info.next, go: 'step' };
     var list = S.list || [], at = list.indexOf(part), after = list[at + 1];
     return after ? { label: 'Next: ' + (after.title || after.name || 'the next part'), go: 'step' } : { label: 'Last part', disabled: true };
@@ -1880,6 +1883,7 @@
     // move once the session has begun starts it again, and taking the
     // welcome off with no part begun begins the first.
     if (S.run && stale()) S.run.clock(true);
+    if (n.go === 'unpin') return setPin(null);
     if (n.go === 'unwelcome') return shared() && !S.run.current() ? $('[data-start-session]').click() : setPin(null);
     if (S.run) S.run.step(1).then(afterMove);
   }

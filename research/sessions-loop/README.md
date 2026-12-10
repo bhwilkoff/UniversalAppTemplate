@@ -2308,3 +2308,10 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - after End breakouts, the stage keeps "The rooms, back together" as the debrief, with Clear;
   - board part with slides on the stage: Open the board, not Take the board down; pressing it put the board over the slides, with "Stage: the board" and Take the board down.
 - **Next (H5):** Next still says "Slide 2 of 2" while the board covers the slides.
+
+**Tick L2-69 (December 9). H5: Next over the board.**
+- **The problem:** in the real call (L2-68), Next read "Slide 2 of 2" while the board covered the part's slides, so a press would step slides nobody could see.
+- **Rule first:** One card, one button, rule 9 amended. While the board covers a part with slides, Next reads "Back to the slides" and takes the board down, as an open room's Next already does (room-lib `slideStep`), so this is parity, not a new idea.
+- **Built** in addon.js `nextStep` and `nextMove`.
+- **Check** in one-card-one-button.test.mjs, seen failing on the old code. Suite 1438/1438.
+- **Not yet seen in a real call.**
