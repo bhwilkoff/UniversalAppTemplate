@@ -1665,7 +1665,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5). *(Verified live December 9: the leader's chip read "1 open" with one learner tab.)*
 - [ ] **D3.** Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
 - [ ] **D4.** Live test of the Drive records' near-limit warning.
-- [ ] **D5.** After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
+- [ ] **D5.** *(Ben, December 9: "Another day".)* After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
 
 **Order (A7 added December 9, next after B5):** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
 
@@ -2210,3 +2210,7 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   2. The rooms card on the stage said "Nothing marked to show" while that room was sharing.
   3. A panel reflow moved the button under the first press.
 - **Cleanup:** End activity, both left, and tabs closed. The share window was stopped by Ben.
+
+**Ben's decisions, December 9 (multiple choice):**
+- **Close the question:** "Close only; Next stays separate". Closing a question no longer moves on; the bar then shows Next. Building it, with the C5 fixes.
+- **D5, the demo video:** "Another day".
