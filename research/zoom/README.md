@@ -81,11 +81,7 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-- **Sign in to the Zoom Marketplace as benwilkoff@gmail.com** (Z7). My
-  tab never showed on your screen, so I closed it. In your
-  benwilkoff@gmail.com Chrome profile, go to marketplace.zoom.us, press
-  Sign In, and sign in the way you normally sign in to Zoom. Then tell me,
-  and I'll make the draft Zoom App from that profile.
+(none open)
 
 ## Tick log
 
@@ -134,3 +130,13 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 - Spot check: I fetched the SDK reference myself. Every breakout,
   collaborate, and messaging method is there, and the role notes match.
   Whether apps run in the browser Web App is unsettled, so Z8 measures it.
+
+### Tick 4 (December 10, 2026)
+
+- Z7: signed in to Zoom as benwilkoff@gmail.com through Sign in with Google
+  (checked on zoom.us/profile, whose direct chat link carries that address).
+  The Marketplace shows it signed in. Why Ben couldn't see the page: the
+  Claude tab group's window had opened on the display to the left, and two
+  headless Chromes my earlier tests left running were answering AppleScript
+  in place of the real Chrome. I stopped both and moved the window onto the
+  main display. After that the page tools worked.
