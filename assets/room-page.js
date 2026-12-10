@@ -110,14 +110,14 @@
             else if (a === 'end-sidecar') document.body.classList.remove('zoom-shared');
           });
         } catch (e) {}
-        if (cfg && cfg.runningContext === 'inCollaborate') { stageChanged(true); wide(); }
+        if (cfg && cfg.runningContext === 'inCollaborate') { stageChanged(true); wide(); setTimeout(function () { shared(); }, 0); }
         // The copy Collaborate opens as the leader's meeting tab doesn't learn
         // from runningContext that Collaborate runs (measured December 10,
         // 2026: it said Stage: closed, and a second start timed out), so it asks.
         Promise.resolve().then(function () { return Z.getRunningContext(); }).then(function (r) { console.log('[room-page] running context: ' + JSON.stringify(r)); }, function (e) { console.log('[room-page] running context refused: ' + (e && e.message)); });
         Promise.resolve().then(function () { return Z.callZoomApi('getCollaborateContext'); }).then(function (c) {
           console.log('[room-page] collaborate context: ' + JSON.stringify(c));
-          if (c && (c.collaborateId || c.initialUserUuid || c.collaborateUuid)) { stageChanged(true); shared(); }
+          if (c && (c.isActiveCollaboration || c.collaborateId)) { stageChanged(true); shared(); }
         }, function (e) { console.log('[room-page] collaborate context refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message })); });
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
@@ -149,6 +149,7 @@
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
         zoomHost = true;
+        if (collaborating) shared();
         // Zoom's own breakout rooms for the host's Send to breakouts and End
         // breakouts (ADDON-DESIGN.md, "In Zoom", rule 10): each room's code
         // comes from Zoom's room id, as the following above makes it.
