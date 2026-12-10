@@ -4853,3 +4853,17 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .zoom-connect-code strong { font-size: 1.6em; letter-spacing: .08em; margin-left: var(--space-1); }
 /* The stage as Zoom's meeting canvas (ADDON-DESIGN.md, "In Zoom", rule 14). */
 .zoom-immersive-close { position: fixed; right: var(--space-2); bottom: var(--space-2); z-index: 50; font: 500 13px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+/* The add-on's panel in Zoom (ADDON-DESIGN.md, "In Zoom", model): its stage is
+   this copy's stage, large on the left with the panel on the right when the
+   copy is wide, above the panel on a phone or tablet, and out of the way in
+   the narrow right panel, where the panel stands alone. */
+html.in-zoom .p2-mini-stage.zoom-stage { margin: 0; border: 0; border-radius: 0; max-height: none; background: var(--black); }
+@media (min-width: 40rem) {
+  html.in-zoom:not(.zoom-mobile) .p2-mini-stage.zoom-stage { position: fixed; inset: 0 380px 0 0; aspect-ratio: auto; z-index: 1; }
+  html.in-zoom:not(.zoom-mobile) [data-addon] { width: 380px; margin-left: auto; min-height: 100vh; border-left: 1px solid var(--rule); }
+}
+@media (max-width: 39.99rem) {
+  html.in-zoom:not(.zoom-mobile) .p2-mini-stage.zoom-stage { display: none; }
+}
+html.in-zoom.zoom-mobile .p2-mini-stage.zoom-stage { position: sticky; top: 0; z-index: 1; aspect-ratio: 16 / 9; max-height: 46dvh; }
+

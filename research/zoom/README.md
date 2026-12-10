@@ -122,7 +122,14 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
         `shareApp` step comes out (it shared the leader's panel).
   - [x] Z19c (done in the Marketplace: Collaborate mode on, with its screen-sharing fallback, start and join immediately; `startCollaborate`, `endCollaborate`, `joinCollaborate`, `leaveCollaborate`, `getCollaborateContext`, the sidecar pair, `expandApp`, event `onCollaborateChange`). Marketplace: Collaborate mode and its APIs, `expandApp`,
         `appPopout` (Collaborate goes to Zoom's review, as Ben expects).
-  - [ ] Z19d. The add-on's own panel in Zoom (cohort sessions): addon.js
+  - [ ] Z19d. The add-on's own panel in Zoom (cohort sessions). Step 1 built
+        (tick 44): `assets/zoom-side.js` stands in for Meet's side client
+        (room code, Collaborate for the activity, no main stage); the
+        add-on's stage in the panel is each copy's stage, large beside the
+        panel when wide; a cohort's meeting opens `/addon/?in=zoom`. Step 2:
+        sign-in through the browser hand-off and a leader's cohort sessions
+        from the Zoom room page. Step 3: Zoom's own breakout rooms in a
+        cohort session (the add-on's breakouts make Meet calls). Was: addon.js
         behind a Zoom side adapter, with sign-in through the browser hand-off
         (carrying the two Supabase tokens, as the Meet hand-off does).
   - [ ] Z19e. One test pass of everything in a real meeting: Mac leader,
@@ -1237,4 +1244,21 @@ Windows harness waits for the single test pass (Z19e).
   ([changelog](https://developers.zoom.us/changelog/zoom-apps/0.16.22),
   [forum](https://devforum.zoom.us/t/zoom-apps-startcollaborate-doesnt-change-the-runningcontext-to-incollaborate/129204))
 - Next: Z19d, the add-on's own panel in Zoom for cohort sessions.
+
+### Tick 44 (December 10, 2026, 3:05 PM): the add-on's own panel in Zoom, step 1
+
+- `addon.js` asks Meet for five things (`getMeetingInfo`, `on`,
+  `notifyMainStage`, `startActivity`, `endActivity`); `assets/zoom-side.js`
+  gives them in Zoom: the `zy` room code from the meeting UUID (or a breakout
+  room's `zz`), Collaborate for the activity (each copy opens wide), and no
+  main stage. The add-on already runs its stage inside the panel whenever no
+  main stage is open; in Zoom that stage is each copy's stage, placed large on
+  the left with the panel on the right when wide, above it on a phone or
+  tablet, hidden in the narrow right panel. Open the stage starts
+  Collaborate; Close ends it; Zoom words replace "Join activity"; the
+  panels-only control goes (Collaborate is that).
+- `zoom/index.html` asks `is_cohort_call` (public key, 3-second limit): a
+  cohort's meeting opens `/addon/?in=zoom`, any other the room page.
+- Every change is gated on `in=zoom` (`ZOOM` true only when zoom-side.js is
+  active), so Meet's add-on is unchanged. Suite 1462 pass.
 

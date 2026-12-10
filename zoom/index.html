@@ -19,6 +19,7 @@
 <pre id="log" hidden></pre>
 <script src="https://appssdk.zoom.us/sdk.min.js"></script>
 <script src="/assets/platform.js?v=20261210z7"></script>
+<script src="/assets/hub-config.js?v=20261208a"></script>
 <script>
 (async () => {
   const facts = document.getElementById('facts');
@@ -50,6 +51,17 @@
         const room = u && u.breakoutRoomId ? HSPlatform.zoomBreakoutCode(u.breakoutRoomId) : null;
         // Opened as the meeting's canvas (Immersive, Z15c): the stage alone.
         if (code && cfg.runningContext === 'inImmersive') { location.replace('/addon/stage/?room=' + (room || code) + '&in=zoom&immersive=1'); return; }
+        // A cohort's meeting (a leader ran a cohort session here) opens the
+        // add-on's own panel, as Meet does; any other is an open room
+        // (ADDON-DESIGN.md, "In Zoom", model). No answer in 3 s: an open room.
+        let cohort = false;
+        if (code && !room && window.HUB) {
+          try {
+            const r = await Promise.race([fetch(HUB.url + '/rest/v1/rpc/is_cohort_call', { method: 'POST', headers: { apikey: HUB.key, Authorization: 'Bearer ' + HUB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) }), new Promise(function (_, no) { setTimeout(function () { no(new Error('slow')); }, 3000); })]);
+            cohort = r.ok && (await r.json()) === true;
+          } catch (e) {}
+        }
+        if (code && cohort) { try { sessionStorage.setItem('hs-zoom-main', code); } catch (e) {} location.replace('/addon/?in=zoom'); return; }
         if (code) { try { sessionStorage.setItem('hs-zoom-main', code); } catch (e) {} location.replace('/room/?' + (room || code) + '&in=zoom'); return; }
         say('Zoom gave no meeting number');
       } catch (e) { say('Zoom refused the meeting: ' + (e.message || e)); }

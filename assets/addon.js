@@ -65,7 +65,10 @@
   var standalone = !framed && !!query.get('c');
   var standaloneSlug = query.get('c') || '';
   var standaloneNumber = /^\d{1,2}$/.test(query.get('s') || '') ? Number(query.get('s')) : null;
-  if (!standalone && (!framed || !window.meet || !window.meet.addon)) { show('outside'); return; }
+  // In a Zoom meeting (ADDON-DESIGN.md, "In Zoom", model): assets/zoom-side.js
+  // stands in for Meet's side panel client; anywhere else it is absent.
+  var ZOOM = !!(window.HSZoomSide && window.HSZoomSide.active);
+  if (!standalone && !ZOOM && (!framed || !window.meet || !window.meet.addon)) { show('outside'); return; }
   if (standalone) root.classList.add('addon-standalone');
 
   function withTimeout(p, ms) {
@@ -1144,7 +1147,7 @@
     try { started = side.startActivity({ mainStageUrl: location.origin + '/addon/stage/', sidePanelUrl: location.origin + '/addon/' }); } catch (e) { started = Promise.reject(e); }
     S.roomStageSaid = null;
     Promise.resolve(started).then(function () {
-      S.stageOn = true; S.roomStageSaid = null;
+      S.stageOn = !ZOOM; S.roomStageSaid = null;
       drawRoomStage(); sendStage();
     }, function (err) {
       console.log('[addon] room stage: ' + (err && (err.errorType || err.name || err.message) || err));
@@ -5005,7 +5008,10 @@
       // own stage, when no main stage is open, sits under it.
       // A leader's own stage is one press away, in What everyone sees (One
       // card, one button); a learner's leads their panel.
-      if (S.pc) S.frame.seeBox().appendChild(box);
+      // In Zoom it is this copy's stage, laid out large beside the panel when
+      // the copy is wide (site.css, .zoom-stage).
+      if (ZOOM) { box.classList.add('zoom-stage'); document.body.insertBefore(box, document.body.firstChild); }
+      else if (S.pc) S.frame.seeBox().appendChild(box);
       else if (pane) pane.insertBefore(box, pane.firstChild);
       S.mini = { box: box, frame: f, ready: false };
       drawVideoBits();
@@ -5088,6 +5094,9 @@
     // in Week 1: learners got a stage that never left its welcome line, and
     // had to open the panel by hand).
     Promise.resolve(side.startActivity({ mainStageUrl: location.origin + '/addon/stage/', sidePanelUrl: location.origin + '/addon/' })).then(function () {
+      // In Zoom, Collaborate brings everyone's copy in, and each copy holds its
+      // own stage beside its panel: there is no main stage to message.
+      if (ZOOM) { S.panelsOnly = true; S.stageOn = false; stageButtons(false); status.textContent = 'Zoom brought everyone in. Each person sees the stage beside their panel.'; drawPanelStage(); return; }
       S.stageOn = true;
       stageButtons(true);
       status.textContent = 'The main stage is open. Ask everyone to press the activity icon at the top right of Meet, then Join activity.';
@@ -5110,7 +5119,7 @@
     if (!btn.getAttribute('data-sure')) {
       btn.setAttribute('data-sure', '1');
       PC.relabel(btn, 'Close it for everyone', { variant: 'danger', icon: 'x' });
-      status.textContent = 'Human Shaped closes for everyone, and a screen share gets the whole window. Afterward everyone presses Join activity.';
+      status.textContent = ZOOM ? 'Everyone leaves the session in Human Shaped; Zoom keeps the meeting going.' : 'Human Shaped closes for everyone, and a screen share gets the whole window. Afterward everyone presses Join activity.';
       clearTimeout(S.closeSureTimer);
       S.closeSureTimer = setTimeout(function () { btn.removeAttribute('data-sure'); PC.relabel(btn, 'Close the main stage', { variant: 'outline' }); status.textContent = ''; }, 15000);
       return;
@@ -5120,7 +5129,7 @@
     status.textContent = 'Closing the main stage…';
     Promise.resolve().then(function () { return side.endActivity(); }).then(function () {
       S.stageOn = false; stageButtons(false);
-      status.textContent = 'The main stage is closed. To bring it back, open Human Shaped from Meeting tools.';
+      status.textContent = ZOOM ? 'Everyone is out of the session. Open the stage to bring them back.' : 'The main stage is closed. To bring it back, open Human Shaped from Meeting tools.';
     }, function (err) {
       status.textContent = 'Meet would not close it: ' + (err && (err.message || err.name) || 'no reason given') + '. Meet’s own End activity, at the top right, does the same.';
     });
@@ -5220,11 +5229,13 @@
   }
   function open() {
     show('loading');
-    if (!cfg.cloudProjectNumber) return fail('This add-on is not set up yet: it needs its Google Cloud project number in assets/addon-config.js.');
-    withTimeout(window.meet.addon.createAddonSession({ cloudProjectNumber: String(cfg.cloudProjectNumber) }), 10000).then(function (session) {
+    if (!ZOOM && !cfg.cloudProjectNumber) return fail('This add-on is not set up yet: it needs its Google Cloud project number in assets/addon-config.js.');
+    (ZOOM ? withTimeout(window.HSZoomSide.create(), 15000) : withTimeout(window.meet.addon.createAddonSession({ cloudProjectNumber: String(cfg.cloudProjectNumber) }), 10000).then(function (session) {
       return session.createSidePanelClient();
-    }).then(function (client) {
+    })).then(function (client) {
       side = client;
+      // In Zoom, Collaborate already opens everyone's panel with its stage.
+      if (ZOOM) { var op = $('[data-open-panels]'); if (op) op.remove(); }
       side.on('frameToFrameMessage', function (m) { onFrame(m, false); });
       return signIn().then(function (s) {
         if (s) return proceed(s);
