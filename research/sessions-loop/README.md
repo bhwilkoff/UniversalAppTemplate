@@ -2353,3 +2353,12 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **With L2-66's timed-out message**, both halves of C1-a are seen, so it's checked off.
 - **Not seen:** the Google sign-in window itself. It opens outside the tab, and AppleScript listed no window for it, so whether it closes on its own is unchecked.
 - **Found:** the demo's repository slide cuts commit titles mid-word. Filed as H6.
+
+**Tick L2-75 (December 9). H6: commit titles whole on the repository slide.**
+- **Cause:** the github-read Edge Function cut every issue and commit title to 90 characters, mid-word.
+- **Rule first:** ADDON-DESIGN.md's GitHub row. A title is shown whole; long titles mean fewer commits, newest first, never a cut one.
+- **Built:**
+  - github-read keeps up to 300 characters (deployed);
+  - SlidesLib's commits list fits whole lines into about 420 characters, always at least one.
+- **Check:** tools/test/github-commit-titles.test.mjs, seen failing on the old code. Suite 1443/1443.
+- **Not yet seen on a real stage:** next, after Meet's panel cache.

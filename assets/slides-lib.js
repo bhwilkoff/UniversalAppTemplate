@@ -286,7 +286,12 @@
     }
     var rows = d.rows || [];
     if (!rows.length) return spec.show === 'commits' ? '- No commits yet' : '- Nothing open right now';
-    if (spec.show === 'commits') return rows.map(function (r) { return '- ' + cell(r.title) + ', ' + cell(r.by); }).join('\n');
+    // Each title whole (H6): long titles mean fewer commits, never a cut one.
+    if (spec.show === 'commits') {
+      var said = [], room = 420;
+      rows.some(function (r) { var l = '- ' + cell(r.title) + ', ' + cell(r.by); if (said.length && room - l.length < 0) return true; said.push(l); room -= l.length; return false; });
+      return said.join('\n');
+    }
     return '```sheet\nNumber | Title | By\n--- | --- | ---\n' + rows.map(function (r) { return '#' + r.n + ' | ' + cell(r.title) + ' | ' + cell(r.by); }).join('\n') + '\n```';
   }
   // What a slide's GitHub rows open, for the stage to offer.
