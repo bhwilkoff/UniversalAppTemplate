@@ -781,4 +781,4 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   - **Drive's file icon** comes from one table keyed only by file type, at drive-thirdparty.googleusercontent.com/<size>/type/<mime>. Our type's 64px image is byte for byte the same as a made-up type's (MD5 94789c73…). draw.io's type has its own.
   - So nothing we set (installs, the Document Icon, file fields) changes it. Real .humanshaped files keep Drive's standard icon.
   - The preview picture with the mark (every save, `contentHints`) is the branded surface.
-  - Left for Ben: whether to ask Google, through its public issue tracker, to use a Marketplace app's icon for its own file type.
+  - Ben, December 9: "Don't file it." No request to Google; the mark on the preview picture is the brand.
