@@ -31,6 +31,17 @@
             });
           } catch (e) {}
           if (cfg && cfg.runningContext === 'inCollaborate') { changed(true); wide(); }
+          // Zoom's own breakout rooms: in a room the copy is that room's card
+          // (the room page under the room's code, ADDON-DESIGN.md, breakouts
+          // rule 13), and back in the meeting the cohort's panel again.
+          try {
+            var P = root.HSPlatform;
+            Z.addEventListener('onBreakoutRoomChange', function (e) {
+              if (!P || !e) return;
+              if (e.action === 'join') Z.getMeetingUUID().then(function (u) { return (u && u.breakoutRoomId) || e.breakoutRoomUUID; }, function () { return e.breakoutRoomUUID; })
+                .then(function (id) { var c = P.zoomBreakoutCode(id); if (c) location.replace('/room/?' + c + '&in=zoom'); });
+            });
+          } catch (e) {}
           // A wrapper, never the SDK itself: resolving with zoomSdk makes the
           // promise call Zoom's "then", which never returns (tick 39).
           resolve({ sdk: Z, cfg: cfg, wide: wide, changed: changed });

@@ -105,6 +105,17 @@
             else if (e && e.action === 'leave') go(sessionStorage.getItem('hs-zoom-main'));
           });
         } catch (e) {}
+        // When a leader makes this meeting a cohort's (Sessions I lead), every
+        // copy opens into the cohort's panel, as the add-on's open room does
+        // in Meet (a 15-second check).
+        if (code.slice(0, 2) !== 'zz' && window.HUB) {
+          var cohortCheck = function () {
+            fetch(HUB.url + '/rest/v1/rpc/is_cohort_call', { method: 'POST', headers: { apikey: HUB.key, Authorization: 'Bearer ' + HUB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (yes) { if (yes === true) location.replace('/addon/?in=zoom'); }, function () {});
+          };
+          cohortCheck(); setInterval(cohortCheck, 15000);
+        }
         return Z.getUserContext();
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;

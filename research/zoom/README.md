@@ -128,7 +128,8 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
         add-on's stage in the panel is each copy's stage, large beside the
         panel when wide; a cohort's meeting opens `/addon/?in=zoom`. Step 2:
         sign-in through the browser hand-off and a leader's cohort sessions
-        from the Zoom room page. Step 3: Zoom's own breakout rooms in a
+        from the Zoom room page. Step 2b built (tick 46): the room page opens into the
+        cohort's panel once the meeting is a cohort's. Step 3: Zoom's own breakout rooms in a
         cohort session (the add-on's breakouts make Meet calls). Was: addon.js
         behind a Zoom side adapter, with sign-in through the browser hand-off
         (carrying the two Supabase tokens, as the Meet hand-off does).
@@ -1286,4 +1287,22 @@ Windows harness waits for the single test pass (Z19e).
 - Words: "Run a cohort session" failed the open room's word test (never
   "cohort" there); renamed Sessions I lead everywhere.
 - Suite 1463 pass. Meet unchanged: every branch is `ZOOM` (in=zoom) only.
+
+### Tick 46 (December 10, 2026, 3:25 PM): the meeting follows the leader's choice; panels follow into Zoom's rooms
+
+- Room page in Zoom: checks `is_cohort_call` at load and every 15 seconds
+  (main meeting only); once a leader's Sessions I lead makes the meeting a
+  cohort's, every copy opens `/addon/?in=zoom`, as the add-on's open room
+  does in Meet. Coming back from a Zoom room, the room page's return lands
+  there too.
+- The add-on in Zoom follows `onBreakoutRoomChange` join to the room page
+  under the room's `zz` code (the room card, breakouts rule 13).
+- Found for step 3: the cohort's Breakouts tool deals people into groups
+  whose rooms are pooled Meet calls (`meet_url`). In Zoom the groups must
+  become Zoom's own rooms: the room page already has the host's
+  createBreakoutRooms / assign / open / close path (Send to breakouts), so
+  step 3 puts that path behind the Breakouts tool's launch in Zoom (one
+  Zoom room per group, named for it, members assigned by participant), and
+  a group's card maps its Zoom room's `zz` code to the group.
+- Suite 1463 pass.
 
