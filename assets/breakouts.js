@@ -811,7 +811,7 @@
       // Each number box keeps its word beside it on the same line, so a field
       // never relies on a label it scrolls away from (One card, one button).
       var row = el('div', 'breakouts-fields');
-      function numField(word, input) { var lab = el('label', 'breakouts-num'); lab.appendChild(input); lab.appendChild(el('span', 'breakouts-num-word', word)); return lab; }
+      function numField(word, input) { var lab = el('label', 'breakouts-num'), w = el('span', 'breakouts-num-word'); function say() { w.textContent = Number(input.value) === 1 ? word.replace(/s$/, '') : word; } say(); input.addEventListener('input', say); lab.appendChild(input); lab.appendChild(w); return lab; }
       if (!fixed.length) {
         var n = el('input'); n.type = 'number'; n.min = '1'; n.max = '40'; n.value = String(rooms.length);
         n.setAttribute('aria-label', 'Rooms');

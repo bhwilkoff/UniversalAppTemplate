@@ -2269,3 +2269,4 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Found:**
   - "1 rooms" should be "1 room";
   - What everyone sees still says "Ask your leader" and "This part's slides" (one press away now, but still our phrases).
+- **Fixed (L2-65b):** the rooms and minutes words beside the number boxes now follow the number ("1 room", "1 minute"), in both the cohort panel and open rooms. Suite 1434/1434. Retracted: "Ask your leader" and "This part's slide" in What everyone sees are the actual labels learners and the stage show, so the miniature is accurate.

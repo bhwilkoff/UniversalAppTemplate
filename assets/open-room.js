@@ -1964,15 +1964,21 @@
     // The setup (breakouts rule 10): how many rooms, for how long, each room's
     // name and optional prompt, and whether learners can come back early.
     var setupNames = [], setupPrompts = [];
+    function numWord(input, word) {
+      var w = el('span', 'breakouts-num-word');
+      function say() { w.textContent = Number(input.value) === 1 ? word.replace(/s$/, '') : word; }
+      say(); input.addEventListener('input', say); input.addEventListener('change', say);
+      return w;
+    }
     function groupsTool(pane) {
       var bk = room && room.breakout;
       if (bk && R.roomsPhase(bk, Date.now()).phase !== 'ended') { breakoutHost(pane); return; }
       var form = el('div', 'open-groups-setup');
       var n = el('input'); n.type = 'number'; n.min = 1; n.max = 20; n.value = roomsFor(null); n.setAttribute('aria-label', 'Rooms');
       // Each number box keeps its word beside it (One card, one button).
-      var count = el('label', 'open-groups-count breakouts-num'); count.appendChild(n); count.appendChild(el('span', 'breakouts-num-word', 'rooms'));
+      var count = el('label', 'open-groups-count breakouts-num'); count.appendChild(n); count.appendChild(numWord(n, 'rooms'));
       var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = 10; m.setAttribute('aria-label', 'Minutes');
-      var mins = el('label', 'open-groups-count breakouts-num'); mins.appendChild(m); mins.appendChild(el('span', 'breakouts-num-word', 'minutes'));
+      var mins = el('label', 'open-groups-count breakouts-num'); mins.appendChild(m); mins.appendChild(numWord(m, 'minutes'));
       var back = backCheck(), boxes = el('ol', 'open-room-boxes');
       function drawBoxes() {
         boxes.replaceChildren();
