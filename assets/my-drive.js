@@ -236,6 +236,13 @@
     });
   }
   function ask(opt) {
+    // In a Zoom meeting's app Google's window can't open; the person's own
+    // browser connects Drive and hands the token over (ADDON-DESIGN.md,
+    // "In Zoom", rule 13; assets/zoom-handoff.js).
+    if (root.HSZoomHandoff && root.HSZoomHandoff.active()) return root.HSZoomHandoff.drive().then(function (g) {
+      remember(record(g.token, g.expires_in, g.scope, g.email));
+      return g.token;
+    });
     var email = opt.hint || (framed() ? lentHint() : null);
     // For Meet calls (breakout rooms) and in the panel, prompt '' asks
     // only when a grant is missing, so a leader who granted it before

@@ -4840,3 +4840,10 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .p2-pane label.breakouts-num { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
 .pc-part .show-slot[data-slot="cue-stage"] > summary { display: none; }
 .p2-panel .p2-top-row .p2-clock.has-nudge .p2-clock-icon { display: none; }
+/* The Zoom hand-off (ADDON-DESIGN.md, "In Zoom", rule 13): the code to
+   match in the panel, and the page that opens in the person's browser. */
+.zoom-handoff { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-1-5); }
+.zoom-handoff p { margin: 0; flex: 1 1 100%; }
+.zoom-handoff .room-share-box { flex: 1 1 100%; }
+.zoom-connect { max-width: 28rem; margin: var(--space-6, 48px) auto; padding: 0 var(--space-2); }
+.zoom-connect-code strong { font-size: 1.6em; letter-spacing: .08em; margin-left: var(--space-1); }

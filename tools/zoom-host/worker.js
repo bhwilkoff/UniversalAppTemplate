@@ -25,9 +25,61 @@ export function withZoomHeaders(res) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
+// A hand-off from a person's own browser to their Zoom app (ADDON-DESIGN.md,
+// "In Zoom", rule 13). Google's sign-in can't open inside Zoom's frame, so
+// the app opens humanshaped.org/zoom/connect/ in the person's browser; the
+// page there connects Drive and leaves the token here once, under the
+// pairing the app made; the app, holding the pairing's secret, takes it once.
+// Nothing here outlives ten minutes, and a pairing takes one delivery.
+const SITE = 'https://humanshaped.org';
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
+async function sha(text) { return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))); }
+const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
+const cors = { 'Access-Control-Allow-Origin': SITE, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
+
+export async function handoff(request, env, url) {
+  const kv = env.HANDOFF;
+  const id = url.pathname.split('/')[2] || '';
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  // The app makes a pairing: an id to put in the browser's link, a secret it
+  // keeps, and a short code both screens show so the person can match them.
+  if (request.method === 'POST' && !id) {
+    const pid = b64url(rand(16)), secret = b64url(rand(24));
+    const code = Array.from(rand(6), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join('').replace(/^(...)/, '$1-');
+    await kv.put('p:' + pid, JSON.stringify({ s: await sha(secret), code, kind: 'drive' }), { expirationTtl: 600 });
+    return json({ id: pid, secret, code });
+  }
+  if (!/^[A-Za-z0-9_-]{20,24}$/.test(id)) return json({ error: 'no such pairing' }, 404);
+  const rec = JSON.parse((await kv.get('p:' + id)) || 'null');
+  // The browser page leaves what it connected, once, only from humanshaped.org.
+  if (request.method === 'POST') {
+    if (request.headers.get('Origin') !== SITE) return json({ error: 'wrong origin' }, 403, cors);
+    if (!rec) return json({ error: 'This link has expired. Start again from Zoom.' }, 404, cors);
+    if (rec.done) return json({ error: 'This link was already used.' }, 409, cors);
+    const body = await request.json().catch(() => null);
+    const g = body && body.google;
+    if (!g || typeof g.token !== 'string' || g.token.length > 4096) return json({ error: 'Nothing to hand over.' }, 400, cors);
+    const google = { token: g.token, expires_in: Math.min(Number(g.expires_in) || 3600, 3600), scope: String(g.scope || '').slice(0, 1000), email: String(g.email || '').slice(0, 200) };
+    await kv.put('p:' + id, JSON.stringify({ ...rec, done: true, google }), { expirationTtl: 300 });
+    return json({ ok: true }, 200, cors);
+  }
+  // The app asks with its secret: waiting, or the delivery, once.
+  if (request.method === 'GET') {
+    if (!rec || rec.s !== await sha(url.searchParams.get('s') || '')) return json({ error: 'no such pairing' }, 404);
+    if (!rec.done) return json({ waiting: true, code: rec.code });
+    if (rec.taken) return json({ error: 'already taken' }, 410);
+    await kv.put('p:' + id, JSON.stringify({ s: rec.s, code: rec.code, done: true, taken: true }), { expirationTtl: 120 });
+    return json({ google: rec.google });
+  }
+  return json({ error: 'method' }, 405);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/handoff' || url.pathname.startsWith('/handoff/')) return handoff(request, env, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('GET only', { status: 405 });
     const path = url.pathname === '/' ? '/zoom/' : url.pathname;
     const res = await fetch(new URL(path + url.search, env.ORIGIN), { headers: { 'User-Agent': 'humanshaped-zoom' }, cf: { cacheTtl: 60 } });

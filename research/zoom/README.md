@@ -931,3 +931,27 @@ ways:
   errors or failed requests in the diagnostics (only the long-standing
   GoTrueClient warning). Activity ended, call left, diagnostics off.
   Not covered here: a second person's learner panel (one profile).
+
+### Tick 35 (December 10, 2026): Drive in Zoom, built (Z15b)
+
+Ben: "It doesn't feel like we are building anything for human shaped at
+all." Measured in the live meeting first: the leader's panel in Zoom has no
+humanshaped.org sign-in (no cohorts or sessions) and "Show my Drive
+sessions" ends "Google could not be reached". Built, so a leader can open
+and save their Drive sessions inside Zoom:
+- `tools/zoom-host/worker.js` `/handoff`: a pairing (id, secret, six-
+  character code) in Workers KV (free; nothing outlives ten minutes); the
+  browser page delivers once, only from humanshaped.org; the app takes
+  once with its secret. `tools/test/zoom-handoff.test.mjs` (2 pass; the
+  origin check seen to fail when broken). Deployed; live pairing answers.
+- `zoom/connect/` + `assets/zoom-connect.js`: in the person's browser,
+  "Connect Drive for Zoom", the code to match, Connect my Drive (MyDrive,
+  only what `MyDrive.shareable` allows).
+- `assets/zoom-handoff.js` + one branch in `MyDrive.ask`: inside Zoom,
+  connecting Drive opens that page with `openUrl`, shows the code and "Open
+  it again" / "Not now" in the panel, and waits; every Drive path then
+  works unchanged. ADDON-DESIGN.md "In Zoom" rule 13.
+- Meet unchanged: the branch runs only where zoom-handoff.js is loaded (the
+  room page) and only with `in=zoom`. Suite 1462 pass.
+- Next: enable `openUrl` for the app in the Marketplace, then open a Drive
+  session in a real Zoom meeting.

@@ -988,3 +988,15 @@ not Meet's side panel plus a main stage everyone shares.
     stays on the main room's page, and the rooms view says they weren't
     seen in a room.
 
+13. **Drive through the person's own browser** (Z15b): Google's sign-in can't
+    open inside Zoom's app frame ("Google could not be reached", measured).
+    Connecting Drive there makes a pairing with the Zoom host Worker, opens
+    humanshaped.org/zoom/connect/ in the person's browser with Zoom's
+    `openUrl`, and shows a six-character code in the panel that the browser
+    page shows too. The page connects Drive as the site does (MyDrive) and
+    hands over only what `MyDrive.shareable` allows, once; the panel, holding
+    the pairing's secret, takes it once. Nothing in the Worker outlives ten
+    minutes. Every Drive path (Your sessions, opening a file, saving the
+    record) goes through it unchanged, because MyDrive keeps the token as if
+    Google had given it in the frame. If `openUrl` fails, the link sits
+    selected in the panel to open by hand.

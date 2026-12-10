@@ -62,7 +62,7 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom'] }).then(function (cfg) {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl'] }).then(function (cfg) {
         // Zoom's mobile app closes the app whenever it moves someone between
         // rooms (measured December 10, 2026, iPad, Zoom 7.2.6); desktop keeps
         // it open. The breakout lines then say how to open it again.

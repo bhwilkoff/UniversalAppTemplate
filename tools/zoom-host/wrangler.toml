@@ -5,3 +5,8 @@ workers_dev = true
 
 [vars]
 ORIGIN = "https://humanshaped.org"
+
+# Ten-minute hand-offs from a person's browser to their Zoom app (worker.js).
+[[kv_namespaces]]
+binding = "HANDOFF"
+id = "eefb5b02be794e5f826144bfc26a42cf"
