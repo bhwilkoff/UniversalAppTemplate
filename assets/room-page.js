@@ -64,7 +64,7 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView', 'connect', 'postMessage', 'onMessage', 'onConnect', 'onRenderedAppOpened', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'getRunningContext'] }).then(function (cfg) {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView', 'connect', 'postMessage', 'onMessage', 'onConnect', 'onRenderedAppOpened', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'getRunningContext', 'getCollaborateContext', 'startCollaborateSidecar', 'endCollaborateSidecar'] }).then(function (cfg) {
         // Zoom's mobile app closes the app whenever it moves someone between
         // rooms (measured December 10, 2026, iPad, Zoom 7.2.6); desktop keeps
         // it open. The breakout lines then say how to open it again.
@@ -81,15 +81,33 @@
         // stage is large beside its panel; the panel's Main stage row reads it.
         var wide = function () { if (!window.HSZoomMobile) Z.expandApp({ action: 'expand' }).catch(function (e) { console.log('[room-page] expand refused: ' + (e && e.message)); }); };
         var stageChanged = function (on) { collaborating = on; window.dispatchEvent(new Event('hs-zoom-stage')); };
+        // While Collaborate shares the leader's copy, learners outside it see
+        // that copy; the leader's panel moves to Zoom's sidecar (a second copy
+        // in the right panel) and the shared copy shows the stage alone (Ben,
+        // December 10, 2026: "Stage only while shared"). Only once the sidecar
+        // opens: without it the leader would lose their panel.
+        shared = function () {
+          if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640) return;
+          Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function () {
+            document.body.classList.add('zoom-shared');
+          }, function (e) { console.log('[room-page] sidecar refused: ' + (e && e.message)); });
+        };
         try {
           Z.addEventListener('onCollaborateChange', function (e) {
             var a = e && e.action;
             console.log('[room-page] collaborate: ' + a);
             if (a === 'start' || a === 'join') { stageChanged(true); wide(); }
-            else if (a === 'end' || a === 'leave') stageChanged(false);
+            else if (a === 'end' || a === 'leave') { stageChanged(false); document.body.classList.remove('zoom-shared'); }
+            else if (a === 'end-sidecar') document.body.classList.remove('zoom-shared');
           });
         } catch (e) {}
         if (cfg && cfg.runningContext === 'inCollaborate') { stageChanged(true); wide(); }
+        // The copy Collaborate opens as the leader's meeting tab doesn't learn
+        // from runningContext that Collaborate runs (measured December 10,
+        // 2026: it said Stage: closed, and a second start timed out), so it asks.
+        Promise.resolve().then(function () { return Z.getCollaborateContext(); }).then(function (c) {
+          if (c && (c.collaborateId || c.initialUserUuid || c.collaborateUuid)) { stageChanged(true); shared(); }
+        }).catch(function () {});
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -141,20 +159,30 @@
   // In Zoom the leader's Main stage starts Collaborate, Zoom's way of bringing
   // every participant's copy into the same session (ADDON-DESIGN.md, "In
   // Zoom", model rule 2), and opens the leader's own copy wide; Close ends it.
+  var shared = function () {};
   var zoomSide = inZoom ? {
     hostOnly: true, canDownload: true, collaborate: true,
     stageState: function () { return collaborating; },
     startActivity: function () {
       return zoomReady.then(function (w) { var Z = w.sdk;
         if (!zoomHost) throw new Error('In Zoom, the leader brings everyone in');
+        if (collaborating) return { already: true };
         if (zoomOff.indexOf('startCollaborate') >= 0) throw new Error('Zoom does not allow this app to use Collaborate yet');
         return Promise.race([Z.startCollaborate({ shareScreen: true }), new Promise(function (_, no) { setTimeout(function () { no(new Error('Zoom gave no answer')); }, 15000); })])
           .then(function (r) {
             console.log('[room-page] collaborate started: ' + JSON.stringify(r));
             collaborating = true; window.dispatchEvent(new Event('hs-zoom-stage'));
             if (!window.HSZoomMobile) Z.expandApp({ action: 'expand' }).catch(function () {});
+            shared();
             return r;
-          }, function (e) { console.log('[room-page] collaborate refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message })); throw e; });
+          }, function (e) {
+            console.log('[room-page] collaborate refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message }));
+            // Already running (a copy that missed it): that is the stage up.
+            return Promise.resolve(Z.getCollaborateContext()).then(function (c) {
+              if (!c) throw e;
+              collaborating = true; window.dispatchEvent(new Event('hs-zoom-stage')); shared(); return { already: true };
+            }, function () { throw e; });
+          });
       });
     },
     notifyMainStage: function () { return Promise.resolve(); },

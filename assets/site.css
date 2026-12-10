@@ -4866,4 +4866,12 @@ html.in-zoom .p2-mini-stage.zoom-stage { margin: 0; border: 0; border-radius: 0;
   html.in-zoom:not(.zoom-mobile) .p2-mini-stage.zoom-stage { display: none; }
 }
 html.in-zoom.zoom-mobile .p2-mini-stage.zoom-stage { position: sticky; top: 0; z-index: 1; aspect-ratio: 16 / 9; max-height: 46dvh; }
+/* While Collaborate shares the leader's copy, it shows the stage alone; the
+   leader's panel is in Zoom's sidecar, the narrow copy beside it. */
+@media (min-width: 40rem) {
+  .in-zoom.zoom-shared .room-panel { display: none; }
+  .in-zoom.zoom-shared .room-stage { flex: 1 1 auto; width: 100%; }
+  html.in-zoom.zoom-shared [data-addon] { display: none; }
+  html.in-zoom.zoom-shared .p2-mini-stage.zoom-stage { inset: 0; }
+}
 

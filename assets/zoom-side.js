@@ -18,16 +18,27 @@
       s.onload = function () {
         var Z = root.zoomSdk;
         if (!Z) return reject(new Error('Open this inside Zoom'));
-        Z.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingUUID', 'getMeetingContext', 'getUserContext', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'openUrl', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'getBreakoutRoomList', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openBreakoutRooms', 'closeBreakoutRooms'] }).then(function (cfg) {
+        Z.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingUUID', 'getMeetingContext', 'getUserContext', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'openUrl', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'getBreakoutRoomList', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openBreakoutRooms', 'closeBreakoutRooms', 'getCollaborateContext', 'startCollaborateSidecar', 'endCollaborateSidecar'] }).then(function (cfg) {
           mobile = /mobile/i.test(String((cfg && cfg.product) || ''));
           if (mobile) { root.HSZoomMobile = true; document.documentElement.classList.add('zoom-mobile'); }
           document.documentElement.classList.add('in-zoom');
           var wide = function () { if (!mobile) Z.expandApp({ action: 'expand' }).catch(function () {}); };
-          var changed = function (on) { collaborating = on; root.dispatchEvent(new Event('hs-zoom-stage')); };
+          var changed = function (on) { collaborating = on; if (!on) document.documentElement.classList.remove('zoom-shared'); root.dispatchEvent(new Event('hs-zoom-stage')); };
+          // Shared, the leader's copy shows the stage alone and the panel moves
+          // to Zoom's sidecar (Ben, December 10, 2026: "Stage only while
+          // shared"); only once the sidecar opens, or the leader loses the panel.
+          var host = false;
+          var shared = function () {
+            if (!host || mobile || root.innerWidth < 640) return;
+            Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function () {
+              document.documentElement.classList.add('zoom-shared');
+            }, function (e) { console.log('[zoom-side] sidecar refused: ' + (e && e.message)); });
+          };
           try {
             Z.addEventListener('onCollaborateChange', function (e) {
               var a = e && e.action;
               if (a === 'start' || a === 'join') { changed(true); wide(); } else if (a === 'end' || a === 'leave') changed(false);
+              else if (a === 'end-sidecar') document.documentElement.classList.remove('zoom-shared');
             });
           } catch (e) {}
           if (cfg && cfg.runningContext === 'inCollaborate') { changed(true); wide(); }
@@ -44,11 +55,14 @@
           } catch (e) {}
           // The host's (or co-host's) Zoom rooms, for the cohort's Breakouts.
           Promise.resolve(Z.getUserContext()).then(function (u) {
-            if (u && (u.role === 'host' || u.role === 'coHost') && root.HSZoomRooms) root.HSZoom = Object.assign({ host: true }, root.HSZoomRooms(Z));
+            if (u && (u.role === 'host' || u.role === 'coHost')) { host = true; if (root.HSZoomRooms) root.HSZoom = Object.assign({ host: true }, root.HSZoomRooms(Z)); }
+            // runningContext doesn't say Collaborate runs in the copy it opens
+            // (measured December 10, 2026), so the copy asks.
+            return Z.getCollaborateContext().then(function (c) { if (c && (c.collaborateId || c.initialUserUuid || c.collaborateUuid)) { changed(true); shared(); } });
           }).catch(function () {});
           // A wrapper, never the SDK itself: resolving with zoomSdk makes the
           // promise call Zoom's "then", which never returns (tick 39).
-          resolve({ sdk: Z, cfg: cfg, wide: wide, changed: changed });
+          resolve({ sdk: Z, cfg: cfg, wide: wide, changed: changed, shared: function () { shared(); } });
         }, reject);
       };
       document.head.appendChild(s);
@@ -75,7 +89,11 @@
           on: function () {},
           notifyMainStage: function () { return Promise.resolve(); },
           startActivity: function () {
-            return Z.startCollaborate({ shareScreen: true }).then(function (r) { w.changed(true); w.wide(); return r; });
+            if (collaborating) return Promise.resolve({ already: true });
+            return Z.startCollaborate({ shareScreen: true }).then(function (r) { w.changed(true); w.wide(); w.shared(); return r; }, function (e) {
+              // Already running, in a copy that missed it: that is the stage up.
+              return Promise.resolve(Z.getCollaborateContext()).then(function (c) { if (!c) throw e; w.changed(true); w.shared(); return { already: true }; }, function () { throw e; });
+            });
           },
           endActivity: function () { return Z.endCollaborate().then(function () { w.changed(false); }); }
         };
