@@ -660,3 +660,24 @@ before relying on it, and never change Minerva's account settings.
   to a main call.
 - Suite 1459 pass. Not yet seen in a meeting; the next tick checks it after
   Pages' cache.
+
+### Tick 25 (December 10, 2026): Send to breakouts in a real meeting
+
+- **Measured (free host alone, desktop client):** started an open session,
+  then Tools, then Send to breakouts (1 room, 10 minutes). **Zoom's own
+  breakout rooms opened from our button** (Zoom: "All participants have been
+  invited to join breakout rooms"). Our panel showed "The rooms", Room 1, a
+  9:55 clock, Call everyone back, Add 5 minutes, and a message to every
+  room.
+- **Found:** joining Room 1 through Zoom's controls, the app showed a fresh
+  lobby, not Room 1's breakout card. So the page's code in the room didn't
+  match the code registered from `getBreakoutRoomList`. The cause isn't
+  known yet: Zoom reloading the app, or the event's `breakoutRoomUUID`
+  coming in a different form from the list's `breakoutRoomId`. Rather than
+  guess, I added a **temporary on-screen readout** in the Zoom bar: the
+  page's code, the last breakout event, the list's ids, the main code, and
+  how the page was loaded. It comes out once breakouts are verified.
+- Fixed: the host's **Visit** in the rooms list (breakouts.js) linked to a
+  Meet call. In Zoom it now reads "Visit from Zoom's Breakout Rooms".
+- Meeting ended (Zoom: "This will close all breakout rooms and end the
+  meeting"); client back on Minerva.

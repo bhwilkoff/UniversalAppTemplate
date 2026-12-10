@@ -77,7 +77,10 @@
     }
     if (r.own) li.appendChild(el('span', 'small breakouts-own', r.own));
     if (r.posts && r.posts.length) li.appendChild(threadBox(r));
-    if (r.visit && !helpGo) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
+    // In a Zoom meeting the host visits a room from Zoom's own Breakout Rooms
+    // (ADDON-DESIGN.md, "In Zoom", rule 10); there is no call to link.
+    if (r.visit && !helpGo && /[?&](in|from)=zoom(&|$)/.test(location.search)) li.appendChild(el('span', 'small', 'Visit from Zoom’s Breakout Rooms'));
+    else if (r.visit && !helpGo) { var v = PC.a('tonal small breakouts-visit', 'Visit', { aria: 'Visit ' + r.name }); v.href = r.visit; v.target = '_blank'; v.rel = 'noopener'; li.appendChild(v); }
     return li;
   }
 
