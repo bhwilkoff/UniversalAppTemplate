@@ -175,8 +175,10 @@ Answered December 10, 2026, after Z18 (Zoom's documented model): **the
 model**: each person's own copy is their whole session view (stage plus
 panel), kept in step by Collaborate; desktop first, phones and tablets
 supported, web not built for; Zoom review accepted. And a second computer
-for a desktop learner: **I have one to use** (which, and how to reach it,
-asked next).
+for a desktop learner: **I have one to use**: a Windows PC, already set up
+for SSH (Tidbits-Trivia's `tools/winbox.py`). Ben can't sign two computers
+into the same gmail Zoom account, so the PC joins as **Guest, signed out
+(Recommended)**: our app's Guest mode, opened by the host's invitation.
 
 Answered December 10, 2026, on the stage in Zoom (Z16b, after Z17; replaced
 by the model above): **Share
