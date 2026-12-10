@@ -330,3 +330,22 @@ before relying on it, and never change Minerva's account settings.
   Zoom's form needs (with sources), drafts of every answer, privacy policy
   gaps as exact paragraphs (not applied), and a $0 scanner plan. Ben's
   answers are needed before filing; asked under Waiting on Ben.
+
+### Tick 12 (December 10, 2026)
+
+- Z10, part 1: the fixes from tick 11's meeting (ADDON-DESIGN.md "In Zoom",
+  rules 5 to 8). The full suite passes: 1457 pass, 0 fail.
+  - **Copy link for browser guests** under the stage in Zoom. It copies
+    `humanshaped.org/room/?<code>`, and if the clipboard is refused the
+    button shows the link instead.
+  - In Zoom's narrow side panel the stage keeps a third of the height, so
+    the panel's main button stays in sight.
+  - The name starts filled in from Zoom's `screenName`, kept in
+    `localStorage` only, where a typed name goes.
+  - In Zoom, "Run your own" reads "Free in a Zoom meeting or any Google Meet
+    call."
+  - The pre-commit suite caught two of my mistakes: a browser `prompt()` in
+    place of the kit's UI, and the word "Apps" in the open room's panel,
+    which bans "app". Fixed both before the commit went in.
+- Not yet seen in a meeting. The next tick checks it in Zoom once Pages
+  serves the new room page (up to 10 minutes). Then Collaborate mode.
