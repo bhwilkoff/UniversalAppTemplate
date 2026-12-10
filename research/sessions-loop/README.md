@@ -2236,3 +2236,12 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   8. The run of show sits at the very bottom.
 - **H2 drawn:** three options next to today's tab, in `H-session-tab-mockups.png`: A, one card and one button; B, presenter notes; C, the plan as the spine.
 - **Cleanup:** the demo session's call was reset.
+
+**Tick L2-64 (December 9). Stale speaker notes rewritten** (Ben chose "Rewrite stale speaker notes").
+- **Template** a99af02f: "Show my work" everywhere; the leader's guide no longer says Now, Next part, or Close it; tools/test_runs_of_show.py fails on notes that name Now, Plan, or Mine, or send the leader to Tools for a part's own action.
+- **Demo cohort:** 19 database updates across 12 scenes, plus build.py and build2.py, with backups.
+- **Site:** speaker-notes.test.mjs and a DECISIONS.md entry. Suite 1427/1427.
+- **Also fixed here:**
+  - the Prep move said "you open it on your own phone", which is now "another device" in the template (device-neutral rule);
+  - "Whatever is still muddy" in the five-part hour's Your questions is now "Whatever you still wonder about".
+- **Stale lines in the finished Minerva cohort's own session notes:** Mine, Now, Show my app to everyone, and Next part, in Weeks 2 to 5. Left as they were. They are the record of what ran, and the cohort is finished.

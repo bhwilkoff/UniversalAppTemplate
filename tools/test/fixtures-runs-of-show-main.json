@@ -22,8 +22,8 @@
           "kind": "talk",
           "title": "One lesson from the method",
           "minutes": 10,
-          "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on your own phone.",
-          "note": "The move: Your app has its own address, and you open it on your own phone. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
+          "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on another device.",
+          "note": "The move: Your app has its own address, and you open it on another device. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
         },
         {
           "kind": "rooms",
@@ -109,8 +109,8 @@
             "kind": "talk",
             "title": "One lesson from the method",
             "minutes": 8,
-            "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on your own phone.",
-            "note": "The move: Your app has its own address, and you open it on your own phone. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
+            "body": "Getting set up, then Showing your work\n\nYour app has its own address, and you open it on another device.",
+            "note": "The move: Your app has its own address, and you open it on another device. The moment to show: In 2006 Ben ended a lesson post to his eighth graders the way every stage of the method ends: \"Be ready to share them out.\" A way of working is learned by showing it to someone, not by reading about it (Showing your work). What to listen for while everyone tries each app: Whether each app opens at its own address on someone else's device, not only on the builder's own computer. End on the challenge. From Getting set up: \"Be ready to open your app's address, and to say in one sentence what you want it to do for someone you know.\" Tonight is where it gets shown; the week ahead is the noticing log."
           },
           {
             "kind": "presenter",
@@ -120,7 +120,7 @@
             "config": {
               "prompt": "Show your app's address, or where setup stopped."
             },
-            "note": "Watch for anyone whose setup is still stuck, and fix one in front of everyone: it teaches the room how to ask their agent for help. Open each address on your own phone, not only on a computer."
+            "note": "Watch for anyone whose setup is still stuck, and fix one in front of everyone: it teaches the room how to ask their agent for help. Open each address on another device, not only on the computer it was built on."
           },
           {
             "kind": "reflection",

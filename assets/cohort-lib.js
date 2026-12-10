@@ -57,7 +57,7 @@
     { key: 'move', name: 'One lesson from the method', minutes: 8, what: 'Your leader teaches the lesson from this week\u2019s stage of the method, with one real moment from an app that taught it, and ends on the week\u2019s challenge.' }, // kit: content
     { key: 'show', name: 'Try each app', minutes: 30, what: 'Open one another\u2019s apps on your own devices, as the person each one is for. The builder says the one thing they want to know, and you say what you did before you say what you think.' }, // kit: content
     { key: 'start', name: 'Plan your next week', minutes: 10, what: 'Before the call ends, write what you will try, what you will change, and how you will know it worked, in your own words, and then hand it to your agent. The clock protects this part.' }, // kit: content
-    { key: 'check', name: 'Your questions', minutes: 6, what: 'Whatever is still muddy, out loud or in your panel, with no grade attached.' }
+    { key: 'check', name: 'Your questions', minutes: 6, what: 'Whatever you still wonder about, out loud or in your panel, with no grade attached.' }
   ];
   function agenda(minutes, parts) {
     parts = parts || PARTS;
