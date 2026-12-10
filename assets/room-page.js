@@ -166,6 +166,9 @@
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
         zoomHost = true;
         if (collaborating) shared();
+        // The leader's wide copy names its room while Collaborate runs, so
+        // Zoom's sidecar (a new, narrow copy) finds it (see the top).
+        setInterval(function () { try { if (collaborating && window.innerWidth >= 640) localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: code, at: Date.now() })); } catch (e) {} }, 15000);
         // Zoom's own breakout rooms for the host's Send to breakouts and End
         // breakouts (ADDON-DESIGN.md, "In Zoom", rule 10): each room's code
         // comes from Zoom's room id, as the following above makes it.

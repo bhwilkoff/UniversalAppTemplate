@@ -1418,3 +1418,38 @@ the device named.
   model expects, and what learners on the share then see.
 - Suite 1466 pass; Meet unchanged (Zoom-only paths and classes).
 
+### Tick 51 (December 10, 2026, 4:17 to 4:40 PM): second test meeting, the sidecar
+
+Meeting 723 0702 1214, host only (muted on the preview; Mute all upon entry
+turned on before anyone joined). The PC couldn't join: Zoom had been quit
+there, and the link launch started Zoom's own pending update (staged since
+2:40 PM), whose "Installing updates. Do not close this window." was still
+running at 4:37 with `bin\Zoom.exe` gone. Left alone; check before the next
+meeting.
+- **Collaborate state fixed, seen:** after Start a session and Allow, the
+  leader's tab read "Stage: the welcome" and Next moved to "Write your
+  slides" (tick 49 had "Stage: closed").
+- **Zoom's hosted SDK (`appssdk.zoom.us/sdk.min.js`) lacks
+  `getCollaborateContext`** ("not available in this version of Zoom Apps
+  SDK"); npm 0.16.44 has neither call; the hosted file does have the sidecar
+  calls. Through `callZoomApi('getCollaborateContext')` Zoom answers
+  `{"collaborateUUID":"","collaborationInitiator":{...},"isActiveCollaboration":true}`,
+  and `getRunningContext` in the leader's tab copy is `inCollaborate`.
+- **The sidecar opens:** `startCollaborateSidecar` answered
+  `{"message":"Success"}`; the meeting tab then showed the stage alone, full
+  width, and the right panel held a second Human Shaped Dev copy. (First
+  try skipped: the copy that starts Collaborate is the narrow right panel,
+  which Zoom then widens into the tab; the ask now waits for the wide copy
+  and for the host check.)
+- **But the sidecar opened in a room of its own:** it showed the open room's
+  start screen ("This session has not started yet") and sent no log under
+  the leader's room, so it computed a different room code. Fix built (not
+  yet seen): the leader's wide copy writes its room code to local storage
+  every 15 seconds while Collaborate runs; a new copy on the same computer
+  that starts in a different `zy` room within a minute moves to it.
+- Harness lesson: the sidecar header's right-hand icon is Expand until
+  hovered, then Refresh; two presses swapped which copy was wide. Hover
+  before pressing.
+- Ended for all ("Collaboration could not be ended" again, harmless);
+  diagnostics off.
+
