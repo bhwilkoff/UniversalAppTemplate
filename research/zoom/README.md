@@ -1067,3 +1067,9 @@ levels"; Z16 leads the backlog.
      (Immersive, Invite) hung. Fixed: resolve with a wrapper.
 - People's own **Without the add-on** link is Meet's verb for guests, so the
   separate Copy link was a duplicate; in Zoom it now names humanshaped.org.
+- After the fix the frame loads with no "then" warning (diagnostics, 13:35),
+  and Zoom's app menu can be driven in the background (More by its
+  position, then Down, Down, Return sent to Zoom's process: Refresh app).
+  Before Immersive could be pressed again the Mac's screen locked (13:36);
+  the iPad learner showed only the host's tile. Z16b resumes when the screen
+  is awake (the loop checks `CGSSessionScreenIsLocked` first).
