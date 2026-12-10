@@ -62,7 +62,7 @@ Leader, Session tab
 +------------------------+
 ```
 
-1. **The Session tab is the part on now.** From the top: what to say (the notes, in a box that scrolls on its own), this part's own actions, the room as this part needs it, then the run of show. Nothing else.
+1. **The Session tab is the part on now.** From the top: what to say (the notes, in the panel's own flow since One card, one button, December 9, 2026), this part's own actions, the room as this part needs it, then the run of show. Nothing else.
 2. **A part's actions come from its kind** and appear only on its card: a question part shows Open, Reveal, and Close; a slides part shows the slide and Back and Forward; a board part shows Open the board; a breakout part shows the rooms, their clock, and End breakouts. A leader never looks in Tools for what the plan already says this part does.
 3. **The run of show is compact:** one line per part (number, kind, title, minutes), the current one marked, done ones checked. Pressing one asks before going there when the current part still has answers coming.
 4. **No authoring in the panel.** Writing slides, questions, and parts happens on the Plan page. In a session the panel offers only **Change this part**, the menu on the part's heading: the part's minutes (a stepper of minus one, plus one, and plus five), its timer, and what the stage shows right now (the part itself, the board, or someone's work, as a segmented control). It was called Adjust until Ben asked, December 4, 2026, "Why are we using words like 'this part' or adjust in the sidebar?" "Edit this part" with the slide Markdown and the slide-type buttons leaves the panel; a link opens the part on the Plan page in a new tab.
@@ -73,16 +73,53 @@ Leader, Session tab
 
 How it was built (December 3, 2026): `assets/part-card-lib.js` decides what the card holds (each kind's actions, the run of show, the room's lines, Before you start, the Plan page link, the Tools groups) and `assets/part-card.js` draws it, for a cohort's panel and an open room's host alike (One panel everywhere, step 2). *Check: `tools/test/part-card-lib.test.mjs`.* What the build settled:
 
-- **Coming next is the run of show's next line**, which says what that part will need (the question it asks, the board going up); it is no longer a block of its own. **Learners see** sits at the foot of The room.
+- **Coming next is the run of show's next line**, which says what that part will need (the question it asks, the board going up); it is no longer a block of its own. **Learners see** is in What everyone sees, one press from the frame's stage line (One card, one button, December 9, 2026).
 - **Tools' Any time group** holds every tool that belongs to no part beyond the three named in rule 6: Read the answers, Who is ready to show, Show someone's app, Show a website, Give everyone a model, Show a video (any link, played for everyone from the room's one clock; added December 3, 2026 so a leader can show a video no part planned), Start a timer, Propose and vote, Ask where people stand, and Send to breakouts. No tile left Tools, because each has a use outside its part; only Send to breakouts steps out while a breakout part's card carries it.
 - **An open room's bar keeps its own next step** (open the stage, then the slides or the next part), since a room starts with Start a session in its lobby; its card shows the stage under Before you start too.
+
+## The Session tab: one card, one button (Ben chose it December 9, 2026)
+
+Ben, December 9, 2026: "there are still a large number of different things going on within the session tab between the notes for the current "part" of the session and the "next part" button … ensure that it is both easy to use and is intelligible to people who are unfamiliar with running a session in human shaped." His choice: "A: One card, one button". Also: "Please look for further simplification of the sidebar with icons and other good design elements. The whole thing should feel cohesive and no feature should distract or be incomprehensible to the leader." And, after the first pass: "The list of parts is not the issue. It is everything in between the part notes at the top and the next part button at the bottom of the scrolling sidebar." The audits behind this: `research/sessions-loop/H-session-tab-audit.md`; the pictures before and after: `research/sessions-loop/H-after/`. This amends the December 3 rule above and the frame rules under it; where they differ, this one holds.
+
+```
+Leader, Session tab
++--------------------------------+
+| Who would you   (- 2:40 +) [] : |   the title (wraps) and the clock's pill;
+| build for?                     |   Bookmark and the panel's menu
+| 2 of 6 . Stage: the question  (Record) |   where, the stage, the chips
+| Session     Tools      People  |
+|--------------------------------|
+| the purpose, muted             |
+| the notes, larger, in the      |   no box that scrolls on its own
+| panel's own flow               |
+| ? Question                  :  |   this part's own controls only
+|   (Reveal answers) (Close)     |
+| Everyone, or "4 of 9 here"     |   opens only when it has something
+| Run of show                    |   stays where it is
+| (<)  [        Next        ->]  |   always Next, and what it does
+|      [    Slide 3 of 3     ]   |
++--------------------------------+
+```
+
+1. **The frame is two lines.** Line one is the part's title and the clock's pill, with the stepper inside the pill, then Bookmark and the panel's menu (⋮). The title wraps and is never cut (Rules 12). Line two is where the session is ("2 of 6", or "6 parts" before the start), what the stage holds in a few words ("Stage: slide 2 of 3", "Stage: the question", "Stage: closed" with Open), and the chips at their compact size (Record, Recording, In breakouts, Coming back). The words are `PartCardLib.stepWords` and `PartCardLib.stageWords`; "This part's slides" and "Stage, in their panel" are never shown. *Check: `tools/test/one-card-one-button.test.mjs`.*
+2. **Between the notes and the run of show, a leader sees only this part's own controls, and Everyone when it has something.** In order: the purpose (muted), the notes (larger type, in the panel's own flow, with no box that scrolls on its own), the part's controls under its kind (slides as thumbnails, a question's Reveal answers and Close, Open the board, the rooms and Send to breakouts, who presents and Put them on stage), Everyone, and the run of show, which stays where it is.
+3. **Everyone opens only when it has something to act on:** answers coming, someone ready to show, someone asking for help, or a row of its own (a queue, a request). Otherwise it is one line, "4 of 9 here" (`PartCardLib.everyone`). Its captions for an empty state ("No one is waiting yet.", "There are no groups yet …", "No question is open right now.") stay off the leader's card. *Check: `tools/test/one-card-one-button.test.mjs`.*
+4. **One press away, never on every part:** Learners see and the panel's own stage are one view, **What everyone sees**, opened from the frame's stage words, with Back (Rules 4); the "Main stage: …" line lives there too. Pre-class work is in People, as a row that opens in place. The session's name and Run another session are the panel's menu (⋮), with Show me around. An open room's session file keeps its own menu on the session's name (The session file).
+5. **One predictable button.** The bar's filled button always reads **Next**, with a small second line that says what the press does: "Slide 2 of 3", "Point 3 of 4", the next part's title, "Open the main stage", "Start the session", or "Last part" (`PartCardLib.nextButton`). Its aria-label is the two together ("Next: Slide 2 of 3"). Back stays an icon. A part's own action that takes the filled role (Close the question in an open room; Send to breakouts before a launch, Rules 12 of Controls in the panel) keeps its exact words and no second line. *Check: `tools/test/one-card-one-button.test.mjs`.*
+6. **No duplicates.** Slides step from the bar's Next and the thumbnails, with no Previous and Next slide of their own and no second heading over the thumbnails. A rooms part has one heading, Breakout rooms. Before the session, Before you start's Main stage row opens the stage, and the frame's line does not offer Open again. The part's own question shows no Put it on the main stage or Take it off the main stage, because the part shows it and its Close ends it; no question's card offers either while the stage is closed.
+7. **Rooms:** the room count and the minutes each keep their word beside the box ("2 rooms", "10 minutes"), so a field never relies on a label it scrolls away from; the room names, their prompts, and Send to breakouts stay in view; Learners can come back early, Record the rooms, the question's choice, other ways to launch, Practice with pretend learners, Send with the rooms, and Keep these rooms as the cohort's groups are one **More options** row (rule 17). The same in an open room's In groups part.
+8. **Showing:** who presents comes first (Presenter, From the audience), then Put them on stage, with one short line, "Then pin them for everyone in Meet." Feature someone is a quiet row under it that opens in place, a way to choose the presenter rather than a competing action.
+9. **The board part's controls follow the stage**, never only the pin: Take the board down only while the stage shows the board, and Open the board puts the board up even over a part with slides (`PartCardLib.boardOn`). H1 found Take the board down offered while the stage showed the part's slides. *Check: `tools/test/one-card-one-button.test.mjs`.*
+10. **Both paths, one panel.** A cohort's panel (`addon.js`), an open room's, and a Drive session's draw the same frame, Next, and Everyone from `PanelFrame`, `PartCard`, and `PartCardLib`. A learner's panel keeps its own words ("Part 2 of 6", "On the stage").
+
+How it is checked offline: `tools/test/fixtures/panel-render.mjs` draws the real panels in headless Chrome at 360 by 640, a cohort's against `fixtures/fake-hub.js` and an open room's against the real room logic, with nothing leaving the machine.
 
 ## A small window keeps its room for the part (December 3, 2026)
 
 Measured in a real call at 1044 × 653 (sessions loop, tick 20): the frame's fixed rows left the leader about 190 pixels of the part, two Tools tiles before the fold. Nothing a leader can do changes; only where three things sit.
 
 1. **Bookmark this moment is an icon in the title row,** beside "?", with its name as its label, for leaders and learners alike. What it says back ("Bookmarked 8:41 PM.") and the word to find it by appear under the header only after a press. *Check: `tools/test/one-panel.test.mjs`.*
-2. **The part's name has the title row to itself,** with only the bookmark and help icons at its end, and wraps to as many lines as it needs; it is never cut to an ellipsis (Ben, December 4, 2026). Under it, "Part 3 of 7" and the part's clock share a line, and the stage line ("On the stage …" with its one button) has the line under that, the stage's words shortened before anything wraps. *Check: `tools/test/panel-controls.test.mjs`.*
+2. **The part's name wraps to as many lines as it needs; it is never cut to an ellipsis** (Ben, December 4, 2026). Since One card, one button (December 9, 2026) the title row also holds the clock's pill and the panel's menu, and the line under it holds where the session is, the stage's words, and the chips. *Check: `tools/test/panel-controls.test.mjs`.*
 3. **Each room's work shows while rooms are open, on the rooms part, and on the part right after it,** for the debrief. On later parts it folds to one line a leader opens when they want it.
 
 ## The learner's panel is the class in order, one thing open at a time (December 4, 2026)
@@ -664,7 +701,7 @@ Ben chose "Last session + recording warning" on December 9, 2026 (F-cohort-feedb
 
 Ben, debrief after Week 4: "it's a little bit harder to know what's on somebody else's screen, right? What's on the learner screen instead of the leader screen." After Week 2: "I should never have to ask the learners what is on their screen." What learners see now had become a closed list of sentences that had fallen behind the learner's panel (it still promised Show my app to everyone at the top after Show your work became two choices).
 
-1. **Whoever leads sees, without opening anything, a miniature of everyone else's panel at this moment.** It sits at the foot of The room in the leader's Session view, always open: the part's title, the learner's heading, the section that leads their panel drawn small with its own words and buttons (the open question and its choices, or a box to write in; Show your work with Show my app to everyone and Share my screen; Go to your room; Propose an idea), and the sections under it named in one line. Its buttons are pictures of buttons and do nothing. An open room's host sees the same card, headed Everyone else sees.
+1. **Whoever leads sees a miniature of everyone else's panel at this moment, one press away.** Since One card, one button (December 9, 2026) it is in What everyone sees, opened from the frame's stage words, rather than on every part: the part's title, the learner's heading, the section that leads their panel drawn small with its own words and buttons (the open question and its choices, or a box to write in; Show your work with Show my app to everyone and Share my screen; Go to your room; Propose an idea), and the sections under it named in one line. Its buttons are pictures of buttons and do nothing. An open room's host sees the same card, headed Everyone else sees.
 2. **Where their stage is, in words.** With a main stage open, a line under the card says what it shows and what a learner can do on it (buttons to answer, a box to write in). With none open, the card draws the stage at the top of the miniature, where each learner's panel holds it. A leader editing slides is never what learners see: they keep the part's slide.
 3. **The card and the learner's own panel are drawn from one decision** (`AddonLib.learnerHead`, `learnerWhat`, `learnerSees`; for an open room `guestParts`, `guestSees`, and the stage's own `RoomLib.toView`), so a change to what learners see changes the card the same day. *Check: `tools/test/learner-glance.test.mjs`, which also fails if either panel decides it again in its own code.*
 4. **Facts about people, by name, only from what is recorded, never ranked or scored:** how many have Human Shaped open and how many answered, who has not opened it, and, on a part where people show their work, who will show in everyone's own tab because their site will not open inside another page (the check kept with their link, or the same /frame check their panel runs) and who is asked for their app's address. Someone already waiting to show is listed with Show it, not here. An open room names who has no stage open; its answers stay without names. In the leader's Session view the counts and who has not opened it sit in Everyone's status above the card (Controls in the panel, rule 11), so the card itself is only the preview.
@@ -745,7 +782,7 @@ A session with no slides opens the slide editor on one slide named for the sessi
 ## Names for breakouts and Next (Ben, December 9, 2026)
 
 - **The feature is Breakout Rooms, and the shorthand is Breakouts.** "Rooms" alone is used only where it plainly means breakout rooms. The action that starts them and sends people is **Send to breakouts**, in every panel, on the tool's tile, and on the launch button. Ben: "We should do \"Send to breakouts\" because that describes the full action of what is happening. You are starting the Breakout Rooms and sending learners to them." Also: "Breakout Rooms are the full title of the feature. Breakouts is a shorthand way of referring to them and Send to Breakouts fits far better."
-- **The leader's Next names what comes next**, as "Next: <part title>", in cohort and Drive sessions alike (Ben chose it, December 9).
+- **The leader's Next names what comes next**, in cohort and Drive sessions alike (Ben chose it, December 9): since One card, one button, the button reads Next and the part's title is its second line, with "Next: <part title>" its aria-label.
 
 ## Close only closes (Ben chose it December 9, 2026)
 

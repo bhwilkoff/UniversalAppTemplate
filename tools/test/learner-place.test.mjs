@@ -76,7 +76,7 @@ test('an open room keeps each panel’s place for the host alone, and a breakout
 
 test('Not recording from the start until the recorder runs, then Recording; never without a recorder', () => {
   assert.equal(PK.recordChip({ started: false, recording: false, canRecord: true }), null);
-  assert.deepEqual(PK.recordChip({ started: true, recording: false, canRecord: true }), { text: 'Not recording', warn: true, act: 'Record' });
+  assert.deepEqual(PK.recordChip({ started: true, recording: false, canRecord: true }), { text: 'Not recording', warn: true, act: 'Record', compact: true });
   assert.deepEqual(PK.recordChip({ started: true, recording: true, canRecord: true }), { text: 'Recording', on: true });
   assert.deepEqual(PK.recordChip({ started: false, recording: true, canRecord: true }), { text: 'Recording', on: true });
   // An open room or a Drive session has no recorder.

@@ -55,7 +55,7 @@
     panel.appendChild(inner);
     if (g.stage.where === 'panel') {
       var st = el('div', 'p2-glance-stage');
-      st.appendChild(el('span', 'p2-glance-key', 'Stage, in their panel'));
+      st.appendChild(el('span', 'p2-glance-key', 'Their stage is in their panel'));
       st.appendChild(el('span', null, g.stage.says));
       inner.appendChild(st);
     }
@@ -64,7 +64,8 @@
     if (g.what) inner.appendChild(el('p', 'p2-glance-what', g.what));
     var rest = [];
     g.sections.forEach(function (s) { if (s.full) inner.appendChild(section(s)); else rest.push(s.title); });
-    if (rest.length) inner.appendChild(el('p', 'p2-glance-more', 'Then ' + rest.join(', then ')));
+    // The other sections of their panel, named plainly (One card, one button).
+    if (rest.length) inner.appendChild(el('p', 'p2-glance-more', 'Also in their panel: ' + rest.join(', ')));
     box.appendChild(panel);
     var lines = [];
     if (g.stage.where !== 'panel') lines.push({ label: g.stage.where === 'main' ? 'Main stage' : 'Stage', text: g.stage.says });

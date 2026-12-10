@@ -92,7 +92,7 @@ test('the leader’s Session tab, a question asked, Clear in the header: Next is
   pc.kind('question');
   pc.actions(w.PartCardLib.actions('question', { asked: true, open: true }), () => {});
   assert.deepEqual(filled(w, root), ['Next part']);
-  const clear = F.stageLine().querySelector('button');
+  const clear = F.stageLine().querySelector('.p2-stage-btn');
   assert.ok(clear.classList.contains('ctl-text'), 'the header’s Clear is a text button, never filled or tonal');
 });
 
@@ -239,7 +239,7 @@ test('the header keeps its height: the stage line keeps Clear’s room, and a le
   const { w, ready } = panel();
   const { F } = leader(w, ready);
   F.stage({ what: 'The question', action: null });
-  const btn = F.stageLine().querySelector('button');
+  const btn = F.stageLine().querySelector('.p2-stage-btn');
   assert.ok(!btn.hidden && btn.style.visibility === 'hidden', 'Clear is kept in place, unseen, rather than removed');
   F.draw({ title: 'x', chips: [], next: { label: 'Next part' } });
   const chips = ready.querySelector('.p2-chips');

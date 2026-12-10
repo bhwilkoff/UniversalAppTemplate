@@ -38,7 +38,7 @@ test('a Drive session with no slides runs its own parts only: no starter slides 
   assert.doesNotMatch(h.text(), /What are we building today|Slide \d+ of \d+/);
   await h.press('Next: In groups');
   assert.equal(h.buttons().some((b) => /Start the slides|Back to the slides|Write your slides/.test(b.textContent)), false, 'In groups offers no slides');
-  assert.ok(h.button('Last part').disabled, 'the last part says so');
+  assert.ok(h.button('Next: Last part').disabled, 'the last part says so, under Next (One card, one button)');
   assert.ok(h.button('Send to breakouts'), 'its own launch is there');
 });
 

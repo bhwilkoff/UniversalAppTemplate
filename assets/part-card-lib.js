@@ -74,11 +74,9 @@
       out.push({ id: 'close', label: 'Close' });
       return out;
     }
-    if (kind === 'slides') {
-      var sl = st.slide;
-      if (!sl || sl.count < 2) return [];
-      return [{ id: 'back', label: 'Back', disabled: sl.at <= 0 }, { id: 'forward', label: 'Forward', disabled: !!sl.last }];
-    }
+    // Slides step from the bar's Next and the thumbnails (One card, one
+    // button): no Previous and Next slide of their own.
+    if (kind === 'slides') return [];
     if (kind === 'board') return [st.boardUp ? { id: 'board-down', label: 'Take the board down' } : { id: 'board-up', label: 'Open the board' }];
     // Rooms, a video, and the rest bring their own controls: the breakout
     // tool, VideoPart, the open room's own.
@@ -163,7 +161,9 @@
     r = r || {};
     if (r.recording) return { text: 'Recording', on: true };
     if (!r.canRecord || !r.started) return null;
-    return { text: 'Not recording', warn: true, act: 'Record' };
+    // At the chip's compact size (One card, one button): the action alone,
+    // its words "Not recording" its tooltip and aria-label.
+    return { text: 'Not recording', warn: true, act: 'Record', compact: true };
   }
 
   // The part on the Plan page, in a new tab: its own address when the part is
@@ -208,7 +208,81 @@
     return null;
   }
 
+  // The Session tab: one card, one button (ADDON-DESIGN.md; Ben chose "A:
+  // One card, one button", December 9, 2026). The frame's second line says
+  // where the session is ("1 of 6") and what the stage holds ("Stage: slide
+  // 2 of 3"), in a few words and the lexicon's.
+  function stepWords(at, count) {
+    var n = Number(count) || 0;
+    if (!n) return '';
+    if (at == null || at < 0) return n === 1 ? '1 part' : n + ' parts';
+    return (at + 1) + ' of ' + n;
+  }
+  // o: { closed, panels (no main stage; each panel holds it), says (AddonLib.stageSays, short), slide: { at, count } }.
+  var OWN = { 'This part\u2019s slides': 'slides', 'This part\u2019s slide': 'the slide', 'This part\u2019s title': 'the title', 'This part\u2019s document': 'the document' };
+  function stageWords(o) {
+    o = o || {};
+    if (o.closed) return 'Stage: closed';
+    var says = String(o.says || ''), slides = /^This part\u2019s slides?$/.test(says);
+    var w = slides && o.slide && o.slide.count > 0 ? 'slide ' + (o.slide.at + 1) + ' of ' + o.slide.count
+      : OWN[says] || says.replace(/^(The|A|An|One|Nothing|Your|Drawing|Apps|Where) /, function (m) { return m.toLowerCase(); }).replace(/^Nothing$/, 'nothing');
+    return (o.panels ? 'In panels: ' : 'Stage: ') + (w || 'nothing yet');
+  }
+
+  // The bar's one button always reads Next, with a small line under it that
+  // says what the press does. step: the panel's own next step ({ label,
+  // disabled }); ctx: { stops (SlidesLib frames), at (the stop on now) }. A
+  // part's own action that takes the filled role (Close the question) keeps
+  // its exact words, with no line under it (Controls in the panel, rule 12).
+  function nextButton(step, ctx) {
+    if (!step) return null;
+    ctx = ctx || {};
+    var label = String(step.label || ''), dis = !!step.disabled, sub = null, m;
+    if ((m = /^Next: (.+)$/.exec(label))) sub = m[1];
+    else if ((m = /^Show: (.+)$/.exec(label))) sub = m[1];
+    else if (label === 'Next slide' || label === 'Next point') {
+      var list = ctx.stops || [], i = ctx.at, nx = list[i + 1];
+      if (nx && list[i]) {
+        if (nx.slide === list[i].slide) {
+          var pts = list.filter(function (x) { return x.slide === nx.slide; });
+          sub = 'Point ' + (pts.indexOf(nx) + 1) + ' of ' + pts.length;
+        } else {
+          var count = 0, seen = {};
+          list.forEach(function (x) { if (!seen[x.slide]) { seen[x.slide] = 1; count++; } });
+          sub = 'Slide ' + (nx.slide + 1) + ' of ' + count;
+        }
+      } else sub = label === 'Next slide' ? 'The next slide' : 'The next point';
+    }
+    else if (label === 'Next part') sub = 'The next part';
+    else if (['Open the main stage', 'Start the session', 'Start the slides', 'Back to the slides', 'Last part', 'Last slide'].indexOf(label) >= 0) sub = label;
+    if (sub == null) return { label: label, sub: '', aria: label, disabled: dis };
+    return { label: 'Next', sub: sub, aria: 'Next: ' + sub, disabled: dis };
+  }
+
+  // Everyone opens only when it has something to act on: answers coming,
+  // someone ready to show, or someone asking for help (or o.more, rows of
+  // its own below). Otherwise it is one line: who is here.
+  function everyone(lines, o) {
+    var list = lines || [], full = !!(o && o.more);
+    var open = null;
+    list.forEach(function (x) { if (x.key === 'answers' || x.key === 'ready' || x.key === 'help') full = true; if (x.key === 'open') open = x; });
+    var line = '';
+    if (open) {
+      var g = /and (\d+) guests?/.exec(open.text || '');
+      line = open.n + ' of ' + open.of + ' here' + (g ? ', ' + g[1] + (g[1] === '1' ? ' guest' : ' guests') : '');
+    }
+    return { full: full, line: line };
+  }
+
+  // Whether the stage shows the board now (the part's own board, or one put
+  // up): the board part's controls follow the stage, never only the pin
+  // (H1: Take the board down while the stage showed the part's slides).
+  function boardOn(view) {
+    return !!(view && view.mode === 'scene' && view.scene && view.scene.board);
+  }
+
   var lib = {
+    stepWords: stepWords, stageWords: stageWords, nextButton: nextButton, everyone: everyone, boardOn: boardOn,
     cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, nowKind: nowKind, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
     openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, recordChip: recordChip, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
     sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS

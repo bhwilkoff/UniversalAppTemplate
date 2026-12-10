@@ -1720,7 +1720,7 @@ Ben: "The next real scope of work is to continually refine the Sessions tab of t
 
 - [x] **H1.** *(Done December 9 in a real call; see H-session-tab-audit.md.)* Audit: walk the leader's Session tab through every part of the busiest session in a real call. Capture each state, and list every element between the part's notes and Next: what it is, whether a newcomer would understand it, how often it's needed, and which rule it serves. The findings go in `research/sessions-loop/H-session-tab-audit.md`.
 - [x] **H2.** *(Ben chose December 9: "A: One card, one button". Small fixes he chose: "Rewrite stale speaker notes", "Board part's conflicting state", "Label the rooms form's number boxes". Not chosen: marking skipped parts. His added words, verbatim: "Please look for further simplification of the sidebar with icons and other good design elements. The whole thing should feel cohesive and no feature should distract or be incomprehensible to the leader.")* Proposals: two or three ways to streamline the tab, as pictures (mockups rendered and looked at), with what each removes, moves, or renames. Ask Ben as multiple choice.
-- [ ] **H3.** Design rule first (ADDON-DESIGN.md), then build the chosen design, both paths, one panel.
+- [x] **H3.** *(Built December 9 and checked offline in `H-after/`; the stale demo notes, a DB row change, are left for H4.)* Design rule first (ADDON-DESIGN.md), then build the chosen design, both paths, one panel.
 - [ ] **H4.** Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
 
 ### Loop 2 tick log
@@ -2236,3 +2236,8 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   8. The run of show sits at the very bottom.
 - **H2 drawn:** three options next to today's tab, in `H-session-tab-mockups.png`: A, one card and one button; B, presenter notes; C, the plan as the spine.
 - **Cleanup:** the demo session's call was reset.
+
+**H3 (December 9, evening). The Session tab rebuilt as A, "One card, one button", and checked offline** (not yet in a real call).
+- **Built:** the two-line frame; Next always reads Next, with Slide 2 of 3, Point 3 of 4, or the next part's title under it; between the notes and the run of show, only the part's own controls and Everyone when it has something, else "4 of 9 here"; What everyone sees (Learners see and the panel's own stage) from the stage's words; Pre-class work in People; the session's name and Run another session in the panel's menu; rooms with "2 rooms" and "10 minutes" beside their boxes and More options; Showing with who presents first and Feature someone folded; the board part's controls following the stage.
+- **Seen:** `tools/test/fixtures/panel-render.mjs` drew the real cohort panel (against `fake-hub.js`) and an open room's (against the real room logic) at 360 by 640, before and after, in `H-after/` and `H-after/before/`.
+- **Still to see in a real call:** the frame at Meet's real width with a long title, What everyone sees with a main stage open, the panel's menu opening inside Meet's frame, the rooms part launching from the new form, and the board part with slides.

@@ -360,6 +360,9 @@
         if (key === 'questions' && opts.nowBox && !teaching) { if (target.firstChild !== w) target.insertBefore(w, target.firstChild); w.open = true; return; }
         // A leader's cue (a card, rooms, the presenter) waits closed until
         // it is wanted; what the part itself needs opens.
+        // Who presents is the Showing part's own control: on a leader's card
+        // it leads the part's section (opts.partBox), never Everyone.
+        if (key === 'cue-stage' && opts.partBox) { if (opts.partBox.firstChild !== w) opts.partBox.insertBefore(w, opts.partBox.firstChild); w.open = true; return; }
         if (w.parentNode !== target) { target.appendChild(w); w.open = !!opts.nowBox || key.indexOf('cue-') !== 0; }
         else target.appendChild(w);
       });

@@ -368,7 +368,7 @@
     "    <label>Also from the audience <select data-sig-stage-pick></select></label>",
     "  </div>",
     "  <div class=\"actions\"><button class=\"ctl\" type=\"button\" data-sig-stage-send>Put them on stage</button></div>",
-    "  <p class=\"small\">Then pin the same people for everyone in Meet: open the menu on each person’s tile and choose “Pin for everyone.” Meet pins up to three tiles, and only people on a computer see them.</p>",
+    "  <p class=\"small\">Then pin them for everyone in Meet.</p>",
     "  <p class=\"small\" role=\"status\" data-sig-stage-status></p>",
     "</div>",
     "",
