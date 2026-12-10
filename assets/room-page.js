@@ -26,7 +26,7 @@
   // the panel alone, as in Meet; the stage goes on the meeting's main screen
   // (rule 14), and what only Zoom needs lives where Meet keeps the same verb
   // (People: Invite everyone, Copy link for browser guests; rule 5, rule 9).
-  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null;
+  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null, zoomOff = [];
   if (inZoom) {
     document.body.classList.add('in-zoom');
     var readyZ, failZ;
@@ -63,6 +63,9 @@
         // rooms (measured December 10, 2026, iPad, Zoom 7.2.6); desktop keeps
         // it open. The breakout lines then say how to open it again.
         if (cfg && /mobile/i.test(String(cfg.product || ''))) { window.HSZoomMobile = true; document.body.classList.add('zoom-mobile'); }
+        // What Zoom does not allow this app yet (config's unsupportedApis), so a
+        // refusal can say which, rather than wait without a word.
+        zoomOff = (cfg && cfg.unsupportedApis) || [];
         readyZ(Z);
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
@@ -135,7 +138,13 @@
   // (startActivity): Zoom's Immersive mode, which only the host can start.
   var zoomSide = inZoom ? {
     hostOnly: true, canDownload: true,
-    startActivity: function () { return zoomReady.then(function (Z) { if (!zoomHost) throw new Error('In Zoom, the host puts the stage on everyone’s screen.'); return Z.runRenderingContext({ view: 'immersive' }); }); },
+    startActivity: function () {
+      return zoomReady.then(function (Z) {
+        if (!zoomHost) throw new Error('In Zoom, the host puts the stage on everyone’s screen');
+        if (zoomOff.indexOf('runRenderingContext') >= 0) throw new Error('Zoom does not allow this app to use its Immersive view yet');
+        return Promise.race([Z.runRenderingContext({ view: 'immersive' }), new Promise(function (_, no) { setTimeout(function () { no(new Error('Zoom gave no answer')); }, 10000); })]);
+      });
+    },
     notifyMainStage: function () { return Promise.resolve(); },
     endActivity: function () { return zoomReady.then(function (Z) { return Z.closeRenderingContext(); }); }
   } : null;
