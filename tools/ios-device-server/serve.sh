@@ -1,6 +1,7 @@
 #!/bin/bash
-# serve.sh <device-udid> [bundle-id]   Start the device server on a real iPhone/iPad
-# and keep it running (up to HSD_HOURS, default 4). Then drive it with ./hsd.
+# serve.sh <device-udid> [bundle-id]   Start the device server on a real iPhone/iPad.
+# It ends itself after HSD_IDLE_MIN idle minutes (default 10) or HSD_HOURS (default 2);
+# end it sooner with ./hsd stop. The device shows "Automation Running" while it runs.
 # Needs: xcodegen, Xcode, DEVICE_SERVER_TEAM (Apple team ID), HSD_PREFIX (reverse-DNS
 # prefix you own). The first run on a device asks for its passcode once
 # ("Enable UI Automation").
@@ -18,7 +19,7 @@ if [ ! -d "$S/build/Build/Products" ] || [ "$D/UITests/DeviceServer.swift" -nt "
 fi
 pkill -f "hsd-$U/DeviceServer.xcodeproj" 2>/dev/null || true
 : > "$S/log"
-TEST_RUNNER_HSD_BUNDLE="$B" TEST_RUNNER_HSD_HOURS="${HSD_HOURS:-4}" nohup xcodebuild test-without-building \
+TEST_RUNNER_HSD_BUNDLE="$B" TEST_RUNNER_HSD_HOURS="${HSD_HOURS:-2}" TEST_RUNNER_HSD_IDLE_MIN="${HSD_IDLE_MIN:-10}" nohup xcodebuild test-without-building \
   -project "$S/DeviceServer.xcodeproj" -scheme DeviceServerUITests -destination "id=$U" \
   -derivedDataPath "$S/build" DEVELOPMENT_TEAM="$DEVICE_SERVER_TEAM" HSD_PREFIX="$HSD_PREFIX" >> "$S/log" 2>&1 &
 for i in $(seq 1 120); do

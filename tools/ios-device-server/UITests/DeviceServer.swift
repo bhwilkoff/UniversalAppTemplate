@@ -24,13 +24,19 @@ final class DeviceServer: XCTestCase {
         }
         listener.start(queue: .main)
         print("HSD ready port \(port.rawValue) ips \(Self.addresses().joined(separator: ","))")
-        let stopAt = Date().addingTimeInterval(Double(ProcessInfo.processInfo.environment["HSD_HOURS"] ?? "") .map { $0 * 3600 } ?? 4 * 3600)
-        while !stop && Date() < stopAt { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        // The device shows "Automation Running" for as long as this test runs, so
+        // it ends itself: after HSD_IDLE_MIN minutes with no request (default 10),
+        // at the latest after HSD_HOURS (default 2), or on /stop.
+        let env = ProcessInfo.processInfo.environment
+        let stopAt = Date().addingTimeInterval((Double(env["HSD_HOURS"] ?? "") ?? 2) * 3600)
+        let idle = (Double(env["HSD_IDLE_MIN"] ?? "") ?? 10) * 60
+        while !stop && Date() < stopAt && Date().timeIntervalSince(lastRequest) < idle { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
         listener.cancel()
         print("HSD stopped")
     }
 
     var stop = false
+    var lastRequest = Date()
 
     func read(_ c: NWConnection, _ acc: Data) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] d, _, done, err in
@@ -54,6 +60,7 @@ final class DeviceServer: XCTestCase {
         var q: [String: String] = [:]
         for i in u.queryItems ?? [] { q[i.name] = i.value ?? "" }
         let t0 = Date()
+        lastRequest = t0
         var out = "ok"
         switch u.path {
         case "/shot":

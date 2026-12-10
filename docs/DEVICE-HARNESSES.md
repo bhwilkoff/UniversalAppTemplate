@@ -408,8 +408,11 @@ tools/ios-device-server/hsd app <bundle-id>   # drive another app
 
 Measured on an iPad Pro, December 10, 2026, driving Zoom: one step went
 from about 40 seconds to under a second. The server listens on the
-device's Wi-Fi address, stops after `HSD_HOURS` (default 4) or `hsd
-stop`, and the first run on a device still needs its passcode once.
+device's Wi-Fi address. **The device shows "Automation Running" for as
+long as the server runs**, so it ends itself after `HSD_IDLE_MIN` idle
+minutes (default 10), at most `HSD_HOURS` (default 2), or on `hsd stop`;
+leaving one running is a harness bug (the owner found one running "for no
+reason"). The first run on a device still needs its passcode once.
 Another app's text fields may refuse `type`; tap the on-screen keys
 then. XCUITest waits for the app to go idle before every action, and a
 video call never does: in Zoom each tap waited 15 seconds or more. The
@@ -462,6 +465,17 @@ build/bin/winshot pid:12345 "" out.png --skip-size 800x600 --id-only
   all capture through `winshot` with an exact owner match. The shot list
   in `mac-shotset.sh` is yours to fill in.
 
+**Seeing another app: by its window, and a blank picture is a broken
+harness.** The session screenshot tool shows only the apps granted to the
+session, so with another app in front, or a full-screen app in its own
+Space, it comes back black. Twice that was read as "the screen is locked";
+it was not, and the owner's rule is: if a screenshot is ever blank,
+something is wrong, so fix the harness before going on.
+`tools/mac-ax/see.sh <App> [title]` captures that one app's window by id
+whatever is in front, and exits 1 on an all-dark capture. Check a lock with
+`CGSessionCopyCurrentDictionary()["CGSSessionScreenIsLocked"]`, never from a
+picture.
+
 **Another app, in the background.** Screenshot-and-click tools need the
 app in front, which takes the owner's screen. `tools/mac-ax/axdrive.swift`
 goes through Accessibility instead, so the app stays behind whatever the
@@ -473,6 +487,7 @@ build/bin/axdrive trusted                         # needs Accessibility permissi
 build/bin/axdrive find us.zoom.xos "invite everyone"
 build/bin/axdrive press us.zoom.xos "invite everyone"
 build/bin/axdrive tree us.zoom.xos 6
+tools/mac-ax/see.sh Zoom "Zoom Meeting"          # look at the window
 ```
 
 ---
