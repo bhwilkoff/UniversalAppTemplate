@@ -171,7 +171,15 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
     Cloud, and Zoom admin accounts? The record doesn't say.
   - The final yes to file, after Z14b.
 
-Answered December 10, 2026, on the stage in Zoom (Z16b, after Z17): **Share
+Answered December 10, 2026, after Z18 (Zoom's documented model): **the
+model**: each person's own copy is their whole session view (stage plus
+panel), kept in step by Collaborate; desktop first, phones and tablets
+supported, web not built for; Zoom review accepted. And a second computer
+for a desktop learner: **I have one to use** (which, and how to reach it,
+asked next).
+
+Answered December 10, 2026, on the stage in Zoom (Z16b, after Z17; replaced
+by the model above): **Share
 app + each panel (Recommended)**: the host's stage shared by Zoom to everyone,
 each learner's own panel for answering (ADDON-DESIGN "In Zoom" rule 14).
 

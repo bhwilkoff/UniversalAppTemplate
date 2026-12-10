@@ -934,7 +934,60 @@ A breakout room can show what it made on the main stage at the debrief, live, fr
 
 *Check: `tools/test/room-screen.test.mjs`, `tools/test/room-screen-debrief.test.mjs`, `supabase/tests/test_policies.py` (a room's screen).*
 
-## In Zoom (Z9, December 10, 2026)
+## In Zoom (Z9; the model Ben chose December 10, 2026)
+
+Zoom is not Meet. Its meeting window is **"Single window with tabs"** (Zoom's
+Meeting window view setting): tabs for video and for content (a share, a
+whiteboard, an app in the **main meeting window**), and **the right panel**,
+where the **Zoom Apps panel** runs each person's own copy of an app
+(research/zoom/Z18). The right panel is the only place every client runs an
+app; the main meeting window, Collaborate, expanding, and popping out are
+desktop only. Ben, December 10, 2026: desktop first; phones and tablets
+supported where it costs the desktop nothing; Zoom's web client is not
+built for; Zoom's app review is expected anyway.
+
+The model, chosen that day: **each person's own Human Shaped copy is their
+whole session view, the stage large and interactive with their panel beside
+it, kept in step by Collaborate.**
+
+1. **One room per meeting.** A meeting's room code comes from its UUID
+   (`HSPlatform.zoomMeetingCode`, "zy…"), which every role reads on every
+   client; each breakout room's from its id ("zz…"). The stage and panels
+   keep everyone together through our own realtime, as in Meet.
+2. **The leader** works in their own copy, in the main meeting window
+   (`runRenderingContext`, host only) or expanded (`expandApp`): the stage
+   large, and beside it the leader's panel as designed above (Session,
+   Tools, People; one filled Next). Starting the session starts
+   **Collaborate**, which brings everyone's copy into the same session and
+   prompts anyone who joins later.
+3. **A desktop learner's** copy opens through Collaborate, expanded: the
+   stage large, where they press choices, type, place dots, draw on the
+   board, and try a classmate's app on their own stage, and beside it the
+   learner's panel, the class in order, one thing open at a time. The
+   meeting's video tab stays one click away.
+4. **A phone or tablet learner's** copy fills the screen, the stage above
+   their panel (measured on an iPad, tick 31 and 39). Zoom's mobile app has
+   no Collaborate, so their copy joins the room by its code as it does now;
+   on mobile Zoom closes the app when it moves someone between rooms, and
+   the room lines say how to reopen it (tick 32).
+5. **Anyone who cannot join Collaborate** sees Zoom's own share of the
+   leader's view (Collaborate's built-in fallback); the room's link
+   (People, Without the add-on) lets them answer in a browser.
+6. **Breakout rooms** are Zoom's own (Send to breakouts; rules 10 and 11
+   below). Zoom has no Collaborate or Layers there, so each person's copy
+   opens their room's page, as measured (tick 27, 31).
+7. **What only Zoom needs lives where Meet keeps the same verb**, never as a
+   row on top of a panel: Invite everyone in Zoom under People, Bring people
+   in; the room's link under People, Without the add-on; the stage's Open or
+   Close where Main stage is.
+8. **Sign-in and Drive** come through the person's own browser (rule 13).
+9. **To measure before calling it done:** where Collaborate opens each
+   person's copy (a tab or the right panel), how an expanded copy sits beside
+   the video tab, and what a desktop learner sees, on a second computer.
+
+The rules that follow are the parts built before this model; where one
+disagrees with the model above, the model wins until the rule is rewritten.
+
 
 Ben chose to build Human Shaped Sessions in Zoom (research/zoom/README.md).
 A Zoom App gives each person one frame, in Zoom's side panel or popped out,
