@@ -64,7 +64,7 @@ Research (each its own file in `research/zoom/`):
       possible (the measured or documented reason), with the Zoom API named.
 - [x] Z5. Zoom-only opportunities: what Zoom offers that Meet does not, and
       the learner-centered version of each for us.
-- [ ] Z6. What it would take: the platform seam, hosting (Zoom's required
+- [x] Z6. What it would take: the platform seam, hosting (Zoom's required
       headers on the home URL; GitHub Pages cannot set headers), sign-in, the
       build order, and the effort per row. Written as a plan Ben can choose
       from.
@@ -241,3 +241,18 @@ before relying on it, and never change Minerva's account settings.
 - Next: a second person. The Minerva account joins from the browser Web App
   in Chrome, which also settles whether Zoom Apps run in the web client.
   Then Collaborate mode for the shared stage.
+
+### Tick 10 (December 10, 2026)
+
+- Z6 done: `Z6-what-it-takes.md`.
+  - The decision underneath: a Zoom App has one frame per person, not a
+    panel plus a shared stage. So each person's app is our existing
+    `/room/` page (the stage over the panel, built for Meet's phone apps),
+    kept in step by our own realtime. Collaborate mode opens everyone's copy
+    together.
+  - The seam is one new `assets/platform.js` with a Meet half and a Zoom
+    half.
+  - The build order: two people and one session, bringing everyone in,
+    asking and the board, Zoom's own breakouts, then records. About 8 to 12
+    ticks, each ending in a real two-person meeting.
+  - Three decisions asked of Ben.
