@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Human Shaped in Zoom</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; color: #1d2b25; }
+  h1 { font-size: 17px; margin: 0 0 12px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+  dt { font-weight: 600; } dd { margin: 0; word-break: break-all; }
+  pre { white-space: pre-wrap; font-size: 12px; background: #f2f4f3; padding: 8px; }
+</style>
+</head>
+<body>
+<h1>Human Shaped in Zoom</h1>
+<dl id="facts"><dt>Status</dt><dd id="status">Starting</dd></dl>
+<pre id="log" hidden></pre>
+<script src="https://appssdk.zoom.us/sdk.min.js"></script>
+<script>
+(async () => {
+  const facts = document.getElementById('facts');
+  const log = document.getElementById('log');
+  const put = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = typeof v === 'string' ? v : JSON.stringify(v); facts.append(dt, dd); };
+  const say = (t) => { document.getElementById('status').textContent = t; };
+  if (!window.zoomSdk) { say('Open this inside Zoom'); return; }
+  try {
+    const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants', 'getSupportedJsApis', 'onMyUserContextChange'] });
+    say('Connected');
+    put('Running in', cfg.runningContext);
+    put('Client', (cfg.clientVersion || '') + ' ' + (cfg.product || ''));
+    for (const [k, f] of [['Meeting', 'getMeetingContext'], ['You', 'getUserContext'], ['Meeting UUID', 'getMeetingUUID'], ['People', 'getMeetingParticipants']]) {
+      try { put(k, await zoomSdk[f]()); } catch (e) { put(k, 'refused: ' + (e.message || e)); }
+    }
+    try { const apis = await zoomSdk.getSupportedJsApis(); put('APIs', (apis.supportedApis || []).length + ' supported'); log.textContent = (apis.supportedApis || []).join(', '); log.hidden = false; } catch (e) {}
+  } catch (e) { say('Zoom refused: ' + (e.message || e)); }
+})();
+</script>
+</body>
+</html>
