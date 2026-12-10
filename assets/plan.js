@@ -1043,7 +1043,11 @@
       said(had ? 'The ' + what + ' is updated.' : 'The ' + what + ' and its call are on your calendar.');
       if (invitePaint) invitePaint();
       paintRunCall();
-    }, function (e) { said(e.message, 'problem'); });
+    }, function (e) {
+      // Deleted in Calendar: the plan forgets it, so the next press makes a new one.
+      if (e && e.gone) { extra.call = null; keep(); saveNow(); if (invitePaint) invitePaint(); paintRunCall(); said(e.message + ' Make a new one when you are ready.', 'problem'); return; }
+      said(e.message, 'problem');
+    });
   }
   // Past runs, newest first: when, how long, how many people, and what was
   // asked. A modest read of the record; a full replay can come later.

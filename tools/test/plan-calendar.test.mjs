@@ -119,3 +119,10 @@ test('the series line says how often, how many, and the last date', () => {
   assert.equal(C.lastLine({ every: 1, count: 6 }, '2026-12-15T15:00', 'en-US'), 'Last on Tue, Jan 19');
   assert.equal(C.lastLine(null, '2026-12-15T15:00', 'en-US'), '');
 });
+
+// Real call, December 9, 2026: an event deleted in Calendar still accepts a
+// PATCH (it stays cancelled), and the plan said "The series is updated."
+test('updating an event that was deleted in Calendar says it is gone', async () => {
+  const gone = Object.assign({}, EV, { status: 'cancelled' });
+  await assert.rejects(C.update('t', { event: 'ev1' }, C.event({ title: 'S', start: '2026-12-15T22:00:00Z' }), fake(200, gone).f), (e) => e.gone === true);
+});

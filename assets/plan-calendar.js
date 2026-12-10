@@ -87,6 +87,8 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: r.ok, status: r.status, j: null }; }); })
       .then(function (x) {
         if (!x.ok) throw new Error('Google Calendar said ' + ((x.j && x.j.error && x.j.error.message) || x.status));
+        // A deleted event still takes a PATCH and stays cancelled.
+        if (x.j && x.j.status === 'cancelled') { var g = new Error('That event was deleted in Google Calendar.'); g.gone = true; throw g; }
         var c = callOf(x.j);
         if (!c) throw new Error('The event was made without a Google Meet call.');
         return c;
