@@ -979,3 +979,24 @@ and save their Drive sessions inside Zoom:
   untouched). ADDON-DESIGN.md "In Zoom" rule 14. Suite 1462 pass.
 - Not yet seen: the Mac's screen went dark (locked or asleep) at 12:50, so
   both builds (Drive hand-off, immersive stage) wait for the next meeting.
+
+### Tick 37 (December 10, 2026): Zoom's side panel is the panel alone
+
+Ben: "The sidebar in Zoom is essentially unusable because it takes up huge
+amounts of space for buttons. The logo and welcome and leaves very little
+for scrolling the actual content" and "The stage should take up the full
+screen. It should be the largest thing that everyone is looking at. It
+shouldn't be in the sidebar at all." Measured first (screenshot, 12:52): in
+a side panel about 410 points tall, the stage strip, Larger stage, and two
+full-width buttons took the top half.
+- Doc first: ADDON-DESIGN.md "In Zoom" rules 1, 5, 6, 9, 14 rewritten (the
+  panel alone; Zoom-only actions where Meet keeps the verb; the stage on the
+  main screen through the panel's own Main stage control).
+- Built: in Zoom the room page has no stage frame, no Larger stage, and no
+  bar; the panel fills the side panel. The panel gets a Zoom `side` whose
+  `startActivity` asks for Immersive (host only), so Before you start's Main
+  stage puts the stage on the meeting's main screen as it does in Meet.
+  People tab, Zoom only: **Bring people in**, with Invite everyone in Zoom
+  (host) and Copy link for browser guests. The Drive hand-off's code card
+  sits under Your sessions. Meet untouched (each change needs `in=zoom` or a
+  flag only the Zoom side sets). Suite 1462 pass.

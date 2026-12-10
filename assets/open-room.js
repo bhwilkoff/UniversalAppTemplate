@@ -1383,7 +1383,7 @@
         var name = w.title.replace(/[^A-Za-z0-9 ._-]+/g, '').trim().slice(0, 80) + '.md';
         // Outside Meet (the room's own page, often on a phone) the file
         // downloads at once; Meet's panel cannot download, so it opens a window.
-        if (!o.side) {
+        if (!o.side || o.side.canDownload) {
           var dl = document.createElement('a');
           dl.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
           dl.download = name; document.body.appendChild(dl); dl.click(); dl.remove();
@@ -1451,7 +1451,7 @@
       var K = window.PartCardLib, C = window.PartCard.mount(pane), list = stops();
       var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0 || !!room.breakout;
       C.phase(started ? 'part' : 'before');
-      C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side, canRecord: false }), function (id) { if (id === 'stage') openStage(); });
+      C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side && (!o.side.hostOnly || isHost()), canRecord: false }), function (id) { if (id === 'stage') openStage(); });
       var q = room.question, pnow = plan && plan.at != null ? plan.parts[plan.at] : null;
       var kind = K.nowKind(SHOW_KIND[room.show] || null, pnow, { rooms: !!(room.breakout || room.groups), closed: !!(q && !q.open) });
       C.kind(kind, room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url) ? { kind: 'model' } : null);
@@ -2299,6 +2299,26 @@
       me.appendChild(el('h2', null, 'Your name'));
       nameField(me);
       pane.appendChild(me);
+      // In Zoom, bringing people in (ADDON-DESIGN.md, "In Zoom", rules 5 and
+      // 9): the host sends Zoom's own invitation; anyone can copy the link a
+      // browser guest opens, since Zoom's browser has no apps.
+      var ZR = IN_ZOOM && window.HSZoomRoom;
+      if (ZR) {
+        var bring = el('div', 'p2-group');
+        bring.appendChild(el('h2', null, 'Bring people in'));
+        var acts = el('div', 'actions');
+        if (ZR.isHost()) {
+          var inv = btn('Invite everyone in Zoom', 'outline small', function () {
+            inv.disabled = true;
+            ZR.invite().then(function () { say('Zoom sent the invitation.'); }, function (e) { say('Zoom did not send it: ' + ((e && e.message) || 'refused')); }).then(function () { inv.disabled = false; });
+          });
+          acts.appendChild(inv);
+        }
+        var cp = btn('Copy link for browser guests', 'outline small', function () { ZR.copyLink(cp); });
+        acts.appendChild(cp);
+        bring.appendChild(acts);
+        pane.appendChild(bring);
+      }
       var inRoom = el('div', 'p2-group');
       inRoom.appendChild(el('h2', null, 'In the room'));
       var ul = el('ul', 'open-people');

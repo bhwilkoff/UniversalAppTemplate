@@ -14,7 +14,8 @@
     return Promise.resolve().then(function () { return Z && Z.openUrl ? Z.openUrl({ url: url }) : Promise.reject(new Error('no openUrl')); });
   }
   function card(code, url, cancel) {
-    var host = document.querySelector('.room-zoom-bar') || document.body;
+    var host = document.querySelector('.open-sessions') || document.querySelector('[data-addon]') || document.body;
+    var top = host.querySelector('h2');
     var box = el('div', 'zoom-handoff');
     box.setAttribute('role', 'status');
     var line = el('p', 'small');
@@ -29,7 +30,7 @@
     box.appendChild(again); box.appendChild(stop); box.appendChild(link);
     var PC = root.PanelControls;
     if (PC && PC.upgrade) { PC.upgrade(again, 'outline small'); PC.upgrade(stop, 'text small'); }
-    host.appendChild(box);
+    if (top && top.nextSibling) host.insertBefore(box, top.nextSibling); else host.appendChild(box);
     return { box: box, link: link };
   }
   function drive() {

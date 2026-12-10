@@ -940,9 +940,13 @@ Ben chose to build Human Shaped Sessions in Zoom (research/zoom/README.md).
 A Zoom App gives each person one frame, in Zoom's side panel or popped out,
 not Meet's side panel plus a main stage everyone shares.
 
-1. **Each person's Zoom App is the room page** (`/room/`): the stage above,
-   their panel below, the same page Meet's phone apps use. One panel
-   everywhere: no Zoom-only panel.
+1. **The side panel is the panel alone, as in Meet** (Ben, December 10,
+   2026: "The stage should take up the full screen. It should be the
+   largest thing that everyone is looking at. It shouldn't be in the
+   sidebar at all."). Each person's Zoom App opens the room page (`/room/`)
+   with no stage on it, so the panel keeps the design refined in Meet and
+   all of Zoom's side panel for the session. One panel everywhere: no
+   Zoom-only panel, and no bar of our own on top of it.
 2. **A Zoom meeting is a room** whose code is made from the meeting number
    (`HSPlatform.zoomCode`, always starting with "z"), so everyone in the
    meeting shares one room and the stage keeps them together through our own
@@ -952,22 +956,21 @@ not Meet's side panel plus a main stage everyone shares.
 4. **Served through the `humanshaped-zoom` Worker**, which adds the four
    headers Zoom requires. GitHub Pages can't send them.
 5. **Browser guests have no Zoom Apps** (measured: the Web App's More menu
-   has no Apps for a guest), so in Zoom the room page shows **Copy link for
-   browser guests** in a small bar at the top of the panel (every width;
-   loose under the stage they broke the wide layout). It copies `humanshaped.org/room/?<code>&from=zoom`
-   (so a browser guest's panel names Zoom too) to share in the meeting's chat, and a guest opens it in another tab, as
-   Meet's phone users do.
-6. **The panel comes first in Zoom's narrow side panel:** the stage keeps a
-   third of the height, so the panel's main button stays in sight. Popped
-   out wide, the page lays out as it does anywhere (stage left, panel right).
+   has no Apps for a guest), so the People tab, under **Bring people in**,
+   has **Copy link for browser guests**. It copies
+   `humanshaped.org/room/?<code>&from=zoom` to share in the meeting's chat,
+   and a guest opens it in another tab, as Meet's phone users do.
+6. **No stage strip, no wordmark bar, no top row of buttons in the side
+   panel.** A control only Zoom needs goes where Meet keeps the same verb,
+   never as a new row above the panel.
 7. **The name starts filled in** from Zoom's `screenName`, kept on that
    device only, the same way a typed name is.
 8. **Words say where it runs:** in Zoom, "Run your own" reads "Free in a
    Zoom meeting or any Google Meet call."
-9. **The host invites everyone in** with **Invite everyone to open this**
-   in the same bar, which sends Zoom's own invitation
-   (`sendAppInvitationToAllParticipants`). People with the Zoom app get
-   Zoom's prompt; guests open it in Guest Mode; browser joiners still need
+9. **The host invites everyone in** with **Invite everyone in Zoom** under
+   Bring people in (People tab), which sends Zoom's own invitation
+   (`sendAppInvitationToAllParticipants`). People with the Zoom app get it as
+   a chat card with View (measured on an iPad); browser joiners still need
    the link (rule 5).
 10. **Breakouts are Zoom's own rooms** (Ben's choice). Send to breakouts, in
     Zoom, as host, creates and opens Zoom breakout rooms through the SDK.
@@ -1000,10 +1003,12 @@ not Meet's side panel plus a main stage everyone shares.
     record) goes through it unchanged, because MyDrive keeps the token as if
     Google had given it in the frame. If `openUrl` fails, the link sits
     selected in the panel to open by hand.
-14. **The stage on everyone's screen** (Z15c): the host's Zoom bar offers
-    "Put the stage on everyone's screen", which asks Zoom for its Immersive
-    mode (`runRenderingContext`, host only). When Zoom runs the app as the
-    meeting's canvas, zoom/index.html opens the stage alone
+14. **The stage is the meeting's main screen** (Z15c): the panel's own Main
+    stage control (Before you start, and the Tools tab), which in Meet calls
+    `startActivity`, in Zoom asks for Zoom's Immersive mode
+    (`runRenderingContext`), which only the host can start, so only the
+    host's panel offers it. When Zoom runs the app as the meeting's canvas,
+    zoom/index.html opens the stage alone
     (`/addon/stage/?room=<code>&in=zoom&immersive=1`), and the host has one
     control there, "Take the stage down". What participants without the app
     see, and how Zoom draws people over it, is measured, not assumed.

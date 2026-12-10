@@ -79,7 +79,7 @@
     'Give it': 'seal-check', 'Recognize': 'seal-check',
     // The session and the panel
     'Save': 'floppy-disk', 'Sign out': 'sign-out', 'The session’s page': 'arrow-up-right', 'Open on the Plan page': 'arrow-up-right', 'Run another session': 'arrows-clockwise',
-    'Back to the schedule': 'arrow-u-up-left', 'Find a session shared with you': 'folder-open', 'Sign in': 'sign-in',
+    'Back to the schedule': 'arrow-u-up-left', 'Find a session shared with you': 'folder-open', 'Invite everyone in Zoom': 'paper-plane-right', 'Copy link for browser guests': 'link', 'Open it again': 'arrow-square-out', 'Sign in': 'sign-in',
     'Take over as leader': 'user-focus', 'Make leader': 'user-focus', 'End the session': 'stop-circle', 'Yes, end it and erase everything': 'trash-simple', 'Yes, end it and keep the record': 'stop-circle',
     'Keep it': 'check', 'Edit the slides': 'pencil-simple', 'Give this week its own run of show': 'plus', 'Open the thread on GitHub': 'arrow-up-right',
     'Connect GitHub': 'github', 'Connect GitHub first': 'github', 'Open the class chat': 'chat-circle-text', 'Reply': 'paper-plane-right',

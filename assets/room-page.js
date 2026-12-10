@@ -22,41 +22,37 @@
   }
 
   page.hidden = false;
-  // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): browser guests have
-  // no Zoom Apps, so whoever is in the app can copy the room's own address
-  // to share in the meeting's chat.
-  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), bar = null;
+  // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): the side panel is
+  // the panel alone, as in Meet; the stage goes on the meeting's main screen
+  // (rule 14), and what only Zoom needs lives where Meet keeps the same verb
+  // (People: Invite everyone, Copy link for browser guests; rule 5, rule 9).
+  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null;
   if (inZoom) {
     document.body.classList.add('in-zoom');
-    // The bar sits at the top of the panel at every width: as loose children
-    // of the page's two-column grid the buttons took cells of their own and
-    // squashed the stage (measured December 10, 2026, popped out wide).
-    bar = document.createElement('div');
-    bar.className = 'room-zoom-bar';
-    var share = document.createElement('button');
-    share.type = 'button'; share.className = 'room-stage-size room-share-link';
-    share.textContent = 'Copy link for browser guests';
-    share.addEventListener('click', function () {
-      var url = 'https://humanshaped.org/room/?' + code + '&from=zoom';
-      var done = function () { share.textContent = 'Link copied'; setTimeout(function () { share.textContent = 'Copy link for browser guests'; }, 2500); };
+    var readyZ, failZ;
+    zoomReady = new Promise(function (y, n) { readyZ = y; failZ = n; });
+    zoomReady.catch(function () {});
+    window.HSZoomRoom = {
+      isHost: function () { return zoomHost; },
+      invite: function () { return zoomReady.then(function (Z) { return Z.sendAppInvitationToAllParticipants(); }); },
       // Zoom's in-meeting browser refuses navigator.clipboard (measured
       // December 10, 2026), so the older copy command is tried next, and if
       // that fails too the link sits selected in a box for Cmd+C.
-      var legacy = function () {
-        var box = document.createElement('input');
-        box.value = url; box.readOnly = true; box.className = 'room-share-box'; box.setAttribute('aria-label', 'Link for browser guests');
-        share.insertAdjacentElement('afterend', box);
-        box.select();
-        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-        if (ok) { box.remove(); done(); } else { share.hidden = true; box.focus(); box.select(); }
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, legacy);
-      else legacy();
-    });
-    bar.appendChild(share);
-    // The host invites everyone in the meeting to open the app (Zoom's own
-    // invitation; ADDON-DESIGN.md, "In Zoom", rule 9). Only Zoom's SDK can
-    // send it, so this page asks Zoom itself.
+      copyLink: function (button) {
+        var url = 'https://humanshaped.org/room/?' + code + '&from=zoom', label = button.textContent;
+        var done = function () { button.textContent = 'Link copied'; setTimeout(function () { button.textContent = label; }, 2500); };
+        var legacy = function () {
+          var box = document.createElement('input');
+          box.value = url; box.readOnly = true; box.className = 'room-share-box'; box.setAttribute('aria-label', 'Link for browser guests');
+          button.insertAdjacentElement('afterend', box);
+          box.select();
+          var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+          if (ok) { box.remove(); done(); } else { button.hidden = true; box.focus(); box.select(); }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, legacy);
+        else legacy();
+      }
+    };
     var sdk = document.createElement('script');
     sdk.src = 'https://appssdk.zoom.us/sdk.min.js';
     sdk.onload = function () {
@@ -67,6 +63,7 @@
         // rooms (measured December 10, 2026, iPad, Zoom 7.2.6); desktop keeps
         // it open. The breakout lines then say how to open it again.
         if (cfg && /mobile/i.test(String(cfg.product || ''))) { window.HSZoomMobile = true; document.body.classList.add('zoom-mobile'); }
+        readyZ(Z);
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -85,6 +82,7 @@
         return Z.getUserContext();
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
+        zoomHost = true;
         // Zoom's own breakout rooms for the host's Send to breakouts and End
         // breakouts (ADDON-DESIGN.md, "In Zoom", rule 10): each room's code
         // comes from Zoom's room id, as the following above makes it.
@@ -119,33 +117,9 @@
           open: function () { return Z.openBreakoutRooms(); },
           close: function () { return Z.closeBreakoutRooms(); }
         };
-        var invite = document.createElement('button');
-        invite.type = 'button'; invite.className = 'room-stage-size room-share-link';
-        invite.textContent = 'Invite everyone to open this';
-        invite.addEventListener('click', function () {
-          invite.disabled = true;
-          Z.sendAppInvitationToAllParticipants().then(function () { invite.textContent = 'Invitation sent'; }, function (e) {
-            invite.textContent = 'Zoom did not send it: ' + ((e && e.message) || 'refused');
-          }).then(function () { setTimeout(function () { invite.disabled = false; invite.textContent = 'Invite everyone to open this'; }, 4000); });
-        });
-        bar.insertBefore(invite, share);
-        // The stage on everyone's screen (Z15c; ADDON-DESIGN.md, "In Zoom",
-        // rule 14): Zoom's Immersive mode makes the app the meeting's canvas,
-        // the nearest thing to Meet's main stage. Only the host can start it.
-        var big = document.createElement('button');
-        big.type = 'button'; big.className = 'room-stage-size room-share-link';
-        big.textContent = 'Put the stage on everyone’s screen';
-        big.addEventListener('click', function () {
-          big.disabled = true;
-          Z.runRenderingContext({ view: 'immersive' }).then(function () { big.textContent = 'The stage is on everyone’s screen'; }, function (e) {
-            big.disabled = false;
-            big.textContent = 'Zoom did not put it up: ' + ((e && e.message) || 'refused');
-            console.log('[room-page] immersive refused: ' + (e && (e.code || '') + ' ' + (e.message || '')));
-          });
-        });
-        bar.insertBefore(big, invite);
-      }).catch(function () {});
+      }).catch(function (e) { failZ(e); });
     };
+    sdk.onerror = function () { failZ(new Error('Zoom could not be reached')); };
     document.head.appendChild(sdk);
   }
   var root = document.querySelector('[data-addon]');
@@ -157,12 +131,21 @@
   // is no Meet here to carry it; a stage that loads later hears the last one.
   var f = document.createElement('iframe'), lastRoom = null;
   function toFrame() { if (lastRoom && f.contentWindow) try { f.contentWindow.postMessage(lastRoom, location.origin); } catch (e) {} }
-  window.OpenRoom.mount({ root: root, code: code, side: null, stageHere: true, name: '', toStage: function (k, data) {
+  // In Zoom the panel asks Zoom for the main screen as Meet's panel asks Meet
+  // (startActivity): Zoom's Immersive mode, which only the host can start.
+  var zoomSide = inZoom ? {
+    hostOnly: true, canDownload: true,
+    startActivity: function () { return zoomReady.then(function (Z) { if (!zoomHost) throw new Error('In Zoom, the host puts the stage on everyone’s screen.'); return Z.runRenderingContext({ view: 'immersive' }); }); },
+    notifyMainStage: function () { return Promise.resolve(); },
+    endActivity: function () { return zoomReady.then(function (Z) { return Z.closeRenderingContext(); }); }
+  } : null;
+  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, name: '', toStage: function (k, data) {
     var m = R.toRoomPage(k, data);
     if (m) { lastRoom = m; toFrame(); }
   } });
 
-  if (bar) root.insertBefore(bar, root.firstChild);
+  // No stage in Zoom's side panel: it is on the meeting's main screen.
+  if (inZoom) return;
 
   var box = document.querySelector('[data-room-stage]');
   f.addEventListener('load', toFrame);
