@@ -1088,3 +1088,14 @@ levels"; Z16 leads the backlog.
   the canvas, and can they press on it? The next measurement, with a
   browser learner in Zoom's web client (only one desktop Zoom runs on this
   Mac).
+- **Measured, 13:39: a web-client learner does not see the canvas.** Joined
+  from Zoom's web client (7.2.10) in my own Chrome tab: the main view was
+  the usual tiles (Ben Wilkoff, iPad learner), no stage. Zoom names the
+  host's view "**My** Human Shaped Dev", a view of the host's own, not a
+  canvas the meeting shares. A desktop learner with the app is the one case
+  not yet measured (one desktop Zoom per Mac).
+- What this means for the design (to Ben, Waiting on Ben): the host gets
+  the stage as the main screen through Immersive; each learner's stage has
+  to come from their own app, wide (Expand or pop-out on desktop, the whole
+  screen on a phone or tablet, the room page in a browser), with the stage
+  large and the panel beside it.
