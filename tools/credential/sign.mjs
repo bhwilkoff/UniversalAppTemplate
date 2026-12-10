@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Sign one credential.
 //
-//   pbpaste | node tools/credential/sign.mjs --key ~/.humanshaped/credential-key-1.json > signed.json
+//   pbpaste | node tools/credential/sign.mjs > signed.json   (key from the Keychain, or --key <file>)
 //
 // Reads the signing request that /teach/ copies (a credential row: the
 // person, the cohort, the app's repository and live links, and the

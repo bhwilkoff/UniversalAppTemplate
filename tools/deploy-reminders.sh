@@ -7,5 +7,5 @@ cd "$(dirname "$0")/.."
 F=supabase/functions/reminders
 cp assets/reminders-lib.js supabase/functions/cohort-access/plan.js "$F/"
 trap 'rm -f "$F/reminders-lib.js" "$F/plan.js"' EXIT
-SUPABASE_ACCESS_TOKEN="$(tr -d '\n\r ' < "$HOME/.humanshaped/supabase-token")" \
+SUPABASE_ACCESS_TOKEN="$("$(dirname "$0")/hs-key.sh" get supabase-token | tr -d '\n\r ')" \
   npx -y supabase@latest functions deploy reminders --project-ref bifrieqzkihuxfzttgvd --no-verify-jwt --use-api --yes

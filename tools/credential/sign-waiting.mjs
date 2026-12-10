@@ -7,7 +7,7 @@
 // On /teach/, "Copy the signing request" puts a request on the clipboard.
 // This reads it (or a file you name), shows what it is about to sign,
 // signs it with the key on this computer (by default
-// ~/.humanshaped/credential-key-1.json, or --key, or the
+// the login Keychain (tools/hs-key.sh), or --key, or the
 // HUMANSHAPED_SIGNING_KEY environment variable), checks the new
 // signature against the live https://humanshaped.org/.well-known/did.json,
 // and puts the signed credential back on the clipboard, ready to paste on
@@ -16,11 +16,9 @@
 // writes the signed file; --no-clipboard prints it instead.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { lib, subtle, canonize, readKey, args } from './common.mjs';
 
-const DEFAULT_KEY = join(homedir(), '.humanshaped', 'credential-key-1.json');
 const a = args(process.argv.slice(2));
 
 function clipboard() {
@@ -37,7 +35,7 @@ try {
   const wrong = lib.problems(row);
   if (wrong.length) throw new Error('That signing request has problems:\n' + wrong.join('\n'));
 
-  const keyPath = a.key && a.key !== true ? a.key : (process.env.HUMANSHAPED_SIGNING_KEY ? null : DEFAULT_KEY);
+  const keyPath = a.key && a.key !== true ? a.key : null;
   if (keyPath && !existsSync(keyPath)) throw new Error(`No signing key at ${keyPath}. Pass --key <file>.`);
   const key = readKey(keyPath);
 

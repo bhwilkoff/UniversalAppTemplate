@@ -4,5 +4,5 @@
 # token, kept in a file only his account can read, never in this repository.
 set -e
 cd "$(dirname "$0")/.."
-SUPABASE_ACCESS_TOKEN="$(tr -d '\n\r ' < ~/.humanshaped/supabase-token)" \
+SUPABASE_ACCESS_TOKEN="$("$(dirname "$0")/hs-key.sh" get supabase-token | tr -d '\n\r ')" \
   npx -y supabase@latest functions deploy github-token --project-ref bifrieqzkihuxfzttgvd --use-api

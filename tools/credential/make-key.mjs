@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Make humanshaped.org's signing key, once, on the signer's own computer.
 //
-//   node tools/credential/make-key.mjs --out ~/.humanshaped/credential-key-1.json
+//   node tools/credential/make-key.mjs --out key.json   (then: tools/hs-key.sh import credential-key-1.json key.json)
 //
 // Writes the key (public and secret) to --out, readable only by you, and
 // refuses any place inside this repository, because everything in it is

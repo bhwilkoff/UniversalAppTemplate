@@ -9,5 +9,5 @@ cd "$(dirname "$0")/.."
 F=supabase/functions/setup-queue
 cp assets/teach-lib.js "$F/"
 trap 'rm -f "$F/teach-lib.js"' EXIT
-SUPABASE_ACCESS_TOKEN="$(tr -d '\n\r ' < "$HOME/.humanshaped/supabase-token")" \
+SUPABASE_ACCESS_TOKEN="$("$(dirname "$0")/hs-key.sh" get supabase-token | tr -d '\n\r ')" \
   npx -y supabase@latest functions deploy setup-queue --project-ref bifrieqzkihuxfzttgvd --no-verify-jwt --use-api

@@ -89,7 +89,7 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 - [ ] Z14. Request to Share, started now (Ben's choice): the privacy policy
       and security answers Zoom asks for, drafted for Ben to read, and the
       request filed only with his yes.
-- [ ] Z14c. Move the operator keys still in `~/.humanshaped` files into the
+- [x] Z14c. Move the operator keys still in `~/.humanshaped` files into the
       Keychain, as the Cloudflare token was (Ben: Move them to Keychain).
 - [ ] Z14d. The privacy page and the security write-up gain the numbers in
       one commit (Ben: Set common defaults): 72 hours to report an
@@ -451,3 +451,20 @@ before relying on it, and never change Minerva's account settings.
   session started and the host's **Invite everyone to open this** showing.
   That's measured: the room page reached Zoom's SDK and read the host
   role.
+
+### Tick 16 (December 10, 2026)
+
+- Z14c done: all four operator keys are in the Keychain through the new
+  `tools/hs-key.sh`.
+  - Each was checked byte for byte, then its file went to the Trash
+    (recoverable, not deleted).
+  - Readers switched: 8 deploy scripts, `deploy-mcp.sh`, the credential
+    signer's `readKey` (Keychain fallback), `doctor.sh`, and `hsq.py`.
+  - Checked: `hsq.run('select 1')` returns `[{'ok': 1}]` with the
+    Keychain token; `readKey(null)` loads the signing key; doctor reads
+    both keys "ok".
+  - Also made every item in `~/.humanshaped` owner-only. Several folders,
+    including learner transcripts, were readable by other users on the Mac.
+  - Suite 1457 pass. DECISIONS.md "Operator keys live in the Keychain".
+    The Z14 write-up's Keychain caveat is resolved.
+- The iPad test still waits on Ben's "ready" for the one-time passcode.

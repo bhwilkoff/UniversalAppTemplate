@@ -20,12 +20,11 @@ who=$(clasp show-authorized-user 2>/dev/null | grep -o '[^ ]*@[^ .]*\.[a-z]*' | 
 [ -f tools/meet-events/.clasp.json ] && ok "the Meet script is linked (tools/meet-events/.clasp.json)" \
   || no "the Meet script link" "ask the agent to recreate tools/meet-events/.clasp.json"
 
-echo "Keys kept on this Mac (never in the repository)"
-f="$HOME/.humanshaped/supabase-token"
-[ -s "$f" ] && ok "Supabase access token ($f)" || no "Supabase access token" "make one at supabase.com/dashboard/account/tokens and save it to $f"
-f="$HOME/.humanshaped/credential-key-1.json"
-[ -s "$f" ] && ok "credential signing key ($f); keep a copy in your password manager" \
-  || no "credential signing key" "node tools/credential/make-key.mjs --out $f (only once, ever)"
+echo "Keys kept in this Mac's login Keychain (never in the repository; tools/hs-key.sh)"
+tools/hs-key.sh has supabase-token && ok "Supabase access token" \
+  || no "Supabase access token" "make one at supabase.com/dashboard/account/tokens, save it to a file, then tools/hs-key.sh import supabase-token FILE"
+tools/hs-key.sh has credential-key-1.json && ok "credential signing key; keep a copy in your password manager" \
+  || no "credential signing key" "node tools/credential/make-key.mjs --out FILE (only once, ever), then tools/hs-key.sh import credential-key-1.json FILE"
 for f in "$HOME/.humanshaped/"*; do
   [ -e "$f" ] || continue
   m=$(stat -f '%Lp' "$f")

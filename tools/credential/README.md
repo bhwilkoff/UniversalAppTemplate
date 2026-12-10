@@ -24,9 +24,11 @@ This is the one step only Ben does, on his own Mac, in a terminal in this
 folder of the `site` branch:
 
 1. `npm ci --prefix tools/credential --omit=dev`
-2. `node tools/credential/make-key.mjs --out ~/.humanshaped/credential-key-1.json`
-3. Copy `~/.humanshaped/credential-key-1.json` somewhere safe that is not
-   on the web, such as a password manager's secure note. A lost key
+2. `node tools/credential/make-key.mjs --out key.json`, then
+   `tools/hs-key.sh import credential-key-1.json key.json`, which puts it in
+   the login Keychain (checked byte for byte) and moves the file to the Trash.
+3. Keep a copy somewhere safe that is not on the web, such as a password
+   manager's secure note. A lost key
    cannot sign again; a leaked one can sign as humanshaped.org.
 4. Commit and push `.well-known/did.json`, which now lists the public
    key, and check that https://humanshaped.org/.well-known/did.json shows
@@ -49,7 +51,7 @@ on `/teach/`, with every credential recorded in any cohort:
 2. In this folder of the `site` branch, on the computer that holds the
    key: `node tools/credential/sign-waiting.mjs`. It reads the request
    from the clipboard, shows what it is signing, signs it with
-   `~/.humanshaped/credential-key-1.json` (or `--key`), checks the new
+   the key from the login Keychain (or `--key`), checks the new
    signature against the live `did.json`, and puts the signed file back
    on the clipboard.
 3. Paste it into the card on `/teach/` and press "Check and attach it".
@@ -61,7 +63,8 @@ A teacher of the cohort can still do it the older way, below.
 
 1. On `/teach/`, open the finished cohort, record the person's
    credential, and click "Copy what the signing tool needs".
-2. `pbpaste | node tools/credential/sign.mjs --key ~/.humanshaped/credential-key-1.json > signed.json`
+2. `pbpaste | node tools/credential/sign.mjs > signed.json` (the key comes
+   from the Keychain; `--key <file>` still works)
    (it shows what it is signing before it signs).
 3. Back on `/teach/`, "Attach the signed file" and choose `signed.json`.
    The page checks that the file says exactly what was recorded and that

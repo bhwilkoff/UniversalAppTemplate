@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // What the three tools share: the credential logic from the site
 // (assets/credential-lib.js), canonicalization with the jsonld library
 // and this site's own copies of the contexts, and reading a key file.
@@ -37,8 +38,14 @@ export function readJson(path) {
 // signer's own computer, or in an environment variable set from a
 // GitHub Actions secret.
 export function readKey(path) {
-  const text = path ? readFileSync(path, 'utf8') : process.env.HUMANSHAPED_SIGNING_KEY;
-  if (!text) throw new Error('No signing key. Pass --key <file> or set HUMANSHAPED_SIGNING_KEY.');
+  // From --key, else the environment (a GitHub Actions secret), else the
+  // login Keychain on Ben's Mac (tools/hs-key.sh; Ben moved it there
+  // December 10, 2026). The value moves through a pipe and is never written.
+  let text = path ? readFileSync(path, 'utf8') : process.env.HUMANSHAPED_SIGNING_KEY;
+  if (!text) {
+    try { text = execFileSync(new URL('../hs-key.sh', import.meta.url).pathname, ['get', 'credential-key-1.json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { text = ''; }
+  }
+  if (!text) throw new Error('No signing key. Pass --key <file>, set HUMANSHAPED_SIGNING_KEY, or keep it in the Keychain (tools/hs-key.sh).');
   const key = JSON.parse(text);
   if (!key.secretKeyMultibase || !key.publicKeyMultibase || !key.id) throw new Error('That file is not a signing key made by make-key.mjs.');
   return key;

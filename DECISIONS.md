@@ -1962,3 +1962,24 @@ The research (research/sessions-loop/G-survey-research.md) found:
 **Between a part's notes and the run of show, a leader's Session tab holds only that part's own controls, and Everyone when it has something to act on. The frame is two lines (the title with the clock's pill, then "2 of 6", the stage's words, and compact chips); the bar's filled button always reads Next, with what the press does on a small line under it. Learners see and the panel's own stage are one view, What everyone sees, opened from the stage's words; Pre-class work is in People; the session's name and Run another session are the panel's menu.**
 **Why:** Ben, December 9, 2026: "there are still a large number of different things going on within the session tab between the notes for the current "part" of the session and the "next part" button … ensure that it is both easy to use and is intelligible to people who are unfamiliar with running a session in human shaped." His choice: "A: One card, one button". Then: "The list of parts is not the issue. It is everything in between the part notes at the top and the next part button at the bottom of the scrolling sidebar." The H1 audits counted 12 to 19 items in that span on each part, five of them repeated on every part, and Next taking four labels over six presses.
 **How to apply:** ADDON-DESIGN.md, "The Session tab: one card, one button". The words come from `PartCardLib.stepWords`, `stageWords`, `nextButton`, `everyone`, and `boardOn`, for a cohort's panel and an open room's alike. The part's title still wraps and is never cut (Rules 12), so the frame is two lines for most titles and three for a long one. Draw the panel offline with `node tools/test/fixtures/panel-render.mjs` before calling a change to it done. Nothing changed in the relay or the database, so there is no Worker deploy and no migration. *Check: `tools/test/one-card-one-button.test.mjs`.*
+
+## Operator keys live in the Keychain (Z14c, December 10, 2026)
+
+**Every operator key for humanshaped.org is in this Mac's login Keychain,
+none as a file.** The Supabase access token, the credential signing key,
+`cb-import-key`, and `reminders-key` moved from `~/.humanshaped/` into the
+Keychain (account `humanshaped`, items `humanshaped:<name>`), joining the
+Cloudflare token.
+
+**Why:** Ben chose it on December 10, 2026 ("Move them to Keychain") for
+Zoom's Request to Share, whose security write-up says keys are in the
+Keychain; the template's rule is "secrets never in git, and never in
+cleartext on disk."
+
+**How to apply:** `tools/hs-key.sh get NAME` reads a key into a pipe or a
+`$( )`; `tools/hs-key.sh import NAME FILE` stores a new one, checks it byte
+for byte, and moves the file to the Trash. The deploy scripts, `deploy-mcp`,
+the credential signers (`tools/credential/common.mjs` falls back to the
+Keychain), `tools/doctor.sh`, and `~/.humanshaped/hsq.py` read from it.
+Every item left in `~/.humanshaped` is owner-only (700 or 600), which
+`tools/doctor.sh` checks.

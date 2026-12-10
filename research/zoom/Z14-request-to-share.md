@@ -500,14 +500,12 @@ sources are for Ben and come out of the exported copy.
 > the lesson outlives the fix. [`DECISIONS.md`, "Workers deploy with one
 > Keychain Cloudflare token"; template `AGENTS.md`, "Capture the ratchet"]
 
-Every sentence above is true per the record, with one exception kept
-honest: point 7 says deploy credentials are held in the keychain, which
-`DECISIONS.md` records for the Cloudflare token, while `tools/doctor.sh`
-and `tools/deploy-mcp.sh` show that the Supabase access token and the
-credential signing key are kept as files in `~/.humanshaped/` on Ben's
-Mac, outside the repository. Either the paragraph says "outside the
-repository" for those, or they move into the Keychain under the
-template's rule first (open item 2).
+Every sentence above is true per the record. Point 7's keychain sentence
+became true on December 10, 2026: Ben chose to move the Supabase access
+token, the credential signing key, and the two remaining keys from files in
+`~/.humanshaped/` into the login Keychain (`tools/hs-key.sh`; each checked
+byte for byte before its file left; `DECISIONS.md`, "Operator keys live in
+the Keychain").
 
 ### D2 and D3. SAST and DAST results
 
@@ -989,14 +987,10 @@ Only what the record does not show. Everything else in this file is drawn
 from it.
 
 1. **The final yes to file.** Nothing is filed without it.
-2. **Where operator keys live.** The Cloudflare token is in the Keychain
-   (`DECISIONS.md`, November 30), but the Supabase access token, the
-   credential signing key, and other keys are kept as files in
-   `~/.humanshaped/` (`tools/doctor.sh`, `tools/deploy-mcp.sh`). Move them
-   into the Keychain under the template's rule ("never in cleartext on
-   disk") before the SSDLC says "keychain," or have it say "outside the
-   repository." The template's `tools/test_no_secrets.py` also does not run
-   on the `site` branch; adding it would put a check behind the rule.
+2. ~~Where operator keys live.~~ Done December 10, 2026: every operator
+   key is in the login Keychain (`tools/hs-key.sh`). The template's
+   `tools/test_no_secrets.py` still doesn't run on the `site` branch;
+   adding it would put a check behind the rule.
 3. **Account security for the administrator accounts** (GitHub, Cloudflare,
    Supabase, Google Cloud, and Zoom): the record does not say whether each
    has two-factor sign-in, which A2 would state.
