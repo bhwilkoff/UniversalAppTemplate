@@ -640,3 +640,23 @@ before relying on it, and never change Minerva's account settings.
   Send to breakouts registers the zz codes with the main room, a panel that
   followed by the listener shows the breakout card (the room's name and
   clock), and one that was reloaded doesn't.
+
+### Tick 24 (December 10, 2026): Zoom's breakouts, part 2 built
+
+- In Zoom, as host, the room page exposes `window.HSZoom.breakouts(n)` and
+  `.close()`, both through the SDK:
+  - `breakouts(n)` runs `createBreakoutRooms` (automatically), then
+    `configureBreakoutRooms` (move people in, let them return, a 60-second
+    countdown), then `openBreakoutRooms`, then `getBreakoutRoomList`, and
+    returns each room's `zoomBreakoutCode`.
+  - `close()` runs `closeBreakoutRooms`.
+- In the open room's **Send to breakouts**, in Zoom, the host opens Zoom's
+  rooms and the room server gets their codes as the rooms. They're marked
+  not made by the panel, so no Meet call is ever ended for them.
+  **End breakouts** closes Zoom's rooms too.
+- In Zoom (`in` or `from=zoom`), no Meet links are drawn: the rooms list
+  says "Zoom moves you there" (the host's says "Visit from Zoom's Breakout
+  Rooms"), there's no "leave this call" line, and the back card has no link
+  to a main call.
+- Suite 1459 pass. Not yet seen in a meeting; the next tick checks it after
+  Pages' cache.

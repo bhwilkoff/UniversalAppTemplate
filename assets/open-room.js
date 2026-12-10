@@ -6,6 +6,9 @@
   var R = window.RoomLib, SL = window.SlidesLib, L = window.LiveLib, RX = window.ReactLib, A = window.AddonLib;
   // The open room's words (PanelWords): no app, GitHub, cohort, or repository.
   var W = window.PanelWords.words('open');
+  // A room in a Zoom meeting (ADDON-DESIGN.md, "In Zoom"): Zoom moves people
+  // between its rooms, so no link to a Meet call is ever drawn.
+  var IN_ZOOM = /[?&](in|from)=zoom(&|$)/.test(location.search);
   var TALK = 'hs-room-talk', REPO = 'hs-room-repo', EDIT = 'hs-room-edit', GH = 'hs-room-github', DRIVE = 'hs-room-drive', PLAN = 'hs-room-plan', AUTO = 'hs-room-start';
   // A Drive session's run record (Open rooms, rule 16): the file the session
   // was opened from, the run in progress, and a run whose keeping was turned off.
@@ -816,7 +819,7 @@
       // 9:59 while the stage said 9:50). The words suit where it is drawn:
       // the room's own page is not a call (PanelWords roomGoPage).
       if (!host && bk && bk.endsAt) { var tl = el('p', 'signal-time'); tl.setAttribute('data-ends-at', String(bk.endsAt)); tickLeft(tl); box.appendChild(tl); }
-      var goLine = o.stageHere ? W.roomGoPage : W.roomGo;
+      var goLine = IN_ZOOM ? '' : o.stageHere ? W.roomGoPage : W.roomGo;
       if (!host && goLine) box.appendChild(el('p', 'small', goLine));
       var ol = el('ol', 'open-group-list');
       room.groups.forEach(function (g, i) {
@@ -825,11 +828,13 @@
         li.appendChild(el('strong', null, bk && bk.rooms[i] ? bk.rooms[i].name : 'Room ' + (i + 1)));
         var names = g.members.map(function (id, k) { return id === you ? null : (g.names && g.names[k]) || personName(id); }).filter(function (x) { return x !== null; });
         li.appendChild(el('span', 'small', names.length ? (host ? '' : 'With ') + names.join(', ') : !host && i === mineAt ? 'Just you' : 'No one yet'));
-        li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'tonal small' : 'primary', host ? null : { rank: 3 }));
+        if (IN_ZOOM) li.appendChild(el('span', 'small', host ? 'Visit from Zoom’s Breakout Rooms' : 'Zoom moves you there'));
+        else li.appendChild(out(host ? 'Visit' : i === mineAt ? 'Join your room' : 'Join ' + (bk && bk.rooms[i] ? bk.rooms[i].name : 'room ' + (i + 1)), g.link, host ? 'tonal small' : 'primary', host ? null : { rank: 3 }));
         ol.appendChild(li);
       });
       box.appendChild(ol);
       if (host) box.appendChild(btn('End breakouts', 'outline', function () {
+        if (window.HSZoom && window.HSZoom.host) window.HSZoom.close().catch(function () {});
         endRoomCalls(true);
         send({ t: 'groups', open: false });
         // A planned In groups part started the rooms' clock; coming back ends it.
@@ -886,7 +891,7 @@
       guestBox.appendChild(status);
     }
     function breakoutCard(pane) {
-      var b = bview, S = window.LiveSignals, now = Date.now(), ph = bPhase(now), mainUrl = 'https://meet.google.com/' + parentFor;
+      var b = bview, S = window.LiveSignals, now = Date.now(), ph = bPhase(now), mainUrl = IN_ZOOM ? '' : 'https://meet.google.com/' + parentFor;
       var box = el('section', 'signal-where open-breakout'); box.setAttribute('aria-label', 'Your breakout room');
       if (!S) return;
       if (ph.phase !== 'running') {
@@ -1938,6 +1943,17 @@
         var got = st.open && B ? B.pastedRooms(pasted, n) : null;
         if (got && got.links) return launch(got.links);
         if (got) { st.said = got.line; return paint(); }
+        // In Zoom, Zoom's own rooms (ADDON-DESIGN.md, "In Zoom", rule 10):
+        // their codes stand where call links stand; not made by this panel,
+        // so no Meet call is ever ended for them.
+        if (window.HSZoom && window.HSZoom.host) {
+          st.busy = true; st.said = 'Opening Zoom’s breakout rooms…'; paint();
+          return window.HSZoom.breakouts(n).then(function (codes) {
+            st.busy = false;
+            if (!codes.length) { st.said = 'Zoom opened no rooms.'; return paint(); }
+            launch(codes.map(function (c) { return 'https://meet.google.com/' + c; }), false);
+          }, function (e) { st.busy = false; st.said = 'Zoom did not open the rooms: ' + ((e && e.message) || 'refused'); paint(); });
+        }
         makeCalls(n);
       });
       var retry = el('div', 'actions');

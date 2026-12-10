@@ -62,7 +62,7 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange'] }).then(function () {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList'] }).then(function () {
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -78,6 +78,21 @@
         return Z.getUserContext();
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
+        // Zoom's own breakout rooms for the host's Send to breakouts and End
+        // breakouts (ADDON-DESIGN.md, "In Zoom", rule 10): each room's code
+        // comes from Zoom's room id, as the following above makes it.
+        window.HSZoom = {
+          host: true,
+          breakouts: function (n) {
+            var P = window.HSPlatform;
+            return Z.createBreakoutRooms({ numberOfRooms: Math.max(1, Math.min(50, n || 1)), assign: 'automatically' })
+              .then(function () { return Z.configureBreakoutRooms({ automaticallyMoveParticipantsIntoRooms: true, allowParticipantsReturnToMainSession: true, countDown: 60 }).catch(function () {}); })
+              .then(function () { return Z.openBreakoutRooms(); })
+              .then(function () { return Z.getBreakoutRoomList(); })
+              .then(function (r) { return ((r && r.rooms) || []).map(function (x) { return P.zoomBreakoutCode(x.breakoutRoomId); }).filter(Boolean); });
+          },
+          close: function () { return Z.closeBreakoutRooms(); }
+        };
         var invite = document.createElement('button');
         invite.type = 'button'; invite.className = 'room-stage-size room-share-link';
         invite.textContent = 'Invite everyone to open this';
