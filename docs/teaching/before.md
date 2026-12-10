@@ -35,7 +35,7 @@ session turns on is **What do I need in order to build at all?**
 
 ### The move
 
-Your app has its own address, and you open it on your own phone.
+Your app has its own address, and you open it on another device.
 
 ### The moment to show
 
@@ -71,7 +71,7 @@ Tonight is where it gets shown, and the week ahead is the noticing log.
 | Minutes (75) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-8 | Your plans from last week | Talk | My plan was to get my app live at its own address  What happened was ___ |
-| 8-18 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
+| 8-18 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on another device. |
 | 18-56 | Try each app | Rehearsal rooms | In your group's room, each person shows their app's address, or where setup stopped, and the group works through it. The prompt: "Show your app's address, or where setup stopped." |
 | 56-69 | Plan your next week | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 69-75 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
@@ -83,7 +83,7 @@ Tonight is where it gets shown, and the week ahead is the noticing log.
 | Minutes (60) | Scene | Kind | What happens |
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was to get my app live at its own address  What happened was ___ |
-| 6-14 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
+| 6-14 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on another device. |
 | 14-44 | Try each app | Presenter | Each person opens their app's address with Show my work  If setup stopped, show where it stopped, and we work through it together The prompt: "Show your app's address, or where setup stopped." |
 | 44-54 | Plan your next week | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |

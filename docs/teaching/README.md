@@ -26,7 +26,7 @@ move, the moment to show, what to listen for, and the challenge.
 
 | Session | Leads with | Stages, and the move | Guide |
 |---|---|---|---|
-| Prep | Publish | Getting set up, then Showing your work: your app has its own address, and you open it on your own phone | [Prep](before.md) |
+| Prep | Publish | Getting set up, then Showing your work: your app has its own address, and you open it on another device | [Prep](before.md) |
 | Week 1 | Write | 00 and 01: start from a problem in your own life, and write down what you value before anything gets built | [Week 1](week-1.md) |
 | Week 2 | Play | 02 and 03: decide what the people who use it deserve on each device they carry, and hold the work to that | [Week 2](week-2.md) |
 | Week 3 | Play, then publish | 04 and 05: you decide when it works, and you decide by seeing it | [Week 3](week-3.md) |

@@ -98,7 +98,7 @@ Each session also teaches one lesson from its stages, the decision the
 builder makes that week, with a real moment from an app behind it:
 
 - **Cohort Prep:** your app has its own address, and you open it on
-  your own phone.
+  another device.
 - **Week 1:** start from a problem in your own life, and write down what
   you value before anything gets built.
 - **Week 2:** decide what the people who use it deserve on each device
