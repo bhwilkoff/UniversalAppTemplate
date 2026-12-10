@@ -18,6 +18,7 @@
 <dl id="facts"><dt>Status</dt><dd id="status">Starting</dd></dl>
 <pre id="log" hidden></pre>
 <script src="https://appssdk.zoom.us/sdk.min.js"></script>
+<script src="/assets/platform.js?v=20261210z1"></script>
 <script>
 (async () => {
   const facts = document.getElementById('facts');
@@ -28,6 +29,16 @@
   try {
     const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants', 'getSupportedJsApis', 'onMyUserContextChange'] });
     say('Connected');
+    // Each person's Zoom App is the room page: the stage over the panel, in
+    // one frame (ADDON-DESIGN.md, "In Zoom"). ?diag keeps this page to read.
+    if (!/[?&]diag\b/.test(location.search)) {
+      try {
+        const m = await zoomSdk.getMeetingContext();
+        const code = HSPlatform.zoomCode(m && m.meetingID);
+        if (code) { location.replace('/room/?' + code + '&in=zoom'); return; }
+        say('Zoom gave no meeting number');
+      } catch (e) { say('Zoom refused the meeting: ' + (e.message || e)); }
+    }
     put('Running in', cfg.runningContext);
     put('Client', (cfg.clientVersion || '') + ' ' + (cfg.product || ''));
     for (const [k, f] of [['Meeting', 'getMeetingContext'], ['You', 'getUserContext'], ['Meeting UUID', 'getMeetingUUID'], ['People', 'getMeetingParticipants']]) {

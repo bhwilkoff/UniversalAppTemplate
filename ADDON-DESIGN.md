@@ -933,3 +933,21 @@ A breakout room can show what it made on the main stage at the debrief, live, fr
 5. **Learning orientation:** the room shows its own work in its own words. This is a stage for what the room made, not a recording.
 
 *Check: `tools/test/room-screen.test.mjs`, `tools/test/room-screen-debrief.test.mjs`, `supabase/tests/test_policies.py` (a room's screen).*
+
+## In Zoom (Z9, December 10, 2026)
+
+Ben chose to build Human Shaped Sessions in Zoom (research/zoom/README.md).
+A Zoom App gives each person one frame, in Zoom's side panel or popped out,
+not Meet's side panel plus a main stage everyone shares.
+
+1. **Each person's Zoom App is the room page** (`/room/`): the stage above,
+   their panel below, the same page Meet's phone apps use. One panel
+   everywhere: no Zoom-only panel.
+2. **A Zoom meeting is a room** whose code is made from the meeting number
+   (`HSPlatform.zoomCode`, always starting with "z"), so everyone in the
+   meeting shares one room and the stage keeps them together through our own
+   realtime, as on phones.
+3. **Zoom's page at `/zoom/`** only asks Zoom which meeting this is and opens
+   the room. `/zoom/?diag` keeps it as a page that shows what Zoom reports.
+4. **Served through the `humanshaped-zoom` Worker**, which adds the four
+   headers Zoom requires. GitHub Pages can't send them.
