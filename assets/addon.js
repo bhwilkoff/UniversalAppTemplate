@@ -133,7 +133,10 @@
   var current = null;      // the session to lend the link window
   function signedOut() {
     show('signed-out');
-    $('[data-as-guest]').hidden = standalone;
+    $('[data-as-guest]').hidden = standalone || ZOOM;
+    // In Zoom, Google's sign-in can't open in the app's frame: GitHub signs
+    // in through the person's own browser instead (Sign in with GitHub).
+    if (ZOOM) return;
     if (!window.HSGoogle || !GL) return;
     window.HSGoogle.mount({
       db: db, button: $('[data-google-signin]'), prompt: true,
@@ -223,6 +226,18 @@
 
   $('[data-popup]').addEventListener('click', function () {
     var status = $('[data-signin-status]');
+    // In Zoom no small window can open: the person's browser signs in and
+    // hands this panel a session of its own (assets/zoom-handoff.js).
+    if (ZOOM && window.HSZoomHandoff) {
+      var gh = this; gh.disabled = true; status.textContent = '';
+      window.HSZoomHandoff.signin({ host: $('[data-state="signed-out"]'), line: 'Sign in with GitHub in your browser.' }).then(function (tokens) {
+        return db.auth.setSession(tokens).then(function (r) {
+          if (r.error || !r.data || !r.data.session) throw new Error('The sign-in could not be used here: ' + (r.error ? r.error.message : 'no session') + '.');
+          proceed(r.data.session);
+        });
+      }).catch(function (e) { gh.disabled = false; status.textContent = (e && e.message) || 'You are not signed in yet.'; });
+      return;
+    }
     // A name of its own each time: a window left open would only come to the front.
     popup = window.open('/account/?handoff=meet', 'hs-signin-' + Date.now(), 'popup,width=480,height=720');
     if (!popup) { status.textContent = 'Your browser blocked the small window.'; $('[data-fallback]').hidden = false; return; }
@@ -394,7 +409,41 @@
   // Any other call is an open room (ADDON-DESIGN.md). Nobody needs an account
   // for it, and signing in only gives the room their name.
   var opened = null, openCode = null, openWatch = null;
+  // In Zoom, a meeting that is not a cohort's is the room page's (zoom/,
+  // room/); the leader comes here from it (Sessions I lead) to sign in
+  // and pick which of their sessions this meeting runs, which makes it the
+  // cohort's, and everyone's copy opens into it (ADDON-DESIGN.md, "In Zoom").
+  function zoomLead(code) {
+    openCode = code;
+    if (!/[?&]lead=1(&|$)/.test(location.search)) { location.replace('/room/?' + code + '&in=zoom'); return; }
+    if (!S.me || S.me.is_anonymous) return signedOut();
+    var box = $('[data-state="zoom-lead"]');
+    if (!box) {
+      box = el('section', 'account-state'); box.setAttribute('data-state', 'zoom-lead'); box.hidden = true;
+      root.appendChild(box);
+    }
+    box.textContent = '';
+    box.appendChild(el('h1', null, 'Sessions I lead'));
+    var said = el('p', 'small'); said.setAttribute('role', 'status');
+    var list = el('div', 'zoom-lead-list');
+    box.appendChild(list); box.appendChild(said);
+    var back = el('a', null, 'Back to the open room'); back.href = '/room/?' + code + '&in=zoom';
+    PC.upgrade(back, 'text small');
+    box.appendChild(el('p')).appendChild(back);
+    show('zoom-lead');
+    said.textContent = 'Finding your cohorts…';
+    return myCohortSessions().then(function (cohorts) {
+      said.textContent = cohorts.length ? '' : 'You lead no sessions yet.';
+      cohorts.forEach(function (c) {
+        list.appendChild(el('h2', 'small', c.title));
+        c.sessions.forEach(function (x) {
+          list.appendChild(button(x.label, 'outline', function () { said.textContent = 'Opening ' + x.label + '…'; runInCall(x.id, function (m) { said.textContent = m; }); }, { icon: 'play' }));
+        });
+      });
+    });
+  }
   function openRoom(code) {
+    if (ZOOM) return zoomLead(code);
     openCode = code;
     // When a leader makes this call a cohort's, everyone here opens again into it.
     if (!openWatch && !standalone) openWatch = setInterval(function () {
@@ -5240,7 +5289,7 @@
       return signIn().then(function (s) {
         if (s) return proceed(s);
         return strangerCall().then(function (code) {
-          if (code) { openRoom(code); offerOneTap(); return; }
+          if (code) { openRoom(code); if (!ZOOM) offerOneTap(); return; }
           return cohortGuest();
         });
       });

@@ -981,6 +981,12 @@ it, kept in step by Collaborate.**
    in; the room's link under People, Without the add-on; the stage's Open or
    Close where Main stage is.
 8. **Sign-in and Drive** come through the person's own browser (rule 13).
+   Signing in, GitHub signs in there into a session made for Zoom alone, so
+   the browser's own sign-in is never shared or touched; the code shows on
+   both screens. A cohort's meeting opens the add-on's own panel, any other
+   the open room, where the host's Your sessions ends with Sessions I
+   lead (the open room never says cohort): the add-on's panel, sign in, pick a session, and the meeting
+   becomes the cohort's, as Meet's list of a leader's cohorts does.
 9. **To measure before calling it done:** where Collaborate opens each
    person's copy (a tab or the right panel), how an expanded copy sits beside
    the video tab, and what a desktop learner sees, on a second computer.

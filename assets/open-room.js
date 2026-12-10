@@ -551,6 +551,16 @@
         fold.appendChild(inner);
         wrap.appendChild(fold);
       });
+      // In Zoom the host's cohorts are one step away, in the add-on's panel,
+      // where they sign in and pick (ADDON-DESIGN.md, "In Zoom"); Meet lists
+      // them here.
+      if (IN_ZOOM && !o.runSession && window.HSZoomRoom && window.HSZoomRoom.isHost()) {
+        var li3 = el('li'), b3 = el('button', 'open-session-row'); b3.type = 'button';
+        b3.innerHTML = icon('play-fill');
+        var t3 = el('span', 'open-session-text'); t3.appendChild(el('span', 'open-session-title', 'Sessions I lead')); b3.appendChild(t3);
+        b3.addEventListener('click', function () { location.href = '/addon/?in=zoom&lead=1'; });
+        var ul3 = el('ul', 'open-session-list'); li3.appendChild(b3); ul3.appendChild(li3); wrap.appendChild(ul3);
+      }
       if (window.MyDrive && !drive) wrap.insertBefore(btn('Show my Drive sessions', 'outline', function () {
         said.textContent = 'Reading your Drive…';
         window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (l) {

@@ -42,3 +42,20 @@ test('the wrong secret, another site, a second delivery, or no pairing are all r
   assert.equal((await call(env, 'POST', '/handoff/AAAAAAAAAAAAAAAAAAAAAA', { origin: 'https://humanshaped.org', body: { google: g } })).status, 404);
   assert.equal((await call(env, 'GET', '/handoff/bad!id?s=x')).status, 404);
 });
+
+test('a sign-in pairing hands one session over, once, and takes no Google token in its place', async () => {
+  const env = { HANDOFF: kv() };
+  const p = (await call(env, 'POST', '/handoff', { body: { kind: 'signin' } })).body;
+  assert.equal(p.kind, 'signin');
+  const site = { origin: 'https://humanshaped.org' };
+  assert.equal((await call(env, 'POST', `/handoff/${p.id}`, { ...site, body: { google: { token: 'ya29.x' } } })).status, 400, 'a Drive token is not a sign-in');
+  const session = { access_token: 'eyJ.test', refresh_token: 'rt-test', user: { id: 'u' } };
+  assert.equal((await call(env, 'POST', `/handoff/${p.id}`, { ...site, body: { session } })).status, 200);
+  const got = await call(env, 'GET', `/handoff/${p.id}?s=${p.secret}`);
+  assert.deepEqual(got.body, { session: { access_token: 'eyJ.test', refresh_token: 'rt-test' } }, 'only the two tokens travel');
+  assert.equal((await call(env, 'GET', `/handoff/${p.id}?s=${p.secret}`)).status, 410);
+  assert.ok(![...env.HANDOFF.m.values()].some((v) => v.includes('rt-test')), 'the session is gone after it is taken');
+  const d = (await call(env, 'POST', '/handoff')).body;
+  assert.equal(d.kind, 'drive', 'a pairing is for Drive unless it asks to sign in');
+  assert.equal((await call(env, 'POST', `/handoff/${d.id}`, { ...site, body: { session } })).status, 400, 'a Drive pairing takes no session');
+});

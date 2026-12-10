@@ -1262,3 +1262,28 @@ Windows harness waits for the single test pass (Z19e).
 - Every change is gated on `in=zoom` (`ZOOM` true only when zoom-side.js is
   active), so Meet's add-on is unchanged. Suite 1462 pass.
 
+### Tick 45 (December 10, 2026, 3:15 to 3:50 PM): signing in from Zoom, and a leader's sessions
+
+- The relay (`tools/zoom-host/worker.js`) carries a second kind: a pairing
+  made with `{kind: "signin"}` takes only a session's two tokens, once, from
+  humanshaped.org, and gives them once to the app holding the secret; a Drive
+  pairing takes no session and a sign-in pairing no Drive token. New test,
+  seen to fail against the old relay; deployed and answering.
+- `zoom/connect/?k=signin`: GitHub signs in there under its own storage key,
+  a session made for Zoom alone, handed over, then forgotten by that page.
+  The browser's own humanshaped.org sign-in is never read or touched, so
+  neither copy's refresh can cancel the other (rotation is on, reuse window
+  10 seconds; checked in the project's auth settings). Return address
+  allowed: `https://humanshaped.org/**`.
+- The add-on in Zoom: Sign in with GitHub runs the hand-off (code card in
+  the sign-in view), then `setSession`; Google's button and Continue
+  without signing in are hidden there (Google can't open in Zoom's frame).
+- A leader's way in: the room page's Your sessions ends, for the host, with
+  Sessions I lead, which opens `/addon/?in=zoom&lead=1`: sign in, pick a
+  session (`run_in_call`), and the meeting becomes the cohort's; everyone's
+  copy follows on its next open (the open room's 15-second check runs in
+  the add-on; the room page's equivalent is still to wire, step 2b).
+- Words: "Run a cohort session" failed the open room's word test (never
+  "cohort" there); renamed Sessions I lead everywhere.
+- Suite 1463 pass. Meet unchanged: every branch is `ZOOM` (in=zoom) only.
+

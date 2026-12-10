@@ -52,8 +52,12 @@ export async function handoff(request, env, url) {
   if (request.method === 'POST' && !id) {
     const pid = b64url(rand(16)), secret = b64url(rand(24));
     const code = Array.from(rand(6), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join('').replace(/^(...)/, '$1-');
-    await kv.put('p:' + pid, JSON.stringify({ s: await sha(secret), code, kind: 'drive' }), { expirationTtl: 600 });
-    return json({ id: pid, secret, code });
+    // What the browser may hand over: Drive (a Google token), or a sign-in
+    // (a humanshaped.org session made for this hand-off alone).
+    const asked = await request.json().catch(() => ({}));
+    const kind = asked && asked.kind === 'signin' ? 'signin' : 'drive';
+    await kv.put('p:' + pid, JSON.stringify({ s: await sha(secret), code, kind }), { expirationTtl: 600 });
+    return json({ id: pid, secret, code, kind });
   }
   if (!/^[A-Za-z0-9_-]{20,24}$/.test(id)) return json({ error: 'no such pairing' }, 404);
   const rec = JSON.parse((await kv.get('p:' + id)) || 'null');
@@ -63,6 +67,14 @@ export async function handoff(request, env, url) {
     if (!rec) return json({ error: 'This link has expired. Start again from Zoom.' }, 404, cors);
     if (rec.done) return json({ error: 'This link was already used.' }, 409, cors);
     const body = await request.json().catch(() => null);
+    if (rec.kind === 'signin') {
+      const t = body && body.session;
+      const ok = (v, n) => typeof v === 'string' && v.length > 0 && v.length <= n;
+      if (!t || !ok(t.access_token, 8192) || !ok(t.refresh_token, 512)) return json({ error: 'Nothing to hand over.' }, 400, cors);
+      const session = { access_token: t.access_token, refresh_token: t.refresh_token };
+      await kv.put('p:' + id, JSON.stringify({ ...rec, done: true, session }), { expirationTtl: 300 });
+      return json({ ok: true }, 200, cors);
+    }
     const g = body && body.google;
     if (!g || typeof g.token !== 'string' || g.token.length > 4096) return json({ error: 'Nothing to hand over.' }, 400, cors);
     const google = { token: g.token, expires_in: Math.min(Number(g.expires_in) || 3600, 3600), scope: String(g.scope || '').slice(0, 1000), email: String(g.email || '').slice(0, 200) };
@@ -75,7 +87,7 @@ export async function handoff(request, env, url) {
     if (!rec.done) return json({ waiting: true, code: rec.code });
     if (rec.taken) return json({ error: 'already taken' }, 410);
     await kv.put('p:' + id, JSON.stringify({ s: rec.s, code: rec.code, done: true, taken: true }), { expirationTtl: 120 });
-    return json({ google: rec.google });
+    return json(rec.kind === 'signin' ? { session: rec.session } : { google: rec.google });
   }
   return json({ error: 'method' }, 405);
 }

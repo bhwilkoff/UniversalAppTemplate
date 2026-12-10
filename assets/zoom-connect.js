@@ -15,6 +15,42 @@
   root.querySelector('[data-code]').textContent = /^[A-Z2-9]{3}-[A-Z2-9]{3}$/.test(code) ? code : '…';
   if (window.PanelControls && PanelControls.upgrade) PanelControls.upgrade(button, 'primary');
   if (!/^[A-Za-z0-9_-]{20,24}$/.test(id)) { button.disabled = true; status.textContent = 'This link is missing its pairing. Start again from Zoom.'; return; }
+  function deliver(body) {
+    return fetch(RELAY + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'The hand-off did not go through.'); }); });
+  }
+  // Signing in to Human Shaped in Zoom (Z19d). GitHub signs in here into a
+  // session kept apart from this browser's own (its own storage key), so
+  // Zoom's copy refreshes on its own and this browser's sign-in is never
+  // touched; once handed over, this page forgets it.
+  if (q.get('k') === 'signin') {
+    document.title = 'Sign in for Zoom';
+    root.querySelector('h1').textContent = 'Sign in for Zoom';
+    root.querySelector('.lede').textContent = 'Human Shaped in your Zoom meeting opens your cohort’s sessions once you sign in here.';
+    PanelControls.relabel ? PanelControls.relabel(button, 'Sign in with GitHub', { variant: 'primary', icon: 'github' }) : (button.textContent = 'Sign in with GitHub');
+    var KEY = 'hs-zoom-signin';
+    var db = window.supabase.createClient(window.HUB.url, window.HUB.key, { auth: { storageKey: KEY, persistSession: true, detectSessionInUrl: true } });
+    var forget = function () { try { db.auth.stopAutoRefresh(); localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-code-verifier'); } catch (e) {} };
+    db.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session;
+      if (!s) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      button.hidden = true;
+      status.textContent = 'Signing you in to Zoom…';
+      return deliver({ session: { access_token: s.access_token, refresh_token: s.refresh_token } }).then(function () {
+        forget();
+        status.textContent = 'You are signed in. Go back to Zoom.';
+      }, function (e) { forget(); button.hidden = false; status.textContent = (e && e.message) || 'The sign-in did not reach Zoom.'; });
+    });
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      status.textContent = 'Going to GitHub…';
+      db.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + location.pathname + location.search } }).then(function (r) {
+        if (r.error) { button.disabled = false; status.textContent = r.error.message; }
+      });
+    });
+    return;
+  }
   button.addEventListener('click', function () {
     button.disabled = true;
     status.textContent = 'Connecting your Drive…';
