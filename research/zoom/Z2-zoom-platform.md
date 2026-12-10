@@ -524,3 +524,21 @@ need paid plans rather than coming free into Drive.
 | Share beyond own account before publishing | Request to Share (security docs, 4+4+4 weeks) | n/a | Unconfirmed for Basic | https://developers.zoom.us/docs/distribute/sharing-private-and-beta-apps/ |
 | Meeting longer than 40 min | Plan limit | Host's plan | **No** | https://zoom.us/pricing |
 | Own video sessions | Video SDK | n/a | 10,000 free min/month | https://developers.zoom.us/blog/video-sdk-fact-sheet/ |
+
+
+## Spot check (December 10, 2026, main loop)
+
+- **Confirmed** in the live Apps SDK reference
+  (https://appssdk.zoom.us/classes/ZoomSdk.ZoomSdk.html, fetched
+  December 10, 2026): `createBreakoutRoom`, `configureBreakoutRooms`,
+  `assignParticipantToBreakoutRoom`, `openBreakoutRooms`,
+  `closeBreakoutRooms`, `changeBreakoutRoom`, `getBreakoutRoomList`,
+  `startCollaborate`, `runRenderingContext`, `sendMessage`, `postMessage`,
+  `getMeetingParticipants`, `sendAppInvitationToAllParticipants`,
+  `cloudRecording`, `shareApp`, `openUrl`, and `showNotification` all
+  appear. `startCollaborate`: "Supported roles: Host, Co-Host, Participant;
+  Supports Guest Mode: No". `sendMessage`: all roles, Guest Mode yes,
+  "Product: desktop".
+- **Not settled:** whether Zoom Apps run in the browser Web App. A second
+  reading of KB0065520 could not line the row's values up with its columns.
+  It's measured in Z8 by joining with the web client.

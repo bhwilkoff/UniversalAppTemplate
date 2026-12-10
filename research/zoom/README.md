@@ -50,7 +50,7 @@ Research (each its own file in `research/zoom/`):
       attendance, phones room page, calendar) into `ZOOM-PARITY.md`: one row
       per feature, what it does for learners and leaders, and which Meet API
       it rests on.
-- [ ] Z2. Zoom's platform, from the official docs: Zoom Apps (the in-meeting
+- [x] Z2. Zoom's platform, from the official docs: Zoom Apps (the in-meeting
       app; the Apps SDK and its capability list, Collaborate mode, Immersive
       mode / Layers, camera mode, app invitations), the Meeting SDK, Video SDK,
       Realtime Media Streams, REST APIs and webhooks (breakout rooms, polls,
@@ -124,3 +124,26 @@ Answered December 10, 2026:
   access a chrome-extension:// URL of different extension"). Signing in is
   Ben's anyway, so it's asked under Waiting on Ben with the tab left open.
 - Z2 agent still running.
+
+### Tick 3 (December 10, 2026)
+
+- Z2 done: `Z2-zoom-platform.md` (526 lines, 92 cited URLs, 21 points
+  marked unconfirmed). What decides the most:
+  - **Breakouts:** a Zoom App can drive Zoom's own breakout rooms: create,
+    assign, open, close, and move people. Meet's add-on can't do this,
+    which is why we build rooms as separate calls. These calls need the
+    host or co-host, mostly on desktop.
+  - **Collaborate mode** is the nearest thing to the main stage. Every
+    participant's copy of the app joins one shared session. We'd sync the
+    state on our own backend, as we do now.
+  - **The host's plan sets the limits.** A meeting hosted on Basic ends at
+    40 minutes, and there's no co-host.
+  - **Paid only:** cloud recording, transcripts, attendance reports, and
+    polls through the API need Pro.
+  - **Hosting:** every page must send four security headers, which GitHub
+    Pages can't set. A free Cloudflare Worker in front of the pages can.
+  - **Sharing:** sharing an unpublished app outside our own account needs
+    security paperwork.
+- Spot check: I fetched the SDK reference myself. Every breakout,
+  collaborate, and messaging method is there, and the role notes match.
+  Whether apps run in the browser Web App is unsettled, so Z8 measures it.
