@@ -1415,7 +1415,13 @@
       if (kind === 'board') st.boardUp = true;
       // A closed question's answer on the stage: no Close or Reveal answers.
       // A kind the stage does not hold (the part's, over a closed answer) brings no stage actions.
-      C.actions((kind === 'question' && q && !q.open) || kind !== (SHOW_KIND[room.show] || null) ? [] : K.actions(kind, st), function (id) {
+      // The bar's Close the question is the question's Close, so the card has
+      // none of its own; a closed question offers Ask it again (rule 6; H7).
+      var acts = kind === 'question' && q && !q.open
+        ? (q.kind !== 'sort' ? [{ id: 'again', label: 'Ask it again' }] : [])
+        : kind !== (SHOW_KIND[room.show] || null) ? [] : K.actions(kind, st).filter(function (a) { return !(kind === 'question' && a.id === 'close'); });
+      C.actions(acts, function (id) {
+        if (id === 'again') return send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: !!q.reveal, seeAfter: !!q.seeAfter });
         if (id === 'back') return back();
         if (id === 'forward' && list[at + 1]) return send({ t: 'go', at: list[at + 1].slide, shown: list[at + 1].shown });
         if (id === 'reveal') return send({ t: 'reveal', on: !q.reveal });

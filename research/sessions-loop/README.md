@@ -2383,3 +2383,11 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - In an open room, once the part's question is closed, its section leaves the card with no Ask it again, which the cohort panel offers.
   - The open card shows Close and the bar's filled Close the question at once, two buttons for one action.
 - **Loose end:** a blank new tab is left in the test profile's window; its tab group closed before I could close it.
+
+**Tick L2-78 (December 9). H7 built: an open room's question card.**
+- **Rule first:** One card, one button, rule 6 amended.
+  - In an open room the bar's Close the question is the question's only Close, so the card shows none of its own.
+  - Once closed, the card offers Ask it again, which asks the same question with fresh answers through the relay's `ask`, as a cohort's card does. Sort questions are left out, since their piles may not survive a re-ask.
+- **Built** in open-room.js `hostNow`.
+- **Checks:** open-room-card-heading.test.mjs has one Close while asked, and Ask it again after closing asks afresh (new id, open, same prompt). Seen failing on the old code. Suite 1445/1445.
+- **Not yet seen in a real call.**

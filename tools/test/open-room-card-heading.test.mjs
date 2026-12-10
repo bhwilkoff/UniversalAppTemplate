@@ -26,7 +26,9 @@ async function toGroups(h, answerUp) {
   const q = h.relay.room.question;
   h.relay.answer('g1', { id: q.id, body: 'The shadows move' });
   await h.advance(100);
-  assert.ok(heading(h).includes('Question'), 'the card is headed Question while it is asked: ' + heading(h).join(' | '));
+  // The bar's Close the question is the question's only Close (rule 6; H7).
+  const closes = h.root.querySelectorAll('button').filter(h.visible).map((b) => b.textContent.trim()).filter((t) => /^Close/.test(t));
+  assert.deepEqual(closes, ['Close the question'], 'one Close while it is asked: ' + closes.join(' | '));
   await h.press('Close the question');
   if (answerUp) {
     // As in the call: the answer put up for discussion is still on the stage.
@@ -57,4 +59,26 @@ test('after a closed question, Next: In groups heads the card Breakout rooms, an
   await toGroups(h, false);
   assert.equal(h.relay.room.question.open, false, 'the closed question is still the room’s last');
   headedRooms(h);
+});
+
+// H7, December 9, 2026: a closed question left the open room's card with no
+// way to ask it again. Ask it again asks the same question with fresh answers.
+test('a closed question offers Ask it again, which asks it afresh', async () => {
+  const h = session();
+  await h.advance(100);
+  await h.press('Start a session');
+  await h.advance(100);
+  await h.press('Next: First question');
+  const first = h.relay.room.question;
+  h.relay.answer('g1', { id: first.id, body: 'The shadows move' });
+  await h.advance(100);
+  await h.press('Close the question');
+  await h.advance(100);
+  assert.ok(h.buttons().some((b) => b.textContent.trim() === 'Ask it again'), 'Ask it again on the card once closed');
+  await h.press('Ask it again');
+  await h.advance(100);
+  const again = h.relay.room.question;
+  assert.notEqual(again.id, first.id);
+  assert.equal(again.open, true);
+  assert.equal(again.prompt, first.prompt);
 });
