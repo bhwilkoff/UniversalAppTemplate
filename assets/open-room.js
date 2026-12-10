@@ -2298,7 +2298,7 @@
       yoursName = el('div'); pane.appendChild(yoursName); drawYoursName();
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, 'Run your own'));
-      g.appendChild(el('p', 'small', 'Free in any Google Meet call, from Activities.'));
+      g.appendChild(el('p', 'small', /[?&]in=zoom(&|$)/.test(location.search) ? 'Free in a Zoom meeting or any Google Meet call.' : 'Free in any Google Meet call, from Activities.'));
       pane.appendChild(g);
       pane.appendChild(links());
     }

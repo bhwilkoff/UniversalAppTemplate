@@ -35,6 +35,14 @@
       try {
         const m = await zoomSdk.getMeetingContext();
         const code = HSPlatform.zoomCode(m && m.meetingID);
+        // The room asks a newcomer's name; Zoom already knows it, so it starts
+        // filled in (kept on this device only, as a name typed there is).
+        try {
+          if (!localStorage.getItem('hs-room-name')) {
+            const u = await zoomSdk.getUserContext();
+            if (u && u.screenName) localStorage.setItem('hs-room-name', String(u.screenName).slice(0, 60));
+          }
+        } catch (e) {}
         if (code) { location.replace('/room/?' + code + '&in=zoom'); return; }
         say('Zoom gave no meeting number');
       } catch (e) { say('Zoom refused the meeting: ' + (e.message || e)); }

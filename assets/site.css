@@ -4110,9 +4110,14 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .room-panel.p2-panel > .account-state[data-state="open"]:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .room-panel .p2 { flex: 1 1 auto; height: auto; min-height: 0; }
 .room-stage-size { display: none; }
+/* In Zoom's narrow side panel the panel comes first: the stage keeps a third
+   of the height (ADDON-DESIGN.md, "In Zoom"). The share button shows at
+   every width there. */
+.in-zoom .room-share-link { display: block; flex: none; align-self: flex-end; margin: var(--space-1-5) var(--space-2); font: 500 12px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: var(--space-1-5) var(--space-2-5); border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
 @media (max-width: 47.99rem) {
   .room-page { display: flex; flex-direction: column; }
   .room-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: 45dvh; }
+  .in-zoom .room-stage { max-height: 32dvh; }
   .room-page.is-big .room-stage { aspect-ratio: auto; height: 72dvh; max-height: none; }
   .room-panel { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); }
   /* Under the stage, never over it: the stage's own clock pill sits at its top right. */

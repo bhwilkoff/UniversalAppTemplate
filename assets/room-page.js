@@ -22,6 +22,23 @@
   }
 
   page.hidden = false;
+  // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): browser guests have
+  // no Zoom Apps, so whoever is in the app can copy the room's own address
+  // to share in the meeting's chat.
+  var inZoom = /[?&]in=zoom(&|$)/.test(location.search);
+  if (inZoom) {
+    document.body.classList.add('in-zoom');
+    var share = document.createElement('button');
+    share.type = 'button'; share.className = 'room-stage-size room-share-link';
+    share.textContent = 'Copy link for browser guests';
+    share.addEventListener('click', function () {
+      var url = 'https://humanshaped.org/room/?' + code;
+      var done = function () { share.textContent = 'Link copied'; setTimeout(function () { share.textContent = 'Copy link for browser guests'; }, 2500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { share.textContent = url; });
+      else share.textContent = url;
+    });
+    document.querySelector('[data-room-size]').insertAdjacentElement('afterend', share);
+  }
   var root = document.querySelector('[data-addon]');
   // The panel first: it makes this browser's room key, which the stage in
   // the frame then reads, so the room counts one person and not two.

@@ -951,3 +951,15 @@ not Meet's side panel plus a main stage everyone shares.
    the room. `/zoom/?diag` keeps it as a page that shows what Zoom reports.
 4. **Served through the `humanshaped-zoom` Worker**, which adds the four
    headers Zoom requires. GitHub Pages can't send them.
+5. **Browser guests have no Zoom Apps** (measured: the Web App's More menu
+   has no Apps for a guest), so in Zoom the room page shows **Copy link for
+   browser guests** under the stage. It copies `humanshaped.org/room/?<code>`
+   to share in the meeting's chat, and a guest opens it in another tab, as
+   Meet's phone users do.
+6. **The panel comes first in Zoom's narrow side panel:** the stage keeps a
+   third of the height, so the panel's main button stays in sight. Popped
+   out wide, the page lays out as it does anywhere (stage left, panel right).
+7. **The name starts filled in** from Zoom's `screenName`, kept on that
+   device only, the same way a typed name is.
+8. **Words say where it runs:** in Zoom, "Run your own" reads "Free in a
+   Zoom meeting or any Google Meet call."
