@@ -81,24 +81,11 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-- **Sign in to the Zoom Marketplace as benwilkoff@gmail.com** (Z7). A tab
-  in your benwilkoff@gmail.com Chrome profile is open at zoom.us/signin,
-  in the Claude group. Another extension covers that page, so I can't press
-  Sign in with Google. Sign in there however you normally sign in to Zoom,
-  then leave the tab open. I'll take it from there: open
-  marketplace.zoom.us/develop, make a draft Zoom App (it stays unpublished
-  and is free), and point it at our panel.
-
-Answered December 10, 2026:
-
-- Zoom developer identity: **benwilkoff@gmail.com**, through Sign in with
-  Google.
-- Tools: Ben said "I have the zoom app and an benwilkoff@gmail.com account and
-  a ben.wilkoff@minerva.edu account already." So the Zoom desktop app is
-  installed, benwilkoff@gmail.com is the leader, and the Minerva account can
-  join as a second person. The Minerva account belongs to Minerva's Zoom, so
-  our unpublished app is never installed on it without asking; a second
-  person on the web client in a Chrome profile is the fallback.
+- **Sign in to the Zoom Marketplace as benwilkoff@gmail.com** (Z7). My
+  tab never showed on your screen, so I closed it. In your
+  benwilkoff@gmail.com Chrome profile, go to marketplace.zoom.us, press
+  Sign In, and sign in the way you normally sign in to Zoom. Then tell me,
+  and I'll make the draft Zoom App from that profile.
 
 ## Tick log
 
