@@ -3531,6 +3531,11 @@
     // that cannot work is shown and cannot be chosen.
     if (app && A.needsSiteCheck(app.url) && !knownVerdict(app.url)) siteVerdict(app.url).then(function (v) { keepCheck(app.url, v); drawMyApp(); });
     var url = app ? app.url : '', fit = routeOf(url);
+    // Until the check answers, no route is offered as fitting (real call,
+    // December 9, 2026: a page that refuses read "On everyone's stage" for
+    // fifteen seconds while its check ran).
+    var checking = !!(app && A.needsSiteCheck(app.url) && !knownVerdict(app.url));
+    if (checking) fit = { stage: false, tab: false, route: 'screen' };
     var picked = S.workPick && S.workPick.url === url ? S.workPick.route : null;
     var route = picked && (picked === 'screen' || fit[picked]) ? picked : fit.route;
     var page = el('div', 'p2-choice');
@@ -3540,7 +3545,7 @@
       { key: 'tab', label: W().routeTab, off: !fit.tab },
       { key: 'screen', label: W().routeScreen }
     ], onPick: function (k) { S.workPick = { url: url, route: k }; drawMyApp(); } }));
-    var why = app && fit.route === 'tab' ? W().whyTab(checkOf(url)) : '';
+    var why = checking ? 'Checking the address\u2026' : app && fit.route === 'tab' ? W().whyTab(checkOf(url)) : '';
     if (why) page.appendChild(el('p', 'small', why));
     var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
     var go = button(W().workGo, lead ? 'primary' : 'outline', function () {
@@ -3558,7 +3563,7 @@
         });
       });
     });
-    go.disabled = !app && route !== 'screen';
+    go.disabled = checking || (!app && route !== 'screen');
     if (app) {
       var addr = el('p', 'small p2-my-address');
       addr.appendChild(document.createTextNode(app.label + ' '));
@@ -4948,7 +4953,7 @@
   // (Week 4: the stage's Open in a new tab was not visible to a learner).
   function openOf(v) {
     if (!v) return null;
-    if (v.mode === 'tab') return { label: 'Open ' + (v.name || 'it'), href: v.url, tonal: true };
+    if (v.mode === 'tab') return { label: 'Open it', href: v.url, tonal: true };
     if (v.mode === 'app' && !(window.ScreenShare && window.ScreenShare.idOf(v.url))) return { label: 'Open in a new tab', href: v.url };
     return null;
   }
