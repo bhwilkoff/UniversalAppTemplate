@@ -1667,7 +1667,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **D3.** *(Seen in a real call, December 9, L2-77.)* Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
 - [x] **H7.** *(Fixed and seen in a real call, December 9, L2-78 and L2-79.)* Open room question part: no Ask it again after Close, and Close on the card beside the bar's Close the question (found in L2-77).
 - [x] **D4.** *(Seen in a real call, December 9, L2-80; two follow-ups filed as H8.)* Live test of the Drive records' near-limit warning.
-- [ ] **H8.** Make a copy to keep saving: (a) the copy takes the original's exact name, so Drive shows two identical files; (b) three presses in one panel did nothing visible and only a press after reopening the panel made the copy (cause not found); (c) its "Making a copy…" status shows at the very bottom of the panel, far from the button.
+- [x] **H8.** *(Fixed and seen in a real call, December 9, L2-81 and L2-82; (b) was my own misclick.)* Make a copy to keep saving: (a) the copy takes the original's exact name, so Drive shows two identical files; (b) three presses in one panel did nothing visible and only a press after reopening the panel made the copy (cause not found); (c) its "Making a copy…" status shows at the very bottom of the panel, far from the button.
 - [ ] **D5.** *(Ben, December 9: "Another day".)* After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
 
 **Order (A7 added December 9, next after B5):** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
@@ -2419,3 +2419,12 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - a press before the session starts now says "Start the session first, then make the copy." rather than nothing.
 - **Check:** run-copy-name.test.mjs, seen failing on the old code. Suite 1447/1447.
 - **Not yet seen live:** the original test file still has 180 kept revisions, so it can be checked by opening that file in an open room after Meet's panel cache.
+
+**Tick L2-82 (December 9). H8 seen in a real call** (dvk-dkgg-xks, open room, the original test file at 180 kept, picked from Your sessions).
+- **First:** I renamed the first copy "(delete me) Loop 2 plan test, first copy" through the editor's drive.file token, so the two could be told apart.
+- **The press:** "Making a copy…" showed right under the button, then the warning left.
+- **Drive** held "Copy of (delete me) Loop 2 plan test.humanshaped" (1pADnJ5y…). H8 is checked off.
+- **Test files now in benwilkoff@gmail.com's sessions folder,** all labeled (delete me), for cleanup:
+  - the original (180 kept versions);
+  - "…, first copy";
+  - "Copy of …".
