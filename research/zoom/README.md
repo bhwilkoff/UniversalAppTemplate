@@ -1027,3 +1027,18 @@ full-width buttons took the top half.
   (host) and Copy link for browser guests. The Drive hand-off's code card
   sits under Your sessions. Meet untouched (each change needs `in=zoom` or a
   flag only the Zoom side sets). Suite 1462 pass.
+
+### Tick 38 (December 10, 2026): the port ledger (Z16a)
+
+Ben: "Restart the loop with these new design insights in mind." Rules
+section now holds "Build from the whole design" and "Parity at three
+levels"; Z16 leads the backlog.
+- `research/zoom/ZOOM-LEDGER.md`: surfaces and every leader and learner verb
+  from ADDON-DESIGN.md and the two Tools lists, each Reach / Works / Parity
+  with its tier. Honest state: no Parity cell is ✅; since tick 37 a Zoom
+  learner has no stage at all (stage-side learner verbs ❌: see the stage,
+  answer on it, react); the cohort panel isn't in Zoom (Z15a).
+- ZOOM-PARITY.md: row 3.10 fixed (reactions are on the stage); the summary
+  says the matrix is code carry-over and the ledger is the truth.
+- Next: Z16b, measure the stage surface (Immersive; popped out wide;
+  Collaborate) with the Mac as leader and the iPad as learner.

@@ -1,0 +1,126 @@
+# Human Shaped Sessions in Zoom: port ledger
+
+*Z16a, December 10, 2026. Seeded from the template's
+`docs/templates/PORT-PARITY-LEDGER-template.md`, held to the
+`cross-platform-parity-discipline` skill's three levels.*
+
+I want a leader and a learner who move from a Google Meet session to a Zoom
+meeting to find the same session: everyone looking at the main stage
+together, each with their own panel beside it, the same verbs, finished to
+the same standard, in Zoom's idiom.
+
+**Reference:** the Google Meet add-on (`/addon/`, `/addon/stage/`), enumerated
+from ADDON-DESIGN.md (The shape, Rules, The main stage is shared, The
+learner's panel is the class in order, The learner's panel says what a
+learner does, Asking, Questions for everyone, See the answers after
+answering, Show your work, Showing a learner's app, Learners see, The rooms,
+Open rooms) and the Tools lists in `assets/open-room.js` (`TOOLS`) and
+`assets/addon.js` (`TOOL_LABELS`).
+**Port:** a Zoom App, one webview per person (side panel or popped out), plus
+Zoom's Layers (Immersive) for the meeting's canvas.
+**Binding design doc:** ADDON-DESIGN.md, "In Zoom".
+
+Levels: **Reach** (a person can get to it in Zoom), **Works** (seen doing its
+job in a real Zoom meeting), **Parity** (the same verb, at its native place,
+with the stage as the main screen and the panel beside it, seen from that
+side). Tiers: T1 seen on a device in a real meeting; T2 code read, nothing
+ran; T3 Ben judged it. Legend: ✅ (T1/T3) · 🔨 built, T2 only · ⏳ not built ·
+❌ regressed or broken · 🚫 not possible, with the reason · n/a, with the
+reason.
+
+## Where it stands, December 10, 2026, evening
+
+- **The stage is not the main screen anywhere in Zoom yet.** Until tick 37 it
+  sat in a strip above each person's panel (the phone room page), which is
+  why earlier ✅ cells below are Works at most, never Parity. Tick 37 took the
+  stage out of the side panel (Ben: "It shouldn't be in the sidebar at all")
+  and gave the host's Main stage control Zoom's Immersive mode, never yet
+  seen working. **So today a Zoom learner has no stage at all**: every
+  stage-side verb for a learner is ❌ until Z16b settles the surface.
+- No Parity cell is ✅. Parity needs the Z16b surface: each person's large,
+  interactive stage plus their panel.
+
+## Level 1. Surfaces
+
+| Surface | Meet | Zoom today | Reach | Works | Parity | Evidence |
+|---|---|---|---|---|---|---|
+| Leader's panel | Meet's side panel | Zoom side panel, the room page's panel (`open-room.js`) | ✅ | ✅ | ⏳ | T1 tick 11, 27, 31 (open room only; the cohort panel, `addon.js`, is not loaded in Zoom: Z15a) |
+| Learner's panel | Meet's side panel | Zoom side panel, the room page's panel | ✅ | ✅ | ⏳ | T1 tick 31 (iPad); one view, as a guest of an open room |
+| Each person's stage, the main screen | Meet's main stage (activity) | none since tick 37; Immersive built, unseen | ❌ | ❌ | ⏳ | Z16b |
+| A breakout room's page | the room's own Meet call | Zoom's breakout room, the room page with a `zz` code | ✅ | ✅ | ⏳ | T1 tick 27 (desktop), 31 (iPad) |
+| Phone and tablet | `/room/` in a browser (no add-on) | Zoom mobile app (installed app only) or `/room/` | ✅ | ✅ | ⏳ | T1 tick 29, 31; unpublished app installs only on its own account |
+| Browser guest | Meet in a browser, add-on | Zoom Web App has no Apps; `/room/` link from People | ✅ | ✅ | n/a | Copy link, T1 tick 11 (old bar); People tab placement 🔨 tick 37 |
+
+## Level 2. Verbs
+
+### The leader
+
+| Verb (ADDON-DESIGN) | Reach | Works | Parity | Tier and note |
+|---|---|---|---|---|
+| Start a session (open room) | ✅ | ✅ | ⏳ | T1 tick 11, 31 |
+| Open a Drive session | 🔨 | ⏳ | ⏳ | Drive hand-off built (tick 35), unseen |
+| Run a cohort's session | ❌ | ❌ | ⏳ | Needs `addon.js` in Zoom (Z15a) and sign-in |
+| Open the main stage (Before you start, Main stage) | 🔨 | ⏳ | ⏳ | Immersive through the Zoom side (tick 37), unseen |
+| Next, Back, the part's clock | ✅ | ✅ | ⏳ | T1 tick 11 (stage strip) |
+| Slides on the stage, Speaker notes | ✅ | ✅ | ⏳ | T1 tick 11 |
+| Ask a question; Read the answers; reveal; Pick for discussion; Ask it again | ✅ | ✅ | ⏳ | T1 tick 11 (ask, reveal); the rest T2 |
+| Propose and vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
+| Put a dot on it; Mark it up; Sort into groups | ✅ | ⏳ | ⏳ | T2 |
+| Draw together (the board) | ✅ | ✅ | ⏳ | T1 tick 11 |
+| Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ⏳ | ⏳ | T2; framing needs the domain on Zoom's allow list (parity 2.4, 2.5) |
+| Give everyone a model | ✅ | ⏳ | ⏳ | T2 |
+| Show a video (Video together) | ✅ | ⏳ | ⏳ | T2 |
+| Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |
+| Start a timer; Put up instructions; Clear stage | ✅ | ⏳ | ⏳ | T2 |
+| Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31; Visit is Zoom's own Breakout Rooms |
+| Each room's work, Put on stage | ✅ | ✅ | ⏳ | T1 tick 31 (an answer from the iPad's room) |
+| People: who is here, Make leader, answered | ✅ | ⏳ | ⏳ | T2 |
+| Bring people in: Invite everyone in Zoom; Copy link for browser guests | 🔨 | ⏳ | ⏳ | Moved to People (tick 37); invite T1 tick 29 from the old bar |
+| What everyone sees (Learners see miniature) | ✅ | ⏳ | ⏳ | T2 |
+| Record the session; record to Drive | ⏳ | ⏳ | ⏳ | Zoom cloud recording is Pro; local recording T2 research (Z13) |
+| Diagnostics (`tools/diag.sh`) | ⏳ | ⏳ | ⏳ | not wired for Zoom frames |
+
+### The learner
+
+| Verb (ADDON-DESIGN) | Reach | Works | Parity | Tier and note |
+|---|---|---|---|---|
+| Follow the class: the part, what the stage and leader say | ✅ | ✅ | ⏳ | T1 tick 31 (panel) |
+| See the stage as the main screen | ❌ | ❌ | ⏳ | No stage for a Zoom learner since tick 37 (Z16b) |
+| Answer the open question in the panel (choices, words, scale, dot, mark, sort, order); Change my answer | ✅ | ⏳ | ⏳ | T2; the panel draws it; not yet seen answered in Zoom |
+| Answer on the stage (press a choice, type, dot, mark, piles) | ❌ | ❌ | ⏳ | needs the stage (Z16b) |
+| See the answers after answering (own panel and own stage) | ✅ | ⏳ | ⏳ | panel T2; stage ❌ |
+| Propose an idea, vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
+| Show your work: Show my app to everyone; Share my screen; Open it on my screen; Back to the class | ✅ | ⏳ | ⏳ | T2; Share my screen opens a window, which Zoom's frame may block |
+| Ask your leader; Take it back | ✅ | ⏳ | ⏳ | T2 |
+| React (on the stage's strip) | ❌ | ❌ | ⏳ | reactions live on the stage (ADDON-DESIGN learner rule 3), so none without it |
+| Go to your room and back (Zoom moves you) | ✅ | ✅ | ⏳ | T1 tick 31; on mobile Zoom closes the app at each move (tick 31, 32 lines) |
+| In the room: Our answer, Send our answer, Put our board on the stage, Ask your leader to come, Message your leader | ✅ | ✅ | ⏳ | T1 tick 31 (Our answer sent); board and stage need Z16b |
+| Bookmark this moment | ✅ | ⏳ | ⏳ | T2 |
+| Name: "The class sees you as", Change | ✅ | ✅ | ⏳ | filled from Zoom's screenName, T1 tick 31 |
+| Learner in a cohort session (signed in) | ❌ | ❌ | ⏳ | Z15a |
+
+## Level 3. Owner feedback
+
+| # | Ben's words (abridged) | Status | Evidence |
+|---|---|---|---|
+| F1 | "It really seems like we're just testing Zoom out ... build the functionality we need in order to have a session run directly in Zoom" | open | Z15, Z16 |
+| F2 | "The sidebar in Zoom is essentially unusable ... huge amounts of space for buttons. The logo and welcome" | 🔨 | tick 37; unseen in a meeting |
+| F3 | "The stage should take up the full screen ... It shouldn't be in the sidebar at all" | open | stage surface Z16b |
+| F4 | "The whole point of a session is that we are looking at the main stage together" | open | Z16b |
+| F5 | "Most of the question-answering and responses are in the learner sidebar as well" | open | learner rows above |
+| F6 | "Make sure that we are building new capabilities for Zoom and not breaking things for Google Meet" | ✅ | tick 34: review, suite, board checks, a real Meet call |
+
+## Superseded assessments
+
+- **ZOOM-PARITY.md's "46 same"** (Z1, December 10, 2026) counted our own code
+  carrying over as parity. Nothing in Zoom is at parity until the stage is the
+  main screen with the panel beside it; this ledger is the truth.
+- **Row 3.10, Reactions,** said "one row of reactions in the learner panel";
+  ADDON-DESIGN puts them on the stage (learner rule 3). Fixed in
+  ZOOM-PARITY.md the same day.
+
+## Fix log
+
+| # | Date | What was wrong | Fix | Rows it closed |
+|---|---|---|---|---|
+| 1 | 2026-12-10 | Stage in a strip above each panel; Zoom bar on top | Stage out of the side panel; actions into People (tick 37) | F2 (unseen) |

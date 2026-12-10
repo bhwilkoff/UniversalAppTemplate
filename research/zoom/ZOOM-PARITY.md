@@ -75,7 +75,7 @@ possible** (documented or measured reason), **Zoom-only** (new).
 | 3.7 | Pick for discussion | Leader picks answers to talk about, on the stage | Ours | **same**: ours |
 | 3.8 | Ask it again | Reopen a closed question | Ours | **same**: ours |
 | 3.9 | Ask your leader | Learner sends one question; Take it back clears it | Ours | **same**: ours |
-| 3.10 | Reactions | One row of reactions in the learner panel | Ours | **same**: ours; `onEmojiReaction` / `onFeedbackReaction` could also read Zoom's own (desktop only) |
+| 3.10 | Reactions | One row of reactions at the foot of the stage, where everyone sees them (ADDON-DESIGN learner rule 3; not in the panel) | Ours | **partial**: ours, but only where a person has a stage (ZOOM-LEDGER.md); `onEmojiReaction` / `onFeedbackReaction` could also read Zoom's own (desktop only) |
 | 3.11 | What you heard | Leader's card of what learners asked for | Ours | **same**: ours |
 | 3.12 | Feedback on a moment | Replies on a moment, workbook moments | Ours | **same**: ours |
 
@@ -163,6 +163,8 @@ possible** (documented or measured reason), **Zoom-only** (new).
   unconfirmed.
 
 ## Summary
+
+*December 10, 2026, evening: these rows say whether our code can carry a feature over, not whether it works in Zoom. The verb-by-verb truth, for the leader and the learner at three levels, is `ZOOM-LEDGER.md`; nothing there is at parity until each person has the stage as their main screen with their panel beside it.*
 
 **Counts (66 rows):** 46 **same**, 20 **partial**, 0 **not possible**.
 Nothing is flatly impossible; what Zoom withholds is plan-gated or
