@@ -894,3 +894,24 @@ finding; then a second Zoom account for the learner.
   accounts with the app open can't be tried until the app is published
   (an unpublished app installs only on its own account). Real classes use
   separate accounts; watch for it once published. Logged under Z10.
+
+### Tick 34 (December 10, 2026): Google Meet still works (Ben's check)
+
+Ben asked that the Zoom work never break the Meet add-on. Checked three
+ways:
+- Every shared-file change since the first Zoom commit (`be55468a3`),
+  read line by line: each runs only under `in=zoom`/`from=zoom`, `IN_ZOOM`,
+  `window.HSZoom`, `window.HSZoomMobile`, or `.in-zoom` CSS, or only adds
+  (Worker ORIGINS, new `platform.js` functions). The one shared change
+  that does reach Meet is the Excalidraw security rebuild.
+- Suite 1460 pass; board two-person sync 25/25 and features 78/78 (incl.
+  in Meet's frame); all 64 live board chunks load.
+- A real Meet call (pzo-vqnr-shk, leader profile, diagnostics on): the
+  add-on loaded today's `open-room.js`/`signals.js` (`zm`) and
+  `breakouts.js` (`z8`); "Teach this call together", a session started,
+  the stage showed in the call; Send to breakouts said "Making a call for
+  each room...", made Room 1 with a Meet **Visit** button (no Zoom lines);
+  Call everyone back counted down ("Everyone comes back at zero"); no
+  errors or failed requests in the diagnostics (only the long-standing
+  GoTrueClient warning). Activity ended, call left, diagnostics off.
+  Not covered here: a second person's learner panel (one profile).
