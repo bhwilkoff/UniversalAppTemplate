@@ -619,3 +619,24 @@ before relying on it, and never change Minerva's account settings.
 - Next: check following alone (the host enters a room through Zoom's own
   Breakout Rooms controls, and the app opens that room's page), then Send
   to breakouts through the SDK.
+
+### Tick 23 (December 10, 2026)
+
+- **Z12 part 1, measured in a real meeting** (free host alone, desktop
+  client):
+  - Opened the app (main room's page), then Zoom's own Breakout Rooms:
+    created 1 room automatically, opened all rooms, and joined Room 1.
+  - In Room 1, "Start one myself" started a session ("The session is about
+    to begin. With Ben Wilkoff").
+  - Left the breakout room. Back in the main meeting the app's page read
+    "This session has not started yet", so Room 1's session lived in a
+    different Human Shaped room from the main one, and the page returned
+    to the main room's on the way back.
+  - Ended the meeting for all; client back on Minerva.
+- **Not settled:** whether my `onBreakoutRoomChange` listener made the
+  switch, or Zoom reloaded the app, which would then make a code from the
+  breakout's own meeting number. Both separate the rooms. Only the listener
+  gives the "zz" codes the room server will link. Part 2 settles it: once
+  Send to breakouts registers the zz codes with the main room, a panel that
+  followed by the listener shows the breakout card (the room's name and
+  clock), and one that was reloaded doesn't.
