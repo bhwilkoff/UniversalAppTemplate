@@ -977,8 +977,11 @@ not Meet's side panel plus a main stage everyone shares.
     everyone back work unchanged. Each person's app follows them on
     `onBreakoutRoomChange` and opens their room's page, then the meeting's
     again on the way back. Plan: research/zoom/Z12-zoom-breakouts.md.
-11. **Rooms are assigned as in Meet:** planned groups, matched by name to
-    Zoom's participant list, else Zoom assigns about four to a room.
+11. **Rooms are assigned as in Meet:** Zoom makes the rooms assigned by hand
+    and not yet open; once this room forms its groups (as it does for Meet),
+    the host's panel assigns each member by matching their name in the room
+    to Zoom's screen name, then opens the rooms. Anyone Zoom has no one for
+    by that name stays where Zoom has them, for the host to place in Zoom.
     Letting learners choose a room is a later choice with a rule of its own.
 12. **Limits stay visible:** only the host (or a co-host on a paid plan) can
     send people to rooms. A browser guest is moved by Zoom, but their tab

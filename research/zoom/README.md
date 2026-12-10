@@ -730,3 +730,19 @@ before relying on it, and never change Minerva's account settings.
     `assignParticipantToBreakoutRoom`);
   - the "room's question and board" seen in a room;
   - a second person moved by Zoom (the iPad).
+
+### Tick 28 (December 10, 2026): rooms assigned by the room's groups (built)
+
+- Send to breakouts in Zoom now:
+  1. makes Zoom's rooms assigned by hand, not yet open;
+  2. registers their codes;
+  3. once the room forms its groups (as for Meet), assigns each member by
+     matching their name in the room to Zoom's screen name
+     (`getMeetingParticipants`, `assignParticipantToBreakoutRoom`);
+  4. opens the rooms.
+  If no groups form within 8 seconds, the rooms open anyway. Anyone Zoom has
+  no one for by that name stays where Zoom has them, for the host to place.
+  ADDON-DESIGN.md "In Zoom" rule 11 rewritten. Suite 1459 pass.
+- To verify next: the host on desktop plus the browser guest "Test learner"
+  in Zoom's web client with their room tab (same name). The guest should
+  land in Room 1 by name.

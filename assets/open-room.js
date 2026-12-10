@@ -80,10 +80,29 @@
 
     var wait = el('p', 'small open-wait', 'Opening the room…');
     box.replaceChildren(wait);
+    // Zoom's rooms wait, assigned by hand and not open, until this room has
+    // formed its groups; then each group's people are assigned by name and
+    // the rooms open (ADDON-DESIGN.md, "In Zoom", rule 11). Anyone Zoom has
+    // no one for by that name stays where Zoom has them.
+    var zoomPending = null;
+    function zoomAssign() {
+      var ids = zoomPending, Z = window.HSZoom;
+      if (!ids || !Z || !room || !room.groups || !room.groups.length) return;
+      zoomPending = null;
+      var pairs = [];
+      room.groups.forEach(function (g, i) {
+        if (!ids[i]) return;
+        g.members.forEach(function (id, k) { var n = (g.names && g.names[k]) || personName(id); if (n && n !== 'Someone') pairs.push({ room: ids[i], name: n }); });
+      });
+      Z.assign(pairs).then(function (missed) {
+        if (missed.length) console.log('[open-room] Zoom had no one named: ' + missed.join(', '));
+        return Z.open();
+      }).catch(function (e) { console.log('[open-room] Zoom rooms not opened: ' + (e && e.message)); return Z.open().catch(function () {}); });
+    }
     var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, on: {
       welcome: function (m) { you = m.you; mine = m.mine; placeSent = null; },
       room: function (r) {
-        room = r; if (r.on) ended = false; linkUp(r.link); draw();
+        room = r; if (r.on) ended = false; linkUp(r.link); zoomAssign(); draw();
         if (r.on && r.host === you && !rk) startRun();
         observe();
         // A session handed over from a cohort's run: Meet's activity is
@@ -1954,11 +1973,14 @@
         // so no Meet call is ever ended for them.
         if (window.HSZoom && window.HSZoom.host) {
           st.busy = true; st.said = 'Opening Zoom’s breakout rooms…'; paint();
-          return window.HSZoom.breakouts(n).then(function (codes) {
+          return window.HSZoom.breakouts(n).then(function (made) {
             st.busy = false;
-            if (!codes.length) { st.said = 'Zoom opened no rooms.'; return paint(); }
-            launch(codes.map(function (c) { return 'https://meet.google.com/' + c; }), false);
-          }, function (e) { st.busy = false; st.said = 'Zoom did not open the rooms: ' + ((e && e.message) || 'refused'); paint(); });
+            if (!made.codes.length) { st.said = 'Zoom made no rooms.'; return paint(); }
+            zoomPending = made.ids;
+            // No groups formed (no one else's panel in the room): open anyway.
+            setTimeout(function () { if (zoomPending === made.ids) { zoomPending = null; window.HSZoom.open().catch(function () {}); } }, 8000);
+            launch(made.codes.map(function (c) { return 'https://meet.google.com/' + c; }), false);
+          }, function (e) { st.busy = false; st.said = 'Zoom did not make the rooms: ' + ((e && e.message) || 'refused'); paint(); });
         }
         makeCalls(n);
       });
