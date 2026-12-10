@@ -586,7 +586,7 @@
   // Anything in Drive to open before the session (Before the session's
   // pre-work, PLAN-DESIGN.md): choosing it is what lets this page read its name
   // and link (drive.file); it is shared, or not, as its owner left it.
-  function pickItems(token) {
+  function pickItems(token, title) {
     return loadPicker().then(function () {
       return new Promise(function (resolve) {
         var G = root.google.picker;
@@ -595,7 +595,7 @@
           .addView(new G.DocsView(G.ViewId.DOCS).setOwnedByMe(false).setMode(G.DocsViewMode.LIST))
           .enableFeature(G.Feature.MULTISELECT_ENABLED)
           .setOAuthToken(token).setAppId(root.HUB.googleProject)
-          .setTitle('Choose what people open before the session')
+          .setTitle(title || 'Choose what people open before the session')
           .setCallback(function (d) {
             if (d[G.Response.ACTION] === G.Action.PICKED) resolve(d[G.Response.DOCUMENTS].map(function (f) { return { kind: 'drive', id: f[G.Document.ID], title: f[G.Document.NAME], type: f[G.Document.MIME_TYPE] || '', url: f[G.Document.URL] || ('https://drive.google.com/file/d/' + f[G.Document.ID] + '/view') }; }));
             else if (d[G.Response.ACTION] === G.Action.CANCEL) resolve([]);

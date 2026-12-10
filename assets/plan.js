@@ -1109,7 +1109,7 @@
     }
     function add(got) { set(W.clean(items().concat(got), most)); }
     var fromDrive = U.button('', 'btn-secondary small', function () {
-      token({}).then(function (t) { return D.pickItems(t); }).then(function (got) { if (got && got.length) add(got); }, function (e) { said(e.message, 'problem'); });
+      token({}).then(function (t) { return D.pickItems(t, opt.pickTitle); }).then(function (got) { if (got && got.length) add(got); }, function (e) { said(e.message, 'problem'); });
     });
     fromDrive.replaceChildren(U.icon('folder-open'), el('span', null, 'Add from Drive'));
     var linkForm = el('form', 'plan-prework-link'), linkIn = el('input');
@@ -1132,7 +1132,7 @@
   function openDuring(p) {
     var f = el('div', 'plan-field plan-open-during');
     f.appendChild(el('span', 'plan-label', 'Open during this part'));
-    f.appendChild(openRows(p, 'open', { most: window.PreworkLib.PART_MAX, label: 'A web address to open during this part' }));
+    f.appendChild(openRows(p, 'open', { most: window.PreworkLib.PART_MAX, label: 'A web address to open during this part', pickTitle: 'Choose what people open during this part' }));
     return f;
   }
   function paintInviteIf() { if (invitePaint) invitePaint(); }

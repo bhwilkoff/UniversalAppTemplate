@@ -168,3 +168,13 @@ test('the room keeps the part on now’s items within its limits, from the host 
   assert.deepEqual(publicRoom(room, null, 0).open, [], 'gone when the part changes');
   assert.deepEqual(openItems('nope'), []);
 });
+
+// Found in the real-call check (December 9): the picker opened from a part
+// said "Choose what people open before the session".
+test('a part\'s picker is titled for the part', () => {
+  const plan = readFileSync(new URL('../../assets/plan.js', import.meta.url), 'utf8');
+  const drive = readFileSync(new URL('../../assets/my-drive.js', import.meta.url), 'utf8');
+  assert.ok(plan.includes("pickTitle: 'Choose what people open during this part'"));
+  assert.ok(plan.includes('D.pickItems(t, opt.pickTitle)'));
+  assert.ok(drive.includes(".setTitle(title || 'Choose what people open before the session')"));
+});

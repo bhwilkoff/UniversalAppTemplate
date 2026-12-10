@@ -1684,7 +1684,7 @@ What is verified: `calendar.events.owned` and `meetings.space.created` (December
   - A series for a session that repeats. *(Built December 9: Repeats under When, one event with an RRULE and one call; Update and Cancel act on the series. PLAN-DESIGN.md, "Repeats". Not yet verified on a real calendar.)*
 - [x] **E2. Meet settings on every call the app makes** (`spaces.patch` on the session's call and every room). These are proposals for Ben's choice: who can join without knocking, moderation on, and chat or presenting limited in rooms where it helps. *(Verified live December 9: a room's call made by the app opened as "This call is open to anyone". Calls were made with the attendance config, with the fallback in place.)*
 - [x] **E3. Meet records of calls the app made** *(Control center lines verified December 9, with C4.)* *(Built December 9: control center lines and the run record's `meet`; not yet verified in a real call.)* (`conferenceRecords`, `participants`, `participantSessions`): the run record's who-came-and-when, filled from Meet itself for Drive sessions. This is also C4 (arrivals, drops, wrong rooms). Ending room calls at the call back with `endActiveConference` is C1. Recordings and transcripts need a paid edition, so they are not in scope.
-- [ ] **E4. Drive (`drive.file`) for pre-work and attachments** (A2): Google's Picker to attach Drive items to Before the session and to parts, with each file opened to the app only, and links shown as cards. Run records and revisions are already in the file.
+- [x] **E4. Drive (`drive.file`) for pre-work and attachments** *(Pre-work verified with A2; Open during this part built and seen in a real call, December 9, L2-83 and L2-84.)* (A2): Google's Picker to attach Drive items to Before the session and to parts, with each file opened to the app only, and links shown as cards. Run records and revisions are already in the file.
 - [x] **E5. The session's own call everywhere.** *(Built December 9 for Show my Drive sessions and the welcome stage; the welcome needs the rooms Worker deployed; not yet verified live. The invitation already shows the call, from A1.)* A session with a call from its event (A1) shows that call on the stage welcome, in the invitation, and in the add-on's Show my Drive sessions ("Your call: <time>"). *(Verified live December 9: "This call" and "Your call: Wed, Dec 9, 10:30 AM" in Show my Drive sessions, and the time on the welcome.)*
 
 **Order:** E5 and E1 after A1 is verified; E4 with A2; E3 with C4 and C1; E2 as a Ben decision (Waiting on Ben) before building.
@@ -2441,3 +2441,16 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Checks:** suite 1452/1452, with 5 new tests, each seen failing first. Offline PNGs of the editor part, learner panel, and host card were reviewed.
 - **Deployed:** the rooms Worker (version 858cf185) went out before the Pages push.
 - **Not yet seen** in a real call, or with the real Drive picker adding to a part.
+
+**Tick L2-84 (December 9). E4 seen end to end** (the editor, then open room sfu-ezgx-kig, with a learner tab at /room/sfu-ezgx-kig, which forwarded to /room/?sfu-ezgx-kig).
+- **The editor**, on "Copy of (delete me) Loop 2 plan test":
+  - the Question part showed Open during this part;
+  - a pasted link became the row "en.wikipedia.org";
+  - Add from Drive opened Google's picker in the page, and choosing the app's own "Human Shaped sessions" folder added a folder row;
+  - it saved to Drive.
+- **In the call, Question part:**
+  - the leader's card showed both rows inside the part's section;
+  - the learner's panel showed "Open during this part" with both rows, sent through the newly deployed Worker.
+- **At Next to Draw together,** the group left both panels.
+- **Found and fixed:** the picker opened from a part was titled "Choose what people open before the session". A part's picker now says "Choose what people open during this part". Check added, seen failing on the old code. Suite 1453/1453.
+- E4 is checked off.
