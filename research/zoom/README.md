@@ -89,10 +89,25 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 - [ ] Z14. Request to Share, started now (Ben's choice): the privacy policy
       and security answers Zoom asks for, drafted for Ben to read, and the
       request filed only with his yes.
+- [ ] Z14b. Before filing (mine): triage CodeQL's 29 open alerts on the
+      site branch, then run npm audit, osv-scanner, and a passive ZAP
+      baseline against our own Zoom Worker. Reports go in
+      `~/.humanshaped/zoom-rts/`, never the public repo.
 
 ## Waiting on Ben
 
-(none open)
+- **Z14, from the rewrite** (`Z14-request-to-share.md`, now cited to the
+  record):
+  - The write-up says secrets are kept outside the repository. Most are in
+    the Keychain, but a few operator keys are still files in
+    `~/.humanshaped` (tools/doctor.sh). Move them into the Keychain, or
+    keep the wording "outside the repository"?
+  - Is two-factor sign-in on for the GitHub, Cloudflare, Supabase, Google
+    Cloud, and Zoom admin accounts? The record doesn't say.
+  - The record never set three numbers Zoom's forms ask about: how soon
+    people are told of an incident, fix times by severity, and how soon
+    access requests are answered. Set them, or leave them out?
+  - The final yes to file, after Z14b.
 
 Answered December 10, 2026, on Z14:
 - Company: **Learning is Change, Inc.**
@@ -349,3 +364,21 @@ before relying on it, and never change Minerva's account settings.
     which bans "app". Fixed both before the commit went in.
 - Not yet seen in a meeting. The next tick checks it in Zoom once Pages
   serves the new room page (up to 10 minutes). Then Collaborate mode.
+
+### Tick 12b (December 10, 2026)
+
+- Z14 rewritten from the record by a background agent, with Ben's
+  correction as its brief. Section 2 now maps the documented history, with
+  file paths:
+  - the October 2 data rule
+  - the privacy page revised in step with practice
+  - `supabase/tests/test_policies.py`, seen failing when a rule was opened
+  - Google's Marketplace approval on October 29 and the scopes verified on
+    December 8
+  - the Minerva cohort and the "verified means a real call" rule
+  - the method's "the agent is never the tester"
+  Spot check: the DECISIONS.md "Students own their data" entry is there;
+  CodeQL shows 29 open alerts on `site` (matches); none of the rejected
+  framing is left.
+- Its two corrections to my brief are kept: not every key is in the
+  Keychain yet, and only 82 of 118 CDN script tags carry integrity hashes.
