@@ -71,7 +71,7 @@ Research (each its own file in `research/zoom/`):
 
 Build (each: design rule first, build, test in a real Zoom meeting, log):
 
-- [ ] Z7. Accounts and tools (waits on Ben): a Zoom account and developer
+- [x] Z7. Accounts and tools (waits on Ben): a Zoom account and developer
       access, the Zoom desktop client on this Mac, and a second account for a
       learner.
 - [ ] Z8. Hello panel: our panel loads as a Zoom App in a real meeting, knows
@@ -217,3 +217,27 @@ before relying on it, and never change Minerva's account settings.
   - Next: open the app inside a real meeting in the Zoom desktop client.
     That needs computer use on Zoom. The first two access requests came
     back with nothing granted, so I asked Ben in chat.
+
+### Tick 9 (December 10, 2026): first real meeting
+
+- **Measured, Zoom desktop client 7.2.5 on macOS.**
+  - Switched the client to benwilkoff@gmail.com. Its saved sign-in had
+    expired (error 1006); Ben finished Sign in with Google in Safari.
+  - Started a meeting with mic and camera off, then More, Apps, My apps,
+    **Human Shaped Dev**. The app opened in Zoom's side panel (marked BETA)
+    and our `/zoom/` page loaded through the Worker. It reported:
+    - Status: Connected; Running in: `inMeeting`; Client: `7.2.5.90525 desktop`
+    - Meeting: `meetingID` and `meetingTopic`
+    - You: `participantId`, `participantUUID`, `role: "host"`, `screenName`,
+      `status: "authorized"`
+    - Meeting UUID: present
+    - People: the one participant, role `host`
+    - APIs: 6 supported, exactly the six enabled
+  - So the seam's core works on a free Basic account: a panel in the
+    meeting, which meeting it is, who you are and your role, and who's in
+    the meeting.
+  - Ended the meeting for all and switched the client back to Ben's Minerva
+    account.
+- Next: a second person. The Minerva account joins from the browser Web App
+  in Chrome, which also settles whether Zoom Apps run in the web client.
+  Then Collaborate mode for the shared stage.
