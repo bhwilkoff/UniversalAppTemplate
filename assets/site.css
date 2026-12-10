@@ -4847,3 +4847,5 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .zoom-handoff .room-share-box { flex: 1 1 100%; }
 .zoom-connect { max-width: 28rem; margin: var(--space-6, 48px) auto; padding: 0 var(--space-2); }
 .zoom-connect-code strong { font-size: 1.6em; letter-spacing: .08em; margin-left: var(--space-1); }
+/* The stage as Zoom's meeting canvas (ADDON-DESIGN.md, "In Zoom", rule 14). */
+.zoom-immersive-close { position: fixed; right: var(--space-2); bottom: var(--space-2); z-index: 50; font: 500 13px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }

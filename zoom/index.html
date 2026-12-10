@@ -27,7 +27,7 @@
   const say = (t) => { document.getElementById('status').textContent = t; };
   if (!window.zoomSdk) { say('Open this inside Zoom'); return; }
   try {
-    const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants', 'getSupportedJsApis', 'onMyUserContextChange'] });
+    const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants', 'getSupportedJsApis', 'onMyUserContextChange', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView'] });
     say('Connected');
     // Each person's Zoom App is the room page: the stage over the panel, in
     // one frame (ADDON-DESIGN.md, "In Zoom"). ?diag keeps this page to read.
@@ -48,6 +48,8 @@
           }
         } catch (e) {}
         const room = u && u.breakoutRoomId ? HSPlatform.zoomBreakoutCode(u.breakoutRoomId) : null;
+        // Opened as the meeting's canvas (Immersive, Z15c): the stage alone.
+        if (code && cfg.runningContext === 'inImmersive') { location.replace('/addon/stage/?room=' + (room || code) + '&in=zoom&immersive=1'); return; }
         if (code) { try { sessionStorage.setItem('hs-zoom-main', code); } catch (e) {} location.replace('/room/?' + (room || code) + '&in=zoom'); return; }
         say('Zoom gave no meeting number');
       } catch (e) { say('Zoom refused the meeting: ' + (e.message || e)); }

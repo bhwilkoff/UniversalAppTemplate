@@ -62,7 +62,7 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl'] }).then(function (cfg) {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView', 'connect', 'postMessage', 'onMessage', 'onConnect', 'onRenderedAppOpened'] }).then(function (cfg) {
         // Zoom's mobile app closes the app whenever it moves someone between
         // rooms (measured December 10, 2026, iPad, Zoom 7.2.6); desktop keeps
         // it open. The breakout lines then say how to open it again.
@@ -129,6 +129,21 @@
           }).then(function () { setTimeout(function () { invite.disabled = false; invite.textContent = 'Invite everyone to open this'; }, 4000); });
         });
         bar.insertBefore(invite, share);
+        // The stage on everyone's screen (Z15c; ADDON-DESIGN.md, "In Zoom",
+        // rule 14): Zoom's Immersive mode makes the app the meeting's canvas,
+        // the nearest thing to Meet's main stage. Only the host can start it.
+        var big = document.createElement('button');
+        big.type = 'button'; big.className = 'room-stage-size room-share-link';
+        big.textContent = 'Put the stage on everyone’s screen';
+        big.addEventListener('click', function () {
+          big.disabled = true;
+          Z.runRenderingContext({ view: 'immersive' }).then(function () { big.textContent = 'The stage is on everyone’s screen'; }, function (e) {
+            big.disabled = false;
+            big.textContent = 'Zoom did not put it up: ' + ((e && e.message) || 'refused');
+            console.log('[room-page] immersive refused: ' + (e && (e.code || '') + ' ' + (e.message || '')));
+          });
+        });
+        bar.insertBefore(big, invite);
       }).catch(function () {});
     };
     document.head.appendChild(sdk);

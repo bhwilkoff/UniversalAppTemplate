@@ -955,3 +955,19 @@ and save their Drive sessions inside Zoom:
   room page) and only with `in=zoom`. Suite 1462 pass.
 - Next: enable `openUrl` for the app in the Marketplace, then open a Drive
   session in a real Zoom meeting.
+
+### Tick 36 (December 10, 2026): the stage for everyone, built (Z15c)
+
+- Marketplace (Surface, Zoom App SDK): enabled `openUrl` for the Drive
+  hand-off, and the Layers set for the stage (`runRenderingContext`,
+  `closeRenderingContext`, `drawWebView`, `clearWebView`, `drawParticipant`,
+  `clearParticipant`, `connect`, `postMessage`, events `onConnect`,
+  `onMessage`, `onRenderedAppOpened`); 28 selected.
+- Built: the host's Zoom bar has "Put the stage on everyone's screen"
+  (`runRenderingContext({view:'immersive'})`); when Zoom runs the app as the
+  canvas (`runningContext` "inImmersive"), zoom/index.html opens the stage
+  alone; there the host gets "Take the stage down" (`assets/zoom-immersive.js`,
+  a no-op anywhere without `immersive=1&in=zoom`, so Meet's stage is
+  untouched). ADDON-DESIGN.md "In Zoom" rule 14. Suite 1462 pass.
+- Not yet seen: the Mac's screen went dark (locked or asleep) at 12:50, so
+  both builds (Drive hand-off, immersive stage) wait for the next meeting.

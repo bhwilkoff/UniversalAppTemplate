@@ -1000,3 +1000,10 @@ not Meet's side panel plus a main stage everyone shares.
     record) goes through it unchanged, because MyDrive keeps the token as if
     Google had given it in the frame. If `openUrl` fails, the link sits
     selected in the panel to open by hand.
+14. **The stage on everyone's screen** (Z15c): the host's Zoom bar offers
+    "Put the stage on everyone's screen", which asks Zoom for its Immersive
+    mode (`runRenderingContext`, host only). When Zoom runs the app as the
+    meeting's canvas, zoom/index.html opens the stage alone
+    (`/addon/stage/?room=<code>&in=zoom&immersive=1`), and the host has one
+    control there, "Take the stage down". What participants without the app
+    see, and how Zoom draws people over it, is measured, not assumed.
