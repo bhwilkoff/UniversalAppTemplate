@@ -50,6 +50,12 @@ Started December 10, 2026. Ben asked:
   view where they answer, propose, show their work, ask the leader). The
   panel keeps the design refined in Meet; a Zoom-only control goes where
   Meet keeps the same verb, never as a row on top.
+- **Zoom's own words and model (Ben, December 10, 2026).** "Zoom uses
+  multiple tabs ... the meeting ... whatever is being shared by a particular
+  user as a new tab ... the sidebar." Read `Z18-zoom-interface-model.md`
+  first; say the Meeting tab, a share tab, an app tab, and the sidebar, never
+  Meet's "main stage" or "side panel"; research how Zoom works before
+  proposing or building.
 - **Parity at three levels** (`cross-platform-parity-discipline`): each verb
   in `ZOOM-LEDGER.md` is reachable, works, or parity, for the leader and for
   the learner, and a cell moves only on a real meeting seen from that side.
