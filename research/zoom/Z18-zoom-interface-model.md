@@ -11,9 +11,15 @@ the way that Zoom actually works."*
 
 This file is the vocabulary for every Zoom decision. Read it first.
 
+Ben, the same day: "I could be wrong on the language that Zoom uses for these
+features. But you should get it right by researching and then designing for
+that research." So the names below are **working names until Zoom's own
+documentation confirms or replaces them**; each part gets Zoom's documented
+name, with its source, once the research is in.
+
 ## The parts (observed in Zoom Workplace on macOS, December 10, 2026)
 
-| Zoom's part | What it holds | Seen |
+| Part (working name; Zoom's documented name to come) | What it holds | Seen |
 |---|---|---|
 | **Meeting tab** | the people's video: speaker or gallery | every client |
 | **A share tab** | what one person shares, as its own tab beside the Meeting tab | a learner on the iPad saw "Displaying Ben Wilkoff's screen" when the host shared (tick 41) |
@@ -24,9 +30,9 @@ This file is the vocabulary for every Zoom decision. Read it first.
 ## Words not to use for Zoom
 
 "Main stage", "side panel", and "activity" are Google Meet's. In Zoom work,
-say the Meeting tab, a share tab, an app tab, and the sidebar. Where
-Human Shaped's own words (the stage, the panel) are meant, say which Zoom
-part holds them.
+use Zoom's documented names for its parts (to be filled in below from the
+research), and where Human Shaped's own words (the stage, the panel) are
+meant, say which Zoom part holds them.
 
 ## What Zoom's documentation says
 

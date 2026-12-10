@@ -53,9 +53,10 @@ Started December 10, 2026. Ben asked:
 - **Zoom's own words and model (Ben, December 10, 2026).** "Zoom uses
   multiple tabs ... the meeting ... whatever is being shared by a particular
   user as a new tab ... the sidebar." Read `Z18-zoom-interface-model.md`
-  first; say the Meeting tab, a share tab, an app tab, and the sidebar, never
-  Meet's "main stage" or "side panel"; research how Zoom works before
-  proposing or building.
+  first and use Zoom's documented names for its parts (Ben's words were a
+  description: "I could be wrong on the language that Zoom uses ... you
+  should get it right by researching"), never Meet's "main stage" or "side
+  panel"; research how Zoom works before proposing or building.
 - **Parity at three levels** (`cross-platform-parity-discipline`): each verb
   in `ZOOM-LEDGER.md` is reachable, works, or parity, for the leader and for
   the learner, and a cell moves only on a real meeting seen from that side.
