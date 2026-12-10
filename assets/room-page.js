@@ -21,6 +21,18 @@
     return;
   }
 
+  // Zoom's sidecar (the leader's panel beside a shared copy) opened in a room
+  // of its own (measured December 10, 2026: it showed an unstarted room). The
+  // leader's shared copy writes its room every 20 seconds while Collaborate
+  // runs; another copy on this computer that starts in a different main
+  // meeting room within a minute is that sidecar, and moves to the leader's.
+  if (/[?&]in=zoom(&|$)/.test(location.search) && code.slice(0, 2) === 'zy') {
+    try {
+      var lead = JSON.parse(localStorage.getItem('hs-zoom-sidecar') || 'null');
+      if (lead && lead.code && lead.code !== code && Date.now() - lead.at < 60000) { location.replace('/room/?' + lead.code + '&in=zoom'); return; }
+    } catch (e) {}
+  }
+
   page.hidden = false;
   // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): the side panel is
   // the panel alone, as in Meet; the stage goes on the meeting's main screen
@@ -97,9 +109,12 @@
           if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640 || asked) return;
           asked = true;
           console.log('[room-page] asking for the sidecar');
+          try { localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
           Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function (r) {
             console.log('[room-page] sidecar: ' + JSON.stringify(r));
             document.body.classList.add('zoom-shared');
+            var beat = function () { try { if (collaborating) localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: code, at: Date.now() })); else localStorage.removeItem('hs-zoom-sidecar'); } catch (e) {} };
+            beat(); setInterval(beat, 20000);
           }, function (e) { asked = false; console.log('[room-page] sidecar refused: ' + (e && e.message)); });
         };
         try {
