@@ -1,8 +1,10 @@
 # Zoom parity matrix
 
 One row per thing a Human Shaped Session does today in Google Meet (Z1,
-December 10, 2026). The Zoom columns are filled in Z4 from Z2's research;
-until then they read "to map".
+December 10, 2026). The Zoom column was filled in Z4 (December 10, 2026)
+from `Z2-zoom-platform.md` (documented, with sources) and
+`Z3-free-basic-audit.md` (measured on a free Basic account). Nothing in it
+is verified in a real Zoom meeting yet; that starts at Z8.
 
 **What Meet itself gives us is small.** A code search of the site
 (December 10, 2026) finds the Meet Add-ons SDK used for only these calls:
@@ -32,110 +34,188 @@ possible** (documented or measured reason), **Zoom-only** (new).
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 1.1 | Panel in the call | Leader and learner each get the side panel inside the call | SDK side panel | to map |
-| 1.2 | Roles | Leader view vs learner view, from the cohort's roles or the session file's editors | Ours + Google sign-in | to map |
-| 1.3 | Start the stage for everyone | The leader opens the main stage; everyone in the call sees it without installing anything | SDK `startActivity` (joiners get it without install) | to map |
-| 1.4 | Which call this is | The panel knows the meeting, so a session ties to its call | SDK `getMeetingInfo` | to map |
-| 1.5 | Sign-in in the call | GitHub or Google account joined to the person in the call; guests by link | Ours (GIS token, one-time code) | to map |
-| 1.6 | No-account open rooms | Anyone runs a session with no humanshaped.org account | Ours (room codes, `rooms` Worker) | to map |
-| 1.7 | Phones | `/room/` page holds stage + panel for Meet's phone apps, which have no add-ons | Ours | to map |
-| 1.8 | First-time tour and hints | Shows a leader and learner around the panel | Ours | to map |
-| 1.9 | Session's own call | Each session knows its call link, wherever the session is | Cal / REST `spaces` | to map |
+| 1.1 | Panel in the call | Leader and learner each get the side panel inside the call | SDK side panel | **partial**: Zoom App in-meeting panel (Win, Mac, Linux); mobile opens apps already added but can't install them; each learner adds the app unless Guest Mode |
+| 1.2 | Roles | Leader view vs learner view, from the cohort's roles or the session file's editors | Ours + Google sign-in | **same**: our cohort roles; `getUserContext` gives each person's own Zoom role (all roles). Control calls need the leader to be host (no co-host on Basic) |
+| 1.3 | Start the stage for everyone | The leader opens the main stage; everyone in the call sees it without installing anything | SDK `startActivity` (joiners get it without install) | **partial**: `startCollaborate` + `sendAppInvitationToAllParticipants`; joiners must add the app or come as Guest Mode guests (joining as guest unconfirmed); others see a screen share |
+| 1.4 | Which call this is | The panel knows the meeting, so a session ties to its call | SDK `getMeetingInfo` | **same**: `getMeetingUUID` (all roles; `parentUUID` in breakouts); `getMeetingContext` is host only |
+| 1.5 | Sign-in in the call | GitHub or Google account joined to the person in the call; guests by link | Ours (GIS token, one-time code) | **partial**: GitHub via `openUrl` in the system browser + `zoommtg://` deep link back, nonce checked in our Worker; Google's in-page popup unconfirmed; guests carry no `uid` |
+| 1.6 | No-account open rooms | Anyone runs a session with no humanshaped.org account | Ours (room codes, `rooms` Worker) | **same**: room codes and `rooms` Worker are ours; learners still need the app added or Guest Mode |
+| 1.7 | Phones | `/room/` page holds stage + panel for Meet's phone apps, which have no add-ons | Ours | **partial**: Zoom's phone apps open apps already added (not install); Collaborate and `sendMessage` on mobile are desktop-only or unconfirmed; `/room/` in a phone browser stays |
+| 1.8 | First-time tour and hints | Shows a leader and learner around the panel | Ours | **same**: ours |
+| 1.9 | Session's own call | Each session knows its call link, wherever the session is | Cal / REST `spaces` | **partial**: REST create meeting replaces Meet `spaces` (plan for the API unconfirmed); a Basic host's meeting ends at 40 minutes |
 
 ## 2. The main stage
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 2.1 | Slides | Kinetic slides (24 kinds) from the slide studio, leader moves them, everyone follows | SDK stage + Ours | to map |
-| 2.2 | Slide speaker notes | Leader sees the spoken words in the panel | Ours | to map |
-| 2.3 | Picture slides and uploads | Imported decks (PowerPoint, PDF pages as pictures, Course Builder) | Ours + Drive | to map |
-| 2.4 | Website on the stage | A site fills the stage for everyone; learners can click it | SDK stage iframe | to map |
-| 2.5 | Show a learner's app | A learner's app on the stage for everyone; see what each learner sees | SDK stage iframe + Ours | to map |
-| 2.6 | Interactive models | Ideas at Play models: leader shows (locked, follows), one shared, or a copy each saved as work | Ours (`model-modes`) | to map |
-| 2.7 | Video together | YouTube / archive.org video; play, pause, seek follow the leader; learners mark moments | Ours (`video-relay`) | to map |
-| 2.8 | Instructions card | A few words stay on screen while people work | Ours | to map |
-| 2.9 | Timer | Countdown on the stage | Ours | to map |
-| 2.10 | Every stage fits its screen | Stage drawings scale to the frame | Ours | to map |
-| 2.11 | Repository slide | Live GitHub commits on the stage | Ours (`github-read`) | to map |
-| 2.12 | The stage flows | Stage becomes an app, a screen, or nothing; passes from person to person | SDK stage + Ours | to map |
-| 2.13 | A room shows its screen | A breakout room's screen shown back in the main call | Ours + REST | to map |
+| 2.1 | Slides | Kinetic slides (24 kinds) from the slide studio, leader moves them, everyone follows | SDK stage + Ours | **same**: Collaborate mode + our realtime; `sendMessage` (under 1 KB, desktop) can carry slide pings |
+| 2.2 | Slide speaker notes | Leader sees the spoken words in the panel | Ours | **same**: each person's app instance renders by role; `connect`/`postMessage` between one person's own instances |
+| 2.3 | Picture slides and uploads | Imported decks (PowerPoint, PDF pages as pictures, Course Builder) | Ours + Drive | **same**: ours + Drive; Drive and image hosts go on the domain allow list |
+| 2.4 | Website on the stage | A site fills the stage for everyone; learners can click it | SDK stage iframe | **partial**: framed in our app under Collaborate; every framed domain must be on the app's allow list, so an arbitrary site can't be framed |
+| 2.5 | Show a learner's app | A learner's app on the stage for everyone; see what each learner sees | SDK stage iframe + Ours | **partial**: same allow-list rule: a learner's app on its own domain must be listed first; else `shareApp` or the learner's own screen share |
+| 2.6 | Interactive models | Ideas at Play models: leader shows (locked, follows), one shared, or a copy each saved as work | Ours (`model-modes`) | **same**: `model-modes` ours, on our domain (allow-listed) |
+| 2.7 | Video together | YouTube / archive.org video; play, pause, seek follow the leader; learners mark moments | Ours (`video-relay`) | **same**: `video-relay` ours; YouTube and archive.org go on the allow list (playback in Zoom's webview unconfirmed) |
+| 2.8 | Instructions card | A few words stay on screen while people work | Ours | **same**: ours |
+| 2.9 | Timer | Countdown on the stage | Ours | **same**: ours (Camera mode could also carry it, see 9.3) |
+| 2.10 | Every stage fits its screen | Stage drawings scale to the frame | Ours | **same**: ours; frame sizes in Zoom's panel measured in Z8 |
+| 2.11 | Repository slide | Live GitHub commits on the stage | Ours (`github-read`) | **same**: `github-read` ours; GitHub on the allow list |
+| 2.12 | The stage flows | Stage becomes an app, a screen, or nothing; passes from person to person | SDK stage + Ours | **partial**: `startCollaborate` (participants since 5.12.6), `shareApp`, `promptShareScreen`; none of Collaborate or Layers in breakout rooms |
+| 2.13 | A room shows its screen | A breakout room's screen shown back in the main call | Ours + REST | **partial**: room state rides ours keyed by `parentUUID`; no Collaborate in rooms, so a room's view comes back as our data, not a live stage |
 
 ## 3. Asking and answering
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 3.1 | Questions for everyone | Choices, own words, scales; leader chooses when to reveal | Ours | to map |
-| 3.2 | Propose and vote | Everyone suggests, then votes | Ours | to map |
-| 3.3 | Put a dot on it | Place one to three dots on the slide | Ours | to map |
-| 3.4 | Mark it up | Draw one to three marks on the slide | Ours | to map |
-| 3.5 | Sort into groups | Cards into two to four piles | Ours | to map |
-| 3.6 | See the answers after answering | Results without names once your answer is in | Ours | to map |
-| 3.7 | Pick for discussion | Leader picks answers to talk about, on the stage | Ours | to map |
-| 3.8 | Ask it again | Reopen a closed question | Ours | to map |
-| 3.9 | Ask your leader | Learner sends one question; Take it back clears it | Ours | to map |
-| 3.10 | Reactions | One row of reactions in the learner panel | Ours | to map |
-| 3.11 | What you heard | Leader's card of what learners asked for | Ours | to map |
-| 3.12 | Feedback on a moment | Replies on a moment, workbook moments | Ours | to map |
+| 3.1 | Questions for everyone | Choices, own words, scales; leader chooses when to reveal | Ours | **same**: ours (Zoom polls are Pro and not needed) |
+| 3.2 | Propose and vote | Everyone suggests, then votes | Ours | **same**: ours |
+| 3.3 | Put a dot on it | Place one to three dots on the slide | Ours | **same**: ours |
+| 3.4 | Mark it up | Draw one to three marks on the slide | Ours | **same**: ours |
+| 3.5 | Sort into groups | Cards into two to four piles | Ours | **same**: ours |
+| 3.6 | See the answers after answering | Results without names once your answer is in | Ours | **same**: ours |
+| 3.7 | Pick for discussion | Leader picks answers to talk about, on the stage | Ours | **same**: ours |
+| 3.8 | Ask it again | Reopen a closed question | Ours | **same**: ours |
+| 3.9 | Ask your leader | Learner sends one question; Take it back clears it | Ours | **same**: ours |
+| 3.10 | Reactions | One row of reactions in the learner panel | Ours | **same**: ours; `onEmojiReaction` / `onFeedbackReaction` could also read Zoom's own (desktop only) |
+| 3.11 | What you heard | Leader's card of what learners asked for | Ours | **same**: ours |
+| 3.12 | Feedback on a moment | Replies on a moment, workbook moments | Ours | **same**: ours |
 
 ## 4. Working together
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 4.1 | The board | Excalidraw-based whiteboard everyone draws on, on the stage | Ours (`board-room`) | to map |
-| 4.2 | Board templates | Blank, two columns, timeline, 2×2 map, four parts | Ours | to map |
-| 4.3 | Workbook | Questions and tables each person fills in; leader reads all | Ours | to map |
-| 4.4 | Open during this part | Drive files and links learners open in their own tab | Ours + Drive | to map |
-| 4.5 | Show your work | A learner shares their work to the class | Ours | to map |
-| 4.6 | Each builder's slice of the time | Time split among builders showing apps | Ours | to map |
+| 4.1 | The board | Excalidraw-based whiteboard everyone draws on, on the stage | Ours (`board-room`) | **same**: `board-room` ours; Excalidraw assets on the allow list |
+| 4.2 | Board templates | Blank, two columns, timeline, 2×2 map, four parts | Ours | **same**: ours |
+| 4.3 | Workbook | Questions and tables each person fills in; leader reads all | Ours | **same**: ours |
+| 4.4 | Open during this part | Drive files and links learners open in their own tab | Ours + Drive | **partial**: `openUrl` opens the system browser, only for allow-listed domains; an arbitrary link must be listed first |
+| 4.5 | Show your work | A learner shares their work to the class | Ours | **same**: ours |
+| 4.6 | Each builder's slice of the time | Time split among builders showing apps | Ours | **same**: ours |
 
 ## 5. Breakouts
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 5.1 | Send to breakouts | Rooms as separate Meet calls the leader creates and sends people to | REST `spaces` (Meet's own breakouts are closed to add-ons) | to map |
-| 5.2 | Room assignment | Rooms of about four, or planned groups | Ours | to map |
-| 5.3 | Call back | Everyone back to the main call at a set time | Ours | to map |
-| 5.4 | Room's question travels | Each room gets the part's prompt and board | Ours | to map |
-| 5.5 | Sending content into rooms | Leader pushes a message or item into every room | Ours | to map |
-| 5.6 | What travels back | Rooms' boards and answers come back to the main call | Ours | to map |
-| 5.7 | Leader visits a room | Join here too (a second call) | REST `spaces` | to map |
-| 5.8 | Rooms report | Who went where, what each room made | Ours + REST | to map |
-| 5.9 | Room recording (K4, unverified) | A room's call recorded | REST / Drive | to map |
+| 5.1 | Send to breakouts | Rooms as separate Meet calls the leader creates and sends people to | REST `spaces` (Meet's own breakouts are closed to add-ons) | **same**: Zoom's own rooms: `createBreakoutRooms`, `openBreakoutRooms` (host only); one call, no separate calls; Basic includes breakouts |
+| 5.2 | Room assignment | Rooms of about four, or planned groups | Ours | **same**: our groups via `assignParticipantToBreakoutRoom` (one per call, host only), IDs from `getMeetingParticipants`; REST pre-assign by email (plan unconfirmed) |
+| 5.3 | Call back | Everyone back to the main call at a set time | Ours | **same**: `closeBreakoutRooms` (host only), at our set time |
+| 5.4 | Room's question travels | Each room gets the part's prompt and board | Ours | **partial**: app stays loaded across room moves, prompt and board ride ours by room `meetingUUID`; no Collaborate in rooms; app in rooms desktop only |
+| 5.5 | Sending content into rooms | Leader pushes a message or item into every room | Ours | **same**: ours; plus `broadcastVoiceToBreakoutRooms` (host only, desktop). A text broadcast from the app was not found |
+| 5.6 | What travels back | Rooms' boards and answers come back to the main call | Ours | **same**: ours, rooms tied by `parentUUID` |
+| 5.7 | Leader visits a room | Join here too (a second call) | REST `spaces` | **same**: `changeBreakoutRoom` moves the leader in, no second call; needs "allow participants to choose room" |
+| 5.8 | Rooms report | Who went where, what each room made | Ours + REST | **partial**: ours + `getBreakoutRoomList` / `onBreakoutRoomChange`; participant IDs change on moves; REST reports (paid: Pro) |
+| 5.9 | Room recording (K4, unverified) | A room's call recorded | REST / Drive | **partial**: Basic records locally only; cloud via `cloudRecording` (paid: Pro); per-room recording unconfirmed |
 
 ## 6. Records and after the session
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 6.1 | Who came | Attendance from Meet's own records | REST `conferenceRecords.participants` | to map |
-| 6.2 | Recording | Recordings in the leader's Drive shared with meet@ | Meet recording + Drive | to map |
-| 6.3 | Transcript and captions | Drive's transcript read into `session_captions` | Drive timedtext | to map |
-| 6.4 | Say when not recording | The panel says the session is not recording | Ours + Meet state | to map |
-| 6.5 | Session analytics | Everything from a session saved; leaders see all, learners their own | Ours | to map |
-| 6.6 | Session replay / story | The run told back afterward | Ours | to map |
-| 6.7 | Run a session again | Any session rerun in any call (`call_runs`) | Ours | to map |
-| 6.8 | One call, many sessions | Switch sessions in one call | Ours | to map |
-| 6.9 | Session record in the file | Each run's record inside the `.humanshaped` file | Drive | to map |
+| 6.1 | Who came | Attendance from Meet's own records | REST `conferenceRecords.participants` | **partial**: REST participants report (paid: Pro); on Basic, `onParticipantChange` (host only) logged to our DB |
+| 6.2 | Recording | Recordings in the leader's Drive shared with meet@ | Meet recording + Drive | **partial**: Basic is local only; `cloudRecording` + REST cloud recordings (paid: Pro), held in Zoom's cloud, not Drive |
+| 6.3 | Transcript and captions | Drive's transcript read into `session_captions` | Drive timedtext | **partial**: captions on screen free; app reading them unconfirmed; transcripts via REST (paid: Pro); live via RTMS (paid: credits) |
+| 6.4 | Say when not recording | The panel says the session is not recording | Ours + Meet state | **partial**: `getRecordingContext` / `onCloudRecording` (names only in the reference); local recording state unconfirmed |
+| 6.5 | Session analytics | Everything from a session saved; leaders see all, learners their own | Ours | **same**: ours |
+| 6.6 | Session replay / story | The run told back afterward | Ours | **same**: ours |
+| 6.7 | Run a session again | Any session rerun in any call (`call_runs`) | Ours | **same**: `call_runs` ours, keyed by `getMeetingUUID` |
+| 6.8 | One call, many sessions | Switch sessions in one call | Ours | **same**: ours |
+| 6.9 | Session record in the file | Each run's record inside the `.humanshaped` file | Drive | **same**: Drive, outside the call |
 
 ## 7. Planning (outside the call)
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 7.1 | Plan page / Drive session file | Build a session; `.humanshaped` file type in Drive's New menu | Drive app | to map |
-| 7.2 | Slide studio | Write and arrange slides | Ours | to map |
-| 7.3 | Pre-work | Items before the session | Ours | to map |
-| 7.4 | Course Builder import | Parts brought from Course Builder | Ours | to map |
-| 7.5 | Calendar events | Session events on leader calendars with the call link | Cal | to map |
-| 7.6 | Cohort reminders | Notices through GitHub | Ours | to map |
+| 7.1 | Plan page / Drive session file | Build a session; `.humanshaped` file type in Drive's New menu | Drive app | **same**: outside the call |
+| 7.2 | Slide studio | Write and arrange slides | Ours | **same**: ours |
+| 7.3 | Pre-work | Items before the session | Ours | **same**: ours |
+| 7.4 | Course Builder import | Parts brought from Course Builder | Ours | **same**: ours |
+| 7.5 | Calendar events | Session events on leader calendars with the call link | Cal | **partial**: Calendar stays; the Zoom link comes from REST create meeting (plan for the API unconfirmed) or the leader pastes it |
+| 7.6 | Cohort reminders | Notices through GitHub | Ours | **same**: ours |
 
 ## 8. Seeing inside
 
 | # | Feature | What it does | Meet rests on | Zoom |
 |---|---|---|---|---|
-| 8.1 | Diagnostics | `tools/diag.sh` reads the panel and stage per call | Ours | to map |
-| 8.2 | Two-profile testing | Leader and learner Chrome profiles in real calls | Meet in Chrome | to map |
+| 8.1 | Diagnostics | `tools/diag.sh` reads the panel and stage per call | Ours | **partial**: our own logs to Supabase carry over; inspecting Zoom's embedded webview the way `diag.sh` reads Meet's frames is unconfirmed |
+| 8.2 | Two-profile testing | Leader and learner Chrome profiles in real calls | Meet in Chrome | **partial**: two accounts needed (benwilkoff@gmail.com, Minerva); two clients on one Mac unconfirmed, and the Web App may not run apps |
 
-## 9. Zoom-only (filled in Z5)
+### Notes on the whole matrix
+
+- **Desktop client, not the browser (not web client?).** Every row that
+  needs the panel or the shared stage assumes the Zoom desktop client
+  (Windows, macOS, Linux). Z2 read Zoom's platform table as "Zoom Apps off
+  in the browser Web App", but a second reading couldn't line the table up,
+  so it's unsettled until Z8 joins from the web client. If it holds, a
+  learner on a Chromebook or a locked browser gets none of rows 1 to 6.
+- **Many newer SDK calls are desktop only** (`sendMessage`, `onMessage`,
+  `onEmojiReaction`, `broadcastVoiceToBreakoutRooms`), per the SDK reference.
+- **Host only means the leader must be the meeting's host.** A free Basic
+  account has no co-host, so a second leader can't run breakouts, read the
+  roster, or start immersive scenes.
+- **The host's plan sets the clock.** A Basic host's meeting ends at 40
+  minutes, so a 60-minute session on free Zoom is two meetings; a school's
+  paid account (Minerva's, for one) removes that.
+- **Allow list.** Zoom's embedded browser loads only domains on the app's
+  allow list, and every HTML page needs four security headers that GitHub
+  Pages can't send (a free Cloudflare Worker can). Rows marked "allow list"
+  depend on this.
+- **Getting the app to people.** An unpublished app runs only inside our
+  own Zoom account. Others need Guest Mode (invited by someone who added
+  it), a security-reviewed Request to Share (4 weeks, two extensions), or
+  Marketplace review. Whether Guest Mode works for an unpublished app is
+  unconfirmed.
+
+## Summary
+
+**Counts (66 rows):** 46 **same**, 20 **partial**, 0 **not possible**.
+Nothing is flatly impossible; what Zoom withholds is plan-gated or
+client-gated. On a free Basic host, rows 5.9, 6.1 (the report), 6.2, and
+6.3 (transcripts) have no path at all; they need Pro. The 46 same rows are
+almost all our own code (Supabase realtime and Workers) and carry over once
+the panel and a shared stage run.
+
+**The five biggest losses**
+
+1. **The browser (unsettled).** Meet is all browser; Zoom Apps appear to be
+   desktop client only, so learners joining from a browser may see nothing
+   of ours (1.1, 1.3, and everything after).
+2. **Joining without installing.** Meet's `startActivity` reaches every
+   joiner; on Zoom each learner adds the app or comes as a Guest Mode guest,
+   and reaching anyone outside our account first needs Request to Share or
+   Marketplace review (1.1, 1.3, 1.6).
+3. **Free hosts are boxed in.** 40-minute meetings and no co-host, so only
+   the host-leader can drive breakouts, the roster, or immersive scenes
+   (1.2, 1.9, 5.x).
+4. **Records leave Drive and go paid.** Attendance, cloud recordings, and
+   transcripts through the REST API need Pro, and land in Zoom's cloud
+   rather than the leader's Drive (6.1, 6.2, 6.3, 5.9).
+5. **The stage can't frame just anything.** Every framed or opened domain
+   must be on the app's allow list, so a learner's app on its own domain or
+   an arbitrary site needs listing first, and Collaborate and Layers don't
+   run in breakout rooms (2.4, 2.5, 4.4, 2.13, 5.4).
+
+**The five biggest Zoom-only gains** (rows in section 9)
+
+1. **Real breakout rooms from the panel**: create, assign, open, close, and
+   let learners choose, all inside one meeting with our app staying loaded
+   (9.1). This replaces our separate-call rooms.
+2. **Voice into every room** without visiting (9.2).
+3. **Immersive scenes**: the app becomes the meeting canvas with people's
+   video placed in it, such as a builder beside their app (9.3).
+4. **Camera mode**: a learner's own video carries their app's name or
+   their question while they present (9.4).
+5. **Learners start the shared view**: participants can start Collaborate
+   on their own work (since 5.12.6) and invite everyone in (9.5).
+
+## 9. Zoom-only (Z5)
+
+What Zoom offers that Meet does not, each in its learner-centered form.
+Every claim traces to `Z2-zoom-platform.md` section 6 and its SDK tables;
+"unconfirmed" marks what Z2 couldn't settle.
 
 | # | Feature | What it could do for learners | Zoom API | Cost |
 |---|---|---|---|---|
-| 9.1 | to find | | | |
+| 9.1 | Zoom's own breakout rooms from the panel | Groups form from what learners said or chose, and learners can pick a room themselves; moving is instant and the room's prompt and board stay with them | `createBreakoutRooms`, `assignParticipantToBreakoutRoom`, `openBreakoutRooms`, `closeBreakoutRooms`, `changeBreakoutRoom`, `onBreakoutRoomChange` | Free (breakouts on Basic, measured); host only; desktop for most calls |
+| 9.2 | Voice into every room | The leader gives one time check or a follow-up question to every room at once, so groups keep talking instead of waiting for a visit | `broadcastVoiceToBreakoutRooms` | Free; host only; desktop only |
+| 9.3 | Immersive scenes (Layers) | A builder appears beside their running app while they show it, or each group's faces sit next to their board, so the class sees people with their work | `runRenderingContext` (immersive), `drawParticipant`, `drawWebView` | Free (unconfirmed on Basic; Immersive View is on, measured); only the host starts it |
+| 9.4 | Camera mode | A learner presenting carries their app's name and the one question they want feedback on in their own video, so every viewer knows what to answer | `runRenderingContext` (camera), `drawWebView`, `drawImage` | Free (unconfirmed on Basic); anyone, own video only |
+| 9.5 | Learners start the shared view | A learner starts Collaborate on their own build and invites the class in, so the stage passes to learners without the leader | `startCollaborate` (participants since 5.12.6), `sendAppInvitationToAllParticipants` | Free; not for guests; not in breakout rooms |
+| 9.6 | Zoom's own feedback as a pace signal | Yes, no, and "slower" from Zoom's toolbar reach the leader's panel as counts, so the leader adjusts to the room in the moment | `onFeedbackReaction`, `onEmojiReaction` | Free; desktop only; not in webinars |
+| 9.7 | Live transcript to our server | A learner's own spoken words saved to their record to reread and revise afterward (never summarized for them) | Realtime Media Streams (RTMS) | Paid: Developer Pack credits; on a Basic host unconfirmed. Out under $0 |

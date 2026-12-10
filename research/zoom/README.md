@@ -60,9 +60,9 @@ Research (each its own file in `research/zoom/`):
 - [x] Z3. $0 audit: what a free Basic account can and cannot do (meeting
       length, breakout rooms, cloud recording, transcripts, polls, Zoom Apps),
       and what the developer account and Marketplace listing cost.
-- [ ] Z4. Map every `ZOOM-PARITY.md` row: same, partial (what is lost), not
+- [x] Z4. Map every `ZOOM-PARITY.md` row: same, partial (what is lost), not
       possible (the measured or documented reason), with the Zoom API named.
-- [ ] Z5. Zoom-only opportunities: what Zoom offers that Meet does not, and
+- [x] Z5. Zoom-only opportunities: what Zoom offers that Meet does not, and
       the learner-centered version of each for us.
 - [ ] Z6. What it would take: the platform seam, hosting (Zoom's required
       headers on the home URL; GitHub Pages cannot set headers), sign-in, the
@@ -174,3 +174,30 @@ before relying on it, and never change Minerva's account settings.
 - Next (Z8): a free Cloudflare Worker that serves the panel with Zoom's four
   required headers, then the app's Surface (In Meeting, home URL, domain
   allow list) points at it.
+
+### Tick 7 (December 10, 2026)
+
+- Z4 and Z5 done (a background agent working from Z2 and Z3; I read the
+  diff): `ZOOM-PARITY.md` has 66 rows: 46 same, 20 partial, 0 not
+  possible. Nothing is flatly impossible. The losses depend on the host's
+  plan and on which Zoom client a person uses:
+  - the browser Web App may not run apps at all;
+  - each learner has to add the app, or come in through Guest Mode;
+  - a free host gets 40 minutes and no co-host;
+  - records through the API need Pro;
+  - every framed domain has to be on the allow list.
+  The biggest gain: Zoom's own breakout rooms can be driven from the panel
+  in one meeting. Section 9 lists seven Zoom-only ideas, six of them free.
+  None of it is verified until Z8 runs in a real meeting.
+- Z8 started:
+  - deployed the Worker `humanshaped-zoom`
+    (https://humanshaped-zoom.benwilkoff.workers.dev). It serves the site
+    with Zoom's four headers, and `/` opens `/zoom/`, a hello page that
+    reports what the Apps SDK tells it.
+  - In the draft app: OAuth redirect set to the Worker; Surface set with
+    Home URL `.../zoom/`, allowed domains for the Worker and
+    appssdk.zoom.us, and the product Meetings. Zoom now reads "Ready for
+    local test".
+  - Noticed on Surface: a "PWA client" option ("requires the use of
+    getAppContext API and additional headers"). It may be the route to
+    browser joiners, to measure.
