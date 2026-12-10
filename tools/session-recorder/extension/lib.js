@@ -174,7 +174,8 @@ export function isPlaceholderClientId(clientId) {
   return !clientId || /REPLACE/i.test(clientId) || !/\.apps\.googleusercontent\.com$/.test(clientId);
 }
 
-export function newSessionId(now = Date.now(), rand = Math.random) {
+// Cryptographic randomness by default (CodeQL js/insecure-randomness, December 10, 2026).
+export function newSessionId(now = Date.now(), rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) {
   return `${now.toString(36)}-${Math.floor(rand() * 1e9).toString(36)}`;
 }
 

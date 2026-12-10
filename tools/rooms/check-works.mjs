@@ -2,7 +2,7 @@
 // room, asks for work, and ends it. node tools/rooms/check-works.mjs wss://…/room/abc-defg-hij
 const url = process.argv[2];
 const ws = new WebSocket(url);
-const secret = 'x'.repeat(8) + Math.random().toString(36).slice(2).padEnd(24, 'q');
+const secret = crypto.randomUUID().replace(/-/g, '');
 let step = 0;
 ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', secret, name: 'Check (delete me)', role: 'panel' }));
 ws.onmessage = (e) => {

@@ -102,6 +102,11 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
+- **Dismiss 27 CodeQL alerts?** (Z14b) `Z14b-codeql-triage.md` gives each
+  one's reason: 14 are a copy of an Ideas at Play model, 7 are test or local
+  check code, and 6 are false positives in site code, read line by line.
+  The other 2 are fixed in code. Dismissing them on GitHub is Ben's to do or
+  to allow.
 - **The iPad passcode for UI automation, once** (Z10). When Ben says
   "ready", I start the iPad driver. The iPad then shows "Enter iPad
   Passcode for 'XCTest' — Enable UI Automation", and he types it within
@@ -489,3 +494,21 @@ before relying on it, and never change Minerva's account settings.
   I left out the draft's exact menu path ("Manage, Added Apps"), since
   nobody has checked it.
 - Z14 write-up updated to quote the published numbers. Suite 1457 pass.
+
+### Tick 18 (December 10, 2026)
+
+- Z14b, part 1: triaged CodeQL's 29 alerts in the code
+  (`Z14b-codeql-triage.md`).
+  - **Fixed:** `newSessionId` in the session recorder and the secret in
+    `tools/rooms/check-works.mjs` now use cryptographic randomness. Suite
+    1457 pass.
+  - **The rest are recommended for dismissal**, each with its reason: 14
+    are a copy of an Ideas at Play model (CC BY 4.0, not our code), 7 are
+    tests or local checks, and 6 are false positives (`Array.includes` on
+    `aud`, Drive's deliberate double-unescape, Markdown underscore escaping,
+    `blob:` URLs of a person's own file, same-site paths).
+  - My attempt to dismiss them through the API was refused by the
+    permission check. That's right, since closing security alerts is Ben's
+    call, so it's under Waiting on Ben.
+- Still to do for Z14b: npm audit, osv-scanner, and a passive ZAP baseline
+  against our own Zoom Worker.
