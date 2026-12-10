@@ -2176,3 +2176,7 @@ His Google sign-in from 3 PM has expired, and the account chooser needs his own 
 7. **End breakouts mid-room** ending app-made calls.
 
 All of these are one sitting with Ben at the Mac: one Google click, then I drive the rest.
+
+**Tick L2-59 (December 9). The C1 gaps are closed and merged** (no deploy). Every on-screen "main room" is now "main call", including the template's Cohort Prep note, re-synced into curriculum-lib.js. A room given its own extra minutes keeps running on its own stage, on its card, and on the main call's rooms view, with its own clock. Suite 1411/1411.
+- **Unverified in a call:** the flip at a room's own zero on a cohort's main stage, which waits on the leader's next stage send, about 15 seconds.
+- **Small remainders:** the debrief kicker "The rooms, back together" and "N of M marked" while one room runs on.

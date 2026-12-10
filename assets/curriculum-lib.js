@@ -25,7 +25,7 @@
     prep: {
       template: "questions",
       room: "Show your app's address, or where setup stopped.",
-      watch: "Visit each room; bring anyone still stuck back to the main room.",
+      watch: "Visit each room; bring anyone still stuck back to the main call.",
       questions: [
         {"kind": "short", "prompt": "What do you hope your app will do for someone?"},
         {"kind": "scale", "prompt": "How ready do you feel to build?", "choices": ["Not ready yet", "Ready to build"], "points": 5},
