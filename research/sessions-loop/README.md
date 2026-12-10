@@ -1656,7 +1656,7 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
 - [ ] ~~**C3.**~~ *(Ben, December 9: not now. Left in the backlog.)* Voice notes both ways, recorded in a popup.
 - [x] **C4.** *(Verified December 9: in a real call the room line read "0 of 0 in the call, Also in the call: Ben Wilkoff" from Meet's own participant list.)* Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
-- [ ] **C5.** *(Ben, December 9: build it, after C1.)* A room shows its screen on the main stage, across two calls.
+- [x] **C5.** *(Verified in a real call December 9 with Ben's screen pick; see tick L2-62.)* *(Ben, December 9: build it, after C1.)* A room shows its screen on the main stage, across two calls.
 - [x] **C6.** Open the cited Google sources and confirm them, and confirm `spaces.create` on a personal Google account. *(Done December 9: the sources are quoted in BREAKOUT-CONNECTIONS.md, "Sources confirmed", and spaces.create on a personal account was confirmed live.)*
 
 ### D. Left from the December 5 handoff
@@ -2199,3 +2199,14 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - C5, a room showing its screen, needs his pick in Chrome's screen-share dialog;
   - D4, the near-limit warning, needs a file near Drive's 200-revision limit;
   - D5, re-filming the video.
+
+**Tick L2-62 (December 9, evening). C5 verified across two calls** (main qpb-nrnw-oor, room pbw-mger-rwx).
+- **Share:** the learner's room card in the room's own Meet call had "Share our screen", which opened "Share Room 1's screen". Ben chose a tab, and the window read "Room 1's screen is ready. Your leader puts it on the stage."
+- **Leader after the call back:** Room 1 read "Their screen", with "Put up Room 1's screen". Pressing it put "Room 1's screen" on the main stage, streaming the shared tab live, with "Back to the rooms" and "Take it down".
+- **The window outlives the call:** the room's call had ended at zero (C1), and the share kept streaming, as designed.
+- **Stop:** Ben pressed Stop sharing, and the main stage became "Room 1, Room 1 stopped sharing" with no one pressing anything.
+- **Small fixes found:**
+  1. "Put up Room 1's screen" shows twice (the section button and the row link).
+  2. The rooms card on the stage said "Nothing marked to show" while that room was sharing.
+  3. A panel reflow moved the button under the first press.
+- **Cleanup:** End activity, both left, and tabs closed. The share window was stopped by Ben.
