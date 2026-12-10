@@ -76,12 +76,27 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       learner.
 - [ ] Z8. Hello panel: our panel loads as a Zoom App in a real meeting, knows
       the meeting and the person's role.
-- [ ] Z9+. Features in the order Z6 ranks them, each verified in a real
-      meeting.
+- [ ] Z9. Step 1, two people and one session: `assets/platform.js` (Meet
+      half unchanged, Zoom half new), the room page in the Zoom App, a leader
+      and a learner seeing the same slide, the browser Web App and Guest Mode
+      measured.
+- [ ] Z10. Step 2, bring everyone in: Collaborate mode, the invitation to
+      all, and what a learner without the app sees.
+- [ ] Z11. Step 3, asking and the board in Zoom's panel and popped out.
+- [ ] Z12. Step 4, breakouts with Zoom's own rooms (Ben's choice).
+- [ ] Z13. Step 5, records: attendance on a free host; what the paid
+      Minerva account adds, only if Minerva allows the app.
+- [ ] Z14. Request to Share, started now (Ben's choice): the privacy policy
+      and security answers Zoom asks for, drafted for Ben to read, and the
+      request filed only with his yes.
 
 ## Waiting on Ben
 
 (none open)
+
+Answered December 10, 2026, on Z6: **Build steps 1-5 (Recommended)**;
+breakouts with **Zoom's own rooms (Recommended)**; and **Start Request to
+Share now**.
 
 Answered December 10, 2026: Ben said yes to Zoom's Marketplace Terms of Use
 and, separately, to Zoom's API License and Terms of Use.
