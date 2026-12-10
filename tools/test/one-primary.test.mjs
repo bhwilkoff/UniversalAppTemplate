@@ -124,7 +124,7 @@ test('the breakouts list keeps its actions in one place: under the heading, abov
     const kids = box.children;
     const acts = kids.findIndex((n) => n.classList.contains('breakouts-acts'));
     const list = kids.findIndex((n) => n.classList.contains('breakouts-rooms'));
-    assert.ok(acts > 0 && kids[0].localName === 'h3', 'the actions come right after the heading');
+    assert.ok(acts > 0 && kids[0].classList.contains('breakouts-state'), 'the actions come right after the rooms\' state line');
     assert.ok(list > acts, 'the rooms come after the actions, so a room’s lines never push them');
     const row = kids[acts];
     if (st.rooms) {

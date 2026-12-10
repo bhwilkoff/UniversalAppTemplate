@@ -88,3 +88,14 @@ test('slides step from the bar’s Next and the thumbnails, with no Previous and
   assert.deepEqual(K.actions('slides', { slide: { at: 0, count: 4 } }), []);
   assert.doesNotMatch(read('assets/part-card.js'), /'Previous slide'/);
 });
+
+// Rule 6 (H4, December 9, 2026): a rooms part keeps one heading while the
+// rooms run or come back; their state is a line, never a second heading, and
+// the frame has no chip repeating it.
+test('rooms states are lines under the one heading, with no repeating chip', () => {
+  const read = (f) => readFileSync(new URL('../../assets/' + f, import.meta.url), 'utf8');
+  for (const f of ['breakouts.js', 'open-room.js']) {
+    assert.ok(!/el\('h3', null, [^)]*'(In breakouts|Coming back)'/.test(read(f)), f + ' draws a rooms state as a heading');
+  }
+  assert.ok(!/text: 'In breakouts'|text: 'Coming back'/.test(read('addon.js')), 'the frame still has a rooms chip');
+});

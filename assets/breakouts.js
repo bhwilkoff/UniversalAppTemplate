@@ -1174,7 +1174,7 @@
       // a pressed button is never room-wide (ADDON-DESIGN.md, Controls in
       // the panel, rule 14; real call, December 4, 2026).
       if (st.rooms && !over) {
-        box.appendChild(el('h3', null, 'In breakouts'));
+        box.appendChild(el('p', 'breakouts-state', 'In breakouts'));
         track(st, presence);
         var leftMs = (Date.parse(st.rooms.ends_at) || Infinity) - Date.now();
         // At thirty seconds left the call back becomes immediate; draw again then
@@ -1205,7 +1205,7 @@
           if (!box.querySelector('select:focus, input:focus')) draw();
         }, 15000);
       } else if (over || st.together || o.groups().some(function (g) { return g.breakout; })) {
-        box.appendChild(el('h3', null, over || st.together ? 'Coming back' : 'Breakouts are over'));
+        box.appendChild(el('p', 'breakouts-state', over || st.together ? 'Coming back' : 'Breakouts are over'));
         clearInterval(stepTimer);
         // Where Call everyone back was, words; End breakouts at the row's
         // other end, so a second press lands on nothing (rule 14).

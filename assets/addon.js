@@ -1946,8 +1946,8 @@
       var rc = PK.recordChip({ started: begun(part), recording: !!S.recording, canRecord: !!root.querySelector('[data-sig-rec-open]') });
       if (rc) chips.push(rc);
       if (S.callRun) chips.push({ text: lib.sessionName(S.session.number, S.cohort) + ' again', on: true });
-      if (st.rooms) chips.push({ text: 'In breakouts', on: true });
-      if (st.together) chips.push({ text: 'Coming back', on: true });
+      // No In breakouts or Coming back chip: the clock and the stage words
+      // already say the rooms are running (One card, one button, rule 1; H4).
     }
     var info = slideInfo();
     var list = S.list || [], at = part ? list.indexOf(part) : -1;

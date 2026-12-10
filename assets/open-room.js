@@ -1151,7 +1151,7 @@
       var box = el('section', 'p2-group open-breakouts');
       if (ph.phase === 'running' && BR) {
         watchMeet();
-        box.appendChild(el('h3', null, 'In breakouts'));
+        box.appendChild(el('p', 'breakouts-state', 'In breakouts'));
         // The actions sit under the heading, above the rooms, in one order
         // (ADDON-DESIGN.md, Controls in the panel, rule 14), as in a cohort's.
         var leftMs = bk.endsAt ? bk.endsAt - now : Infinity;
@@ -1171,7 +1171,7 @@
         var sf = relaySendBox(false, bk);
         if (sf) box.appendChild(sf);
       } else if (ph.phase === 'back' && BR) {
-        box.appendChild(el('h3', null, 'Coming back'));
+        box.appendChild(el('p', 'breakouts-state', 'Coming back'));
         // Where Call everyone back was, words; End breakouts at the row's other end.
         var still = ((hostR && hostR.here) || []).reduce(function (n, ids) { return n + ids.length; }, 0);
         var a2 = el('div', 'actions breakouts-acts is-back');

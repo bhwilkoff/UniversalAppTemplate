@@ -2286,3 +2286,12 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - Now the status line and the retry row sit right under Send to breakouts, with one of each at a time.
   - New check: tools/test/launch-status-place.test.mjs, seen failing on the old code.
 - **Still seen while rooms run:** a "Breakout rooms" heading over an "In breakouts" heading, the In breakouts chip saying the same thing in the frame, and the frame wrapping to three lines. Left for the next pass.
+
+**Tick L2-67 (December 9). Rooms running: one heading, no repeating chip.**
+- **Rule first:** ADDON-DESIGN.md "One card, one button", rules 1 and 6 amended:
+  - a rooms part keeps one heading, Breakout rooms, in every state;
+  - In breakouts, Coming back, and Breakouts are over are a line under it;
+  - the frame has no chip repeating them (the clock is the rooms' time and the stage words say so).
+- **Built** in both panels (breakouts.js, open-room.js), with the chips gone from addon.js.
+- **Checks:** one-card-one-button.test.mjs has a new check, seen failing on the old code. one-primary's pinned heading is now the state line. Suite 1437/1437.
+- **Not yet seen in a real call:** checked on the next rooms launch.
