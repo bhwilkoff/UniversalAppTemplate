@@ -399,3 +399,21 @@ before relying on it, and never change Minerva's account settings.
   that fails too the link sits selected in a box for Cmd+C. Suite 1457
   pass. Needs a look in the next meeting.
 - Meeting ended for all; the client is back on Minerva.
+
+### Tick 14 (December 10, 2026)
+
+- Z10, part 2: bringing everyone in.
+  - In the draft app: added `sendAppInvitationToAllParticipants` (7 APIs
+    now), and turned on **Guest mode** with "Ability to test guest mode",
+    so people without the app can use it as guests before it's published.
+  - Room page in Zoom: it loads Zoom's SDK itself, and for the host (or a
+    co-host) it shows **Invite everyone to open this**, which sends Zoom's
+    own invitation. ADDON-DESIGN.md "In Zoom" rule 9. Suite 1457 pass.
+  - What can't be checked on this Mac: a second person in the **desktop**
+    client. Only one Zoom desktop client runs here, and the second account
+    (Minerva's) is managed by Minerva, where our unpublished app isn't
+    allowed without asking. So Zoom's invitation and Collaborate prompt
+    reaching a second desktop user waits on either Request to Share or a
+    second device. The browser path (the link) is already verified.
+- Next tick: check the copy fallback and the host's invite button in a
+  meeting; the second-desktop question goes to Ben.

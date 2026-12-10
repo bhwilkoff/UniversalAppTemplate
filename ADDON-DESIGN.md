@@ -963,3 +963,8 @@ not Meet's side panel plus a main stage everyone shares.
    device only, the same way a typed name is.
 8. **Words say where it runs:** in Zoom, "Run your own" reads "Free in a
    Zoom meeting or any Google Meet call."
+9. **The host invites everyone in** with **Invite everyone to open this**
+   under the stage, which sends Zoom's own invitation
+   (`sendAppInvitationToAllParticipants`). People with the Zoom app get
+   Zoom's prompt; guests open it in Guest Mode; browser joiners still need
+   the link (rule 5).

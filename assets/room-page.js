@@ -49,6 +49,31 @@
       else legacy();
     });
     document.querySelector('[data-room-size]').insertAdjacentElement('afterend', share);
+    // The host invites everyone in the meeting to open the app (Zoom's own
+    // invitation; ADDON-DESIGN.md, "In Zoom", rule 9). Only Zoom's SDK can
+    // send it, so this page asks Zoom itself.
+    var sdk = document.createElement('script');
+    sdk.src = 'https://appssdk.zoom.us/sdk.min.js';
+    sdk.onload = function () {
+      var Z = window.zoomSdk;
+      if (!Z) return;
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants'] }).then(function () {
+        return Z.getUserContext();
+      }).then(function (u) {
+        if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
+        var invite = document.createElement('button');
+        invite.type = 'button'; invite.className = 'room-stage-size room-share-link';
+        invite.textContent = 'Invite everyone to open this';
+        invite.addEventListener('click', function () {
+          invite.disabled = true;
+          Z.sendAppInvitationToAllParticipants().then(function () { invite.textContent = 'Invitation sent'; }, function (e) {
+            invite.textContent = 'Zoom did not send it: ' + ((e && e.message) || 'refused');
+          }).then(function () { setTimeout(function () { invite.disabled = false; invite.textContent = 'Invite everyone to open this'; }, 4000); });
+        });
+        share.insertAdjacentElement('beforebegin', invite);
+      }).catch(function () {});
+    };
+    document.head.appendChild(sdk);
   }
   var root = document.querySelector('[data-addon]');
   // The panel first: it makes this browser's room key, which the stage in
