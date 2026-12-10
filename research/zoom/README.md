@@ -44,7 +44,7 @@ Started December 10, 2026. Ben asked:
 
 Research (each its own file in `research/zoom/`):
 
-- [ ] Z1. Inventory every Meet feature we have (from `ADDON-DESIGN.md`,
+- [x] Z1. Inventory every Meet feature we have (from `ADDON-DESIGN.md`,
       `PLAN-DESIGN.md`, `SESSION-DESIGN.md`, the breakouts, open rooms, Drive
       session file, board, slides, models, video, recording, captions,
       attendance, phones room page, calendar) into `ZOOM-PARITY.md`: one row
@@ -95,3 +95,16 @@ Answered December 10, 2026:
   person on the web client in a Chrome profile is the fallback.
 
 ## Tick log
+
+### Tick 1 (December 10, 2026)
+
+- Z1 done: `ZOOM-PARITY.md` lists 60 rows in eight groups (getting in, the
+  stage, asking, working together, breakouts, records, planning, seeing
+  inside) plus a Zoom-only section. A code search found the Meet SDK used for
+  only nine calls (panel and stage frames, start/end activity, meeting info,
+  messages between frames); everything live rides our own Supabase realtime
+  and Workers, and the Meet REST API only makes breakout calls and reads
+  attendance, recordings, and transcripts. The seam Zoom has to fill is five
+  things: a panel, a shared stage, a message between them, who is in the call
+  with their role, and the calls the panel makes.
+- Z2 started in a background agent (writes `Z2-zoom-platform.md`).
