@@ -2249,3 +2249,23 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Built:** the two-line frame; Next always reads Next, with Slide 2 of 3, Point 3 of 4, or the next part's title under it; between the notes and the run of show, only the part's own controls and Everyone when it has something, else "4 of 9 here"; What everyone sees (Learners see and the panel's own stage) from the stage's words; Pre-class work in People; the session's name and Run another session in the panel's menu; rooms with "2 rooms" and "10 minutes" beside their boxes and More options; Showing with who presents first and Feature someone folded; the board part's controls following the stage.
 - **Seen:** `tools/test/fixtures/panel-render.mjs` drew the real cohort panel (against `fake-hub.js`) and an open room's (against the real room logic) at 360 by 640, before and after, in `H-after/` and `H-after/before/`.
 - **Still to see in a real call:** the frame at Meet's real width with a long title, What everyone sees with a main stage open, the panel's menu opening inside Meet's frame, the rooms part launching from the new form, and the board part with slides.
+
+**Tick L2-65 (December 9). H4, first real call** (inh-qswu-uqw, leader profile, the 15-part demo session).
+- **Passed in Meet's real frame:**
+  - the two-line frame ("13 of 15 · Stage: closed · Open · Record", then "Stage: the question" with Clear once opened);
+  - Next always "Next", with "Open the main stage", the next part's title, or "Slide 2 of 2" underneath;
+  - Writing part: Writing, Close, Everyone with the question card, then the run of show. No stage buttons on the card while the stage is closed.
+  - Rooms part:
+    - one "Breakout rooms" heading;
+    - "1 rooms" / "8 minutes" labels;
+    - the room name and prompt;
+    - Send to breakouts as the one filled button (Next went quiet);
+    - More options folded;
+    - thumbnails and the workbook, then the run of show.
+  - ⋮ menu: session name, Run another session, Show me around.
+  - Pressing the stage words opens "What everyone sees", with Back.
+  - The run of show is unchanged.
+- **Still to see with learners present:** Everyone's one-line count, launching rooms from the new form and More options, the board part with slides, and point-by-point builds.
+- **Found:**
+  - "1 rooms" should be "1 room";
+  - What everyone sees still says "Ask your leader" and "This part's slides" (one press away now, but still our phrases).
