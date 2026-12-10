@@ -4,7 +4,7 @@ compatibility_date = "2026-10-01"
 workers_dev = true
 
 [vars]
-ORIGINS = "https://humanshaped.org"
+ORIGINS = "https://humanshaped.org https://humanshaped-zoom.benwilkoff.workers.dev"
 
 [[durable_objects.bindings]]
 name = "SESSION"

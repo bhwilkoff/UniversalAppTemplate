@@ -76,7 +76,7 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       learner.
 - [ ] Z8. Hello panel: our panel loads as a Zoom App in a real meeting, knows
       the meeting and the person's role.
-- [ ] Z9. Step 1, two people and one session: `assets/platform.js` (Meet
+- [x] Z9. Step 1, two people and one session: `assets/platform.js` (Meet
       half unchanged, Zoom half new), the room page in the Zoom App, a leader
       and a learner seeing the same slide, the browser Web App and Guest Mode
       measured.
@@ -92,7 +92,17 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-(none open)
+- **Z14 Request to Share** (from `Z14-request-to-share.md`, section 5):
+  - the company name on the form (the terms say Learning is Change, Inc.)
+  - turning on GitHub's free CodeQL and Dependabot for the site repo
+  - whether the security write-up says openly that an AI agent writes the
+    code, one person reviews it, and there's been no pen test
+    (recommended: yes)
+  - two-factor sign-in on GitHub, Cloudflare, Supabase, and Zoom
+  - the numbers: 72-hour breach notice, fix times of 2, 7, and 30 days,
+    30 days to answer access requests, and 16 as the age floor
+  - the final yes to file
+  Asked in chat as multiple choice.
 
 Answered December 10, 2026, on Z6: **Build steps 1-5 (Recommended)**;
 breakouts with **Zoom's own rooms (Recommended)**; and **Start Request to
@@ -271,3 +281,51 @@ before relying on it, and never change Minerva's account settings.
     asking and the board, Zoom's own breakouts, then records. About 8 to 12
     ticks, each ending in a real two-person meeting.
   - Three decisions asked of Ben.
+
+### Tick 11 (December 10, 2026): two people, one session in Zoom (Z9 verified)
+
+- Built:
+  - `assets/platform.js`: `HSPlatform.zoomCode(meetingID)` makes a
+    Meet-shaped room code starting with "z". Test
+    `platform-zoom-code.test.mjs`: 4 pass, and a negative control fails.
+  - `/zoom/` now asks Zoom for the meeting and opens `/room/?<code>&in=zoom`;
+    `/zoom/?diag` keeps the report page.
+  - ADDON-DESIGN.md "In Zoom" (4 rules).
+  - Allowed domains in the app: the rooms Worker, Supabase, and Google Fonts.
+- **First run failed, and why:** inside Zoom the room page said "The room
+  cannot be reached right now". The rooms and session-relay Workers allow
+  only `https://humanshaped.org` in ORIGINS. Added the Zoom Worker's
+  address to both and redeployed. After that the room connected.
+- **Measured, real meeting 736 5266 6613 on the free account:**
+  - Leader on desktop client 7.2.5: More, Apps, Human Shaped Dev, then the
+    room lobby. Typed a name and pressed Start one myself. The leader's
+    panel ran inside Zoom (Session, Tools, People), and the stage read "The
+    session is about to begin. With Ben."
+  - Learner on the browser Web App in the test profile, as a guest ("Test
+    learner", waiting room, admitted by the host). **The Web App has no
+    Apps at all for a guest.** Its More menu has only Show Captions,
+    Whiteboards, Settings, and Stop Incoming Video. That settles the open
+    question: browser joiners never see the Zoom App.
+  - The fallback works: the learner opened `humanshaped.org/room/?zaj-elaa-yvt`
+    (the code for that meeting) in another tab, joined the same room, and
+    the leader's panel showed "1 open".
+  - The leader put up instructions from inside Zoom ("Hello from Zoom:
+    everyone sees this"), and the learner's tab showed them.
+  - Ended the meeting for all and switched the client back to Minerva.
+- Design findings for the next steps:
+  - In Zoom's side panel (about 350 px wide) the room page gives the panel
+    almost no height: the stage takes it, and the main button sits under
+    the fold. Popped out and maximized, it lays out like Meet (stage left,
+    panel right) and works well. Fix: in a narrow Zoom panel, the panel
+    comes first and the stage shrinks (Z10).
+  - The learner's panel says "Run your own. Free in any Google Meet call,
+    from Activities", which is wrong in Zoom (Z10).
+  - The leader typed a name that Zoom already knows (`screenName`); prefill
+    it (Z10).
+  - Browser joiners need the room's link; the leader's panel should offer
+    "Share the link in chat" in Zoom (Z10).
+  - The meeting title bar showed "Meeting 40-minutes" on the free host.
+- Z14 drafted by a background agent: `Z14-request-to-share.md`. What
+  Zoom's form needs (with sources), drafts of every answer, privacy policy
+  gaps as exact paragraphs (not applied), and a $0 scanner plan. Ben's
+  answers are needed before filing; asked under Waiting on Ben.
