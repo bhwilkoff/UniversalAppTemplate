@@ -1722,10 +1722,10 @@ Ben: "The next real scope of work is to continually refine the Sessions tab of t
 - [x] **H2.** *(Ben chose December 9: "A: One card, one button". Small fixes he chose: "Rewrite stale speaker notes", "Board part's conflicting state", "Label the rooms form's number boxes". Not chosen: marking skipped parts. His added words, verbatim: "Please look for further simplification of the sidebar with icons and other good design elements. The whole thing should feel cohesive and no feature should distract or be incomprehensible to the leader.")* Proposals: two or three ways to streamline the tab, as pictures (mockups rendered and looked at), with what each removes, moves, or renames. Ask Ben as multiple choice.
 - [x] **H3.** *(Built December 9 and checked offline in `H-after/`; the stale demo notes, a DB row change, are left for H4.)* Design rule first (ADDON-DESIGN.md), then build the chosen design, both paths, one panel.
 - [x] **H4.** *(Verified in three real calls on December 9, L2-65 to L2-68: frame, Next, writing, rooms before, during, and after, Everyone with a learner, board over slides, the ⋮ menu, and What everyone sees. Two bugs were found and fixed on the way.)* Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
-- [ ] **H5.** Keep refining (Ben: "continually refine"):
+- [x] **H5.** *(The list below was worked through and seen in real calls, December 9, L2-69 to L2-73.)* Keep refining (Ben: "continually refine"):
   - ~~Next says "Slide 2 of 2" while the board covers the slides~~ (fixed and seen in a call, L2-70);
   - ~~point-by-point builds unseen in a call~~ (seen, L2-71);
-  - Everyone's "4 of 9 here" line is unseen in a cohort with members.
+  - ~~Everyone's "4 of 9 here" line unseen~~ (seen, "1 of 2 here", L2-73).
 
 ### Loop 2 tick log
 
@@ -2337,3 +2337,12 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - a one-slide part shows a "Slides" heading with nothing under it (no thumbnails for one slide), an empty heading against rule 6;
   - a learner's queued "Ready to show" stays across calls of the same session, which may be right, since learners queue before class.
 - **Not yet seen live:** the delete fix, to check after Meet's panel cache.
+
+**Tick L2-73 (December 9). H5: Take it back now reaches the leader** (jfg-kqcj-hqz, test cohort session 2, benhstest1 through Join here too).
+- **The flow:** the learner pressed Show my work (Share my screen). The leader's card showed "benhstest1, Ready to show" under "1 of 2 have Human Shaped open".
+- **The fix holds:** the learner pressed Take it back, and within about 4 seconds the row left the leader's card and Everyone folded to the one line "1 of 2 here". The L2-72 delete fix works, and rule 3's one-line count is seen.
+- **Decided, not changed:** the "Slides" heading on a one-slide part keeps its ⋮, which holds the slide actions, the same pattern as every part kind. It isn't an empty heading.
+- **Noted:**
+  - a learner's address check said "Checking the address…" for more than 8 seconds on an app host that sleeps between visits (onrender), while Share my screen worked at once;
+  - the test part was deleted and session 2's call link restored.
+- **H5's list is done.** Refinement continues as Ben uses it.
