@@ -37,6 +37,23 @@ Started December 10, 2026. Ben asked:
 - Creating accounts, installing the Zoom app, and anything with a password or
   code are Ben's (asked under Waiting on Ben, multiple choice, recommendation
   first). The loop keeps researching while it waits.
+- **Build from the whole design (Ben, December 10, 2026).** "The whole point
+  of a session is that we are looking at the main stage together," and "most
+  of the question-answering and responses are in the learner sidebar as
+  well." Before any Zoom feature, read ADDON-DESIGN.md's sections for both
+  the leader and the learner for that verb (The shape, Rules, The main stage
+  is shared, the learner's panel sections, Asking, See the answers after
+  answering, Show your work, Learners see) and its row in `ZOOM-PARITY.md`.
+  Every person needs **both** a large stage of their own that takes their
+  input (the main thing on their screen, never in the sidebar) **and** their
+  panel beside it (the leader's Session, Tools, People; the learner's one
+  view where they answer, propose, show their work, ask the leader). The
+  panel keeps the design refined in Meet; a Zoom-only control goes where
+  Meet keeps the same verb, never as a row on top.
+- **Parity at three levels** (`cross-platform-parity-discipline`): each verb
+  in `ZOOM-LEDGER.md` is reachable, works, or parity, for the leader and for
+  the learner, and a cell moves only on a real meeting seen from that side.
+  Native surfaces first (`native-platform-first`).
 - Only my own windows; never record or capture the display.
 - Sip, don't chug: one background agent at most.
 
@@ -80,6 +97,16 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       half unchanged, Zoom half new), the room page in the Zoom App, a leader
       and a learner seeing the same slide, the browser Web App and Guest Mode
       measured.
+- [ ] **Z16. The Zoom port ledger and the stage surface (first, before more
+      building).** (a) `ZOOM-LEDGER.md`: every leader verb and every learner
+      verb from ADDON-DESIGN.md, three levels each in Zoom today; fix parity
+      row 3.10 (reactions are on the stage, not the panel). (b) Measure, Mac
+      as leader and iPad as learner, which Zoom surface gives each person a
+      large interactive stage plus their panel: Immersive (does a learner get
+      their own interactive copy?), the app popped out wide (stage left,
+      panel right), Collaborate. (c) Rewrite ADDON-DESIGN "In Zoom" for the
+      leader's and the learner's view from (a) and (b). (d) Build to it, each
+      verb checked from both sides in a real meeting.
 - [ ] **Z15. A whole session runs in Zoom (Ben, December 10, 2026: "I really
       like to see the actual meetings start to work in Zoom and for you to
       actually build the functionality we need in order to have a session
