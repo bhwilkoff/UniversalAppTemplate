@@ -25,6 +25,10 @@
   <link rel="stylesheet" href="/assets/site.css?v=20261209h4c">
   <script>
     (function () {
+      // A room's address typed without its "?" (humanshaped.org/room/abc-defg-hij)
+      // goes to the room, as the stage prints it with one (D3, December 9, 2026).
+      var rm = /^\/room\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?$/i.exec(location.pathname);
+      if (rm) { location.replace('/room/?' + rm[1].toLowerCase()); return; }
       var q = location.search, t = null;
       if (/[?&]dark\b/.test(q)) t = 'dark'; else if (/[?&]light\b/.test(q)) t = 'light';
       else { try { t = localStorage.getItem('hs-theme'); } catch (e) {} }

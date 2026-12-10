@@ -1664,7 +1664,8 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 
 - [x] **D1.** "Each part its own board" (Ben, December 5). *(Verified December 9 in call zqd-ortv-bja: two Draw together parts opened their own boards, Two columns and then Timeline. Marks carrying across boards were not tried.)*
 - [x] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5). *(Verified live December 9: the leader's chip read "1 open" with one learner tab.)*
-- [ ] **D3.** Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
+- [x] **D3.** *(Seen in a real call, December 9, L2-77.)* Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
+- [ ] **H7.** Open room question part: no Ask it again after Close, and Close on the card beside the bar's Close the question (found in L2-77).
 - [ ] **D4.** Live test of the Drive records' near-limit warning.
 - [ ] **D5.** *(Ben, December 9: "Another day".)* After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
 
@@ -2366,3 +2367,19 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 **Tick L2-76 (December 9). H6 seen on a real stage** (inr-kkug-ugh, demo part 5, slide 5).
 - The repository slide showed the three newest commits with their titles whole, each wrapping to two lines, for example "Teaching: the Prep move is device-neutral (open it on another device), never 'your own phone', bhwilkoff".
 - No mid-word cut. H6 is checked off.
+
+**Tick L2-77 (December 9). D3 seen in a real call** (raq-fpvu-jns, an open room on "(delete me) Loop 2 plan test", one learner tab at /room/?raq-fpvu-jns in the test profile).
+- **Counts:**
+  - The host's chip read "1 open" and the meter "0 of 1 answered", then "1 of 1 answered" with a full bar.
+  - That is D2's wording (Ben, December 5), which replaced tick 76's "1 tab open" and keeps the tooltip saying it counts tabs, not people.
+- **The learner's line:**
+  - With a picked answer up and the question closed, the learner's panel said "One answer is on the stage."
+  - While the question was open it stayed quiet, as designed: the line shows only when nothing asks them for anything.
+- **Fixed:**
+  - The stage prints the room address with a "?" (humanshaped.org/room/?raq-fpvu-jns). Typed without it, the address showed "There is no page at this address".
+  - 404.html now forwards /room/<a Meet code> to the room.
+  - Check: room-address-forward.test.mjs, seen failing on the old page. Suite 1444/1444.
+- **Found, filed as H7:**
+  - In an open room, once the part's question is closed, its section leaves the card with no Ask it again, which the cohort panel offers.
+  - The open card shows Close and the bar's filled Close the question at once, two buttons for one action.
+- **Loose end:** a blank new tab is left in the test profile's window; its tab group closed before I could close it.
