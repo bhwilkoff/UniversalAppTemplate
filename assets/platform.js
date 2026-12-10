@@ -20,8 +20,8 @@
   // a UUID): "zz" and eight letters from a fixed hash, so it never equals a
   // meeting's code (whose second letter stays near "a" for real meeting
   // numbers) and every app in the same Zoom room lands in the same room.
-  function zoomBreakoutCode(roomId) {
-    var s = String(roomId == null ? '' : roomId).trim();
+  function hashCode(prefix, id) {
+    var s = String(id == null ? '' : id).trim();
     if (!s) return null;
     var h = 2166136261 >>> 0, h2 = 5381 >>> 0;
     for (var i = 0; i < s.length; i++) {
@@ -31,11 +31,16 @@
     }
     var n = BigInt(h) * 4294967296n + BigInt(h2), out = '';
     for (var j = 0; j < 8; j++) { out = A[Number(n % 26n)] + out; n = n / 26n; }
-    var c2 = 'zz' + out;
+    var c2 = prefix + out;
     return c2.slice(0, 3) + '-' + c2.slice(3, 7) + '-' + c2.slice(7);
   }
+  function zoomBreakoutCode(roomId) { return hashCode('zz', roomId); }
+  // The main meeting's UUID, which every role reads on every client; the
+  // meeting number (zoomCode) is refused to participants on mobile
+  // (measured December 10, 2026: code 80012, require_meeting_role).
+  function zoomMeetingCode(meetingUUID) { return hashCode('zy', meetingUUID); }
   function inZoom() { return !!(root.zoomSdk && typeof root.zoomSdk.config === 'function'); }
-  var lib = { zoomCode: zoomCode, zoomBreakoutCode: zoomBreakoutCode, inZoom: inZoom };
+  var lib = { zoomCode: zoomCode, zoomBreakoutCode: zoomBreakoutCode, zoomMeetingCode: zoomMeetingCode, inZoom: inZoom };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.HSPlatform = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

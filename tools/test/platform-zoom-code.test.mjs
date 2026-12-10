@@ -43,3 +43,14 @@ test('a breakout code never equals a meeting code for real meeting numbers', () 
     assert.notEqual(P.zoomCode(id).slice(0, 2), 'zz');
   }
 });
+
+test('a Zoom meeting UUID makes a Meet-shaped code starting with zy, apart from rooms and numbers', () => {
+  const m = P.zoomMeetingCode('d4nTca8OQniPmEzdPpaZDw==');
+  assert.match(m, CODE);
+  assert.equal(m.slice(0, 2), 'zy');
+  assert.equal(m, P.zoomMeetingCode(' d4nTca8OQniPmEzdPpaZDw== '));
+  assert.notEqual(m, P.zoomMeetingCode('d4nTca8OQniPmEzdPpaZDx=='));
+  assert.notEqual(m, P.zoomBreakoutCode('d4nTca8OQniPmEzdPpaZDw=='));
+  assert.equal(P.zoomMeetingCode(null), null);
+  for (const id of ['74926846903', '99999999999', '123456789']) assert.notEqual(P.zoomCode(id).slice(0, 2), 'zy');
+});

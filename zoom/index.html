@@ -18,7 +18,7 @@
 <dl id="facts"><dt>Status</dt><dd id="status">Starting</dd></dl>
 <pre id="log" hidden></pre>
 <script src="https://appssdk.zoom.us/sdk.min.js"></script>
-<script src="/assets/platform.js?v=20261210z6"></script>
+<script src="/assets/platform.js?v=20261210z7"></script>
 <script>
 (async () => {
   const facts = document.getElementById('facts');
@@ -33,20 +33,21 @@
     // one frame (ADDON-DESIGN.md, "In Zoom"). ?diag keeps this page to read.
     if (!/[?&]diag\b/.test(location.search)) {
       try {
-        const m = await zoomSdk.getMeetingContext();
-        const code = HSPlatform.zoomCode(m && m.meetingID);
+        // Every role reads the meeting's UUID; inside a breakout room the main
+        // meeting's is parentUUID. The meeting number is the fallback only.
+        let u = null;
+        try { u = await zoomSdk.getMeetingUUID(); } catch (e) {}
+        let code = HSPlatform.zoomMeetingCode(u && (u.parentUUID || u.meetingUUID));
+        if (!code) { const m = await zoomSdk.getMeetingContext(); code = HSPlatform.zoomCode(m && m.meetingID); }
         // The room asks a newcomer's name; Zoom already knows it, so it starts
         // filled in (kept on this device only, as a name typed there is).
         try {
           if (!localStorage.getItem('hs-room-name')) {
-            const u = await zoomSdk.getUserContext();
-            if (u && u.screenName) localStorage.setItem('hs-room-name', String(u.screenName).slice(0, 60));
+            const uc = await zoomSdk.getUserContext();
+            if (uc && uc.screenName) localStorage.setItem('hs-room-name', String(uc.screenName).slice(0, 60));
           }
         } catch (e) {}
-        // Opened inside a Zoom breakout room, Zoom still gives the main
-        // meeting's number; the room's own id comes from getMeetingUUID.
-        let room = null;
-        try { const u = await zoomSdk.getMeetingUUID(); if (u && u.breakoutRoomId) room = HSPlatform.zoomBreakoutCode(u.breakoutRoomId); } catch (e) {}
+        const room = u && u.breakoutRoomId ? HSPlatform.zoomBreakoutCode(u.breakoutRoomId) : null;
         if (code) { try { sessionStorage.setItem('hs-zoom-main', code); } catch (e) {} location.replace('/room/?' + (room || code) + '&in=zoom'); return; }
         say('Zoom gave no meeting number');
       } catch (e) { say('Zoom refused the meeting: ' + (e.message || e)); }

@@ -107,11 +107,6 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
   check code, and 6 are false positives in site code, read line by line.
   The other 2 are fixed in code. Dismissing them on GitHub is Ben's to do or
   to allow.
-- **The iPad passcode for UI automation, once** (Z10). When Ben says
-  "ready", I start the iPad driver. The iPad then shows "Enter iPad
-  Passcode for 'XCTest' — Enable UI Automation", and he types it within
-  about a minute. After that the driver runs Zoom on the iPad without
-  asking again (Archive-Watch IPAD-DESIGN.md, "automation is authorized").
 - **Z14, from the rewrite** (`Z14-request-to-share.md`, now cited to the
   record):
   - Is two-factor sign-in on for the GitHub, Cloudflare, Supabase, Google
@@ -746,3 +741,52 @@ before relying on it, and never change Minerva's account settings.
 - To verify next: the host on desktop plus the browser guest "Test learner"
   in Zoom's web client with their room tab (same name). The guest should
   land in Room 1 by name.
+
+### Tick 29 (December 10, 2026): the invitation on an iPad (Z10, measured)
+
+All measured on Ben's iPad Pro 12.9 (Zoom 7.2.6 mobile), driven by the
+XCUITest driver, with the host on the Mac (free gmail account, meeting
+726 4345 6558).
+
+- The iPad driver now types by tapping the on-screen keyboard (Zoom's
+  fields refuse XCUITest's typeText) and catches short banners with a
+  screenshot loop (`watch.sh`, about one frame every 3 seconds).
+  `zoomus://zoom.us/join?confno=…&pwd=…&uname=…` joins with the passcode,
+  no typing needed.
+- **How the invitation arrives on mobile:** not a pop-up. It is a meeting
+  chat message, shown for about 10 seconds as a banner ("Ben Wilkoff to
+  Meeting group chat · Human Shaped Dev"). In Chat it is a card, "Ben
+  Wilkoff is inviting you to use Human Shaped Dev", with a **View** button.
+  A guest's card adds Zoom's guest-mode notice and the app's Terms and
+  Privacy Policy. Opening Chat the first time also brings iOS's "Allow Zoom
+  to access your photo library?" (answered Don't Allow). The host sees
+  Zoom's Allow prompt for every invitation, not only the first.
+- **Mobile support is off by default.** View said "This app is not
+  supported on mobile device". Ben agreed on December 10 to turn it on:
+  Surface > Zoom Client support > Mobile, with Apple team ID L2G756LY8N and
+  the certification that the app takes no payments on mobile. Saved.
+- **A guest on mobile still can't open it.** The iPad was signed into
+  Ben's Minerva account (not the app's account), and View still said "not
+  supported", even on a new invitation. Zoom's iOS announcement says guest
+  mode is not supported on mobile
+  ([devforum](https://devforum.zoom.us/t/zoom-apps-for-ios/79136)), and
+  Zoom's support article says apps must be installed first
+  ([KB0059804](https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0059804)).
+- **Signed into the app's account, it opens.** Switched the iPad's Zoom to
+  benwilkoff@gmail.com (already added; Google "signing back in", no
+  password), rejoined, chose Stay participant. View opened Human Shaped Dev
+  in the meeting: running context inMeeting, 8 supported APIs.
+- **The room code can't come from the meeting number on mobile.**
+  `getMeetingContext` is refused to a participant there (code 80012,
+  `require_meeting_role`), while `getMeetingUUID` works. Fixed: the room
+  code now comes from the main meeting's UUID (`parentUUID` inside a room,
+  else `meetingUUID`), as `zy`-codes (`HSPlatform.zoomMeetingCode`), so the
+  host and every learner on every client compute the same one. The meeting
+  number stays only as a fallback. Test added (7 pass).
+- So, for now: a learner on a phone or tablet opens the app only when the
+  app is installed on their own Zoom account, which an unpublished app
+  allows only for its own account. Published, any learner can install it;
+  until then, phone and tablet learners use the browser link (Copy link for
+  browser guests). Next: rejoin with the fix, see the room page on the
+  iPad, then the breakout move with the iPad as the learner.
+
