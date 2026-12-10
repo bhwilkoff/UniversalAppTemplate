@@ -191,6 +191,12 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
+- **The Windows PC's Zoom is stuck updating** (since 4:18 PM, December 10):
+  its updater window sits at "Installing updates" and Zoom's program is
+  gone from its folder; the PC is locked, which may be what holds it.
+  Unlocking the PC (which needs you) is the likely fix; until then the
+  desktop learner checks use the iPad.
+
 - Answered December 10, 4:00 PM: press Join for the PC guest (yes); the
   leader's copy while shared shows the stage only (Stage only while shared).
 
@@ -1452,4 +1458,21 @@ meeting.
   before pressing.
 - Ended for all ("Collaboration could not be ended" again, harmless);
   diagnostics off.
+
+### Tick 52 (December 10, 2026, 4:49 to 4:55 PM): third meeting, the sidecar holds the leader's panel
+
+- PC still unusable: Zoom's updater has shown "Installing updates. Do not
+  close this window." since 4:18 PM with no new log and `bin\Zoom.exe`
+  missing; the PC is locked. Left alone (Waiting on Ben).
+- Host only, muted on the preview. Start a session, Allow: the meeting tab
+  showed the stage alone and the sidecar opened at once, but still on an
+  unstarted room. Cause: the sidecar's room came from the meeting number
+  (Zoom refuses it the UUID, so its code starts `z` but not `zy`); the
+  redirect only covered `zy`. Broadened to any main-room code (not `zz`).
+- After one refresh of the sidecar: **the meeting tab showed the stage
+  alone, full width, and the sidecar showed the leader's own panel** ("Your
+  session", "Stage: the welcome", Session/Tools/People, "Write your
+  slides"). This is Ben's "Stage only while shared" working, seen.
+- Next: see the share from a learner (PC once Zoom is back, or the iPad),
+  then a cohort session (Sessions I lead) and the cohort's Breakouts.
 
