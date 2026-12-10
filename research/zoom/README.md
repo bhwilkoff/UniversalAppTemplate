@@ -102,6 +102,11 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
+- **The iPad passcode for UI automation, once** (Z10). When Ben says
+  "ready", I start the iPad driver. The iPad then shows "Enter iPad
+  Passcode for 'XCTest' — Enable UI Automation", and he types it within
+  about a minute. After that the driver runs Zoom on the iPad without
+  asking again (Archive-Watch IPAD-DESIGN.md, "automation is authorized").
 - **Z14, from the rewrite** (`Z14-request-to-share.md`, now cited to the
   record):
   - Is two-factor sign-in on for the GitHub, Cloudflare, Supabase, Google
@@ -421,3 +426,28 @@ before relying on it, and never change Minerva's account settings.
     second device. The browser path (the link) is already verified.
 - Next tick: check the copy fallback and the host's invite button in a
   meeting; the second-desktop question goes to Ben.
+
+### Tick 15 (December 10, 2026): driving the iPad
+
+- Ben: "You have full ability to run tests on all of my devices. If you
+  don't have the context, you need to look in all of my other
+  repositories." Found the bench in his other repos:
+  - `xcrun devicectl list devices` shows the **iPad Pro 12.9** (UDID
+    00008103-…) available and paired.
+  - Duet-Connect's `WalletTourUITests` drives another app by bundle id.
+  - `devicectl device capture screenshot` takes iPad screenshots.
+  - Archive-Watch IPAD-DESIGN.md records the one-time UI-automation
+    passcode.
+- Built a small driver outside every repo (scratchpad `zoomdriver/`,
+  xcodegen, team L2G756LY8N, automatic signing). It's one XCUITest that
+  runs JSON steps against `us.zoom.videomeetings` (activate, tap by label,
+  tap at a point, type, dump the labels), plus `run.sh`. "TEST BUILD
+  SUCCEEDED" for the iPad.
+- Measured: the first runs stop at "Timed out while enabling automation
+  mode". A screenshot shows the iPad asking for its passcode to enable UI
+  Automation. Two runs timed out waiting for it, and I won't keep
+  retrying; it's under Waiting on Ben.
+- The test meeting 749 7370 0044 is still open on the free host, with the
+  session started and the host's **Invite everyone to open this** showing.
+  That's measured: the room page reached Zoom's SDK and read the host
+  role.
