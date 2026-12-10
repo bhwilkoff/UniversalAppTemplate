@@ -1042,3 +1042,28 @@ levels"; Z16 leads the backlog.
   says the matrix is code carry-over and the ledger is the truth.
 - Next: Z16b, measure the stage surface (Immersive; popped out wide;
   Collaborate) with the Mac as leader and the iPad as learner.
+
+### Tick 39 (December 10, 2026): seeing inside Zoom's frame; the hang found
+
+- New meeting 799 2868 3575; the iPad (gmail account) joined as "iPad
+  learner". The redesigned side panel loaded as designed (measured): the
+  lobby is Meet's ("Teach this call together"); after Start a session,
+  "Stage: closed · Open", Before you start with "Main stage · Off · Open",
+  Next: Open the main stage; People has Bring people in. No stage strip, no
+  bar.
+- Open the main stage did nothing, with no message, again and again. Three
+  things were in the way, each found by measuring:
+  1. **Reopening an app from My apps keeps the same running page.** Zoom's
+     app menu (⋯) has **Refresh app**, the only real reload; also **Expand**
+     (`<>`) widens the app over the meeting (a large per-person surface,
+     noted for Z16b).
+  2. Zoom's browser kept HTML for ten minutes; the Zoom host Worker now sends
+     pages `no-store` (scripts and styles keep their version stamps).
+  3. With diagnostics loaded in Zoom (diag.js, only in Zoom; `tools/diag.sh`
+     reads it), the frame said: "Method then is not available in this
+     version of Zoom Apps SDK". **Resolving a Promise with `zoomSdk` makes
+     the Promise call Zoom's "then"** (the SDK answers any property as an
+     API), which never returns, so every Zoom call chained on readiness
+     (Immersive, Invite) hung. Fixed: resolve with a wrapper.
+- People's own **Without the add-on** link is Meet's verb for guests, so the
+  separate Copy link was a duplicate; in Zoom it now names humanshaped.org.
