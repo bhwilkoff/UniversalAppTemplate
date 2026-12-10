@@ -776,3 +776,9 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   - **Drive's file list doesn't use them** for a file type with its own content, which matches the December 2 finding that only shortcut files wear an app's icon.
   - **What does carry the brand:** each save's thumbnail (title, part bars, "Human Shaped session"), seen in grid view. It has no logo mark yet.
 - **December 9, the mark on the preview picture** (Ben: "Add the logo the the preview, but I'd also really like you to research how to get the icon to show correctly for each file"). Each save's picture now draws the site's mark (favicon.svg, 44px) beside "Human Shaped session" (`thumbnail-with-mark.png`). Files pick it up on their next save. The per-file icon research is in `research-file-icons.md` (in progress).
+- **December 9, why the file icon can't show** (`research-file-icons.md`, checked by hand):
+  - **Google's own guide** (enable-sdk, fetched today) says: "Document icons are deprecated. Your application icon appears next to shortcut and third-party shortcut files. A set of standard icons is used for other file types."
+  - **Drive's file icon** comes from one table keyed only by file type, at drive-thirdparty.googleusercontent.com/<size>/type/<mime>. Our type's 64px image is byte for byte the same as a made-up type's (MD5 94789c73…). draw.io's type has its own.
+  - So nothing we set (installs, the Document Icon, file fields) changes it. Real .humanshaped files keep Drive's standard icon.
+  - The preview picture with the mark (every save, `contentHints`) is the branded surface.
+  - Left for Ben: whether to ask Google, through its public issue tracker, to use a Marketplace app's icon for its own file type.
