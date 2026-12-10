@@ -2948,6 +2948,7 @@
 
   function setPin(v) {
     S.onStage = v;
+    if (S.turnClock && !(v && v.kind === 'item') && S.svc && S.teaching) { S.turnClock = false; S.svc.send({ t: 'clock', seconds: 0 }); }
     if (S.svc && S.teaching && S.svc.showing()) S.svc.takeDown();
     // What only on_stage() can give is read once the pin is saved, or it
     // would read the stage as it was a moment ago.
@@ -3330,6 +3331,7 @@
     var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
     var waiting = q.waiting.filter(function (x) { return x.id !== staged; });
     var list = $('[data-queue]'); list.replaceChildren();
+    sliceOver(list, waiting.length, 'li');
     if (!waiting.length && !staged) list.appendChild(el('li', 'live-empty small', q.shown.length ? 'Everyone waiting has shown their work.' : 'No one is waiting yet.'));
     waiting.forEach(function (item, i) {
       var li = el('li', 'live-item' + (i === 0 ? ' next' : ''));
@@ -3744,8 +3746,42 @@
   }
   function pinItem(item, said, first) {
     routeItem(item, said).then(function () {
-      Promise.resolve(first && first()).then(function () { setPin({ kind: 'item', id: item.id }); refreshLive(); });
+      Promise.resolve(first && first()).then(function () { setPin({ kind: 'item', id: item.id }); startTurn(item.user_id); refreshLive(); });
     });
+  }
+  // Each builder's slice of a Showing work part (ADDON-DESIGN.md, "Each
+  // builder's slice of the time"), shared by the people here who are in the
+  // queue or have an app. The slice each was given is kept in this tab.
+  function slicesKey(part) { return 'hs-slices:' + (S.session ? S.session.id : '') + ':' + (part ? part.key : ''); }
+  function slicesGiven(part) { try { return JSON.parse(sessionStorage.getItem(slicesKey(part)) || '{}') || {}; } catch (e) { return {}; } }
+  function slicesNow() {
+    var part = S.session ? partNow() : null, r = part && part.kind === 'presenter' ? rosterNow() : null;
+    if (!r) return null;
+    var queued = {};
+    L.queue(S.items || []).waiting.forEach(function (x) { queued[x.user_id] = true; });
+    var people = r.here.map(function (x) {
+      var m = S.people.filter(function (p) { return p.user_id === x.id; })[0] || {};
+      return { id: x.id, here: true, queued: !!queued[x.id], app: m.app_url || null };
+    });
+    return A.showSlices({ minutes: part.minutes, people: people, given: slicesGiven(part) });
+  }
+  // Bringing a builder up starts their own clock on every stage; it runs
+  // out to Time is up and cuts no one.
+  function startTurn(userId) {
+    var part = partNow(), s = S.teaching && S.svc ? slicesNow() : null, m = s && (s.of[userId] || s.each);
+    var c = m ? A.turnClock(S.names[userId] || 'Someone', m) : null;
+    if (!c) return;
+    var given = slicesGiven(part);
+    if (!given[userId]) { given[userId] = m; try { sessionStorage.setItem(slicesKey(part), JSON.stringify(given)); } catch (e) {} }
+    S.svc.send(c);
+    S.turnClock = true;
+  }
+  // "6 min each" over the people waiting to show, for a leader.
+  function sliceOver(box, waiting, tag) {
+    var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
+    if (waiting == null) waiting = L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length;
+    var w = S.teaching && waiting ? A.sliceWords(slicesNow()) : '';
+    if (w) (tag ? box.appendChild(el(tag, 'live-slice')) : box).appendChild(el('p', 'small p2-slice', w));
   }
   // Rooms whose call for the leader is only the older flag (help_at), with no
   // help request beside it (BreakoutsLib.helpAsks reads both).
@@ -3758,6 +3794,7 @@
     if (!box) return;
     box.replaceChildren();
     var staged = S.onStage && S.onStage.kind === 'item' ? S.onStage.id : null;
+    sliceOver(box);
     L.queue(S.items).waiting.filter(function (x) { return x.id !== staged; }).forEach(function (item) {
       // A row: who, what they are ready to show, and Show it at its end.
       var isScreen = item.kind === 'screen';

@@ -60,3 +60,23 @@ test('the add-on reads each listed file’s call through MyDrive.open, and the p
   assert.match(src, /callWhere\(/);
   assert.match(src, /callFirst\(/);
 });
+
+// A calendar series (PLAN-DESIGN.md, Repeats): the line and the welcome
+// use the next session that has not ended, not the first.
+test('a series’ line names the next session that has not ended', () => {
+  const series = (start, every, count) => Object.assign(call('abc-defg-hij', start), { repeat: { every, count }, minutes: 60 });
+  const weekly = series('2026-12-02T20:00:00Z', 1, 6);
+  assert.equal(D.nextStart(weekly, NOW), '2026-12-09T20:00:00.000Z');
+  assert.equal(D.callWhere(weekly, 'zzz-zzzz-zzz', NOW, 'en-US', 'UTC'), 'Your call: Wed, Dec 9, 8:00 PM');
+  const during = Date.parse('2026-12-09T20:30:00Z'), after = Date.parse('2026-12-09T21:01:00Z');
+  assert.equal(D.nextStart(weekly, during), '2026-12-09T20:00:00.000Z', 'a session still going is the next');
+  assert.equal(D.nextStart(weekly, after), '2026-12-16T20:00:00.000Z');
+  assert.equal(D.nextStart(series('2026-11-25T20:00:00Z', 2, 6), NOW), '2026-12-09T20:00:00.000Z', 'every two weeks');
+  const done = series('2026-11-25T20:00:00Z', 1, 2);
+  assert.equal(D.nextStart(done, NOW), '2026-12-02T20:00:00.000Z', 'past the count, the last one');
+  assert.equal(D.callWhere(done, 'zzz-zzzz-zzz', NOW, 'en-US', 'UTC'), null);
+  const once = call('abc-defg-hij', '2026-12-02T20:00:00Z');
+  assert.equal(D.nextStart(once, NOW), '2026-12-02T20:00:00Z', 'no repeat keeps the start');
+  assert.equal(D.callOf({ length: 90, call: weekly }).minutes, 90, 'the file’s length is the session’s');
+  assert.match(read('assets/open-room.js'), /when: \(call && window\.MyDrive\.nextStart\(call, Date\.now\(\)\)\) \|\| ''/);
+});

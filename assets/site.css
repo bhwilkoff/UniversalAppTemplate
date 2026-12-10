@@ -3206,6 +3206,8 @@ html .excalidraw h2, html .excalidraw .ImageExportModal h3, html .excalidraw .Im
 /* On the stage, the tools explain themselves; their running hints sat over the drawing. */
 .board-stage .HintViewer { display: none; }
 .p2-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; border-radius: 8px; background: rgb(168 199 250 / 0.14); font-size: 0.9rem; }
+.p2-slice { margin: 0 0 var(--space-1-5); font-weight: 600; }
+.live-slice { list-style: none; }
 .p2-state { margin: 0 0 0.4rem; font-size: 0.9rem; }
 .p2-ask > [role="status"]:not(:empty) { flex-basis: 100%; }
 .stage-rooms[hidden] { display: none; }

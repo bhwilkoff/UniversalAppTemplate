@@ -640,6 +640,17 @@ Ben chose "See what each learner sees" on December 9, 2026, after a review of ev
 4. **Only the cohort's leaders read them.** In a cohort session they are one row per person in `panel_places` (migration 20261209090000), which its person writes and only that cohort's leaders read; a nudge on the class channel (`places`) tells the leader's panel to read again. They never ride the class channel's presence, which everyone in the cohort can read. In an open room they go to the room's relay (`place`, room-logic.js), which sends them to the host alone and derives a breakout room from the call the panel is in (`hostPlaces`); they are erased with the room. *Check: `supabase/tests/test_policies.py` (where a learner's panel is), `tools/test/room-logic.test.mjs`.*
 5. **Not open comes from who has the panel open now** (presence in a cohort, the room's sockets in an open room), never from an old row, so a row left from an earlier call never says someone is here. Each row's one action stays as it was.
 
+## Each builder's slice of the time (Ben chose it December 9, 2026)
+
+Ben chose "Time per part, demos by attendance" on December 9, 2026. COURSE.md, Try each app: "The 30 minutes are shared by the people who are there that day, so each builder knows their slice before the session starts: five people get six minutes each, and three people get ten. A short session or a full room means fewer demos with more time each, never a demo cut for time at the end."
+
+1. **The slice is the part's minutes shared by the builders who are here** (`AddonLib.showSlices`): the people present who are in the queue or have an app, rounded down to whole minutes, and never under 2. Rounding down keeps the slices inside the part. *Check: `tools/test/show-slices.test.mjs`.*
+2. **A builder's slice is fixed when they come up.** The leader's panel keeps the slice each builder was given. Someone who arrives late joins the share of the minutes still left, so the slices change only for the people who have not shown yet.
+3. **The leader's queue says it in three words:** "6 min each", over the people ready to show (Now) and over the queue.
+4. **Bringing someone up starts their own clock on every stage:** the room's clock, labeled with the builder's name, so the stage's clock reads "Ana 5:12". It starts from Show it, Bring up, or Put it on the main stage, and it stops when the stage is cleared.
+5. **When time runs out, the clock says Time is up, and nothing else happens.** Nobody is cut automatically; the leader moves on with Next.
+6. **One panel everywhere.** A cohort's Showing work part (Try each app) takes the part's minutes. An open room's Work to show takes the minutes of the session's part on now, when it has them; without minutes there is no slice and no clock.
+
 ## Say when the session is not recording (Ben chose it December 9, 2026)
 
 Ben chose "Last session + recording warning" on December 9, 2026 (F-cohort-feedback.md, item 8; F-A11). In Week 1 the recording missed the first half of the call. Meet does not tell an add-on whether Meet itself is recording, but a cohort session's own recorder (`/record/`, RecordLib) sends the recording notice that the panel already reads for its Recording chip.

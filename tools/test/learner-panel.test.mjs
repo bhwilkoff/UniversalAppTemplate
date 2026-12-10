@@ -137,7 +137,7 @@ test('a room calls its leader one way, and the leader reads both signals', () =>
   assert.match(read('assets/breakouts.js'), /L\.helpAsks\(/);
   const add = read('assets/addon.js');
   assert.match(add, /function roomFlags\(\)/);
-  assert.match(add.slice(add.indexOf('function drawAsks('), add.indexOf('function drawAsks(') + 4000), /roomFlags\(\)\.forEach/);
+  assert.match(add.slice(add.indexOf('function drawAsks('), add.indexOf('function drawAsks(') + 6000), /roomFlags\(\)\.forEach/);
   assert.match(read('assets/rooms.js'), /clearHelp: clearHelp/);
 });
 

@@ -29,15 +29,24 @@
   // shown on everyone's welcome as they arrive.
   function purposeOf(sess) { var a = sess && sess.about; return String((a && a.purpose) || '').replace(/\s+/g, ' ').trim().slice(0, 300); }
   function goalsOf(sess) { var a = sess && sess.about; return (a && Array.isArray(a.outcomes) ? a.outcomes : []).map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 8); }
+  // The parts that can run, each keeping its minutes, which a showing part
+  // shares among its builders (ADDON-DESIGN.md, "Each builder's slice").
+  function timed(P, list) {
+    return (Array.isArray(list) ? list : []).slice(0, 60).map(function (p) {
+      var c = P.clean([p])[0], m = Math.round(Number(p && p.minutes) || 0);
+      if (c && !c.minutes && m >= 1 && m <= 240) c.minutes = m;
+      return c;
+    }).filter(Boolean);
+  }
   function keep(sess, file, start) {
-    var P = window.SessionPlan, parts = P ? P.clean(sess.parts) : [], talk = window.MyDrive ? window.MyDrive.talkOf(sess) : '';
+    var P = window.SessionPlan, parts = P ? timed(P, sess.parts) : [], talk = window.MyDrive ? window.MyDrive.talkOf(sess) : '';
     // A session without slides of its own clears the last session's, so it
     // never shows someone else's slides (seen in a real call, December 3).
     put(TALK, talk || '');
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
     put(RUNF, file.id || '');
     var call = window.MyDrive ? window.MyDrive.callOf(sess) : null;
-    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), when: (call && call.start) || '', parts: parts, at: null } : null;
+    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), when: (call && window.MyDrive.nextStart(call, Date.now())) || '', parts: parts, at: null } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
     if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
     return { plan: plan, talk: talk };
@@ -644,10 +653,33 @@
     }
     // Show your work: the offers, by name, each one a button that puts it on
     // the stage (room-logic.js 'works', 'work', 'feature').
+    // Each builder's slice (ADDON-DESIGN.md, "Each builder's slice of the
+    // time"): the minutes of the session's part on now, shared by the people
+    // here who offered work; the slice each was given is kept in this tab.
+    function slicesKey() { return 'hs-slices:' + o.code + ':' + (plan && plan.at != null ? plan.at : ''); }
+    function slicesGiven() { try { return JSON.parse(sessionStorage.getItem(slicesKey()) || '{}') || {}; } catch (e) { return {}; } }
+    function slicesNow() {
+      var p = plan && plan.at != null ? plan.parts[plan.at] : null;
+      if (!room.worksOpen || !p || !p.minutes) return null;
+      var ids = Array.isArray(room.people) ? room.people.map(function (x) { return x.id; }) : null;
+      var people = (Array.isArray(works) ? works : []).map(function (w) { return { id: w.id, here: !ids || ids.indexOf(w.id) >= 0, queued: true }; });
+      return A.showSlices({ minutes: p.minutes, people: people, given: slicesGiven() });
+    }
+    // Bringing a builder up starts their own clock on every stage; it runs
+    // out to Time is up and cuts no one.
+    function startTurn(w) {
+      var s = slicesNow(), m = s && (s.of[w.id] || s.each), c = m ? A.turnClock(w.name || 'Someone', m) : null;
+      if (!c) return;
+      var given = slicesGiven();
+      if (!given[w.id]) { given[w.id] = m; try { sessionStorage.setItem(slicesKey(), JSON.stringify(given)); } catch (e) {} }
+      send(c);
+    }
     function worksNow(pane) {
       var box = el('section', 'p2-group open-works');
       box.appendChild(el('h2', null, 'Work to show'));
       var list = Array.isArray(works) ? works : [];
+      var slice = list.length ? A.sliceWords(slicesNow()) : '';
+      if (slice) box.appendChild(el('p', 'small p2-slice', slice));
       if (!list.length) box.appendChild(el('p', 'small', 'No one has offered yet.'));
       var ul = el('ul', 'open-notes');
       list.forEach(function (w) {
@@ -657,8 +689,8 @@
         if (w.tab) who.appendChild(el('span', 'small', ' ' + W.routeTab));
         li.appendChild(who);
         var b = btn(on ? 'On the stage' : 'Show it', 'outline small', function () {
-          if (w.tab) return send({ t: 'feature', id: w.id });
-          canFrame(w.url).then(function (c) { if (c.ok) send({ t: 'feature', id: w.id }); else say(c.text); });
+          if (w.tab) { send({ t: 'feature', id: w.id }); return startTurn(w); }
+          canFrame(w.url).then(function (c) { if (c.ok) { send({ t: 'feature', id: w.id }); startTurn(w); } else say(c.text); });
         });
         b.setAttribute('aria-pressed', String(!!on));
         li.appendChild(b); ul.appendChild(li);
