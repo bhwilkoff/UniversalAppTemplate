@@ -1694,9 +1694,9 @@ Ben: "I have also finished my last cohort session and it is now time incorporate
 - [x] **F2.** *(Done December 9: F-cohort-feedback.md, Weeks 0 to 5, without names, ranked, F-A1 to F-A11.)* Read Weeks 0 to 5 (transcripts, plus the Week 4 debrief) for feedback on the cohort and on the add-on. Write the findings without names in `research/sessions-loop/F-cohort-feedback.md`: what learners said worked, what got in the way, and what Ben noticed. Rank them, and turn each into a backlog item or an Out of scope line.
 - [x] **F3.** *(Ben, December 9, multiple choice. Build all four add-on fixes: "Showing a learner's app", "See what each learner sees", "One place for the current part", and "Last session + recording warning". Cohort changes: "Say what 1.0 means in Week 0", "Time per part, demos by attendance", and "Hosting decides what can be shown". Not chosen: one question before each call, so the asks between calls stay as they are.)*
 - [x] **F4a.** *(Verified in a real call December 9, open-room path; the cohort path is not yet seen in a call.)* Showing a learner's app (F-A1, F-A2, F-A4): check a link when it's added; if it can't show inside Meet, default to everyone opening it in their own tab; one plain choice in the learner panel. *(Built December 9: ADDON-DESIGN.md, "Showing a learner's app"; migration 20261209080000 applied; the rooms Worker needs deploying for the new /frame check. F-A2 found: the Week 5 app sends X-Frame-Options DENY and took 33 seconds from cold, so the check said not found or refuses, and no route let her share the link. Not yet verified in a real call.)*
-- [ ] **F4b.** See what each learner sees (F-A5): the leader's People view shows each learner's panel state and what they've chosen to show.
-- [ ] **F4c.** *(Already addressed December 3: "The leader's Session tab is the part on now". Check off after a live look at a running part's notes.)* One place for the current part (F-A8): merge Now and Plan for leaders.
-- [ ] **F4d.** Last session and the recording warning (F-A10, F-A11).
+- [x] **F4b.** *(Verified in a real cohort call December 9: People showed "benhstest1: Session, minerva-parent-hub.onrender.com, Asking to show".)* See what each learner sees (F-A5): the leader's People view shows each learner's panel state and what they've chosen to show.
+- [x] **F4c.** *(Already addressed December 3: "The leader's Session tab is the part on now". Check off after a live look at a running part's notes.)* One place for the current part (F-A8): merge Now and Plan for leaders.
+- [x] **F4d.** *(The last-session link was verified live. The Not recording chip was seen in a real cohort call. Pressing Record from the chip is not yet tried.)* Last session and the recording warning (F-A10, F-A11).
 - [x] **F4e.** *(Written December 9 in the template, which the site's leader's guide reads. COURSE.md: what 1.0 means, said in Cohort Prep; Try each app's 30 minutes shared by who is there, so no demo is cut at the end; the plans part held to six minutes. docs/path/showing-your-work.md: how hosting decides what can be shown in a call. Possible follow-up in the add-on: the queue shows each builder's slice of the time, not built yet.)* Cohort method and template: what 1.0 means in Week 0, time per part with demos set by attendance, and a hosting note on what can be shown in a call. Ask Ben the decisions F2 raises, as multiple choice, then build the ranked add-on and cohort fixes in turn.
 
 ### G. An end-of-cohort feedback survey in Human Shaped (Ben, December 9, 2026, verbatim)
@@ -2140,3 +2140,20 @@ The build waits for D1's merge, because both change the relay and the cohort fun
 **Tick L2-56 (December 9). E1 series and C1-a merged** (no deploy needed). Suite 1395/1395. Fixed on merge: "Cancelling" and "cancelled" are now US spelling.
 - **Unverified:** a real calendar series (whether PATCH with `recurrence: []` turns a series back into one event; the call on every occurrence), and the asking line in a real call.
 - **Building:** a series' "Your call" uses the next session; the show queue shows each builder's slice.
+
+**Tick L2-57 (December 9). One real cohort call covered F4a, F4b, F4c, and F4d** (dyg-xdjv-puj; the test cohort's Week 2 session pointed at it).
+- **Leader panel, cohort, signed in:** the header showed *Not recording · Record* in the warning color.
+- **People, before the learner joined:** benhstest1 and benhstest2 under Not open yet.
+- **Learner @benhstest1's cohort panel:**
+  - Show your work had three routes and an address box, laid out cleanly;
+  - after saving the Render address, the route read "On everyone's stage" for about 15 seconds, then corrected itself to "Everyone opens it in their own tab" with "Your app will not open inside another page";
+  - Show my work, then "Your leader sees you are ready."
+- **People, after:** "1 of 2 have Human Shaped open", and benhstest1 showing Session, minerva-parent-hub.onrender.com, and Asking to show (F4b).
+- **Session tab (F4c):** one place with the part, Everyone, a progress bar, Not open yet, and "benhstest1, Ready to show, Show it". The default parts carry no notes, so none showed.
+- **Show it:** put the own-tab card on the cohort stage, with the name, address, QR code, and Open.
+- **Bugs found, fixed, and pushed:**
+  1. The header's stage line squeezed its words to one letter per line beside a long "Open <app name>" link. The link now shrinks with an ellipsis and reads "Open it".
+  2. While the address check runs, no route is offered as fitting: "Checking the address…", with Show my work held.
+  Not yet re-seen in a call.
+- **Also merged:** a series' "Your call" names the next session, and Try each app shows each builder's slice ("6 min each" and a "Name 5:12" clock). Site suite 1401/1401.
+- **Cleanup:** End activity, both left, and tabs closed in both profiles.
