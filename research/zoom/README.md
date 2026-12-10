@@ -81,8 +81,10 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-- **Agree to Zoom's Marketplace Terms of Use?** (Z7) The developer page
-  asks before any app can be made. Asked in chat, December 10, 2026.
+(none open)
+
+Answered December 10, 2026: Ben said yes to Zoom's Marketplace Terms of Use
+and, separately, to Zoom's API License and Terms of Use.
 
 ## Tick log
 
@@ -150,3 +152,16 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
   A free host's meeting ends at 40 minutes, so a 60-minute session on free
   Zoom needs two meetings or a host whose school pays. The developer page
   opens for Basic but asks to agree to the Marketplace Terms of Use first.
+
+### Tick 6 (December 10, 2026)
+
+- Z7: with Ben's yes to each agreement, agreed to the Marketplace Terms of
+  Use, then to the API License and Terms of Use. Made a **General app**
+  (the kind that holds Zoom Apps), renamed **Human Shaped Dev** (Zoom
+  refuses parentheses in names), user-managed, in Development. It's at
+  marketplace.zoom.us/develop/applications/mkMJ-k-PSS-Ytk7auuiwBA. The
+  client secret stays in Zoom until a sign-in step needs it, then goes into
+  the Keychain, never git. No fee or plan prompt appeared.
+- Next (Z8): a free Cloudflare Worker that serves the panel with Zoom's four
+  required headers, then the app's Surface (In Meeting, home URL, domain
+  allow list) points at it.
