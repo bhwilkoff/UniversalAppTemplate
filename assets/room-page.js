@@ -25,14 +25,19 @@
   // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): browser guests have
   // no Zoom Apps, so whoever is in the app can copy the room's own address
   // to share in the meeting's chat.
-  var inZoom = /[?&]in=zoom(&|$)/.test(location.search);
+  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), bar = null;
   if (inZoom) {
     document.body.classList.add('in-zoom');
+    // The bar sits at the top of the panel at every width: as loose children
+    // of the page's two-column grid the buttons took cells of their own and
+    // squashed the stage (measured December 10, 2026, popped out wide).
+    bar = document.createElement('div');
+    bar.className = 'room-zoom-bar';
     var share = document.createElement('button');
     share.type = 'button'; share.className = 'room-stage-size room-share-link';
     share.textContent = 'Copy link for browser guests';
     share.addEventListener('click', function () {
-      var url = 'https://humanshaped.org/room/?' + code;
+      var url = 'https://humanshaped.org/room/?' + code + '&from=zoom';
       var done = function () { share.textContent = 'Link copied'; setTimeout(function () { share.textContent = 'Copy link for browser guests'; }, 2500); };
       // Zoom's in-meeting browser refuses navigator.clipboard (measured
       // December 10, 2026), so the older copy command is tried next, and if
@@ -48,7 +53,7 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, legacy);
       else legacy();
     });
-    document.querySelector('[data-room-size]').insertAdjacentElement('afterend', share);
+    bar.appendChild(share);
     // The host invites everyone in the meeting to open the app (Zoom's own
     // invitation; ADDON-DESIGN.md, "In Zoom", rule 9). Only Zoom's SDK can
     // send it, so this page asks Zoom itself.
@@ -70,7 +75,7 @@
             invite.textContent = 'Zoom did not send it: ' + ((e && e.message) || 'refused');
           }).then(function () { setTimeout(function () { invite.disabled = false; invite.textContent = 'Invite everyone to open this'; }, 4000); });
         });
-        share.insertAdjacentElement('beforebegin', invite);
+        bar.insertBefore(invite, share);
       }).catch(function () {});
     };
     document.head.appendChild(sdk);
@@ -88,6 +93,8 @@
     var m = R.toRoomPage(k, data);
     if (m) { lastRoom = m; toFrame(); }
   } });
+
+  if (bar) root.insertBefore(bar, root.firstChild);
 
   var box = document.querySelector('[data-room-stage]');
   f.addEventListener('load', toFrame);

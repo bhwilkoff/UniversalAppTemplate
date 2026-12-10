@@ -953,8 +953,9 @@ not Meet's side panel plus a main stage everyone shares.
    headers Zoom requires. GitHub Pages can't send them.
 5. **Browser guests have no Zoom Apps** (measured: the Web App's More menu
    has no Apps for a guest), so in Zoom the room page shows **Copy link for
-   browser guests** under the stage. It copies `humanshaped.org/room/?<code>`
-   to share in the meeting's chat, and a guest opens it in another tab, as
+   browser guests** in a small bar at the top of the panel (every width;
+   loose under the stage they broke the wide layout). It copies `humanshaped.org/room/?<code>&from=zoom`
+   (so a browser guest's panel names Zoom too) to share in the meeting's chat, and a guest opens it in another tab, as
    Meet's phone users do.
 6. **The panel comes first in Zoom's narrow side panel:** the stage keeps a
    third of the height, so the panel's main button stays in sight. Popped
@@ -964,7 +965,7 @@ not Meet's side panel plus a main stage everyone shares.
 8. **Words say where it runs:** in Zoom, "Run your own" reads "Free in a
    Zoom meeting or any Google Meet call."
 9. **The host invites everyone in** with **Invite everyone to open this**
-   under the stage, which sends Zoom's own invitation
+   in the same bar, which sends Zoom's own invitation
    (`sendAppInvitationToAllParticipants`). People with the Zoom app get
    Zoom's prompt; guests open it in Guest Mode; browser joiners still need
    the link (rule 5).

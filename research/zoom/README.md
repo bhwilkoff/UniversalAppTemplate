@@ -540,3 +540,30 @@ before relying on it, and never change Minerva's account settings.
   Mac; installing one is a download. In its place: the Zoom Worker's
   `/zoom/` and `/room/` both send the four headers (saved to
   `zoom-worker-headers.txt`).
+
+### Tick 20 (December 10, 2026): asking and the board in Zoom (Z11)
+
+- **Measured, real meeting 749 7370 0044 on the free host.** The leader was
+  in the Zoom App, popped out wide; the learner on the room page in the
+  test profile's Chrome.
+  - Ask a question (One choice, three choices) from the leader's Tools in
+    Zoom. It reached the learner's stage and panel.
+  - The learner answered "The example". The leader's panel showed "1 of 1
+    answered", with The example at 1, "1 answer, with no names".
+  - Reveal answers: the learner's stage showed the counts beside each
+    choice.
+  - Draw together, then Put the drawing up. The board loaded **inside Zoom
+    from the rebuilt Excalidraw bundle** (dompurify 3.5.1, tick 19). The
+    learner drew a rectangle, and it appeared on the leader's board in
+    Zoom.
+  - Ended the meeting for all; the client is back on Minerva.
+- **Found, and fixed in code (not yet seen):**
+  - Popped out wide, my two Zoom buttons were loose children of the page's
+    two-column grid. They took cells of their own and squashed the stage to
+    a strip. They now sit in a `room-zoom-bar` at the top of the panel at
+    every width, inserted after the panel mounts.
+  - A browser guest's panel said "Free in any Google Meet call", because
+    the copied link didn't say Zoom. It now carries `&from=zoom`, and the
+    wording checks `in` or `from`.
+  - Suite 1457 pass. ADDON-DESIGN.md "In Zoom" rules 5 and 9 updated.
+- Z11 stays open until the bar is seen in Zoom.
