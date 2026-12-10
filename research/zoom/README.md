@@ -811,3 +811,43 @@ XCUITest driver, with the host on the Mac (free gmail account, meeting
   a new meeting for about 10 minutes after the 40-minute cut ("Please wait
   4 minute(s)" at 11:21, ended 11:16). Recorded in Z3. "Start with video"
   turned off on the Mac so Zoom never takes the camera from Ben's Meet.
+
+### Tick 31 (December 10, 2026): the iPad learner through a whole breakout
+
+Host on the Mac (free gmail account) driven in the background by
+`axdrive`; learner on the iPad (Zoom 7.2.6, signed into the same gmail
+account, joined as participant "iPad learner") driven by the device server.
+Ben stayed in his Google Meet call throughout; the Mac's Zoom started
+muted with video off, and Meet went back to the front after each click.
+
+Verified in the real meeting (791 7236 2703):
+- The room-code fix: the iPad, opened from its own Apps menu, reaches the
+  room page (stage over panel, name filled in, no host-only Invite). When
+  the host pressed Start one myself (an Accessibility press inside Zoom's
+  panel, Zoom in the background), the iPad showed "The session is about to
+  begin. With Ben Wilkoff". Same room on desktop host and mobile learner.
+- Send to breakouts (1 room, 10 minutes, pressed in the background): Zoom
+  moved the iPad into Room 1 on its own.
+- **Zoom's mobile app closes the app when it moves someone to a room**
+  (desktop keeps it open). Reopened from Apps inside the room, it lands on
+  Room 1's own page: "Your room · Room 1 · 9:13 left", Our answer, Send
+  our answer, Ask your leader to come, Message your leader.
+- An answer typed and sent from the iPad's room appeared in the host's
+  panel ("The rooms, back together · Room 1 · iPad learner").
+- Call everyone back (background press): Zoom gave 60 seconds; the iPad's
+  room page counted down with "Finish your sentence", then showed "Come
+  back to the main call ... Zoom brings everyone back when the rooms close,
+  or choose Leave room in Zoom."
+- Observed, not explained: the iPad then sat on Zoom's "Leaving breakout
+  room..." for over a minute. Host and learner are the same Zoom account
+  here; not yet tried with two accounts.
+- Layout finding: Zoom's floating self-view tile on the iPad covers the
+  panel's bottom right (the reaction and Agree buttons).
+- Zoom's free cooldown and the faster harness are in tick 30; the idle
+  wait XCUITest adds (15 s and more per tap in a call) is now skipped in
+  the template's device server (`c37dcf792`).
+
+Next: on mobile, the room page should say before a move that Zoom will
+close it and how to reopen it (Apps, Human Shaped Dev); then the layout
+finding; then a second Zoom account for the learner.
+
