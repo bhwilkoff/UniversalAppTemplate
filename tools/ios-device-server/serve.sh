@@ -25,7 +25,7 @@ for i in $(seq 1 120); do
   line=$(grep -m1 "HSD ready" "$S/log" || true)
   if [ -n "$line" ]; then
     port=$(sed -E 's/.*port ([0-9]+).*/\1/' <<<"$line")
-    for try in $(seq 1 15); do
+    for try in $(seq 1 30); do
       for ip in $(sed -E 's/.*ips //' <<<"$line" | tr ',' '\n' | sed 's/.*=//'); do
         if curl -s -m 2 "http://$ip:$port/ping" | grep -q pong; then echo "http://$ip:$port" > "$S/url"; echo "ready: http://$ip:$port"; exit 0; fi
       done

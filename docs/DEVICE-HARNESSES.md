@@ -411,7 +411,11 @@ from about 40 seconds to under a second. The server listens on the
 device's Wi-Fi address, stops after `HSD_HOURS` (default 4) or `hsd
 stop`, and the first run on a device still needs its passcode once.
 Another app's text fields may refuse `type`; tap the on-screen keys
-then. A banner that lasts a few seconds is caught by calling `hsd shot`
+then. XCUITest waits for the app to go idle before every action, and a
+video call never does: in Zoom each tap waited 15 seconds or more. The
+server skips that wait (as WebDriverAgent does), which brought a press to
+0.8 s; judge the effect from the next screenshot. `HSD_WAIT_IDLE=1` keeps
+the wait for apps where it matters. A banner that lasts a few seconds is caught by calling `hsd shot`
 in a loop, not by one screenshot afterward.
 
 ### The simulator QA sweep

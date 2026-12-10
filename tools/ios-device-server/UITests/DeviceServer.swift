@@ -1,6 +1,7 @@
 import XCTest
 import Network
 import UIKit
+import ObjectiveC
 
 // One long-running UI test that drives any app on a real iPhone or iPad over
 // HTTP, so each tap costs one request instead of a new xcodebuild run.
@@ -11,6 +12,7 @@ final class DeviceServer: XCTestCase {
 
     func testServe() throws {
         continueAfterFailure = true
+        if ProcessInfo.processInfo.environment["HSD_WAIT_IDLE"] != "1" { Self.skipIdleWait() }
         if let b = ProcessInfo.processInfo.environment["HSD_BUNDLE"], !b.isEmpty {
             app = XCUIApplication(bundleIdentifier: b)
         }
@@ -101,6 +103,22 @@ final class DeviceServer: XCTestCase {
             return reply(c, Data("unknown \(u.path)".utf8), "text/plain", "404 Not Found")
         }
         reply(c, Data((out + "\n# \(Int(Date().timeIntervalSince(t0) * 1000)) ms\n").utf8))
+    }
+
+    // XCUITest waits for the app to go idle before every action. A video call
+    // never goes idle, so each tap waited out a long timeout (measured in
+    // Zoom: 15 s and more). Skip the wait, as WebDriverAgent does; judge the
+    // effect from the next screenshot instead. HSD_WAIT_IDLE=1 keeps it.
+    static func skipIdleWait() {
+        guard let cls = NSClassFromString("XCUIApplicationProcess") else { return }
+        let one: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }
+        let two: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }
+        if let m = class_getInstanceMethod(cls, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")) {
+            method_setImplementation(m, imp_implementationWithBlock(one))
+        }
+        if let m = class_getInstanceMethod(cls, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) {
+            method_setImplementation(m, imp_implementationWithBlock(two))
+        }
     }
 
     static func walk(_ s: XCUIElementSnapshot, _ depth: Int, _ lines: inout [String]) {
