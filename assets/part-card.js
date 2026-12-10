@@ -69,6 +69,26 @@
     return b;
   }
   function shown(n) { return Array.prototype.some.call(n.children, function (c) { return !c.hidden && !c.classList.contains('pc-head-row'); }); }
+  // Something to see or press, not only an empty box that is not hidden:
+  // a control, or words of its own, with nothing between it and n hidden by
+  // its attribute or its style (ShowView leaves slots there that CSS hides).
+  function gone(e, n) {
+    for (var x = e; x && x !== n; x = x.parentNode) {
+      if (x.hidden) return true;
+      if (typeof getComputedStyle === 'function' && x.nodeType === 1 && getComputedStyle(x).display === 'none') return true;
+    }
+    return false;
+  }
+  var CONTROL = /^(BUTTON|INPUT|SELECT|TEXTAREA|IFRAME|IMG|CANVAS)$/;
+  function filled(n) {
+    var all = n.querySelectorAll ? n.querySelectorAll('*') : [];
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i], own = CONTROL.test(e.tagName);
+      if (!own) for (var c = e.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && String(c.nodeValue != null ? c.nodeValue : c.textContent || "").trim()) { own = true; break; }
+      if (own && !gone(e, n)) return true;
+    }
+    return false;
+  }
 
   function mount(box) {
     var card = el('div', 'pc');
@@ -76,8 +96,11 @@
     var before = section('pc-before', 'Before you start', 'check-circle');
     var beforeRows = el('ul', 'pc-toggles'); before.appendChild(beforeRows);
     var beforeExtra = el('div', 'pc-extra'); before.appendChild(beforeExtra);
-    var say = section('pc-say', 'Speaker notes', 'chat-text');
-    var sayBox = el('div', 'pc-say-box'); sayBox.tabIndex = 0; say.appendChild(sayBox);
+    // The notes, in the page's own flow and larger type, under the part's
+    // purpose; no box that scrolls on its own, so the wheel scrolls the panel
+    // (One card, one button; H1: the notes box trapped the wheel).
+    var say = el('section', 'pc-sec pc-say'); say.setAttribute('aria-label', 'Speaker notes');
+    var sayBox = el('div', 'pc-say-box'); say.appendChild(sayBox);
     // The part's own actions, under its kind's name: Question, Slides, Board.
     var part = section('pc-part', 'On now', 'play');
     var acts = el('div', 'actions pc-acts'); part.appendChild(acts);
@@ -93,10 +116,15 @@
     var badges = el('span', 'pc-badges'); room.headRow.appendChild(badges);
     var roomLines = el('ul', 'pc-lines'); room.appendChild(roomLines);
     var roomBox = el('div', 'pc-extra'); room.appendChild(roomBox);
+    // With nothing to act on, Everyone is one line: who is here.
+    var here = el('p', 'pc-here'); here.hidden = true;
+    here.appendChild(C.icon('users'));
+    var hereText = el('span', null); here.appendChild(hereText);
+    var lastLines = [];
     var run = section('pc-run', 'Run of show', 'list-numbers');
     var runList = el('ol', 'pc-run-list'); run.appendChild(runList);
     var confirm = el('div', 'pc-confirm'); confirm.hidden = true; confirm.setAttribute('role', 'status'); run.appendChild(confirm);
-    [goal, before, say, part, room].forEach(function (n) { card.appendChild(n); });
+    [goal, before, say, part, room, here].forEach(function (n) { card.appendChild(n); });
     box.appendChild(card);
 
     var phase = 'part', drawn = { before: '', say: '', acts: '', lines: '', run: '' };
@@ -105,7 +133,10 @@
       before.hidden = phase !== 'before';
       say.hidden = phase === 'before' || !sayBox.children.length;
       part.hidden = phase === 'before' || !(acts.children.length || shown(partExtra) || (adjustBody.children.length && !adjust.hidden));
-      room.hidden = !(roomLines.children.length || badges.children.length || shown(roomBox));
+      var ev = K.everyone(lastLines, { more: filled(roomBox) });
+      room.hidden = !ev.full;
+      here.hidden = ev.full || !ev.line || phase === 'before';
+      if (hereText.textContent !== ev.line) hereText.textContent = ev.line;
     }
 
     var api = {
@@ -128,28 +159,25 @@
         });
         sync();
       },
-      // The part's notes, as speaker notes, in their own box that scrolls.
+      // The part's notes, as speaker notes.
       say: function (text) {
         var key = String(text || '');
         if (key === drawn.say) return;
         drawn.say = key;
         sayBox.replaceChildren();
         K.sayParagraphs(text).forEach(function (t) { sayBox.appendChild(el('p', null, t)); });
-        sayBox.scrollTop = 0;
         sync();
       },
-      // list: PartCardLib.actions; onAct(id). Each is tonal, with its icon;
-      // Back and Forward through slides are the icons every deck uses. The
-      // bar's Next stays the view's only filled button.
+      // list: PartCardLib.actions; onAct(id). Each is tonal, with its icon.
+      // The bar's Next stays the view's only filled button, and steps the
+      // slides, so a slides part has no buttons of its own here.
       actions: function (list, onAct) {
         var key = JSON.stringify(list);
         if (key === drawn.acts) return;
         drawn.acts = key;
         acts.replaceChildren();
         list.forEach(function (a, i) {
-          var slide = a.id === 'back' || a.id === 'forward';
-          var b = slide ? C.b(a.id === 'back' ? 'Previous slide' : 'Next slide', 'tonal ' + (a.id === 'back' ? 'pc-slide-back' : 'pc-slide-next'), function () { onAct(a.id); }, { icon: a.id === 'back' ? 'caret-left' : 'caret-right', trail: a.id === 'forward' })
-            : C.b(a.label, i === 0 ? 'tonal' : 'outline', function () { onAct(a.id); });
+          var b = C.b(a.label, i === 0 ? 'tonal' : 'outline', function () { onAct(a.id); });
           b.disabled = !!a.disabled;
           acts.appendChild(b);
         });
@@ -159,6 +187,7 @@
         var key = JSON.stringify(list);
         if (key === drawn.lines) return;
         drawn.lines = key;
+        lastLines = list.slice();
         roomLines.replaceChildren();
         badges.replaceChildren();
         list.forEach(function (x) { if (x.as === 'badge') badges.appendChild(badge(x)); else roomLines.appendChild(line(x)); });

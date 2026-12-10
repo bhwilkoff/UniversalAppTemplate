@@ -532,6 +532,7 @@
     S.show = window.ShowView.mount({
       mount: $('[data-show]'), parts: S.list, teaching: S.teaching,
       nowBox: S.newPanel ? (S.pc ? S.roomSlots : S.frame.pane('now')) : null,
+      partBox: S.pc ? S.pc.part : null,
       anyBox: S.newPanel ? S.frameTools : null,
       notes: function (key) { return S.newPanel ? null : (S.notes || {})[key] || null; },
       deck: function (key) { return (S.decks || {})[key] || null; },
@@ -1480,7 +1481,12 @@
       // Plan: the parts, one line each.
       if (S.teaching) F.put('plan', $('[data-show]')); else $('[data-show]').hidden = true;
     }
-    if (S.teaching && !standalone && S.room && S.room.code) F.pane('plan').insertBefore(runPick(), F.pane('plan').firstChild);
+    // The session's name and Run another session are the panel's menu, one
+    // press away from every part (One card, one button).
+    if (S.teaching && !standalone && S.room && S.room.code) { if (!F.menu || !F.menu({ body: runPick() })) F.pane('plan').insertBefore(runPick(), F.pane('plan').firstChild); }
+    // What everyone sees: Learners see and the panel's own stage, opened
+    // from the frame's stage line.
+    if (S.pc && F.onSee) F.onSee(function () { drawLearnerGlance(partNow()); });
     // Tools and People, for a leader; Mine, for a learner.
     if (S.teaching) {
       var stage = el('section', 'p2-group');
@@ -1519,6 +1525,7 @@
       new MutationObserver(function () { clearTimeout(tilesSoon); tilesSoon = setTimeout(drawTiles, 50); }).observe(S.frameTools, { childList: true, attributes: true, attributeFilter: ['hidden'], subtree: true });
       setTimeout(function () { drawTiles(); drawBoardPin(); }, 0);
       F.put('people', $('[data-roster]'));
+      if (S.pc) { S.peoplePrework = el('section', 'p2-group p2-people-prework'); F.put('people', S.peoplePrework); }
       F.put('people', $('[data-recognize]'));
     } else {
       // What a learner does in the call stays in Now: back to the class's
@@ -1785,7 +1792,9 @@
     if (!S.frame || standalone || !window.LearnerGlance) return;
     var now = S.frame.pane('now');
     if (!S.glance) { S.glance = el('section', 'p2-glance'); S.glance.setAttribute('aria-label', 'What learners see now'); }
-    if (S.pc) { if (S.pc.room.lastChild !== S.glance) S.pc.room.appendChild(S.glance); }
+    // Learners see is one press away, in What everyone sees, reached from the
+    // frame's stage line (One card, one button), never on every part.
+    if (S.pc) { var sb = S.frame.seeBox(); if (S.glance.parentNode !== sb) sb.insertBefore(S.glance, sb.firstChild); if (!S.frame.seeing()) return; }
     else if (S.nextBox && S.nextBox.parentNode === now) { if (S.glance.nextSibling !== S.nextBox) now.insertBefore(S.glance, S.nextBox); }
     else if (S.glance.parentNode !== now) now.appendChild(S.glance);
     var k = (S.checks || []).filter(function (x) { return x.state === 'open'; })[0], kind = k ? L.kindOf(k) : null;
@@ -1847,6 +1856,13 @@
     if (info && info.next !== 'Next part') return { label: info.next, go: 'step' };
     var list = S.list || [], at = list.indexOf(part), after = list[at + 1];
     return after ? { label: 'Next: ' + (after.title || after.name || 'the next part'), go: 'step' } : { label: 'Last part', disabled: true };
+  }
+  // The bar's one button, as it reads: Next, and what the press does under it.
+  function barNext() {
+    var n = nextStep();
+    if (!n) return null;
+    var part = partNow(), stops = part && window.SlidesLib ? window.SlidesLib.frames(part.slides) : [];
+    return PK.nextButton(n, { stops: stops, at: Math.min(slideNow(), Math.max(0, stops.length - 1)) });
   }
   function stale() {
     var st = shared() && S.run.state(), begins = Date.parse(S.session && S.session.starts_at);
@@ -1924,8 +1940,7 @@
     var part = partNow(), st = S.signals && S.signals.state ? S.signals.state() || {} : {};
     var chips = [];
     if (S.teaching) {
-      var place = slideInfo();
-      if (place) chips.push({ text: 'Slide ' + (place.at + 1) + ' of ' + place.count });
+      // Where the slides are is the stage line's words now (One card, one button).
       // Not recording until the session's recorder runs (ADDON-DESIGN.md, "Say
       // when the session is not recording"; Ben, December 9, 2026).
       var rc = PK.recordChip({ started: begun(part), recording: !!S.recording, canRecord: !!root.querySelector('[data-sig-rec-open]') });
@@ -1952,9 +1967,11 @@
     } else if (S.teaching && left != null) clockText = window.LiveLib.clock(left);
     S.frame.draw({
       title: part ? part.name : lib.sessionTitle(S.session, S.cohort),
-      step: part && at >= 0 ? 'Part ' + (at + 1) + ' of ' + list.length : list.length ? 'Not started yet, ' + (list.length === 1 ? '1 part' : list.length + ' parts') : '',
+      // A leader's frame says "3 of 7" beside the stage's words (One card, one
+      // button); a learner's panel keeps its own words.
+      step: S.teaching ? PK.stepWords(part ? at : -1, list.length) : part && at >= 0 ? 'Part ' + (at + 1) + ' of ' + list.length : list.length ? 'Not started yet, ' + (list.length === 1 ? '1 part' : list.length + ' parts') : '',
       time: clockText, over: clockOver, clockLabel: clockLabel,
-      nudge: !!(S.teaching && left && !roomsRun), chips: chips, next: nextStep() || undefined, canBack: !!part
+      nudge: !!(S.teaching && left && !roomsRun), chips: chips, next: barNext() || undefined, canBack: !!part
     });
     var first = (S.list || [])[0];
     var what = S.teaching ? '' : A.learnerWhat(part, first);
@@ -1990,9 +2007,11 @@
     }
     // On the card the rooms tool opens ready to launch, once a part, never as
     // one more closed heading (it is drawn once the call's signals arrive).
-    if (b && here && S.pc && part && S.roomsOpenedFor !== part.key) {
+    // Its own heading is the part's (Breakout rooms), so on the card it is
+    // always open, with no second heading (One card, one button).
+    if (b && here && S.pc && part) {
       var setup = b.querySelector('details.breakouts-setup');
-      if (setup) { setup.open = true; S.roomsOpenedFor = part.key; }
+      if (setup && !setup.open) { setup.open = true; S.roomsOpenedFor = part.key; }
     }
     var away = b && [S.pc && S.pc.part, S.pc && S.pc.before, S.frame.pane('now')].indexOf(b.parentNode) >= 0;
     if (b && !here && away) S.frame.pane('tools').insertBefore(b, S.frameTools);
@@ -2092,7 +2111,7 @@
       var at = Math.min(slideNow(), Math.max(0, stops.length - 1));
       st.slide = stops.length && shared() ? { at: at, count: stops.length, last: at >= stops.length - 1 } : null;
     }
-    if (kind === 'board') st.boardUp = !S.onStage || S.onStage.kind === 'board';
+    if (kind === 'board') st.boardUp = PK.boardOn(currentView());
     C.actions(PK.actions(kind, st), function (id) { cardAct(id, part); });
     // A video part brings its own controls (VideoPart, when it is here).
     var vkey = kind === 'video' ? part.key : '';
@@ -2146,7 +2165,7 @@
     var said = S.cardSaid;
     said.textContent = '';
     if (id === 'back' || id === 'forward') { if (S.run) S.run.step(id === 'back' ? -1 : 1).then(afterMove); return; }
-    if (id === 'board-up') return withStage(function () { setPin(null); });
+    if (id === 'board-up') return withStage(function () { setPin({ kind: 'board' }); });
     if (id === 'board-down') return setPin({ kind: 'blank' });
     var q = plannedAsk(part), k = ownCheck(part);
     if (id === 'open' && q) {
@@ -2268,7 +2287,8 @@
     var key = part.key + '\n' + text.length;
     if (box.getAttribute('data-key') !== key) {
       box.setAttribute('data-key', key); box.replaceChildren();
-      box.appendChild(el('h3', 'p2-slide-jump-head', 'Go to a slide'));
+      // The thumbnails sit under the part's Slides heading; their label is for
+      // a screen reader (aria-label), not a second heading (One card, one button).
       var row = el('ol', 'p2-slide-row'), svgs = K.render(SD.deck(text)), stops = SD.frames(text);
       svgs.forEach(function (svg, n) {
         var li = el('li'), b = el('button', 'p2-slide-thumb'); b.type = 'button';
@@ -2624,7 +2644,7 @@
   function drawGroups(box) {
     var groups = S.room.groupId ? S.groups.filter(function (g) { return g.id === S.room.groupId; })
       : S.teaching ? S.groups : S.groups.filter(function (g) { return g.group_members.some(function (m) { return m.user_id === S.me.id; }); });
-    if (!groups.length) { box.appendChild(el('p', 'small', 'There are no groups yet, so everyone stays in the main call.')); return; }
+    if (!groups.length) { if (!S.pc) box.appendChild(el('p', 'small', 'There are no groups yet, so everyone stays in the main call.')); return; }
     groups.forEach(function (g) {
       var card = el('article', 'addon-card');
       card.appendChild(el('h3', null, g.name));
@@ -2994,9 +3014,12 @@
       row.appendChild(a);
       partBox.appendChild(row);
     }
-    if (S.teaching && part && ((c.feature && c.feature !== 'teacher') || part.kind === 'presenter')) drawFeature(box, part, c.feature);
+    if (S.teaching && part && ((c.feature && c.feature !== 'teacher') || part.kind === 'presenter')) drawFeature(S.pc ? partBox : box, part, c.feature);
     if (S.teaching) drawRoomsWork(box);
-    if (S.teaching) drawPrework(box);
+    // Pre-class work lives in People, one press away from every part (One
+    // card, one button; H1: a bare ▸ on every part).
+    if (S.teaching && S.peoplePrework) { S.peoplePrework.replaceChildren(); drawPrework(S.peoplePrework); }
+    else if (S.teaching) drawPrework(box);
     var docs = part && part.kind === 'rooms' && Array.isArray(c.group_docs) ? c.group_docs : [];
     if (docs.length) {
       var mine = null;
@@ -3057,11 +3080,9 @@
     var P = S.prework;
     if (!P || P.session !== S.session.id || !P.workbooks.length) return;
     var everyone = (S.people || []).length;
-    var det = el('details', 'p2-prework');
-    det.open = !!S.preworkOpen;
+    // A row that opens in place (Controls in the panel, rule 17).
+    var det = PC.disclosure({ title: 'Pre-class work', icon: 'book-open-text', cls: 'p2-prework', open: !!S.preworkOpen });
     det.addEventListener('toggle', function () { S.preworkOpen = det.open; if (det.open) loadPrework(); });
-    var sum = el('summary', null, 'Pre-class work');
-    det.appendChild(sum);
     P.workbooks.forEach(function (w) {
       var mine = P.answers.filter(function (a) { return a.workbook_id === w.id; });
       var who = mine.map(function (a) { return a.user_id; }).filter(function (x, i, l) { return l.indexOf(x) === i; });
@@ -3164,7 +3185,13 @@
     }
     // A heading that says what this does (Week 2: unlabeled controls).
     // One name for the feature everywhere: the tile in Tools says the same.
-    wrap.appendChild(el('p', 'p2-label', 'Feature someone'));
+    // On the leader's card it is a quiet way to choose who presents, folded
+    // under the presenter's own choice (One card, one button).
+    if (S.pc && part.kind === 'presenter') {
+      var fold = PC.disclosure({ title: 'Feature someone', icon: 'shuffle', cls: 'p2-feature-fold', open: !!(S.featureOpen || pk) });
+      fold.addEventListener('toggle', function () { S.featureOpen = fold.open; });
+      fold.appendChild(wrap); box.appendChild(fold); box = fold;
+    } else wrap.appendChild(el('p', 'p2-label', 'Feature someone'));
     var row = el('div', 'actions');
     var how = el('select'); how.setAttribute('aria-label', 'Whom to feature');
     [{ key: 'random', label: 'At random' }, { key: 'quiet', label: 'Someone quiet so far' }].concat(voteChoices()).forEach(function (o) {
@@ -3345,7 +3372,9 @@
     var waiting = q.waiting.filter(function (x) { return x.id !== staged; });
     var list = $('[data-queue]'); list.replaceChildren();
     sliceOver(list, waiting.length, 'li');
-    if (!waiting.length && !staged) list.appendChild(el('li', 'live-empty small', q.shown.length ? 'Everyone waiting has shown their work.' : 'No one is waiting yet.'));
+    // The empty list's words only where the list itself is on screen: the
+    // leader's card shows Who is ready to show only once someone is.
+    if (!waiting.length && !staged && !(S.pc && S.teaching)) list.appendChild(el('li', 'live-empty small', q.shown.length ? 'Everyone waiting has shown their work.' : 'No one is waiting yet.'));
     waiting.forEach(function (item, i) {
       var li = el('li', 'live-item' + (i === 0 ? ' next' : ''));
       if (i === 0) li.appendChild(el('p', 'kicker', 'Next to present'));
@@ -4250,7 +4279,10 @@
     var acts = el('div', 'actions');
     // The current part's own question is on the stage already.
     var own = partCheck();
-    if (!own || own.id !== k.id) acts.appendChild(stageToggle('check', k.id, 'Put it on the main stage', 'Take it off the main stage'));
+    // Never while the stage is closed, and never for the part's own question,
+    // which the part shows and its Close ends (One card, one button: Close
+    // and Take it off read as two ways to do one thing).
+    if (S.stageOn && (!own || own.id !== k.id) && !(S.pc && ownCheck(partNow()) === k)) acts.appendChild(stageToggle('check', k.id, 'Put it on the main stage', 'Take it off the main stage'));
     var againStatus = el('span', 'ui-inline-status'); againStatus.setAttribute('role', 'status');
     if (RR && RR.canRerun(L.kindOf(k))) acts.appendChild(button('Ask it again', 'outline', function () {
       db.from('live_checks').insert(RR.againRow(k, { cohortId: S.cohort.id, sessionId: S.session.id, me: S.me.id })).then(function (r) {
@@ -4971,7 +5003,9 @@
       var pane = S.frame.pane('now');
       // A leader's card comes first (what to say, this part, the room); their
       // own stage, when no main stage is open, sits under it.
-      if (S.pc) S.pc.el.appendChild(box);
+      // A leader's own stage is one press away, in What everyone sees (One
+      // card, one button); a learner's leads their panel.
+      if (S.pc) S.frame.seeBox().appendChild(box);
       else if (pane) pane.insertBefore(box, pane.firstChild);
       S.mini = { box: box, frame: f, ready: false };
       drawVideoBits();
@@ -5014,9 +5048,13 @@
     if (!S.teaching || standalone) return S.frame.stage(open ? { what: A.stageSays(view, true), full: A.stageSays(view), action: null, open: open } : null);
     // A few words that fit, the full words as the tooltip (Controls in the
     // panel, rule 20: "The question “(te…" was cut in the real call).
-    if (!S.stageOn && S.panelsOnly) return S.frame.stage({ what: 'In everyone’s panel: ' + A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null, open: open });
-    if (!S.stageOn) return S.frame.stage({ what: 'Closed', action: { label: 'Open it', go: function () { $('[data-open-stage]').click(); } } });
-    S.frame.stage({ what: A.stageSays(view, true), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null, open: open });
+    var info = view && view.mode === 'slides' ? slideInfo() : null, says = A.stageSays(view, true);
+    var slide = info ? { at: info.at, count: info.count } : null;
+    if (!S.stageOn && S.panelsOnly) return S.frame.stage({ what: PK.stageWords({ panels: true, says: says, slide: slide }), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null, open: open });
+    // Before the session, Before you start's Main stage row opens it; the
+    // line does not offer it twice.
+    if (!S.stageOn) return S.frame.stage({ what: PK.stageWords({ closed: true }), action: S.pc && !begun(partNow()) ? null : { label: 'Open', go: function () { $('[data-open-stage]').click(); } } });
+    S.frame.stage({ what: PK.stageWords({ says: says, slide: slide }), full: A.stageSays(view), action: stageExtra() ? { label: 'Clear', go: clearStage } : null, open: open });
   }
   // Start the session: the first part, with its clock running.
   $('[data-start-session]').addEventListener('click', function () {

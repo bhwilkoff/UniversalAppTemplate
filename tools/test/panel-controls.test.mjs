@@ -150,12 +150,13 @@ test('the part title is never cut to an ellipsis in the header', () => {
   assert.ok(rules.length > 0);
   const cut = rules.filter((m) => /line-clamp|text-overflow:\s*ellipsis|white-space:\s*nowrap/.test(m[2])).map((m) => m[1].trim());
   assert.deepEqual(cut, []);
-  // The clock lives on the line under the title, so the title row holds only
-  // the title and its two icons.
+  // One card, one button (Ben chose it December 9, 2026): the title row is
+  // the title, the clock's pill with its stepper, Bookmark, help, and the
+  // panel's menu; the title still wraps rather than being cut.
   const frame = read('assets/panel-frame.js');
   const top = frame.slice(frame.indexOf("el('div', 'p2-top-row')"), frame.indexOf('top.appendChild(row)'));
   const into = [...top.matchAll(/row\.appendChild\((\w+)\)/g)].map((m) => m[1]);
-  assert.deepEqual(into, ['title', 'markSlot', 'help']);
+  assert.deepEqual(into, ['title', 'clockBox', 'markSlot', 'help', 'menuEl']);
 });
 
 // The header's clock nudges were bare "−30" and "+30" (Ben, December 4,

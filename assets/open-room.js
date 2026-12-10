@@ -377,16 +377,26 @@
       if (!F || !room || !room.on) return;
       var bk = room.breakout, bEnds = bk && R.roomsPhase(bk, Date.now()).phase === 'running' ? bk.endsAt : null;
       var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
-      var on = stageUp(), step = host ? stepNow(on) : null;
+      var on = stageUp(), step = host ? stepNow(on) : null, K = window.PartCardLib;
       var chips = [];
-      if (host) chips.push({ text: on ? 'Stage on' : 'Stage off', on: on });
+      // The frame is two lines, as in a cohort's panel (One card, one
+      // button): the part's title, then where the session is and what the
+      // stage holds, which says whether it is open.
+      var pnow = plan && plan.at != null ? plan.parts[plan.at] : null;
+      if (host && K) {
+        var list = stops(), at = R.stopAt(list, room.at, room.shown);
+        F.stage({ what: K.stageWords({ closed: !on, says: STAGE_SAYS[room.show] || 'Nothing yet', slide: room.show === 'slides' && list.length ? { at: room.at, count: SL.count(shown()) } : null }),
+          action: on ? null : { label: 'Open', go: openStage } });
+        if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); });
+      }
       // The count is the host's alone, and counts what the answer meter does.
       var tabs = host ? R.here(Math.max(0, (room.here || 1) - 1)) : '';
       if (tabs) chips.push({ text: tabs, on: false, tip: R.HERE_TIP });
       if (!online) chips.push({ text: 'Reconnecting', on: false });
       F.draw({
-        title: room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
-        next: step ? { label: step.label, disabled: !!step.disabled } : null,
+        title: (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
+        step: host && plan && K ? K.stepWords(plan.at == null ? -1 : plan.at, plan.parts.length) : '',
+        next: step ? (K ? K.nextButton(step, { stops: stops(), at: R.stopAt(stops(), room.at, room.shown) }) : { label: step.label, disabled: !!step.disabled }) : null,
         canBack: host && room.show === 'slides' && R.stopAt(stops(), room.at, room.shown) > 0
       });
     }
@@ -1357,6 +1367,10 @@
     // then the run of show. What the room shows now decides the part's kind.
     // A question is the part while it is up, and while one of its answers is (Pick for discussion).
     function asking() { return room.show === 'question' || room.show === 'answer'; }
+    // What the room's stage holds, in the words of AddonLib.stageSays, for the
+    // frame's stage line (PartCardLib.stageWords).
+    var STAGE_SAYS = { slides: 'This part\u2019s slides', question: 'The question', answer: 'One answer', board: 'Propose and vote', page: 'A website', draw: 'Drawing together',
+      card: 'A card', blank: 'Nothing', welcome: 'The welcome', rooms: 'The rooms', workbook: 'The workbook', video: 'A video' };
     var answersOpen = null;
     var SHOWN = ['slides', 'question', 'answer','board', 'page', 'workbook', 'draw', 'card', 'blank'];
     var SHOW_KIND = { slides: 'slides', question: 'question', answer: 'question', board: 'vote', page: 'page', workbook: 'workbook', draw: 'board', card: 'card' };
@@ -1410,7 +1424,8 @@
       });
       var part = C.part, roomBox = C.room;
       if (editing()) part.appendChild(editRow());
-      if (room.show === 'slides') part.appendChild(el('p', 'small', 'Slide ' + (room.at + 1) + ' of ' + SL.count(shown())));
+      // Where the slides are is the frame's stage line (One card, one button).
+      if (room.show === 'slides') { /* the bar's Next steps them */ }
       else if (asking() && q) {
         roomBox.appendChild(el('h3', 'open-q', q.prompt));
         bars(roomBox);
@@ -1470,7 +1485,9 @@
       // what everyone else sees.
       C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, tabs: true, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
-      everyoneSees(roomBox);
+      // Everyone else sees is one press away, in What everyone sees, opened
+      // from the frame's stage line (One card, one button).
+      if (F.seeing && F.seeing()) { var sb = F.seeBox(); sb.replaceChildren(); everyoneSees(sb); }
       C.adjustBox.hidden = true;
       if (plan) planNow(C, total, here);
       pane.appendChild(C.run);
@@ -1913,19 +1930,25 @@
       var box = el('div', 'p2-group open-groups-launch');
       box.appendChild(el('p', 'small', gp.minutes + ' minutes in the rooms, then everyone comes back.'));
       var back = backCheck(), ask = askRow();
-      if (ask) box.appendChild(ask);
-      box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, count: back.label, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links, made) {
+      box.appendChild(roomsSender({ key: 'part' + plan.at, links: gp.links, rooms: function () { return roomsFor(gp.rooms); }, sent: function (links, made) {
         // The part's board goes with it, for every room's drawing to start from (Board templates, rule 7).
         send({ t: 'groups', links: links, made: made, minutes: gp.minutes, back: back.input.checked, board: window.SessionPlan.launchBoard(gp), ask: askNow() });
         sendQueued();
       } }));
+      // The rarer choices wait under More options, as in a cohort's rooms
+      // part (One card, one button).
+      var more = PC.disclosure({ title: 'More options', icon: 'sliders-horizontal', cls: 'breakouts-more', open: groupsMoreOpen });
+      more.addEventListener('toggle', function () { groupsMoreOpen = more.open; });
+      more.appendChild(back.label);
+      if (ask) more.appendChild(ask);
       var ls = relaySendBox(true, null);
-      if (ls) box.appendChild(ls);
+      if (ls) more.appendChild(ls);
+      box.appendChild(more);
       return box;
     }
     // The question open now goes with the rooms (B2), asked of each person or
     // of the room; with none open, the rooms answer in their own words.
-    var askBy = 'each';
+    var askBy = 'each', groupsMoreOpen = false;
     function askNow() { return room && room.question && room.question.open ? askBy : null; }
     function askRow() {
       var BR = window.Breakouts;
@@ -1946,9 +1969,10 @@
       if (bk && R.roomsPhase(bk, Date.now()).phase !== 'ended') { breakoutHost(pane); return; }
       var form = el('div', 'open-groups-setup');
       var n = el('input'); n.type = 'number'; n.min = 1; n.max = 20; n.value = roomsFor(null); n.setAttribute('aria-label', 'Rooms');
-      var count = el('label', 'open-groups-count', 'Rooms '); count.appendChild(n);
+      // Each number box keeps its word beside it (One card, one button).
+      var count = el('label', 'open-groups-count breakouts-num'); count.appendChild(n); count.appendChild(el('span', 'breakouts-num-word', 'rooms'));
       var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = 10; m.setAttribute('aria-label', 'Minutes');
-      var mins = el('label', 'open-groups-count', 'Minutes '); mins.appendChild(m);
+      var mins = el('label', 'open-groups-count breakouts-num'); mins.appendChild(m); mins.appendChild(el('span', 'breakouts-num-word', 'minutes'));
       var back = backCheck(), boxes = el('ol', 'open-room-boxes');
       function drawBoxes() {
         boxes.replaceChildren();

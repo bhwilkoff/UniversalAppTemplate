@@ -346,7 +346,7 @@
 
   function start(o) {
     var overTimer = null, workTimer = null;
-    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true, recordRooms = false, askBy = 'each';
+    var box = o.mount, count = null, minutes = 10, minutesSet = false, placed = {}, said = '', roomNames = [], roomPrompts = [], backOnOwn = true, recordRooms = false, askBy = 'each', moreOpen = false;
     var S = window.SignalsLib;
     var QUIET_MS = 5 * 60000;
 
@@ -808,30 +808,38 @@
       d.appendChild(el('summary', null, 'Breakouts'));
       var rooms = plan();
       var fixed = stable();
+      // Each number box keeps its word beside it on the same line, so a field
+      // never relies on a label it scrolls away from (One card, one button).
       var row = el('div', 'breakouts-fields');
+      function numField(word, input) { var lab = el('label', 'breakouts-num'); lab.appendChild(input); lab.appendChild(el('span', 'breakouts-num-word', word)); return lab; }
       if (!fixed.length) {
-        var nl = el('label', null, 'Rooms');
         var n = el('input'); n.type = 'number'; n.min = '1'; n.max = '40'; n.value = String(rooms.length);
+        n.setAttribute('aria-label', 'Rooms');
         n.addEventListener('change', function () { count = Math.max(1, Math.min(40, Number(n.value) || 1)); placed = {}; keepSetup(true); d.open = true; draw(true); });
-        nl.appendChild(n); row.appendChild(nl);
+        row.appendChild(numField('rooms', n));
       }
-      var ml = el('label', null, 'Minutes');
       var m = el('input'); m.type = 'number'; m.min = '1'; m.max = '120'; m.value = String(minutesSet ? minutes : preset().minutes || minutes);
+      m.setAttribute('aria-label', 'Minutes');
       m.addEventListener('change', function () { minutesSet = true; minutes = Math.max(1, Math.min(120, Number(m.value) || 10)); keepSetup(true); });
-      ml.appendChild(m); row.appendChild(ml);
+      row.appendChild(numField('minutes', m));
       d.appendChild(row);
+      // The rarer choices wait under More options, one row that opens in
+      // place (Controls in the panel, rule 17), so the rooms and Send to
+      // breakouts lead (One card, one button).
+      var more = PC.disclosure({ title: 'More options', icon: 'sliders-horizontal', cls: 'breakouts-more', open: moreOpen });
+      more.addEventListener('toggle', function () { moreOpen = more.open; });
       var bl = el('label', 'check breakouts-back-own'), bc = el('input'); bc.type = 'checkbox'; bc.checked = backOnOwn;
       bc.addEventListener('change', function () { backOnOwn = bc.checked; keepSetup(true); });
       bl.appendChild(bc); bl.appendChild(document.createTextNode(' Learners can come back early'));
-      d.appendChild(bl);
+      more.appendChild(bl);
       // The open question goes with the rooms (B2), asked of each person or of the room.
       var openQ = fixed.length ? null : roomsQuestion();
-      if (openQ) d.appendChild(askChoice(openQ.prompt, askBy, function (v) { askBy = v; keepSetup(true); d.open = true; draw(true); }));
+      if (openQ) more.appendChild(askChoice(openQ.prompt, askBy, function (v) { askBy = v; keepSetup(true); d.open = true; draw(true); }));
       if (!fixed.length) {
         var rl = el('label', 'check breakouts-record'), rc = el('input'); rc.type = 'checkbox'; rc.checked = recordRooms;
         rc.addEventListener('change', function () { recordRooms = rc.checked; keepSetup(true); });
         rl.appendChild(rc); rl.appendChild(document.createTextNode(' Record the rooms'));
-        d.appendChild(rl);
+        more.appendChild(rl);
         // Google's window must open from the Launch press itself.
         if (window.MyDrive && window.MyDrive.prepare) window.MyDrive.prepare().catch(function () {});
       }
@@ -872,16 +880,19 @@
       }
       var acts = el('div', 'actions');
       acts.appendChild(button('Send to breakouts', 'primary', function () { launch(); }));
-      if (!fixed.length && saved().length) acts.appendChild(button('Launch the cohort’s groups', 'outline', function () {
+      d.appendChild(acts);
+      var others = el('div', 'actions breakouts-other-launch');
+      if (!fixed.length && saved().length) others.appendChild(button('Launch the cohort’s groups', 'outline', function () {
         launch(L.fromGroups(saved(), everyone().map(function (p) { return p.id; })));
       }));
       var before = fixed.length ? {} : relaunch();
-      if (before.last) acts.appendChild(button('Same rooms as last time', 'outline', function () { launch(before.last); }));
-      if (before.earlier && o.sessionName) acts.appendChild(button('Rooms from ' + o.sessionName(before.earlierSession), 'outline', function () { launch(before.earlier); }));
-      acts.appendChild(button('Practice with pretend learners', 'outline', startPractice));
-      d.appendChild(acts);
-      if (!fixed.length) { var ws = sendBox(true); if (ws) d.appendChild(ws); }
-      if (!fixed.length) d.appendChild(keepForm(rooms, d));
+      if (before.last) others.appendChild(button('Same rooms as last time', 'outline', function () { launch(before.last); }));
+      if (before.earlier && o.sessionName) others.appendChild(button('Rooms from ' + o.sessionName(before.earlierSession), 'outline', function () { launch(before.earlier); }));
+      others.appendChild(button('Practice with pretend learners', 'outline', startPractice));
+      more.appendChild(others);
+      if (!fixed.length) { var ws = sendBox(true); if (ws) more.appendChild(ws); }
+      if (!fixed.length) more.appendChild(keepForm(rooms, d));
+      d.appendChild(more);
       d.appendChild(statusLine());
       if (missedSignin) d.appendChild(retryRow());
       return d;

@@ -4769,3 +4769,58 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-app .plan-field .plan-when-row > input:not([type="checkbox"]):not([type="radio"]), .plan-app .plan-field .plan-when-row > select { width: auto; flex: 0 1 auto; }
 .plan-app .plan-field .plan-when-row > input:not([type="checkbox"]):not([type="radio"]) { min-width: 15rem; }
 .survey-form textarea { width: 100%; box-sizing: border-box; }
+
+/* The Session tab: one card, one button (ADDON-DESIGN.md; Ben chose it
+   December 9, 2026). A two-line frame: the part's title with its clock,
+   then where the session is, what the stage holds, and the chips. */
+.p2-panel .p2-top-row { align-items: center; gap: 4px; }
+.p2-panel .p2-top-row .p2-clock { margin-left: 4px; }
+.p2-panel .p2-top-row .p2-help, .p2-panel .p2-top-row .p2-mark-btn { margin: 0; }
+.p2-panel .p2-sub { margin: 0; }
+.p2-panel .p2-meta { min-height: 36px; justify-content: flex-start; align-items: center; gap: 0 8px; }
+.p2-panel .p2-meta > .p2-step:not([hidden]) + .p2-stage:not([hidden])::before { content: "\00b7"; margin-right: 2px; color: var(--muted); }
+.p2-panel .p2-stage { margin: 0; min-height: 36px; flex: 0 1 auto; gap: 4px; }
+.p2-panel .p2-stage-what { flex: 0 1 auto; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 400; text-align: left; overflow-wrap: anywhere; min-height: 36px; }
+.p2-panel .p2-stage-what.is-link { color: var(--ink); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.p2-panel .p2-stage-what:disabled { cursor: default; }
+.p2-panel .p2-stage-btn { min-height: 36px; margin-right: 0; }
+.p2-panel .p2-meta > .p2-chips { margin: 0; flex: 0 1 auto; }
+.p2-panel .p2-chips.is-empty { min-height: 0; }
+.p2-panel .p2-tabs { margin-top: 2px; }
+.p2-more > summary { width: 36px; height: 36px; }
+.p2-more .ctl-pop { min-width: 240px; }
+.p2-more-body .p2-run { display: grid; gap: 4px; }
+/* Next always reads Next, and says what it does on a small second line. */
+.p2-panel .p2-next.has-sub .ctl-label { display: flex; flex-direction: column; align-items: center; line-height: 18px; min-width: 0; }
+.p2-next-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; font-weight: 400; opacity: 0.85; }
+/* The notes, in the panel's own flow, larger, with no scrolling box. */
+.pc-say-box { max-height: none; overflow: visible; overscroll-behavior: auto; font-size: 15px; line-height: 22px; }
+.addon-panel .pc-goal { font-size: 13px; line-height: 18px; }
+.pc-here { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 36px; color: var(--muted); font-size: 13px; line-height: 18px; }
+.pc-here[hidden] { display: none; }
+.pc-here > svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+/* What everyone sees: a view with Back inside the Session tab. */
+.p2-see { display: grid; gap: 12px; min-width: 0; }
+.p2-see[hidden] { display: none; }
+.p2-see-head { display: flex; align-items: center; gap: 4px; margin: -4px 0 0 -8px; }
+.addon-panel .p2-see .p2-see-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.p2-see-box { display: grid; gap: 12px; min-width: 0; }
+.p2-see-box .p2-mini-stage { margin: 0; }
+/* The clock's pill holds its stepper at a compact size, so the title keeps
+   most of line one. */
+.p2-panel .p2-top-row .p2-clock { height: 32px; }
+.p2-panel .p2-top-row .p2-nudge { width: 28px; height: 30px; min-height: 0; }
+.p2-panel .p2-chip.is-compact { padding: 0 6px; }
+.p2-panel .p2-chip.is-compact .p2-chip-act { text-decoration: none; }
+/* Rooms on the card: one heading (the part's), the word beside each number,
+   and the rarer choices under More options. */
+.pc-part .breakouts-setup > summary { display: none; }
+.breakouts-fields { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.breakouts-num { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.p2-pane .breakouts-num input[type="number"] { width: 4.5em; min-width: 0; }
+.breakouts-num-word { color: var(--ink); }
+.breakouts-more { display: grid; gap: 8px; }
+.breakouts-more[open] > .ctl-disc-row { margin-bottom: 4px; }
+.p2-pane label.breakouts-num { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
+.pc-part .show-slot[data-slot="cue-stage"] > summary { display: none; }
+.p2-panel .p2-top-row .p2-clock.has-nudge .p2-clock-icon { display: none; }

@@ -31,10 +31,9 @@ test('a question opens, then reveals and closes, then opens again', () => {
   assert.deepEqual(K.actions('writing', { asked: true, open: true }).map((a) => a.id), ['close']);
 });
 
-test('slides step back and forward inside the part, and never past either end', () => {
-  assert.deepEqual(K.actions('slides', { slide: { at: 0, count: 4 } }).map((a) => [a.id, !!a.disabled]), [['back', true], ['forward', false]]);
-  assert.deepEqual(K.actions('slides', { slide: { at: 3, count: 4, last: true } }).map((a) => [a.id, !!a.disabled]), [['back', false], ['forward', true]]);
-  assert.deepEqual(K.actions('slides', { slide: { at: 0, count: 1 } }), []);
+test('slides step from the bar’s Next and the thumbnails, so a slides part has no buttons of its own (One card, one button)', () => {
+  assert.deepEqual(K.actions('slides', { slide: { at: 0, count: 4 } }), []);
+  assert.deepEqual(K.actions('slides', { slide: { at: 3, count: 4, last: true } }), []);
   assert.deepEqual(K.actions('slides', {}), []);
 });
 
