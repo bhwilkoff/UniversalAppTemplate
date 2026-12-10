@@ -191,6 +191,9 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
+- Answered December 10, 4:00 PM: press Join for the PC guest (yes); the
+  leader's copy while shared shows the stage only (Stage only while shared).
+
 - **Dismiss 27 CodeQL alerts?** (Z14b) `Z14b-codeql-triage.md` gives each
   one's reason: 14 are a copy of an Ideas at Play model, 7 are test or local
   check code, and 6 are false positives in site code, read line by line.
@@ -1343,4 +1346,53 @@ Windows harness waits for the single test pass (Z19e).
 - Next (Z19e): one meeting, Mac leader (host, gmail), iPad learner, PC guest
   learner by `zoommtg://` link; measure whether a locked PC still joins and
   takes UI Automation presses before asking Ben to unlock it.
+
+### Tick 49 (December 10, 2026, 3:44 to 4:05 PM): the first full test meeting (Z19e, part 1)
+
+Meeting 757 7669 3867 (free gmail host on the Mac). Everything below seen on
+the device named.
+- **Mac, started in the background:** Zoom's Start meeting shortcut (⌃⌘V)
+  sent only to Zoom's process (`keymod`, scratch helper) started an instant
+  meeting with no click; Command-I showed the number and passcode;
+  Command-U opened Participants; Space admitted the waiting PC (Zoom ignores
+  an Accessibility press on Admit; the participant's Mute takes one).
+- **PC, locked, as a guest:** `winwin.py open` of the `zoommtg://` link
+  opened the preview as "PC learner"; Zoom's preview exposes no named
+  controls to UI Automation, so a posted click (`winwin.py click`, new) on
+  Join joined it; admitted, it saw the meeting. It joined unmuted; the host
+  muted it.
+- **iPad (gmail account):** `devicectl` launch with the `zoomus://` link,
+  muted on the preview, Join, Stay participant. Three participants.
+- **The app on the host:** More > Apps > Human Shaped Dev opened in the
+  right panel, the panel alone (narrow, as designed); Zoom adds its own
+  Collaborate button to the app's header. Start a session opened the stage,
+  which asked Zoom to start Collaborate; Zoom asked the host "Human Shaped
+  Dev wants to start collaborate mode" (allowed). **The leader's copy then
+  opened as its own meeting tab, "My Human Shaped Dev", beside the Meeting
+  tab: the stage large on the left, the leader's panel on the right**, with
+  "Participants can now see your application".
+- **What learners saw:** the PC got Zoom's card "Ben Wilkoff invited you to
+  collaborate using a Zoom App"; until joined, the PC and the iPad both
+  showed Zoom's share of the leader's whole copy, the stage large **and the
+  leader's panel** (Session, Tools, People, Next). Ben, asked: stage only
+  while shared (the leader's tab shows the stage; the leader's panel stays
+  in Zoom's right panel).
+- **A guest can't join Collaborate yet:** Join (Ben agreed to the guest
+  terms) gave "You are not allowed to use this Zoom App in guest mode.
+  Please enable guest mode testing in the local environment." Both guest
+  settings are already on in the Marketplace, so an unpublished app's guest
+  stays on the share until publication (or a second account).
+- **Mobile gets the share, not Collaborate** (Zoom: Collaborate is desktop
+  only); the iPad showed the share full width.
+- **Bug, the stage state:** the copy in the meeting tab said "Stage: closed"
+  while Main stage read On, and Next called `startCollaborate` again, which
+  timed out after 10 seconds. The copy that Collaborate opens doesn't learn
+  that Collaborate is running (the forum reports `runningContext` doesn't
+  change). Fix next: ask `getCollaborateContext` on load, and treat a second
+  start as already on.
+- Ending: End meeting for all ended it; Zoom then said "Collaboration could
+  not be ended" (harmless; the meeting was gone). iPad server stopped; no
+  task left on the PC.
+- Next: the two fixes (stage state; stage only while shared), then part 2:
+  a cohort session through Sessions I lead, and the cohort's Breakouts.
 
