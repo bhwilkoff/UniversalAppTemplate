@@ -1164,3 +1164,27 @@ levels"; Z16 leads the backlog.
   exactly that: Slido's host shares its Present view, Kahoot's host shares
   the question screen, Wooclap shares its own window, each with Zoom's
   ordinary Share, while their panel stays in the side panel (Z17).
+
+### Tick 42 (December 10, 2026, 2:20 to 2:50 PM): the model chosen; the Windows PC reached
+
+- Research Z18 (`Z18-zoom-interface-model.md`): Zoom's documented names
+  ("Single window with tabs", the right panel, the Zoom Apps panel, the
+  main meeting window) and the model: the right panel is the only place
+  every client runs an app; a share is the only thing every client shows;
+  the main meeting window, Collaborate, expanding, and popping out are
+  desktop only.
+- Ben chose **the model** (ADDON-DESIGN "In Zoom", rewritten): each
+  person's own copy is their whole session view, the stage large and
+  interactive with their panel beside it, kept in step by Collaborate;
+  desktop first, phones and tablets supported, the web client not built
+  for; Zoom's review accepted.
+- The desktop learner is Ben's Windows PC, joining **as a guest, signed
+  out** (one gmail Zoom account can't sign in on two computers). Reached
+  over SSH (address found in earlier Tidbits sessions; kept out of git, in
+  memory): DESKTOP-LAKMUIR, OpenSSH for Windows 9.5, cmd as the shell,
+  Zoom installed and running. Tidbits' `winbox.py` captures the desktop
+  through an Interactive scheduled task: it works, but it photographs the
+  whole desktop (it caught Ben's Gmail; deleted at once) and its lock
+  check said "locked" on an open desktop. Next: a window-only capture of
+  Zoom on the PC, and UI Automation to drive it, then the guest learner
+  test against the model.
