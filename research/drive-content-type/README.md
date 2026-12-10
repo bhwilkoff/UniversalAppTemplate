@@ -770,3 +770,8 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   in Google Drive"). Drive UI Integration's Document Icon set from
   `tools/drive-app/icons` (16 to 256): "Submit success", preview shows it.
   Google: icons can take up to 24 hours to appear.
+- **December 9, the document icon, checked six days on** (Ben asked whether the .humanshaped files show the logo in Drive).
+  - **Drive's list and grid:** every .humanshaped file still shows Drive's plain blue file icon.
+  - **Drive's record of the app** (`apps.get` as benwilkoff@gmail.com) does carry the icons: application, document, and documentShared, 10 to 256. So the submission took.
+  - **Drive's file list doesn't use them** for a file type with its own content, which matches the December 2 finding that only shortcut files wear an app's icon.
+  - **What does carry the brand:** each save's thumbnail (title, part bars, "Human Shaped session"), seen in grid view. It has no logo mark yet.
