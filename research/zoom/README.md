@@ -57,7 +57,7 @@ Research (each its own file in `research/zoom/`):
       recordings, transcripts, participants), Zoom Whiteboard, Docs, Team Chat
       apps, the Marketplace review, and what each costs. Which work on the
       desktop client, mobile, and the web client.
-- [ ] Z3. $0 audit: what a free Basic account can and cannot do (meeting
+- [x] Z3. $0 audit: what a free Basic account can and cannot do (meeting
       length, breakout rooms, cloud recording, transcripts, polls, Zoom Apps),
       and what the developer account and Marketplace listing cost.
 - [ ] Z4. Map every `ZOOM-PARITY.md` row: same, partial (what is lost), not
@@ -81,7 +81,8 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-(none open)
+- **Agree to Zoom's Marketplace Terms of Use?** (Z7) The developer page
+  asks before any app can be made. Asked in chat, December 10, 2026.
 
 ## Tick log
 
@@ -140,3 +141,12 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
   headless Chromes my earlier tests left running were answering AppleScript
   in place of the real Chrome. I stopped both and moved the window onto the
   main display. After that the page tools worked.
+
+### Tick 5 (December 10, 2026)
+
+- Z3 done: `Z3-free-basic-audit.md`, measured on the account itself. It's
+  Basic. Breakout rooms, reactions, immersive view, captions, and Zoom Apps
+  are on. There's no co-host switch, no polls, and local recording only.
+  A free host's meeting ends at 40 minutes, so a 60-minute session on free
+  Zoom needs two meetings or a host whose school pays. The developer page
+  opens for Basic but asks to agree to the Marketplace Terms of Use first.
