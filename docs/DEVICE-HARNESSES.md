@@ -389,6 +389,31 @@ lessons from Archive Watch's iPhone audit:
 - Judge by effect, never by existence.
 - A Mac keyboard and trackpad attached to the iPad can drive input tests.
 
+### Keep the driver running
+
+A fresh `xcodebuild test-without-building` per step costs 20 to 40
+seconds before the first tap, `devicectl` screenshots take about three
+seconds, and reading elements one query at a time takes longer still. So
+`tools/ios-device-server/` keeps one UI test running on the device as an
+HTTP server, and every step is one request:
+
+```bash
+DEVICE_SERVER_TEAM=<team> HSD_PREFIX=com.you tools/ios-device-server/serve.sh <udid> <bundle-id>
+tools/ios-device-server/hsd shot out.png      # 0.45 s, from inside the test
+tools/ios-device-server/hsd tree              # 0.2 s, one snapshot of the whole hierarchy
+tools/ios-device-server/hsd tap 683 512       # screen points
+tools/ios-device-server/hsd press "Join"      # by label, system alerts included
+tools/ios-device-server/hsd app <bundle-id>   # drive another app
+```
+
+Measured on an iPad Pro, December 10, 2026, driving Zoom: one step went
+from about 40 seconds to under a second. The server listens on the
+device's Wi-Fi address, stops after `HSD_HOURS` (default 4) or `hsd
+stop`, and the first run on a device still needs its passcode once.
+Another app's text fields may refuse `type`; tap the on-screen keys
+then. A banner that lasts a few seconds is caught by calling `hsd shot`
+in a loop, not by one screenshot afterward.
+
 ### The simulator QA sweep
 
 `tools/qa-sweep.sh` is a reference implementation from a sibling trivia
@@ -432,6 +457,19 @@ build/bin/winshot pid:12345 "" out.png --skip-size 800x600 --id-only
 - `tools/macapp.py`, `tools/mac-shotset.sh` and `tools/mac-screenshots.sh`
   all capture through `winshot` with an exact owner match. The shot list
   in `mac-shotset.sh` is yours to fill in.
+
+**Another app, in the background.** Screenshot-and-click tools need the
+app in front, which takes the owner's screen. `tools/mac-ax/axdrive.swift`
+goes through Accessibility instead, so the app stays behind whatever the
+owner is doing. Web content inside the app's webview is in the same tree.
+
+```bash
+swiftc -O tools/mac-ax/axdrive.swift -o build/bin/axdrive
+build/bin/axdrive trusted                         # needs Accessibility permission once
+build/bin/axdrive find us.zoom.xos "invite everyone"
+build/bin/axdrive press us.zoom.xos "invite everyone"
+build/bin/axdrive tree us.zoom.xos 6
+```
 
 ---
 

@@ -1,0 +1,27 @@
+#!/bin/bash
+# hsd <cmd> ...   Drive the device server started by serve.sh.
+#   shot [file.png] [width]   screen as PNG (default ./hsd-shot.png, 900 wide)
+#   tap X Y [hold-seconds]    tap in screen points
+#   swipe X1 Y1 X2 Y2
+#   press LABEL [index]       tap a control by label/identifier (alerts too)
+#   type TEXT                 into the focused field
+#   tree [springboard]        the element tree, one snapshot
+#   app BUNDLE [launch]       switch the target app (activate, or launch)
+#   home | ping | stop
+# HSD_DEVICE picks the device when more than one server runs.
+set -euo pipefail
+S=$(ls -d ${TMPDIR:-/tmp}/hsd-${HSD_DEVICE:-*} 2>/dev/null | head -1)
+URL=$(cat "$S/url" 2>/dev/null) || { echo "no server; run serve.sh" >&2; exit 1; }
+enc() { python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1"; }
+c=${1:?command}; shift || true
+case $c in
+  shot) f=${1:-hsd-shot.png}; curl -sf -m 10 "$URL/shot?w=${2:-900}" -o "$f" && echo "$f";;
+  tap) curl -sf -m 15 "$URL/tap?x=$1&y=$2${3:+&hold=$3}";;
+  swipe) curl -sf -m 15 "$URL/swipe?x1=$1&y1=$2&x2=$3&y2=$4";;
+  press) curl -sf -m 20 "$URL/press?l=$(enc "$1")&i=${2:-0}";;
+  type) curl -sf -m 20 "$URL/type?t=$(enc "$1")";;
+  tree) curl -sf -m 30 "$URL/tree${1:+?app=$1}";;
+  app) curl -sf -m 30 "$URL/app?b=$(enc "$1")${2:+&launch=1}";;
+  home|ping|stop) curl -sf -m 10 "$URL/$c";;
+  *) sed -n 2,12p "$0"; exit 2;;
+esac
