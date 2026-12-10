@@ -1666,7 +1666,8 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 - [x] **D2.** The open rooms' count reads "2 open", with a tooltip (Ben, December 5). *(Verified live December 9: the leader's chip read "1 open" with one learner tab.)*
 - [x] **D3.** *(Seen in a real call, December 9, L2-77.)* Real-call check of the tick 76 wording (tab counts, "One answer is on the stage").
 - [x] **H7.** *(Fixed and seen in a real call, December 9, L2-78 and L2-79.)* Open room question part: no Ask it again after Close, and Close on the card beside the bar's Close the question (found in L2-77).
-- [ ] **D4.** Live test of the Drive records' near-limit warning.
+- [x] **D4.** *(Seen in a real call, December 9, L2-80; two follow-ups filed as H8.)* Live test of the Drive records' near-limit warning.
+- [ ] **H8.** Make a copy to keep saving: (a) the copy takes the original's exact name, so Drive shows two identical files; (b) three presses in one panel did nothing visible and only a press after reopening the panel made the copy (cause not found); (c) its "Making a copy…" status shows at the very bottom of the panel, far from the button.
 - [ ] **D5.** *(Ben, December 9: "Another day".)* After B, re-film Parts 2 to 4 of the breakouts demo video (review-demo-video skill).
 
 **Order (A7 added December 9, next after B5):** A1, A3, A4, A5 (bugs Ben hit) → A6 research and design → A2 → D1, D2 → B1 to B4 → C1, C4 → B5 → C3, C5, C2, C6 → D3, D4 → D5.
@@ -2396,3 +2397,14 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **While asked:** the card had no Close of its own, only the bar's Close the question.
 - **After closing:** the card showed Question with Ask it again. Pressing it reopened the question with 0 answers, and the bar returned to Close the question.
 - H7 is checked off.
+
+**Tick L2-80 (December 9). D4: the near-limit warning, live** (scd-oiqf-nkd, an open room on "(delete me) Loop 2 plan test").
+- **Setup:** from /plan/ (signed in as benwilkoff@gmail.com), I added 179 kept revisions to the test file by re-uploading its own content with `keepRevisionForever` (1 → 180 kept). The Meet panel borrowed the editor's Drive token (A7), so no Connect button showed.
+- **Seen:**
+  - The panel's Keep box said "Drive keeps 200 versions of a file, and this one has kept 180." with Make a copy to keep saving.
+  - After a press, Drive held a new file (1HJaMswZ…) next to the original, and the warning left, since the count restarted at 0 for the copy.
+- **Problems, filed as H8:**
+  - the copy has the original's exact name;
+  - three earlier presses in the same panel (one before the session started, two after) did nothing visible and made no copy. A press after reopening the panel worked. Cause not found; not guessed.
+  - the status line sits at the panel's foot.
+- **Test files:** two "(delete me) Loop 2 plan test" files in benwilkoff@gmail.com's sessions folder. The connector can't trash them (canTrash false); left for cleanup.
