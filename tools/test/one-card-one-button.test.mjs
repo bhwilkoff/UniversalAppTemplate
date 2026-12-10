@@ -119,3 +119,12 @@ test('Next over the board reads Back to the slides and comes before slide steps'
 test('no empty-state caption for what the leader heard', () => {
   assert.ok(!read('assets/addon.js').includes('checks shows here once you write it'));
 });
+
+// A learner's Take it back is a delete, which realtime cannot filter by
+// cohort; the panel must hear deletes on its queue and requests unfiltered
+// (H5, December 9, 2026: "Ready to show" stayed after the learner took it back).
+test('the leader panel hears deletes on live_queue and live_requests without a filter', () => {
+  const src = read('assets/addon.js');
+  assert.ok(/event: 'DELETE', schema: 'public', table: t \}/.test(src), 'no unfiltered DELETE listener');
+  assert.ok(/live_queue: function \(\) \{ return S\.items; \}, live_requests: function \(\) \{ return S\.requests; \}/.test(src));
+});

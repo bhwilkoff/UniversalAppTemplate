@@ -5152,6 +5152,17 @@
     ['live_queue', 'live_checks', 'live_answers', 'live_requests'].forEach(function (t) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, nudge);
     });
+    // Realtime cannot filter a delete (it carries only the row's id), so a
+    // learner's Take it back never matched the cohort filter and the
+    // leader's card kept "Ready to show" (H5, real call, December 9, 2026).
+    // Deletes are heard unfiltered and refresh only for a row shown here.
+    var shown = { live_queue: function () { return S.items; }, live_requests: function () { return S.requests; } };
+    Object.keys(shown).forEach(function (t) {
+      channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table: t }, function (e) {
+        var id = e && e.old && e.old.id;
+        if (id && (shown[t]() || []).some(function (r) { return r.id === id; })) nudge();
+      });
+    });
     poll(true);
     channel.subscribe(function (status) {
       if (status === 'SUBSCRIBED') { poll(false); refreshLive(); }

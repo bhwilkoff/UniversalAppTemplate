@@ -2325,3 +2325,15 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Builds:** a `{.build}` slide added one point per press. Next read "Slide 2 of 2", then "Point 2 of 3", "Point 3 of 3", and "Last part" (disabled).
 - **Before the session:** "1 part · Stage: closed", Before you start (Main stage, Recording), Everyone, and the run of show. After Open, the stage showed the welcome naming the first part.
 - **Found and fixed:** under Everyone, the leader's card said "What you heard in week 1's checks shows here once you write it in Sessions". That's an empty-state caption, against rule 3. Removed; the card with what the leader heard still shows when there is something. A check was added, seen failing on the old code. Suite 1438/1438.
+
+**Tick L2-72 (December 9). H5: Everyone's count, and a stale "Ready to show"** (kgy-eiwz-abq, the test cohort's session 2 with members benhstest1 and benhstest2; benhstest1 joined through Join here too).
+- **Passed:** Everyone showed "1 of 2 have Human Shaped open" with a bar, and "Not open yet: benhstest2". The learner's panel said "Your leader sees you are ready" with Take it back.
+- **Bug found:**
+  - After the learner pressed Take it back, the leader's card kept "benhstest1, Ready to show" (13s and more).
+  - The data said otherwise: `live_queue` for the session was empty.
+  - Cause: the panel listens with a `cohort_id` filter. Realtime cannot filter a delete, which carries only the row's id, and the 15-second check stops once the listener connects. So deletes on `live_queue` (Take it back) and `live_requests` (a question taken back) never reached the leader.
+- **Fix:** also hear DELETE on those two tables unfiltered, and refresh only when the deleted id is one this panel shows. A check was added, seen failing on the old code. Suite 1440/1440.
+- **Found, not yet changed:**
+  - a one-slide part shows a "Slides" heading with nothing under it (no thumbnails for one slide), an empty heading against rule 6;
+  - a learner's queued "Ready to show" stays across calls of the same session, which may be right, since learners queue before class.
+- **Not yet seen live:** the delete fix, to check after Meet's panel cache.
