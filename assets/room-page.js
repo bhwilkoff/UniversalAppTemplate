@@ -29,6 +29,12 @@
   var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null, zoomOff = [];
   if (inZoom) {
     document.body.classList.add('in-zoom');
+    // Diagnostics for this meeting's room, when switched on (tools/diag.sh),
+    // loaded only in Zoom so the room page elsewhere is unchanged.
+    var dg = document.createElement('script');
+    dg.src = '/assets/diag.js?v=20261130j';
+    dg.onload = function () { if (window.HSDiag) window.HSDiag.code(code); };
+    document.head.appendChild(dg);
     var readyZ, failZ;
     zoomReady = new Promise(function (y, n) { readyZ = y; failZ = n; });
     zoomReady.catch(function () {});
@@ -142,7 +148,9 @@
       return zoomReady.then(function (Z) {
         if (!zoomHost) throw new Error('In Zoom, the host puts the stage on everyone’s screen');
         if (zoomOff.indexOf('runRenderingContext') >= 0) throw new Error('Zoom does not allow this app to use its Immersive view yet');
-        return Promise.race([Z.runRenderingContext({ view: 'immersive' }), new Promise(function (_, no) { setTimeout(function () { no(new Error('Zoom gave no answer')); }, 10000); })]);
+        console.log('[room-page] asking Zoom for Immersive; not allowed: ' + JSON.stringify(zoomOff));
+        return Promise.race([Z.runRenderingContext({ view: 'immersive' }), new Promise(function (_, no) { setTimeout(function () { no(new Error('Zoom gave no answer')); }, 10000); })])
+          .then(function (r) { console.log('[room-page] Immersive: ' + JSON.stringify(r)); return r; }, function (e) { console.log('[room-page] Immersive refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message })); throw e; });
       });
     },
     notifyMainStage: function () { return Promise.resolve(); },
