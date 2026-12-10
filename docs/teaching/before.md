@@ -184,7 +184,7 @@ because the room learns more from one stuck setup solved in public than
 from five that worked. In a cohort of eight or more, each group of
 three can do the same in its own room, four minutes to show the address
 and six to work through what stopped, and you bring anyone still stuck
-back to the main room.
+back to the main call.
 
 **The bar.** "You have your own copy of the template on GitHub, an agent
 that can read and change it, and your app's name at its own address."
