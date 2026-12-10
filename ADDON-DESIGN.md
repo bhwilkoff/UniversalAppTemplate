@@ -1003,12 +1003,20 @@ not Meet's side panel plus a main stage everyone shares.
     record) goes through it unchanged, because MyDrive keeps the token as if
     Google had given it in the frame. If `openUrl` fails, the link sits
     selected in the panel to open by hand.
-14. **The stage is the meeting's main screen** (Z15c): the panel's own Main
-    stage control (Before you start, and the Tools tab), which in Meet calls
-    `startActivity`, in Zoom asks for Zoom's Immersive mode
-    (`runRenderingContext`), which only the host can start, so only the
-    host's panel offers it. When Zoom runs the app as the meeting's canvas,
-    zoom/index.html opens the stage alone
-    (`/addon/stage/?room=<code>&in=zoom&immersive=1`), and the host has one
-    control there, "Take the stage down". What participants without the app
-    see, and how Zoom draws people over it, is measured, not assumed.
+14. **The stage is the meeting's main screen, shared by Zoom to everyone**
+    (Ben chose it December 10, 2026, after research/zoom/Z17: "Share app +
+    each panel"). Zoom apps converge on two layers: everyone sees the
+    presenter's content as video, and each person responds in their own copy
+    of the app. So the host's Main stage control (Before you start, and the
+    Tools tab) asks Zoom for Immersive (`runRenderingContext`, host only),
+    which puts the stage in the host's own meeting window (measured, tick 39);
+    that stage then shares itself with Zoom's `shareApp`, which every
+    participant sees, on a computer, a phone, or Zoom's web client.
+    Take the stage down stops the share and closes Immersive. Learners open
+    their own panel from the host's invitation (Invite everyone in Zoom) and
+    answer, propose, show their work, and ask there, as the learner's panel
+    already holds. What needs a hand on the stage itself (the board, trying a
+    classmate's app on one's own stage) opens in the learner's own app,
+    expanded on a computer. Collaborate (each desktop person's own synced
+    stage) is left for later: desktop only, never in breakout rooms, and it
+    needs Zoom's app review.

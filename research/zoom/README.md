@@ -164,6 +164,10 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
     Cloud, and Zoom admin accounts? The record doesn't say.
   - The final yes to file, after Z14b.
 
+Answered December 10, 2026, on the stage in Zoom (Z16b, after Z17): **Share
+app + each panel (Recommended)**: the host's stage shared by Zoom to everyone,
+each learner's own panel for answering (ADDON-DESIGN "In Zoom" rule 14).
+
 Answered December 10, 2026, on Z10: the second person joins from **Ben's
 iPhone or iPad (Recommended)**, in the Zoom app as a guest, at a time he
 picks.
@@ -1099,3 +1103,25 @@ levels"; Z16 leads the backlog.
   to come from their own app, wide (Expand or pop-out on desktop, the whole
   screen on a phone or tablet, the room page in a browser), with the stage
   large and the panel beside it.
+
+### Tick 40 (December 10, 2026): harnesses cleaned; the stage shared to everyone, built
+
+- Ben: "If you ever get a blank screenshot, something is wrong. Fix the
+  harness" and "There is currently automation running on my iPad for no
+  reason." The black screenshots were the session tool filtering to granted
+  apps (Mail in front), not a locked screen. Template `f99666385`:
+  `tools/mac-ax/see.sh` captures one app's window by id and exits 1 on a
+  blank image (seen to refuse a black one); the iOS device server ends
+  itself after 10 idle minutes (seen to end after a 30-second test). The
+  iPad's runner was stopped, its Zoom left the meeting, diagnostics off.
+- Research Z17 (`Z17-how-zoom-apps-present.md`): Zoom apps converge on the
+  presenter's content shared as video to everyone plus each person's own
+  instance for responding; Immersive is the host's own view; Collaborate is
+  desktop only and never in breakout rooms. Ben chose **Share app + each
+  panel**; ADDON-DESIGN "In Zoom" rule 14 rewritten.
+- Built: the host's Immersive stage starts Zoom's `shareApp` (with sound),
+  and Take the stage down stops the share, then Immersive
+  (`assets/zoom-immersive.js`, only on `immersive=1&in=zoom`). `shareApp`
+  enabled in the Marketplace (29 selected). Suite 1462 pass.
+- Next: a real meeting, Mac host and iPad learner: the learner should see
+  the stage as the meeting's share and answer in their own panel.
