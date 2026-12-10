@@ -81,7 +81,13 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
 
 ## Waiting on Ben
 
-(none open)
+- **Sign in to the Zoom Marketplace as benwilkoff@gmail.com** (Z7). A tab
+  in your benwilkoff@gmail.com Chrome profile is open at zoom.us/signin,
+  in the Claude group. Another extension covers that page, so I can't press
+  Sign in with Google. Sign in there however you normally sign in to Zoom,
+  then leave the tab open. I'll take it from there: open
+  marketplace.zoom.us/develop, make a draft Zoom App (it stays unpublished
+  and is free), and point it at our panel.
 
 Answered December 10, 2026:
 
@@ -108,3 +114,13 @@ Answered December 10, 2026:
   things: a panel, a shared stage, a message between them, who is in the call
   with their role, and the calls the panel makes.
 - Z2 started in a background agent (writes `Z2-zoom-platform.md`).
+
+### Tick 2 (December 10, 2026)
+
+- Z7: opened the Zoom Marketplace in the benwilkoff@gmail.com profile and
+  saved strictly necessary cookies only (targeting, functional, and
+  performance all off). The Marketplace was signed out. On zoom.us/signin,
+  another extension's frame blocks Claude's clicks and screenshots ("Cannot
+  access a chrome-extension:// URL of different extension"). Signing in is
+  Ben's anyway, so it's asked under Waiting on Ben with the tab left open.
+- Z2 agent still running.
