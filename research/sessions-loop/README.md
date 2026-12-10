@@ -1652,7 +1652,8 @@ Ben, December 9, 2026 (verbatim): "We have a scope of work that we documented be
 ### C. Research additions (BREAKOUT-CONNECTIONS.md, ranked)
 
 - [x] **C1.** End each room's call at the call back, after a countdown, with a way to ask for more time. *(Verified December 9 at 3:13 PM in call uxw-jwzb-qbf: at the room's zero, the learner's room call ivn-rdes-gne showed "Your host ended the meeting for everyone".)*
-- [ ] **C1-a.** Tell the leader when Google is asking. *(Built December 9: ADDON-DESIGN.md, The rooms rule 17 and Open rooms rule 22; the waiting line, and a missed sign-in that launches nothing and offers Try again. Not yet verified in a real call.)*
+- [x] **C1-a.** Tell the leader when Google is asking. *(Built December 9: ADDON-DESIGN.md, The rooms rule 17 and Open rooms rule 22; the waiting line, and a missed sign-in that launches nothing and offers Try again. Verified in real calls on December 9: the timed-out message with Try again and Use the saved links (L2-66), and the waiting line with Use the saved links now (L2-74).)*
+- [ ] **H6.** The repository slide (a slide that shows a repository's newest commits) cuts commit titles mid-word ("never 'your own pho, bhwilkoff", "plans hel, bhwilkoff"), seen on the demo's part 5 in a real call. Ben's rule is never cut a title to an ellipsis, let alone mid-word.
 - [x] **C2.** Measure the two ways to replace a call (the opener route, and joining a second call) once, in a real call. *(Measured December 9: (1) one account can be in two calls at once, with no switch; (2) a window opened from the add-on cannot move Meet's tab (SecurityError), and the fallback opens the main call in a new tab. See BREAKOUT-CONNECTIONS.md.)*
 - [ ] ~~**C3.**~~ *(Ben, December 9: not now. Left in the backlog.)* Voice notes both ways, recorded in a popup.
 - [x] **C4.** *(Verified December 9: in a real call the room line read "0 of 0 in the call, Also in the call: Ben Wilkoff" from Meet's own participant list.)* Arrivals, drops, and wrong rooms from Meet's participant sessions (leader only). *(Built December 9 with E3; not yet verified in a real call.)*
@@ -2346,3 +2347,9 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - a learner's address check said "Checking the address…" for more than 8 seconds on an app host that sleeps between visits (onrender), while Share my screen worked at once;
   - the test part was deleted and session 2's call link restored.
 - **H5's list is done.** Refinement continues as Ben uses it.
+
+**Tick L2-74 (December 9). C1-a seen in a real call** (fog-rerv-gjb, demo session, benhstest1 through Join here too).
+- **The waiting line:** with the leader's Google sign-in expired, Send to breakouts showed, right under the button, "Google is asking which account to use. Its window may be behind this one." with Use the saved links now. That press launched the rooms ("The rooms used the saved links.").
+- **With L2-66's timed-out message**, both halves of C1-a are seen, so it's checked off.
+- **Not seen:** the Google sign-in window itself. It opens outside the tab, and AppleScript listed no window for it, so whether it closes on its own is unchecked.
+- **Found:** the demo's repository slide cuts commit titles mid-word. Filed as H6.
