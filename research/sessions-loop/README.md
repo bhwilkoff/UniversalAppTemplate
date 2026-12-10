@@ -2270,3 +2270,19 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
   - "1 rooms" should be "1 room";
   - What everyone sees still says "Ask your leader" and "This part's slides" (one press away now, but still our phrases).
 - **Fixed (L2-65b):** the rooms and minutes words beside the number boxes now follow the number ("1 room", "1 minute"), in both the cohort panel and open rooms. Suite 1434/1434. Retracted: "Ask your leader" and "This part's slide" in What everyone sees are the actual labels learners and the stage show, so the miniature is accurate.
+
+**Tick L2-66 (December 9). H4 with a learner in the call** (yvx-wbfc-dkg; leader in 38101408, @benhstest1 through Join here too in 465d58b6).
+- **Passed:**
+  - the learner's question brings Everyone up on the leader's card with I answered it and Show it to everyone;
+  - once answered, Everyone goes away entirely (the demo cohort has no members, so there's no count line to show);
+  - the learner is placed in Room 1 on the form;
+  - More options opens in place;
+  - launching from the saved links put Room 1 on the main stage with the learner and "7:53 left";
+  - the frame showed "Stage: the rooms", Clear, and an In breakouts chip;
+  - Call everyone back started the 30-second countdown.
+- **Bug found and fixed:**
+  - Send to breakouts looked like it did nothing. Google's sign-in had timed out (its popup opens outside the tab), but the redesign put the launch message and Try again below everything inside More options, far under the button.
+  - Repeated presses also stacked extra Use the saved links now and Try again rows.
+  - Now the status line and the retry row sit right under Send to breakouts, with one of each at a time.
+  - New check: tools/test/launch-status-place.test.mjs, seen failing on the old code.
+- **Still seen while rooms run:** a "Breakout rooms" heading over an "In breakouts" heading, the In breakouts chip saying the same thing in the frame, and the frame wrapping to three lines. Left for the next pass.

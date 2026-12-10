@@ -536,6 +536,7 @@
       // Google may never answer (a blocked window calls nothing back), so the
       // leader can stop waiting and launch from the saved links at once.
       var skip, stop = new Promise(function (r) { skip = r; });
+      clearLaunchRows();
       var line = box.querySelector('[data-breakout-status]'), now = null;
       if (line) {
         now = button('Use the saved links now', 'text', function () { skip(null); });
@@ -555,9 +556,13 @@
     var missedSignin = null;
     function signinMissed(why, given) {
       missedSignin = { why: why, given: given };
+      clearLaunchRows();
       status(L.signinWords(why));
       var line = box.querySelector('[data-breakout-status]');
       if (line) line.insertAdjacentElement('afterend', retryRow());
+    }
+    function clearLaunchRows() {
+      box.querySelectorAll('[data-breakout-retry], [data-breakout-skip]').forEach(function (n) { n.remove(); });
     }
     function retryRow() {
       var m = missedSignin, row = el('div', 'actions');
@@ -881,6 +886,10 @@
       var acts = el('div', 'actions');
       acts.appendChild(button('Send to breakouts', 'primary', function () { launch(); }));
       d.appendChild(acts);
+      // What the launch is doing sits right under the button that started
+      // it, never below More options where a leader cannot see it (H4).
+      d.appendChild(statusLine());
+      if (missedSignin) d.appendChild(retryRow());
       var others = el('div', 'actions breakouts-other-launch');
       if (!fixed.length && saved().length) others.appendChild(button('Launch the cohort’s groups', 'outline', function () {
         launch(L.fromGroups(saved(), everyone().map(function (p) { return p.id; })));
@@ -893,8 +902,6 @@
       if (!fixed.length) { var ws = sendBox(true); if (ws) more.appendChild(ws); }
       if (!fixed.length) more.appendChild(keepForm(rooms, d));
       d.appendChild(more);
-      d.appendChild(statusLine());
-      if (missedSignin) d.appendChild(retryRow());
       return d;
     }
     // These rooms, kept as the cohort's groups, each with a name, so the
