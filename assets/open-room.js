@@ -146,6 +146,7 @@
     });
     function say(t) { status.textContent = t || ''; }
     function isHost() { return !!room && room.on && room.host === you; }
+    if (IN_ZOOM) window.addEventListener('hs-zoom-stage', function () { nowKey = null; drawNow(); });
 
     // The room's own slides decide where Next goes, so a host who took over
     // moves through the slides everyone sees; notes show only for one's own.
@@ -154,13 +155,15 @@
     function stops() { return R.stops(SL.frames(shown())); }
     function mineOnStage() { return roomDeck == null || roomDeck === deck(); }
     // This person's own stage is open, or Meet has just said it is opening.
-    function stageUp() { return stageOn || (!!room && (room.stages || []).indexOf(you) >= 0); }
+    function stageUp() { if (o.side && o.side.stageState) return o.side.stageState(); return stageOn || (!!room && (room.stages || []).indexOf(you) >= 0); }
     function deck() { return SL.deck(SL.withoutNotes(talk)); }
     function sendTalk(show) { send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
 
     function openStage() {
-      // The room's own page holds its stage already.
-      if (o.stageHere) return;
+      // The room's own page holds its stage already; in Zoom the side still
+      // starts Collaborate, which brings everyone's copy into the session
+      // (ADDON-DESIGN.md, "In Zoom", model rule 2).
+      if (o.stageHere && !(o.side && o.side.collaborate)) return;
       if (!o.side) return say('Open this in Google Meet to use the main stage.');
       say('');
       Promise.resolve(o.side.startActivity({ mainStageUrl: location.origin + '/addon/stage/?room=' + o.code, sidePanelUrl: location.origin + '/addon/' })).then(function () {
@@ -1747,7 +1750,7 @@
     // storage, and the storage events below cover them.
     function editing() { return get(EDIT) === o.code; }
     // With no Meet (the room page), the page that holds the stage hands it on (o.toStage).
-    function toStage(k, data) { if (o.side) try { Promise.resolve(o.side.notifyMainStage(R.frameMessage(k, data))).catch(function () {}); } catch (e) {} else if (o.toStage) o.toStage(k, data); }
+    function toStage(k, data) { if (o.side && !o.stageHere) try { Promise.resolve(o.side.notifyMainStage(R.frameMessage(k, data))).catch(function () {}); } catch (e) {} else if (o.toStage) o.toStage(k, data); }
     function fromStage(payload) {
       var f = R.readFrame(payload);
       if (!f) return false;

@@ -26,7 +26,7 @@
   // the panel alone, as in Meet; the stage goes on the meeting's main screen
   // (rule 14), and what only Zoom needs lives where Meet keeps the same verb
   // (People: Invite everyone, Copy link for browser guests; rule 5, rule 9).
-  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null, zoomOff = [];
+  var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null, zoomOff = [], collaborating = false;
   if (inZoom) {
     document.body.classList.add('in-zoom');
     // Diagnostics for this meeting's room, when switched on (tools/diag.sh),
@@ -64,7 +64,7 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView', 'connect', 'postMessage', 'onMessage', 'onConnect', 'onRenderedAppOpened'] }).then(function (cfg) {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingUUID', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openUrl', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView', 'connect', 'postMessage', 'onMessage', 'onConnect', 'onRenderedAppOpened', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'getRunningContext'] }).then(function (cfg) {
         // Zoom's mobile app closes the app whenever it moves someone between
         // rooms (measured December 10, 2026, iPad, Zoom 7.2.6); desktop keeps
         // it open. The breakout lines then say how to open it again.
@@ -76,6 +76,20 @@
         // API, so resolving with it made the promise call Zoom's "then", which
         // never came back (measured in diagnostics, December 10, 2026).
         readyZ({ sdk: Z });
+        // Collaborate keeps everyone's copy in the same session (ADDON-DESIGN.md,
+        // "In Zoom", model rules 2 and 3): a copy that joins opens wide, so its
+        // stage is large beside its panel; the panel's Main stage row reads it.
+        var wide = function () { if (!window.HSZoomMobile) Z.expandApp({ action: 'expand' }).catch(function (e) { console.log('[room-page] expand refused: ' + (e && e.message)); }); };
+        var stageChanged = function (on) { collaborating = on; window.dispatchEvent(new Event('hs-zoom-stage')); };
+        try {
+          Z.addEventListener('onCollaborateChange', function (e) {
+            var a = e && e.action;
+            console.log('[room-page] collaborate: ' + a);
+            if (a === 'start' || a === 'join') { stageChanged(true); wide(); }
+            else if (a === 'end' || a === 'leave') stageChanged(false);
+          });
+        } catch (e) {}
+        if (cfg && cfg.runningContext === 'inCollaborate') { stageChanged(true); wide(); }
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -143,29 +157,35 @@
   // is no Meet here to carry it; a stage that loads later hears the last one.
   var f = document.createElement('iframe'), lastRoom = null;
   function toFrame() { if (lastRoom && f.contentWindow) try { f.contentWindow.postMessage(lastRoom, location.origin); } catch (e) {} }
-  // In Zoom the panel asks Zoom for the main screen as Meet's panel asks Meet
-  // (startActivity): Zoom's Immersive mode, which only the host can start.
+  // In Zoom the leader's Main stage starts Collaborate, Zoom's way of bringing
+  // every participant's copy into the same session (ADDON-DESIGN.md, "In
+  // Zoom", model rule 2), and opens the leader's own copy wide; Close ends it.
   var zoomSide = inZoom ? {
-    hostOnly: true, canDownload: true,
+    hostOnly: true, canDownload: true, collaborate: true,
+    stageState: function () { return collaborating; },
     startActivity: function () {
       return zoomReady.then(function (w) { var Z = w.sdk;
-        if (!zoomHost) throw new Error('In Zoom, the host puts the stage on everyone’s screen');
-        if (zoomOff.indexOf('runRenderingContext') >= 0) throw new Error('Zoom does not allow this app to use its Immersive view yet');
-        console.log('[room-page] asking Zoom for Immersive; not allowed: ' + JSON.stringify(zoomOff));
-        return Promise.race([Z.runRenderingContext({ view: 'immersive' }), new Promise(function (_, no) { setTimeout(function () { no(new Error('Zoom gave no answer')); }, 10000); })])
-          .then(function (r) { console.log('[room-page] Immersive: ' + JSON.stringify(r)); return r; }, function (e) { console.log('[room-page] Immersive refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message })); throw e; });
+        if (!zoomHost) throw new Error('In Zoom, the leader brings everyone in');
+        if (zoomOff.indexOf('startCollaborate') >= 0) throw new Error('Zoom does not allow this app to use Collaborate yet');
+        return Promise.race([Z.startCollaborate({ shareScreen: true }), new Promise(function (_, no) { setTimeout(function () { no(new Error('Zoom gave no answer')); }, 15000); })])
+          .then(function (r) {
+            console.log('[room-page] collaborate started: ' + JSON.stringify(r));
+            collaborating = true; window.dispatchEvent(new Event('hs-zoom-stage'));
+            if (!window.HSZoomMobile) Z.expandApp({ action: 'expand' }).catch(function () {});
+            return r;
+          }, function (e) { console.log('[room-page] collaborate refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message })); throw e; });
       });
     },
     notifyMainStage: function () { return Promise.resolve(); },
-    endActivity: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.closeRenderingContext(); }); }
+    endActivity: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.endCollaborate(); }).then(function () { collaborating = false; window.dispatchEvent(new Event('hs-zoom-stage')); }); }
   } : null;
   window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, name: '', toStage: function (k, data) {
     var m = R.toRoomPage(k, data);
     if (m) { lastRoom = m; toFrame(); }
   } });
 
-  // No stage in Zoom's side panel: it is on the meeting's main screen.
-  if (inZoom) return;
+  // In Zoom each copy holds its stage too: the CSS shows it beside the panel
+  // when the copy is wide, and the panel alone in the narrow right panel.
 
   var box = document.querySelector('[data-room-stage]');
   f.addEventListener('load', toFrame);

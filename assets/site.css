@@ -4110,11 +4110,19 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .room-panel.p2-panel > .account-state[data-state="open"]:not([hidden]) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .room-panel .p2 { flex: 1 1 auto; height: auto; min-height: 0; }
 .room-stage-size { display: none; }
-/* In Zoom the side panel is the panel alone, as in Meet: the stage is on the
-   meeting's main screen (ADDON-DESIGN.md, "In Zoom", rules 6 and 14). */
-.in-zoom .room-page { display: flex; flex-direction: column; }
-.in-zoom .room-stage, .in-zoom .room-stage-size { display: none !important; }
-.in-zoom .room-panel { flex: 1 1 auto; border: 0; }
+/* In Zoom each person's copy is their whole session view (ADDON-DESIGN.md,
+   "In Zoom", model): narrow in the right panel it is the panel alone; wide
+   (expanded, popped out, the main meeting window) the stage is large on the
+   left and the panel beside it; on a phone or tablet the stage sits above. */
+.in-zoom .room-stage-size { display: none !important; }
+@media (max-width: 39.99rem) {
+  .in-zoom:not(.zoom-mobile) .room-page { display: flex; flex-direction: column; }
+  .in-zoom:not(.zoom-mobile) .room-stage { display: none; }
+  .in-zoom:not(.zoom-mobile) .room-panel { flex: 1 1 auto; border: 0; }
+}
+.in-zoom.zoom-mobile .room-page { display: flex; flex-direction: column; }
+.in-zoom.zoom-mobile .room-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: 46dvh; }
+.in-zoom.zoom-mobile .room-panel { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--rule); }
 .in-zoom .room-share-box { width: 100%; margin-top: var(--space-1-5); font: 400 12px/1.4 Roboto, system-ui, sans-serif; padding: var(--space-1-5) var(--space-2); border: 1px solid var(--rule); border-radius: var(--radius-sm, 6px); background: var(--surface); color: var(--ink); }
 @media (max-width: 47.99rem) {
   .room-page { display: flex; flex-direction: column; }
