@@ -62,7 +62,7 @@
     sdk.onload = function () {
       var Z = window.zoomSdk;
       if (!Z) return;
-      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList'] }).then(function () {
+      Z.config({ version: '0.16', capabilities: ['getUserContext', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'openBreakoutRooms', 'closeBreakoutRooms', 'getBreakoutRoomList', 'getMeetingContext', 'getMeetingUUID'] }).then(function () {
         // Each person's app follows them into Zoom's breakout rooms
         // (ADDON-DESIGN.md, "In Zoom", rule 10): a room's own code from
         // Zoom's room id, and the meeting's code again on the way back.
@@ -76,6 +76,10 @@
             if (to && to !== code) location.replace('/room/?' + to + '&in=zoom');
           });
         } catch (e) {}
+        // TEMPORARY (Z12 diagnosis): what this room is, as Zoom describes it here.
+        Promise.all([Z.getMeetingContext().catch(function (e) { return { err: String(e && e.message) }; }), Z.getMeetingUUID().catch(function (e) { return { err: String(e && e.message) }; }), Z.getBreakoutRoomList().catch(function (e) { return { err: String(e && e.message) }; })]).then(function (a) {
+          try { sessionStorage.setItem('hs-zoom-diag-here', JSON.stringify({ ctx: a[0], uuid: a[1], list: a[2] && a[2].rooms ? a[2].rooms.map(function (r) { return [r.breakoutRoomId, r.name]; }) : a[2] })); } catch (x) {}
+        });
         return Z.getUserContext();
       }).then(function (u) {
         if (!u || (u.role !== 'host' && u.role !== 'coHost')) return;
@@ -127,7 +131,7 @@
   // Zoom said, on screen, since Zoom's frame has no console to read.
   if (bar) {
     var dg = document.createElement('p'); dg.className = 'small'; dg.style.cssText = 'flex:1 1 100%;margin:0;opacity:.7;word-break:break-all';
-    var dgo = function () { var g = function (k) { try { return sessionStorage.getItem(k) || '-'; } catch (x) { return '?'; } }; dg.textContent = 'code ' + code + ' | ev ' + g('hs-zoom-diag-ev') + ' | list ' + g('hs-zoom-diag-list') + ' | main ' + g('hs-zoom-main') + ' | nav ' + (performance.getEntriesByType('navigation')[0] || {}).type + ' | ref ' + document.referrer.slice(-40); };
+    var dgo = function () { var g = function (k) { try { return sessionStorage.getItem(k) || '-'; } catch (x) { return '?'; } }; dg.textContent = 'code ' + code + ' | ev ' + g('hs-zoom-diag-ev') + ' | list ' + g('hs-zoom-diag-list') + ' | here ' + g('hs-zoom-diag-here') + ' | main ' + g('hs-zoom-main') + ' | nav ' + (performance.getEntriesByType('navigation')[0] || {}).type + ' | ref ' + document.referrer.slice(-40); };
     bar.appendChild(dg); dgo(); setInterval(dgo, 2000);
   }
 
