@@ -84,14 +84,22 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       like to see the actual meetings start to work in Zoom and for you to
       actually build the functionality we need in order to have a session
       run directly in Zoom").** First, ahead of everything below:
-  - [ ] Z15a. Sign in from Zoom: Zoom's browser has no humanshaped.org
-        sign-in, so the panel shows no cohorts or sessions (measured). "Sign
-        in" opens the person's own browser, they confirm a short code that
-        matches the one in Zoom, and the panel gets its own session.
-  - [ ] Z15b. Drive from Zoom: "Show my Drive sessions" says "Google could not
+  - [ ] Z15a. The add-on's own panel in Zoom. Starting a cohort session
+        (`run_in_call`) reloads into the cohort panel, which lives in
+        `assets/addon.js`, not the room page. So the Zoom app runs addon.js
+        through a Zoom `side` adapter (the four things it asks of Meet:
+        `getMeetingInfo` gives the `zy` code; `frameToFrameMessage` and
+        `notifyMainStage` go to the stage frame above the panel and, when up,
+        the immersive canvas; `startActivity`/`endActivity` resolve, since the
+        panel is already here), and sign-in comes through the same browser
+        hand-off as Drive, carrying the two Supabase tokens the Meet hand-off
+        already carries. Steps: (1) adapter + stage frame, signed out, open
+        room; (2) sign-in hand-off; (3) a cohort session run in a Zoom
+        meeting.
+  - [x] Z15b (built; to see in a meeting). Drive from Zoom: "Show my Drive sessions" says "Google could not
         be reached" inside Zoom (measured); the same hand-off brings a
         Drive token back, so Drive sessions open and records save.
-  - [ ] Z15c. The stage on everyone's screen: the host puts the stage on
+  - [x] Z15c (built; to see in a meeting). The stage on everyone's screen: the host puts the stage on
         Zoom's canvas (Immersive mode, Layers API), the nearest thing to
         Meet's main stage.
   - [ ] Z15d. The demo session run end to end in a real Zoom meeting, the
