@@ -411,7 +411,15 @@
       });
       g.fillStyle = '#A9B5AF'; g.font = '400 38px ' + font;
       g.fillText(parts.length ? parts.length + (parts.length === 1 ? ' part, ' : ' parts, ') + total + ' minutes' : 'No parts yet', X, 396);
-      g.fillStyle = '#DCC4F0'; g.font = '600 34px ' + font; g.fillText('Human Shaped session', X, 458);
+      // The site's mark (favicon.svg, drawn at 44px) beside the type's name,
+      // since Drive's list shows its own icon on the file (research-file-icons.md).
+      var M = 44, my = 424;
+      g.save(); g.translate(X, my); g.scale(M / 32, M / 32);
+      g.fillStyle = '#1F4D3A';
+      if (g.roundRect) { g.beginPath(); g.roundRect(0, 0, 32, 32, 8); g.fill(); } else g.fillRect(0, 0, 32, 32);
+      if (window.Path2D) { g.strokeStyle = '#DCC4F0'; g.lineWidth = 4.4; g.lineCap = 'round'; g.stroke(new Path2D('M7.5 16C8.43 10.56 11.52 7.5 16 7.5S23.57 10.56 24.5 16')); }
+      g.restore();
+      g.fillStyle = '#DCC4F0'; g.font = '600 34px ' + font; g.fillText('Human Shaped session', X + M + 16, 458);
       return c.toDataURL('image/png').split(',')[1].replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     } catch (e) { return null; }
   }

@@ -775,3 +775,4 @@ start the listing's Drive app review now; `.humanshaped`; build the relay.
   - **Drive's record of the app** (`apps.get` as benwilkoff@gmail.com) does carry the icons: application, document, and documentShared, 10 to 256. So the submission took.
   - **Drive's file list doesn't use them** for a file type with its own content, which matches the December 2 finding that only shortcut files wear an app's icon.
   - **What does carry the brand:** each save's thumbnail (title, part bars, "Human Shaped session"), seen in grid view. It has no logo mark yet.
+- **December 9, the mark on the preview picture** (Ben: "Add the logo the the preview, but I'd also really like you to research how to get the icon to show correctly for each file"). Each save's picture now draws the site's mark (favicon.svg, 44px) beside "Human Shaped session" (`thumbnail-with-mark.png`). Files pick it up on their next save. The per-file icon research is in `research-file-icons.md` (in progress).
