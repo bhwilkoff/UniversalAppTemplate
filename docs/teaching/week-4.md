@@ -164,8 +164,8 @@ tonight's apps the same way.
 ## Try each app
 
 Pick who shows next from the queue, and share the thirty minutes evenly
-among the builders who are ready. Each builder presses Show my app to
-everyone, and you press Show it. Each turn runs the same way: the
+among the builders who are ready. Each builder presses Show my work,
+and you press Show it. Each turn runs the same way: the
 builder's one question, everyone trying it quietly in their own working
 copy, as the person it is for, what each person did and what happened,
 and one decision, with the agent closed, and what they will change

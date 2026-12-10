@@ -313,7 +313,7 @@ at the start of the first session.
 - Cameras do the most good while showing and while talking in a small
   group. During the start of the week's work, off is fine, and hiding
   your own picture helps.
-- Show the app with Show my app in the Human Shaped panel, which puts
+- Show the app with Show my work in the Human Shaped panel, which puts
   it on everyone's main stage as their own working copy, so everyone's
   eyes are on the work rather than on a face.
 - A session longer than an hour keeps the same five parts, stretched,

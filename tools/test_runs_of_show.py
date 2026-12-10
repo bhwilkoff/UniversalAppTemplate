@@ -14,6 +14,7 @@ and says so.
 Run: python3 tools/test_runs_of_show.py   (exit 0 = pass)
 """
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -151,6 +152,56 @@ else:
 # Each guide's tables are written from this file (tools/teaching_tables.py).
 r = subprocess.run([sys.executable, str(ROOT / "tools/teaching_tables.py"), "--check"], capture_output=True, text=True)
 check(r.returncode == 0, "every guide's run-of-show tables match the file", (r.stderr or r.stdout).strip())
+
+
+# Speaker notes send the leader only to places the panel has (Ben chose
+# "Rewrite stale speaker notes", December 9, 2026). The Now, Plan, and Mine
+# tabs are gone, and a part's own actions sit on the part, so a note never
+# says "in Now", and never sends the leader to Tools for one of them.
+GONE_TAB = re.compile(r"\b(?:in|under|from|at the foot of|foot of|your|the) (?:Now|Mine)\b|\bNow tab\b|"
+                      r"\b(?:in|under|from) Plan\b(?! your next week)|\bPlan tab\b")
+PART_ACTIONS = ("Open the question", "Reveal answers", "Close the question", "Open the board", "Put up the board",
+                "Take the board down", "Send to breakouts", "Call everyone back", "End breakouts", "Record the session",
+                "Read the answers", "Feature someone", "Who is ready to show", "Show it")
+TOOLS = re.compile(r"\b(?:in|open|from|under) Tools\b|\bTools and press\b")
+
+
+def stale_place(text):
+    for sentence in re.split(r"(?<=[.!?])\s+", text or ""):
+        if GONE_TAB.search(sentence):
+            return sentence
+        if TOOLS.search(sentence) and any(a in sentence for a in PART_ACTIONS):
+            return sentence
+    return None
+
+
+# The negative control: the lines the December 9 audit found are caught.
+for bad in ("While people arrive, press Open the main stage in Now, so everyone sees the welcome.",
+            "Once most have answered, open Tools and press Ask where people stand. Then Read the answers in Tools.",
+            "Open Send to breakouts in Tools.",
+            "Coming next, at the foot of Now, names the part after this one."):
+    check(stale_place(bad) is not None, "the stale-place check catches a known stale line", bad)
+check(stale_place("Plan your next week: in Plan your next week, everyone writes. Turn on Ask where people stand.") is None,
+      "the stale-place check passes a part named Plan your next week and a tool named without a place")
+
+
+def notes(o):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "note" and isinstance(v, str):
+                yield v
+            else:
+                yield from notes(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from notes(v)
+
+
+stale = [s for s in (stale_place(n) for n in notes(sessions)) if s]
+for md in sorted((ROOT / "docs/teaching").glob("*.md")):
+    stale += [f"{md.name}: {s}" for s in [stale_place(p.replace("\n", " ")) for p in md.read_text().split("\n\n")] if s]
+check(not stale, "no note or guide sends the leader to a tab that is gone, or to Tools for a part's own action",
+      " | ".join(stale))
 
 print()
 if fails:

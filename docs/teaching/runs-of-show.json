@@ -116,7 +116,7 @@
             "kind": "presenter",
             "title": "Try each app",
             "minutes": 30,
-            "body": "Each person opens their app's address with Show my app to everyone\n\nIf setup stopped, show where it stopped, and we work through it together",
+            "body": "Each person opens their app's address with Show my work\n\nIf setup stopped, show where it stopped, and we work through it together",
             "config": {
               "prompt": "Show your app's address, or where setup stopped."
             },
@@ -416,7 +416,7 @@
             "config": {
               "prompt": "Show your app with its real data, and ask one question about it."
             },
-            "note": "Pick who shows next from the queue: each builder presses Show my app to everyone in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed."
+            "note": "Pick who shows next from the queue: each builder presses Show my work in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (02 and 03) ask what must be the same on every device and what should feel native. When people try an app on different devices, ask what differed."
           },
           {
             "kind": "reflection",
@@ -556,7 +556,7 @@
             "config": {
               "prompt": "Show your app, and ask one question about it."
             },
-            "note": "Pick who shows next from the queue: each builder presses Show my app to everyone in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen."
+            "note": "Pick who shows next from the queue: each builder presses Show my work in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (04 and 05) ask how the builder knows it works and what happens in someone else's hands. When a builder says something works, ask what they saw on their own screen."
           },
           {
             "kind": "reflection",
@@ -711,7 +711,7 @@
             "config": {
               "prompt": "Show what happened when someone else used your app, and ask one question about it."
             },
-            "note": "Pick who shows next from the queue: each builder presses Show my app to everyone in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first."
+            "note": "Pick who shows next from the queue: each builder presses Show my work in their panel, and you press Show it. Share the minutes evenly among the builders. Each turn: the builder's one question, everyone tries it quietly in their own copy, each person says what they did and what happened, then the builder explains one decision, with the agent closed, and what they will change first. Nobody says what they think until they have said what they did, and the builder listens and writes. A builder with nothing new to try says who the app is for and what its first screen would show. This week's stages (06 and 07) ask what happens when the builder is not holding it, and what they want now that they live with it. Ask who used it this week, and what they did first."
           },
           {
             "kind": "reflection",

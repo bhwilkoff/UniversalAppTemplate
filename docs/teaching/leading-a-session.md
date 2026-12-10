@@ -84,7 +84,7 @@ listen for is the leader's own note, carried into the next part.
 People open one another's apps on their own devices, as the person each
 one is for. The whole call does this together by default, and the
 leader picks who shows next from the queue: each builder presses Show my
-app to everyone in their panel, and the leader presses Show it. A
+work in their panel, and the leader presses Show it. A
 cohort of eight or more can split into groups of three, in rooms, with
 the leader visiting each.
 
@@ -156,7 +156,7 @@ the next name when it is up. The move ends at eight minutes, even if a
 good question is still open; it goes into the panel. Each builder's
 turn ends when their share of the thirty minutes ends, even in the
 middle of a good idea; the idea goes into that builder's round. When the
-clock on Try each app reaches zero, the leader presses Next part,
+clock on Try each app reaches zero, the leader presses Next,
 whoever is still waiting, and the builders not reached go first next
 week. With many builders, the leader shortens each turn, or moves a
 cohort of eight or more to rooms of three, rather than taking time from
@@ -181,9 +181,9 @@ something to someone who has never seen it before.
    same idea, said about one builder's pathway explorer and what they saw on
    their own screen, does, and so does the moment behind the week's
    move, told with its builder's own words.
-6. **Button names say what pressing them does.** Show my app to
-   everyone, Next part, Close it. A tab or heading that names nothing
-   (it was "Mine") comes out.
+6. **Button names say what pressing them does.** Show my work, Send
+   to breakouts, Call everyone back. A tab or heading that names
+   nothing (it was "Mine") comes out.
 
 The sources for each rule are in
 [`docs/research/synchronous-sessions.md`](../research/synchronous-sessions.md):
@@ -194,18 +194,19 @@ public intentions.
 
 ## What the leader does in the add-on
 
-- **Before people arrive:** open the activity, then Open the main stage.
-  The welcome shows the session's title.
-- **To begin:** Start the session. Next part moves everyone to the next
-  part; within a part, Next slide walks its slides. Coming next, at the
-  foot of Now, names the part after this one.
-- **During Try each app:** each builder presses Show my app to everyone
-  in their panel, and the leader presses Show it under Who is ready to
-  show. A screen share is the fallback when the version to try is not
-  at the builder's address yet.
-- **During a question or Plan your next week:** the answers arrive in
-  Read the answers. Close it ends a question for everyone, and the stage
-  says it is closed.
+- **Before people arrive:** open the activity, then open the main
+  stage, and the welcome shows the session's title.
+- **To begin:** Start the session. Next, which names the part it goes
+  to, moves everyone there, and within a part it walks the part's
+  slides. The run of show, under the part, marks where you are and
+  what comes after.
+- **During Try each app:** each builder presses Show my work in their
+  panel, which puts the app on everyone's stage, in everyone's own tab,
+  or on their shared screen, whichever fits, and the leader presses
+  Show it under Who is ready to show.
+- **During a question or Plan your next week:** the answers arrive on
+  the part itself. Close ends answering for everyone and leaves the
+  answers where they are, and moving on is a separate press of Next.
 - **At the end:** End activity in Meet, after the last part's answers
   are in.
 

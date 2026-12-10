@@ -84,7 +84,7 @@ Tonight is where it gets shown, and the week ahead is the noticing log.
 |---|---|---|---|
 | 0-6 | Your plans from last week | Talk | My plan was to get my app live at its own address  What happened was ___ |
 | 6-14 | One lesson from the method | Talk | Getting set up, then Showing your work  Your app has its own address, and you open it on your own phone. |
-| 14-44 | Try each app | Presenter | Each person opens their app's address with Show my app to everyone  If setup stopped, show where it stopped, and we work through it together The prompt: "Show your app's address, or where setup stopped." |
+| 14-44 | Try each app | Presenter | Each person opens their app's address with Show my work  If setup stopped, show where it stopped, and we work through it together The prompt: "Show your app's address, or where setup stopped." |
 | 44-54 | Plan your next week | Reflection | For five days, one line whenever you wish something worked differently, give up on something you care about, do something the long way, or see someone you know struggle with the same thing  What I will try ___  What I will change ___  How I will know it worked ___ The prompt: "What will you try, what will you change, and how will you know it worked?" |
 | 54-60 | Your questions | Question | Only your leaders read the answers. The prompt: "What questions do you still have?" |
 
@@ -175,7 +175,7 @@ The build for this week is the last line of Getting set up:
 > sentence what you want it to do for someone you know.
 
 In the one call, pick who shows next from the queue: each person presses
-Show my app to everyone in their panel and you press Show it, so the
+Show my work in their panel and you press Show it, so the
 address opens for everyone at once, and everyone opens it on their own
 phone too. Anyone whose setup stopped shows where it stopped instead,
 and the whole call works through it with them. Choose one of those to fix slowly and

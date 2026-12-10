@@ -169,8 +169,8 @@ each app begins.
 ## Try each app
 
 Pick who shows next from the queue, and share the thirty minutes evenly
-among the builders who are ready. Each builder presses Show my app to
-everyone in their panel, and you press Show it. Each turn runs the same
+among the builders who are ready. Each builder presses Show my work in
+their panel, and you press Show it. Each turn runs the same
 way: the builder says the one thing they want to know, everyone tries
 the app quietly in their own working copy, as the person it is for,
 each person says what they did and what happened, and the builder
