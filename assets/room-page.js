@@ -69,6 +69,7 @@
         try {
           if (code.slice(0, 2) !== 'zz') sessionStorage.setItem('hs-zoom-main', code);
           Z.addEventListener('onBreakoutRoomChange', function (e) {
+            try { sessionStorage.setItem('hs-zoom-diag-ev', JSON.stringify(e)); } catch (x) {}
             var P = window.HSPlatform, to = null;
             if (e && e.action === 'join' && e.breakoutRoomUUID && P) to = P.zoomBreakoutCode(e.breakoutRoomUUID);
             else if (e && e.action === 'leave') to = sessionStorage.getItem('hs-zoom-main');
@@ -89,7 +90,7 @@
               .then(function () { return Z.configureBreakoutRooms({ automaticallyMoveParticipantsIntoRooms: true, allowParticipantsReturnToMainSession: true, countDown: 60 }).catch(function () {}); })
               .then(function () { return Z.openBreakoutRooms(); })
               .then(function () { return Z.getBreakoutRoomList(); })
-              .then(function (r) { return ((r && r.rooms) || []).map(function (x) { return P.zoomBreakoutCode(x.breakoutRoomId); }).filter(Boolean); });
+              .then(function (r) { try { sessionStorage.setItem('hs-zoom-diag-list', JSON.stringify((r && r.rooms || []).map(function (x) { return x.breakoutRoomId; }))); } catch (x) {} return ((r && r.rooms) || []).map(function (x) { return P.zoomBreakoutCode(x.breakoutRoomId); }).filter(Boolean); });
           },
           close: function () { return Z.closeBreakoutRooms(); }
         };
@@ -122,6 +123,13 @@
   } });
 
   if (bar) root.insertBefore(bar, root.firstChild);
+  // TEMPORARY (Z12 diagnosis, December 10, 2026): what this page is and what
+  // Zoom said, on screen, since Zoom's frame has no console to read.
+  if (bar) {
+    var dg = document.createElement('p'); dg.className = 'small'; dg.style.cssText = 'flex:1 1 100%;margin:0;opacity:.7;word-break:break-all';
+    var dgo = function () { var g = function (k) { try { return sessionStorage.getItem(k) || '-'; } catch (x) { return '?'; } }; dg.textContent = 'code ' + code + ' | ev ' + g('hs-zoom-diag-ev') + ' | list ' + g('hs-zoom-diag-list') + ' | main ' + g('hs-zoom-main') + ' | nav ' + (performance.getEntriesByType('navigation')[0] || {}).type + ' | ref ' + document.referrer.slice(-40); };
+    bar.appendChild(dg); dgo(); setInterval(dgo, 2000);
+  }
 
   var box = document.querySelector('[data-room-stage]');
   f.addEventListener('load', toFrame);
