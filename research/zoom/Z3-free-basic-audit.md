@@ -9,6 +9,11 @@ claims come from `Z2-zoom-platform.md`, which cites its sources.
 - Plan: **Zoom Workplace Basic** (zoom.us/billing, "Current Plan"). The
   upgrade offer reads "Unlimited meetings, 30 hours each", which confirms
   Basic meetings are limited (documented: 40 minutes, set by the host's plan).
+  Measured December 10, 2026: after a free meeting ends at 40 minutes, the
+  same host can't start another for about 10 minutes ("Your free meeting
+  just ended. Please wait 4 minute(s) before starting a new meeting", six
+  minutes after it ended). A session that reconnects at 40 minutes needs a
+  second free host or a wait.
 
 ## Settings, as the account shows them (measured)
 

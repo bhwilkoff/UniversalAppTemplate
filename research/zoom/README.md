@@ -807,3 +807,7 @@ XCUITest driver, with the host on the Mac (free gmail account, meeting
   no Zoom meeting starts on this Mac until it ends; a Zoom meeting would
   take focus and could take the camera.
 - Parity row 1.7 now carries the measured mobile behavior and API list.
+- Ben said keep going during his call. Measured: the free host can't start
+  a new meeting for about 10 minutes after the 40-minute cut ("Please wait
+  4 minute(s)" at 11:21, ended 11:16). Recorded in Z3. "Start with video"
+  turned off on the Mac so Zoom never takes the camera from Ben's Meet.
