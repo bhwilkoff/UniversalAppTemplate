@@ -1721,7 +1721,11 @@ Ben: "The next real scope of work is to continually refine the Sessions tab of t
 - [x] **H1.** *(Done December 9 in a real call; see H-session-tab-audit.md.)* Audit: walk the leader's Session tab through every part of the busiest session in a real call. Capture each state, and list every element between the part's notes and Next: what it is, whether a newcomer would understand it, how often it's needed, and which rule it serves. The findings go in `research/sessions-loop/H-session-tab-audit.md`.
 - [x] **H2.** *(Ben chose December 9: "A: One card, one button". Small fixes he chose: "Rewrite stale speaker notes", "Board part's conflicting state", "Label the rooms form's number boxes". Not chosen: marking skipped parts. His added words, verbatim: "Please look for further simplification of the sidebar with icons and other good design elements. The whole thing should feel cohesive and no feature should distract or be incomprehensible to the leader.")* Proposals: two or three ways to streamline the tab, as pictures (mockups rendered and looked at), with what each removes, moves, or renames. Ask Ben as multiple choice.
 - [x] **H3.** *(Built December 9 and checked offline in `H-after/`; the stale demo notes, a DB row change, are left for H4.)* Design rule first (ADDON-DESIGN.md), then build the chosen design, both paths, one panel.
-- [ ] **H4.** Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
+- [x] **H4.** *(Verified in three real calls on December 9, L2-65 to L2-68: frame, Next, writing, rooms before, during, and after, Everyone with a learner, board over slides, the ⋮ menu, and What everyone sees. Two bugs were found and fixed on the way.)* Verify in a real call with the same busy session, then keep refining in later ticks (Ben: "continually refine").
+- [ ] **H5.** Keep refining (Ben: "continually refine"):
+  - Next says "Slide 2 of 2" while the board covers the slides;
+  - point-by-point builds on a kinetic slide are still unseen in a call;
+  - Everyone's "4 of 9 here" line is unseen in a cohort with members.
 
 ### Loop 2 tick log
 
@@ -2295,3 +2299,12 @@ All of these are one sitting with Ben at the Mac: one Google click, then I drive
 - **Built** in both panels (breakouts.js, open-room.js), with the chips gone from addon.js.
 - **Checks:** one-card-one-button.test.mjs has a new check, seen failing on the old code. one-primary's pinned heading is now the state line. Suite 1437/1437.
 - **Not yet seen in a real call:** checked on the next rooms launch.
+
+**Tick L2-68 (December 9). H4 closed in a real call** (efs-bjvs-ntu, with @benhstest1).
+- **Passed:**
+  - "1 room" beside the box;
+  - Send to breakouts launched at once;
+  - while running, the frame stays at two lines with no chip, and In breakouts and Coming back are lines under the one Breakout rooms heading;
+  - after End breakouts, the stage keeps "The rooms, back together" as the debrief, with Clear;
+  - board part with slides on the stage: Open the board, not Take the board down; pressing it put the board over the slides, with "Stage: the board" and Take the board down.
+- **Next (H5):** Next still says "Slide 2 of 2" while the board covers the slides.
