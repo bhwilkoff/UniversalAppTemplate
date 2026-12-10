@@ -1396,3 +1396,25 @@ the device named.
 - Next: the two fixes (stage state; stage only while shared), then part 2:
   a cohort session through Sessions I lead, and the cohort's Breakouts.
 
+### Tick 50 (December 10, 2026, 4:08 to 4:30 PM): the two fixes from the meeting
+
+- Ben during tick 49: "You are making feedback happen on my Mac. Please turn
+  off the microphones." Zoom quit on the iPad (devicectl terminate) and the
+  PC (Stop-Process), checked gone; the Mac had no meeting. From now on every
+  test device joins with no audio and Zoom is quit on the PC and iPad after.
+- **Collaborate state:** the room page and the add-on's Zoom adapter ask
+  `getCollaborateContext` on load (the copy Collaborate opens doesn't learn it
+  from `runningContext`), and a start while Collaborate already runs resolves
+  as already on (a refusal is checked against the context first).
+- **Stage only while shared (Ben's choice):** once Collaborate starts, the
+  host's wide copy asks Zoom for its sidecar (`startCollaborateSidecar`, the
+  leader's panel as a narrow second copy); only when Zoom opens it does the
+  shared copy hide its panel (class `zoom-shared`), so the leader never loses
+  the panel. The sidecar copy, being narrow, is the panel alone already.
+  `end-sidecar`, `end`, or `leave` bring the panel back. Rendered live in my
+  own tab at 1,244 wide with the class: the stage fills the whole width
+  (first try left the panel's grid column empty; fixed with one column).
+- Unverified until the next meeting: that Zoom opens the sidecar where the
+  model expects, and what learners on the share then see.
+- Suite 1466 pass; Meet unchanged (Zoom-only paths and classes).
+
