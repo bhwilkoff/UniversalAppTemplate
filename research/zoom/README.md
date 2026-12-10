@@ -108,6 +108,10 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
     Cloud, and Zoom admin accounts? The record doesn't say.
   - The final yes to file, after Z14b.
 
+Answered December 10, 2026, on Z10: the second person joins from **Ben's
+iPhone or iPad (Recommended)**, in the Zoom app as a guest, at a time he
+picks.
+
 Answered December 10, 2026, on Z14 (second round): operator keys **Move
 them to Keychain (Recommended)**; numbers **Set common defaults**.
 
