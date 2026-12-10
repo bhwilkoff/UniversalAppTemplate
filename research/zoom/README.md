@@ -512,3 +512,31 @@ before relying on it, and never change Minerva's account settings.
     call, so it's under Waiting on Ben.
 - Still to do for Z14b: npm audit, osv-scanner, and a passive ZAP baseline
   against our own Zoom Worker.
+
+### Tick 19 (December 10, 2026)
+
+- Z14b, part 2: dependency checks, with reports kept private in
+  `~/.humanshaped/zoom-rts/`, never in the repo.
+  - `tools/credential`: 1 high (undici, a denial of service in the dev tool's
+    fetch). `npm audit fix` brings it to 0 vulnerabilities.
+  - `tools/board`: 14 findings.
+    - **dompurify 3.4.16 ships to the live site** inside the board's
+      Excalidraw bundle (GHSA-c6gr-qvv4-5v3f, GHSA-cg2g-xh64-v4q7, both
+      under particular settings). Moved to 3.5.1 with a non-breaking
+      `npm audit fix`, which also took cross-spawn to 7.1.2 (a build-time,
+      Windows-only issue).
+    - Rebuilt `assets/vendor/excalidraw-0.18.1`: 57 new chunk files and
+      the entry. The old chunks stay alongside, so a browser holding the
+      cached entry still loads. The entry's stamp is bumped to
+      `v=20261210d` in all five places that name it.
+    - **`feature-check.mjs`: 78 of 78 passed** (two people, real mouse and
+      keyboard, no page error); `sync-check.mjs`: 25 of 25.
+    - The other 12 findings (mermaid, chevrotain, nanoid, lodash-es,
+      katex) are only fixed by downgrading Excalidraw to 0.17.6, which
+      would break the board. Kept, and noted for the next Excalidraw
+      upgrade.
+  - Site suite 1457 pass. No headless browser left running.
+- A passive OWASP ZAP baseline needs ZAP or Docker, and neither is on this
+  Mac; installing one is a download. In its place: the Zoom Worker's
+  `/zoom/` and `/room/` both send the four headers (saved to
+  `zoom-worker-headers.txt`).

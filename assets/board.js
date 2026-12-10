@@ -24,7 +24,7 @@
   var lib = window.CohortLib;
   var db = (window.HUB.client ? window.HUB.client() : window.supabase.createClient(window.HUB.url, window.HUB.key));
   var P = B.params(location.search);
-  var VENDOR = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261124f';
+  var VENDOR = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261210d';
   // Excalidraw's fonts, from the same version on jsDelivr (fixed files).
   window.EXCALIDRAW_ASSET_PATH = 'https://cdn.jsdelivr.net/npm/@excalidraw/excalidraw@0.18.1/dist/prod/';
   var POLL = 10000;

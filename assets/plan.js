@@ -885,7 +885,7 @@
   // Draw together, set up ahead: the stage is the board itself, the same
   // Excalidraw the call uses (no pictures, as on the room's board). What is
   // drawn here is on the board when the part runs (SessionPlan.messages).
-  var EXCALIDRAW = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261124f', board = null;
+  var EXCALIDRAW = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261210d', board = null;
   // What the host drew ahead, without the template's own elements, which its
   // setting draws (BoardTemplates).
   function plainElements(list) { return P.drawing(JSON.parse(JSON.stringify(list || []))).filter(function (e) { return !/^tpl-/.test(e.id); }); }
