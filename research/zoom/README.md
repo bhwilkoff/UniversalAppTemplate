@@ -790,3 +790,20 @@ XCUITest driver, with the host on the Mac (free gmail account, meeting
   browser guests). Next: rejoin with the fix, see the room page on the
   iPad, then the breakout move with the iPad as the learner.
 
+
+### Tick 30 (December 10, 2026): faster devices, held for Ben's call
+
+- Ben asked for a faster harness and Mac testing in the background. Built
+  in the template (`aa9cc5e7c`): `tools/ios-device-server/` (one UI test
+  kept running on the iPad as an HTTP server: screenshot 0.45 s, element
+  tree 0.2 s, tap about 1 s, where each step had been a 20-40 s xcodebuild
+  run) and `tools/mac-ax/axdrive.swift` (reads and presses a Mac app's
+  controls through Accessibility without raising it; it found Human Shaped
+  Dev's buttons inside Zoom's panel).
+- Measured limit: Zoom's home tiles ignore an Accessibility press (it
+  reports success; nothing starts). Starting a meeting on the Mac still
+  needs one real click with Zoom in front.
+- Held: Ben is in a live Google Meet ("Co working", camera and mic on), so
+  no Zoom meeting starts on this Mac until it ends; a Zoom meeting would
+  take focus and could take the camera.
+- Parity row 1.7 now carries the measured mobile behavior and API list.
