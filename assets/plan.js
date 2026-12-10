@@ -609,7 +609,7 @@
     title.className = 'plan-part-title-input'; title.setAttribute('aria-label', 'Title');
     v.appendChild(title);
 
-    if (p.kind === 'talk') return drawSlides(v, p);
+    if (p.kind === 'talk') { drawSlides(v, p); v.appendChild(openDuring(p)); return; }
     if (p.kind === 'draw') return drawBoard(v, p);
     // The stage beside its fields on a wide screen (it stays in view while
     // you type), above them on a narrow one.
@@ -629,6 +629,8 @@
     paint();
     // A kind with nothing to fill in (Draw together) shows only its notes.
     if (!body.children.length) { body.remove(); side.classList.add('is-notes-only'); }
+    // Under the part's own fields, or above its notes when it has none.
+    (body.parentNode ? body : side).appendChild(openDuring(p));
     side.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
   }
 
@@ -950,6 +952,7 @@
     var note = el('p', 'plan-board-note', 'The board starts this way when the part begins.');
     v.appendChild(note);
     var side = el('div', 'plan-side is-notes-only'); v.appendChild(side);
+    side.appendChild(openDuring(p));
     side.appendChild(notes(function () { return p.notes; }, function (val) { p.notes = val; }));
     var id = p.id, timer2 = null, lastJson = JSON.stringify(p.elements || []);
     board = { id: id, api: null };
@@ -1083,34 +1086,34 @@
     });
     v.appendChild(list);
   }
-  // What people open before: Drive items (Google's picker) and links, each a
-  // row with its kind's icon, its name, and Remove (PLAN-DESIGN.md).
-  function preworkItems(a) {
-    var W = window.PreworkLib, wrap = el('div', 'plan-prework');
-    if (!Array.isArray(a.items)) a.items = [];
+  // What people open before, and each part's Open during this part: Drive
+  // items (Google's picker) and links, each a row with its kind's icon, its
+  // name, and Remove (PLAN-DESIGN.md). holder[key] is the list; it is left
+  // out of the file while empty. opt: { most, label, changed }.
+  function openRows(holder, key, opt) {
+    var W = window.PreworkLib, wrap = el('div', 'plan-prework'), most = opt.most || W.MAX;
+    function items() { return Array.isArray(holder[key]) ? holder[key] : []; }
+    function set(list) { if (list.length) holder[key] = list; else delete holder[key]; keep(); draw(); if (opt.changed) opt.changed(); }
     var list = el('ul', 'plan-prework-list'), adder = el('div', 'actions plan-prework-add');
     function draw() {
       list.replaceChildren();
-      a.items.forEach(function (it, i) {
-        var li = el('li', 'plan-prework-item');
-        li.appendChild(U.icon(W.icon(it)));
-        var ln = el('a', 'plan-prework-name', it.title); ln.href = it.url; ln.target = '_blank'; ln.rel = 'noopener';
-        li.appendChild(ln);
-        var rm = U.button('', 'plan-icon-button', function () { a.items.splice(i, 1); keep(); draw(); paintInviteIf(); });
+      items().forEach(function (it, i) {
+        var li = W.row(it);
+        var rm = U.button('', 'plan-icon-button', function () { var l = items().slice(); l.splice(i, 1); set(l); });
         rm.appendChild(U.icon('x')); rm.setAttribute('aria-label', 'Remove ' + it.title); rm.title = 'Remove';
         li.appendChild(rm);
         list.appendChild(li);
       });
-      list.hidden = !a.items.length;
-      adder.hidden = a.items.length >= W.MAX;
+      list.hidden = !items().length;
+      adder.hidden = items().length >= most;
     }
-    function add(items) { a.items = W.clean(a.items.concat(items)); keep(); draw(); paintInviteIf(); }
+    function add(got) { set(W.clean(items().concat(got), most)); }
     var fromDrive = U.button('', 'btn-secondary small', function () {
       token({}).then(function (t) { return D.pickItems(t); }).then(function (got) { if (got && got.length) add(got); }, function (e) { said(e.message, 'problem'); });
     });
     fromDrive.replaceChildren(U.icon('folder-open'), el('span', null, 'Add from Drive'));
     var linkForm = el('form', 'plan-prework-link'), linkIn = el('input');
-    linkIn.type = 'text'; linkIn.inputMode = 'url'; linkForm.noValidate = true; linkIn.placeholder = 'Paste a web address'; linkIn.setAttribute('aria-label', 'A web address to open before');
+    linkIn.type = 'text'; linkIn.inputMode = 'url'; linkForm.noValidate = true; linkIn.placeholder = 'Paste a web address'; linkIn.setAttribute('aria-label', opt.label);
     var addLink = el('button', 'btn-secondary small'); addLink.type = 'submit'; addLink.replaceChildren(U.icon('link'), el('span', null, 'Add'));
     linkForm.appendChild(linkIn); linkForm.appendChild(addLink);
     linkForm.addEventListener('submit', function (ev) {
@@ -1123,6 +1126,14 @@
     wrap.appendChild(list); wrap.appendChild(adder);
     draw();
     return wrap;
+  }
+  function preworkItems(a) { return openRows(a, 'items', { label: 'A web address to open before', changed: paintInviteIf }); }
+  // Open during this part (PLAN-DESIGN.md): the same rows, at most 6 a part.
+  function openDuring(p) {
+    var f = el('div', 'plan-field plan-open-during');
+    f.appendChild(el('span', 'plan-label', 'Open during this part'));
+    f.appendChild(openRows(p, 'open', { most: window.PreworkLib.PART_MAX, label: 'A web address to open during this part' }));
+    return f;
   }
   function paintInviteIf() { if (invitePaint) invitePaint(); }
   function drawAbout(v) {

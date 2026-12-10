@@ -10,7 +10,7 @@ const at = (p) => new URL('../../../' + p, import.meta.url).pathname;
 // The room page's own scripts (room/index.html), less the page itself.
 const SCRIPTS = ['assets/ui.js', 'assets/panel-controls.js', 'assets/live-lib.js', 'assets/question-view.js', 'assets/panel-words.js', 'assets/addon-lib.js',
   'assets/react-lib.js', 'assets/slides-lib.js', 'assets/panel-frame.js', 'assets/room-screen-lib.js', 'assets/room-lib.js', 'assets/room-client.js',
-  'assets/video-sync-lib.js', 'assets/video-part.js', 'assets/model-modes.js', 'assets/model-picker.js', 'assets/board-templates-lib.js', 'assets/session-plan.js',
+  'assets/video-sync-lib.js', 'assets/video-part.js', 'assets/model-modes.js', 'assets/model-picker.js', 'assets/board-templates-lib.js', 'assets/prework-lib.js', 'assets/session-plan.js',
   'assets/learner-glance.js', 'assets/part-card-lib.js', 'assets/part-card.js', 'assets/signals-lib.js', 'assets/signals.js', 'assets/rooms-view-lib.js', 'assets/pick-list.js',
   'assets/breakouts-lib.js', 'assets/room-posts-lib.js', 'assets/open-room.js', 'assets/breakouts.js'];
 

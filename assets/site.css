@@ -4746,10 +4746,15 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-about-name { width: 100%; }
 .plan-about-name:placeholder-shown { border-bottom: 2px solid var(--accent, currentColor); }
 
-/* What to open before (PLAN-DESIGN.md, Before the session). */
-.plan-prework-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
-.plan-prework-item { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); border-radius: var(--radius-md); }
-.plan-prework-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What to open before and Open during this part (PLAN-DESIGN.md), one row
+   for the editor and both panels (ADDON-DESIGN.md, Open during this part). */
+.plan-prework-list, .open-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.open-item { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); border-radius: var(--radius-md); }
+.open-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-item .icon { margin: 0; }
+.open-during { gap: var(--space-2); margin-top: var(--space-2); }
+.open-during > h2, .open-during > h3 { margin: 0; }
+.plan-deck + .plan-open-during { margin-top: var(--space-6); max-width: 40rem; }
 .plan-prework-add { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .plan-prework-link { display: flex; gap: var(--space-1); flex: 1; min-width: 14rem; }
 .plan-prework-link input { flex: 1; min-width: 0; }

@@ -10,7 +10,9 @@
        browser, against a stand-in relay built on the real
        tools/rooms/room-logic.js, for PNG checks at Meet's panel size.
        tools/test/fixtures/panel-render.mjs opens it in headless Chrome:
-       ?scene=closed|slides|question|rooms|board. Nothing leaves the page. -->
+       ?scene=closed|slides|question|rooms|board|open|open-guest (open: the
+       question part holds two items to open; open-guest: a learner's panel
+       during it). Nothing leaves the page. -->
 </head>
 <body class="addon-body">
   <main class="addon-panel live-page p2-panel" data-addon>
@@ -44,7 +46,14 @@
       { kind: 'groups', title: 'Try it in threes', minutes: 10, prompt: 'Show each other your first screen.' },
       { kind: 'question', title: 'How sure are you?', prompt: 'How sure are you?', ask: 'scale', minutes: 2 }
     ];
+    // Open during this part (ADDON-DESIGN.md): two items on the question part.
+    const OPEN = [
+      { kind: 'drive', id: 'd1', title: 'Reading: who we build for', type: 'application/vnd.google-apps.document', url: 'https://docs.google.com/document/d/d1/edit' },
+      { kind: 'link', title: 'Personas worksheet', url: 'https://example.org/personas' }
+    ];
+    if (scene === 'open' || scene === 'open-guest') parts[1].open = OPEN;
     localStorage.clear();
+    if (scene === 'open-guest') localStorage.setItem('hs-room-name', 'Ana');
     localStorage.setItem('hs-room-plan', JSON.stringify({ title: 'An hour of Human Shaped', goals: [], parts, at: null }));
     localStorage.setItem('hs-room-talk', '');
     window.MEET_ADDON = { rooms: 'rooms.test' };
@@ -89,7 +98,7 @@
     const answer = (pid, m) => { RL.apply(relay.room, { pid, name: '', hostHere: true, isHere: () => true, present: here().people }, Object.assign({ t: 'answer' }, m), now(), { shuffle: (x) => x }); flush(); };
 
     const SCRIPTS = ['ui.js', 'panel-controls.js', 'live-lib.js', 'question-view.js', 'panel-words.js', 'addon-lib.js', 'react-lib.js', 'vendor/deck-kit.js', 'slides-lib.js', 'kinetic-kit.js',
-      'panel-frame.js', 'room-screen-lib.js', 'room-lib.js', 'room-client.js', 'video-sync-lib.js', 'video-part.js', 'model-modes.js', 'model-picker.js', 'board-templates-lib.js',
+      'panel-frame.js', 'room-screen-lib.js', 'room-lib.js', 'room-client.js', 'video-sync-lib.js', 'video-part.js', 'model-modes.js', 'model-picker.js', 'board-templates-lib.js', 'prework-lib.js',
       'session-plan.js', 'learner-glance.js', 'part-card-lib.js', 'part-card.js', 'signals-lib.js', 'room-posts-lib.js', 'room-sends-lib.js', 'signals.js', 'rooms-view-lib.js',
       'pick-list.js', 'breakouts-lib.js', 'open-room.js', 'breakouts.js'];
     const load = (f) => new Promise((res) => { const s = document.createElement('script'); s.src = '/assets/' + f + '?r=' + Date.now(); s.onload = res; s.onerror = res; document.body.appendChild(s); });
@@ -103,6 +112,21 @@
     }
     (async () => {
       for (const f of SCRIPTS) await load(f);
+      if (scene === 'open-guest') {
+        // A learner's panel; the leader (no panel here) runs the question part.
+        localStorage.removeItem('hs-room-plan');
+        window.OpenRoom.mount({ root, code: 'abc-defg-hij', side: null, stageHere: true, name: '', toStage() {} });
+        await wait(300);
+        const lead = (m) => { const h = here(); RL.apply(relay.room, { pid: 'h1', name: 'Ben', hostHere: true, isHere: () => true, present: h.people }, m, now(), { shuffle: (x) => x }); flush(); };
+        relay.guests.unshift({ id: 'h1', name: 'Ben' });
+        lead({ t: 'start', title: 'An hour of Human Shaped' });
+        const q = parts[1];
+        lead({ t: 'ask', kind: q.ask, prompt: q.prompt, choices: q.choices });
+        lead({ t: 'open', items: OPEN });
+        await wait(800);
+        document.documentElement.setAttribute('data-ready', '1');
+        return;
+      }
       window.OpenRoom.mount({ root, code: 'abc-defg-hij', side: { startActivity: () => Promise.resolve() }, name: 'Ben', member: false });
       await wait(300);
       press('Start a session');
@@ -114,8 +138,8 @@
         relay.room.stageOpen = true;
         if (!relay.room.show || relay.room.show === 'welcome') press('Next');
         await wait(400);
-        if (scene === 'question' || scene === 'board' || scene === 'rooms') {
-          const idx = scene === 'question' ? 1 : scene === 'board' ? 2 : 3;
+        if (scene === 'question' || scene === 'board' || scene === 'rooms' || scene === 'open') {
+          const idx = scene === 'question' || scene === 'open' ? 1 : scene === 'board' ? 2 : 3;
           const row = Array.from(root.querySelectorAll('.pc-row-btn')).find((b) => /Part (\d+)/.test(b.getAttribute('aria-label')) && b.getAttribute('aria-label').indexOf('Part ' + (idx + 1) + ',') === 0);
           if (row) row.click();
           await wait(400);

@@ -3,7 +3,7 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
@@ -40,6 +40,22 @@ export function siteOk(u) {
   try { x = new URL(String(u || '')); } catch (e) { return null; }
   if (x.protocol !== 'https:' || x.username || x.password || OURS.test(x.hostname) || x.href.length > LIMITS.url) return null;
   return x.href;
+}
+
+// Open during this part (ADDON-DESIGN.md): what the part on now asks people to
+// open in their own tab, at most six, each a Drive item or a link
+// (assets/prework-lib.js clean(), the same shape). Never framed, so any http
+// or https address without a password, as the plan page keeps them.
+export function openItems(v) {
+  return (Array.isArray(v) ? v : []).map((it) => {
+    if (!it || typeof it !== 'object') return null;
+    let x;
+    try { x = new URL(String(it.url || '')); } catch (e) { return null; }
+    if ((x.protocol !== 'https:' && x.protocol !== 'http:') || x.username || x.password || x.href.length > LIMITS.url) return null;
+    const out = { kind: it.kind === 'drive' ? 'drive' : 'link', title: line(it.title, LIMITS.title) || x.hostname, url: x.href };
+    if (out.kind === 'drive' && it.type) out.type = line(it.type, LIMITS.openType);
+    return out;
+  }).filter(Boolean).slice(0, LIMITS.openItems);
 }
 
 // Whether a page lets itself be shown inside another, from what the /frame
@@ -321,7 +337,8 @@ export function publicRoom(room, here, now) {
     wbCount: room.workbook ? Object.keys(room.wbAnswers || {}).length : 0,
     groups: room.groups ? room.groups.map((g) => ({ link: g.link, members: g.members.slice(), names: (g.names || []).slice() })) : null,
     video: room.video ? Object.assign({}, room.video, { src: Object.assign({}, room.video.src), watch: room.watch || null }) : null,
-    breakout: publicBreakout(room, now == null ? Date.now() : now)
+    breakout: publicBreakout(room, now == null ? Date.now() : now),
+    open: room.open && room.open.length ? room.open.map((it) => Object.assign({}, it)) : []
   };
 }
 
@@ -480,7 +497,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -524,6 +541,8 @@ export function apply(room, who, m, now, opts) {
     // The host keeps this run's record in their session's Drive file
     // (ADDON-DESIGN.md, Open rooms, rule 16): everyone is told while it is on.
     case 'keeps': room.keeps = m.on === true; return { room: true };
+    // The part on now's items to open; the host sends none when the part changes.
+    case 'open': room.open = openItems(m.items); return { room: true };
     case 'talk': {
       room.talk = text(m.text, LIMITS.talk); room.talkV += 1;
       if (m.title != null) room.title = line(m.title, LIMITS.title);

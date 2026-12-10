@@ -376,7 +376,7 @@ A part from a Drive session that holds items to open (PLAN-DESIGN.md, "What to o
 
 1. **A learner's panel** gets one group under what to do now, **Open during this part**, with each item as a row: its kind's icon and its name, opening it in a new tab. No count, no caption. It goes when the part changes.
 2. **The leader's card** shows the same rows inside the part's own section, so the leader can open what learners are opening. No stage action of its own: Show a website stays the way to put a page on everyone's stage.
-3. One row component for pre-work and part items, in the editor and both panels (`OpenItems` or the existing pre-work row), so an item looks the same wherever it appears.
+3. One row component for pre-work and part items, in the editor and both panels (`PreworkLib.row`), so an item looks the same wherever it appears. The host sends the part on now's items to the room (`open` in tools/rooms/room-logic.js, at most 6), and sends none when a part without any comes next.
 4. A cohort session's parts (database scenes) do not have this yet; it is a Drive session's part field. Parity with cohort scenes waits until a cohort editor can attach items.
 
 ## Open rooms' tools in cohort sessions

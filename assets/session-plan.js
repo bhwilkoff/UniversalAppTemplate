@@ -32,8 +32,10 @@
 //                                                        call made at the launch; links (older files
 //                                                        only, one per room) still win; board: the
 //                                                        template every room's drawing starts from
-//   Any part may also keep minutes (how long it should take) and notes (for
-//   the people who edit the file; never sent to the room). PLAN-DESIGN.md.
+//   Any part may also keep minutes (how long it should take), notes (for
+//   the people who edit the file; never sent to the room), and open (what
+//   people open in their own tab while it is on: { kind, title, url, id?,
+//   type? }, at most 6, PreworkLib). PLAN-DESIGN.md.
 //     blocks: { key, type: text|free|choice|table, text, choices?, multiple?, rows? }
 //     (a cohort workbook's own block shape, without files)
 (function (root) {
@@ -94,59 +96,69 @@
   }
   function https(u) { return /^https:\/\/\S+$/.test(String(u || '')) && String(u).length <= 2000; }
 
+  // What a part asks people to open in their own tab while it is on (Open
+  // during this part, PLAN-DESIGN.md): PreworkLib's items, at most 6, looked
+  // up when asked; a part without any keeps no key.
+  function prework() { return root.PreworkLib || (typeof require === 'function' ? require('./prework-lib.js') : null); }
+  function withOpen(c, p) {
+    var W = prework(), items = c && W && p && Array.isArray(p.open) ? W.clean(p.open, W.PART_MAX) : [];
+    if (items.length) c.open = items;
+    return c;
+  }
   // The parts that can run, cut to size; anything else is dropped.
   function clean(parts) {
-    return (Array.isArray(parts) ? parts : []).slice(0, 60).map(function (p) {
-      if (!p || typeof p !== 'object') return null;
-      var title = str(p.title, 120);
-      if (p.kind === 'talk') return typeof p.slides === 'string' && p.slides.trim() ? { kind: 'talk', title: title || 'Slides', slides: p.slides.slice(0, 42000) } : null;
-      if (p.kind === 'question') {
-        var ask = ASKS.indexOf(p.ask) >= 0 ? p.ask : 'short', prompt = str(p.prompt, 500);
-        var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, ask === 'sort' ? 12 : 8);
-        var listed = ask === 'choice' || ask === 'multi' || ask === 'rank' || ask === 'sort';
-        if (!prompt || (listed && choices.length < 2)) return null;
-        var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
-        if (ask === 'dot') q.dots = dotsOf(p.dots);
-        if (ask === 'mark') q.marks = dotsOf(p.marks);
-        if (ask === 'sort') {
-          var piles = (Array.isArray(p.piles) ? p.piles : []).map(function (c) { return str(c, 60); }).filter(Boolean).slice(0, 4);
-          if (piles.length < 2 || piles.some(function (x, i) { return piles.indexOf(x) !== i; })) return null;
-          q.piles = piles;
-        }
-        if (p.seeAfter === true && ask !== 'short') q.seeAfter = true;
-        return q;
+    return (Array.isArray(parts) ? parts : []).slice(0, 60).map(function (p) { return withOpen(cleanPart(p), p); }).filter(Boolean);
+  }
+  function cleanPart(p) {
+    if (!p || typeof p !== 'object') return null;
+    var title = str(p.title, 120);
+    if (p.kind === 'talk') return typeof p.slides === 'string' && p.slides.trim() ? { kind: 'talk', title: title || 'Slides', slides: p.slides.slice(0, 42000) } : null;
+    if (p.kind === 'question') {
+      var ask = ASKS.indexOf(p.ask) >= 0 ? p.ask : 'short', prompt = str(p.prompt, 500);
+      var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, ask === 'sort' ? 12 : 8);
+      var listed = ask === 'choice' || ask === 'multi' || ask === 'rank' || ask === 'sort';
+      if (!prompt || (listed && choices.length < 2)) return null;
+      var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
+      if (ask === 'dot') q.dots = dotsOf(p.dots);
+      if (ask === 'mark') q.marks = dotsOf(p.marks);
+      if (ask === 'sort') {
+        var piles = (Array.isArray(p.piles) ? p.piles : []).map(function (c) { return str(c, 60); }).filter(Boolean).slice(0, 4);
+        if (piles.length < 2 || piles.some(function (x, i) { return piles.indexOf(x) !== i; })) return null;
+        q.piles = piles;
       }
-      // How the model is used (ModelModes): use, read from an older file's together.
-      if (p.kind === 'model') { var use = useOf(p); return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, use: use, together: use === 'together' } : null; }
-      if (p.kind === 'site') return https(p.url) ? { kind: 'site', title: title || 'A website', url: p.url } : null;
-      if (p.kind === 'card') { var body = str(p.body, 400); return body ? { kind: 'card', title: title || 'Instructions', body: body } : null; }
-      if (p.kind === 'workbook') { var bl = blocks(p.blocks); return bl.length ? { kind: 'workbook', title: title || 'A workbook', blocks: bl } : null; }
-      if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
-      if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
-      if (p.kind === 'draw') {
-        var d = { kind: 'draw', title: title || 'Draw together' }, BT = boardTemplates(), bd = BT ? BT.clean(p.board) : null;
-        // The template's own elements come from its setting, never from the file.
-        var els = drawing(p.elements).filter(function (e) { return !/^tpl-/.test(e.id); });
-        if (bd) d.board = bd;
-        if (els.length) d.elements = els;
-        return d;
-      }
-      if (p.kind === 'groups') {
-        var gm = Math.round(Number(p.minutes));
-        if (!(gm >= 1 && gm <= 120)) return null;
-        var g = { kind: 'groups', title: title || 'In groups', minutes: gm }, gp = str(p.prompt, 300);
-        if (gp) g.prompt = gp;
-        var gr = Math.round(Number(p.rooms));
-        if (gr >= 2 && gr <= 20) g.rooms = gr;
-        var gl = meetLinks(p.links);
-        if (gl.length) g.links = gl;
-        var GT = boardTemplates(), gb = GT ? GT.clean(p.board) : null;
-        if (gb) g.board = gb;
-        return g;
-      }
-      if (p.kind === 'video') return videoOf(p.url) ? { kind: 'video', title: title || 'Video', url: String(p.url).trim() } : null;
-      return null;
-    }).filter(Boolean);
+      if (p.seeAfter === true && ask !== 'short') q.seeAfter = true;
+      return q;
+    }
+    // How the model is used (ModelModes): use, read from an older file's together.
+    if (p.kind === 'model') { var use = useOf(p); return MODEL.test(p.url || '') ? { kind: 'model', title: title || 'A model', url: p.url, use: use, together: use === 'together' } : null; }
+    if (p.kind === 'site') return https(p.url) ? { kind: 'site', title: title || 'A website', url: p.url } : null;
+    if (p.kind === 'card') { var body = str(p.body, 400); return body ? { kind: 'card', title: title || 'Instructions', body: body } : null; }
+    if (p.kind === 'workbook') { var bl = blocks(p.blocks); return bl.length ? { kind: 'workbook', title: title || 'A workbook', blocks: bl } : null; }
+    if (p.kind === 'clock') { var m = Math.round(Number(p.minutes)); return m >= 1 && m <= 120 ? { kind: 'clock', title: title || 'Timer', minutes: m } : null; }
+    if (p.kind === 'vote') { var vp = str(p.prompt, 300); return vp ? { kind: 'vote', title: title || 'Propose and vote', prompt: vp } : null; }
+    if (p.kind === 'draw') {
+      var d = { kind: 'draw', title: title || 'Draw together' }, BT = boardTemplates(), bd = BT ? BT.clean(p.board) : null;
+      // The template's own elements come from its setting, never from the file.
+      var els = drawing(p.elements).filter(function (e) { return !/^tpl-/.test(e.id); });
+      if (bd) d.board = bd;
+      if (els.length) d.elements = els;
+      return d;
+    }
+    if (p.kind === 'groups') {
+      var gm = Math.round(Number(p.minutes));
+      if (!(gm >= 1 && gm <= 120)) return null;
+      var g = { kind: 'groups', title: title || 'In groups', minutes: gm }, gp = str(p.prompt, 300);
+      if (gp) g.prompt = gp;
+      var gr = Math.round(Number(p.rooms));
+      if (gr >= 2 && gr <= 20) g.rooms = gr;
+      var gl = meetLinks(p.links);
+      if (gl.length) g.links = gl;
+      var GT = boardTemplates(), gb = GT ? GT.clean(p.board) : null;
+      if (gb) g.board = gb;
+      return g;
+    }
+    if (p.kind === 'video') return videoOf(p.url) ? { kind: 'video', title: title || 'Video', url: String(p.url).trim() } : null;
+    return null;
   }
 
   function session(title, parts) { return { kind: KIND, version: 1, title: str(title, 120) || 'A session', parts: clean(parts) }; }

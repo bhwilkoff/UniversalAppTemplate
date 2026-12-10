@@ -595,7 +595,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -608,7 +608,7 @@
       var keepFocus = active && pane.contains(active) && active.getAttribute ? active.getAttribute('data-keep-focus') : null;
       pane.replaceChildren();
       if (inBreakout()) breakoutCard(pane);
-      if (host) hostNow(pane); else guestNow(pane);
+      if (host) hostNow(pane); else { guestNow(pane); openDuring(pane, room.open, 'h2'); }
       pane.appendChild(status);
       if (keepFocus) { var kf = pane.querySelector('[data-keep-focus="' + keepFocus + '"]'); if (kf && !kf.hidden) kf.focus(); }
     }
@@ -653,7 +653,22 @@
         else sendTalk(true);
       }
       else P.messages(part, i).forEach(send);
+      // What this part asks people to open in their own tab; a part without
+      // any takes the last part's away (ADDON-DESIGN.md, Open during this part).
+      var items = part.open || [];
+      if (items.length || (room && room.open && room.open.length)) send({ t: 'open', items: items });
       nowKey = null; drawNow(); drawTop();
+    }
+    // Open during this part: one row an item (PreworkLib.row), no count or caption.
+    function openDuring(box, items, head) {
+      var W = window.PreworkLib;
+      if (!W || !items || !items.length) return;
+      var g = el('section', 'p2-group open-during');
+      g.appendChild(el(head, head === 'h3' ? 'open-label' : null, 'Open during this part'));
+      var ul = el('ul', 'open-items');
+      items.forEach(function (it) { ul.appendChild(W.row(it)); });
+      g.appendChild(ul);
+      box.appendChild(g);
     }
     // The session from the host's Drive, as the card's run of show: one line
     // a part, the current one marked; the bar's Next names the next part.
@@ -1494,6 +1509,7 @@
       if (room.breakout) breakoutHost(part);
       else if (room.groups) groupsNow(part, true);
       if (room.clock) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
+      if (pnow) openDuring(part, pnow.open, 'h3');
       // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
       C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, tabs: true, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
