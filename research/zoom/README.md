@@ -201,3 +201,19 @@ before relying on it, and never change Minerva's account settings.
   - Noticed on Surface: a "PWA client" option ("requires the use of
     getAppContext API and additional headers"). It may be the route to
     browser joiners, to measure.
+
+### Tick 8 (December 10, 2026)
+
+- Z8:
+  - In the draft app: turned on Zoom App SDK and added six APIs
+    (getSupportedJsApis, getRunningContext, getMeetingContext,
+    getUserContext, getMeetingUUID, getMeetingParticipants).
+  - With Ben's yes, pressed Allow on the app's authorization for his free
+    account. Zoom redirected to
+    `humanshaped-zoom.benwilkoff.workers.dev/zoom/?code=…`, so the Worker
+    and the page work end to end.
+  - `curl -I` shows all four headers (HSTS, nosniff, CSP, Referrer-Policy)
+    on a 200.
+  - Next: open the app inside a real meeting in the Zoom desktop client.
+    That needs computer use on Zoom. The first two access requests came
+    back with nothing granted, so I asked Ben in chat.
