@@ -876,3 +876,21 @@ finding; then a second Zoom account for the learner.
   30 s and more. Twice now, both with host and learner on the same Zoom
   account. Next: the same cycle with the iPad on another account (no app)
   to tell same-account from app.
+
+### Tick 33 (December 10, 2026): telling the leave stall apart
+
+- New meeting 791 7436 1723 at 12:21 (after the free cooldown). iPad
+  switched to Ben's Minerva Zoom account (a second account; only joined,
+  no Minerva setting touched), joined as "iPad learner" through the link
+  with the plain passcode (the encrypted `pwd` from the invite link asked
+  for the passcode on that account).
+- Zoom's own breakout rooms, no Human Shaped app on either side: 1 room,
+  assigned automatically, opened from Zoom's Breakout rooms window; Zoom
+  moved the iPad into Room 1. Close all rooms (pressed in the background,
+  then Zoom's 60-second confirmation): the iPad counted down and was back
+  in the main meeting within about 5 seconds of zero. **No stall.**
+- So the stall (twice) came with host and learner on the same Zoom account
+  and the app open; with two accounts and no app it does not happen. Two
+  accounts with the app open can't be tried until the app is published
+  (an unpublished app installs only on its own account). Real classes use
+  separate accounts; watch for it once published. Logged under Z10.
