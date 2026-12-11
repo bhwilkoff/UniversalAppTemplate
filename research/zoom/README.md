@@ -2237,3 +2237,23 @@ audio:
 - Also: keyboard on the iPad's Join dialog moves everything; hide it with its
   own key (bottom right) before tapping toggles; both toggles reset to off.
 
+### Ben's three notes, December 11, 2026, 11:30 AM
+
+- **One passcode per device.** Apple documents no way to make it permanent
+  (developer forums report the prompt returning after hours or days, and a
+  passcode "require" interval can matter). What was self-inflicted: the device
+  server I start ended itself after 10 idle minutes or 2 hours, so I restarted
+  it each tick, and a restart can re-ask. **Now: start it once with
+  `HSD_HOURS=12 HSD_IDLE_MIN=720` and leave it running; check `hsd ping`
+  (pong) instead of restarting.** At 11:35 AM it started with no prompt and is
+  running with target `com.apple.InCallService`.
+- **Cancel on "Call failed".** The server drives one app at a time (`hsd app
+  BUNDLE`); the call screen belongs to the system's in-call service, not Zoom.
+  To try next time it appears: with the server running, `hsd app
+  com.apple.InCallService`, `hsd tree`, then press its Cancel. Also do not
+  force-quit Zoom mid-call (that is what raised it).
+- **Parity, asked in plain terms:** answered to Ben in chat with the ledger
+  counts (leader rows 22: 15 seen working, 7 not; learner rows 14: 12 seen, 2
+  not; parity level claimed on 1 row, because it is judged side by side with
+  Meet, by Ben).
+
