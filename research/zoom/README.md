@@ -2363,3 +2363,10 @@ window opens narrow; the layout follows its width).
 - Share our screen in a room (no window.opener) and Make leader to a non-host: honest Zoom wording instead of a dead control (open-room.js, room-screen-lib.js, test zoom-open-room-gaps).
 - Still shown after the Drive hand-off: "Connect Google Drive" on the host panel (record token not carried over). Open.
 
+### Tick 85, December 11, 2026, 1:30 PM
+
+- **Fixed and seen:** "Connect Google Drive" no longer returns on the host panel after Collaborate starts. Cause: Collaborate runs a second copy of the app in Zoom's sidebar with its own session storage, so the handed-over token was missing there. In Zoom the token now also waits in local storage (one hour, same as the site's shared token); test fails without it. Real meeting (Mac host, PC guest): session opened from Show my Drive sessions, no Connect button, guest answered the workbook in the panel ("1 person has answered"), **Save everyone's answers to my Drive** wrote `What I noticed answers 2026-12-11.csv` (the guest's words, read back through the Drive connector), and the session file's record updated (modified during the run).
+- **Seen:** PC guest window kept the panel usable (stage yields); a maximized guest window shows stage left, panel right, as designed.
+- **Unverified:** the guest's **Keep a copy** (pressed; nothing visible happened on screen, no download seen); the iPad on these parts (not run this tick); a Python or R model in a Zoom frame.
+- **Leftover in Ben's Drive to delete:** `What I noticed answers 2026-12-11.csv` (the connector cannot trash it).
+
