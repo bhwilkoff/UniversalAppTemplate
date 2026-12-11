@@ -987,7 +987,16 @@ it, kept in step by Collaborate.**
    the open room, where the host's Your sessions ends with Sessions I
    lead (the open room never says cohort): the add-on's panel, sign in, pick a session, and the meeting
    becomes the cohort's, as Meet's list of a leader's cohorts does.
-9. **To measure before calling it done:** where Collaborate opens each
+9. **What Zoom's frame can't do goes to the person's own browser.** Zoom's
+   app frame opens no windows, follows no new-tab links, and frames only the
+   domains on the app's allow list. So in Zoom: any window or new-tab link
+   opens in the person's browser (Zoom's `openUrl`; this site's pages on
+   humanshaped.org); a website or app off the allow list goes up as a link
+   each person opens, never a blank frame; Share my screen is Zoom's own
+   Share ("Press Share at the bottom of Zoom."); the recorder opens in the
+   leader's browser, beside Zoom's own Record. The allow list and
+   `assets/zoom-links.js` name the same domains.
+10. **To measure before calling it done:** where Collaborate opens each
    person's copy (a tab or the right panel), how an expanded copy sits beside
    the video tab, and what a desktop learner sees, on a second computer.
 

@@ -1583,3 +1583,35 @@ Meeting (host only, muted on the preview). Room `zyn-eoul-psm` (read from
   conversation needs.
 - Ended for all; diagnostics off.
 
+### Tick 56 (December 10, 2026, 5:27 to 5:50 PM): batches A to D built
+
+Ben: "It seems like we may be back to biting off quite small scopes of work
+for every tick." The loop now takes ledger batches (How a tick works, above).
+- **A, plumbing:** the app's domain allow list now holds the 16 hosts the
+  panel and stage call, frame, or play (`api.github.com`,
+  `www.googleapis.com`, `oauth2.googleapis.com`, `cdn.jsdelivr.net`,
+  `cdnjs.cloudflare.com`, `unpkg.com`, `www.youtube.com`, `archive.org`,
+  `*.archive.org`, the video and ideas Workers, `ideasatplay.org`,
+  `raw.githubusercontent.com`, `docs.google.com`, `drive.google.com`,
+  `*.github.io`), Saved; whether Zoom honors the wildcards is to measure.
+  `github-token`, `github-read`, and `cohort-access` accept the Zoom Worker's
+  origin (deployed; the token's preflight answers 204 with that origin). A
+  copy that loads during Collaborate reads the cohort's Main stage as On.
+- **B, the learner:** Share my screen in Zoom says "Press Share at the
+  bottom of Zoom." (no sharing window can open there). New
+  `assets/zoom-links.js` on the room and add-on pages: in Zoom only, every
+  `window.open` and new-tab link opens in the person's browser through
+  `openUrl` (this site's pages on humanshaped.org), so Open it on my screen,
+  a learner's app in its own tab, guides, and GitHub links work. Tests (3).
+- **C, the leader's tools:** a site or app off the allow list would be a
+  blank frame in Zoom, so `zoom-links.js` answers the rooms Worker's
+  `/frame` check "refuses" for it, and every panel path (six callers)
+  offers it as a link each person opens.
+- **D:** the recorder opens in the leader's browser in Zoom (it can capture
+  the Zoom window and save to Drive), beside Zoom's own Record.
+- Design: ADDON-DESIGN "In Zoom" rule 9 (what Zoom's frame can't do goes to
+  the person's browser). Suite 1471 pass; Meet unchanged (every path is
+  `in=zoom` only).
+- Next: one scripted meeting for the whole batch, host (cohort session,
+  every tool) and iPad learner (No audio), then the fixes it finds, together.
+

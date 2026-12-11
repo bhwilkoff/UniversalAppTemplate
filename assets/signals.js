@@ -655,6 +655,14 @@
       // panel needs to hand over because Meet keeps its storage apart.
       var recWin = null;
       q('[data-sig-rec-open]').addEventListener('click', function () {
+        // In Zoom an app can't open a window: the recorder opens in the
+        // leader's own browser (humanshaped.org, signed in there), where it
+        // can capture the Zoom window and save to their Drive.
+        if (window.HSZoomSide && window.HSZoomSide.active && window.zoomSdk) {
+          var ru = 'https://humanshaped.org' + (window.RecordLib ? window.RecordLib.recordUrl('', opts.cohort.slug, opts.session.number) : '/record/?c=' + encodeURIComponent(opts.cohort.slug) + '&s=' + opts.session.number);
+          Promise.resolve(window.zoomSdk.openUrl({ url: ru })).then(function () { status.rec.textContent = 'The recorder opened in your browser.'; }, function () { status.rec.textContent = 'Zoom did not open the recorder. Zoom’s own Record works too.'; });
+          return;
+        }
         recWin = window.open(window.RecordLib ? window.RecordLib.recordUrl(location.origin, opts.cohort.slug, opts.session.number) : '/record/?c=' + encodeURIComponent(opts.cohort.slug) + '&s=' + opts.session.number, 'hs-record', 'popup,width=480,height=760');
         status.rec.textContent = recWin ? 'The recorder is open in its own window.' : 'Your browser blocked the recorder’s window.';
       });

@@ -1545,7 +1545,7 @@
       var acts = el('div', 'actions');
       ['[data-open-stage]', '[data-open-panels]', '[data-close-stage]', '[data-welcome-toggle]'].forEach(function (s) { acts.appendChild($(s)); });
       // The leader shares a screen onto the stage the same way a learner does.
-      acts.appendChild(button('Share my screen on the stage', 'outline', function () { openShare(); drawShareSaid(); }));
+      acts.appendChild(button('Share my screen on the stage', 'outline', function () { if (ZOOM) { if (S.shareSaid) S.shareSaid.textContent = 'Press Share at the bottom of Zoom.'; return; } openShare(); drawShareSaid(); }));
       stage.appendChild(acts);
       S.shareSaid = el('div'); stage.appendChild(S.shareSaid);
       stage.appendChild($('[data-stage-status]'));
@@ -3647,6 +3647,9 @@
     if (why) page.appendChild(el('p', 'small', why));
     var psaid = el('p', 'small'); psaid.setAttribute('role', 'status');
     var go = button(W().workGo, lead ? 'primary' : 'outline', function () {
+      // In Zoom the screen is shared with Zoom's own Share (an app can't open
+      // a sharing window there), and everyone sees it in the meeting.
+      if (route === 'screen' && ZOOM) { psaid.textContent = 'Press Share at the bottom of Zoom.'; return; }
       if (route === 'screen') { openShare(); drawMyApp(); return; }
       go.disabled = true;
       psaid.textContent = route === 'stage' && A.needsSiteCheck(url) ? 'Checking that it can be shown…' : '';
