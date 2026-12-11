@@ -48,7 +48,7 @@ function serve() {
     if (u.pathname === '/outer') {
       const inner = 'http://localhost:' + srv.address().port + '/addon/' + u.search;
       res.writeHead(200, { 'content-type': 'text/html' });
-      return res.end('<!doctype html><html' + (DARK ? ' style="color-scheme:dark"' : '') + '><body style="margin:0"><iframe src="' + inner + '" style="border:0;width:360px;height:640px;display:block"></iframe></body></html>');
+      return res.end('<!doctype html><html' + (DARK ? ' style="color-scheme:dark"' : '') + '><body style="margin:0"><iframe src="' + inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" style="border:0;width:360px;height:640px;display:block"></iframe></body></html>');
     }
     if (u.pathname === '/addon/' || u.pathname === '/addon/index.html') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(addonPage()); }
     let p = join(ROOT, decodeURIComponent(u.pathname));

@@ -184,7 +184,7 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       one commit (Ben: Set common defaults): 72 hours to report an
       incident, critical flaws fixed in 2 days, high in 7, the rest in 30,
       and access requests answered within 30 days.
-- [ ] Z14b. Before filing (mine): triage CodeQL's 29 open alerts on the
+- [ ] Z14b. (Started tick 71: CodeQL triaged, see below; npm audit, osv-scanner, ZAP still to run.) Before filing (mine): triage CodeQL's 29 open alerts on the
       site branch, then run npm audit, osv-scanner, and a passive ZAP
       baseline against our own Zoom Worker. Reports go in
       `~/.humanshaped/zoom-rts/`, never the public repo.
@@ -1941,4 +1941,18 @@ the PC. No new Zoom behavior seen this tick.
   Sonnet subagent is triaging each alert against the code into
   `~/.humanshaped/zoom-rts/codeql-triage.md` (not in the public repo). Its
   verdicts will be checked before any fix lands.
+- **Z14b, CodeQL triage result** (report in `~/.humanshaped/zoom-rts/codeql-triage.md`,
+  not in the public repo). A Sonnet subagent read all 31 open alerts: 0 real,
+  2 hardening, 29 false positives. It worked fast (7 tool calls, about a
+  minute), so I rechecked the closest calls myself: #22 (a double decode of
+  Drive's captions; the text reaches no HTML sink anywhere I searched), the
+  three non-vendored DOM alerts (relative links with an encoded slug, and
+  blob URLs), and both hardening sites. Applied both: the dev board checker
+  now refuses a call name it doesn't own (`Object.hasOwn`), and the test
+  fixture escapes the iframe address. The 12 vendored Ideas at Play page
+  alerts and the 6 test-only alerts are taken on the subagent's word
+  (constants and test stubs), so they stay *unverified by me*; suggested
+  next step is a CodeQL `paths-ignore` for `assets/ideas-at-play/**`,
+  `tools/test/**`, `tools/board/**`, which is Ben's call (it changes what
+  the scanner covers). Suite 1474 pass.
 
