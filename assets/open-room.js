@@ -614,6 +614,11 @@
         find.href = 'https://humanshaped.org/plan/?pick=1'; find.target = '_blank'; find.rel = 'noopener';
         wrap.appendChild(find);
       }
+      // Most likely first: this device's last session, then the Drive list, then the code step.
+      var rank = function (c) { var t = c.textContent || ''; return /^Open the session from/.test(t) ? 3 : /^Show my Drive/.test(t) ? 2 : /^Open /.test(t) ? 1 : 0; };
+      var lobbyBtns = Array.prototype.filter.call(wrap.children, function (c) { return c.tagName === 'BUTTON' && rank(c) > 0; }).sort(function (a, b) { return rank(a) - rank(b); });
+      lobbyBtns.forEach(function (b) { b.remove(); });
+      lobbyBtns.forEach(function (b, i) { wrap.insertBefore(b, wrap.children[1 + i] || null); });
       wrap.appendChild(said);
       return wrap;
     }
