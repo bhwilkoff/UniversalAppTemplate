@@ -23,8 +23,15 @@ jobs:
       - uses: github/codeql-action/init@v3
         with:
           languages: javascript-typescript
+          # Not our shipped code: third-party libraries, Ideas at Play's authored
+          # model pages (copied in as data), our tests, and the board tool's
+          # build and device scripts (triaged December 10, 2026, Z14b: 29 false
+          # positives in these paths; the real site code stays scanned).
           paths-ignore: |
             assets/vendor
+            assets/ideas-at-play
+            tools/test
+            tools/board
       - uses: github/codeql-action/analyze@v3
         with:
           category: site
