@@ -189,6 +189,14 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       baseline against our own Zoom Worker. Reports go in
       `~/.humanshaped/zoom-rts/`, never the public repo.
 
+## Models and pace (Ben, December 10, 2026, 7:25 PM)
+
+"We should use the most efficient model for each task that will still give
+us the best outcomes for Human Shaped." Sonnet runs the loop; an Opus
+subagent takes design decisions and bugs that resist two tries; Haiku
+subagents do tick-log, ledger, and memory edits. Wake every 20 to 30
+minutes with one larger batch.
+
 ## How a tick works (Ben, December 10, 2026, 5:27 PM)
 
 "It seems like we may be back to biting off quite small scopes of work for
