@@ -37,7 +37,12 @@ pc)
   python3 "$WIN" list Zoom 2>/dev/null | grep -q "Zoom" || {
     ssh -i "$WIN_KEY" -o LogLevel=ERROR "$WIN_HOST" "schtasks /create /tn ZoomStart /sc once /st 00:00 /tr \"%APPDATA%\\Zoom\\bin\\Zoom.exe\" /ru %USERNAME% /f >nul && schtasks /run /tn ZoomStart >nul && schtasks /delete /tn ZoomStart /f >nul" 2>/dev/null; sleep 15; }
   python3 "$WIN" open "zoommtg://zoom.us/join?action=join&confno=$M&pwd=$P&uname=PC%20learner" 2>/dev/null
-  for i in $(seq 1 12); do python3 "$WIN" list Zoom 2>/dev/null | grep -q "Zoom Meeting" && break; sleep 5; done; sleep 2
+  for i in $(seq 1 12); do
+    python3 "$WIN" list Zoom 2>/dev/null | grep -q "Zoom Meeting" && break
+    # Zoom may not have been ready for the link: send it again after 25 seconds.
+    [ "$i" = 5 ] && python3 "$WIN" open "zoommtg://zoom.us/join?action=join&confno=$M&pwd=$P&uname=PC%20learner" >/dev/null 2>&1
+    sleep 5
+  done; sleep 2
   python3 "$WIN" click Zoom 560 479 --title "Zoom Meeting" 2>/dev/null; sleep 10
   # Admit: the waiting row must be on screen and selected; Space admits (Zoom ignores a press on Admit).
   for i in 1 2 3 4 5; do

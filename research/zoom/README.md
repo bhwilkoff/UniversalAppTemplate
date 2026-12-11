@@ -1915,3 +1915,15 @@ batch:
 - Next: use the PC for the desktop guest's own steps (does Apps open for a
   guest), then each remaining learner verb as one run.
 
+### Tick 70 (December 10, 2026, 9:26 to 9:50 PM): the PC join is flaky; nothing new seen
+
+`zoom-meeting.sh pc` worked once (tick 69, Zoom already running on the PC) and
+failed twice here: Zoom had been quit, the script started it and sent the
+link, but the PC stayed on Zoom's home screen with no join window, then its
+`list` calls hung and the script ran past 400 seconds. Added one link retry
+after 25 seconds (untested). Likely causes to check next: the PC's session is
+locked and a freshly started Zoom ignores a link opened before it is ready;
+keep Zoom running on the PC between tests instead of quitting it, and give
+`pc` a total time limit. Ended the meeting; the script killed; Zoom quit on
+the PC. No new Zoom behavior seen this tick.
+
