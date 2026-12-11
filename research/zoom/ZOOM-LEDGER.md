@@ -85,7 +85,7 @@ reason.
 | Verb (ADDON-DESIGN) | Reach | Works | Parity | Tier and note |
 |---|---|---|---|---|
 | Follow the class: the part, what the stage and leader say | ✅ | ✅ | ⏳ | T1 tick 31 (open room); tick 57: the iPad's cohort panel and stage followed the host to part 1 and part 5 |
-| See the stage as the main screen | ❌ | ❌ | ⏳ | No stage for a Zoom learner since tick 37 (Z16b) |
+| See the stage as the main screen | ❌ | ✅ (desktop guest) | ⏳ | T1 tick 76: a Windows desktop guest saw the leader's stage large and alone on Zoom's share, and it followed the host's Next to the next part within seconds (cohort session, Mac host). Zoom's phone and tablet apps still show only the host's tile (no Layers, tick 29), so ❌ for mobile |
 | Answer the open question in the panel (choices, words, scale, dot, mark, sort, order); Change my answer | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad sent a words answer; "Your answer is in. You can change it until the question closes."; other kinds T2 |
 | Answer on the stage (press a choice, type, dot, mark, piles) | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad's own stage showed the question and answer box, linked to the panel's |
 | See the answers after answering (own panel and own stage) | ✅ | ⏳ | ⏳ | panel T2; stage ❌ |

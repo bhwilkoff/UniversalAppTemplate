@@ -7,7 +7,7 @@
 #   zoom-meeting.sh host        start a muted meeting; prints "number passcode"
 #   zoom-meeting.sh pc          the PC joins by link as "PC learner" and is admitted, then muted
 #   zoom-meeting.sh app         open Human Shaped Dev in the host's panel (needs Zoom in front once)
-#   zoom-meeting.sh end         end the meeting for all; quit Zoom on the PC
+#   zoom-meeting.sh end         end the meeting for all (QUIT_PC=1 also quits Zoom on the PC)
 #   zoom-meeting.sh status      windows and participant count
 # State is kept in $TMPDIR/zoom-meeting.state. Audio: the host starts muted, the
 # PC is muted by the host right after it is admitted (Ben, December 10, 2026).
@@ -69,7 +69,8 @@ end)
   "$T/keymod" $Z 13 cmd; sleep 2
   ax press $Z "End meeting for all" >/dev/null 2>&1; sleep 4; "$T/keymod" $Z 53
   python3 "$HOME/Documents/GitHub/UniversalAppTemplate/tools/win-window/winwin.py" list Zoom >/dev/null 2>&1
-  ssh -i "$WIN_KEY" -o LogLevel=ERROR "$WIN_HOST" "powershell -NoProfile -Command \"Get-Process Zoom -ErrorAction SilentlyContinue | Stop-Process -Force\"" 2>/dev/null
+  # Zoom stays running on the PC (a closed Zoom joined badly, tick 70); QUIT_PC=1 quits it.
+  [ "${QUIT_PC:-0}" = 1 ] && ssh -i "$WIN_KEY" -o LogLevel=ERROR "$WIN_HOST" "powershell -NoProfile -Command \"Get-Process Zoom -ErrorAction SilentlyContinue | Stop-Process -Force\"" 2>/dev/null
   echo ended ;;
 status)
   tree | grep -E "AXWindow|Participants \(" | head -5 | cut -c1-90 ;;

@@ -2059,3 +2059,39 @@ the PC. No new Zoom behavior seen this tick.
   the site's own verbs), the 78 table policies the advisor flags for `anon`,
   the 4 mutable search paths, and `pg_net` in the public schema.
 
+### Tick 76 (December 11, 2026, 8:04 AM): a cohort session in Zoom, host and desktop guest
+
+Ben: "Download what you need. Fix everything so that it works for zoom, from
+beginning to end." Installed `pgserver` and `psycopg2-binary` (scratch venv)
+and ran the policy suite against all migrations including tick 75's: **1593 of
+1593 pass**. Then a real meeting, Mac host plus the PC as guest, muted, no
+audio:
+
+- **Join and admit, measured.** The PC joined by link and sat in the waiting
+  room; the host's participants list had the **Waiting room group collapsed**,
+  so the script's "press space to admit" never appeared. What worked: expand
+  the group (a position press on its header), then press **Admit at its
+  position** (`axat` at the button's centre, result 0, the row read
+  "Joining..."), then mute the PC at its row. Space on the row did not admit.
+  The script's admit loop needs this (below).
+- **Seen (T1), cohort session, "(delete me) Survey test" Week 2:** Apps, More,
+  Apps, Human Shaped Dev opened in the panel (Zoom menus draw a beat late: wait,
+  then look again); Sessions I lead listed all cohorts (sign-in kept); Week 2
+  opened the cohort panel; **Open the main stage** raised Zoom's consent
+  ("wants to start collaborate mode", Allow); the stage then filled the host's
+  meeting beside the panel ("Participants can now see your application").
+  **The PC guest saw the stage large and alone** and, after **Next**, the next
+  part ("Your plans from last week") within seconds, with the part's clock
+  (5:56) and a Record chip on the host's panel. Zoom told the guest "Ben
+  Wilkoff invited you to collaborate using a Zoom App".
+- **Not reached:** the guest's own panel. The PC's toolbar only shows on a
+  pointer hover and a posted click did not bring it up while the PC is locked,
+  so Apps for a guest, answering, and every learner verb on desktop remain
+  unseen. Next try: Zoom's Windows keyboard shortcuts for the toolbar, or
+  unlocking the PC with Ben at the keyboard once.
+- **Found:** ending the meeting with Collaborate on shows "Something went
+  wrong. Collaboration could not be ended" on the Mac (harmless after the
+  meeting ends; dismissed with OK). Better to stop the stage first.
+- Script: `zoom-meeting.sh end` now leaves Zoom running on the PC (`QUIT_PC=1`
+  quits it).
+
