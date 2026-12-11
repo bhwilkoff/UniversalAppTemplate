@@ -2133,3 +2133,29 @@ audio:
   pressing Admit at its position (worked first time). Diagnostics
   (`tools/diag.sh on/snap/read`) read both panels' text in the call.
 
+### Tick 78 (December 11, 2026, 9:06 AM): the fix seen; propose and vote from a desktop guest
+
+- **Seen (T1): the leader's open question now sits under Everyone, above the
+  rooms' work** (`pc-slots` before `[data-sig-where]` in `addon.js`; suite
+  1474). Real call, same cohort.
+- **The guest's second surface.** Starting the stage with the guest's app open
+  sends Zoom's *collaboration* invitation ("invited you to collaborate", button
+  **Join**, same terms). Joining puts the guest in a wide Zoom Apps
+  collaboration view: one web view with the stage on the left and the panel on
+  the right, inside the meeting window (class `ZappCollaborateShareSubWndClass`).
+  The guest's answer from before was still there (the anonymous identity
+  persists in the frame).
+- **Seen (T1), PC guest, in that view:** **Propose and vote**: the host opened a
+  round ("What should we build next?"); it reached the guest's stage and panel;
+  the guest proposed "A quiz maker for my class" (shown as "A guest"), voted on
+  the stage, and the host's panel showed it with 1 vote, Remove, and Answer now.
+  Show your work, bookmark, react, and the learner-side Questions for everyone
+  were not exercised (bookmark's click showed no visible change).
+- **Harness (template `winwin.py`, pushed):** a posted click only lands on the
+  browser's own window (`Chrome_RenderWidgetHostHWND`), not on the overlay
+  ("Intermediate D3D Window") or a wrapper; `click`, `move`, and `type` now pick
+  that window from the child list, and `tree` prints a window's children.
+- **Stale test state:** the cohort's earlier open question and an old guest
+  row ("A guest") reappeared in a new run; ending a test should close its
+  question and clear the guest rows. Not yet automated.
+

@@ -89,7 +89,7 @@ reason.
 | Answer the open question in the panel (choices, words, scale, dot, mark, sort, order); Change my answer | ✅ | ✅ (words; desktop guest too) | ⏳ | T1 tick 57: the iPad sent a words answer; "Your answer is in. You can change it until the question closes."; other kinds T2; T1 tick 77: the PC guest answered an ad hoc question; "You answered" and Change my answer; the leader's Read the answers counted it |
 | Answer on the stage (press a choice, type, dot, mark, piles) | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad's own stage showed the question and answer box, linked to the panel's |
 | See the answers after answering (own panel and own stage) | ✅ | ⏳ | ⏳ | panel T2; stage ❌ |
-| Propose an idea, vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
+| Propose an idea, vote; Questions for everyone | ✅ | ✅ (desktop guest) | ⏳ | T2; T1 tick 78: the PC guest proposed an idea in the panel, voted on the stage, and the host saw it with 1 vote, Remove, Answer now. Questions for everyone unseen |
 | Show your work: Show my app to everyone; Share my screen; Open it on my screen; Back to the class | ✅ | ⏳ | ⏳ | T2; Share my screen opens a window, which Zoom's frame may block |
 | Ask your leader; Take it back | ✅ | ✅ | ✅ (desktop guest) | T1 tick 57: the iPad's question appeared in the host's panel; Take it back shown; T1 tick 77: the PC guest's question reached the host's panel with I answered it and Show it to everyone |
 | React (on the stage's strip) | ❌ | ❌ | ⏳ | reactions live on the stage (ADDON-DESIGN learner rule 3), so none without it |
