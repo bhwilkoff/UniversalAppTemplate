@@ -516,7 +516,7 @@
       var onIt = stage.people.indexOf(opts.meId) >= 0;
       box.appendChild(el('p', 'small', opts.teaching ? 'Everyone else is watching.' : onIt
         ? 'Everyone else is watching, so take your time.'
-        : 'Meet on a phone does not show pins, so these are the people talking.'));
+        : (root.HSZoomSide && root.HSZoomSide.active ? 'These are the people talking.' : 'Meet on a phone does not show pins, so these are the people talking.')));
     }
 
     // The one thing a shared screen shows, large (/card/).

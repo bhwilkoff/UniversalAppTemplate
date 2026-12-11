@@ -308,7 +308,7 @@
     try { info = side.getMeetingInfo(); } catch (e) { info = null; }
     Promise.resolve(info).then(function (m) {
       var code = A.meetingCode(m && m.meetingCode);
-      if (!code) return fail('Meet did not say which call this is. Close the panel and open it again.');
+      if (!code) return fail(ZOOM ? 'Zoom did not say which meeting this is. Close the panel and open it again.' : 'Meet did not say which call this is. Close the panel and open it again.');
       return findCohort(code);
     }).catch(function (err) { console.error('panel start failed', err && err.stack ? err.stack : err); fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
   }

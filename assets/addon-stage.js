@@ -331,7 +331,8 @@
   // who is where (the leader's stage only), the newest answers, the room
   // board's step, and a call for the leader; at the debrief, the thing each
   // room marked to show, and which have been up.
-  var PEOPLE_WORDS = { notopen: 'no Human Shaped', missing: 'not here yet', visiting: 'visiting', other: 'Meet name' };
+  var inZoomStage = false; try { inZoomStage = window.parent !== window && !!window.parent.HSZoomSide && window.parent.HSZoomSide.active; } catch (e) {}
+  var PEOPLE_WORDS = { notopen: 'no Human Shaped', missing: 'not here yet', visiting: 'visiting', other: inZoomStage ? 'Zoom name' : 'Meet name' };
   function drawRooms(v) {
     var grid = $('[data-rooms-grid]'), foot = $('[data-rv-foot]'), debrief = v.phase === 'debrief';
     grid.replaceChildren(); foot.replaceChildren();
@@ -492,7 +493,7 @@
       press.addEventListener('click', function () { Promise.resolve(video.play()).then(function () { press.hidden = true; line.hidden = true; }, function () {}); });
       wrap.appendChild(video); wrap.appendChild(canvas); wrap.appendChild(line); wrap.appendChild(press);
       box.replaceChildren(wrap);
-      var words = { waiting: 'Connecting to ' + v.who + '’s screen…', showing: '', blocked: 'This network will not carry the screen. ' + v.who + ' can share with Meet’s own Present now.', ended: v.who + ' stopped sharing.' };
+      var words = { waiting: 'Connecting to ' + v.who + '’s screen…', showing: '', blocked: 'This network will not carry the screen. ' + v.who + ' can share with ' + (inZoomStage ? 'Zoom’s own Share' : 'Meet’s own Present') + ' now.', ended: v.who + ' stopped sharing.' };
       screenWatch = window.ScreenShare.watch({ db: screenDb, id: screenId, video: video, canvas: canvas, onState: function (st, detail) {
         press.hidden = st !== 'press';
         var t = st === 'noframes' ? 'Connected to ' + v.who + '’s screen, but no picture yet (' + detail + ').' : words[st] || '';

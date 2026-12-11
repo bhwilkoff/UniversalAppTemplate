@@ -230,7 +230,8 @@ features to establish parity between Google Meet and Zoom?"
 
 - **The iPad is Ben's again** (December 10, 7:12 PM: "can you stop iPad testing and keep going on the other backlog tasks? I'd like to use my iPad."). No iPad tests until he hands it back; learner checks use the Mac (a second Zoom copy) or wait.
 
-- **The Windows PC's Zoom is stuck updating** (since 4:18 PM, December 10):
+- ~~The Windows PC's Zoom is stuck updating~~ (repaired December 10, 8:55 PM, see tick 68; it still shows "You previously signed in as benwilkoff@gmail.com": never sign in, join by link as a guest)
+- (old note) **The Windows PC's Zoom is stuck updating** (since 4:18 PM, December 10):
   its updater window sits at "Installing updates" and Zoom's program is
   gone from its folder; the PC is locked, which may be what holds it.
   Unlocking the PC (which needs you) is the likely fix; until then the
@@ -1862,4 +1863,25 @@ tab** (tabs 1 Roles to 7 Where else, Larger text, the attribution line "CC BY
 4.0, changed. Your copy: You and your leaders"). Press by Accessibility name
 selected it. The clock I called stale in tick 66 was the part's own countdown.
 Make leader still untried (needs a second person). Ended for all.
+
+### Tick 68 (December 10, 2026, 8:30 to 9:00 PM): the Meet-wording audit and the PC repaired
+
+Ben: "I thought you said you were going to pick a large scope of work for
+every tick. You hardly did anything with the last one." This tick, as one
+batch:
+- **Meet-wording audit** of the panel and stage code, fixed in Zoom only (each
+  gated, Meet untouched): the "which call" setup error; the stage-error
+  fallback (now "no reason given", both platforms); "Meet on a phone does not
+  show pins" on a pinned person; the room and tell hints in the first-time
+  coach (now Zoom's Breakout rooms and Apps); the stage's "Meet name" and
+  "Meet's own Present" (Zoom name, Zoom's own Share); Connect Google Drive and
+  Meet (Zoom: Drive alone, Zoom says who came). Suite 1473 pass.
+- **The Windows PC's Zoom**, stuck since 4:18 PM, repaired with Ben's
+  agreement: stopped the updater (pid of Installer.exe /upgrade), copied
+  Zoom's own staged files (`tmp_bin`, 266 files, version 7.2.5.51704) into
+  `bin`, started it. Seen: Zoom Workplace opens, signed out, offering "You
+  previously signed in as benwilkoff@gmail.com" (never accepted). The PC is
+  a second learner device again, as a guest by link.
+- Next: a two-device meeting, Mac host and PC guest, for the learner's
+  panel on a desktop guest (Apps as a guest, the share of the stage, answers).
 

@@ -96,6 +96,11 @@
   }
 
   var lib = { TOURS: TOURS, HINTS: HINTS, STORE: STORE, seen: seen, mark: mark, forget: forget, tour: tour, due: due, message: message, readMessage: readMessage };
+  // In a Zoom meeting the panel's own hints name Zoom's places (research/zoom).
+  if (typeof location !== 'undefined' && /[?&]in=zoom(&|$)/.test(location.search)) {
+    if (HINTS.room) HINTS.room.text = 'Your room is one of Zoom’s breakout rooms. Zoom moves you there; open Human Shaped again from Apps.';
+    if (HINTS.tell) HINTS.tell.text = 'Tell everyone: in Zoom, Apps, then Human Shaped Dev, and Join if Zoom asks.';
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.CoachLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

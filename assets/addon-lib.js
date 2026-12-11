@@ -558,7 +558,7 @@
     var kind = err && (err.errorType || err.name);
     if (kind === 'MeetingPolicyPreventsStartingActivity') return 'This call’s settings stop add-ons here. Turn on Let contributors share add-on activities in host controls.';
     if (kind === 'UserCancelled') return 'The main stage did not open.';
-    return 'The main stage did not open: ' + (err && err.message ? err.message : 'Meet gave no reason') + '.';
+    return 'The main stage did not open: ' + (err && err.message ? err.message : 'no reason given') + '.';
   }
 
   // A deck and the slide it is on, read back with both checked.

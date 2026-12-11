@@ -321,9 +321,11 @@
       box.appendChild(lab);
       // Drive keeps the record and Meet says who came (Ben, December 9, 2026:
       // ask for both at once, so every run can record who came).
-      if (on && !window.MyDrive.held({ meet: true })) {
-        box.appendChild(btn('Connect Google Drive and Meet', 'tonal', function () {
-          window.MyDrive.connect({ meet: true }).then(function () { t.count(); nowKey = null; drawNow(); if (confirmEnd) drawPeople(); }, function (e) { say(e.message); });
+      // In Zoom the record is Drive's alone (Zoom says who came, not Meet).
+      var needMeet = !IN_ZOOM;
+      if (on && !window.MyDrive.held(needMeet ? { meet: true } : {})) {
+        box.appendChild(btn(needMeet ? 'Connect Google Drive and Meet' : 'Connect Google Drive', 'tonal', function () {
+          window.MyDrive.connect(needMeet ? { meet: true } : {}).then(function () { t.count(); nowKey = null; drawNow(); if (confirmEnd) drawPeople(); }, function (e) { say(e.message); });
         }));
       } else if (on && t.error) box.appendChild(el('p', 'small', t.error));
       if (on && runMeet.quiet && runMeet.run === rk.rec.id && window.MeetAttendance) box.appendChild(el('p', 'small', window.MeetAttendance.QUIET));
