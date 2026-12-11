@@ -61,7 +61,8 @@ pc)
   done
   tree | grep -oE "Participants \([0-9]+\)" | head -1
   # Mute the PC: press its row's Mute at its position (a press by name is ignored).
-  L=$(tree | grep -E "AXButton \[[0-9]+,[0-9]+ 26x26\] Mute$" | head -1)
+  # The PC's row can take half a minute to show its Mute button after admit (an unmuted PC fed back on December 11).
+  for i in 1 2 3 4 5 6 7 8; do L=$(tree | grep -E "AXButton \[[0-9]+,[0-9]+ 26x26\] Mute$" | head -1); [ -n "$L" ] && break; tree | grep -qE "Ask to unmute" && break; sleep 5; done
   if [ -n "$L" ]; then X=$(echo "$L" | sed -E 's/.*\[([0-9]+),([0-9]+) .*/\1/'); Y=$(echo "$L" | sed -E 's/.*\[([0-9]+),([0-9]+) .*/\2/'); "$T/axat" $Z $((X+13)) $((Y+13)) press >/dev/null; fi
   tree | grep -qE "Ask to unmute" && echo "PC admitted and muted" || echo "PC admitted; MUTE IT" ;;
 app)

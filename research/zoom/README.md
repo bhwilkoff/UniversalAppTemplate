@@ -2159,3 +2159,25 @@ audio:
   row ("A guest") reappeared in a new run; ending a test should close its
   question and clear the guest rows. Not yet automated.
 
+### Tick 79 (December 11, 2026, 10:07 AM): Show your work from a desktop guest; the iPad needs its passcode
+
+- **iPad (blocked on Ben):** the device server was started (team and prefix
+  in memory) and the iPad showed "Enter iPad Passcode for XCTest, Enable UI
+  Automation". I never type a passcode; a notification went out and a bounded
+  retry waited 12 minutes. Ben (asked): "I'm not [at the iPad] now. Skip for
+  now." Mobile learner rows stay unseen until he types it once; nothing is
+  left running on the iPad.
+- **Seen (T1), PC guest:** Show your work end to end. The guest chose On
+  everyone's stage, saved `https://example.org/`, pressed Show my work; the
+  leader's Session tab listed "A guest, Ready to show" with Show it; the stage
+  then showed the guest's site as a **link card with a QR code and Open
+  example.org** (the site refuses being framed), on the host and on the guest.
+  The guest's panel header read "On the stage, A guest's link, for everyone to
+  open" with its chip cut to "O..." (narrow panel, cosmetic).
+- **Found:** the PC joined **unmuted** (a grey mic) this time; I muted it from
+  the host's list. `zoom-meeting.sh pc` now waits up to 40 s for the row's Mute
+  button before it gives up. Also cleared the stale guest question and closed
+  the old open question by hand at the start (still not automated).
+- Not exercised: bookmark's effect, react, Questions for everyone, Share my
+  screen, Make leader.
+

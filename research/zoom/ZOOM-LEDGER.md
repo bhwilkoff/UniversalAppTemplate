@@ -90,7 +90,7 @@ reason.
 | Answer on the stage (press a choice, type, dot, mark, piles) | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad's own stage showed the question and answer box, linked to the panel's |
 | See the answers after answering (own panel and own stage) | ✅ | ⏳ | ⏳ | panel T2; stage ❌ |
 | Propose an idea, vote; Questions for everyone | ✅ | ✅ (desktop guest) | ⏳ | T2; T1 tick 78: the PC guest proposed an idea in the panel, voted on the stage, and the host saw it with 1 vote, Remove, Answer now. Questions for everyone unseen |
-| Show your work: Show my app to everyone; Share my screen; Open it on my screen; Back to the class | ✅ | ⏳ | ⏳ | T2; Share my screen opens a window, which Zoom's frame may block |
+| Show your work: Show my app to everyone; Share my screen; Open it on my screen; Back to the class | ✅ | ✅ (desktop guest, as a link) | ⏳ | T2; Share my screen opens a window, which Zoom's frame may block; T1 tick 79: the PC guest saved an address, pressed Show my work, the leader's panel read "A guest, Ready to show", Show it put it on the stage as a link card with a QR code and Open (the site refuses framing), on both screens; Share my screen not tried |
 | Ask your leader; Take it back | ✅ | ✅ | ✅ (desktop guest) | T1 tick 57: the iPad's question appeared in the host's panel; Take it back shown; T1 tick 77: the PC guest's question reached the host's panel with I answered it and Show it to everyone |
 | React (on the stage's strip) | ❌ | ❌ | ⏳ | reactions live on the stage (ADDON-DESIGN learner rule 3), so none without it |
 | Go to your room and back (Zoom moves you) | ✅ | ✅ | ⏳ | T1 tick 31; on mobile Zoom closes the app at each move (tick 31, 32 lines) |
