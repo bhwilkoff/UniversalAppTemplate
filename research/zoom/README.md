@@ -228,7 +228,7 @@ features to establish parity between Google Meet and Zoom?"
 
 ## Waiting on Ben
 
-- **The iPad is Ben's again** (December 10, 7:12 PM: "can you stop iPad testing and keep going on the other backlog tasks? I'd like to use my iPad."). No iPad tests until he hands it back; learner checks use the Mac (a second Zoom copy) or wait.
+- ~~The iPad is Ben's again~~ **The iPad is available for tests again** (Ben, December 11, 2026, 9:10 AM: "You can have access to the iPad again for testing."). Same rules as before: it joins with no audio ("No audio"), I quit Zoom on it after each test, never touch what he has open, and it is the mobile learner (Zoom's phone and tablet apps have no Layers, so the stage reaches it only through the app's own panel). Mobile learner rows in the ledger are now testable.
 
 - ~~The Windows PC's Zoom is stuck updating~~ (repaired December 10, 8:55 PM, see tick 68; it still shows "You previously signed in as benwilkoff@gmail.com": never sign in, join by link as a guest)
 - (old note) **The Windows PC's Zoom is stuck updating** (since 4:18 PM, December 10):
