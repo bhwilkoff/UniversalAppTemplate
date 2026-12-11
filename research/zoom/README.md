@@ -2016,3 +2016,20 @@ the PC. No new Zoom behavior seen this tick.
   Not yet seen in a real Meet or Zoom call; the overrides must be kept when
   Excalidraw is next upgraded (rerun audit then).
 
+### Tick 74 (December 11, 2026, 7:13 AM): Supabase security advisor
+
+- Read-only `get_advisors` (security) on the hub project; full output kept in
+  `~/.humanshaped/zoom-rts/supabase-advisors-security.json`. Seven kinds of
+  finding, counts of affected objects: **17 functions** run as their owner
+  (`SECURITY DEFINER`) and callable by the `anon` role through the REST rpc;
+  **76** callable by signed-in users; **78 tables** whose policies apply to
+  `anon` (the lint flags any policy not limited to signed-in roles); 7 tables
+  with row security on and no policy (deny-all, usually intended); 4
+  functions with a mutable search path; `pg_net` in the public schema; leaked
+  password protection off (we use GitHub sign-in, no passwords).
+- **Not changed.** These are the production database, and each function may
+  be callable on purpose (guests join without an account). Triage is the
+  next batch: for each of the 17 anon-callable functions, read its body for
+  a membership or ownership check, and decide revoke, keep with a stated
+  reason, or fix; the search-path four are cheap to pin. Z14b item.
+
