@@ -97,7 +97,10 @@
     }, function () { return leadersRoom(); }).then(function (c) { myCode = c; return c; });
   }
   function diag(c) {
-    if (!c || root.HSDiag) return;
+    if (!c) return;
+    // The add-on page may load diag.js itself; it still needs this copy's room
+    // (measured December 10, 2026: a guest's copy never logged).
+    if (root.HSDiag) { root.HSDiag.code(c); return; }
     var d = document.createElement('script'); d.src = '/assets/diag.js?v=20261130j';
     d.onload = function () { if (root.HSDiag) root.HSDiag.code(c); };
     document.head.appendChild(d);

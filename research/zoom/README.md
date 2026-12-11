@@ -1775,3 +1775,19 @@ Meeting 721 6283 6852, room `zyz-knsh-xvl` (host muted, iPad No audio).
   a call clears the cohort's leftover cards.
 - Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
 
+### Tick 63 (December 10, 2026, 6:55 to 7:05 PM): runs start clean; video still blocked on the iPad
+
+- Built: a run in a Zoom meeting clears the cards, rooms, and call-backs an
+  earlier run of that session left up (`live_signals` cleared; Zoom only,
+  since in Meet a session picked again mid-class keeps its rooms).
+- Meeting 779 3338 4593, room `zyl-dgak-okk`. **The iPad opened clean** (no
+  old card, no "Come back to the main call").
+- **Video still "will not play here" on the iPad** with YouTube's hosts on
+  the allow list. The stage now sends its reason to the panel's console,
+  but the iPad's copy never reached diagnostics: `zoom-side.js` skipped
+  setting the room when the page had already loaded diag.js (the cohort
+  panel sets it only for signed-in leaders, so only the host logged). Fixed.
+  Next: read the iPad's reason, and try the video on the host's wide stage
+  to tell a Zoom-wide block from an iPad one.
+- Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
+
