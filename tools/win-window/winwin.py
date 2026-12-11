@@ -91,6 +91,10 @@ public class WW {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern IntPtr ChildWindowFromPointEx(IntPtr h, System.Drawing.Point p, uint f);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc f, IntPtr p);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static List<IntPtr> Kids(IntPtr h) { var got = new List<IntPtr>(); EnumChildWindows(h, (c, p) => { got.Add(c); return true; }, IntPtr.Zero); return got; }
   [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
   [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref PT p);
   public static List<IntPtr> Of(int[] pids) {
@@ -113,14 +117,17 @@ function Windows-Of($proc, $title) {
 # The deepest child window under a screen point: a browser panel inside an app
 # (Zoom Apps) draws in a child, and it takes a posted click only there.
 function Deep-Child($h, $sx, $sy) {
-  for ($i = 0; $i -lt 8; $i++) {
-    $pt = New-Object WW+PT; $pt.X = $sx; $pt.Y = $sy
-    [void][WW]::ScreenToClient($h, [ref]$pt)
-    $c = [WW]::ChildWindowFromPointEx($h, (New-Object System.Drawing.Point($pt.X, $pt.Y)), 0)
-    if ($c -eq [IntPtr]::Zero -or $c -eq $h) { break }
-    $h = $c
+  $best = $null; $area = [long]::MaxValue
+  foreach ($c in [WW]::Kids($h)) {
+    if (-not [WW]::IsWindowVisible($c)) { continue }
+    $r = New-Object WR; [void][WW]::GetWindowRect($c, [ref]$r)
+    if ($sx -lt $r.L -or $sx -ge $r.R -or $sy -lt $r.T -or $sy -ge $r.B) { continue }
+    if ([WW]::Cls($c) -eq 'Intermediate D3D Window') { continue }
+    if ([WW]::Cls($c) -eq 'Chrome_RenderWidgetHostHWND') { return $c }
+    $a = [long]($r.R - $r.L) * ($r.B - $r.T)
+    if ($a -lt $area) { $area = $a; $best = $c }
   }
-  return $h
+  if ($best) { return $best } else { return $h }
 }
 """
 
@@ -258,6 +265,19 @@ foreach ($ch in '{text}'.ToCharArray()) {{ [void][WW]::PostMessage($h, 0x0102, [
     print(r.stdout.strip())
 
 
+def cmd_tree(a):
+    """Every child window of the app's window: class, size, position (for finding
+    where a web view draws when a posted click does not land)."""
+    r, _ = interactive(WIN32 + f"""
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$r0 = New-Object WR; [void][WW]::GetWindowRect($h, [ref]$r0)
+$lines = foreach ($c in [WW]::Kids($h)) {{ $r = New-Object WR; [void][WW]::GetWindowRect($c, [ref]$r); "{{0}} [{{1}},{{2}} {{3}}x{{4}}] vis={{5}}" -f [WW]::Cls($c), ($r.L-$r0.L), ($r.T-$r0.T), ($r.R-$r.L), ($r.B-$r.T), [WW]::IsWindowVisible($c) }}
+$lines | Out-File -Encoding utf8 $out
+""")
+    print(r.stdout.strip())
+
+
 def cmd_open(a):
     url = a.url.replace("'", "''")
     r, _ = interactive(f"Start-Process '{url}'; 'OPENED' | Out-File -Encoding utf8 $out")
@@ -278,6 +298,7 @@ def main():
         if n != "list": p.add_argument("--title")
     p = sub.add_parser("move"); p.add_argument("proc"); p.add_argument("x", type=int); p.add_argument("y", type=int); p.add_argument("--title")
     p = sub.add_parser("type"); p.add_argument("proc"); p.add_argument("x", type=int); p.add_argument("y", type=int); p.add_argument("text"); p.add_argument("--title")
+    p = sub.add_parser("tree"); p.add_argument("proc"); p.add_argument("--title")
     p = sub.add_parser("open"); p.add_argument("url")
     a = ap.parse_args()
     # A locked session still draws an app's own window and takes UI
@@ -289,7 +310,7 @@ def main():
         print(("LOCKED" if is_locked else "UNLOCKED") + ", reachable"); return 2 if is_locked else 0
     if is_locked:
         print("(the PC is locked; reading only the app's own window)", file=sys.stderr)
-    return {"click": cmd_click, "move": cmd_move, "type": cmd_type, "list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
+    return {"click": cmd_click, "move": cmd_move, "type": cmd_type, "tree": cmd_tree, "list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
 
 
 if __name__ == "__main__":
