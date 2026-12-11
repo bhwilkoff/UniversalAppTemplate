@@ -1,0 +1,33 @@
+// December 10, 2026 (tick 64): YouTube didn't load in Zoom because the Zoom
+// Worker's own Content-Security-Policy had no YouTube in script-src, though
+// the Marketplace allow list did. Every outside script a Zoom page loads,
+// in its HTML or from its scripts, must be in the Worker's script-src.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { withZoomHeaders, localScripts } from '../zoom-host/worker.js';
+
+const root = new URL('../../', import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), 'utf8');
+const csp = withZoomHeaders(new Response('', { headers: { 'Content-Type': 'text/html' } })).headers.get('Content-Security-Policy');
+const directive = (name) => (csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(name + ' ')) || '').split(/\s+/).slice(1);
+const hostOf = (u) => new URL(u).origin;
+
+test('every outside script a Zoom page loads is allowed by the Worker', () => {
+  const allowed = directive('script-src');
+  const pages = ['addon/index.html', 'addon/stage/index.html', 'room/index.html', 'board/index.html', 'zoom/index.html'];
+  const hosts = new Set();
+  for (const p of pages) {
+    for (const m of localScripts(read(p)).matchAll(/<script[^>]+src="(https:\/\/[^"]+)"/g)) hosts.add(hostOf(m[1]));
+  }
+  for (const f of readdirSync(new URL('assets/', root)).filter((f) => f.endsWith('.js'))) {
+    for (const m of read('assets/' + f).matchAll(/\.src = '(https:\/\/[^']+)'/g)) hosts.add(hostOf(m[1]));
+  }
+  const missing = [...hosts].filter((h) => !allowed.includes(h));
+  assert.deepEqual(missing, [], 'add these to script-src in tools/zoom-host/worker.js: ' + missing.join(' '));
+});
+
+test('the board\'s library fonts and styles are allowed', () => {
+  assert.ok(directive('font-src').includes('https://cdn.jsdelivr.net'));
+  assert.ok(directive('style-src').includes('https://cdn.jsdelivr.net'));
+});
