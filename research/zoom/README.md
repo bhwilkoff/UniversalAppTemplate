@@ -2306,3 +2306,33 @@ it gated until the app is published**.
   before publishing (unread). The Marketplace page is open in his Chrome (tab
   group): I did not change anything there.
 
+### Ben's three notes, December 11, 2026, 12:05 PM, and tick 83 (12:27 PM)
+
+Ben: (1) leaving Zoom for the planning page and back is not better than opening
+Drive sessions from Zoom, so make it easier; (2) there are two places to answer
+a question, there should be one; (3) a permanent "run your own" advertisement in
+a learner's sidebar is not a good look. He saw the PC window zoomed in so the
+stage showed on the left and the panel on the right "as it should be" (the guest's
+window opens narrow; the layout follows its width).
+
+- **Decisions (multiple choice):** the panel is the only place to answer; open from
+  Zoom with one tap is the main launch path. Recorded in ADDON-DESIGN.md ("One
+  place to answer, and no promotion while people learn").
+- **Built and seen (T1):** the guest's panel no longer carries "Run your own" (the
+  end card does); the stage shows the question and, once answered, the results, and
+  its line reads "Answer in your panel" (choice, scale, multi, words; a dot, a
+  mark and a sort stay on the stage); the guest view shows one answer box.
+  Meet gets the same change (the code is shared); `addon-lib.test.mjs` updated.
+- **One tap, seen end to end in Ben's own Safari:** Zoom's lobby now leads with
+  **Open <the session this device opened last>**; Show my Drive sessions and the
+  planning-page code step follow. The tap opened Safari on `/zoom/connect/`, which
+  **goes to Google by itself** (a pop-up needed a press and a second window), came
+  back through `/plan/` (an address Google already accepts), handed the token to the
+  panel, said Done, and the panel opened the session; the "Connect Google Drive"
+  prompt no longer showed. The page learns the account from Drive and keeps it in
+  that browser (`hs-zoom-hint`), so the next time Google needs no account choice
+  (seen in Chrome: a second pairing went straight to Done with no press).
+- **Harness lesson:** Google's separate window cannot be pressed through
+  Accessibility or System Events (they do not click web links); the redirect flow
+  avoids it, and in a normal tab the browser tools can click.
+
