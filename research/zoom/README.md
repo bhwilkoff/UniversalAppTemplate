@@ -1494,3 +1494,37 @@ so no microphone or speaker ran anywhere but the muted host.
   is where they answer. Mobile and guests can only open their own copy.
 - Ended for all; iPad server stopped and Zoom quit there (checked).
 
+### Tick 54 (December 10, 2026, 5:05 to 5:25 PM): a cohort session in Zoom, first real run
+
+Meeting (host only, muted on the preview).
+- **Found: the add-on could not load in Zoom** ("could not load all of its
+  parts"): Zoom's domain allow list doesn't hold `cdn.jsdelivr.net`, where
+  the database library comes from (the room page doesn't use it). The Zoom
+  Worker now serves that library (`/vendor/supabase-js@2.117.2.min.js`,
+  fetched from the CDN) and rewrites its address in every page it serves;
+  Meet keeps the CDN. Test added.
+- **Sessions I lead → sign in through the browser:** the panel showed Sign in
+  with GitHub alone; pressing it showed "Sign in with GitHub in your
+  browser. Code AGE-MQN" and opened Safari (Ben's default browser) at a
+  Zoom wrapper, **"Accessing Untrusted Web Site: humanshaped.org does not
+  belong to a domain trusted by Zoom App Marketplace"**. I finished it in my
+  own Chrome tab (the page showed the same code; GitHub went straight
+  through with no password; "You are signed in. Go back to Zoom"), and the
+  Zoom panel signed in and listed **every session Ben leads**. Fixed for
+  next time: humanshaped.org added to the app's domain allow list (Saved).
+  The Safari tab the wrapper opened was closed (only that tab).
+- **Running a session:** "Week 1: (delete me) Past session" (a test
+  cohort) made the meeting that cohort's; the panel then failed on the
+  panels-only button I had removed in Zoom ("null is not an object …
+  data-open-panels"); now hidden by CSS instead. After refresh: **the
+  cohort's own panel in Zoom** (the session's name, 5 parts, Session /
+  Tools / People, the first-time tour, Main stage Open, Recording Start).
+- **Open main stage → Collaborate (allowed):** the meeting tab showed "Open
+  this in Google Meet" (the add-on's catch-all when its Zoom setup throws),
+  and the sidecar showed the open room (it named a room from the meeting
+  number, which isn't a cohort's). Fixed, unseen: Zoom's entry page and the
+  add-on use the leader's room when the UUID is refused, the add-on's
+  leader copy names its room too, the add-on in Zoom logs under its room
+  and says why its Zoom setup failed instead of "Open this in Google Meet".
+- Suite 1467 pass. Ended for all.
+

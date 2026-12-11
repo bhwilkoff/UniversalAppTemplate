@@ -39,6 +39,9 @@
         let u = null;
         try { u = await zoomSdk.getMeetingUUID(); } catch (e) {}
         let code = HSPlatform.zoomMeetingCode(u && (u.parentUUID || u.meetingUUID));
+        // Zoom's sidecar is refused the UUID: the leader's wide copy names the
+        // room while Collaborate runs (room-page.js, zoom-side.js).
+        if (!code && !(u && u.breakoutRoomId)) { try { const l = JSON.parse(localStorage.getItem('hs-zoom-sidecar') || 'null'); if (l && l.code && Date.now() - l.at < 60000) code = l.code; } catch (e) {} }
         if (!code) { const m = await zoomSdk.getMeetingContext(); code = HSPlatform.zoomCode(m && m.meetingID); }
         // While a test meeting's diagnostics are on, what this page saw goes to
         // that room's log (the leader's copy names the room it logs to).

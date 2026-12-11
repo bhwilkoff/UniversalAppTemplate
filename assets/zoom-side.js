@@ -35,6 +35,8 @@
           var shared = function () {
             if (!host || mobile || root.innerWidth < 640 || asked) return;
             asked = true;
+            var beat = function () { try { if (collaborating && myCode && root.innerWidth >= 640) localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: myCode, at: Date.now() })); } catch (e) {} };
+            beat(); setInterval(beat, 15000);
             Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function () {
               document.documentElement.classList.add('zoom-shared');
             }, function (e) { asked = false; console.log('[zoom-side] sidecar refused: ' + (e && e.message)); });
@@ -74,12 +76,25 @@
     });
     return ready;
   }
+  // The leader's room as the leader's wide copy names it while Collaborate
+  // runs (room-page.js does the same): Zoom's sidecar is refused the
+  // meeting's UUID, so it would otherwise name another room.
+  function leadersRoom() {
+    try { var l = JSON.parse(localStorage.getItem('hs-zoom-sidecar') || 'null'); return l && l.code && Date.now() - l.at < 60000 ? l.code : null; } catch (e) { return null; }
+  }
+  var myCode = null;
   function code(Z) {
     var P = root.HSPlatform;
     return Promise.resolve(Z.getMeetingUUID()).then(function (u) {
       if (u && u.breakoutRoomId) return P.zoomBreakoutCode(u.breakoutRoomId);
-      return P.zoomMeetingCode(u && (u.parentUUID || u.meetingUUID));
-    });
+      return P.zoomMeetingCode(u && (u.parentUUID || u.meetingUUID)) || leadersRoom();
+    }, function () { return leadersRoom(); }).then(function (c) { myCode = c; return c; });
+  }
+  function diag(c) {
+    if (!c || root.HSDiag) return;
+    var d = document.createElement('script'); d.src = '/assets/diag.js?v=20261130j';
+    d.onload = function () { if (root.HSDiag) root.HSDiag.code(c); };
+    document.head.appendChild(d);
   }
   root.HSZoomSide = {
     active: true,
@@ -90,7 +105,7 @@
         var Z = w.sdk;
         return {
           zoom: true,
-          getMeetingInfo: function () { return code(Z).then(function (c) { return { meetingCode: c }; }); },
+          getMeetingInfo: function () { return code(Z).then(function (c) { diag(c); return { meetingCode: c }; }); },
           on: function () {},
           notifyMainStage: function () { return Promise.resolve(); },
           startActivity: function () {

@@ -5296,7 +5296,9 @@
           return cohortGuest();
         });
       });
-    }, function () {
+    }, function (err) {
+      // In Zoom this is a failure of Zoom's side, not "open it in Meet".
+      if (ZOOM) { console.log('[addon] zoom setup failed: ' + (err && (err.message || err))); return fail('Zoom did not let the panel start: ' + ((err && err.message) || 'no reason given') + '.'); }
       show('outside');
     });
   }
