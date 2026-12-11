@@ -1547,7 +1547,12 @@
       S.cardSaid = el('p', 'small'); S.cardSaid.setAttribute('role', 'status'); S.pc.part.appendChild(S.cardSaid);
       S.partToolsPart = el('div', 'p2-group'); S.pc.part.appendChild(S.partToolsPart);
       S.pc.room.appendChild(S.partTools);
-      S.roomSlots = el('div', 'pc-slots'); S.pc.room.appendChild(S.roomSlots);
+      // An open question and its answers come first in Everyone, above the rooms'
+      // work: on a short panel (Zoom's) they sat below the rooms and went unseen
+      // (real call, December 11, 2026).
+      S.roomSlots = el('div', 'pc-slots');
+      var whereBox = $('[data-sig-where]');
+      if (whereBox && whereBox.parentNode === S.pc.room) S.pc.room.insertBefore(S.roomSlots, whereBox); else S.pc.room.appendChild(S.roomSlots);
       drawTalkMirror(S.pc.before);
       F.put('plan', S.pc.run);
       F.put('plan', $('[data-show]'));
