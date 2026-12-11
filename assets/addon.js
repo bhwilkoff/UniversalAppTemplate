@@ -371,7 +371,15 @@
   // very end of the session and I had to press back about 100 times").
   function runInCall(sessionId, said) {
     var code = (S.room && S.room.code) || openCode;
-    return db.from('show_state').delete().eq('session_id', sessionId).then(function () {
+    // A run starts clean: cards, rooms, and call-backs an earlier run of
+    // this session left up are cleared (measured December 10, 2026: a new
+    // run in a new Zoom meeting still showed the last run's card and "Come
+    // back to the main call").
+    var now = new Date().toISOString();
+    // Zoom only for now: in Meet a run picked again mid-class keeps its rooms.
+    return Promise.resolve(ZOOM ? db.from('live_signals').update({ cleared_at: now }).eq('session_id', sessionId).is('cleared_at', null) : null).then(function () {
+      return db.from('show_state').delete().eq('session_id', sessionId);
+    }, function () {}).then(function () {
       return db.rpc('run_in_call', { code: code, session: sessionId });
     }).then(function (r) {
       if (r.error) { if (said) said(r.error.message); return; }
