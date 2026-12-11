@@ -51,25 +51,19 @@
     });
     return;
   }
+  // Drive for Zoom goes through the browser's own page, not a pop-up (a pop-up
+  // needs a press and a second window): to Google and back through the planning
+  // page, an address Google already accepts, which hands the token on
+  // (assets/plan.js, zoomHandoff). With the account remembered from last time
+  // it needs no press at all.
+  var HINT = 'hs-zoom-hint';
   function go() {
     button.disabled = true;
-    status.textContent = 'Connecting your Drive…';
-    return window.MyDrive.connect({}).then(function () {
-      var t = window.MyDrive.shareable(window.MyDrive.current());
-      if (!t) throw new Error('Google gave more than Drive, so nothing was sent.');
-      var body = { google: { token: t.token, expires_in: Math.round((t.expires - Date.now()) / 1000), scope: t.scope, email: t.hint || '' } };
-      return fetch(RELAY + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'The hand-off did not go through.'); }); });
-    }).then(function () {
-      status.textContent = 'Drive is connected. Go back to Zoom.';
-      button.hidden = true;
-    }, function (e) {
-      button.disabled = false;
-      status.textContent = (e && e.message) || 'Drive did not connect.';
-    });
+    status.textContent = 'Going to Google…';
+    var hint = ''; try { hint = localStorage.getItem(HINT) || ''; } catch (e) {}
+    try { window.MyDrive.redirect({ hint: hint || undefined, back: location.origin + '/plan/' }, { go: 'zoomconnect', p: id, c: code }); }
+    catch (e) { button.disabled = false; status.textContent = (e && e.message) || 'Drive did not connect.'; }
   }
   button.addEventListener('click', go);
-  // Try on its own first: a browser already signed in to Google may hand the
-  // token over with no press at all; when it asks for a press, the button is here.
-  setTimeout(function () { if (!button.hidden && !button.disabled) { status.textContent = 'Connecting your Drive…'; go().then(null, function () {}); } }, 400);
+  setTimeout(function () { if (!button.hidden && !button.disabled) go(); }, 400);
 })();

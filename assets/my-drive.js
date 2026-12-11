@@ -196,7 +196,7 @@
     var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
     try { root.sessionStorage.setItem(NONCE, nonce); root.sessionStorage.setItem(HINT, opt.hint || ''); } catch (e) {}
     var q = new URLSearchParams({
-      client_id: root.HUB.googleClientId, redirect_uri: root.location.origin + root.location.pathname,
+      client_id: root.HUB.googleClientId, redirect_uri: opt.back || (root.location.origin + root.location.pathname),
       response_type: 'token', scope: scopes(opt), include_granted_scopes: 'true',
       state: nonce + '.' + btoa(unescape(encodeURIComponent(JSON.stringify(state || {}))))
     });
