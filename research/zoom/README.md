@@ -189,6 +189,35 @@ Build (each: design rule first, build, test in a real Zoom meeting, log):
       baseline against our own Zoom Worker. Reports go in
       `~/.humanshaped/zoom-rts/`, never the public repo.
 
+## How a tick works (Ben, December 10, 2026, 5:27 PM)
+
+"It seems like we may be back to biting off quite small scopes of work for
+every tick. Is there any way we can continue to work on the long backlog of
+features to establish parity between Google Meet and Zoom?"
+
+- A tick builds a **batch** of ZOOM-LEDGER rows (several verbs, leader and
+  learner), not one fix.
+- One scripted meeting per batch tests every row in it, from both sides;
+  what it finds goes into the next batch, fixed together.
+- Batches, in order:
+  - **A. Zoom plumbing for every verb:** the domain allow list for every
+    host the panel and stage call, frame, or play (Supabase functions,
+    the rooms Worker, YouTube and video hosts, the board, learners' app
+    hosts via the room page); the cohort panel's Main stage row under
+    Collaborate; the GitHub token call; the copies' wide/narrow swap.
+  - **B. The learner in a cohort session:** a signed-in learner's own copy
+    (Apps on mobile, Collaborate on desktop), the learner panel's verbs:
+    answer, change, see answers, propose and vote, ask the leader, bookmark,
+    react on the stage, show my work (Share my screen through Zoom's own
+    share).
+  - **C. The leader's tools in Zoom:** Show a website, Show someone's app,
+    Feature someone, Give everyone a model, Video together, Ask for work,
+    timer, instructions, Clear stage, People and Make leader, What everyone
+    sees, the cohort's Breakouts in Zoom's rooms.
+  - **D. Drive sessions and recording:** open a Drive session (hand-off),
+    record locally (Pro is out), diagnostics.
+  - Then one end-to-end meeting script for A to D, and the ledger.
+
 ## Waiting on Ben
 
 - **The Windows PC's Zoom is stuck updating** (since 4:18 PM, December 10):
