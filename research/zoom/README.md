@@ -1894,3 +1894,24 @@ batch:
   host, join the PC, admit, mute, open the app) from the steps that have
   worked, so each future meeting is one command and costs no UI fumbling.
 
+### Tick 69 (December 10, 2026, 8:40 to 9:05 PM): one command for a two-device meeting; the desktop guest seen
+
+- Built `tools/zoom-test/zoom-meeting.sh` (`host`, `pc`, `app`, `end`,
+  `status`) and moved the Mac helpers (`keymod`, `keypid`, `movepid`, `axat`,
+  `axfocus`, `axnth`, `axset`, `typepid`, `build.sh`) into the template's
+  `tools/mac-ax/` (commit there). Seen working: the host starts muted and
+  prints its number and passcode; the PC starts Zoom itself if closed, joins,
+  is admitted (the waiting row selected with Down/Up, then Space) and muted
+  (a press by position on its row; a press by name is ignored); the toolbar
+  appears in Accessibility after a posted pointer move, and `app` prints the
+  three click positions from the meeting window's frame (More menu items are
+  not in the tree). Ending quits Zoom on the PC.
+- **Seen from the PC (desktop guest, muted, no sign-in):** after the host ran
+  Sessions I lead, started the session, opened the main stage, and allowed
+  Collaborate, Zoom's share on the PC showed the stage large and alone ("Your
+  plans from last week"), no leader controls, in a 1080-wide window. As
+  before, a guest is refused Collaborate itself; the stage reaches them as
+  the share.
+- Next: use the PC for the desktop guest's own steps (does Apps open for a
+  guest), then each remaining learner verb as one run.
+

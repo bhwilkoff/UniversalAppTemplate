@@ -97,7 +97,7 @@ reason.
 | In the room: Our answer, Send our answer, Put our board on the stage, Ask your leader to come, Message your leader | ✅ | ✅ | ⏳ | T1 tick 31 (open room); tick 61: a cohort's room card in Zoom's Room 1 on the iPad (Your room, the clock, the question, Put our board on the stage, Ask your leader to come, Message your leader, Back to the main call); Ask your leader to come reached the host |
 | Bookmark this moment | ✅ | ⏳ | ⏳ | T2 |
 | Name: "The class sees you as", Change | ✅ | ✅ | ⏳ | filled from Zoom's screenName, T1 tick 31 |
-| Learner in a cohort session | ✅ (guest) | ✅ | ⏳ | T1 tick 57: the iPad opened Human Shaped Dev from Apps in the cohort's meeting and came in as a guest of the session (Sign in as a member offered) |
+| Learner in a cohort session | ✅ (guest) | ✅ | ⏳ | desktop guest (PC, tick 69): sees the stage large and alone on Zoom's share, muted; | T1 tick 57: the iPad opened Human Shaped Dev from Apps in the cohort's meeting and came in as a guest of the session (Sign in as a member offered) |
 
 ## Level 3. Owner feedback
 
