@@ -69,3 +69,10 @@ test('in Zoom, pages name the Worker\'s copy of a CDN script, never the CDN', as
   const fs = await import('node:fs');
   for (const page of ['addon/index.html']) assert.ok(fs.readFileSync(new URL('../../' + page, import.meta.url), 'utf8').includes(cdn), page + ' still names the exact CDN address the Worker replaces');
 });
+
+test('in Zoom, Meet\'s add-on script is left out of pages', async () => {
+  const { localScripts } = await import('../zoom-host/worker.js');
+  const html = '<script src="https://www.gstatic.com/meetjs/addons/1.2.0/meet.addons.js" defer></script>\n<script src="/assets/x.js"></script>';
+  const out = localScripts(html);
+  assert.ok(!out.includes('meetjs') && out.includes('/assets/x.js'));
+});

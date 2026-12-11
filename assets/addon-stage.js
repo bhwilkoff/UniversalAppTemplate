@@ -32,7 +32,12 @@
   if (framed) { try { embedded = window.parent.location.origin === location.origin; } catch (e) { embedded = false; } }
   var roomPage = !!roomCode && (!framed || embedded);
   if (embedded) root.classList.add('is-embedded');
-  if (!A || !L || (!roomPage && (!framed || !window.meet || !window.meet.addon))) { show('outside'); return; }
+  // The stage inside this site's own panel (?inpanel=1) takes everything from
+  // that panel, so it needs no Meet: in Zoom, Meet's script isn't there
+  // (measured December 10, 2026: the cohort's stage said "Open this in
+  // Google Meet" in the leader's Zoom tab).
+  var panelStage = embedded && /[?&]inpanel=1\b/.test(location.search);
+  if (!A || !L || (!roomPage && !panelStage && (!framed || !window.meet || !window.meet.addon))) { show('outside'); return; }
 
   function clockText(part) {
     var left = part ? A.timeLeft(part.endsAt, Date.now()) : null;

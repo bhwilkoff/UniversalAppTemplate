@@ -103,6 +103,9 @@ export const VENDOR = {
 export function localScripts(html) {
   let out = html;
   for (const [local, cdn] of Object.entries(VENDOR)) out = out.split(cdn).join(local);
+  // Meet's add-on script has no use in Zoom, and Zoom refuses it (a CSP
+  // error in every page's log); pages run without it there.
+  out = out.replace(/<script[^>]+src="https:\/\/www\.gstatic\.com\/meetjs\/[^"]+"[^>]*><\/script>\s*/g, '');
   return out;
 }
 
