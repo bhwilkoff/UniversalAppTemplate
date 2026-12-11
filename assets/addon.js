@@ -1000,7 +1000,7 @@
     }
     list('Human Shaped open', r.here, false);
     list('Not open yet', r.missing, true);
-    if (r.missing.length) d.appendChild(el('p', 'small', 'Anyone in the call without it open presses the activity icon at the top right of Meet, then Join activity.'));
+    if (r.missing.length) d.appendChild(el('p', 'small', ZOOM ? 'Anyone without it open: Apps in Zoom, then Human Shaped Dev.' : 'Anyone in the call without it open presses the activity icon at the top right of Meet, then Join activity.'));
     // A leader here is a leader, never a guest, even with a guest row left
     // from an earlier call (real call, December 4, 2026).
     var leadersHere = (S.teacherIds || []).filter(function (id) { return (S.presence || {})[id]; });
@@ -5212,7 +5212,7 @@
       S.stageOn = false; stageButtons(false);
       status.textContent = ZOOM ? 'Everyone is out of the session. Open the stage to bring them back.' : 'The main stage is closed. To bring it back, open Human Shaped from Meeting tools.';
     }, function (err) {
-      status.textContent = 'Meet would not close it: ' + (err && (err.message || err.name) || 'no reason given') + '. Meet’s own End activity, at the top right, does the same.';
+      status.textContent = ZOOM ? 'Zoom would not end it: ' + (err && (err.message || err.name) || 'no reason given') + '. Stop collaboration, at the top of Zoom, does the same.' : 'Meet would not close it: ' + (err && (err.message || err.name) || 'no reason given') + '. Meet’s own End activity, at the top right, does the same.';
     });
   });
   // The panel ends Meet's activity only from Close the main stage, which asks

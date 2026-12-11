@@ -1835,3 +1835,21 @@ and Zoom quit there; no iPad tests until he says.
   Google account in a test profile).
 - Ended for all through Zoom alone (Chrome stayed in front).
 
+### Tick 66 (December 10, 2026, 7:48 to 8:00 PM): Mac-only batch (Sonnet), People, Propose and vote, models
+
+Host muted, no iPad. Findings:
+- **Harness lesson (important):** in Zoom's panel an Accessibility press or a
+  Return does not submit a form's Open it / Send buttons (real user gesture
+  needed); a real click does. Tool and navigation buttons take AX presses.
+- People: Who is here, Leaders, Guests all drew. Its line said "Anyone in the
+  call without it open presses the activity icon at the top right of Meet";
+  in Zoom now "Apps in Zoom, then Human Shaped Dev". Also in Zoom words: the
+  stop-the-stage error, and Share my screen in a room (open room).
+- Propose and vote: opened a round, proposed an idea, saw Vote, Remove,
+  Answer now (leader side).
+- Give everyone a model: Who moves it (3 choices) and the catalog from Ideas
+  at Play loaded; a model on a stage unseen (needs the stage open).
+- Seen: the timer from the last run was still counting (3:37) in this new
+  run; a new run should clear the clock too.
+- Ended for all, diagnostics off.
+

@@ -812,7 +812,7 @@
         var h = workDraft = i.value.trim();
         // The link may be newer than the routes drawn: its own route, then.
         var now = A.showRoute(h, workSays[h] || null), r = h === href ? route : now.route;
-        if (r === 'screen') { workSaid = 'Use Share screen at the foot of the Meet window.'; myScreen = true; nowKey = null; drawNow(); sendPlace(frameRole); return; }
+        if (r === 'screen') { workSaid = IN_ZOOM ? 'Use Share at the foot of the Zoom window.' : 'Use Share screen at the foot of the Meet window.'; myScreen = true; nowKey = null; drawNow(); sendPlace(frameRole); return; }
         if (!/^https:\/\//.test(h)) { said.textContent = 'That address cannot be shown here. Use a page that starts with https://.'; return; }
         if (r === 'tab') { workSaid = ''; myWorkTab = true; myScreen = false; send({ t: 'work', url: h, tab: true }); i.blur(); return; }
         said.textContent = 'Checking that it can be shown…';

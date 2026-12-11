@@ -64,17 +64,17 @@ reason.
 | Next, Back, the part's clock | ✅ | ✅ | ⏳ | T1 tick 11 (stage strip) |
 | Slides on the stage, Speaker notes | ✅ | ✅ | ⏳ | T1 tick 11 |
 | Ask a question; Read the answers; reveal; Pick for discussion; Ask it again | ✅ | ✅ | ⏳ | T1 tick 11 (ask, reveal); tick 57: a cohort question asked in Zoom reached the iPad learner; reading the answers on the host unseen |
-| Propose and vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
+| Propose and vote; Questions for everyone | ✅ | ✅ (leader) | ⏳ | T1 tick 66: host opened a round, proposed, saw the idea with Vote, Remove, Answer now; learners' side waits on the iPad |
 | Put a dot on it; Mark it up; Sort into groups | ✅ | ⏳ | ⏳ | T2 |
 | Draw together (the board) | ✅ | ✅ | ⏳ | T1 tick 11 |
 | Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ✅ (site as a link) | ⏳ | T1 tick 60: example.com (off the allow list) went up as a card on the iPad's stage ("Open example.com", QR) and a line in its panel ("Open it"); opening it shows Zoom's untrusted-site page first; app framing on the list T2 |
-| Give everyone a model | ✅ | ⏳ | ⏳ | T2 |
+| Give everyone a model | ✅ | 🔨 | ⏳ | T1 tick 66: the three ways to share it and the catalog from Ideas at Play load in Zoom; a model on a stage not yet seen |
 | Show a video (Video together) | ✅ | ✅ (YouTube) | ⏳ | T1 tick 64: on the iPad's stage after the Zoom Worker's CSP allowed YouTube's scripts ("Press play to join the class"); playback together T2 |
 | Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |
 | Start a timer; Put up instructions; Clear stage | ✅ | ✅ (instructions, timer) | ⏳ | T1 tick 59: a card shown from the host's Tools appeared on the iPad's stage and panel; timer, Clear T2 |
 | Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31 (open room); tick 58: a cohort's Breakouts made Zoom's rooms ("All participants have been invited to join breakout rooms"), the rooms' clock ran, the learner's own view showed The rooms and Your room; moving by name missed the guest; tick 61: **by participant id, Zoom moved the iPad into Room 1**, and the app reopened there showed the cohort's room card |
 | Each room's work, Put on stage | ✅ | ✅ | ⏳ | T1 tick 31 (an answer from the iPad's room) |
-| People: who is here, Make leader, answered | ✅ | ⏳ | ⏳ | T2 |
+| People: who is here, Make leader, answered | ✅ | ✅ (who is here) | ⏳ | T1 tick 66: Who is here lists the cohort's members (Not yet), Leaders, Guests in Zoom; Make leader not tried |
 | Bring people in: Invite everyone in Zoom; Copy link for browser guests | 🔨 | ⏳ | ⏳ | Moved to People (tick 37); invite T1 tick 29 from the old bar |
 | What everyone sees (Learners see miniature) | ✅ | ⏳ | ⏳ | T2 |
 | Record the session; record to Drive | ⏳ | ⏳ | ⏳ | Zoom cloud recording is Pro; local recording T2 research (Z13) |
