@@ -6,7 +6,7 @@ import { handoff } from '../zoom-host/worker.js';
 
 function kv() {
   const m = new Map();
-  return { get: async (k) => (m.has(k) ? m.get(k) : null), put: async (k, v) => { m.set(k, v); }, m };
+  return { get: async (k) => (m.has(k) ? m.get(k) : null), put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); }, m };
 }
 const Z = 'https://humanshaped-zoom.example';
 async function call(env, method, path, { origin, body } = {}) {
@@ -76,3 +76,28 @@ test('in Zoom, Meet\'s add-on script is left out of pages', async () => {
   const out = localScripts(html);
   assert.ok(!out.includes('meetjs') && out.includes('/assets/x.js'));
 });
+
+test('a launch pairing takes a session from the planning page by its typed code, once, from humanshaped.org only', async () => {
+  const env = { HANDOFF: kv() };
+  const site = { origin: 'https://humanshaped.org' };
+  const p = (await call(env, 'POST', '/handoff', { body: { kind: 'launch' } })).body;
+  assert.equal(p.kind, 'launch');
+  const g = { token: 'ya29.plan', expires_in: 3000, scope: 'https://www.googleapis.com/auth/drive.file', email: 'a@example.com' };
+  const file = { id: '1AbCdEfGhIjKlMnOp', name: 'Week 1.humanshaped' };
+  const typed = p.code.toLowerCase().replace('-', ' ');
+  assert.equal((await call(env, 'POST', `/handoff/code/${encodeURIComponent(typed)}`, { origin: 'https://evil.example', body: { google: g, file } })).status, 403, 'another site cannot deliver');
+  assert.equal((await call(env, 'POST', `/handoff/code/${encodeURIComponent(typed)}`, { ...site, body: { google: g } })).status, 400, 'a launch without a session is refused');
+  assert.equal((await call(env, 'POST', `/handoff/code/${encodeURIComponent(typed)}`, { ...site, body: { google: g, file: { id: 'bad id!' } } })).status, 400, 'a malformed file id is refused');
+  assert.equal((await call(env, 'POST', '/handoff/code/ZZZ-ZZZ', { ...site, body: { google: g, file } })).status, 404, 'a code nobody is showing');
+  assert.equal((await call(env, 'POST', '/handoff/code/12', { ...site, body: { google: g, file } })).status, 400, 'a code that is the wrong shape');
+  assert.equal((await call(env, 'POST', `/handoff/code/${encodeURIComponent(typed)}`, { ...site, body: { google: g, file } })).status, 200, 'typed lower case with a space still finds it');
+  assert.equal((await call(env, 'POST', `/handoff/code/${p.code}`, { ...site, body: { google: g, file } })).status, 404, 'the code stops working once used');
+  const got = await call(env, 'GET', `/handoff/${p.id}?s=${p.secret}`);
+  assert.equal(got.body.google.token, 'ya29.plan');
+  assert.deepEqual(got.body.file, file);
+  assert.equal((await call(env, 'GET', `/handoff/${p.id}?s=${p.secret}`)).status, 410, 'taken only once');
+  assert.ok(![...env.HANDOFF.m.values()].some((v) => v.includes('ya29.plan')), 'the token is gone after it is taken');
+  const d = (await call(env, 'POST', '/handoff')).body;
+  assert.equal((await call(env, 'POST', `/handoff/code/${d.code}`, { ...site, body: { google: g, file } })).status, 404, 'a Drive pairing is not reachable by code');
+});
+

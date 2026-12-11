@@ -265,12 +265,19 @@
     });
   }
 
+  // A Drive token that came by hand-off (a session sent from the planning
+  // page to Zoom): kept as if Google had given it to this frame.
+  function accept(g) { remember(record(g.token, g.expires_in, g.scope, g.email)); return g.token; }
+
   // Whether Drive is connected right now, so a page can ask for the click
   // that connects it before an action that cannot open Google's window.
   function connected(opt) { return usable(opt); }
   // The kept token itself, only while it is valid, never asking Google: the
   // breakout rooms' presence reads Meet with it (assets/meet-presence.js).
   function heldToken(opt) { return usable(opt) ? recall().token : null; }
+  // The kept token's whole record (token, expiry, grants, account), only while
+  // valid: what MyDrive.shareable takes. held() is the token string alone.
+  function current(opt) { return usable(opt) ? recall() : null; }
   // Asks Google whether the kept token still works (a disconnect in Drive's
   // Manage apps revokes it within its hour) and forgets it if not.
   function check() {
@@ -739,5 +746,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, nextStart: nextStart, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { held: heldToken, current: current, accept: accept, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, nextStart: nextStart, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

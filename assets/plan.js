@@ -365,6 +365,7 @@
     $('[data-plan-start]').hidden = on;
     $('[data-plan-work]').hidden = !on;
     $('[data-plan-run]').hidden = !(on && fileId);
+    $('[data-plan-run-zoom]').hidden = !(on && fileId && zoomLaunch());
     $('[data-plan-share]').hidden = !(on && fileId);
     $('[data-plan-tour]').hidden = !on;
     $('[data-plan-title]').hidden = !on;
@@ -1387,6 +1388,40 @@
   // which joins with the camera and microphone on; a call's own address
   // opens Meet's preview first. Creating the meeting through the Meet API
   // (a Sensitive permission) waits on Google's verification.
+  // Run in Zoom (ZOOM-PARITY.md 7.7): on once Zoom's listing is live
+  // (HUB.zoomLaunch), or in a browser where /plan/?zoom=1 turned it on.
+  try { if (/[?&]zoom=1\b/.test(location.search)) localStorage.setItem('hs-zoom-launch', '1'); } catch (e) {}
+  function zoomLaunch() { try { return !!(window.HUB && window.HUB.zoomLaunch) || localStorage.getItem('hs-zoom-launch') === '1'; } catch (e) { return !!(window.HUB && window.HUB.zoomLaunch); } }
+  var ZOOM_RELAY = 'https://humanshaped-zoom.benwilkoff.workers.dev/handoff/code/';
+  var zoomMenu = $('#plan-zoom-menu');
+  if (zoomMenu) {
+    zoomMenu.addEventListener('toggle', function (ev) {
+      if (ev.newState !== 'open') return;
+      var r = $('[data-plan-run-zoom]').getBoundingClientRect();
+      zoomMenu.style.top = Math.round(r.bottom + 8) + 'px';
+      zoomMenu.style.right = Math.max(16, Math.round(window.innerWidth - r.right)) + 'px';
+    });
+    // Zoom's own link to open the app in a meeting (documented for a published
+    // app the person has added); shown once the app's client ID is in HUB.
+    var zApp = zoomMenu.querySelector('[data-plan-zoom-app]');
+    if (zApp && window.HUB && window.HUB.zoomClientId) { zApp.href = 'https://marketplace.zoom.us/zoomapp/' + encodeURIComponent(window.HUB.zoomClientId) + '/context/meeting/target/launch/deeplink'; zApp.hidden = false; }
+    var zForm = zoomMenu.querySelector('[data-plan-zoom-form]'), zSaid = zoomMenu.querySelector('[data-plan-zoom-said]'), zCode = zoomMenu.querySelector('[data-plan-zoom-code]');
+    var zSay = function (t) { zSaid.textContent = t; };
+    zForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var typed = zCode.value.trim();
+      if (!/^[A-Za-z0-9]{3}[\s-]?[A-Za-z0-9]{3}$/.test(typed)) return zSay('The code is three letters or numbers, a dash, and three more.');
+      if (!plan || !fileId) return zSay('Open a session first.');
+      var rec = D.shareable(D.current({ hint: drive && drive.user }));
+      if (!rec) return zSay('Reconnect to Google Drive on this page first (press Save, or reload), then send again.');
+      zSay('Sending…');
+      var name = ((plan.title || '').trim() || 'Untitled session') + '.humanshaped';
+      fetch(ZOOM_RELAY + encodeURIComponent(typed), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ google: { token: rec.token, expires_in: Math.round((rec.expires - Date.now()) / 1000), scope: rec.scope, email: rec.hint || '' }, file: { id: fileId, name: name } }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'It did not go through.'); }); })
+        .then(function () { zSay('Sent. Your session is opening in Zoom.'); zCode.value = ''; }, function (e) { zSay((e && e.message) || 'It did not go through.'); });
+    });
+  }
   var runMenu = $('#plan-run-menu');
   if (runMenu) runMenu.addEventListener('toggle', function (ev) {
     if (ev.newState !== 'open') return;

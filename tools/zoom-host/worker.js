@@ -43,6 +43,39 @@ async function sha(text) { return b64url(new Uint8Array(await crypto.subtle.dige
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
 const cors = { 'Access-Control-Allow-Origin': SITE, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
 
+// A Drive delivery (and, for a launch, the one session file it opens). Only
+// what the app needs travels: the Drive token's fields, and a file's id and name.
+async function accept(kv, id, rec, body) {
+  const g = body && body.google;
+  if (!g || typeof g.token !== 'string' || g.token.length > 4096) return json({ error: 'Nothing to hand over.' }, 400, cors);
+  const google = { token: g.token, expires_in: Math.min(Number(g.expires_in) || 3600, 3600), scope: String(g.scope || '').slice(0, 1000), email: String(g.email || '').slice(0, 200) };
+  let file;
+  if (rec.kind === 'launch') {
+    const f = body && body.file;
+    if (!f || typeof f.id !== 'string' || !/^[A-Za-z0-9_-]{10,200}$/.test(f.id)) return json({ error: 'Which session? The plan page sent none.' }, 400, cors);
+    file = { id: f.id, name: String(f.name || '').slice(0, 200) };
+  }
+  await kv.put('p:' + id, JSON.stringify({ ...rec, done: true, google, ...(file ? { file } : {}) }), { expirationTtl: 300 });
+  if (rec.code && kv.delete) await kv.delete('c:' + rec.code);
+  return json({ ok: true }, 200, cors);
+}
+// The planning page types the code the panel shows: it finds that pairing,
+// from humanshaped.org only, and hands the session over once.
+async function deliverByCode(request, kv, raw) {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405, cors);
+  if (request.headers.get('Origin') !== SITE) return json({ error: 'wrong origin' }, 403, cors);
+  let text = String(raw); try { text = decodeURIComponent(text); } catch (e) { /* keep it as typed */ }
+  const letters = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z2-9]{6}$/.test(letters)) return json({ error: 'That code does not look right. It is three letters or numbers, a dash, and three more.' }, 400, cors);
+  const pid = await kv.get('c:' + letters.slice(0, 3) + '-' + letters.slice(3));
+  if (!pid) return json({ error: 'Zoom is not showing that code. Check it, or press Open from the planning page in Zoom again.' }, 404, cors);
+  const rec = JSON.parse((await kv.get('p:' + pid)) || 'null');
+  if (!rec || rec.kind !== 'launch') return json({ error: 'Zoom is not showing that code.' }, 404, cors);
+  if (rec.done) return json({ error: 'This code was already used.' }, 409, cors);
+  const body = await request.json().catch(() => null);
+  return accept(kv, pid, rec, body);
+}
+
 export async function handoff(request, env, url) {
   const kv = env.HANDOFF;
   const id = url.pathname.split('/')[2] || '';
@@ -55,10 +88,15 @@ export async function handoff(request, env, url) {
     // What the browser may hand over: Drive (a Google token), or a sign-in
     // (a humanshaped.org session made for this hand-off alone).
     const asked = await request.json().catch(() => ({}));
-    const kind = asked && asked.kind === 'signin' ? 'signin' : 'drive';
+    // 'launch': a leader's Drive session sent from the planning page. The panel
+    // shows its code and the person types it there (no link to open), so the
+    // code also points at the pairing, for ten minutes.
+    const kind = asked && asked.kind === 'signin' ? 'signin' : asked && asked.kind === 'launch' ? 'launch' : 'drive';
     await kv.put('p:' + pid, JSON.stringify({ s: await sha(secret), code, kind }), { expirationTtl: 600 });
+    if (kind === 'launch') await kv.put('c:' + code, pid, { expirationTtl: 600 });
     return json({ id: pid, secret, code, kind });
   }
+  if (id === 'code') return deliverByCode(request, kv, url.pathname.split('/')[3] || '');
   if (!/^[A-Za-z0-9_-]{20,24}$/.test(id)) return json({ error: 'no such pairing' }, 404);
   const rec = JSON.parse((await kv.get('p:' + id)) || 'null');
   // The browser page leaves what it connected, once, only from humanshaped.org.
@@ -75,11 +113,7 @@ export async function handoff(request, env, url) {
       await kv.put('p:' + id, JSON.stringify({ ...rec, done: true, session }), { expirationTtl: 300 });
       return json({ ok: true }, 200, cors);
     }
-    const g = body && body.google;
-    if (!g || typeof g.token !== 'string' || g.token.length > 4096) return json({ error: 'Nothing to hand over.' }, 400, cors);
-    const google = { token: g.token, expires_in: Math.min(Number(g.expires_in) || 3600, 3600), scope: String(g.scope || '').slice(0, 1000), email: String(g.email || '').slice(0, 200) };
-    await kv.put('p:' + id, JSON.stringify({ ...rec, done: true, google }), { expirationTtl: 300 });
-    return json({ ok: true }, 200, cors);
+    return accept(kv, id, rec, body);
   }
   // The app asks with its secret: waiting, or the delivery, once.
   if (request.method === 'GET') {
@@ -87,7 +121,7 @@ export async function handoff(request, env, url) {
     if (!rec.done) return json({ waiting: true, code: rec.code });
     if (rec.taken) return json({ error: 'already taken' }, 410);
     await kv.put('p:' + id, JSON.stringify({ s: rec.s, code: rec.code, done: true, taken: true }), { expirationTtl: 120 });
-    return json(rec.kind === 'signin' ? { session: rec.session } : { google: rec.google });
+    return json(rec.kind === 'signin' ? { session: rec.session } : rec.kind === 'launch' ? { google: rec.google, file: rec.file } : { google: rec.google });
   }
   return json({ error: 'method' }, 405);
 }

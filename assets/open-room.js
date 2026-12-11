@@ -573,6 +573,25 @@
           else { nowKey = null; drawNow(); }
         }); }, function (e) { said.textContent = e.message; });
       }), wrap.children[1] || null);
+      // In Zoom, the leader's planning page can send the session here (Run in
+      // Zoom): this panel shows a code, the page asks for it, and the session
+      // opens already loaded (ZOOM-PARITY.md 7.7).
+      if (IN_ZOOM && window.MyDrive && window.HSZoomHandoff && window.HSZoomRoom && window.HSZoomRoom.isHost()) {
+        wrap.insertBefore(btn('Open the session from my planning page', 'outline', function () {
+          said.textContent = '';
+          window.HSZoomHandoff.launch().then(function (j) {
+            var token = window.MyDrive.accept(j.google), f = { id: j.file.id, name: j.file.name || '' };
+            said.textContent = 'Opening ' + (f.name || 'your session') + '…';
+            return window.MyDrive.open(token, f.id).then(function (sess) {
+              var k = keep(sess, f, false);
+              plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null;
+              readAt = Date.now();
+              said.textContent = '';
+              begin();
+            });
+          }).then(null, function (e) { said.textContent = (e && e.message) || 'The session did not open.'; });
+        }), wrap.children[1] || null);
+      }
       // A session someone shared reaches Human Shaped once its person chooses
       // it in Google's picker, which is wider than this panel: its own window.
       if (window.MyDrive) {

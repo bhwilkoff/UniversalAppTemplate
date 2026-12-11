@@ -51,6 +51,7 @@
       <button class="plan-icon-button plan-tour" type="button" data-plan-tour aria-label="Show me around" title="Show me around" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#compass"/></svg></button>
       <a class="btn-secondary small plan-share" data-plan-share target="_blank" rel="noopener" aria-label="Share in Google Drive" title="Share in Google Drive" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261204id#user-plus"/></svg><span class="plan-share-label">Share</span></a>
       <button class="btn-primary small" type="button" data-plan-run popovertarget="plan-run-menu" hidden>Run in Meet</button>
+      <button class="btn-secondary small" type="button" data-plan-run-zoom popovertarget="plan-zoom-menu" hidden>Run in Zoom</button>
     </span>
   </header>
 
@@ -101,6 +102,27 @@
     </form>
   </div>
 
+  <!-- Run in Zoom (ZOOM-PARITY.md 7.7): start or pick the meeting, open Human
+       Shaped in it, and send this session with the code Zoom's panel shows.
+       Shown only once Zoom's listing is live (HUB.zoomLaunch) or in a browser
+       where /plan/?zoom=1 turned it on. -->
+  <div class="plan-run-menu" id="plan-zoom-menu" popover>
+    <a class="plan-run-new" data-plan-zoom-start href="https://zoom.us/start/videomeeting" target="_blank" rel="noopener">
+      <span class="plan-run-title">Start a Zoom meeting</span>
+      <span class="plan-run-sub">Opens Zoom. Skip this if your meeting is already going.</span>
+    </a>
+    <a class="plan-run-new" data-plan-zoom-app target="_blank" rel="noopener" hidden>
+      <span class="plan-run-title">Open Human Shaped in my meeting</span>
+      <span class="plan-run-sub">Zoom opens the app beside your meeting.</span>
+    </a>
+    <form class="plan-run-have" data-plan-zoom-form>
+      <label class="plan-run-title" for="plan-zoom-code">Send this session to my meeting</label>
+      <span class="plan-run-sub">In Zoom, open Human Shaped, press Open the session from my planning page, and type the code it shows.</span>
+      <span class="plan-run-row"><input id="plan-zoom-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC-123" data-plan-zoom-code><button class="btn-secondary small" type="submit">Send</button></span>
+      <span class="plan-run-sub" data-plan-zoom-said role="status"></span>
+    </form>
+  </div>
+
   <script src="/assets/panel-controls.js?v=20261210j1" defer></script>
   <script src="/assets/hub-config.js?v=20261208a" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
@@ -114,7 +136,7 @@
   <script src="/assets/session-plan.js?v=20261209e4b" defer></script>
   <script src="/assets/session-live.js?v=20261202b" defer></script>
   <script src="/assets/session-merge.js?v=20261209i" defer></script>
-  <script src="/assets/my-drive.js?v=20261210h1" defer></script>
+  <script src="/assets/my-drive.js?v=20261211d1" defer></script>
   <script src="/assets/model-modes.js?v=20261203cv" defer></script>
   <script src="/assets/model-picker.js?v=20261209zb" defer></script>
   <script src="/assets/pptx-import-lib.js?v=20261203c" defer></script>
@@ -123,6 +145,6 @@
   <script src="/assets/run-record.js?v=20261209x" defer></script>
   <script src="/assets/prework-lib.js?v=20261209e4" defer></script>
   <script src="/assets/plan-calendar.js?v=20261209e1g" defer></script>
-  <script src="/assets/plan.js?v=20261210d" defer></script>
+  <script src="/assets/plan.js?v=20261211d1" defer></script>
 </body>
 </html>

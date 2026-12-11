@@ -55,7 +55,7 @@
     button.disabled = true;
     status.textContent = 'Connecting your Drive…';
     window.MyDrive.connect({}).then(function () {
-      var t = window.MyDrive.shareable(window.MyDrive.held());
+      var t = window.MyDrive.shareable(window.MyDrive.current());
       if (!t) throw new Error('Google gave more than Drive, so nothing was sent.');
       var body = { google: { token: t.token, expires_in: Math.round((t.expires - Date.now()) / 1000), scope: t.scope, email: t.hint || '' } };
       return fetch(RELAY + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
