@@ -331,7 +331,7 @@
   // who is where (the leader's stage only), the newest answers, the room
   // board's step, and a call for the leader; at the debrief, the thing each
   // room marked to show, and which have been up.
-  var inZoomStage = false; try { inZoomStage = window.parent !== window && !!window.parent.HSZoomSide && window.parent.HSZoomSide.active; } catch (e) {}
+  var inZoomStage = false; try { var ZP = window.parent; inZoomStage = ZP !== window && (!!(ZP.HSZoomSide && ZP.HSZoomSide.active) || !!ZP.HSZoomRoom || !!(ZP.document && ZP.document.body && ZP.document.body.classList.contains('in-zoom')) || /[?&](in|from)=zoom(&|$)/.test(ZP.location.search)); } catch (e) {}
   var PEOPLE_WORDS = { notopen: 'no Human Shaped', missing: 'not here yet', visiting: 'visiting', other: inZoomStage ? 'Zoom name' : 'Meet name' };
   function drawRooms(v) {
     var grid = $('[data-rooms-grid]'), foot = $('[data-rv-foot]'), debrief = v.phase === 'debrief';

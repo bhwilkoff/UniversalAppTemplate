@@ -193,7 +193,7 @@
   // Zoom", model rule 2), and opens the leader's own copy wide; Close ends it.
   var shared = function () {};
   var zoomSide = inZoom ? {
-    hostOnly: true, canDownload: true, collaborate: true,
+    zoom: true, hostOnly: true, canDownload: true, collaborate: true,
     stageState: function () { return collaborating; },
     startActivity: function () {
       return zoomReady.then(function (w) { var Z = w.sdk;

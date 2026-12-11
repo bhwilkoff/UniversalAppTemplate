@@ -708,7 +708,11 @@
         if (first && first.shown) send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: true, at: first.slide, shown: first.shown });
         else sendTalk(true);
       }
-      else P.messages(part, i).forEach(send);
+      else {
+        var ms = P.messages(part, i);
+        // In Zoom, a site Zoom's frame would show blank goes up as a link card, as Show a website does.
+        ms.forEach(function (m) { if (IN_ZOOM && m && m.t === 'site' && window.HSZoomLinks && window.HSZoomLinks.frames && !window.HSZoomLinks.frames(m.url)) m.tab = true; send(m); });
+      }
       // What this part asks people to open in their own tab; a part without
       // any takes the last part's away (ADDON-DESIGN.md, Open during this part).
       var items = part.open || [];
@@ -985,7 +989,7 @@
     function stageBox() {
       var sent = bview && bview.sent ? bview.sent.kind : null, other = sent && sent !== 'board';
       // A board is up once its drawing is; anything else the room was sent is up once a stage is open.
-      var wrap = el('div', 'room-stage-offer'), up = other ? (room.stages || []).length > 0 || stageOn : room.show === 'draw', mine = !!o.stageHere || stageUp();
+      var wrap = el('div', 'room-stage-offer'), up = other ? (room.stages || []).length > 0 || stageOn : room.show === 'draw', mine = !!o.stageHere || !!(o.side && o.side.zoom) || stageUp();
       var offer = A.roomStageOffer({ inRoom: true, phase: 'running', stageOn: up && mine, othersOn: (up && !mine && (room.stages || []).length > 0) || stageElsewhere, said: stageElsewhere ? null : stageSaid, sent: sent });
       if (!offer) return null;
       if (offer.button) wrap.appendChild(el('div', 'actions')).appendChild(btn(offer.button, 'primary', putBoardUp));
@@ -995,7 +999,7 @@
     function putBoardUp() {
       var started = null;
       stageSaid = null;
-      if (o.side && !o.stageHere) {
+      if (o.side && !o.stageHere && !o.side.zoom) {
         try { started = o.side.startActivity({ mainStageUrl: location.origin + '/addon/stage/?room=' + o.code, sidePanelUrl: location.origin + '/addon/' }); } catch (e) { started = Promise.reject(e); }
       }
       // The launch's board template, or the one the room was sent, laid only
@@ -1280,9 +1284,12 @@
         if (!r) return;
         var row = PC.row({ tag: 'div', icon: 'hand-waving', title: h.name || 'Someone', sub: 'Asks you to come to ' + r.name, cls: 'p2-ask is-request is-wide' }), acts = row.acts;
         if (h.going) row.appendChild(el('span', 'small p2-going', 'You are going'));
-        var go = out('Go to the room', r.link, 'tonal small');
-        if (!h.going) go.addEventListener('click', function () { send({ t: 'roomsGoing', room: h.room }); });
-        acts.appendChild(go);
+        if (IN_ZOOM) acts.appendChild(el('span', 'small', 'Join it from Zoom’s Breakout rooms.'));
+        else {
+          var go = out('Go to the room', r.link, 'tonal small');
+          if (!h.going) go.addEventListener('click', function () { send({ t: 'roomsGoing', room: h.room }); });
+          acts.appendChild(go);
+        }
         acts.appendChild(btn('Done', 'text small', function () { send({ t: 'roomsDone', room: h.room }); }));
         box.appendChild(row);
       });
@@ -1781,7 +1788,7 @@
     // storage, and the storage events below cover them.
     function editing() { return get(EDIT) === o.code; }
     // With no Meet (the room page), the page that holds the stage hands it on (o.toStage).
-    function toStage(k, data) { if (o.side && !o.stageHere) try { Promise.resolve(o.side.notifyMainStage(R.frameMessage(k, data))).catch(function () {}); } catch (e) {} else if (o.toStage) o.toStage(k, data); }
+    function toStage(k, data) { if (o.side && o.side.zoom && o.toStage) o.toStage(k, data); else if (o.side && !o.stageHere) try { Promise.resolve(o.side.notifyMainStage(R.frameMessage(k, data))).catch(function () {}); } catch (e) {} else if (o.toStage) o.toStage(k, data); }
     function fromStage(payload) {
       var f = R.readFrame(payload);
       if (!f) return false;
@@ -1998,8 +2005,10 @@
       var go = btn('Send to breakouts', 'primary', function () {
         if (st.busy) return;
         var planned = window.SessionPlan.meetLinks(o.links || []), pasted = window.SessionPlan.meetLinks(st.text), n = o.rooms();
-        if (planned.length) return launch(planned);
-        var got = st.open && B ? B.pastedRooms(pasted, n) : null;
+        // In Zoom the rooms are Zoom's own; a Meet link or a leader who is not the host never reaches the Meet path.
+        if (IN_ZOOM && !(window.HSZoom && window.HSZoom.host)) { st.said = 'Only the Zoom host can send people to Zoom’s breakout rooms.'; return paint(); }
+        if (planned.length && !IN_ZOOM) return launch(planned);
+        var got = st.open && B && !IN_ZOOM ? B.pastedRooms(pasted, n) : null;
         if (got && got.links) return launch(got.links);
         if (got) { st.said = got.line; return paint(); }
         // In Zoom, Zoom's own rooms (ADDON-DESIGN.md, "In Zoom", rule 10):

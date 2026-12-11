@@ -97,7 +97,7 @@
       // The stage when the session ends.
       endKicker: 'Made with Human Shaped',
       endTitle: 'Thank you for being here.',
-      endLine: 'These tools are free in any Google Meet call.',
+      endLine: (function () { var z = false; try { z = /[?&](in|from)=zoom(&|$)/.test(location.search) || (window.parent !== window && /[?&](in|from)=zoom(&|$)/.test(window.parent.location.search)); } catch (e) {} return z ? 'These tools are free in a Zoom meeting or any Google Meet call.' : 'These tools are free in any Google Meet call.'; })(),
       endLink: 'Use it in your own call',
       // Where it goes: the page about the add-on and building a session
       // (PAGES.md, /meet/; Ben, December 4, 2026).
