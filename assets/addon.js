@@ -5286,7 +5286,8 @@
     })).then(function (client) {
       side = client;
       // In Zoom, Collaborate already opens everyone's panel with its stage.
-      if (ZOOM) { var op = $('[data-open-panels]'); if (op) op.remove(); }
+      // (hidden in Zoom by site.css, html.in-zoom [data-open-panels]; kept in
+      // the page because the panel sets its hidden state in several places)
       side.on('frameToFrameMessage', function (m) { onFrame(m, false); });
       return signIn().then(function (s) {
         if (s) return proceed(s);

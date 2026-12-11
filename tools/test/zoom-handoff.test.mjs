@@ -59,3 +59,13 @@ test('a sign-in pairing hands one session over, once, and takes no Google token 
   assert.equal(d.kind, 'drive', 'a pairing is for Drive unless it asks to sign in');
   assert.equal((await call(env, 'POST', `/handoff/${d.id}`, { ...site, body: { session } })).status, 400, 'a Drive pairing takes no session');
 });
+
+test('in Zoom, pages name the Worker\'s copy of a CDN script, never the CDN', async () => {
+  const { localScripts, VENDOR } = await import('../zoom-host/worker.js');
+  const cdn = Object.values(VENDOR)[0], local = Object.keys(VENDOR)[0];
+  const html = `<script src="${cdn}" defer></script><script src="/assets/a.js"></script>`;
+  const out = localScripts(html);
+  assert.ok(!out.includes(cdn) && out.includes(local) && out.includes('/assets/a.js'));
+  const fs = await import('node:fs');
+  for (const page of ['addon/index.html']) assert.ok(fs.readFileSync(new URL('../../' + page, import.meta.url), 'utf8').includes(cdn), page + ' still names the exact CDN address the Worker replaces');
+});

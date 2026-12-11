@@ -4875,4 +4875,4 @@ html.in-zoom.zoom-mobile .p2-mini-stage.zoom-stage { position: sticky; top: 0; z
   html.in-zoom.zoom-shared [data-addon] { display: none; }
   html.in-zoom.zoom-shared .p2-mini-stage.zoom-stage { inset: 0; }
 }
-
+html.in-zoom [data-open-panels] { display: none !important; }

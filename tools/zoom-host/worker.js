@@ -92,13 +92,38 @@ export async function handoff(request, env, url) {
   return json({ error: 'method' }, 405);
 }
 
+// Scripts the site loads from a CDN that Zoom's app frame can't reach (the
+// app's domain allow list holds this Worker, not the CDN; measured December
+// 10, 2026: the add-on said "could not load all of its parts"). In Zoom the
+// pages name this Worker's copy instead, fetched from the CDN here; Meet and
+// the site keep loading the CDN's.
+export const VENDOR = {
+  '/vendor/supabase-js@2.117.2.min.js': 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js',
+};
+export function localScripts(html) {
+  let out = html;
+  for (const [local, cdn] of Object.entries(VENDOR)) out = out.split(cdn).join(local);
+  return out;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/handoff' || url.pathname.startsWith('/handoff/')) return handoff(request, env, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('GET only', { status: 405 });
+    if (VENDOR[url.pathname]) {
+      const v = await fetch(VENDOR[url.pathname], { cf: { cacheTtl: 86400 } });
+      const h = new Headers(withZoomHeaders(v).headers);
+      h.set('Content-Type', 'application/javascript; charset=utf-8');
+      h.set('Cache-Control', 'public, max-age=86400');
+      return new Response(v.body, { status: v.status, headers: h });
+    }
     const path = url.pathname === '/' ? '/zoom/' : url.pathname;
     const res = await fetch(new URL(path + url.search, env.ORIGIN), { headers: { 'User-Agent': 'humanshaped-zoom' }, cf: { cacheTtl: 60 } });
+    if ((res.headers.get('Content-Type') || '').includes('text/html') && res.ok) {
+      const body = localScripts(await res.text());
+      return withZoomHeaders(new Response(body, { status: res.status, headers: res.headers }));
+    }
     return withZoomHeaders(res);
   },
 };
