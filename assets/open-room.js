@@ -1400,7 +1400,7 @@
       var w = room.workbook, a = (wbMine && wbMine.id === w.id && wbMine.a) || {};
       var box = el('section', 'p2-group open-workbook');
       wbBlocks(box, w, a, function (key, value) { send({ t: 'wbAnswer', id: w.id, key: key, value: value }); });
-      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
+      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a, box); }));
       pane.appendChild(box);
     }
     // A workbook's title and blocks, each answer saved as it is given: a
@@ -1451,9 +1451,23 @@
     }
     // Meet's panel frame cannot download, so the copy opens in its own
     // window, where it can be saved or copied (found in a real call).
-    function keepCopy(w, a) {
+    function keepCopy(w, a, box) {
       (function () {
         var md = window.SessionPlan ? window.SessionPlan.myCopy(w, a) : '';
+        // Zoom's embedded browser saves no downloads (measured December 11,
+        // 2026: nothing reached the guest's Downloads folder), so the copy
+        // appears in the panel, selected and copied, for the person to paste
+        // where they keep notes.
+        if (box && o.side && o.side.zoom) {
+          var old = box.querySelector('.open-copy'); if (old) old.remove();
+          var wrap = el('div', 'open-copy'), ta = el('textarea', 'open-copy-text');
+          ta.readOnly = true; ta.rows = 8; ta.value = md; ta.setAttribute('aria-label', 'Your copy of ' + w.title);
+          wrap.appendChild(ta);
+          box.appendChild(wrap);
+          ta.focus(); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          return;
+        }
         var name = w.title.replace(/[^A-Za-z0-9 ._-]+/g, '').trim().slice(0, 80) + '.md';
         // Outside Meet (the room's own page, often on a phone) the file
         // downloads at once; Meet's panel cannot download, so it opens a window.
@@ -1484,7 +1498,7 @@
       var box = el('section', 'p2-group open-workbook');
       box.appendChild(el('h2', null, w.title));
       box.appendChild(el('p', 'small', gone ? 'The room is erased. This panel holds the last of your answers until you close it.' : (room.keeps ? 'Closed. The leader keeps the answers. Keep a copy to have your own.' : 'Closed. Your answers leave with the room when the call ends.')));
-      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
+      box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a, box); }));
       pane.appendChild(box);
     }
     // The host's Session tab is the part on now, drawn by the same card as a

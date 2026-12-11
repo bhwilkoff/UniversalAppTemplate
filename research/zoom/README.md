@@ -2396,3 +2396,9 @@ window opens narrow; the layout follows its width).
 ### Z14b triage result, December 11, 2026, 3:25 PM
 
 A background agent triaged the Supabase advisors (report: ~/.humanshaped/zoom-rts/z14b-triage-2026-12-11.md); I re-verified its top three by SELECT before acting. **Fixed and applied live** (migration `20261211150000_teachers_read_and_guest_exchanges.sql`): (1) `teachers` was readable by every signed-in user, guests included; now a person reads their own row, and a teacher reads the list; (2) `start_exchange` accepted anonymous guests; it now refuses them. Proved with role-simulated queries in a rolled-back transaction: guest sees 0 teachers rows and is refused; an ordinary user sees 0; a teacher sees the list. **Left open, not verified safe to change:** `cohort_teachers_read` (anon, `true`) and anon column grants on `cohorts` (leader ids of draft cohorts; github_repo/github_team/calendar_owner on others): a public cohort page may read them, so find the anon consumers first; `add_exchange_post` accepts any file id from an invited replier (by design: token-gated).
+
+### Tick 88, December 11, 2026, 3:55 PM
+
+- **Python and R models in Zoom:** a model's page framed from ideasatplay.org (how the stage really embeds it) boots webR inside a Zoom Worker page in headless Chrome (the "PostMessage channel" notice is the healthy sign). Loading a model's HTML through the Worker itself fails (webR needs `unsafe-eval`), but that is not how models run, so no policy change; I tried adding the sandbox host to the Worker, proved it unneeded, and reverted. Not yet seen in a real meeting.
+- **Guest Keep a copy in Zoom:** nothing reached the PC guest's Downloads folder (Zoom's embedded browser swallows the download). Now, in Zoom only, the copy appears in the panel as a selected, copied text box (unseen in a real meeting; the panel redraws may clear it).
+- Ledger and parity rows for ticks 84-87 updated.

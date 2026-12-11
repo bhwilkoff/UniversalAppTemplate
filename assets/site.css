@@ -4883,3 +4883,4 @@ html.in-zoom.zoom-mobile body > [data-addon] { flex: 1 1 auto; min-height: 0; ov
   html.in-zoom.zoom-shared .p2-mini-stage.zoom-stage { inset: 0; }
 }
 html.in-zoom [data-open-panels] { display: none !important; }
+.open-copy-text { width: 100%; box-sizing: border-box; margin-top: var(--space-1-5, 8px); font: 400 13px/1.4 ui-monospace, Menlo, monospace; padding: var(--space-1-5, 8px); border: 1px solid var(--rule); border-radius: 8px; background: var(--paper, transparent); color: inherit; resize: vertical; }

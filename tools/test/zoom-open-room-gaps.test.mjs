@@ -34,3 +34,9 @@ test('Make leader and Send to breakouts say the host rule only in Zoom', () => {
   assert.match(src, /zhost\.hidden = !\(IN_ZOOM && !\(window\.HSZoom && window\.HSZoom\.host\)\)/);
   assert.match(src, /if \(IN_ZOOM\) box\.appendChild\(zhost\)/);
 });
+
+test('in Zoom a guest\'s Keep a copy appears in the panel (Zoom saves no downloads)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(box && o\.side && o\.side\.zoom\) \{[\s\S]{0,400}open-copy/);
+});
