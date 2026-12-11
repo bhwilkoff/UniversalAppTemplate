@@ -1733,3 +1733,26 @@ Meeting 779 7934 4248, room `zyk-gicu-ajy`. Host muted, iPad No audio.
   until it runs out.
 - Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
 
+### Tick 61 (December 10, 2026, 6:32 to 6:45 PM): a cohort's breakouts in Zoom, end to end
+
+Meeting 721 6283 6852, room `zyz-knsh-xvl` (host muted, iPad No audio).
+- Send to breakouts (pressed through Accessibility by exact label): the
+  status said "Zoom has no one named benhstest2, benhstest1; move them in
+  Zoom's Breakout rooms." (true: they weren't in the meeting); **"A guest",
+  the iPad, was matched by its reported Zoom participant id and Zoom moved it
+  into "Room 1"** (seen on the iPad; Zoom mobile closed the app, as before).
+- Reopened in the room, the app showed the open room's start screen: the
+  entry page asked about main meetings only. **Fixed and deployed in the
+  meeting: a cohort's breakout room opens the add-on; after a refresh the
+  iPad showed the cohort's room card** ("Your room · Room 1 · 6:46 left",
+  the question, Put our board on the stage, Ask your leader to come, What
+  your room shows, Share our screen, Message your leader, Back to the main
+  call). Ask your leader to come: the host's panel showed "Room 1 · Asks you
+  to come".
+- Fixed after: the host's "Go to the room" was a link to the room's page
+  (it would open a browser); in Zoom it now says "Join it from Zoom's
+  Breakout rooms."
+- To check next: Share our screen and Back to the main call in a Zoom room
+  (both Meet idioms); Put our board on the stage from a room.
+- Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
+

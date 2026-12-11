@@ -72,7 +72,7 @@ reason.
 | Show a video (Video together) | ✅ | ⏳ | ⏳ | T2 |
 | Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |
 | Start a timer; Put up instructions; Clear stage | ✅ | ✅ (instructions) | ⏳ | T1 tick 59: a card shown from the host's Tools appeared on the iPad's stage and panel; timer, Clear T2 |
-| Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31 (open room); tick 58: a cohort's Breakouts made Zoom's rooms ("All participants have been invited to join breakout rooms"), the rooms' clock ran, the learner's own view showed The rooms and Your room; moving by name missed the guest, now by participant id (unseen) |
+| Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31 (open room); tick 58: a cohort's Breakouts made Zoom's rooms ("All participants have been invited to join breakout rooms"), the rooms' clock ran, the learner's own view showed The rooms and Your room; moving by name missed the guest; tick 61: **by participant id, Zoom moved the iPad into Room 1**, and the app reopened there showed the cohort's room card |
 | Each room's work, Put on stage | ✅ | ✅ | ⏳ | T1 tick 31 (an answer from the iPad's room) |
 | People: who is here, Make leader, answered | ✅ | ⏳ | ⏳ | T2 |
 | Bring people in: Invite everyone in Zoom; Copy link for browser guests | 🔨 | ⏳ | ⏳ | Moved to People (tick 37); invite T1 tick 29 from the old bar |
@@ -94,7 +94,7 @@ reason.
 | Ask your leader; Take it back | ✅ | ✅ | ⏳ | T1 tick 57: the iPad's question appeared in the host's panel; Take it back shown |
 | React (on the stage's strip) | ❌ | ❌ | ⏳ | reactions live on the stage (ADDON-DESIGN learner rule 3), so none without it |
 | Go to your room and back (Zoom moves you) | ✅ | ✅ | ⏳ | T1 tick 31; on mobile Zoom closes the app at each move (tick 31, 32 lines) |
-| In the room: Our answer, Send our answer, Put our board on the stage, Ask your leader to come, Message your leader | ✅ | ✅ | ⏳ | T1 tick 31 (Our answer sent); board and stage need Z16b |
+| In the room: Our answer, Send our answer, Put our board on the stage, Ask your leader to come, Message your leader | ✅ | ✅ | ⏳ | T1 tick 31 (open room); tick 61: a cohort's room card in Zoom's Room 1 on the iPad (Your room, the clock, the question, Put our board on the stage, Ask your leader to come, Message your leader, Back to the main call); Ask your leader to come reached the host |
 | Bookmark this moment | ✅ | ⏳ | ⏳ | T2 |
 | Name: "The class sees you as", Change | ✅ | ✅ | ⏳ | filled from Zoom's screenName, T1 tick 31 |
 | Learner in a cohort session | ✅ (guest) | ✅ | ⏳ | T1 tick 57: the iPad opened Human Shaped Dev from Apps in the cohort's meeting and came in as a guest of the session (Sign in as a member offered) |

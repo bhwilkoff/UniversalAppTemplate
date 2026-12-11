@@ -3957,7 +3957,10 @@
     if (S.teaching) roomFlags().forEach(function (x) {
       var row = PC.row({ tag: 'div', icon: 'hand-waving', title: x.group.name, sub: 'Asks you to come', cls: 'p2-ask is-request is-wide' }), acts = row.acts;
       function done() { if (S.rooms && S.rooms.clearHelp) S.rooms.clearHelp(x.group.id); }
-      if (/^https:/.test(x.group.meet_url || '')) {
+      // In Zoom the leader joins a room from Zoom's own Breakout rooms; the
+      // room's link would only open a page in the browser.
+      if (ZOOM) row.appendChild(el('p', 'small', 'Join it from Zoom’s Breakout rooms.'));
+      else if (/^https:/.test(x.group.meet_url || '')) {
         var go = newTab(PC.a('tonal small', 'Go to the room')); go.href = x.group.meet_url;
         go.addEventListener('click', done);
         acts.appendChild(go);

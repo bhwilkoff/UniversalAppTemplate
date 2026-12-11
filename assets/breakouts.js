@@ -57,7 +57,8 @@
     if (r.help) {
       li.classList.add('is-asking');
       var acts = [];
-      if (r.help.go && r.visit) {
+      if (r.help.go && r.visit && window.HSZoomSide && window.HSZoomSide.active) acts.push(el('span', 'small', 'Join it from Zoom’s Breakout rooms.'));
+      else if (r.help.go && r.visit) {
         var g = PC.a('tonal small breakouts-go', 'Go to the room', { aria: 'Go to ' + r.name }); g.href = r.visit; g.target = '_blank'; g.rel = 'noopener';
         g.addEventListener('click', r.help.go); acts.push(g); helpGo = true;
       }
