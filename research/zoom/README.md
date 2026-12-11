@@ -1528,3 +1528,29 @@ Meeting (host only, muted on the preview).
   and says why its Zoom setup failed instead of "Open this in Google Meet".
 - Suite 1467 pass. Ended for all.
 
+### Tick 55 (December 10, 2026, 5:19 to 5:26 PM): the cohort session's stage in Zoom
+
+Meeting (host only, muted on the preview). Room `zyn-eoul-psm` (read from
+`call_runs`), diagnostics on for it.
+- The sign-in from tick 54 held: Sessions I lead listed the sessions at once;
+  "Week 1: (delete me) Past session" opened the cohort panel; Open main
+  stage, Allow.
+- **The sidecar now finds the leader's room** (log: router context
+  `inCollaborateSidecar`, `uuid: false`, code `zyn-eoul-psm`) and shows the
+  cohort's panel.
+- **The leader's stage said "Open this in Google Meet"**: the cohort panel's
+  stage is `/addon/stage/?inpanel=1`, which treated itself as outside Meet
+  because Meet's script is refused in Zoom (the log also showed that
+  refusal as a CSP error in every page). Fixed: the in-panel stage framed by
+  our own panel needs no Meet; the Zoom Worker leaves Meet's script out of
+  pages it serves. After a refresh: **the cohort's own stage rendered
+  beside its panel in Zoom** ("Welcome · (delete me) Survey test · Week 1:
+  (delete me) Past session", the first part's text).
+- Still to fix: the cohort panel's "Main stage: Off" while Collaborate runs
+  (the add-on's Zoom path sets `panelsOnly`, so the row reads Off), and the
+  leader's copies swap which is wide when I refresh (Zoom's expand state);
+  the add-on's GitHub token call (`functions/v1/github-token`) failed to
+  load in Zoom (connect-src or the allow list), which the cohort's GitHub
+  conversation needs.
+- Ended for all; diagnostics off.
+
