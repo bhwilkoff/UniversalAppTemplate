@@ -1791,3 +1791,17 @@ Meeting 721 6283 6852, room `zyz-knsh-xvl` (host muted, iPad No audio).
   to tell a Zoom-wide block from an iPad one.
 - Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
 
+### Tick 64 (December 10, 2026, 7:06 to 7:11 PM): video in Zoom
+
+Meeting 744 7755 4198, room `zyv-qxlk-aeu` (host muted, iPad No audio).
+- With the guest's copy now logging, **both the iPad (1366x918) and the
+  host (363x358) logged "[video] youtube did not load"**: a Zoom-wide block,
+  and ours. The Zoom Worker's own Content-Security-Policy had no YouTube in
+  `script-src`. Added `https://www.youtube.com https://s.ytimg.com` (and
+  `cdnjs.cloudflare.com` for the board); deployed; the header checked.
+- After a refresh, **the iPad's stage showed the YouTube player ("Big Buck
+  Bunny … Press play to join the class")**.
+- Lesson: two layers block resources in Zoom, the app's domain allow list
+  (Zoom's CSP) and the Worker's own CSP; a resource must be in both.
+- Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
+
