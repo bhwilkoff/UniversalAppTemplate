@@ -1956,3 +1956,28 @@ the PC. No new Zoom behavior seen this tick.
   `tools/test/**`, `tools/board/**`, which is Ben's call (it changes what
   the scanner covers). Suite 1474 pass.
 
+### Tick 72 (December 11, 2026, about 6:00 AM): scans, no meeting
+
+- **CodeQL scope** (Ben chose "Ignore those paths"): `.github/workflows/codeql.yml`
+  now skips `assets/ideas-at-play`, `tools/test`, `tools/board`, beside the
+  vendored libraries. YAML checked; the next push's scan shows the effect.
+- **npm audit** (reports in `~/.humanshaped/zoom-rts/`): `tools/credential` 0
+  problems in 36 packages. `tools/board` 12 (9 high, 1 moderate, 2 low), all
+  in the Mermaid chain Excalidraw 0.18.1 pulls in (lodash-es, nanoid, katex,
+  langium, chevrotain). **No upgrade exists**: 0.18.1 is Excalidraw's newest
+  release and npm's only fix is a downgrade to 0.17.6 (breaking). The shipped
+  bundle does include Mermaid chunks. Ben's "Upgrade and test" is therefore
+  not possible as written; the next options are dependency overrides
+  (lodash-es 4.18.1, nanoid 3.3.18, katex 0.19.1) with a rebuild and real
+  board checks, or dropping the Mermaid chunks. Asked again under Waiting on Ben.
+- **osv-scanner** 2.7.1 installed in `~/.humanshaped/bin` (checksum matched;
+  56 MB, not the 20 MB I quoted). **Its 0-vulnerabilities result is not
+  valid**: the lookup to api.osv.dev timed out inside the tool on three runs,
+  though curl reaches the API in 0.2 s. Treat OSV as *not yet run*; npm audit
+  is the dependency evidence until it is.
+- **Passive check of our Zoom Worker** (hand-run, not ZAP): HSTS, nosniff,
+  CSP, and referrer policy on every page; no stack traces on 404s; a
+  handoff delivered from a foreign origin gets 403, a wrong secret 404;
+  CORS on the handoff allows only humanshaped.org; PUT gets 405. Gap noted:
+  pages answer `access-control-allow-origin: *` (static pages only).
+
