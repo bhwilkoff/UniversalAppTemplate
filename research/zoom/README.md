@@ -1884,4 +1884,13 @@ batch:
   a second learner device again, as a guest by link.
 - Next: a two-device meeting, Mac host and PC guest, for the learner's
   panel on a desktop guest (Apps as a guest, the share of the stage, answers).
+- Two-device try (Mac host + PC guest, same tick): the PC joined by link, was
+  admitted (Space on the waiting row after a Down/Up to select it), and I
+  then opened the Participants row's chat by mistake; closing that panel
+  resized the meeting window and my fixed-position clicks hit Zoom's home
+  window. Ended cleanly; Zoom quit on the PC. Lessons: after any panel
+  opens or closes, read positions again; never click by remembered
+  coordinates. **Next tick builds `tools/zoom-test/two-device.sh`** (start the
+  host, join the PC, admit, mute, open the app) from the steps that have
+  worked, so each future meeting is one command and costs no UI fumbling.
 
