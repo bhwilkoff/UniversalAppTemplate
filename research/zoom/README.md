@@ -2257,3 +2257,52 @@ audio:
   not; parity level claimed on 1 row, because it is judged side by side with
   Meet, by Ben).
 
+### Tick 82 (December 11, 2026, 12:06 PM): Run in Zoom from the planning page; the Drive session; the audit
+
+Ben: add launching Zoom from the planning page to the matrix; most people will
+never run a cohort session, so a Drive session must have everything; and ticks
+are too small. Answers (asked as multiple choice): **pairing code**, and **build
+it gated until the app is published**.
+
+- **Built and seen (T1, a real Drive file):** `/plan/` gets **Run in Zoom** next
+  to Run in Meet (gated: `HUB.zoomLaunch`, or `/plan/?zoom=1` in that browser).
+  Its menu: Start a Zoom meeting (`zoom.us/start/videomeeting`), Open Human Shaped
+  in my meeting (Zoom's documented deep link, hidden until `HUB.zoomClientId` is
+  set), and **Send this session to my meeting**: type the code Zoom's panel
+  shows. The panel's lobby has **Open the session from my planning page**
+  (host only): it shows a code (a 'launch' pairing in the Worker, with the code
+  also indexing the pairing for ten minutes); the planning page posts the Drive
+  token and the one file to `/handoff/code/<code>` (humanshaped.org only); the
+  panel takes it once, keeps the token (`MyDrive.accept`), opens the file
+  (`MyDrive.open`) and begins. Real run: "(delete me) Loop 2 plan test", Sent,
+  opened in Zoom with 3 parts. Worker deployed; test covers delivery, refusals
+  (other site, no file, bad id, unknown code, wrong shape, reuse, Drive
+  pairing). Suite 1475.
+- **A bug found on the way:** the Zoom connect page called
+  `shareable(held())`, but `held()` is a token string and `shareable` needs the
+  record, so the existing "Show my Drive sessions" hand-off could never send a
+  token. `MyDrive.current()` returns the record; both callers fixed.
+- **Drive session run, T1:** welcome with the session's title and "the leader
+  keeps this session's answers in their Drive", the question part (guest answer
+  reached the leader: "1 of 1 answered"; the part's open-during links showed),
+  Close the question then Ask it again, and the board part (Excalidraw large on
+  the host's stage, interactive on the guest's too).
+- **Audit** (Sonnet subagent, rechecked by me against the code): 40 rows, 25
+  OK, 9 gaps, 6 unsure. **Fixed this tick:** the room's stage hand-off in Zoom
+  (`o.side.zoom`), "Zoom name" and not "Meet name" on a room stage, the help
+  row's Go to the room (Zoom says to join from Zoom's Breakout rooms), Zoom
+  decides before Meet links in Send to breakouts (a non-host gets a plain
+  sentence), plan `site` parts take the allow-list check (off-list sites become
+  link cards), and the Zoom end-card line. **Still open:** Share our screen in
+  a room (no `window.opener` in Zoom), Make leader to someone who is not the
+  Zoom host, and unsure items: models using webR or Pyodide (the Worker's CSP
+  has no `wasm-unsafe-eval`), the run-record Drive token (one hour, per
+  webview), workbook download and the board's export menu.
+- **Seen, not fixed:** after the hand-off the leader's panel still shows
+  **Connect Google Drive** beside "Keep this session's record" even though the
+  token arrived; the record needs its own check (meet scope?).
+- **Needs Ben:** the Marketplace **client ID** (a public value in the app's
+  Production credentials) for the deep link; Guest Mode on in the Marketplace
+  before publishing (unread). The Marketplace page is open in his Chrome (tab
+  group): I did not change anything there.
+
