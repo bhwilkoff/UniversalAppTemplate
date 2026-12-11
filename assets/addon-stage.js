@@ -1440,6 +1440,8 @@
       return session.createMainStageClient();
     });
     if (inPanel) document.documentElement.classList.add('stage-in-panel');
+    // In Zoom this stage is the large one beside the panel, so it keeps its reactions.
+    if (inPanel && /[?&]zoom=1\b/.test(location.search)) document.documentElement.classList.add('stage-in-zoom');
     client.then(function (stage) {
       stageClient = stage;
       if (roomCode) {

@@ -5095,7 +5095,7 @@
       var box = el('section', 'p2-mini-stage'), f = document.createElement('iframe');
       box.setAttribute('aria-label', 'What is on the stage');
       f.title = 'What is on the stage';
-      f.src = location.origin + '/addon/stage/?inpanel=1';
+      f.src = location.origin + '/addon/stage/?inpanel=1' + (ZOOM ? '&zoom=1' : '');
       f.setAttribute('allow', 'clipboard-read; clipboard-write; autoplay; encrypted-media; picture-in-picture');
       box.appendChild(f);
       var pane = S.frame.pane('now');
