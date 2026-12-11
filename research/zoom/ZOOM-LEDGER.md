@@ -68,7 +68,7 @@ reason.
 | Put a dot on it; Mark it up; Sort into groups | ✅ | ⏳ | ⏳ | T2 |
 | Draw together (the board) | ✅ | ✅ | ⏳ | T1 tick 11 |
 | Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ✅ (site as a link) | ⏳ | T1 tick 60: example.com (off the allow list) went up as a card on the iPad's stage ("Open example.com", QR) and a line in its panel ("Open it"); opening it shows Zoom's untrusted-site page first; app framing on the list T2 |
-| Give everyone a model | ✅ | 🔨 | ⏳ | T1 tick 66: the three ways to share it and the catalog from Ideas at Play load in Zoom; a model on a stage not yet seen |
+| Give everyone a model | ✅ | ✅ (leader's stage) | ⏳ | T1 tick 67: "A Line That Predicts Earnings" (Ideas at Play, CC BY 4.0) ran interactive on the host's Collaborate stage tab with its attribution; how learners get their own copy waits on the iPad |
 | Show a video (Video together) | ✅ | ✅ (YouTube) | ⏳ | T1 tick 64: on the iPad's stage after the Zoom Worker's CSP allowed YouTube's scripts ("Press play to join the class"); playback together T2 |
 | Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |
 | Start a timer; Put up instructions; Clear stage | ✅ | ✅ (instructions, timer) | ⏳ | T1 tick 59: a card shown from the host's Tools appeared on the iPad's stage and panel; timer, Clear T2 |

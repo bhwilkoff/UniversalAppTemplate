@@ -1849,7 +1849,17 @@ Host muted, no iPad. Findings:
   Answer now (leader side).
 - Give everyone a model: Who moves it (3 choices) and the catalog from Ideas
   at Play loaded; a model on a stage unseen (needs the stage open).
-- Seen: the timer from the last run was still counting (3:37) in this new
-  run; a new run should clear the clock too.
+- Correction (tick 67): the clock counting 3:37 was the first part's own
+  countdown, which starts with the session; not stale.
 - Ended for all, diagnostics off.
+
+### Tick 67 (December 10, 2026, 8:20 to 8:27 PM): a model on the stage
+
+Host-only, muted, Sonnet. Session run, started, main stage opened (Allow);
+Give everyone a model in the sidecar, "A Line That Predicts Earnings"
+(Alexis Diamond, Ideas at Play): **it ran interactive on the host's stage
+tab** (tabs 1 Roles to 7 Where else, Larger text, the attribution line "CC BY
+4.0, changed. Your copy: You and your leaders"). Press by Accessibility name
+selected it. The clock I called stale in tick 66 was the part's own countdown.
+Make leader still untried (needs a second person). Ended for all.
 
