@@ -45,7 +45,7 @@ reason.
 | Surface | Meet | Zoom today | Reach | Works | Parity | Evidence |
 |---|---|---|---|---|---|---|
 | Leader's panel | Meet's side panel | Zoom side panel, the room page's panel (`open-room.js`) | ✅ | ✅ | ⏳ | T1 tick 11, 27, 31 (open room only; the cohort panel, `addon.js`, is not loaded in Zoom: Z15a) |
-| Learner's panel | Meet's side panel | Zoom side panel, the room page's panel | ✅ | ✅ | ⏳ | T1 tick 31 (iPad); one view, as a guest of an open room |
+| Learner's panel | Meet's side panel | Zoom side panel, the room page's panel | ✅ | ✅ | ⏳ | T1 tick 31 (iPad); one view, as a guest of an open room; T1 tick 77: a desktop guest opens the cohort panel through Zoom's invitation popup (stage beside it) |
 | Each person's stage, the main screen | Meet's main stage (activity) | Collaborate: the leader's copy becomes a meeting tab ("My Human Shaped Dev") showing the stage alone, full width; the leader's panel is Zoom's sidecar in the right panel; learners outside Collaborate see Zoom's share of that stage | leader ✅, desktop learner (share) ✅, mobile (share) ✅ | leader ✅ (stage tab + sidecar panel, tick 52); learners: the share carries the stage only, seen on the iPad (tick 53) | ⏳ (learners see, but can't act on, the stage) | T1 tick 49, 51, 52, 53; guests can't join Collaborate before publishing; mobile gets the share only |
 | A breakout room's page | the room's own Meet call | Zoom's breakout room, the room page with a `zz` code | ✅ | ✅ | ⏳ | T1 tick 27 (desktop), 31 (iPad) |
 | Phone and tablet | `/room/` in a browser (no add-on) | Zoom mobile app (installed app only) or `/room/` | ✅ | ✅ | ⏳ | T1 tick 29, 31; unpublished app installs only on its own account |
@@ -86,12 +86,12 @@ reason.
 |---|---|---|---|---|
 | Follow the class: the part, what the stage and leader say | ✅ | ✅ | ⏳ | T1 tick 31 (open room); tick 57: the iPad's cohort panel and stage followed the host to part 1 and part 5 |
 | See the stage as the main screen | ❌ | ✅ (desktop guest) | ⏳ | T1 tick 76: a Windows desktop guest saw the leader's stage large and alone on Zoom's share, and it followed the host's Next to the next part within seconds (cohort session, Mac host). Zoom's phone and tablet apps still show only the host's tile (no Layers, tick 29), so ❌ for mobile |
-| Answer the open question in the panel (choices, words, scale, dot, mark, sort, order); Change my answer | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad sent a words answer; "Your answer is in. You can change it until the question closes."; other kinds T2 |
+| Answer the open question in the panel (choices, words, scale, dot, mark, sort, order); Change my answer | ✅ | ✅ (words; desktop guest too) | ⏳ | T1 tick 57: the iPad sent a words answer; "Your answer is in. You can change it until the question closes."; other kinds T2; T1 tick 77: the PC guest answered an ad hoc question; "You answered" and Change my answer; the leader's Read the answers counted it |
 | Answer on the stage (press a choice, type, dot, mark, piles) | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad's own stage showed the question and answer box, linked to the panel's |
 | See the answers after answering (own panel and own stage) | ✅ | ⏳ | ⏳ | panel T2; stage ❌ |
 | Propose an idea, vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
 | Show your work: Show my app to everyone; Share my screen; Open it on my screen; Back to the class | ✅ | ⏳ | ⏳ | T2; Share my screen opens a window, which Zoom's frame may block |
-| Ask your leader; Take it back | ✅ | ✅ | ⏳ | T1 tick 57: the iPad's question appeared in the host's panel; Take it back shown |
+| Ask your leader; Take it back | ✅ | ✅ | ✅ (desktop guest) | T1 tick 57: the iPad's question appeared in the host's panel; Take it back shown; T1 tick 77: the PC guest's question reached the host's panel with I answered it and Show it to everyone |
 | React (on the stage's strip) | ❌ | ❌ | ⏳ | reactions live on the stage (ADDON-DESIGN learner rule 3), so none without it |
 | Go to your room and back (Zoom moves you) | ✅ | ✅ | ⏳ | T1 tick 31; on mobile Zoom closes the app at each move (tick 31, 32 lines) |
 | In the room: Our answer, Send our answer, Put our board on the stage, Ask your leader to come, Message your leader | ✅ | ✅ | ⏳ | T1 tick 31 (open room); tick 61: a cohort's room card in Zoom's Room 1 on the iPad (Your room, the clock, the question, Put our board on the stage, Ask your leader to come, Message your leader, Back to the main call); Ask your leader to come reached the host |

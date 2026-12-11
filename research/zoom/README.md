@@ -2095,3 +2095,41 @@ audio:
 - Script: `zoom-meeting.sh end` now leaves Zoom running on the PC (`QUIT_PC=1`
   quits it).
 
+### Tick 77 (December 11, 2026, 8:40 AM): the desktop guest's own panel, a question asked and answered
+
+- **Guest mode is the gate, measured.** The PC guest (not signed in to Zoom)
+  was refused: "You are not allowed to use this Zoom App in guest mode.
+  Please enable guest mode testing in the local environment." Zoom's docs
+  ([Guest Mode](https://developers.zoom.us/docs/zoom-apps/guides/guest-mode/),
+  [Testing](https://developers.zoom.us/docs/zoom-apps/guides/testing/)) name
+  the fix: on Windows, `enableGuestModeTesting=true` under `[ZoomChat]` in
+  `%APPDATA%\Zoom\data\Zoom.us.ini` (set on the PC, old file kept as
+  `Zoom.us.ini.bak-guestmode`). **For real learners this means the app's
+  Marketplace Guest Mode must be on before it is published (Z14); our own
+  setting has not been read, so it is an open check.**
+- **How a guest reaches the app (no toolbar needed):** the host's People tab
+  now has **Invite everyone in Zoom** (tick 71; Zoom asks the host to allow
+  it); the guest gets a popup "Ben Wilkoff is inviting you to use a Zoom
+  App"; **Open** agrees to the app's terms (Ben said yes, once, for the PC
+  test guest). The cohort panel then opens beside the stage.
+- **Seen (T1), PC guest:** panel with first-time hints, Show your work, Ask
+  your leader. **Ask your leader**: the host's panel showed "A guest: Can we
+  start with my plan" with I answered it and Show it to everyone. With the
+  stage open, the guest had Ben's screen large on the left and its own panel
+  on the right (the design). The host's **Ask a question** put the question
+  on the stage and in the guest's panel; the guest typed an answer and sent
+  it ("You answered ..."; Change my answer); the database row exists and the
+  host's Session tab counts it ("Read the answers, 1 answer").
+- **Found:** (1) the guest is named **"A guest"**, not "PC learner": Zoom
+  gives a guest app no screen name. (2) The leader's **answer card sits below
+  the room rows and the run of show on a narrow Zoom panel**, off screen; I
+  thought no answers had arrived until a snapshot showed the text. A just-
+  asked question should sit under the stage line. (3) Stopping the stage
+  asks "Stop collaboration for everyone"; confirming first, then ending,
+  avoids the ending error from tick 76.
+- **Harness:** `winwin.py` (template) now has `move` and `type`, and `click`
+  posts to the deepest child window, which is what makes a web panel take a
+  click; the join step admits by expanding the Waiting room group and
+  pressing Admit at its position (worked first time). Diagnostics
+  (`tools/diag.sh on/snap/read`) read both panels' text in the call.
+
