@@ -2420,3 +2420,17 @@ A background agent triaged the Supabase advisors (report: ~/.humanshaped/zoom-rt
 - Ben (4:3x PM): features and tests come first; the production checklist runs in parallel and must not slow them. A background agent drafted `zoom/docs/` (noindex documentation page), one sentence on Zoom's terms in support and terms, three security artifacts (A2, A3, A5) under `research/zoom/security/`, `SUBMISSION-CHECKLIST.md` (27-domain Production allow list with reasons), and `SUBMISSION-OPEN-QUESTIONS.md` (support hours, 2FA, retention, backups, key rotation, which three artifacts).
 - Seen in a real meeting: **Put up instructions** (host typed a line; it appeared on the stage as a card). The meeting was ended early because Ben started using the Mac (idle 0 s, System Settings open).
 - Still to see: timer, website, video, Ask for work, slides builds, breakouts with a guest, Python model, guest Keep a copy.
+
+### Tick 91, December 11, 2026, 5:00 PM (Ben said he was not at the Mac)
+
+Seen in one real meeting (Mac host, full-size PC guest), the Drive session "Base Rates and Regression":
+- **Start a timer** (2 min): the pill on the stage and the panel counted on both machines and ended on "Time is up".
+- **Show a website**: our own site is refused ("That address cannot be shown here"); archive.org set the stage to a website, but archive.org refuses framing so the frame was blank, with Reload it for everyone and Open it in a new tab offered.
+- **Show a video** (YouTube): the player loaded on both stages; the host's Play and Back 10 s changed the room's state ("1 has not pressed play": a guest presses play to join, by design).
+- **Ask for work**: the guest's panel offered the form (stage, own tab, or Share my screen; the last tells the person to use Zoom's Share).
+- **Python model (Truth in Python, a copy for each person): "Python is ready."** on the Mac host (Pyodide runs in Zoom).
+- **Guest Keep a copy: works.** The copy appears in the panel as a selected text box (Zoom saves no downloads).
+- **Workbook** panel for the guest with the leader keeping the record: unchanged from tick 86.
+- **Open:** "Connect Google Drive" came back on the host panel at about 4:49 PM, about 14 minutes after the hand-off and after reopening the app from Zoom's Recently opened list at 4:44 (the participants panel had replaced it); tokens last an hour, so the likely cause is Zoom dropping this app's stored token when the panel closes and reopens. Reconnecting works (browser round trip) but a leader loses record-keeping until then. Next: reproduce on purpose and find where the token goes (session storage, local storage, or Zoom's partition), then carry it through (for example, hand it to the panel again from the room service for the same leader).
+- **Harness:** `winwin.py press <proc> "<button name>" --title ...` works on buttons inside Zoom's web view (use it instead of coordinate clicks; coordinates are not the screenshot's); my old idle-time check was wrong and is retired.
+- The welcome slide of the test session still says "run in a Meet call" (the session file's own text).
