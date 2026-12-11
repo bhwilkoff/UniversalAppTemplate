@@ -2004,4 +2004,15 @@ the PC. No new Zoom behavior seen this tick.
   nanoid 3.3.18 and a rebuild.
 - Meet and Zoom both load this bundle; both ride the same real-browser checks.
   **Not yet seen in a real Meet or Zoom call.**
+- **Tick 73 revised (Ben: "all of the functionality of Excalidraw without
+  compromising security").** The Mermaid stub is reverted; Mermaid works again.
+  Instead `tools/board/package.json` carries `overrides` pinning the patched
+  versions: lodash-es 4.18.1, katex 0.19.1, nanoid 3.3.18 (Excalidraw's own),
+  and nanoid 5.1.16 under mermaid-to-excalidraw. Result: `npm audit` 0
+  vulnerabilities, **osv-scanner "No issues found"** on both lockfiles
+  (`~/.humanshaped/zoom-rts/osv-scan-after.txt`), the bundle rebuilt, the
+  pasted-Mermaid check passes again, all six board browser checks pass
+  (feature 78, use 47, template 37, sync 25, many 15, touch 32), suite 1474.
+  Not yet seen in a real Meet or Zoom call; the overrides must be kept when
+  Excalidraw is next upgraded (rerun audit then).
 

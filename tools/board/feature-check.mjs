@@ -181,8 +181,7 @@ await paste(ben, [{ type: 'text/plain', text: 'Week\tPeople\nOne\t4\nTwo\t7\nThr
 check('a pasted table offers charts', await ben.locator('.PasteChartDialog').count() === 1); await snap(ben, 'chart'); await ben.locator('.PasteChartDialog .ChartPreview').first().click().catch(() => {}); await ben.waitForTimeout(400); await ben.mouse.click(600, 400);
 check('and draws one, for everyone', await settle((b) => b.length > 6, 7000)); await reset();
 await paste(ben, [{ type: 'text/plain', text: 'flowchart TD\n A[Write] --> B[Play]\n B --> C[Publish]' }]);
-await ben.waitForTimeout(2500);
-check('a pasted Mermaid diagram is not drawn (Mermaid is left out of the build, December 11, 2026) (the last check below confirms no page threw)', await settle((b) => !b.some((e) => e.type === 'rectangle' || e.type === 'arrow'), 1500)); await snap(ben, 'mermaid'); await reset();
+check('a pasted Mermaid diagram is drawn, for everyone', await settle((b) => b.filter((e) => e.type === 'rectangle').length === 3 && b.filter((e) => e.type === 'arrow').length === 2, 20000)); await snap(ben, 'mermaid'); await reset();
 await paste(ben, [{ type: 'text/plain', text: 'Plain words\nover two lines' }]); check('pasted words', await settle((b) => b.length >= 1 && b.every((e) => e.type === 'text'))); await reset();
 
 // ---------------- looking
