@@ -128,6 +128,8 @@ possible** (documented or measured reason), **Zoom-only** (new).
 | 7.4 | Course Builder import | Parts brought from Course Builder | Ours | **same**: ours |
 | 7.5 | Calendar events | Session events on leader calendars with the call link | Cal | **partial**: Calendar stays; the Zoom link comes from REST create meeting (plan for the API unconfirmed) or the leader pastes it |
 | 7.6 | Cohort reminders | Notices through GitHub | Ours | **same**: ours |
+| 7.7 | **Run in Zoom** from the planning page (Ben, December 11, 2026) | After the leader approves a plan, the page's last step starts or picks the call and opens the session in it, as **Run in Meet** does (join the session's call, start a new one, or use one you have) | Plan page (`plan.js`, the Run in Meet menu and guide), Drive file | **built: no** (Z20): needs the meeting started or chosen, Human Shaped opened in it (Zoom's own deep link, `https://marketplace.zoom.us/zoomapp/CLIENT_ID/context/meeting/target/launch/deeplink`, documented for *published* apps the user has added), and **this session's file already open in the panel** with no second picking |
+| 7.8 | **A Drive session, whole, in Zoom** (Ben: most people will never run a cohort session) | Every part kind and tool of a session file runs in Zoom from a leader with no humanshaped.org cohort: slides, questions, models, websites, timed activities, workbooks, breakouts, board, video, recording | Drive session file + open room | **partial**: the open-room panel and stage run (T1, ticks 11, 31, 80-81); opening the leader's file from Drive inside Zoom needs the Drive connect click; each part kind and tool unproven from a Drive file (list in the ledger, "Drive session rows") |
 
 ## 8. Seeing inside
 

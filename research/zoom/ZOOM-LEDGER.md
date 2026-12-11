@@ -59,6 +59,8 @@ reason.
 |---|---|---|---|---|
 | Start a session (open room) | ✅ | ✅ | ⏳ | T1 tick 11, 31 |
 | Open a Drive session | ✅ | ⏳ | ⏳ | T1 tick 65: Show my Drive sessions in Zoom showed "Connect Drive in your browser. Code Q2J-AS9" and opened humanshaped.org/zoom/connect/ straight away (no untrusted-site page now that humanshaped.org is allowed); the page showed the same code; Google's account window then waits for a person's choice (outside my tab group), so Works waits on one real click |
+| **Run in Zoom from the planning page** (final step after approval) | ✅ (Run in Meet) | ⏳ | ⏳ | Ben, December 11, 2026. Needs: pick or start the meeting, open the app in it, and arrive with this session's file already open. Not built |
+| **Drive session rows** (open-room mode, leader with no cohort): slides and speaker notes; ask a question and read answers; propose and vote; board; show a website, an app, a model, a video; timer and instructions; send to breakouts and each room's work; Ask for work and Workbook; record; edit on your stage | ✅ | ⏳ each | ⏳ | The most-used path (Ben: "the vast majority of people are not going to do a cohort session"). Open-room mode seen: stage, stances and reactions (ticks 81), propose and vote; everything else unproven from a Drive file |
 | Run a cohort's session | ✅ | ✅ | ⏳ | T1 tick 54, 55, 57: Sessions I lead after the browser sign-in; the cohort panel runs in Zoom |
 | Open the main stage (Before you start, Main stage) | ✅ | ✅ | ⏳ | T1 tick 39: Zoom said Success; the stage filled the host's meeting window; Main stage reads On. Parity waits on learners seeing it |
 | Next, Back, the part's clock | ✅ | ✅ | ⏳ | T1 tick 11 (stage strip) |
