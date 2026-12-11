@@ -1000,6 +1000,15 @@
     }
     list('Human Shaped open', r.here, false);
     list('Not open yet', r.missing, true);
+    // In Zoom the leader can send Zoom's own invitation to everyone in the meeting.
+    if (ZOOM && S.teaching && side && side.invite) {
+      var inv = button('Invite everyone in Zoom', 'outline small', function () {
+        inv.disabled = true;
+        Promise.resolve(side.invite()).then(function () { note.textContent = 'Zoom sent the invitation.'; }, function (e) { note.textContent = 'Zoom did not send it: ' + ((e && e.message) || 'refused'); }).then(function () { inv.disabled = false; });
+      });
+      var note = el('p', 'small'); note.setAttribute('role', 'status');
+      d.appendChild(inv); d.appendChild(note);
+    }
     if (r.missing.length) d.appendChild(el('p', 'small', ZOOM ? 'Anyone without it open: Apps in Zoom, then Human Shaped Dev.' : 'Anyone in the call without it open presses the activity icon at the top right of Meet, then Join activity.'));
     // A leader here is a leader, never a guest, even with a guest row left
     // from an earlier call (real call, December 4, 2026).

@@ -118,6 +118,8 @@
           getMeetingInfo: function () { return code(Z).then(function (c) { diag(c); return { meetingCode: c }; }); },
           on: function () {},
           notifyMainStage: function () { return Promise.resolve(); },
+          // Zoom's own invitation to open this app, sent to everyone in the meeting (host).
+          invite: function () { return Z.sendAppInvitationToAllParticipants(); },
           startActivity: function () {
             if (collaborating) return Promise.resolve({ already: true });
             return Z.startCollaborate({ shareScreen: true }).then(function (r) { w.changed(true); w.wide(); w.shared(); return r; }, function (e) {

@@ -1927,3 +1927,18 @@ keep Zoom running on the PC between tests instead of quitting it, and give
 `pc` a total time limit. Ended the meeting; the script killed; Zoom quit on
 the PC. No new Zoom behavior seen this tick.
 
+### Tick 71 (December 10, 2026, 10:07 PM): code-only batch (no meeting)
+
+- **Invite everyone in Zoom** in the cohort's People tab (host only): sends
+  Zoom's own invitation to open the app to the whole meeting
+  (`sendAppInvitationToAllParticipants`, through the side adapter); unseen.
+- **Guard:** `tools/test/meet-words.test.mjs` lists every string naming Meet
+  in the files a Zoom meeting loads (22 reviewed, in `meet-words.allow.json`)
+  and fails on a new one until it is gated for Zoom; seen to fail with one
+  added. Suite 1474 pass.
+- **Z14b started:** CodeQL has 31 open alerts on the `site` branch (xss
+  through dom 12, incomplete sanitization 14, url substring 6, others); a
+  Sonnet subagent is triaging each alert against the code into
+  `~/.humanshaped/zoom-rts/codeql-triage.md` (not in the public repo). Its
+  verdicts will be checked before any fix lands.
+
