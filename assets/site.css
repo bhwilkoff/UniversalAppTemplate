@@ -4865,7 +4865,12 @@ html.in-zoom .p2-mini-stage.zoom-stage { margin: 0; border: 0; border-radius: 0;
 @media (max-width: 39.99rem) {
   html.in-zoom:not(.zoom-mobile) .p2-mini-stage.zoom-stage { display: none; }
 }
-html.in-zoom.zoom-mobile .p2-mini-stage.zoom-stage { position: sticky; top: 0; z-index: 1; aspect-ratio: 16 / 9; max-height: 46dvh; }
+/* On a phone or tablet the page is one column the height of the screen: the
+   stage on top, and only the panel scrolls under it, so the keyboard never
+   scrolls the stage away (measured December 10, 2026, iPad: it did). */
+html.in-zoom.zoom-mobile body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+html.in-zoom.zoom-mobile .p2-mini-stage.zoom-stage { flex: none; z-index: 1; aspect-ratio: 16 / 9; max-height: 40dvh; width: 100%; }
+html.in-zoom.zoom-mobile body > [data-addon] { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 /* While Collaborate shares the leader's copy, it shows the stage alone; the
    leader's panel is in Zoom's sidecar, the narrow copy beside it. */
 @media (min-width: 40rem) {

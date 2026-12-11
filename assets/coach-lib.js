@@ -31,7 +31,7 @@
     app: { where: 'stage', target: 'app', text: 'This is a working app. Click inside it to try it: only you see what you click.' },
     room: { where: 'panel', target: 'room', text: 'Your room is its own Meet call. Join it here, then open Human Shaped there from Meeting tools, Add-ons.' },
     show: { where: 'panel', target: 'show', text: 'This shows your work, the way chosen above it, while you talk about it.' },
-    openstage: { where: 'panel', target: 'openstage', text: 'Open the main stage, and everyone who joins the activity sees the class.' },
+    openstage: { where: 'panel', target: 'openstage', text: 'Open the main stage, and everyone who joins sees the class.' },
     // Meet tells nobody an activity started beyond a banner that shrinks to
     // an icon in seconds (measured, November 12, 2026), so the leader says it.
     tell: { where: 'panel', target: 'stageline', text: 'Tell everyone: the Human Shaped icon at the top right of Meet, then Join activity (or Install and join, the first time).' },
