@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Model</title>
+<meta name="robots" content="noindex">
+<style>html,body{margin:0;height:100%;background:#fff}</style>
+<script>
+// A model's page, handed in by the stage that frames this one (December 11,
+// 2026): in Zoom the stage's own page has a strict content policy and holds
+// the person's Drive token, so a model that needs more (Python and R run as
+// WebAssembly with eval) runs here instead, in a frame with no way to reach
+// the stage's storage. The parent posts { hsFrame: html } once.
+window.addEventListener('message', function (e) {
+  if (e.source !== parent || !e.data || typeof e.data.hsFrame !== 'string') return;
+  document.open(); document.write(e.data.hsFrame); document.close();
+});
+parent.postMessage({ hsFrameReady: true }, '*');
+</script></head><body></body></html>

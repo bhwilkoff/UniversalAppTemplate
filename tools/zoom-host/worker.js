@@ -15,11 +15,25 @@ const CSP = [
   "worker-src 'self' blob:",
 ].join('; ');
 
-export function withZoomHeaders(res) {
+// The model frame (model-frame/): a sandboxed frame with no access to the
+// stage's storage, so it may run what Python and R models need.
+export const MODEL_CSP = [
+  "default-src 'self' https:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https: blob:",
+  "style-src 'self' 'unsafe-inline' https:",
+  "font-src 'self' data: https:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: data: https:",
+  "connect-src 'self' https: wss: data: blob:",
+  "frame-src https:",
+  "worker-src 'self' blob: https:",
+].join('; ');
+
+export function withZoomHeaders(res, csp = CSP) {
   const h = new Headers(res.headers);
   h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   h.set('X-Content-Type-Options', 'nosniff');
-  h.set('Content-Security-Policy', CSP);
+  h.set('Content-Security-Policy', csp);
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   h.delete('X-Frame-Options');
   // Zoom's in-meeting browser kept a page about ten minutes (measured), so a
@@ -156,6 +170,10 @@ export default {
       return new Response(v.body, { status: v.status, headers: h });
     }
     const path = url.pathname === '/' ? '/zoom/' : url.pathname;
+    if (path.startsWith('/model-frame/')) {
+      const mf = await fetch(new URL(path + url.search, env.ORIGIN), { headers: { 'User-Agent': 'humanshaped-zoom' }, cf: { cacheTtl: 60 } });
+      return withZoomHeaders(mf, MODEL_CSP);
+    }
     const res = await fetch(new URL(path + url.search, env.ORIGIN), { headers: { 'User-Agent': 'humanshaped-zoom' }, cf: { cacheTtl: 60 } });
     if ((res.headers.get('Content-Type') || '').includes('text/html') && res.ok) {
       const body = localScripts(await res.text());

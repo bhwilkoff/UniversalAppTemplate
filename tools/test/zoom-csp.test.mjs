@@ -36,3 +36,13 @@ test('models that run Python or R in the browser may compile WebAssembly (Decemb
   assert.ok(directive('script-src').includes("'wasm-unsafe-eval'"), "script-src needs 'wasm-unsafe-eval' for Pyodide and webR");
   assert.ok(directive('worker-src').includes('blob:'), 'their workers start from blob: URLs');
 });
+
+test('only the sandboxed model frame may use eval; the stage pages never may (December 11, 2026)', async () => {
+  const { MODEL_CSP } = await import('../zoom-host/worker.js');
+  assert.ok(!directive('script-src').includes("'unsafe-eval'"), 'the page that holds the Drive token must not allow eval');
+  assert.match(MODEL_CSP, /'unsafe-eval'/);
+  assert.match(MODEL_CSP, /'wasm-unsafe-eval'/);
+  assert.ok(withZoomHeaders(new Response('', { headers: { 'Content-Type': 'text/html' } }), MODEL_CSP).headers.get('Content-Security-Policy').includes("'unsafe-eval'"));
+  assert.match(read('model-frame/index.html'), /hsFrame/);
+  assert.match(read('assets/addon-stage.js'), /f\.src = '\/model-frame\/'/);
+});

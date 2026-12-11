@@ -1370,7 +1370,23 @@
       var mine = model = { frame: f, url: p.url, view: v, role: null, seq: -1, last: null, latest: null, restoreOpen: !peek && MM.useOf(p) === 'own', ready: false, counted: false, mark: null, yours: null, peek: peek, peekSet: false, saveTimer: null };
       modelSync(v);
       // A model with no copy here runs Ideas at Play's own page, a copy each, unsaved.
-      window.ModelPicker.copyHtml(p.url).then(function (h) { if (pageKey === key) { f.srcdoc = window.ModelPicker.withBridge(h); credit(true, mine); } })
+      window.ModelPicker.copyHtml(p.url).then(function (h) {
+        if (pageKey !== key) return;
+        var bridged = window.ModelPicker.withBridge(h);
+        // In Zoom the stage page's content policy is strict and its storage holds
+        // the Drive token: the model runs in the model frame instead.
+        if (inZoomStage) {
+          var handed = false;
+          function hand(e) {
+            if (handed || e.source !== f.contentWindow || !e.data || !e.data.hsFrameReady) return;
+            handed = true; window.removeEventListener('message', hand);
+            f.contentWindow.postMessage({ hsFrame: bridged }, '*');
+          }
+          window.addEventListener('message', hand);
+          f.src = '/model-frame/';
+        } else f.srcdoc = bridged;
+        credit(true, mine);
+      })
         .catch(function () { if (pageKey === key) { if (model === mine) model = null; own(); credit(false, null); } });
       return;
     }
