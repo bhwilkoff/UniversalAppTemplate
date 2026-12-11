@@ -1483,7 +1483,7 @@
     function closedWorkbook(pane, w, a, gone) {
       var box = el('section', 'p2-group open-workbook');
       box.appendChild(el('h2', null, w.title));
-      box.appendChild(el('p', 'small', gone ? 'The room is erased. This panel holds the last of your answers until you close it.' : 'Closed. Your answers leave with the room when the call ends.'));
+      box.appendChild(el('p', 'small', gone ? 'The room is erased. This panel holds the last of your answers until you close it.' : (room.keeps ? 'Closed. The leader keeps the answers. Keep a copy to have your own.' : 'Closed. Your answers leave with the room when the call ends.')));
       box.appendChild(btn('Keep a copy', 'outline', function () { keepCopy(w, a); }));
       pane.appendChild(box);
     }

@@ -2376,3 +2376,11 @@ window opens narrow; the layout follows its width).
 - **Full window for the PC guest:** `zoom-meeting.sh full` maximizes the guest's meeting window after joining; judge layout only at that size (the default 667-wide window distorts the stage and sidebar).
 - **No Save button:** with "Keep this session's record in its Drive file" on, the host panel collects a workbook's answers on every 15-second tick while it is open (and once after it closes) and puts them into the run's record; the Save everyone's answers button and the end-of-session warning appear only when keeping the record is off.
 - **One file, not CSVs:** workbook answers are now `workbooks` in the run record inside the `.humanshaped` file (by the name each person typed); the CSV remains only as the opt-out path. Not yet seen in a real meeting (suite and unit tests pass). The earlier CSV in Ben's Drive is a leftover to delete.
+
+### Tick 86, December 11, 2026, 2:35 PM
+
+- **Seen in a real meeting (Mac host, PC guest, guest window maximized):** Base Rates and Regression; the guest answered the workbook in the panel; the host panel showed no Save button, only "1 person has answered"; after the workbook closed the `.humanshaped` file (read back through the Drive connector) held the answer in the run's `workbooks` (title, columns, the person by the name typed). **No CSV was made.** The maximized guest window shows the stage on the left and the panel on the right as designed.
+- **Oddity, unconfirmed:** the guest typed into two free-answer boxes through the harness; only the first reached the record (the choice did too). Could be the harness's click landing before the first box blurred; retest with a pause between boxes.
+- Fixed: the closed-workbook line told guests "Your answers leave with the room" even when the leader keeps the record; it now says the leader keeps them.
+- Harness: `zoom-meeting.sh host` now wakes the display and brings Zoom forward (it failed twice while Slack was in front).
+- Still open: guest Keep a copy (a personal copy, unverified); the iPad on these parts; Python or R model; the cohort-session audit gaps; cleanup of the leftover CSV in Ben's Drive (the connector cannot trash it); security triage.

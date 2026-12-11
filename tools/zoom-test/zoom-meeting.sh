@@ -29,6 +29,8 @@ full)
   python3 "$WIN" click Zoom 576 29 --title "Zoom Meeting" | tail -1
   ;;
 host)
+  # Wake the display and bring Zoom forward: with another app in front the start preview never answers (2:17 PM, December 11, 2026).
+  caffeinate -u -t 2; open -a zoom.us; sleep 3
   "$T/keymod" $Z 9 cmd ctrl; sleep 6
   ax press $Z "Audio, turn off, currently unmuted" >/dev/null; sleep 1
   ax press $Z "Start" >/dev/null; sleep 8
