@@ -5288,6 +5288,18 @@
       // In Zoom, Collaborate already opens everyone's panel with its stage.
       // (hidden in Zoom by site.css, html.in-zoom [data-open-panels]; kept in
       // the page because the panel sets its hidden state in several places)
+      // A copy that loads while Collaborate runs (the leader's tab, the
+      // sidecar) has everyone in already: its Main stage row reads On.
+      if (ZOOM) {
+        var zoomStage = function () {
+          var on = !!(window.HSZoomSide && window.HSZoomSide.collaborating());
+          if (on === !!S.panelsOnly) return;
+          S.panelsOnly = on;
+          try { if (S.session) { drawRunInfo(); drawPanelStage(); } } catch (e) {}
+        };
+        window.addEventListener('hs-zoom-stage', zoomStage);
+        zoomStage();
+      }
       side.on('frameToFrameMessage', function (m) { onFrame(m, false); });
       return signIn().then(function (s) {
         if (s) return proceed(s);
