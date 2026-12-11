@@ -3998,7 +3998,10 @@
   }
   // Something that shows on the main stage opens the stage first, if it is not open.
   function withStage(then) {
-    if (S.stageOn || standalone) return then();
+    // In Zoom every copy holds its own stage, so nothing needs opening first
+    // (measured December 10, 2026: each stage action asked Zoom to start
+    // Collaborate again).
+    if (S.stageOn || standalone || ZOOM) return then();
     $('[data-open-stage]').click();
     var tries = 0;
     (function wait() { if (S.stageOn) return then(); if (++tries < 40) setTimeout(wait, 250); })();

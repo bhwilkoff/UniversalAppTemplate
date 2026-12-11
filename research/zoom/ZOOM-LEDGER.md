@@ -67,7 +67,7 @@ reason.
 | Propose and vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
 | Put a dot on it; Mark it up; Sort into groups | ✅ | ⏳ | ⏳ | T2 |
 | Draw together (the board) | ✅ | ✅ | ⏳ | T1 tick 11 |
-| Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ❌ (site off the list) | ⏳ | T1 tick 59: example.com was refused ("Share your screen to show it instead"); in Zoom it must go up as a link everyone opens (to build) |
+| Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ✅ (site as a link) | ⏳ | T1 tick 60: example.com (off the allow list) went up as a card on the iPad's stage ("Open example.com", QR) and a line in its panel ("Open it"); opening it shows Zoom's untrusted-site page first; app framing on the list T2 |
 | Give everyone a model | ✅ | ⏳ | ⏳ | T2 |
 | Show a video (Video together) | ✅ | ⏳ | ⏳ | T2 |
 | Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |

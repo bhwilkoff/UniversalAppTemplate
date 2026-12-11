@@ -1705,3 +1705,31 @@ Meeting 779 7934 4248, room `zyk-gicu-ajy`. Host muted, iPad No audio.
   position for short names.
 - Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
 
+### Tick 60 (December 10, 2026, 6:16 to 6:30 PM): websites as links, and a stray Collaborate prompt
+
+- Built: in Zoom a refused site goes up as a tab everyone opens (as open
+  rooms do); card words are links on the stage and in the panel; a stage
+  link opens through the panel's browser seam.
+- Meeting 757 0146 6017, room `zyk-bfbu-eul` (host muted, iPad No audio).
+  Show a website, example.com: the host's line said "Zoom can't show it
+  here, so everyone has its link." **Found:** the iPad's stage framed it
+  anyway (blank) because the cohort's stage view ignored the worker's `tab`
+  flag; fixed in this meeting (deployed, iPad refreshed): **the iPad's stage
+  showed the card ("example.com", Open example.com, a QR) and its panel
+  "On the stage example.com's link, for everyone to open · Open it"**.
+  Open example.com opened Safari on the iPad at Zoom's wrapper, which shows
+  "Accessing Untrusted Web Site" for any domain off the allow list (Zoom's
+  rule); the panel's own open was refused by Zoom ("403 Forbidden, domain or
+  scheme is not allowed: example.com"). I closed that Safari tab.
+- **Found and fixed:** stage actions asked Zoom to start Collaborate again
+  each time (`withStage` clicks Open main stage when the stage isn't marked
+  open, and in Zoom it never is); in Zoom stage actions now go straight
+  through. The prompt was declined.
+- Breakouts by participant id: still unrun; the old rooms read "Breakouts
+  are over" until End breakouts, and the setup's disclosure ignores an
+  Accessibility press (needs a click with Zoom in front).
+- Known gap, decided: a cohort's breakouts end on their own clock, as in
+  Meet; if the leader ends the Zoom meeting first, panels show the rooms
+  until it runs out.
+- Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
+
