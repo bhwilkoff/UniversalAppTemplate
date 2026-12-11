@@ -213,6 +213,12 @@
     function view(part) {
       if (!room || !room.on) return null;
       var clockPart = room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null;
+      // A page for everyone to open in their own tab is a card, never framed
+      // (open rooms do the same, room-lib.js; in Zoom, sites off the allow list).
+      if (room.show === 'page' && room.page && room.page.tab && /^https:\/\//.test(room.page.url || '')) {
+        var th = ''; try { th = new URL(room.page.url).hostname.replace(/^www\./, ''); } catch (e) {}
+        return { mode: 'tab', part: clockPart || part, who: room.page.name || th, url: room.page.url, name: th };
+      }
       if (room.show === 'page' && room.page && room.page.url) return { mode: 'page', part: clockPart || part, page: { url: room.page.url, v: room.page.v || 0, name: room.page.name || '', together: room.page.together === true, use: room.page.use || null, lead: isHost() }, mstate: room.mstate || null, html: null };
       // Video together: the stage reaches the call's room itself, for the
       // room's clock and to report how it is following (video-stage.js).
