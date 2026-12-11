@@ -538,7 +538,7 @@
             // Zoom moves each person into their group's room, matched by the
             // name Zoom shows, then the rooms open.
             var pairs = [];
-            rooms.forEach(function (ids, i) { ids.forEach(function (id) { pairs.push({ room: zoomMade.ids[i], name: o.nameOf(id) }); }); });
+            rooms.forEach(function (ids, i) { ids.forEach(function (id) { pairs.push({ room: zoomMade.ids[i], name: o.nameOf(id), uuid: o.zoomIdOf ? o.zoomIdOf(id) : null }); }); });
             return Zr.assign(pairs).then(function (nobody) {
               if (nobody.length) missed = [missed, 'Zoom has no one named ' + nobody.join(', ') + '; move them in Zoom’s Breakout rooms.'].filter(Boolean).join(' ');
               return Zr.open();

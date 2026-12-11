@@ -470,14 +470,17 @@
         if (mine.prompt) box.appendChild(el('p', 'signal-prompt', mine.prompt));
       }
       var acts2 = el('div', 'actions');
+      // In Zoom the rooms are Zoom's own: Zoom moves each person, and its
+      // Breakout rooms button is the way in if it doesn't (research/zoom).
+      var inZoomRooms = !!(window.HSZoomSide && window.HSZoomSide.active);
       rooms.forEach(function (r) {
-        if (!r.url) return;
+        if (!r.url || inZoomRooms) return;
         acts2.appendChild(link(opts.teaching && !r.mine ? 'Visit ' + r.name : 'Join ' + (opts.teaching ? r.name + '’s' : 'your') + ' room', r.mine ? 'primary' : 'outline', r.url, { rank: 3 }));
       });
       if (mainUrl && opts.teaching) acts2.appendChild(link('The main call', 'outline', mainUrl));
       box.appendChild(acts2);
       // Meet cannot leave a call for anyone, and two calls at once echo.
-      if (!opts.teaching) box.appendChild(el('p', 'small', 'Then leave this call, and open Human Shaped in your room.'));
+      if (!opts.teaching) box.appendChild(el('p', 'small', inZoomRooms ? 'Zoom moves you there. If it doesn’t, choose Breakout rooms in Zoom.' : 'Then leave this call, and open Human Shaped in your room.'));
       var none = rooms.filter(function (r) { return !r.url; }).map(function (r) { return r.name; });
       if (opts.teaching && none.length) box.appendChild(el('p', 'small', K.list(none) + (none.length === 1 ? ' has' : ' have') + ' no room yet, so ' + (none.length === 1 ? 'it stays' : 'they stay') + ' in the main call.'));
     }

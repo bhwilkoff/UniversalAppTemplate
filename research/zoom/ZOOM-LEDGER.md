@@ -72,7 +72,7 @@ reason.
 | Show a video (Video together) | ✅ | ⏳ | ⏳ | T2 |
 | Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |
 | Start a timer; Put up instructions; Clear stage | ✅ | ⏳ | ⏳ | T2 |
-| Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31; Visit is Zoom's own Breakout Rooms |
+| Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31 (open room); tick 58: a cohort's Breakouts made Zoom's rooms ("All participants have been invited to join breakout rooms"), the rooms' clock ran, the learner's own view showed The rooms and Your room; moving by name missed the guest, now by participant id (unseen) |
 | Each room's work, Put on stage | ✅ | ✅ | ⏳ | T1 tick 31 (an answer from the iPad's room) |
 | People: who is here, Make leader, answered | ✅ | ⏳ | ⏳ | T2 |
 | Bring people in: Invite everyone in Zoom; Copy link for browser guests | 🔨 | ⏳ | ⏳ | Moved to People (tick 37); invite T1 tick 29 from the old bar |

@@ -8,7 +8,7 @@
 // in=zoom in the address this does nothing, so Meet's add-on is untouched.
 (function (root) {
   if (!/[?&]in=zoom(&|$)/.test(location.search)) return;
-  var ready = null, collaborating = false, mobile = false;
+  var ready = null, collaborating = false, mobile = false, participant = null;
   function load() {
     if (ready) return ready;
     ready = new Promise(function (resolve, reject) {
@@ -62,6 +62,10 @@
           } catch (e) {}
           // The host's (or co-host's) Zoom rooms, for the cohort's Breakouts.
           Promise.resolve(Z.getUserContext()).then(function (u) {
+            // This person's Zoom participant id, which the leader's Breakouts
+            // move them by (a name in the cohort and a name in Zoom differ:
+            // measured December 10, 2026, "A guest" vs "iPad learner").
+            if (u && u.participantUUID) { participant = u.participantUUID; root.dispatchEvent(new Event('hs-zoom-participant')); }
             if (u && (u.role === 'host' || u.role === 'coHost')) { host = true; if (root.HSZoomRooms) root.HSZoom = Object.assign({ host: true }, root.HSZoomRooms(Z)); }
             // runningContext doesn't say Collaborate runs in the copy it opens
             // (measured December 10, 2026), so the copy asks.
@@ -99,6 +103,7 @@
   root.HSZoomSide = {
     active: true,
     collaborating: function () { return collaborating; },
+    participant: function () { return participant; },
     // The side client addon.js uses, in place of Meet's createSidePanelClient.
     create: function () {
       return load().then(function (w) {

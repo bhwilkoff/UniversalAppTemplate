@@ -1647,3 +1647,29 @@ the iPad joined with No audio. Seen, in order:
   the iPad's copy sent no diagnostics (the add-on's log starts only after
   its meeting code). Ledger: 7 rows moved to Works.
 
+### Tick 58 (December 10, 2026, 5:50 to 6:10 PM): batch E built and the second batch meeting
+
+- Built: the stage hint says "everyone who joins" (not Meet's "joins the
+  activity"); on a phone or tablet in Zoom the page is a fixed column, stage
+  on top and only the panel scrolling.
+- Meeting 723 4771 2810 (host muted, iPad No audio), room `zys-bzhy-jxs`.
+  The iPad learner's own view showed the new column. **Measured:** opening
+  the keyboard still pans the whole view (iOS keeps the field in view; in
+  landscape the keyboard takes half the screen), and the stage returns when
+  the keyboard closes: recorded as the iPad's behavior while typing, not a
+  defect.
+- **The cohort's Breakouts in Zoom:** Send to breakouts made Zoom's rooms;
+  Zoom said "All participants have been invited to join breakout rooms";
+  the leader's panel ran the rooms' clock (9:49); **the iPad's own view
+  showed The rooms on its stage (Room 1: benhstest2, A guest; Room 2:
+  benhstest1) and "Go to your room · 9:37 left · Your room: Room 1"**.
+- Found and fixed in this tick (unseen): the learner's card still said
+  Meet's "Join your room … Then leave this call, and open Human Shaped in
+  your room"; in Zoom it now says "Zoom moves you there. If it doesn't,
+  choose Breakout rooms in Zoom." with no room link. Zoom didn't move the
+  iPad: the cohort knew it as "A guest", Zoom as "iPad learner"; each copy
+  now reports its Zoom participant id in the class's presence (`zp`), and
+  the leader's launch moves people by that id, the name as the fallback.
+- Ended for all through Zoom alone; iPad server stopped, Zoom quit there,
+  diagnostics off. Suite 1471 pass.
+

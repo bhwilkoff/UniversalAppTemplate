@@ -695,6 +695,13 @@
     window.addEventListener('pagehide', send);
   }
 
+  // In Zoom each copy says which Zoom participant it is, so the leader's
+  // Breakouts can move people into Zoom's rooms by that id.
+  function zoomPresence() {
+    var zp = ZOOM && window.HSZoomSide && window.HSZoomSide.participant();
+    if (zp && S.classChannel && S.classChannel.setPresence) S.classChannel.setPresence({ zp: zp });
+  }
+  if (ZOOM) window.addEventListener('hs-zoom-participant', zoomPresence);
   function startClass() {
     if (!window.ClassChannel || S.classChannel) return;
     startKeeping();
@@ -714,6 +721,7 @@
         if (S.onStage && S.onStage.kind === 'path') sendStage();
       }
     });
+    zoomPresence();
     S.classChannel.onNudge('guests', function () { if (S.isGuest || S.teaching) { loadGuests(); refreshLive(); } });
     if (S.teaching) { S.classChannel.onNudge('places', loadPlaces); loadPlaces(); setInterval(loadPlaces, 60000); }
     // A leader's move reaches learners at once over the call's channel; the
@@ -2623,6 +2631,8 @@
       db: db, mount: $('[data-breakouts]'), cohort: S.cohort, session: S.session, signals: S.signals, nameOf: nameOf,
       // In Zoom, the host's own Zoom rooms (assets/zoom-rooms.js via zoom-side.js).
       zoom: ZOOM ? function () { return window.HSZoom && window.HSZoom.host ? window.HSZoom : null; } : null,
+      // The Zoom participant each person's copy reported (presence zp).
+      zoomIdOf: function (id) { var p = (S.presence || {})[id]; p = Array.isArray(p) ? p[0] : p; return p && p.zp || null; },
       meId: S.me.id, requests: function () { return S.requests || []; },
       // The question the rooms take (B2), and an answer put on the stage (B3).
       checks: function () { return S.allChecks || []; },

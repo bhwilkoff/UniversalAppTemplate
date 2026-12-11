@@ -24,7 +24,8 @@
           var people = (r && r.participants) || [], missed = [];
           return pairs.reduce(function (p, pr) {
             return p.then(function () {
-              var who = people.filter(function (x) { return norm(x.screenName) === norm(pr.name) && x.role !== 'host'; })[0];
+              // By the participant id the person's own copy reported, else by name.
+              var who = (pr.uuid && people.filter(function (x) { return x.participantUUID === pr.uuid; })[0]) || people.filter(function (x) { return norm(x.screenName) === norm(pr.name) && x.role !== 'host'; })[0];
               if (!who) { missed.push(pr.name); return; }
               return Z.assignParticipantToBreakoutRoom({ uuid: pr.room, participantUUID: who.participantUUID }).catch(function () { missed.push(pr.name); });
             });
