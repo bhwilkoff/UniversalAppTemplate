@@ -36,6 +36,18 @@ const laptopStage = { name: 'laptop-stage', setup(b) {
   });
 } };
 
+// Excalidraw's "Text to diagram" dialog loads Mermaid through this package, and
+// the Mermaid chain carries 12 audited vulnerabilities (npm audit, December 11,
+// 2026; no newer Excalidraw exists). Ben chose to ship without it: the package
+// is replaced by a stub that refuses, so the dialog says so and nothing else
+// changes. Nothing in our board code uses Mermaid.
+const noMermaid = { name: 'no-mermaid', setup(b) {
+  b.onResolve({ filter: /^@excalidraw\/mermaid-to-excalidraw(\/|$)/ }, () => ({ path: 'no-mermaid', namespace: 'no-mermaid' }));
+  b.onLoad({ filter: /.*/, namespace: 'no-mermaid' }, () => ({
+    contents: 'export async function parseMermaidToExcalidraw() { throw new Error("Text to diagram is not included in this build."); }\nexport default { parseMermaidToExcalidraw };',
+    loader: 'js' }));
+} };
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
@@ -48,7 +60,7 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"' },
   legalComments: 'none',
   logLevel: 'warning',
-  plugins: [laptopStage]
+  plugins: [laptopStage, noMermaid]
 });
 if (patched.some((n) => n !== 1)) throw new Error('Excalidraw changed under our two patches (' + patched + '); read its source again.');
 copyFileSync(join(here, 'node_modules/@excalidraw/excalidraw/dist/prod/index.css'), join(out, 'excalidraw.css'));

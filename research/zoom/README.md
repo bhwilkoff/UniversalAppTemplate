@@ -1981,3 +1981,27 @@ the PC. No new Zoom behavior seen this tick.
   CORS on the handoff allows only humanshaped.org; PUT gets 405. Gap noted:
   pages answer `access-control-allow-origin: *` (static pages only).
 
+### Tick 73 (December 11, 2026, about 6:45 AM): board bundle and OSV
+
+- **LuLu had been blocking osv-scanner** (Ben saw its popup; LuLu's log shows
+  he allowed it at 6:33 AM). The three earlier "0 vulnerabilities" results
+  were timeouts, not clean scans. I did not touch LuLu. Rerun after the
+  allow: **11 vulnerabilities (7 high, 3 medium, 1 low)**, all in
+  `tools/board/package-lock.json` (katex, lodash-es, nanoid), the same chain
+  `npm audit` found; `tools/credential` is clean. Report:
+  `~/.humanshaped/zoom-rts/osv-scan.txt`.
+- **Mermaid dropped from the board bundle** (Ben chose it): `build.mjs` stubs
+  `@excalidraw/mermaid-to-excalidraw`; the bundle went from 238 files to 78
+  and no longer contains chevrotain or langium. **User-facing change:**
+  pasting Mermaid text no longer draws a diagram (it was a tested feature).
+  The board check now pins that, seen to pass with the new bundle; the other
+  board checks pass (feature 78, use 47, template 37, sync 25); suite 1474.
+- **Not fully closed:** Excalidraw depends on `nanoid` 3.3.3 for element ids,
+  so that package (4 advisories: non-integer sizes, endless loops with
+  negative sizes or custom generators, integer overflow) is still shipped.
+  Our use is default ids with fixed sizes, which these do not reach, but
+  that is my reading, not a fix. Next step if wanted: an `overrides` pin to
+  nanoid 3.3.18 and a rebuild.
+- Meet and Zoom both load this bundle; both ride the same real-browser checks.
+  **Not yet seen in a real Meet or Zoom call.**
+

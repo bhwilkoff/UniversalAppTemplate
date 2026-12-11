@@ -8,7 +8,7 @@
 (function () {
   var mount = document.querySelector('[data-board-room]');
   if (!mount || window.parent === window) return;
-  var VENDOR = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261210d';
+  var VENDOR = '/assets/vendor/excalidraw-0.18.1/excalidraw.js?v=20261211a';
   window.EXCALIDRAW_ASSET_PATH = 'https://cdn.jsdelivr.net/npm/@excalidraw/excalidraw@0.18.1/dist/prod/';
   var MAX_ELEMENTS = 150, MAX_BYTES = 120000, EVERY = 300;
   var X = null, api = null, seen = {}, waiting = [], timer = null, last = -1;
