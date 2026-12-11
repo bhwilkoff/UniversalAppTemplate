@@ -67,11 +67,11 @@ reason.
 | Propose and vote; Questions for everyone | ✅ | ⏳ | ⏳ | T2 |
 | Put a dot on it; Mark it up; Sort into groups | ✅ | ⏳ | ⏳ | T2 |
 | Draw together (the board) | ✅ | ✅ | ⏳ | T1 tick 11 |
-| Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ⏳ | ⏳ | T2; framing needs the domain on Zoom's allow list (parity 2.4, 2.5) |
+| Show a website; Show someone's app; Feature someone; Who is ready to show | ✅ | ❌ (site off the list) | ⏳ | T1 tick 59: example.com was refused ("Share your screen to show it instead"); in Zoom it must go up as a link everyone opens (to build) |
 | Give everyone a model | ✅ | ⏳ | ⏳ | T2 |
 | Show a video (Video together) | ✅ | ⏳ | ⏳ | T2 |
 | Ask for work; Workbook | ✅ | ⏳ | ⏳ | T2 |
-| Start a timer; Put up instructions; Clear stage | ✅ | ⏳ | ⏳ | T2 |
+| Start a timer; Put up instructions; Clear stage | ✅ | ✅ (instructions) | ⏳ | T1 tick 59: a card shown from the host's Tools appeared on the iPad's stage and panel; timer, Clear T2 |
 | Send to breakouts (Zoom's own rooms), rooms' time, Visit, Call everyone back, End breakouts | ✅ | ✅ | ⏳ | T1 tick 25, 27, 31 (open room); tick 58: a cohort's Breakouts made Zoom's rooms ("All participants have been invited to join breakout rooms"), the rooms' clock ran, the learner's own view showed The rooms and Your room; moving by name missed the guest, now by participant id (unseen) |
 | Each room's work, Put on stage | ✅ | ✅ | ⏳ | T1 tick 31 (an answer from the iPad's room) |
 | People: who is here, Make leader, answered | ✅ | ⏳ | ⏳ | T2 |

@@ -22,6 +22,8 @@
           mobile = /mobile/i.test(String((cfg && cfg.product) || ''));
           if (mobile) { root.HSZoomMobile = true; document.documentElement.classList.add('zoom-mobile'); }
           document.documentElement.classList.add('in-zoom');
+          // The page's title is Zoom's tab name for this copy; it names Meet elsewhere.
+          document.title = 'Human Shaped';
           var wide = function () { if (!mobile) Z.expandApp({ action: 'expand' }).catch(function () {}); };
           var changed = function (on) { collaborating = on; if (!on) document.documentElement.classList.remove('zoom-shared'); root.dispatchEvent(new Event('hs-zoom-stage')); };
           // Shared, the leader's copy shows the stage alone and the panel moves

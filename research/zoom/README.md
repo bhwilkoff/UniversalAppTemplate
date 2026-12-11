@@ -1673,3 +1673,35 @@ the iPad joined with No audio. Seen, in order:
 - Ended for all through Zoom alone; iPad server stopped, Zoom quit there,
   diagnostics off. Suite 1471 pass.
 
+### Tick 59 (December 10, 2026, 6:03 to 6:12 PM): third batch meeting, the leader's tools
+
+Meeting 779 7934 4248, room `zyk-gicu-ajy`. Host muted, iPad No audio.
+- The learner's room card showed the new Zoom words ("Zoom moves you there.
+  If it doesn't, choose Breakout rooms in Zoom."), but **last meeting's
+  rooms were still running** (0:25 left): the cohort's breakouts outlive a
+  Zoom meeting that ends. To build: end the cohort's breakouts when the
+  leader's meeting ends (or when a new run starts).
+- **Put up instructions**: a card typed in the host's Tools ("Card test from
+  Zoom (delete me)") appeared on the iPad's stage and in its panel.
+- **Put up the board**: "Open the board" is a link, and in Zoom it opened
+  in Safari (the links seam works; it raised Safari over Ben's work, so I
+  closed that one tab). Ticking "Put the board on the main stage" through
+  Accessibility asked Zoom to start Collaborate (allowed through
+  Accessibility, no click); the board on the stage is still to see.
+- Collaborate from the cohort panel: the sidecar found the leader's room
+  (`inCollaborateSidecar`, code from the leader); **the iPad kept its own
+  copy in front with the leader's share as a small thumbnail** (mobile's
+  model).
+- **Show a website** (example.com, off the allow list): refused with
+  "Share your screen to show it instead". Rule 9 says it goes up as a link
+  each person opens; to build: a card that carries a link (stage and panel),
+  offered in Zoom when a site is refused.
+- Found: the add-on page's title in Zoom read "Human Shaped in Meet" (now
+  "Human Shaped" in Zoom). Breakouts by participant id not run (the tool
+  was "The group rooms" while the old rooms closed).
+- Harness: `axfocus` (focus a text field by its label) plus `typepid` types
+  into the panel without raising Zoom; pressing by name matches the first
+  label containing the words ("Show" pressed "Show a website"), so use the
+  position for short names.
+- Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
+
