@@ -55,6 +55,9 @@
   // (YouTube's required minimum functionality), and the first press must be
   // on its own play button, since ours cannot unlock a frame inside ours.
   var ytReady = null;
+  // In this site's own panel the stage is a frame; its words go to the
+  // panel's console, whose diagnostics carry them (research/zoom).
+  function say(m) { try { (window.parent !== window && window.parent.console ? window.parent.console : console).log(m); } catch (e) { console.log(m); } }
   function loadYouTube() {
     if (ytReady) return ytReady;
     ytReady = new Promise(function (ok, no) {
@@ -86,10 +89,10 @@
             if (state === 2 && Date.now() - ours > 1500) events.ownPause();
           },
           onAutoplayBlocked: function () { events.refused(); },
-          onError: function (e) { console.log('[video] youtube error ' + (e && e.data)); events.failed(e && e.data); }
+          onError: function (e) { say('[video] youtube error ' + (e && e.data)); events.failed(e && e.data); }
         }
       });
-    }, function () { events.failed(); });
+    }, function (err) { say('[video] youtube did not load: ' + (err && err.message)); events.failed(); });
     function mark() { ours = Date.now(); }
     return {
       kind: 'youtube',
