@@ -1476,3 +1476,21 @@ meeting.
 - Next: see the share from a learner (PC once Zoom is back, or the iPad),
   then a cohort session (Sessions I lead) and the cohort's Breakouts.
 
+### Tick 53 (December 10, 2026, 4:58 to 5:02 PM): the learner sees the stage alone
+
+Meeting 753 2783 0651. Host muted on the preview; the iPad joined with
+Zoom's **No audio** (its preview's audio menu offers it: Wi-Fi or No audio),
+so no microphone or speaker ran anywhere but the muted host.
+- Host: Start a session, Allow; **the sidecar opened straight into the
+  leader's panel** (no refresh: the broadened room check works on first
+  load) beside the stage-only meeting tab.
+- **iPad learner: Zoom's share showed the stage alone** ("The session is
+  about to begin. With Ben Wilkoff"), full width, no leader controls.
+- Seen: the share is the leader's tab at its own shape; with a short meeting
+  window (1009x511 here) it is very wide, so the iPad shows black above and
+  below. Next: keep the shared stage at 16:9 inside the tab.
+- The learner on the share sees but can't act on the stage: their own copy
+  (Collaborate on desktop, or opening Human Shaped Dev from Apps on mobile)
+  is where they answer. Mobile and guests can only open their own copy.
+- Ended for all; iPad server stopped and Zoom quit there (checked).
+
