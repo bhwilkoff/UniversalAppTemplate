@@ -58,7 +58,7 @@ reason.
 | Verb (ADDON-DESIGN) | Reach | Works | Parity | Tier and note |
 |---|---|---|---|---|
 | Start a session (open room) | ✅ | ✅ | ⏳ | T1 tick 11, 31 |
-| Open a Drive session | 🔨 | ⏳ | ⏳ | Drive hand-off built (tick 35), unseen |
+| Open a Drive session | ✅ | ⏳ | ⏳ | T1 tick 65: Show my Drive sessions in Zoom showed "Connect Drive in your browser. Code Q2J-AS9" and opened humanshaped.org/zoom/connect/ straight away (no untrusted-site page now that humanshaped.org is allowed); the page showed the same code; Google's account window then waits for a person's choice (outside my tab group), so Works waits on one real click |
 | Run a cohort's session | ✅ | ✅ | ⏳ | T1 tick 54, 55, 57: Sessions I lead after the browser sign-in; the cohort panel runs in Zoom |
 | Open the main stage (Before you start, Main stage) | ✅ | ✅ | ⏳ | T1 tick 39: Zoom said Success; the stage filled the host's meeting window; Main stage reads On. Parity waits on learners seeing it |
 | Next, Back, the part's clock | ✅ | ✅ | ⏳ | T1 tick 11 (stage strip) |

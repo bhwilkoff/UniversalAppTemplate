@@ -1807,3 +1807,23 @@ Meeting 744 7755 4198, room `zyv-qxlk-aeu` (host muted, iPad No audio).
   (Zoom's CSP) and the Worker's own CSP; a resource must be in both.
 - Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
 
+### Tick 65 (December 10, 2026, 7:12 to 7:25 PM): the Worker's CSP is now tested; Drive hand-off reaches Google
+
+Ben, 7:12 PM: "can you stop iPad testing and keep going on the other
+backlog tasks? I'd like to use my iPad." The iPad server was already stopped
+and Zoom quit there; no iPad tests until he says.
+- **CSP guard:** `tools/test/zoom-csp.test.mjs` holds every outside script a
+  Zoom page loads (HTML, after the Worker's rewrite, and scripts' dynamic
+  loaders) to the Worker's `script-src`; seen to fail with YouTube removed.
+  The board's fonts and styles (`cdn.jsdelivr.net`, `unpkg.com`) added to
+  `font-src` and `style-src`; deployed. Suite 1473 pass.
+- **Drive hand-off in Zoom (host only, muted):** Show my Drive sessions said
+  "Connect Drive in your browser. Code Q2J-AS9" and opened
+  humanshaped.org/zoom/connect/ directly in Safari (the untrusted-site page
+  is gone). In my Chrome tab the page showed the same code; Connect my Drive
+  opened Google's own window, which sits outside my tab group and waits for
+  an account choice: a person's click, by design. I closed that popup and
+  the Safari tab I caused. Works waits on one real click (Ben, or a test
+  Google account in a test profile).
+- Ended for all through Zoom alone (Chrome stayed in front).
+
