@@ -19,6 +19,24 @@
 
   function $(s) { return root.querySelector(s); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  // Web addresses in a card's words are links (research/zoom: a site Zoom
+  // can't show goes up as a card everyone opens); everything else stays text.
+  function linkedText(node, text) {
+    node.textContent = '';
+    String(text || '').split(/(https:\/\/[^\s<>"]+)/).forEach(function (part, i) {
+      if (i % 2) { var a = document.createElement('a'); a.href = part.replace(/[.,;:!?)]+$/, ''); a.textContent = a.href; a.target = '_blank'; a.rel = 'noopener'; node.appendChild(a); node.appendChild(document.createTextNode(part.slice(a.href.length))); }
+      else if (part) node.appendChild(document.createTextNode(part));
+    });
+    return node;
+  }
+  // A link on the stage inside this site's own panel opens through the
+  // panel, which in Zoom hands it to the person's browser (zoom-links.js).
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href][target="_blank"]') : null;
+    if (!a) return;
+    try { if (window.parent !== window && window.parent.HSZoomLinks && window.parent.HSZoomLinks.open(a.href)) e.preventDefault(); } catch (err) {}
+  }, true);
   function show(state) { root.querySelectorAll('.stage-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
 
   var framed = false;
@@ -135,7 +153,7 @@
     $('[data-part-kicker]').textContent = view.roomClock || part ? '' : heard ? 'Welcome' : '';
     $('[data-part-kicker]').hidden = !!view.roomClock || !!part || !heard;
     $('[data-part-big]').textContent = view.roomClock ? (part.name || 'Time left') : part ? part.name : heard ? 'The session begins soon.' : 'Joining the session…';
-    if (view.mode === 'card') $('[data-card-body]').textContent = view.card.body;
+    if (view.mode === 'card') linkedText($('[data-card-body]'), view.card.body);
     if (view.mode === 'check') {
       $('[data-prompt]').textContent = view.prompt;
       $('[data-shown]').hidden = !view.shown;

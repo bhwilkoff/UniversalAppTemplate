@@ -485,11 +485,23 @@
       if (opts.teaching && none.length) box.appendChild(el('p', 'small', K.list(none) + (none.length === 1 ? ' has' : ' have') + ' no room yet, so ' + (none.length === 1 ? 'it stays' : 'they stay') + ' in the main call.'));
     }
 
+
+    // Web addresses in a card's words are links (research/zoom: a site Zoom
+    // can't show goes up as a card everyone opens); everything else stays text.
+    function linkedText(node, text) {
+      node.textContent = '';
+      String(text || '').split(/(https:\/\/[^\s<>"]+)/).forEach(function (part, i) {
+        if (i % 2) { var a = document.createElement('a'); a.href = part.replace(/[.,;:!?)]+$/, ''); a.textContent = a.href; a.target = '_blank'; a.rel = 'noopener'; node.appendChild(a); node.appendChild(document.createTextNode(part.slice(a.href.length))); }
+        else if (part) node.appendChild(document.createTextNode(part));
+      });
+      return node;
+    }
+
     function drawCard(card, now, coarse) {
       var box = m.card; box.replaceChildren();
       box.hidden = !card;
       if (!card) return;
-      box.appendChild(el('p', 'signal-card-text', card.body));
+      box.appendChild(linkedText(el('p', 'signal-card-text'), card.body));
       if (card.ends_at) box.appendChild(el('p', 'signal-time')).appendChild(clockFor(card.ends_at, now, coarse, ''));
     }
 

@@ -60,6 +60,9 @@
         line.textContent = 'Checking that it can be shown…';
         return fetch(window.MEET_ADDON.rooms + '/frame?url=' + encodeURIComponent(href)).then(function (r) { return r.json(); }).then(function (c) {
           if (c.ok) { send({ t: 'site', url: c.url || href, name: name || '' }); line.textContent = 'On everyone’s stage.'; u.value = ''; if (done) done(); return; }
+          // In Zoom a site off the app's allow list is refused here (zoom-links.js):
+          // it goes up as a tab, as an open room's does, which each person opens.
+          if (c.why === 'refuses' && c.zoom) { send({ t: 'site', url: href, name: name || '', tab: true }); line.textContent = 'Zoom can’t show it here, so everyone has its link.'; u.value = ''; if (done) done(); return; }
           line.textContent = c.why === 'address' ? 'That address cannot be shown here.'
             : c.why === 'refuses' ? 'That site does not allow itself to be shown inside another page. Share your screen to show it instead.'
             : 'That site did not answer. Check the link and try again.';
