@@ -154,7 +154,7 @@
         // When a leader makes this meeting a cohort's (Sessions I lead), every
         // copy opens into the cohort's panel, as the add-on's open room does
         // in Meet (a 15-second check).
-        if (code.slice(0, 2) !== 'zz' && window.HUB) {
+        if (window.HUB) {
           var cohortCheck = function () {
             fetch(HUB.url + '/rest/v1/rpc/is_cohort_call', { method: 'POST', headers: { apikey: HUB.key, Authorization: 'Bearer ' + HUB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
               .then(function (r) { return r.ok ? r.json() : null; })

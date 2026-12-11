@@ -69,9 +69,11 @@
         // add-on's own panel, as Meet does; any other is an open room
         // (ADDON-DESIGN.md, "In Zoom", model). No answer in 3 s: an open room.
         let cohort = false;
-        if (code && !room && window.HUB) {
+        // A breakout room of a cohort's (its group's link is that room's
+        // address) opens the add-on's room card too.
+        if (code && window.HUB) {
           try {
-            const r = await Promise.race([fetch(HUB.url + '/rest/v1/rpc/is_cohort_call', { method: 'POST', headers: { apikey: HUB.key, Authorization: 'Bearer ' + HUB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) }), new Promise(function (_, no) { setTimeout(function () { no(new Error('slow')); }, 3000); })]);
+            const r = await Promise.race([fetch(HUB.url + '/rest/v1/rpc/is_cohort_call', { method: 'POST', headers: { apikey: HUB.key, Authorization: 'Bearer ' + HUB.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: room || code }) }), new Promise(function (_, no) { setTimeout(function () { no(new Error('slow')); }, 3000); })]);
             cohort = r.ok && (await r.json()) === true;
           } catch (e) {}
         }
