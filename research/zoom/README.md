@@ -2336,3 +2336,22 @@ window opens narrow; the layout follows its width).
   Accessibility or System Events (they do not click web links); the redirect flow
   avoids it, and in a normal tab the browser tools can click.
 
+### Ben's three questions, December 11, 2026, 12:35 PM
+
+- **What I needed on the Chrome page:** nothing from him. The page open in his Chrome
+  was the Zoom Marketplace page for the app. I had asked for the app's **client ID**
+  (a public value) for Zoom's own open-the-app link; I read it there, read-only:
+  Development `cakctQ_gR_q6AwKzIxpfyA`, **Production `77F_xCB6STGnOGkrPENngA`** (the
+  link uses Production; saved as `HUB.zoomClientId`, public like the Google client
+  ID). The Guest mode toggle and "Ability to test guest mode" are on the Surface page
+  (state not readable from text; not changed). The link works only once the app is
+  published and added.
+- **The white screen while the panel loads:** the entry page Zoom opens first was a
+  bare white diagnostics page that waited on four things; it is now a quiet screen in
+  the panel's own colors ("human shaped, Opening your session..."), light or dark
+  (diagnostics only with `?diag`), and the panel pages carry a background before their
+  stylesheets arrive. Seen in real Chrome, dark.
+- **Default browser to Chrome while testing links:** yes, it would help (Zoom opens
+  links in the default browser; in Chrome I can read and press the page, in Safari I
+  can read through Accessibility and press links, as I did today). Not required.
+

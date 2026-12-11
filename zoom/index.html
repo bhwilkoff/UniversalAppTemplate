@@ -5,21 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Human Shaped in Zoom</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131916" media="(prefers-color-scheme: dark)">
 <style>
-  body { font: 15px/1.4 system-ui, sans-serif; margin: 16px; color: #1d2b25; }
+  /* The first thing Zoom's panel shows while the app finds its meeting: the panel's own
+     colors, not a white page (Ben, December 11, 2026). */
+  html { background: #fff; color: #1d2b25; }
+  @media (prefers-color-scheme: dark) { html { background: #131916; color: #e8efe9; } }
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; }
+  .boot { text-align: center; }
+  .boot b { font-size: 22px; letter-spacing: .01em; }
+  .boot p { margin: 8px 0 0; opacity: .7; }
+  .boot i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .5; animation: pulse 1.2s ease-in-out infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes pulse { 50% { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .boot i { animation: none; } }
   h1 { font-size: 17px; margin: 0 0 12px; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
   dt { font-weight: 600; } dd { margin: 0; word-break: break-all; }
-  pre { white-space: pre-wrap; font-size: 12px; background: #f2f4f3; padding: 8px; }
+  pre { white-space: pre-wrap; font-size: 12px; background: rgba(128,128,128,.15); padding: 8px; }
+  .diag { display: none; padding: 16px; }
+  .is-diag .diag { display: block; } .is-diag .boot { display: none; } .is-diag body { display: block; }
 </style>
 </head>
 <body>
+<script>if (/[?&]diag\b/.test(location.search)) document.documentElement.className = 'is-diag';</script>
+<div class="boot" role="status"><b>human shaped</b><p><i></i>Opening your session&hellip;</p></div>
+<div class="diag">
 <h1>Human Shaped in Zoom</h1>
 <dl id="facts"><dt>Status</dt><dd id="status">Starting</dd></dl>
 <pre id="log" hidden></pre>
+</div>
 <script src="https://appssdk.zoom.us/sdk.min.js"></script>
 <script src="/assets/platform.js?v=20261210z7"></script>
-<script src="/assets/hub-config.js?v=20261208a"></script>
+<script src="/assets/hub-config.js?v=20261211h1"></script>
 <script>
 (async () => {
   const facts = document.getElementById('facts');

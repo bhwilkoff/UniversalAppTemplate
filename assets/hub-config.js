@@ -18,7 +18,11 @@ window.HUB = {
   googleProject: '1086485459450',
   // Making a Meet call first (meetings.space.created) is on for everyone:
   // Google verified the permission on December 8, 2026.
-  meetCreate: true
+  meetCreate: true,
+  // The Human Shaped Dev app's Production client ID in the Zoom Marketplace (public
+  // by design, shown on the app's credentials). Zoom's own link to open the app in a
+  // meeting uses it (plan page, Run in Zoom); it works once the app is published.
+  zoomClientId: '77F_xCB6STGnOGkrPENngA'
 };
 
 // One connection per page, shared by every script on it (AGENTS.md: "All
