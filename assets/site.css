@@ -4133,7 +4133,7 @@ html.stage-in-panel .stage-corner { display: none !important; }
   .room-stage-size { display: block; flex: none; align-self: flex-end; margin: var(--space-1-5) var(--space-2); font: 500 12px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: var(--space-1-5) var(--space-2-5); border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
 }
 /* The stage inside that page: the panel under it holds the reactions. */
-.addon-stage.is-embedded .stage-reacts, .addon-stage.is-embedded .stage-ready .stage-reacts { display: none !important; }
+html:not(.stage-in-zoom) .addon-stage.is-embedded .stage-reacts, html:not(.stage-in-zoom) .addon-stage.is-embedded .stage-ready .stage-reacts { display: none !important; }
 /* Inside Meet, the welcome's way in for a phone. */
 .room-phone { display: flex; align-items: center; justify-content: center; gap: 2vmin; margin-top: 4vmin; }
 .room-phone[hidden] { display: none; }
