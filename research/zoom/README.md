@@ -1615,3 +1615,35 @@ for every tick." The loop now takes ledger batches (How a tick works, above).
 - Next: one scripted meeting for the whole batch, host (cohort session,
   every tool) and iPad learner (No audio), then the fixes it finds, together.
 
+### Tick 57 (December 10, 2026, 5:37 to 5:47 PM): the batch meeting, host and iPad learner
+
+Meeting 768 4748 0171, room `zyl-dzjv-ssc`. Host muted on the preview;
+the iPad joined with No audio. Seen, in order:
+- Host: Sessions I lead (signed in from tick 54), "Week 1: (delete me) Past
+  session", the cohort panel.
+- **iPad learner (mobile): More > Apps > Human Shaped Dev opened the
+  cohort's own learner view** (the cohort's meeting is recognized): the
+  stage on top, the learner panel below (Show your work, Ask your leader,
+  the tour, Sign in as a member of this cohort), as a guest.
+- Host Next: Start the session → part 1 of 5: **the iPad's stage and panel
+  followed** ("Your plans from last week", Part 1 of 5); jump to part 5:
+  followed again.
+- **Ask your leader** from the iPad: the host's panel showed the question;
+  the iPad offered Take it back.
+- **Ask a question** (words) from the host's Tools: the iPad showed it in
+  the panel and on its own stage; the answer typed on the stage filled the
+  panel's box; **Send my answer: "Your answer is in. You can change it until
+  the question closes."**
+- Ended for all with Command-W and End meeting for all sent to Zoom alone
+  (Ben was working in Terminal and Chrome; nothing of his was raised). iPad
+  server stopped, Zoom quit there, diagnostics off.
+- Harness: a web field in Zoom takes typing without raising Zoom: focus it
+  through Accessibility (`axset`) and post the characters to Zoom's process
+  (`typepid`, scratch helpers); setting the value alone doesn't fire input.
+- **For batch E (fix together):** the mobile learner's stage scrolls away
+  when the keyboard opens (meant to stay pinned on top); a Zoom hint still
+  says "everyone who joins the activity" (Meet's words); after Ask everyone
+  the host's Tools still showed the form (check where the answers appear);
+  the iPad's copy sent no diagnostics (the add-on's log starts only after
+  its meeting code). Ledger: 7 rows moved to Works.
+
