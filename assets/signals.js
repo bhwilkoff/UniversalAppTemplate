@@ -44,6 +44,8 @@
   // then it opens the call in a new tab (C2, measured December 9, 2026). The
   // opener must stay, so no noopener.
   function wayBackLink(url, primary) {
+    // In Zoom, Zoom brings people back; Leave room is its own control.
+    if (root.HSZoomSide && root.HSZoomSide.active) { var z = el('div', 'actions'); z.appendChild(el('p', 'small', 'Choose Leave room in Zoom to come back now.')); return z; }
     var back = primary ? link('Back to the main call', 'primary', url, { rank: 3 }) : link('Back to the main call', 'outline', url);
     var code = (/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(url) || [])[1];
     if (code) back.addEventListener('click', function (e) { if (root.open('/back/?to=' + code, 'hs-back')) e.preventDefault(); });
@@ -149,7 +151,7 @@
     box.appendChild(el('p', null, v.because === 'time' ? 'The time in the rooms is up.' : 'Your leader is calling everyone back.'));
     var acts = el('div', 'actions');
     // Where to be outranks every other filled button (Controls in the panel, rule 12).
-    if (v.mainUrl) acts.appendChild(link('Back to the main call', 'primary', v.mainUrl, { rank: 3 }));
+    if (v.mainUrl && !(root.HSZoomSide && root.HSZoomSide.active)) acts.appendChild(link('Back to the main call', 'primary', v.mainUrl, { rank: 3 }));
     // In Zoom, Zoom closes its rooms and brings everyone back itself
     // (ADDON-DESIGN.md, "In Zoom", rule 10); a person can also leave early.
     else if (/[?&](in|from)=zoom(&|$)/.test(location.search)) acts.appendChild(el('p', 'small', window.HSZoomMobile ? 'Zoom brings everyone back when the rooms close, and closes this; reopen Human Shaped Dev there.' : 'Zoom brings everyone back when the rooms close, or choose Leave room in Zoom.'));

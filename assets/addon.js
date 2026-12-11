@@ -1343,7 +1343,10 @@
     box.appendChild(ul);
     var status = el('p', 'small'); status.setAttribute('role', 'status'); status.textContent = keep;
     box.appendChild(status);
-    if (SL) box.appendChild(SL.box({
+    // In Zoom a room shows its screen with Zoom's own Share (an app can't
+    // open the sharing window there).
+    if (SL && ZOOM) box.appendChild(el('p', 'small', 'To show your screen, press Share at the bottom of Zoom.'));
+    else if (SL) box.appendChild(SL.box({
       sharing: sharing, canShare: !!(g.breakout && !g.ended_at),
       url: function (id) { return SL.shareUrl(location.origin, { screen: id, name: g.name, cohort: S.cohort.slug, session: S.session.number, group: g.id }); },
       set: function (id) {
