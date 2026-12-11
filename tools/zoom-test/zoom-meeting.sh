@@ -44,11 +44,19 @@ pc)
     sleep 5
   done; sleep 2
   python3 "$WIN" click Zoom 560 479 --title "Zoom Meeting" 2>/dev/null; sleep 10
-  # Admit: the waiting row must be on screen and selected; Space admits (Zoom ignores a press on Admit).
-  for i in 1 2 3 4 5; do
+  # Admit (measured December 11, 2026): the Waiting room group starts collapsed. Expand it with a
+  # position press on its header, then press Admit at the button's centre (Space on the row did not admit).
+  for i in 1 2 3 4 5 6; do
     tree | grep -q "Participants list" || { "$T/keymod" $Z 32 cmd; sleep 3; }
-    tree | grep -q "press space to admit" || { sleep 4; continue; }
-    "$T/keypid" $Z 125; "$T/keypid" $Z 126; "$T/keypid" $Z 49; sleep 6
+    A=$(tree | grep -E "AXButton \[[0-9]+,[0-9]+ [0-9]+x[0-9]+\] Admit$" | head -1)
+    if [ -z "$A" ]; then
+      H=$(tree | grep -E "AXStaticText \[[0-9]+,[0-9]+ [0-9]+x[0-9]+\] Waiting room" | head -1)
+      [ -z "$H" ] && { sleep 4; continue; }
+      HX=$(echo "$H" | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)\].*/\1/'); HY=$(echo "$H" | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)\].*/\2/')
+      "$T/axat" $Z $((HX+50)) $((HY+9)) press >/dev/null 2>&1; sleep 2; continue
+    fi
+    X=$(echo "$A" | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)\].*/\1/'); Y=$(echo "$A" | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)\].*/\2/')
+    "$T/axat" $Z $((X+27)) $((Y+13)) press >/dev/null 2>&1; sleep 25
     tree | grep -q "Participants (2)" && break
   done
   tree | grep -oE "Participants \([0-9]+\)" | head -1
