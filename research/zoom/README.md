@@ -2033,3 +2033,29 @@ the PC. No new Zoom behavior seen this tick.
   a membership or ownership check, and decide revoke, keep with a stated
   reason, or fix; the search-path four are cheap to pin. Z14b item.
 
+### Tick 75 (December 11, 2026, 7:40 AM): advisor triage, first changes
+
+- Read each of the 17 anonymous-callable owner-run functions. **10 do not look
+  at the caller**: four time-poll functions (public by design, answer rights
+  held by a secret), `public_apps`, `public_showcases`, `public_credential`
+  (published listings), `is_cohort_call` (the no-account add-on needs it),
+  `exchange_video_known` (granted to `anon` on purpose in three migrations;
+  a yes/no on whether a Drive file id is known, no caller found in the site
+  code, so left and noted). **7 check the caller** (exchange and the posting
+  functions).
+- **Changed (applied to the live hub and written as
+  `20261211100000_exchange_functions_signed_in_only.sql`):** anonymous execute
+  revoked on `cohort_exchanges`, `add_exchange_post`, `react_to_exchange_post`,
+  `remove_exchange_post`, `start_exchange`. Every page that calls them first
+  finds a session (read in `exchange-list.js`, `exchange.js`,
+  `exchange-new.js`). Verified by `has_function_privilege`: anon false,
+  authenticated true on all five; `exchange`, `my_exchanges`, `time_poll`
+  untouched. Undo: grant execute to anon.
+- **Not done:** the policy suite (`supabase/tests/test_policies.py`) was not run,
+  because it needs `pgserver` and `psycopg2-binary` from PyPI; no test I could
+  find pins anonymous access to these five. **Not seen** in a real signed-in
+  exchange post after the change; the next real use will show it.
+- Still to triage: the 76 signed-in-callable owner-run functions (most are
+  the site's own verbs), the 78 table policies the advisor flags for `anon`,
+  the 4 mutable search paths, and `pg_net` in the public schema.
+
