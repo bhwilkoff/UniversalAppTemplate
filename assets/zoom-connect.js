@@ -51,10 +51,10 @@
     });
     return;
   }
-  button.addEventListener('click', function () {
+  function go() {
     button.disabled = true;
     status.textContent = 'Connecting your Drive…';
-    window.MyDrive.connect({}).then(function () {
+    return window.MyDrive.connect({}).then(function () {
       var t = window.MyDrive.shareable(window.MyDrive.current());
       if (!t) throw new Error('Google gave more than Drive, so nothing was sent.');
       var body = { google: { token: t.token, expires_in: Math.round((t.expires - Date.now()) / 1000), scope: t.scope, email: t.hint || '' } };
@@ -67,5 +67,9 @@
       button.disabled = false;
       status.textContent = (e && e.message) || 'Drive did not connect.';
     });
-  });
+  }
+  button.addEventListener('click', go);
+  // Try on its own first: a browser already signed in to Google may hand the
+  // token over with no press at all; when it asks for a press, the button is here.
+  setTimeout(function () { if (!button.hidden && !button.disabled) { status.textContent = 'Connecting your Drive…'; go().then(null, function () {}); } }, 400);
 })();

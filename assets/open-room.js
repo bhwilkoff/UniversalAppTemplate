@@ -563,6 +563,21 @@
         b3.addEventListener('click', function () { location.href = '/addon/?in=zoom&lead=1'; });
         var ul3 = el('ul', 'open-session-list'); li3.appendChild(b3); ul3.appendChild(li3); wrap.appendChild(ul3);
       }
+      // The session this device opened last, one tap away (Drive connects in the
+      // browser, then it opens: no list to read). In Zoom this is the quick path
+      // (Ben, December 11, 2026).
+      if (IN_ZOOM && window.MyDrive && !drive && held && held.id && window.HSZoomRoom && window.HSZoomRoom.isHost()) {
+        wrap.insertBefore(btn('Open ' + (held.name ? held.name.replace(/\.humanshaped$/i, '') : 'my last session'), 'primary', function () {
+          said.textContent = 'Opening ' + (held.name || 'your session') + '…';
+          window.MyDrive.connect().then(function (token) {
+            return window.MyDrive.open(token, held.id).then(function (sess) {
+              var f = { id: held.id, name: held.name || '' }, k = keep(sess, f, false);
+              plan = k.plan; talk = k.talk || (plan ? '' : R.STARTER); slidesKey = null;
+              readAt = Date.now(); said.textContent = ''; begin();
+            });
+          }).then(null, function (e) { said.textContent = (e && e.message) || 'The session did not open.'; });
+        }), wrap.children[1] || null);
+      }
       if (window.MyDrive && !drive) wrap.insertBefore(btn('Show my Drive sessions', 'outline', function () {
         said.textContent = 'Reading your Drive…';
         window.MyDrive.connect().then(function (token) { return window.MyDrive.list(token).then(function (l) {
@@ -2403,10 +2418,8 @@
     function buildYours() {
       var pane = paneFor('yours');
       yoursName = el('div'); pane.appendChild(yoursName); drawYoursName();
-      var g = el('div', 'p2-group');
-      g.appendChild(el('h2', null, 'Run your own'));
-      g.appendChild(el('p', 'small', /[?&](in|from)=zoom(&|$)/.test(location.search) ? 'Free in a Zoom meeting or any Google Meet call.' : 'Free in any Google Meet call, from Activities.'));
-      pane.appendChild(g);
+      // No promotion while someone is here to learn (Ben, December 11, 2026:
+      // "not a good look"): Run your own lives on the end card only.
       pane.appendChild(links());
     }
     function buildReactions() {

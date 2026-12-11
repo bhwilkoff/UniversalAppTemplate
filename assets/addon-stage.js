@@ -172,7 +172,8 @@
       // Anyone who can still answer gets the choices as buttons, in their own
       // order, with the counts beside them once shown (Week 2: a question
       // planned with its results showing drew only bars, and nobody could answer).
-      var pickable = view.answerable && ['choice', 'scale', 'multi'].indexOf(view.kind) >= 0 && (view.choices || []).length;
+      // One place to answer (Ben, December 11, 2026): a choice, a scale, a set, or words are answered in the panel; the stage shows the question and, once answered, how everyone has.
+      var pickable = false;
       // A sort's cards are drawn by drawSort, never as a list of choices.
       var sorting = view.kind === 'sort';
       var byLabel = {};
@@ -229,7 +230,8 @@
       if (!ap.dataset.base) ap.dataset.base = ap.textContent;
       // Only a learner who can answer reads a line here: that their answer is
       // in, or, for an order (answered in the panel), where to answer.
-      var inPanel = view.answerable && view.kind === 'rank' && !saved;
+      var inPanel = view.answerable && ['rank', 'choice', 'scale', 'multi', 'short', 'words'].indexOf(view.kind) >= 0 && !saved;
+      if (inPanel && view.kind !== 'rank') ap.dataset.base = 'Answer in your Human Shaped panel.'; else if (inPanel) ap.dataset.base = 'Put these in order in your Human Shaped panel.';
       ap.textContent = view.answerable && saved ? (count && count.early ? 'Your answer is in. Here is how everyone has answered so far.' : 'Your answer is in. You can change it until the question closes.') : ap.dataset.base;
       ap.classList.toggle('is-in', !!(view.answerable && saved));
       ap.hidden = !((view.answerable && saved) || inPanel);
@@ -802,7 +804,7 @@
   // A question in their own words, typed on the stage.
   function drawWriting() {
     var box = $('[data-stage-write]');
-    var on = view.answerable && (view.kind === 'short' || view.kind === 'words');
+    var on = false; // answered in the panel only
     box.hidden = !on;
     if (!on) { box.replaceChildren(); box.dataset.id = ''; return; }
     if (box.dataset.id === view.id && box.contains(document.activeElement)) return;

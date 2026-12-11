@@ -1030,12 +1030,12 @@
   function checkKicker(v) {
     if (!v) return '';
     if (v.rerun) return 'Asked again: how have the answers moved?';
-    if (v.answerable && ['choice', 'scale', 'multi'].indexOf(v.kind) >= 0) return v.kind === 'multi' ? 'Choose any that fit' : 'Choose your answer';
+    if (v.answerable && ['choice', 'scale', 'multi'].indexOf(v.kind) >= 0) return 'Answer in your panel';
     if (v.kind === 'dot') return v.answerable ? (v.points > 1 ? 'Put up to ' + v.points + ' dots on it' : 'Put your dot on it') : '';
     if (v.kind === 'mark') return v.answerable ? (v.points > 1 ? 'Draw up to ' + v.points + ' marks on it' : 'Draw your mark on it') : '';
     if (v.kind === 'sort') return v.answerable && !v.count ? 'Sort each card into a pile' : '';
     if (!v.slide || v.doc) return '';
-    return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Write here or in your panel' : 'The question';
+    return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Answer in your panel' : 'The question';
   }
 
   // What a learner sees (ADDON-DESIGN.md, "Learners see", December 3, 2026).

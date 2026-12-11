@@ -566,11 +566,11 @@ test('a blocked window is noticed', () => {
 
 test('beside a slide, the question half says it is the question', () => {
   const slide = { text: '# x', at: 0 };
-  assert.equal(lib.checkKicker({ kind: 'short', answerable: true, slide }), 'Write here or in your panel');
-  assert.equal(lib.checkKicker({ kind: 'words', answerable: true, slide }), 'Write here or in your panel');
+  assert.equal(lib.checkKicker({ kind: 'short', answerable: true, slide }), 'Answer in your panel');
+  assert.equal(lib.checkKicker({ kind: 'words', answerable: true, slide }), 'Answer in your panel');
   assert.equal(lib.checkKicker({ kind: 'short', answerable: false, slide }), 'The question');
-  assert.equal(lib.checkKicker({ kind: 'choice', answerable: true, slide }), 'Choose your answer');
-  assert.equal(lib.checkKicker({ kind: 'multi', answerable: true }), 'Choose any that fit');
+  assert.equal(lib.checkKicker({ kind: 'choice', answerable: true, slide }), 'Answer in your panel');
+  assert.equal(lib.checkKicker({ kind: 'multi', answerable: true }), 'Answer in your panel');
   assert.equal(lib.checkKicker({ kind: 'short', answerable: true }), '');
   assert.equal(lib.checkKicker({ kind: 'short', answerable: true, slide, doc: { url: 'https://a.b/' } }), '');
   assert.equal(lib.checkKicker({ kind: 'choice', rerun: true, answerable: true }), 'Asked again: how have the answers moved?');

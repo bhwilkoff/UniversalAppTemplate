@@ -1033,8 +1033,10 @@ not Meet's side panel plus a main stage everyone shares.
    never as a new row above the panel.
 7. **The name starts filled in** from Zoom's `screenName`, kept on that
    device only, the same way a typed name is.
-8. **Words say where it runs:** in Zoom, "Run your own" reads "Free in a
-   Zoom meeting or any Google Meet call."
+8. **Words say where it runs:** in Zoom, the end card's "Run your own"
+   reads "These tools are free in a Zoom meeting or any Google Meet call."
+   (Ben, December 11, 2026: a learner's panel never carries "Run your own"
+   while a session runs; it is for the end card only, on every platform.)
 9. **The host invites everyone in** with **Invite everyone in Zoom** under
    Bring people in (People tab, the host's only), which sends Zoom's own invitation
    (`sendAppInvitationToAllParticipants`). People with the Zoom app get it as
@@ -1088,3 +1090,20 @@ not Meet's side panel plus a main stage everyone shares.
     expanded on a computer. Collaborate (each desktop person's own synced
     stage) is left for later: desktop only, never in breakout rooms, and it
     needs Zoom's app review.
+
+## One place to answer, and no promotion while people learn (Ben, December 11, 2026)
+
+1. **A learner answers in the panel, once.** A choice, a scale, a set of
+   choices, or written words is answered only in the panel (Ben: "Shouldn't
+   there be only one place to answer the question?"). The stage shows the
+   question large, and after the learner has answered, how everyone has; it
+   carries no answer box and no answer buttons for those kinds, and its line
+   reads "Answer in your panel". A dot, a mark, and a sort need their picture,
+   so they stay answered on the stage; an order stays in the panel.
+2. **"Run your own" is on the end card only.** A learner's panel never carries
+   it while a session runs ("not a good look"), on every platform.
+3. **In Zoom, a leader opens a Drive session from Zoom first.** The lobby offers
+   the session this device opened last as one button (Drive connects in the
+   browser, the session opens); Show my Drive sessions lists the rest. The
+   planning page's Run in Zoom starts the meeting and opens the app; sending a
+   session to a meeting already open by typing a code sits under a disclosure.
