@@ -220,6 +220,8 @@ features to establish parity between Google Meet and Zoom?"
 
 ## Waiting on Ben
 
+- **The iPad is Ben's again** (December 10, 7:12 PM: "can you stop iPad testing and keep going on the other backlog tasks? I'd like to use my iPad."). No iPad tests until he hands it back; learner checks use the Mac (a second Zoom copy) or wait.
+
 - **The Windows PC's Zoom is stuck updating** (since 4:18 PM, December 10):
   its updater window sits at "Installing updates" and Zoom's program is
   gone from its folder; the PC is locked, which may be what holds it.
