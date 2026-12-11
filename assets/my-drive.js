@@ -129,11 +129,16 @@
   function remember(t) {
     held = t;
     try { root.sessionStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {}
+    // Collaborate runs a second copy of the app in Zoom's sidebar, which has
+    // its own session storage: the token waits in local storage for it.
+    if (inZoomApp()) try { root.localStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {}
     share(t);
   }
+  function inZoomApp() { return !!(root.HSZoomHandoff && root.HSZoomHandoff.active()); }
   function recall() {
     if (held) return held;
     try { var t = JSON.parse(root.sessionStorage.getItem(STORE) || 'null'); if (t && t.token && t.expires > Date.now() + 60000) held = t; } catch (e) {}
+    if (!held && inZoomApp()) try { var z = JSON.parse(root.localStorage.getItem(STORE) || 'null'); if (z && z.token && z.expires > Date.now() + 60000) held = z; } catch (e) {}
     return held;
   }
   function usable(opt) { var t = recall(); return !!(t && t.expires > Date.now() + 60000 && (!(opt && opt.install) || t.install) && (!(opt && opt.meet) || t.meet) && (!(opt && opt.calendar) || t.calendar)); }
@@ -286,7 +291,7 @@
     return fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(t.token))
       .then(function (r) { return r.ok; }, function () { return true; })
       .then(function (ok) {
-        if (!ok) { held = null; try { root.sessionStorage.removeItem(STORE); } catch (e) {} unshare(); }
+        if (!ok) { held = null; try { root.sessionStorage.removeItem(STORE); root.localStorage.removeItem(STORE); } catch (e) {} unshare(); }
         return ok;
       });
   }
