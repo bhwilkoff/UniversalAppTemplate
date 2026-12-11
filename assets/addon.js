@@ -2656,6 +2656,7 @@
       db: db, mount: $('[data-breakouts]'), cohort: S.cohort, session: S.session, signals: S.signals, nameOf: nameOf,
       // In Zoom, the host's own Zoom rooms (assets/zoom-rooms.js via zoom-side.js).
       zoom: ZOOM ? function () { return window.HSZoom && window.HSZoom.host ? window.HSZoom : null; } : null,
+      inZoom: ZOOM,
       // The Zoom participant each person's copy reported (presence zp).
       zoomIdOf: function (id) { var p = (S.presence || {})[id]; p = Array.isArray(p) ? p[0] : p; return p && p.zp || null; },
       meId: S.me.id, requests: function () { return S.requests || []; },

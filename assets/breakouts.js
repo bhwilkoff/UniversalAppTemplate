@@ -508,6 +508,7 @@
       // In a Zoom meeting the rooms are Zoom's own: one per group, made first,
       // each passed as its room's address (research/zoom, Z19d step 3).
       var Zr = o.zoom ? o.zoom() : null, zoomMade = null;
+      if (o.inZoom && !Zr) { status('Zoom’s host must also be the one who sends people to breakout rooms. Make this leader co-host in Zoom’s participant list.'); return; }
       var fixedRooms = !Zr && !!stable().length, fellBack = false;
       var calls = Zr ? Zr.breakouts(rooms.length).then(function (m) {
         zoomMade = m;
