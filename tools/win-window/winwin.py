@@ -110,6 +110,18 @@ function Windows-Of($proc, $title) {
     ($r.R - $r.L) -gt 80 -and ($r.B - $r.T) -gt 60 -and (-not $title -or [WW]::Title($_) -like "*$title*")
   }
 }
+# The deepest child window under a screen point: a browser panel inside an app
+# (Zoom Apps) draws in a child, and it takes a posted click only there.
+function Deep-Child($h, $sx, $sy) {
+  for ($i = 0; $i -lt 8; $i++) {
+    $pt = New-Object WW+PT; $pt.X = $sx; $pt.Y = $sy
+    [void][WW]::ScreenToClient($h, [ref]$pt)
+    $c = [WW]::ChildWindowFromPointEx($h, (New-Object System.Drawing.Point($pt.X, $pt.Y)), 0)
+    if ($c -eq [IntPtr]::Zero -or $c -eq $h) { break }
+    $h = $c
+  }
+  return $h
+}
 """
 
 
@@ -195,12 +207,53 @@ def cmd_click(a):
 $h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
 if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
 $r = New-Object WR; [void][WW]::GetWindowRect($h, [ref]$r)
-$pt = New-Object WW+PT; $pt.X = $r.L + {a.x}; $pt.Y = $r.T + {a.y}
+$sx = $r.L + {a.x}; $sy = $r.T + {a.y}
+$h = Deep-Child $h $sx $sy
+$pt = New-Object WW+PT; $pt.X = $sx; $pt.Y = $sy
 [void][WW]::ScreenToClient($h, [ref]$pt)
 $l = [IntPtr](($pt.Y -shl 16) -bor ($pt.X -band 0xFFFF))
 [void][WW]::PostMessage($h, 0x0201, [IntPtr]1, $l); Start-Sleep -Milliseconds 80
 [void][WW]::PostMessage($h, 0x0202, [IntPtr]0, $l)
 "CLICKED $($pt.X),$($pt.Y)" | Out-File -Encoding utf8 $out
+""")
+    print(r.stdout.strip())
+
+
+def cmd_move(a):
+    """A pointer move to (x, y) in the window's own picture, posted to that
+    window: shows a toolbar that appears on hover (Zoom's meeting controls)."""
+    r, _ = interactive(WIN32 + f"""
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$r = New-Object WR; [void][WW]::GetWindowRect($h, [ref]$r)
+$sx = $r.L + {a.x}; $sy = $r.T + {a.y}
+$h = Deep-Child $h $sx $sy
+$pt = New-Object WW+PT; $pt.X = $sx; $pt.Y = $sy
+[void][WW]::ScreenToClient($h, [ref]$pt)
+$l = [IntPtr](($pt.Y -shl 16) -bor ($pt.X -band 0xFFFF))
+[void][WW]::PostMessage($h, 0x0200, [IntPtr]0, $l)
+"MOVED $($pt.X),$($pt.Y)" | Out-File -Encoding utf8 $out
+""")
+    print(r.stdout.strip())
+
+
+def cmd_type(a):
+    """Type text into the control at (x, y): a click there to focus it, then each
+    character posted (WM_CHAR) to the deepest child window under the point."""
+    text = a.text.replace("'", "''")
+    r, _ = interactive(WIN32 + f"""
+$h = Windows-Of '{a.proc}' '{a.title or ''}' | Select-Object -First 1
+if (-not $h) {{ 'NOWINDOW' | Out-File -Encoding utf8 $out; return }}
+$r = New-Object WR; [void][WW]::GetWindowRect($h, [ref]$r)
+$sx = $r.L + {a.x}; $sy = $r.T + {a.y}
+$h = Deep-Child $h $sx $sy
+$pt = New-Object WW+PT; $pt.X = $sx; $pt.Y = $sy
+[void][WW]::ScreenToClient($h, [ref]$pt)
+$l = [IntPtr](($pt.Y -shl 16) -bor ($pt.X -band 0xFFFF))
+[void][WW]::PostMessage($h, 0x0201, [IntPtr]1, $l); Start-Sleep -Milliseconds 80
+[void][WW]::PostMessage($h, 0x0202, [IntPtr]0, $l); Start-Sleep -Milliseconds 150
+foreach ($ch in '{text}'.ToCharArray()) {{ [void][WW]::PostMessage($h, 0x0102, [IntPtr][int]$ch, [IntPtr]1); Start-Sleep -Milliseconds 25 }}
+"TYPED" | Out-File -Encoding utf8 $out
 """)
     print(r.stdout.strip())
 
@@ -223,6 +276,8 @@ def main():
         if n == "shot": p.add_argument("out")
         if n == "press": p.add_argument("name")
         if n != "list": p.add_argument("--title")
+    p = sub.add_parser("move"); p.add_argument("proc"); p.add_argument("x", type=int); p.add_argument("y", type=int); p.add_argument("--title")
+    p = sub.add_parser("type"); p.add_argument("proc"); p.add_argument("x", type=int); p.add_argument("y", type=int); p.add_argument("text"); p.add_argument("--title")
     p = sub.add_parser("open"); p.add_argument("url")
     a = ap.parse_args()
     # A locked session still draws an app's own window and takes UI
@@ -234,7 +289,7 @@ def main():
         print(("LOCKED" if is_locked else "UNLOCKED") + ", reachable"); return 2 if is_locked else 0
     if is_locked:
         print("(the PC is locked; reading only the app's own window)", file=sys.stderr)
-    return {"click": cmd_click, "list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
+    return {"click": cmd_click, "move": cmd_move, "type": cmd_type, "list": cmd_list, "shot": cmd_shot, "names": cmd_names, "press": cmd_press, "open": cmd_open}[a.cmd](a) or 0
 
 
 if __name__ == "__main__":
