@@ -4127,6 +4127,8 @@ html.stage-in-panel .stage-corner { display: none !important; }
 @media (max-width: 47.99rem) {
   .room-page { display: flex; flex-direction: column; }
   .room-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: 45dvh; }
+  /* In Zoom the panel is the only place to answer, and a guest's window is short (measured December 11, 2026: 130px left for it), so the stage gives way. */
+  .in-zoom:not(.zoom-mobile) .room-stage { max-height: 32dvh; }
   .room-page.is-big .room-stage { aspect-ratio: auto; height: 72dvh; max-height: none; }
   .room-panel { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); }
   /* Under the stage, never over it: the stage's own clock pill sits at its top right. */

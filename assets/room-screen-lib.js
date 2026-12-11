@@ -92,6 +92,11 @@
         if (win && !win.closed) { try { win.postMessage({ type: MESSAGE, screen: sharing, stop: true }, root.location.origin); } catch (e) {} }
         Promise.resolve(o.clear(sharing)).then(o.redraw, o.redraw);
       }));
+    } else if (o.inZoom) {
+      var z = document.createElement('p'); z.className = 'small';
+      z.textContent = 'Use Zoom’s Share at the foot of the window to show your screen in the room.';
+      wrap.appendChild(z);
+      return wrap;
     } else if (o.canShare) {
       acts.appendChild(PC.b('Share our screen', 'outline', function () {
         var s = root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : null;

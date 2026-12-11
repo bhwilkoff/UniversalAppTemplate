@@ -31,3 +31,8 @@ test('the board\'s library fonts and styles are allowed', () => {
   assert.ok(directive('font-src').includes('https://cdn.jsdelivr.net'));
   assert.ok(directive('style-src').includes('https://cdn.jsdelivr.net'));
 });
+
+test('models that run Python or R in the browser may compile WebAssembly (December 11, 2026: 23 of 78 models)', () => {
+  assert.ok(directive('script-src').includes("'wasm-unsafe-eval'"), "script-src needs 'wasm-unsafe-eval' for Pyodide and webR");
+  assert.ok(directive('worker-src').includes('blob:'), 'their workers start from blob: URLs');
+});

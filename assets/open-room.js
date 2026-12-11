@@ -996,7 +996,7 @@
       var SL = window.RoomScreenLib;
       if (!SL) return null;
       return SL.box({
-        sharing: b.screen, canShare: true,
+        sharing: b.screen, canShare: true, inZoom: IN_ZOOM,
         url: function (id) { return SL.shareUrl(location.origin, { screen: id, name: b.name, code: parentFor }); },
         set: function (id) { sendUp({ t: 'roomsScreen', screen: id }); },
         clear: function (id) { sendUp({ t: 'roomsScreen', screen: id, on: false }); },
@@ -1996,12 +1996,14 @@
       paste.value = st.text;
       paste.addEventListener('input', function () { st.text = paste.value; });
       var said = el('p', 'small'); said.setAttribute('role', 'status');
+      var zhost = el('p', 'small', 'Zoom’s host sends people to breakout rooms. Ask the host to send them, or to make you co-host in Zoom’s participant list.'); zhost.hidden = true;
       if (o.count) box.appendChild(o.count);
       box.appendChild(paste);
       // What the state says, on the card drawn last.
       function paint() {
         var v = st.view;
         if (!v) return;
+        zhost.hidden = !(IN_ZOOM && !(window.HSZoom && window.HSZoom.host));
         v.paste.hidden = !st.open; v.said.textContent = st.said; v.go.disabled = st.busy;
         v.retry.hidden = !st.missed || st.busy;
       }
@@ -2054,6 +2056,7 @@
         if (st.view) st.view.paste.focus();
       }));
       function launch(links, made) { delete senders[o.key]; st.said = ''; st.view = null; o.sent(links, made === true); }
+      if (IN_ZOOM) box.appendChild(zhost);
       box.appendChild(go); box.appendChild(said); box.appendChild(retry);
       st.view = { paste: paste, said: said, go: go, retry: retry };
       paint();
@@ -2387,7 +2390,10 @@
         li.appendChild(el('span', null, (p.name || 'Guest') + (p.id === you ? ' (you)' : '')));
         var at = places.filter(function (x) { return x.id === p.id; })[0];
         if (at && window.PanelControls.placePieces) li.appendChild(window.PanelControls.placePieces(A.placeLine({ open: true, at: at.at, roomName: at.room, showing: at.showing })));
-        if (p.id !== you) li.appendChild(btn(W.makeLeader, 'text', function () { send({ t: 'hand', to: p.id, name: p.name }); }));
+        if (p.id !== you) li.appendChild(btn(W.makeLeader, 'text', function () {
+          send({ t: 'hand', to: p.id, name: p.name });
+          if (IN_ZOOM) say('Zoom’s host must also be the one who sends people to breakout rooms. Make ' + (p.name || 'them') + ' co-host in Zoom’s participant list.');
+        }));
         ul.appendChild(li);
       });
       inRoom.appendChild(ul);

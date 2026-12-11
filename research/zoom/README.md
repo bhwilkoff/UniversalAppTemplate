@@ -2355,3 +2355,11 @@ window opens narrow; the layout follows its width).
   links in the default browser; in Chrome I can read and press the page, in Safari I
   can read through Accessibility and press links, as I did today). Not required.
 
+### Tick 84, December 11, 2026, 12:50 PM
+
+- Worker script policy gained `'wasm-unsafe-eval'` (Pyodide and webR models, 23 of 78; guard test added); deployed. Not yet seen running a Python or R model in a Zoom frame.
+- Real meeting, Mac host + PC guest, "Base Rates and Regression" (8 parts) opened from Zoom's own **Show my Drive sessions** with zero clicks in Safari (connect page auto-redirected): slides, model (Positive Test, Praise or Yell: runs on the host's stage, attribution shown), question (panel answer, results on stage), one-word question (guest typed "luck" in the panel, revealed on the stage), workbook (host: Save everyone's answers to my Drive).
+- Found: the guest's window leaves about 130px for the panel under the stage, so workbook fields sit below the fold. Stage now yields (max 32dvh) in Zoom on narrow windows.
+- Share our screen in a room (no window.opener) and Make leader to a non-host: honest Zoom wording instead of a dead control (open-room.js, room-screen-lib.js, test zoom-open-room-gaps).
+- Still shown after the Drive hand-off: "Connect Google Drive" on the host panel (record token not carried over). Open.
+
