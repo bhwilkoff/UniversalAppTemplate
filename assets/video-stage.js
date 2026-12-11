@@ -86,7 +86,7 @@
             if (state === 2 && Date.now() - ours > 1500) events.ownPause();
           },
           onAutoplayBlocked: function () { events.refused(); },
-          onError: function (e) { events.failed(e && e.data); }
+          onError: function (e) { console.log('[video] youtube error ' + (e && e.data)); events.failed(e && e.data); }
         }
       });
     }, function () { events.failed(); });

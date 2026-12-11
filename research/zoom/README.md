@@ -1756,3 +1756,22 @@ Meeting 721 6283 6852, room `zyz-knsh-xvl` (host muted, iPad No audio).
   (both Meet idioms); Put our board on the stage from a room.
 - Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
 
+### Tick 62 (December 10, 2026, 6:44 to 6:55 PM): room card in Zoom's words; timer seen; video blocked
+
+- Built: in a Zoom room the card says "To show your screen, press Share at
+  the bottom of Zoom." (no sharing window) and "Choose Leave room in Zoom to
+  come back now." (no Meet call link).
+- Meeting 751 5210 7906, room `zya-pary-kvm` (host muted, iPad No audio).
+  **Start a timer (2 min): the iPad's stage counted down (1:55).**
+- **Show a video (YouTube): the iPad's stage said "This video will not play
+  here. Open the video."** YouTube's player loads from `s.ytimg.com` and
+  plays from `googlevideo.com`, neither on the allow list. Added
+  `*.ytimg.com`, `*.googlevideo.com`, `www.youtube-nocookie.com`,
+  `*.youtube.com` (Saved); the stage now logs YouTube's error code. To
+  re-see next meeting.
+- Seen again: last meeting's "Come back to the main call" card and the old
+  instruction card still show on the learner's stage after End breakouts
+  and a new run (stale `live_signals` for the cohort); to fix: a new run in
+  a call clears the cohort's leftover cards.
+- Ended for all; iPad server stopped, Zoom quit there, diagnostics off.
+
