@@ -2181,3 +2181,32 @@ audio:
 - Not exercised: bookmark's effect, react, Questions for everyone, Share my
   screen, Make leader.
 
+### Tick 80 (December 11, 2026, 10:52 AM): the iPad as the mobile learner
+
+- **Passcode step done by Ben** (he was at the iPad). The device server then
+  ran. Lessons (also in memory): `hsd shot` returned a **stale image** (a
+  file from December 10) when the server was unhealthy, so take pictures with
+  `xcrun devicectl device capture screenshot` and use `hsd` for taps, press,
+  type, and `tree`; the server log's "HSD ready" can be an old line, so check
+  `hsd ping` answers `pong`; a dead server leaves taps doing nothing.
+- **Seen (T1), iPad:** Zoom home, Join, meeting ID typed (it remembers "Don't
+  connect to audio" and "Turn off my video"), the preview, Join. The iPad is
+  signed in as the *same account as the host*, so Zoom asks **"Reclaim host?"**:
+  press **Stay participant**. In the meeting the iPad showed the host's stage
+  full screen ("Displaying Ben Wilkoff's screen"); **More, Apps, Human Shaped
+  Dev** opened the app's own page on the iPad (stage on top, cohort panel
+  below, no sign-in), and the host's share floated as a small thumbnail.
+  **Ask your leader** from the iPad reached the host's panel ("A guest: Can I
+  see the plan from my iPad"). 3 participants.
+- **Reaction strip (unverified, not working yet):** the large stage beside the
+  panel hid its reactions (a rule for small previews). Pushed a Zoom-only flag
+  (`?zoom=1`, class `stage-in-zoom`; suite 1474) and refreshed both panels in
+  the call: no emoji strip appeared on the PC guest, only a tiny amber dot at
+  the stage foot. The strip rests at 35% opacity at `bottom: 2.4rem`; next:
+  read the stage frame's DOM with diagnostics.
+- **Left for Ben:** quitting Zoom on the iPad leaves iOS on a "Zoom Audio Call,
+  Call failed" screen with Cancel and Call Back; the device server is stopped
+  so I cannot tap Cancel.
+- Not seen: answering a question, propose and vote, or show your work on the
+  iPad; bookmark's effect on any device; Make leader.
+

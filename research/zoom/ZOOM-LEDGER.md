@@ -48,7 +48,7 @@ reason.
 | Learner's panel | Meet's side panel | Zoom side panel, the room page's panel | ✅ | ✅ | ⏳ | T1 tick 31 (iPad); one view, as a guest of an open room; T1 tick 77: a desktop guest opens the cohort panel through Zoom's invitation popup (stage beside it) |
 | Each person's stage, the main screen | Meet's main stage (activity) | Collaborate: the leader's copy becomes a meeting tab ("My Human Shaped Dev") showing the stage alone, full width; the leader's panel is Zoom's sidecar in the right panel; learners outside Collaborate see Zoom's share of that stage | leader ✅, desktop learner (share) ✅, mobile (share) ✅ | leader ✅ (stage tab + sidecar panel, tick 52); learners: the share carries the stage only, seen on the iPad (tick 53) | ⏳ (learners see, but can't act on, the stage) | T1 tick 49, 51, 52, 53; guests can't join Collaborate before publishing; mobile gets the share only |
 | A breakout room's page | the room's own Meet call | Zoom's breakout room, the room page with a `zz` code | ✅ | ✅ | ⏳ | T1 tick 27 (desktop), 31 (iPad) |
-| Phone and tablet | `/room/` in a browser (no add-on) | Zoom mobile app (installed app only) or `/room/` | ✅ | ✅ | ⏳ | T1 tick 29, 31; unpublished app installs only on its own account |
+| Phone and tablet | `/room/` in a browser (no add-on) | Zoom mobile app (installed app only) or `/room/` | ✅ | ✅ | ✅ (iPad) | T1 tick 29, 31; unpublished app installs only on its own account; T1 tick 80: the iPad asked the leader a question from its panel and the host's panel listed it |
 | Browser guest | Meet in a browser, add-on | Zoom Web App has no Apps; `/room/` link from People | ✅ | ✅ | n/a | Copy link, T1 tick 11 (old bar); People tab placement 🔨 tick 37 |
 
 ## Level 2. Verbs
@@ -85,7 +85,7 @@ reason.
 | Verb (ADDON-DESIGN) | Reach | Works | Parity | Tier and note |
 |---|---|---|---|---|
 | Follow the class: the part, what the stage and leader say | ✅ | ✅ | ⏳ | T1 tick 31 (open room); tick 57: the iPad's cohort panel and stage followed the host to part 1 and part 5 |
-| See the stage as the main screen | ❌ | ✅ (desktop guest) | ⏳ | T1 tick 76: a Windows desktop guest saw the leader's stage large and alone on Zoom's share, and it followed the host's Next to the next part within seconds (cohort session, Mac host). Zoom's phone and tablet apps still show only the host's tile (no Layers, tick 29), so ❌ for mobile |
+| See the stage as the main screen | ❌ | ✅ (desktop guest; iPad) | ⏳ | T1 tick 76: a Windows desktop guest saw the leader's stage large and alone on Zoom's share and it followed Next. T1 tick 80: the **iPad** (Zoom mobile, joined by the meeting ID) also saw it, full screen as "Ben Wilkoff's screen", and Apps, Human Shaped Dev opened the app's own page (stage on top, panel below) with the host's share as a floating thumbnail. Earlier "iPad sees only the host's tile" (tick 39) was before the stage was shared. |
 | Answer the open question in the panel (choices, words, scale, dot, mark, sort, order); Change my answer | ✅ | ✅ (words; desktop guest too) | ⏳ | T1 tick 57: the iPad sent a words answer; "Your answer is in. You can change it until the question closes."; other kinds T2; T1 tick 77: the PC guest answered an ad hoc question; "You answered" and Change my answer; the leader's Read the answers counted it |
 | Answer on the stage (press a choice, type, dot, mark, piles) | ✅ | ✅ (words) | ⏳ | T1 tick 57: the iPad's own stage showed the question and answer box, linked to the panel's |
 | See the answers after answering (own panel and own stage) | ✅ | ⏳ | ⏳ | panel T2; stage ❌ |
