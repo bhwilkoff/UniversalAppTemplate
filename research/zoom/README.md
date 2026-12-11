@@ -2210,3 +2210,30 @@ audio:
 - Not seen: answering a question, propose and vote, or show your work on the
   iPad; bookmark's effect on any device; Make leader.
 
+### Tick 81 (December 11, 2026, 11:33 AM): the reaction strip found and fixed; reactions from the PC and the iPad
+
+- **Cause found with a real-Chrome harness** (the stage page loaded inside a
+  same-origin parent, as the Zoom panel loads it: `tools/board/zoom-strip-check.mjs`):
+  the strip existed (12 buttons) but was `display: none` from two rules: the
+  small-preview rule (`html.stage-in-panel ...`) and
+  `.addon-stage.is-embedded .stage-reacts`. Both now except `html.stage-in-zoom`
+  (set only when the panel loads the stage with `?zoom=1`, Zoom only). The check
+  passes with the fix and **fails without it** (seen). Suite 1474.
+- **Seen (T1), open room mode** (the host's app opened in the open-room view
+  this tick, with the stage on): the PC guest's panel has the emoji row and
+  Agree, Not sure, Disagree; the PC pressed a heart and Agree; the host's
+  stage, the PC's stage, and later the iPad's all drew the **stance bar**
+  ("Agree 1", then "Agree 1, Not sure 1" after the iPad's press) and the host's
+  panel read "2 open". The iPad joined through the app (More, Apps, Human Shaped
+  Dev) and showed its name as **iPad learner** here (open room reads Zoom's
+  screen name; the cohort view says "A guest").
+- **Not yet seen:** the strip on the *cohort* large stage in a Zoom call (needs
+  the cohort session; this run opened the open-room view). Next tick.
+- **iPad end-of-test:** force-quitting Zoom with `devicectl process terminate`
+  while its call is active leaves iOS on "Zoom Audio Call, Call failed"; that
+  screen cannot be dismissed through the Zoom-target server (Cancel is
+  unreachable), so Ben dismissed the first one. Next time: Leave, wait, and do
+  not terminate Zoom.
+- Also: keyboard on the iPad's Join dialog moves everything; hide it with its
+  own key (bottom right) before tapping toggles; both toggles reset to off.
+
