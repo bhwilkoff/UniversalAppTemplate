@@ -2370,3 +2370,9 @@ window opens narrow; the layout follows its width).
 - **Unverified:** the guest's **Keep a copy** (pressed; nothing visible happened on screen, no download seen); the iPad on these parts (not run this tick); a Python or R model in a Zoom frame.
 - **Leftover in Ben's Drive to delete:** `What I noticed answers 2026-12-11.csv` (the connector cannot trash it).
 
+
+### Ben's three notes, December 11, 2026, 1:40 PM
+
+- **Full window for the PC guest:** `zoom-meeting.sh full` maximizes the guest's meeting window after joining; judge layout only at that size (the default 667-wide window distorts the stage and sidebar).
+- **No Save button:** with "Keep this session's record in its Drive file" on, the host panel collects a workbook's answers on every 15-second tick while it is open (and once after it closes) and puts them into the run's record; the Save everyone's answers button and the end-of-session warning appear only when keeping the record is off.
+- **One file, not CSVs:** workbook answers are now `workbooks` in the run record inside the `.humanshaped` file (by the name each person typed); the CSV remains only as the opt-out path. Not yet seen in a real meeting (suite and unit tests pass). The earlier CSV in Ben's Drive is a leftover to delete.

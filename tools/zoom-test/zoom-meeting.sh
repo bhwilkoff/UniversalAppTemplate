@@ -21,6 +21,13 @@ front() { osascript -e 'tell application "System Events" to get name of first pr
 tree() { ax tree $Z 2>&1; }
 
 case "${1:-}" in
+full)
+  # The PC guest's meeting window, maximized, so the stage and the sidebar are
+  # seen at the size a real attendee has (Ben, December 11, 2026). Needs the
+  # window to be at its default size (the maximize button is at 576,29).
+  export WIN_HOST="${WIN_HOST:-benwi@10.0.0.85}" WIN_KEY="${WIN_KEY:-$HOME/.ssh/tidbits_win}"
+  python3 "$WIN" click Zoom 576 29 --title "Zoom Meeting" | tail -1
+  ;;
 host)
   "$T/keymod" $Z 9 cmd ctrl; sleep 6
   ax press $Z "Audio, turn off, currently unmuted" >/dev/null; sleep 1

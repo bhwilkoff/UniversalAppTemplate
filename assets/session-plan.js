@@ -284,14 +284,22 @@
     return String(v);
   }
   function csvCell(v) { v = String(v == null ? '' : v); return /[",\n\r]/.test(v) || /^[=+\-@]/.test(v) ? '"' + (/^[=+\-@]/.test(v) ? "'" : '') + v.replace(/"/g, '""') + '"' : v; }
-  function answersCsv(all) {
+  // A workbook's answers as a table: the column labels, and one row per person.
+  function answersTable(all) {
     var cols = [];
     (all.blocks || []).forEach(function (b) {
       if (b.type === 'free' || b.type === 'choice') cols.push({ label: b.text, get: function (a) { return answerText(b, a[b.key]); } });
       if (b.type === 'table') cells(b).forEach(function (c) { cols.push({ label: c.label, get: function (a) { return a[b.key] ? a[b.key][c.k] || '' : ''; } }); });
     });
-    var rows = [['Name'].concat(cols.map(function (c) { return c.label; }))];
-    (all.people || []).forEach(function (p) { rows.push([p.name || 'Someone'].concat(cols.map(function (c) { return c.get(p.a || {}); }))); });
+    return {
+      columns: cols.map(function (c) { return c.label; }),
+      rows: (all.people || []).map(function (p) { return { name: p.name || 'Someone', cells: cols.map(function (c) { return c.get(p.a || {}); }) }; })
+    };
+  }
+  function answersCsv(all) {
+    var t = answersTable(all);
+    var rows = [['Name'].concat(t.columns)];
+    t.rows.forEach(function (r) { rows.push([r.name].concat(r.cells)); });
     return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
   function myCopy(w, a) {
@@ -328,7 +336,7 @@
     return w;
   }
 
-  var lib = { callWaiting: callWaiting, drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
+  var lib = { callWaiting: callWaiting, drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, answersTable: answersTable, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionPlan = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

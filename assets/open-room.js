@@ -58,7 +58,7 @@
   function mount(o) {
     var box = o.root.querySelector('[data-state="open"]');
     var room = null, you = null, F = null, frameRole = null, online = true, ended = false, stageOn = false;
-    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, tool = null, newSha = null, confirmEnd = false, watching = false;
+    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
     // file has only its own (Open rooms, rule 17; real call, December 4, 2026).
@@ -124,7 +124,12 @@
       myWork: function (u) { myWork = u; if (!u) myWorkTab = false; drawNow(); },
       places: function (p) { places = p || []; if (F && F.current() === 'people') drawPeople(); },
       wbMine: function (m) { wbMine = m; if (room && room.workbook && room.workbook.id === m.id) lastWb = { w: room.workbook, a: m.a }; drawNow(); },
-      wbAll: function (all) { keepAnswers(all); },
+      wbAll: function (all) {
+        if (rk && rk.keeper.on() && window.SessionPlan && window.SessionPlan.answersTable) {
+          RR.workbook(rk.rec, all.id, all.title, window.SessionPlan.answersTable(all), Date.now());
+          wbSaved = { id: all.id, record: true };
+        } else keepAnswers(all);
+      },
       talk: function (t) { roomDeck = t; drawNow(); drawTop(); drawSlides(); },
       mine: function (m) { mine = m; drawNow(); },
       ended: function () {
@@ -242,6 +247,14 @@
     function keepTick() {
       if (!rk) return;
       observe();
+      // A workbook's answers go into the run's record as they come in, and
+      // once more after it closes, so the one file holds them (Ben, December
+      // 11, 2026: not a separate file, and no button to press).
+      var wb0 = room && room.workbook;
+      if (isHost() && wb0 && room.wbCount && rk.keeper.on() && (wb0.open || wbFinal !== wb0.id)) {
+        if (!wb0.open) wbFinal = wb0.id;
+        send({ t: 'wbCollect', auto: true });
+      }
       put(RUN, JSON.stringify({ code: o.code, file: runFile(), rec: rk.rec }));
       var w = rk.keeper.tick(rk.rec, Date.now());
       if (w) w.catch(function () {});
@@ -1370,8 +1383,8 @@
       var w = room.workbook, box = el('section', 'p2-group open-workbook');
       box.appendChild(el('h2', null, w.title));
       box.appendChild(el('p', 'small', L.counted(room.wbCount || 0, 'person has answered', 'people have answered') + (w.open ? '' : '. Closed.')));
-      box.appendChild(btn('Save everyone’s answers to my Drive', 'outline', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
-      if (wbSaved && wbSaved.id === w.id) box.appendChild(out('Open the answers in Drive', 'https://drive.google.com/file/d/' + wbSaved.file + '/view', 'text'));
+      if (!(rk && rk.keeper.on())) box.appendChild(btn('Save everyone’s answers to my Drive', 'outline', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
+      if (wbSaved && wbSaved.file && wbSaved.id === w.id) box.appendChild(out('Open the answers in Drive', 'https://drive.google.com/file/d/' + wbSaved.file + '/view', 'text'));
       box.appendChild(btn(w.open ? 'Close it' : 'Open it again', 'text', function () { send(w.open ? { t: 'workbook', close: true } : { t: 'workbook', open: true }); }));
       pane.appendChild(box);
     }
@@ -2413,7 +2426,7 @@
       var end = el('div', 'p2-group open-end');
       pane.appendChild(end);
       var wb = room && room.workbook;
-      if (wb && room.wbCount && !(wbSaved && wbSaved.id === wb.id)) {
+      if (wb && room.wbCount && !(rk && rk.keeper.on()) && !(wbSaved && wbSaved.id === wb.id)) {
         end.appendChild(el('p', 'small', L.counted(room.wbCount, 'person’s', 'people’s') + ' answers to ' + wb.title + ' are not saved. Ending erases them.'));
         end.appendChild(btn('Save everyone’s answers to my Drive', 'outline', function () { say('Collecting the answers…'); send({ t: 'wbCollect' }); }));
       }

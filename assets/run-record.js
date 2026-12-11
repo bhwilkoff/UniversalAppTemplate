@@ -34,7 +34,7 @@
     return {
       id: o.id || 'run-' + at.toString(36) + '-' + Math.random().toString(36).slice(2, 6),
       v: 1, title: clip(o.title, 120), startedAt: iso(at),
-      names: [], here: [], parts: [], asks: [], boards: [], rooms: [], works: []
+      names: [], here: [], parts: [], asks: [], boards: [], rooms: [], works: [], workbooks: []
     };
   }
 
@@ -172,6 +172,24 @@
       var a = j[0][0], b = j[j.length - 1][1];
       return { name: p.name, line: b == null ? 'From ' + at(a) : at(a) + ' to ' + at(b) };
     });
+  }
+
+
+  // A workbook's answers, as the host collected them (a table from
+  // SessionPlan.answersTable): kept by the name each person typed, one entry
+  // per workbook, replaced when collected again.
+  function workbook(rec, id, title, table, now) {
+    if (!rec || !table) return rec;
+    rec.workbooks = rec.workbooks || [];
+    var e = { id: String(id || '').slice(0, 80), title: clip(title, 120), m: minute(rec, now || Date.now()), columns: table.columns.slice(0, 40).map(function (c) { return clip(c, 200); }), people: [] };
+    table.rows.slice(0, 300).forEach(function (r) {
+      var by = who(rec, r.name);
+      e.people.push({ by: by, a: r.cells.slice(0, 40).map(function (c) { return clip(c, 1000); }) });
+    });
+    var i = -1;
+    rec.workbooks.forEach(function (x, k) { if (x.id === e.id) i = k; });
+    if (i >= 0) rec.workbooks[i] = e; else rec.workbooks.push(e);
+    return rec;
   }
 
   function finish(rec, now) { if (rec && !rec.endedAt) rec.endedAt = iso(now || Date.now()); return rec; }
@@ -322,7 +340,7 @@
       .slice().sort(function (a, b) { return when(b.startedAt) - when(a.startedAt); }).map(function (r) { return summary(r, now); });
   }
 
-  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, meet: meet, came: came, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
+  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, workbook: workbook, meet: meet, came: came, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RunRecord = lib;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);
