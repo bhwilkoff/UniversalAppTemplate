@@ -4914,3 +4914,13 @@ html.in-zoom [data-open-panels] { display: none !important; }
 
 .in-zoom .open-session-bar .open-check { flex: 0 0 auto; white-space: nowrap; font-size: 12px; gap: 6px; }
 .in-zoom .open-session-bar .open-check input { width: 16px; height: 16px; }
+
+/* The slide editor's one quiet way to the words behind the slides (menu, not a peer toggle). */
+.studio-more { position: relative; }
+.studio-more > summary { list-style: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.studio-more > summary::-webkit-details-marker { display: none; }
+.studio-more > summary svg { width: 18px; height: 18px; fill: currentColor; }
+.studio-more[open] > summary { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.studio-more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 12rem; padding: 4px; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); box-shadow: var(--shadow-control); }
+.studio-more-menu .studio-view-btn { width: 100%; height: 34px; text-align: left; padding: 0 10px; }
+.studio-view-btn.is-back { border: 1px solid var(--rule); }

@@ -75,3 +75,7 @@ Pressing it opens the slide editor on the leader's stage tab: slide navigation, 
 ## Left
 
 S5 (the first-time coach mark; not reproduced since the tour was marked seen), S6 (sort with twelve cards), the expanded layout after a stage reload, and Zoom's own first-click-focuses behaviour on the stage tab.
+
+## The slide editor (December 11, 2026, later)
+
+Ben: "Why doesn't the editor show correctly? We should never have to edit slides as plain text." Tested again in Zoom, on the slide itself: a click on the subtitle puts a box exactly over that line, typing lands there, Two columns re-lays the slide, and undo returns it. The earlier "merged box" was my own typing replacing the title's text, and I had used the Text view only because the first click on the stage tab, after using the sidebar, is swallowed by Zoom's window focus. The Slide/Text segmented control invited that, so Text is now one step away in a menu ("Edit as text (advanced)", with "Back to the slide" while in it). Still open: the swallowed first click.

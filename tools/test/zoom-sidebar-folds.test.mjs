@@ -54,3 +54,10 @@ test('the People tab and start screen in Zoom (audit L11, L12, L13)', () => {
   assert.match(src, /if \(!IN_ZOOM\) g\.appendChild\(el\('p', 'small open-link', url\)\)/);
   assert.match(src, /A\.timeLeft\(room\.clock\.endsAt, Date\.now\(\)\) != null\) part\.appendChild\(btn\('Stop the clock'/);
 });
+
+test('the slide editor offers the text view only from a menu, never as a peer of the slide (Ben, December 11)', () => {
+  const studio = readFileSync(new URL('../../assets/slide-studio.js', import.meta.url), 'utf8');
+  assert.ok(!/\[\['Slide', false\], \['Text', true\]\]/.test(studio), 'no Slide/Text segmented control');
+  assert.match(studio, /Edit as text \(advanced\)/);
+  assert.match(studio, /Back to the slide/);
+});

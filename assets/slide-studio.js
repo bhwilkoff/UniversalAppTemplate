@@ -294,12 +294,19 @@
       group.appendChild(undo); group.appendChild(redo);
       bar.appendChild(group);
       var end = el('div', 'studio-bar-end');
-      var view = el('div', 'studio-view'); view.setAttribute('role', 'group'); view.setAttribute('aria-label', 'How to edit');
-      [['Slide', false], ['Text', true]].forEach(function (v) {
-        var b = button(v[0], 'studio-view-btn', function () { if (asText !== v[1]) toggleText(); });
-        b.setAttribute('aria-pressed', String(asText === v[1])); view.appendChild(b);
-      });
-      end.appendChild(view);
+      // Slides are edited on the slide. The words behind them are one step away, in a menu,
+      // never a peer choice (Ben, December 11, 2026: "We should never have to edit slides as plain text").
+      if (asText) {
+        end.appendChild(button('Back to the slide', 'studio-view-btn is-back', function () { toggleText(); }));
+      } else {
+        var more = el('details', 'studio-more');
+        var mTop = el('summary'); mTop.innerHTML = svgIcon('dots-three-vertical'); mTop.setAttribute('aria-label', 'More ways to edit'); mTop.title = 'More ways to edit';
+        more.appendChild(mTop);
+        var menu = el('div', 'studio-more-menu');
+        menu.appendChild(button('Edit as text (advanced)', 'studio-view-btn', function () { more.open = false; toggleText(); }));
+        more.appendChild(menu);
+        end.appendChild(more);
+      }
       if (list.length) end.appendChild(tool('play', 'Play', play, true));
       if (o.done) end.appendChild(o.done);
       bar.appendChild(end);
