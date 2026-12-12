@@ -84,6 +84,9 @@ app)
   WY=$(echo "$W" | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)\].*/\2/'); WH=$(echo "$W" | sed -E 's/.*\[([0-9]+),([0-9]+) ([0-9]+)x([0-9]+)\].*/\4/')
   echo "click More at (702,$((WY+WH-100))), then Apps at (706,$((WY+WH-222))), then Human Shaped Dev at (1042,$((WY+271)))" ;;
 end)
+  # The toolbar End button works while the stage is shared; cmd+W did not (5:40 PM, December 11, 2026: the meeting kept running to its 40-minute limit).
+  ax press $Z "OK" >/dev/null 2>&1
+  ax press $Z "End" >/dev/null 2>&1; sleep 2
   "$T/keymod" $Z 13 cmd; sleep 2
   ax press $Z "End meeting for all" >/dev/null 2>&1; sleep 4; "$T/keymod" $Z 53
   python3 "$HOME/Documents/GitHub/UniversalAppTemplate/tools/win-window/winwin.py" list Zoom >/dev/null 2>&1
