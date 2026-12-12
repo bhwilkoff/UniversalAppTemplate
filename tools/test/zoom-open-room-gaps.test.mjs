@@ -40,3 +40,10 @@ test('in Zoom a guest\'s Keep a copy appears in the panel (Zoom saves no downloa
   const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
   assert.match(src, /if \(box && o\.side && o\.side\.zoom\) \{[\s\S]{0,400}open-copy/);
 });
+
+test('Send to breakouts ends the shared stage and retries when Zoom says the sidecar cannot make rooms', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
+  assert.match(src, /sidecar\|not supported/);
+  assert.match(src, /o\.side\.endActivity\(\)/);
+});

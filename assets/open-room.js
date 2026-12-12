@@ -2072,7 +2072,16 @@
             // No groups formed (no one else's panel in the room): open anyway.
             setTimeout(function () { if (zoomPending === made.ids) { zoomPending = null; window.HSZoom.open().catch(function () {}); } }, 8000);
             launch(made.codes.map(function (c) { return 'https://meet.google.com/' + c; }), false);
-          }, function (e) { st.busy = false; st.said = 'Zoom did not make the rooms: ' + ((e && e.message) || 'refused'); paint(); });
+          }, function (e) {
+            // Zoom makes rooms only while the stage is not shared (measured December 11,
+            // 2026: "Api is not supported in collaborateSidecar"): end it, then ask once more.
+            if (!st.retried && e && /sidecar|not supported/i.test(String(e.message || '')) && o.side && o.side.endActivity) {
+              st.retried = true; st.said = 'Zoom makes rooms only when the stage is not shared. Ending it first…'; paint();
+              return Promise.resolve(o.side.endActivity()).then(function () { setTimeout(function () { st.busy = false; go.click(); }, 4000); }, function () { st.busy = false; st.retried = false; st.said = 'Press Stop above to end the shared stage, then send to breakouts again.'; paint(); });
+            }
+            st.retried = false;
+            st.busy = false; st.said = 'Zoom did not make the rooms: ' + ((e && e.message) || 'refused'); paint();
+          });
         }
         makeCalls(n);
       });
