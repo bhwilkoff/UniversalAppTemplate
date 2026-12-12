@@ -2480,3 +2480,10 @@ Seen in one real meeting (Mac host, full-size PC guest), opened from the lobby's
 - **Ask a question** (the cohort tool) was running with Close it.
 - **Make leader in a cohort is not a guest action:** the People tab lists Leaders and Guests; a guest's control is "Who is this?" (tie them to a cohort member), and making leader applies to signed-in members only, so with no member in the call there was nothing to test. The demo session's own script text still tells leaders to press "the activity icon at the top right of Meet" (the session's content, not code).
 - Ended with the toolbar End (the meeting lasted 16 minutes).
+
+### Tick 98, December 11, 2026, 7:30 PM
+
+- **A PC guest inside a breakout room with the app open, seen.** With the PC's panel already open (it stays open when the shared stage stops), Send to breakouts made Room 1 and Zoom moved the PC in; the room panel showed Your room, a countdown, Put our board on the stage, Our answer, Send our answer, Share our screen, Ask your leader to come, Message your leader. The guest's answer ("regression to the mean") arrived on the leader's panel under Room 1 with Show on the stage; Ask your leader to come showed as a help request with Done.
+- **Share our screen in a room: Zoom's own Share** (Ben: "Are we not going to use the built in screen sharing of Zoom?"). The panel's button passes no offer in Zoom; the key-based share page and the rooms service code remain, unused. Consequence: Zoom shows a room's own Share inside the room only; the debrief's "Their screen" has no Zoom source.
+- iPad: Ben took it off the bench at 7:10 PM; the iPad server was stopped.
+- Remaining unseen: Make leader for a signed-in cohort member (needs a signed-in member in the call).
