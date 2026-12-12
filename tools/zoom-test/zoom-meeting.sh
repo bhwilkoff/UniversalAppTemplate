@@ -9,6 +9,14 @@
 #   zoom-meeting.sh app         open Human Shaped Dev in the host's panel (needs Zoom in front once)
 #   zoom-meeting.sh end         end the meeting for all (QUIT_PC=1 also quits Zoom on the PC)
 #   zoom-meeting.sh status      windows and participant count
+# Notes from the December 12, 2026 real-meeting check (the "More menu does not open" problem was not a bug in
+# the app or in this script; three harness facts):
+#  1. `app` only PRINTS click positions; it does not click. They are Accessibility points, while computer-use
+#     clicks in screenshot pixels (about 0.9 of a point on this Mac), so click from a screenshot, not from the numbers.
+#  2. Zoom's pop-up menus (More, Apps) close when the screenshot tool hides the other apps. Click and screenshot in
+#     ONE computer_batch (click, wait, screenshot) and the menu is there; a separate screenshot call shows nothing.
+#  3. The first click after Zoom regains focus is swallowed; click twice on tabs and buttons that matter.
+#  The app is named "Human Shaped Sessions" in Zoom's Apps list now (renamed December 12, 2026).
 # State is kept in $TMPDIR/zoom-meeting.state. Audio: the host starts muted, the
 # PC is muted by the host right after it is admitted (Ben, December 10, 2026).
 set -u
@@ -92,7 +100,9 @@ end)
   python3 "$HOME/Documents/GitHub/UniversalAppTemplate/tools/win-window/winwin.py" list Zoom >/dev/null 2>&1
   # Zoom stays running on the PC (a closed Zoom joined badly, tick 70); QUIT_PC=1 quits it.
   [ "${QUIT_PC:-0}" = 1 ] && ssh -i "$WIN_KEY" -o LogLevel=ERROR "$WIN_HOST" "powershell -NoProfile -Command \"Get-Process Zoom -ErrorAction SilentlyContinue | Stop-Process -Force\"" 2>/dev/null
-  echo ended ;;
+  # `end` has been seen to print "ended" while the meeting was still up (stage shared, a second guest present):
+  # say so, and finish with the toolbar End, then "End meeting for all" (December 12, 2026).
+  tree | grep -qE "AXWindow \[[0-9]+,[0-9]+ [0-9]+x[0-9]+\] Zoom Meeting *$" && echo "STILL IN THE MEETING: press the toolbar End, then End meeting for all, then look at the screen" || echo ended ;;
 status)
   tree | grep -E "AXWindow|Participants \(" | head -5 | cut -c1-90 ;;
 *) sed -n 2,14p "$0" ;;
