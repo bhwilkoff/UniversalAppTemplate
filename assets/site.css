@@ -4929,3 +4929,8 @@ html.in-zoom [data-open-panels] { display: none !important; }
    panel was taller than the panel and its slide fell below the fold (iPad, December 11, 2026):
    cap its width by the height there is. */
 .in-zoom.zoom-mobile .dot-field .dot-pic { width: min(100%, calc((58dvh - 140px) * var(--ar))); }
+
+/* A pile's name no longer breaks mid-word ("Anima / ls") in the leader's narrow results table. */
+.sort-results-row { grid-template-columns: minmax(0, 1fr) repeat(var(--piles), minmax(4.6em, 5.6em)); }
+.sort-results-pile { overflow-wrap: normal; word-break: normal; font-size: 0.8em; }
+.stage-sort .sort-results-row { grid-template-columns: minmax(8em, 1.6fr) repeat(var(--piles), minmax(3em, 1fr)); }

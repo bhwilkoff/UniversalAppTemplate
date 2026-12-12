@@ -66,3 +66,8 @@ test('on a tablet in Zoom a dot or mark picture is capped by the height there is
   const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
   assert.match(css, /\.in-zoom\.zoom-mobile \.dot-field \.dot-pic \{ width: min\(100%, calc\(\(58dvh - 140px\) \* var\(--ar\)\)\); \}/);
 });
+
+test('a pile name in the narrow results table does not break mid-word (leader panel, December 11)', () => {
+  const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
+  assert.match(css, /\.sort-results-pile \{ overflow-wrap: normal; word-break: normal;/);
+});
