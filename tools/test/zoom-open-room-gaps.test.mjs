@@ -77,3 +77,8 @@ test('in Zoom a room shares with Zoom\'s own Share: the panel offers no browser 
   assert.match(box, /offer: null/);
   assert.doesNotMatch(box, /roomsScreenOffer/);
 });
+
+test('the host stage counts its own deck with the point-by-point marks, not the cleaned deck the room sends', () => {
+  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
+  assert.match(src, /function shown\(\) \{ return roomDeck != null && roomDeck !== deck\(\) \? R\.deckBody\(roomDeck\) : talk; \}/);
+});

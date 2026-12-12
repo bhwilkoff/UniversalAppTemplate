@@ -156,7 +156,8 @@
     // The room's own slides decide where Next goes, so a host who took over
     // moves through the slides everyone sees; notes show only for one's own.
     var roomDeck = null;
-    function shown() { return roomDeck != null ? R.deckBody(roomDeck) : talk; }
+    // The deck the room sends has the point-by-point marks cleaned out of it, so the host's own deck is counted from its own text.
+    function shown() { return roomDeck != null && roomDeck !== deck() ? R.deckBody(roomDeck) : talk; }
     function stops() { return R.stops(SL.frames(shown())); }
     function mineOnStage() { return roomDeck == null || roomDeck === deck(); }
     // This person's own stage is open, or Meet has just said it is opening.
