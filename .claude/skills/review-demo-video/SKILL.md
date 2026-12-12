@@ -196,6 +196,11 @@ this gate is where those problems are cheapest.
   and delete the test events, files, meetings, and records the takes
   created.
 
+Re-record for **every version that changes the sign-in path**: a video of an
+older flow ("one button, one Google window, Picker in the side panel") is
+evidence for a product that no longer exists. Keep the build script and the
+shot list in the repository, so the next version is a re-run, not a new job.
+
 ## The six failures this replaced
 
 1. **The agent's overlay on screen.** Recordings of the agent's tab carry

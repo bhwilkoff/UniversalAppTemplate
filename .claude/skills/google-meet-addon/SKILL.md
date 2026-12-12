@@ -302,6 +302,34 @@ Meet allows one add-on activity at a time, and asking for a second shows the hos
 - **Never call `startActivity` when an activity is running**; let the stage come over instead.
 - **Test it in a fresh call after each deploy:** Meet keeps the old frames, and Chrome partitions its cache by top site, so a page can be up to ten minutes stale inside Meet.
 
+## Scopes, sign-in, and verification (measured in a shipped add-on, November 2026)
+
+Full list with sources: `docs/store/GOOGLE-MEET-MARKETPLACE.md`.
+
+- **Work on one chosen file with `drive.file` plus a one-time Google Picker,
+  never `spreadsheets`.** Google's verification refused the broader scope under
+  its minimum-scope rule; drive.file is non-sensitive (no video, no yearly
+  review). A drive.file token gets 404 before a pick and 200 after; an unpicked
+  and an unshared file both read 404, so say "Choose the file" first and "not
+  shared" only after a pick; request tokens with `include_granted_scopes:
+  false`; retry the check about 15 seconds after a pick.
+- **The Picker rendered blank in Meet's frame because of the panel's CSP:** it
+  needs `style-src 'unsafe-inline'` and `setOrigin` for the nested frame.
+- **One visible sign-in button; no server keeps a refresh token.** One Tap
+  added Google's "Confirm you want to sign in" window for a new person. It is
+  recommended, not required: ship without it and be ready to call `oneTap()`.
+- **Never keep the account hint in `localStorage`.** Every Meet tab in a
+  Chrome profile shares it: a second signed-in account reused the first's
+  token and review failed. Per-tab `sessionStorage`, "Signed in as", and "Use
+  another account".
+- **Relays echo.** A relay that answers every message with a message will loop
+  between two pages (196,098 Durable Object requests in under a minute in a
+  first two-account test). Brake every connection and make any client reply
+  change server state or be dropped.
+- **Seeing inside the frames:** Claude in Chrome cannot reach Meet's
+  cross-site frames. Switch on per-call diagnostics from your own Worker with
+  `tools/meet-addon-diag.sh`.
+
 ## Marketplace listing and review
 
 - **Every Google product name in the listing needs ™** (Google Meet™), plus a
@@ -317,7 +345,24 @@ Meet allows one add-on activity at a time, and asking for a second shows the hos
 - Re-review is triggered by listing details, new integrations, or new scopes,
   **not** by changes to the pages Meet loads, so the UI can keep iterating.
 - Install is per Google account. An app cannot see who installed it, so never
-  mark "Add it to Meet" as done for anyone.
+  mark "Add it to Meet" as done for anyone; claim "installed" only from your own
+  record of the panel opening in a call. Test installs are domain-bound: an HTTP
+  deployment's Install reaches only the developer's account until the listing is
+  public, and another domain fails with "Add-ons owned by users outside of your
+  organization may not be installed". Add draft testers; never delete the
+  deployment the listing's App Configuration uses.
+- **A listing in review cannot be edited.** Set final URLs and plan screenshots
+  before the first submit.
+- **Branding rejects a `*.github.io` home page** even with a verified project
+  domain: serve every page from a custom domain you own, verified as a Search
+  Console Domain property.
+- **Reviewers want permission adjustment inside the session** (ask for access,
+  grant it), with the Drive API enabled, and a path that needs no real data: a
+  TEST copy of any real file, owned by an account you control, never the real
+  file shared to pass a test. A rejection is a bug report with a recording:
+  read the reviewer's own screenshots and reply from the owner.
+- A verified sensitive scope freezes the consent screen: any new sensitive
+  scope or consent change needs a new review.
 - The listing promises things ("never measures anyone"); change it before
   your add-on starts collecting anything new.
 
@@ -329,8 +374,19 @@ Meet allows one add-on activity at a time, and asking for a second shows the hos
 - Record, Transcribe, Breakouts, and Polls are premium on free accounts. A
   recording made by a popup, saved to Drive, is the free route.
 
+## Zoom is the sibling
+
+The same web build can run in Zoom (`zoom-apps`, `docs/platforms/zoom.md`). Keep
+Meet's wording out of Zoom's interface and Zoom's out of Meet's, swap whole
+product sentences through one table (never the word "meet", which is also
+English), and gate every platform-only change on the page address so neither
+platform breaks the other. Meet has no native breakouts and Zoom does: a pool
+of Meet links stands in (`live-learning-sessions`).
+
 ## See also
 
+- `zoom-apps`: the sibling platform.
+- `docs/store/GOOGLE-MEET-MARKETPLACE.md`: listing and review, rule by rule.
 - `live-learning-sessions`: the live-class platform built on this.
 - `shared-canvas-editing`: a board everyone draws on.
 - `github-and-google-learning-infrastructure`: Drive, Calendar, GitHub, and

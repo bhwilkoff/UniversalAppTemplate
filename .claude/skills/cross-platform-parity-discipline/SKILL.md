@@ -277,6 +277,22 @@ Prefer removing the copies (compute once in the pipeline, publish the
 result: `cross-platform-determinism` Rule 0) over guarding them. Guard
 what must stay mirrored.
 
+## Platform wording guards (video-call platforms)
+
+When one web build runs on two platforms that use different words (Meet: call,
+activity, main stage; Zoom: meeting, Apps, Share), a mechanical guard keeps each
+interface free of the other's name:
+
+- Replace whole sentences that name a platform through one table gated on the
+  page address; never replace the single word ("meet" is also ordinary English).
+- A scan test fails when a string reachable on one platform's path names the
+  other, with a negative control (a product sentence not in the table must stay
+  dirty) and a control that a leader's own text is untouched.
+- Other mechanical rules from the same work, each a test with a negative
+  control: every form posts, never gets (a scanner submitted one and put an
+  email in a URL); the Worker's CSP covers every outside host a page loads; no
+  flagged host appears in a Zoom-reachable file.
+
 ## PARITY.md maintenance protocol
 
 A matrix that grows into a journal stops being readable, then stops

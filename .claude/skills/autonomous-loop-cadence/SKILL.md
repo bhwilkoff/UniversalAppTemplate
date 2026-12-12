@@ -164,6 +164,17 @@ Each tick appends to AUTONOMOUS_PROGRESS.md and is committed:
 Never re-schedule after a stop. One tick is one commit is one push, so
 reverts stay surgical.
 
+## When an agent and a fork share a working tree
+
+A background agent (a "fork") and its parent edit the same files. `git add -A`
+in either one sweeps the other's unfinished work into a commit, and a pre-commit
+gate refuses a commit while the other's edits fail a test. Always
+`git add <explicit paths>`; run the full suite only before a push of shared
+code; one background agent at a time (`sip-dont-chug`). An agent's report is
+what it intended: read the evidence (the image, the live read-back, the count)
+before repeating it, and keep it out of the owner's private windows and tabs.
+The owner's yes comes at an irreversible button, not after.
+
 ## See also
 
 `binding-design-doc-discipline` (quote the rule inside feature ticks),

@@ -168,6 +168,7 @@ them. "From" names the app where the lesson was learned.
 | `shared-canvas-editing` | A board that many people draw on at once: which copy wins, why two screens can stay different for good, a note as one thing you can resize, names that leave with an account, and the twelve-person test that finds what two people never will. | humanshaped.org |
 | `google-meet-addon` | An app that runs inside Google Meet™: what its two frames can and cannot do, why a fix takes ten minutes to show up, how to fit content to whatever stage Meet gives you, and how to test it honestly with more than one person in a real call. | humanshaped.org |
 | `live-learning-sessions` | A live class that people follow together: questions answered in the room, guests who join by link, breakout rooms that keep their work, a session run again for someone who missed it, a replay beside the recording, and how to write the session itself so that it gets people thinking. | humanshaped.org |
+| `zoom-apps` | An app that runs inside a Zoom meeting: the headers a free Worker must add, the two layers that block a resource, why public CDNs are refused in Production, Guest Mode, native breakouts, what the embedded browser refuses, how to test a real meeting on three devices, and how to take it through Request to Share without pressing a button too early. | humanshaped.org |
 | `camera-recognition-pipeline` | Identifying physical objects with the camera. | BOBA Playbook |
 | `realitykit-3d-card-rendering` | 3D card rendering on iOS. | BOBA Playbook |
 

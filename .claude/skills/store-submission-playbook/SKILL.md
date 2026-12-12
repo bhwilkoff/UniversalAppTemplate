@@ -282,6 +282,38 @@ enforced, share URLs render a real landing (a 404-forwarder into
 the app router makes every native share URL meaningful even before
 the web feature exists).
 
+## Google Workspace Marketplace (a Meet add-on) and the Zoom App Marketplace
+
+Two more gates, both with human review, both written up rule by rule:
+`docs/store/GOOGLE-MEET-MARKETPLACE.md` and `docs/store/ZOOM-MARKETPLACE.md`.
+What they add to the shared pre-flight:
+
+- **An irreversible button has no confirmation dialog.** Zoom's Request to
+  Share submitted the moment it was pressed. Never press a submit control "to
+  see what it asks"; the owner's yes comes at the button, not after.
+- **Set the final URLs before the first submit.** Google's listing cannot be
+  edited while in review. Serve the pages from a domain you own (Google rejects a
+  `*.github.io` home page).
+- **Give the reviewer a path that needs no real data:** a TEST copy of any real
+  file, owned by an account you control, shared with the review accounts; never
+  the real file.
+- **A rejection is a bug report with a recording.** Read the reviewer's own
+  screenshots; reply from the owner; an agent drafts and never sends.
+- **Security evidence is tool output** (CodeQL, ZAP, component scans, the
+  database advisor) with a written triage per finding; a questionnaire is
+  answered from the documented record, never from a cold guess; policies
+  describe what exists, and a claim that a scan runs weekly is true the day you
+  file. Evidence stays out of a public repo, and so do the owner's address and
+  phone.
+- **Privacy answers lead with what a person keeps of their own data,** worded
+  from the live privacy page, claiming nothing it does not say.
+- **Listing screenshots show real, warm, uncontroversial teaching content,**
+  never test or filler text and never another platform's name; capture
+  window-only at the store's exact size, read every frame, and run OCR over it
+  for words that must not appear.
+- **Financial and identity fields (bank, trader IDs) are the owner's.** An agent
+  never enters them.
+
 ## Driving a store console in a browser (Roku, 2026-09-08)
 
 An agent can do most of a submission. What it cannot do is specific,

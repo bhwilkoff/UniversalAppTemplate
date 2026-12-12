@@ -88,6 +88,20 @@ and no run may destroy work — its own or another's.**
   (`REPORTERS`) never exit non-zero without `# reporter-may-fail:`. Tests:
   `tools/test_workflow_health.py`, `tools/test_workflow_health_gate.py`.
 
+## Where scheduled work runs
+
+- **GitHub starts a `schedule:` workflow only from the default branch.** A
+  weekly scan whose workflow lived on a non-default `site` branch never fired:
+  `gh run list` showed push events only, for weeks. Check the event column of
+  the run list before you believe a cron line.
+- **A $0 scheduler that does not depend on the branch:** Supabase Cron
+  (`pg_cron` plus `net.http_post` to an Edge Function, a key in the vault), or a
+  Cloudflare cron trigger. See `zero-cost-hosted-backend` (the weekly watch).
+- **Dependabot reads the default branch only.** A shipping branch's lockfiles
+  need their own check: a scan of the lockfiles against OSV.
+- **Security evidence for a store review** (a static scan, a passive dynamic
+  scan, component scans) is in `docs/store/ZOOM-MARKETPLACE.md`.
+
 ## When diagnosing
 
 - Run duration includes QUEUE time — read job-level startedAt/completedAt

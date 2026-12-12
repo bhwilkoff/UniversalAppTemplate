@@ -39,6 +39,16 @@ for where tokens and keys live, `secrets-without-bookkeeping`.
   client id configured says sign-in is not set up in this build and
   disables the action; it never shows a button that fails. Same for a
   revoked or expired token (see `universal-feature-states`).
+- **A surface that cannot open a sign-in window** (Meet's frames refuse
+  `requestStorageAccess`; Zoom's embedded browser opens no windows) hands off
+  through the person's own browser: the panel shows a short code, your page
+  opens in the person's browser and signs in there, and a small Worker KV
+  record (ten-minute pairing, one delivery, only a hash of a secret kept, an
+  `Origin`-checked POST) passes the result back once. Never keep a refresh
+  token on a server for this. Meet: `google-meet-addon`; Zoom: `zoom-apps`.
+- **Ask for the narrowest scope and tell the reviewer why.** One file the person
+  chooses means `drive.file` plus a one-time Picker, not a broad Sheets or Drive
+  scope (`docs/store/GOOGLE-MEET-MARKETPLACE.md`).
 - **The client id identifies the APP and is public by design**, but any
   per-app quota follows it and is spent for every user; see
   `third-party-revocation-resilience` "Shared per-app quotas".

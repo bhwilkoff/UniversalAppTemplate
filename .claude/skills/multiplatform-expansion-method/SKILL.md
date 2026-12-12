@@ -210,6 +210,18 @@ Two traps (AW Decision 133):
 updated per change set, deliberate defers carry reasons, and a full
 parity audit closes each phase.
 
+## The video-call family: columns, not codebases
+
+Google Meet and Zoom are platforms in the template's sense
+(`docs/platforms/google-meet.md`, `docs/platforms/zoom.md`, Decision 056), but
+they are **shells around one web build**, not new codebases: the sessions, the
+rooms, and the data plane are shared, and each platform adds a thin shell (Meet's
+frames and activity, Zoom's panel, Worker, and Guest Mode). Add a column per
+platform to `PARITY.md`, gate platform-only code on the page address, and treat
+a change in a shared file as additive or gated, with the other platform's tests
+run after it. Earn the second platform the way Step 0 says: the first one's
+verbs are proven in real calls.
+
 ## Anti-patterns
 
 - **Making the first platform the canonical UI to reskin.** The

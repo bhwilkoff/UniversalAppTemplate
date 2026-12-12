@@ -94,6 +94,25 @@ per launch, serves as rooms; rooms are rows in your groups table.
   people and work for the debrief.
 - Keep "same rooms as last time" and named groups the cohort reuses.
 
+## Two platforms, one session: Meet and Zoom
+
+The same session file and the same rooms run on Google Meet and on Zoom
+(`google-meet-addon`, `zoom-apps`). The verbs are identical (ask, answer, show
+results, rooms, call everyone back, keep a copy); the idioms differ:
+
+| | Meet | Zoom |
+|---|---|---|
+| Where the leader works | an add-on side panel | the right panel (Apps) |
+| What everyone sees | the main stage activity | Collaborate or Share |
+| Breakout rooms | none for add-ons: a pool of your own links | native: the app creates, fills, opens, closes, and calls back |
+| People who never added the app | join the activity from the call | Guest Mode, invited by the host |
+| Room code | the meeting code | the meeting UUID |
+| Words on screen | "call", "activity" | "meeting", "Apps", "Share" |
+
+A session must say nothing of the other platform in either interface. Zoom
+stops a shared stage before Send to breakouts; a Zoom host's meeting on a free
+Basic account ends at 40 minutes.
+
 ## Running a session again
 
 A leader can run any session in any call for someone who missed it (a
@@ -146,6 +165,7 @@ What a real teacher enforced, session after session:
 ## See also
 
 - `google-meet-addon` for the frames, activities, and testing in Meet.
+- `zoom-apps` for the same session in a Zoom meeting.
 - `github-and-google-learning-infrastructure` for repositories, Drive,
   Calendar, and notifications.
 - `learner-experience-design` for the signed-in pages around the session.

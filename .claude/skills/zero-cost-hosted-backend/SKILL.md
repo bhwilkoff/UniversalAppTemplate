@@ -355,6 +355,29 @@ Rules that keep every app far from the limits:
   pauses after a week idle; let an always-busy project call its public
   route once a day, and trim `cron.job_run_details`, which never shrinks.
 
+## Workers Free numbers, and a weekly watch for one administrator
+
+**Cloudflare Workers Free** (Cloudflare docs, read December 12, 2026): 100,000
+dynamic requests a day for the whole account, shared by every Worker; 10 ms CPU
+a request; 50 subrequests; 25 MiB per static asset and 20,000 static assets per
+Worker; **requests for static assets are free and unlimited** unless
+`run_worker_first` matches the path. So serve pinned libraries and files as
+static assets, and count the dynamic requests each page load costs. Enabling
+Workers caching bills cached and static requests like dynamic ones.
+
+**A weekly watch, free, for a project with one administrator.** One Supabase
+Edge Function on Supabase Cron (Monday morning): (1) read the lockfiles of the
+shipping branch and ask OSV (`api.osv.dev`, free) about every package; (2)
+export every public table (and the auth user ids and emails) as gzipped JSON to
+a **private** bucket with no policies, keeping the newest eight; (3) on a
+finding or a failure, open an issue in a private repository through the
+existing GitHub App (GitHub emails the owner; the issue is the incident record).
+Authenticate the call with a key already in the vault. Free Supabase has **no
+scheduled backups**, so say so plainly in security documents; the export
+protects against a bad migration or deletion, not against losing the project, so
+add a second copy somewhere the owner controls. A security policy then names this
+automation as the stand-in for a second person.
+
 ## Driving the hosted database from an agent
 
 - **A SQL tool call is its own session.** A `CREATE TEMP TABLE` is gone

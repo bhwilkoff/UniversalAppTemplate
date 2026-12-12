@@ -118,6 +118,22 @@ looking:
 
 So a person looks at everything before it goes out.
 
+## 7. Review artifacts: store screenshots, review videos, scan reports
+
+- **Capture one window, never a display.** A display capture once caught an
+  applicant's data and a desktop capture caught a mail window.
+- **Read every frame, and run OCR over it** (`tesseract`) for words that must
+  not appear (the other platform's name, test text, a name that is not the
+  demo's). Zoom's own labels (the word "Meeting") are the only near matches.
+- **Choose warm, uncontroversial content** for public screenshots; a medical or
+  political example invites a conversation the screenshot was never meant to
+  start.
+- **Keep scan reports and evidence out of a public repository,** and never put
+  an owner's street address, phone, or personal email in one. Dashboard fields
+  that need them are typed in the dashboard.
+- **A subagent that is debugging must not read the owner's browser tabs.** Tab
+  titles and URLs are private.
+
 ## See also
 
 - [[short-video-editing]], frame checks on every render

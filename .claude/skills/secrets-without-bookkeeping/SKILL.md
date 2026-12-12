@@ -126,6 +126,17 @@ commit. A merge is not a ship. The same goes for the new
 `operator.yml`: it is dispatch-only on purpose (a person asks), so
 "I changed it" proves nothing until `gh workflow run` has answered.
 
+## Words in a security policy
+
+Write what exists. Passkeys on every administrator account are a stronger and
+more accurate answer than "two-factor sign-in" (they resist phishing and replace
+both the password and the second factor). A claim that a scan runs weekly must be
+true on the day you file it; fix the sentence when the fact changes. Answer a
+questionnaire from the documented record, never from a cold guess. For one
+administrator, name the automation that stands in for a second person
+(`zero-cost-hosted-backend`, "a weekly watch"). Never put the owner's address,
+phone, or evidence reports in a public repository.
+
 ## Pitfalls found building it
 
 - The audience is the server's origin, not an invented name: no config,

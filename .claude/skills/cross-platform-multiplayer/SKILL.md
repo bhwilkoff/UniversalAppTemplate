@@ -214,6 +214,15 @@ disguised one is a lie.
 
 "Same room == remote" — one room-code mechanic, one code path, never two.
 
+## A relay that answers every message will echo
+
+Two pages and a relay that replies to each message with a message loop forever:
+196,098 Durable Object requests in under a minute in a first two-account test.
+Brake every connection (about 100 messages in 10 seconds), make any reply a
+client sends to a server message change server state or be dropped, and read the
+account's request count right after a two-person test (`zero-cost-hosted-backend`
+has the free-plan numbers).
+
 ## See also
 
 - [[shared-data-plane-contract]] — stable IDs + additive evolution the wire depends on
