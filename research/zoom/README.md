@@ -2531,3 +2531,5 @@ Closing the unseen list with reasons:
 ## December 12, 2026: docs page moved behind the Worker
 
 Ben: follow Zoom's "not public" rather than argue unlisted counts. `zoom/docs/index.html` left the site; `tools/zoom-host/docs.html` (source) builds to `docs-page.js` (`build-docs.mjs`) and the Worker serves `/zoom/docs/` itself, noindex, with Zoom's headers. Deployed (version 433db873) and read back live: 200, X-Robots-Tag noindex, title correct. Test: `zoom-docs-page.test.mjs`. Both Z14b migrations confirmed applied.
+
+Free Basic account: Zoom's Authorization URL FAQ states no plan requirement (72-hour review, 4 weeks plus two extensions, 10 test installs, marketplace.security@zoom.us for more). Recorded in SUBMISSION-OPEN-QUESTIONS.md.

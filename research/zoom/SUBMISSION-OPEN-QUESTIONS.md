@@ -48,4 +48,11 @@ Each appears in `research/zoom/security/` with the same words.
 - Answered December 12, 2026: Request to Share goes first. Production items
   (guest mode, allow-list reasons, listing text, screenshots, demo video)
   approved as drafted in the checklist; nothing is filed until Ben says go.
-- Whether a free Basic account may file at all (Z14, unconfirmed).
+- Free Basic account (checked December 12, 2026, read-only, against Zoom's
+  Authorization URL FAQ): the page states no account-plan requirement. The
+  requirements are the Technical Design part of the build flow and, for any
+  "Yes" in the Application Development questions, supporting evidence. Review
+  takes 72 hours; an authorization URL lasts 4 weeks with two 4-week
+  extensions (90 days); 10 test installs for an account-level beta app (more
+  on request to marketplace.security@zoom.us). Not proven until the dashboard
+  accepts the filing.
