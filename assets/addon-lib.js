@@ -101,8 +101,13 @@
     if (now - endsAt > 20000 && inZoomHere()) return null;
     return Math.max(0, Math.ceil((endsAt - now) / 1000));
   }
+  // The stage frame's own address does not say Zoom; its page (the room page) or its parent does.
   function inZoomHere() {
-    try { return typeof location !== 'undefined' && /[?&](in|from)=zoom(&|$)|[?&]zoom=1\b/.test(location.search); } catch (e) { return false; }
+    var Z = /[?&](in|from)=zoom(&|$)|[?&]zoom=1\b/;
+    try { if (typeof location !== 'undefined' && Z.test(location.search)) return true; } catch (e) {}
+    try { if (typeof document !== 'undefined' && document.documentElement && /\b(in-zoom|stage-in-zoom)\b/.test(document.documentElement.className + ' ' + (document.body ? document.body.className : ''))) return true; } catch (e) {}
+    try { if (typeof window !== 'undefined' && window.parent && window.parent !== window && Z.test(window.parent.location.search)) return true; } catch (e) {}
+    return false;
   }
   // Clocks redraw just after each wall-clock second, so the panel and the
   // stage (separate frames, separate timers) read the same end time at the
