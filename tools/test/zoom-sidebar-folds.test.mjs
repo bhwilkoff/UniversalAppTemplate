@@ -30,7 +30,8 @@ test('a leader sees a video left up from an earlier part as one folded row', () 
 
 test('in Zoom the header and learner panel are slimmed (audit L6, L7, L8, S3, S4)', () => {
   assert.match(src, /if \(tabs && !IN_ZOOM\) chips\.push/);
-  assert.match(src, /IN_ZOOM \? 'Keep the record in Drive'/);
+  assert.match(src, /IN_ZOOM \? 'Record in Drive'/);
+  assert.match(src, /zoomBar\.insertBefore\(lab/);
   assert.match(src, /\(IN_ZOOM && before\.every\(function \(r\) \{ return r\.on; \}\)\) \? 'part' : 'before'/);
   assert.match(src, /el\('details', 'open-react-fold'\)/);
   assert.match(src, /el\('summary', null, 'Answers kept by the leader'\)/);

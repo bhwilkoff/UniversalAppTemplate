@@ -4911,3 +4911,6 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .in-zoom .open-end { margin-top: var(--space-5, 32px); padding-top: var(--space-2); border-top: 1px solid var(--rule); }
 
 .open-react-fold { padding-inline: var(--space-2, 12px); }
+
+.in-zoom .open-session-bar .open-check { flex: 0 0 auto; white-space: nowrap; font-size: 12px; gap: 6px; }
+.in-zoom .open-session-bar .open-check input { width: 16px; height: 16px; }

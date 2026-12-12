@@ -341,8 +341,10 @@
       var lab = el('label', 'check open-check'), cb = el('input');
       cb.type = 'checkbox'; cb.checked = on;
       cb.addEventListener('change', function () { setKeep(cb.checked); });
-      lab.appendChild(cb); lab.appendChild(el('span', null, IN_ZOOM ? 'Keep the record in Drive' : 'Keep this session’s record in its Drive file'));
-      box.appendChild(lab);
+      lab.appendChild(cb); lab.appendChild(el('span', null, IN_ZOOM ? 'Record in Drive' : 'Keep this session’s record in its Drive file'));
+      // In Zoom the record switch sits in the session's own bar, so the name, the switch and the menu are one row (audit L6).
+      var zoomBar = IN_ZOOM ? pane.querySelector('.open-session-bar') : null;
+      if (zoomBar) zoomBar.insertBefore(lab, zoomBar.children[1] || null); else box.appendChild(lab);
       // Drive keeps the record and Meet says who came (Ben, December 9, 2026:
       // ask for both at once, so every run can record who came).
       // In Zoom the record is Drive's alone (Zoom says who came, not Meet).
@@ -374,7 +376,7 @@
         }));
         box.appendChild(copying);
       }
-      pane.appendChild(box);
+      if (box.children.length) pane.appendChild(box);
     }
 
     // --------------------------------------------------------------
