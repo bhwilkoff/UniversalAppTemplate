@@ -40,10 +40,12 @@
   // panel asks (the rooms Worker's /frame) answers "refuses" for it, and the
   // panel offers it as a tab, which opens in each person's browser.
   var FRAMES = ['humanshaped.org', 'humanshaped-zoom.benwilkoff.workers.dev', 'humanshaped-rooms.benwilkoff.workers.dev', 'humanshaped-video.benwilkoff.workers.dev', 'humanshaped-ideas.benwilkoff.workers.dev',
-    'www.youtube.com', '*.youtube.com', 'www.youtube-nocookie.com', 'archive.org', '*.archive.org', 'docs.google.com', 'drive.google.com', 'ideasatplay.org', '*.github.io'];
+    'www.youtube.com', '*.youtube.com', 'www.youtube-nocookie.com', 'archive.org', '*.archive.org', 'docs.google.com', 'drive.google.com', '*.github.io'];
   function frames(href) {
-    var h;
-    try { h = new URL(href).hostname; } catch (e) { return false; }
+    var h, u;
+    try { u = new URL(href); h = u.hostname; } catch (e) { return false; }
+    // Ideas at Play's models are framed; its own pages send X-Frame-Options: DENY (a blank stage, December 11, 2026).
+    if (h === 'ideasatplay.org') return /^\/play\//.test(u.pathname);
     return FRAMES.some(function (d) { return d.charAt(0) === '*' ? h.slice(-(d.length - 1)) === d.slice(1) : h === d; });
   }
   var nativeFetch = root.fetch;

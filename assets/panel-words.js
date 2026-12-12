@@ -110,9 +110,12 @@
   // The open room's line about its stage when no part is up: only what is on
   // it (real call, December 4, 2026: a session with no slides was told its
   // slides were in Slides).
+  // Named for what is up (real call, December 11, 2026: a workbook part said
+  // the welcome was on the stage).
+  var UP = { workbook: 'The workbook', video: 'The video', draw: 'The drawing', board: 'The ideas', page: 'The page', card: 'The card', slides: 'The slides', question: 'The question', answer: 'The answer', rooms: 'The rooms' };
   function stageLine(show, stageUp) {
     if (show === 'blank') return 'The stage is clear.';
-    return stageUp ? 'The welcome is on the stage.' : 'The main stage is closed.';
+    return stageUp ? (UP[show] || 'The welcome') + ' is on the stage.' : 'The main stage is closed.';
   }
   // A learner's line under what to do when nothing asks them for anything:
   // what is on the stage when that is not the leader's own (real call,

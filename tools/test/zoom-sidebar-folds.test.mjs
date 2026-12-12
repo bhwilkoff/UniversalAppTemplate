@@ -22,3 +22,7 @@ test('the leader panel goes back to the top when the part changes', () => {
   assert.match(src, /newPart = partAt !== lastPartAt/);
   assert.match(src, /if \(newPart\) \{ var scroller = pane\.closest && pane\.closest\('\.p2-body'\); if \(scroller\) scroller\.scrollTop = 0; \}/);
 });
+
+test('a leader sees a video left up from an earlier part as one folded row', () => {
+  assert.match(src, /if \(!vpart && room\.video && pnow && pnow\.kind !== 'video'\) \{\s*var vFold = el\('details', 'open-tool-fold'\)/);
+});

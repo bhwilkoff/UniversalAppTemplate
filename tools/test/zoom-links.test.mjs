@@ -41,3 +41,11 @@ test('in Zoom, a site off the allow list is never framed: the site check says re
   assert.equal(win.HSZoomLinks.frames('https://www.youtube.com/watch?v=1'), true);
   assert.equal(win.HSZoomLinks.frames('https://evilgithub.io/'), false);
 });
+
+test('Ideas at Play models are framed in Zoom, its own pages are not (they send X-Frame-Options: DENY)', () => {
+  const win = { open: () => 'native', fetch: async () => new Response('{}'), zoomSdk: { openUrl: () => Promise.resolve() } };
+  const ctx = { window: win, location: { search: '?in=zoom', href: 'https://z.example/addon/?in=zoom', origin: 'https://z.example' }, document: { addEventListener() {} }, URL, Response, decodeURIComponent, JSON, Promise };
+  vm.runInNewContext(src, ctx);
+  assert.equal(win.HSZoomLinks.frames('https://ideasatplay.org/play/the-positive-test-fa15c9?v=8'), true);
+  assert.equal(win.HSZoomLinks.frames('https://ideasatplay.org/'), false);
+});

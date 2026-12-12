@@ -1637,7 +1637,13 @@
       // part or a video already up.
       var vpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'video' ? plan.parts[plan.at] : null;
       if (window.VideoPart && (room.video || vpart)) {
-        var vb = el('div'); part.appendChild(vb);
+        var vb = el('div');
+        // A video left up from an earlier part is one folded row, so this part's own controls (Send to breakouts, say) are the ones in view.
+        if (!vpart && room.video && pnow && pnow.kind !== 'video') {
+          var vFold = el('details', 'open-tool-fold');
+          vFold.appendChild(el('summary', null, 'Still open: the video'));
+          vFold.appendChild(vb); part.appendChild(vFold);
+        } else part.appendChild(vb);
         // Folded while the rooms run and after them in this part (Controls in the panel, rule 15).
         if (room.breakout) videoFoldAt = plan ? plan.at : -1;
         if (videoFoldOpen.at !== videoFoldAt) videoFoldOpen = { at: videoFoldAt, open: false };

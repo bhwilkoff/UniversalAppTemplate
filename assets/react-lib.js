@@ -14,7 +14,7 @@
     { id: 'laugh', emoji: '😂', label: 'Laughing', key: '2' },
     { id: 'love', emoji: '❤️', label: 'Love', key: '3' },
     { id: 'clap', emoji: '👏', label: 'Clap', key: '4' },
-    { id: 'snaps', emoji: '🫰', label: 'Snaps', key: '5' },
+    { id: 'snaps', emoji: '🙌', label: 'Hooray', key: '5' },
     { id: 'ponder', emoji: '🤔', label: 'Pondering', key: '6' },
     { id: 'mind', emoji: '🤯', label: 'Mind blown', key: '7' },
     { id: 'frown', emoji: '🙁', label: 'Frown', key: '8' }

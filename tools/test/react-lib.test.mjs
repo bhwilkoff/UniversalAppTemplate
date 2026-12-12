@@ -59,3 +59,8 @@ test('the stage takes only the shape the panel sends', () => {
   const many = Array.from({ length: 30 }, () => ({ r: 'smile', n: 'X' }));
   assert.equal(R.readStage(R.stageMessage(many, null)).floats.length, 12);
 });
+
+test('every reaction is an emoji current Windows draws (no Unicode 14 or later)', () => {
+  for (const r of R.REACTIONS) assert.ok(!/\u{1FAF0}/u.test(r.emoji), r.id);
+  assert.equal(R.REACTIONS.find((r) => r.id === 'snaps').emoji, '🙌');
+});

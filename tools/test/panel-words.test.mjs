@@ -143,3 +143,9 @@ test('the stage line says what is on the stage and never claims slides', () => {
   assert.equal(W.stageLine('welcome', true), 'The welcome is on the stage.');
   assert.doesNotMatch(read('assets/open-room.js'), /Your slides are in Slides/);
 });
+
+test('the open room says what is up, so a workbook part does not claim the welcome', () => {
+  assert.equal(W.stageLine('workbook', true), 'The workbook is on the stage.');
+  assert.equal(W.stageLine('video', true), 'The video is on the stage.');
+  assert.equal(W.stageLine('workbook', false), 'The main stage is closed.');
+});
