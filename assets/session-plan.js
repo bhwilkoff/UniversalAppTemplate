@@ -119,6 +119,11 @@
       var listed = ask === 'choice' || ask === 'multi' || ask === 'rank' || ask === 'sort';
       if (!prompt || (listed && choices.length < 2)) return null;
       var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed ? choices : [] };
+      if (ask === 'scale') {
+        var pts = Math.round(Number(p.points)), ends = (Array.isArray(p.ends) ? p.ends : []).slice(0, 2).map(function (e) { return str(e, 40); });
+        q.points = pts >= 3 && pts <= 10 ? pts : 5;
+        if (ends[0] || ends[1]) q.ends = [ends[0] || '', ends[1] || ''];
+      }
       if (ask === 'dot') q.dots = dotsOf(p.dots);
       if (ask === 'mark') q.marks = dotsOf(p.marks);
       if (ask === 'sort') {
@@ -210,6 +215,8 @@
       if (p.ask === 'mark') return [Object.assign({ t: 'ask', kind: 'mark', prompt: p.prompt, choices: [], points: dotsOf(p.marks) }, after)];
       // A sort's piles go first in its choices, and points says how many there are (LiveLib.sortPiles).
       if (p.ask === 'sort') return [Object.assign({ t: 'ask', kind: 'sort', prompt: p.prompt, choices: (p.piles || []).concat(p.choices || []), points: (p.piles || []).length }, after)];
+      // A scale's two end words go first in its choices, and points says how long it is (LiveLib.scaleLabels).
+      if (p.ask === 'scale') return [Object.assign({ t: 'ask', kind: 'scale', prompt: p.prompt, choices: p.ends || [], points: p.points || 5 }, after)];
       return [Object.assign({ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }, after)];
     }
     if (p.kind === 'model') { var use = useOf(p); return [{ t: 'site', url: p.url, name: p.title, use: use, together: use === 'together' }]; }

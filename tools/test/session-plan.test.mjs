@@ -209,3 +209,16 @@ test('callWaiting keeps the line while the call is ahead or running, and ends it
   assert.equal(P.callWaiting(null, { on: false, here: 0, ready: false }).done, true, 'the wait ran out before anyone came');
   assert.equal(P.callWaiting(null, null).done, false, 'an unread answer changes nothing');
 });
+
+test('a scale keeps its length and end words, and the room asks it with them', () => {
+  const s = P.session('t', [
+    { kind: 'question', title: 'q', ask: 'scale', prompt: 'How clear?', points: 7, ends: ['Muddy', 'Clear'] },
+    { kind: 'question', title: 'q2', ask: 'scale', prompt: 'Plain', points: 99 },
+  ]);
+  assert.equal(s.parts[0].points, 7);
+  assert.deepEqual(s.parts[0].ends, ['Muddy', 'Clear']);
+  assert.equal(s.parts[1].points, 5);
+  assert.equal(s.parts[1].ends, undefined);
+  assert.deepEqual(P.messages(s.parts[0], 'k'), [{ t: 'ask', kind: 'scale', prompt: 'How clear?', choices: ['Muddy', 'Clear'], points: 7 }]);
+  assert.equal(P.messages(s.parts[1], 'k')[0].points, 5);
+});

@@ -810,6 +810,17 @@
       marks.value = String(p.marks === 2 || p.marks === 3 ? p.marks : 1);
       var marksField = field('Each person draws', marks, 'plan-field-short'); box.appendChild(marksField);
       marks.addEventListener('change', function () { p.marks = Number(marks.value); keep(); changed(); });
+      var scLen = el('select');
+      for (var scN = 3; scN <= 10; scN++) { var scOpt = el('option', null, scN + ' points'); scOpt.value = String(scN); scLen.appendChild(scOpt); }
+      scLen.value = String(p.points >= 3 && p.points <= 10 ? p.points : 5);
+      var scLenField = field('How long', scLen, 'plan-field-short'); box.appendChild(scLenField);
+      scLen.addEventListener('change', function () { p.points = Number(scLen.value); keep(); changed(); });
+      var scEnds = Array.isArray(p.ends) ? p.ends : [];
+      var scLowIn = el('input'); scLowIn.maxLength = 40; scLowIn.value = scEnds[0] || ''; scLowIn.placeholder = 'Not at all';
+      var scHighIn = el('input'); scHighIn.maxLength = 40; scHighIn.value = scEnds[1] || ''; scHighIn.placeholder = 'Completely';
+      var scLowField = field('Low end', scLowIn, 'plan-field-short'), scHighField = field('High end', scHighIn, 'plan-field-short'); box.appendChild(scLowField); box.appendChild(scHighField);
+      function scEndsSync() { p.ends = [scLowIn.value, scHighIn.value]; keep(); changed(); }
+      scLowIn.addEventListener('input', scEndsSync); scHighIn.addEventListener('input', scEndsSync);
       var after = el('input'); after.type = 'checkbox'; after.checked = p.seeAfter === true;
       var afterField = el('label', 'check'); afterField.appendChild(after); afterField.appendChild(document.createTextNode(' Each person sees the answers after answering'));
       box.appendChild(afterField);
@@ -818,9 +829,10 @@
         choiceRows();
         mount.hidden = ['choice', 'multi', 'rank', 'sort'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
         pileMount.hidden = how.value !== 'sort';
+        scLenField.hidden = scLowField.hidden = scHighField.hidden = how.value !== 'scale';
         afterField.hidden = how.value === 'short';
       }
-      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; fit(); keep(); changed(); });
+      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; if (p.ask === 'scale' && !p.points) p.points = 5; fit(); keep(); changed(); });
       fit();
     } else if (p.kind === 'vote') {
       t('What people propose', 'prompt', 300, { long: true, rows: 2, placeholder: 'What should we try next?' });
