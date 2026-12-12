@@ -73,9 +73,9 @@ wording, with the examples, is in the linked page.
 | 2. Isolate layers; the bug is where output diverges | Kept |
 | 3. `print` / `console.log` / `Log.d`, not `os.Logger` | Kept |
 | 4. Temporary visual overlay for invisible UI bugs, doubly on tvOS | Kept |
-| 5. Offline sim for visual and 3D bugs; Roborazzi on Android; Node DOM shim on the web; headless Chrome's timer distortion | Kept |
+| 5. Offline sim for visual and 3D bugs; Roborazzi on Android; Node DOM shim on the web; headless Chrome's timer distortion | Kept, short (December 12, 2026): the web detail is in `web-platform-patterns` (Node DOM shim, `--virtual-time-budget` distorts timers and AbortSignal) |
 | 6. Env-gated permanent diagnostics; remove one-offs | Kept |
-| 7. Launch doors for known states; their files; names from `tools/app_config.py` | Kept |
+| 7. Launch doors for known states; their files; names from `tools/app_config.py` | Kept, short (December 12, 2026): the per-platform files (`LaunchDoors.swift`, `LaunchDoors.kt`, `LaunchHooks.cs`, web `?view=`/`?item=`/`?mute=1`) are in `docs/AUTONOMOUS-FLEET-TESTING.md` section 3 |
 | 3+ iterations of "still broken": `3d-feature-debug-loop` | Kept |
 | One simulator or emulator at a time; real-device check for filesystem, entitlements, sync | Kept |
 
@@ -183,7 +183,7 @@ the full ship command.
 |---|---|
 | The memory ratchet: corrections and confirmations with a Why line, project state with a date, an index | Kept |
 | Fix the doc first, then the feature | Kept |
-| Trust but verify subagent summaries | Kept |
+| Trust but verify subagent summaries | Kept; December 12, 2026 added: subagents stay out of the owner's browser tabs |
 | Auto-pace decisiveness | Kept |
 | Verify before declaring done; rebuild every platform after a shared file changes | Kept |
 | Show the evidence, not the claim (the command and what it returned, or a screenshot) | Added October 7, 2026, from both tools' docs (`docs/research/curriculum/03-claude-code-and-antigravity.md`) |

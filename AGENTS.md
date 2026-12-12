@@ -110,7 +110,7 @@ skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
 | Social posts, video edits, publishing photos of people | `social-post-craft` + `short-video-editing` + `media-privacy-review` |
 | Real-time multiplayer, or a $0 watch party | `cross-platform-multiplayer` + `zero-cost-hosted-backend` |
 | A board or document many people edit at once | `shared-canvas-editing` |
-| A Google Meet add-on, or live class sessions (questions, guests, breakouts, replay) | `google-meet-addon` + `live-learning-sessions` |
+| A Meet add-on, a Zoom app, or live class sessions (questions, guests, breakouts, replay) | `google-meet-addon` + `zoom-apps` + `live-learning-sessions` |
 | A value identical on every platform (daily pick, hash) | `cross-platform-determinism` |
 | Any algorithmic feed / discovery / "for you" surface | `values-based-feed-ranking` |
 | Reader mode or link-preview cards | `web-content-extraction` |
@@ -137,6 +137,8 @@ Read the page BEFORE touching that platform.
 - `docs/platforms/android.md`: any Kotlin / Compose work, or choosing `minSdk`.
 - `docs/platforms/windows.md`: any Windows work (optional platform); then
   `docs/windows/WINDOWS-PLAYBOOK.md`.
+- `docs/platforms/google-meet.md`, `docs/platforms/zoom.md`: Meet add-on,
+  Zoom app (then `docs/store/`).
 - `docs/platforms/tv.md`: Android TV, Fire TV, webOS, Tizen, Cast, Roku;
   then `docs/TV-PLATFORMS.md`. Apple TV is in `apple.md` and
   `docs/TVOS-PLAYBOOK.md`.
@@ -183,18 +185,15 @@ not another implementation attempt.
    bugs can't be reported any other way.
 5. **For visual / 3D bugs you cannot observe, build an offline sim.**
    Render to PNG and open it before shipping (`3d-feature-sim-validation`).
-   Android: Compose `@Preview` + Roborazzi. Web: run the real JS in a
-   Node DOM shim and pixel-measure; headless Chrome's virtual-time budget
-   distorts timers and AbortSignal.
+   Android: Compose `@Preview` + Roborazzi. Web: `web-platform-patterns`.
 6. **Make diagnostics permanent but env-gated when the bug class
    recurs** (`APP_PLAYBACK_DIAG=1`). One-off diagnostics are removed
    before declaring a fix complete.
 7. **Drive the app to a known state for screenshots.** DEBUG-only launch
-   doors (`APP_START_TAB`, `APP_START_ITEM`, mute, door seconds: Apple
-   `Core/Store/LaunchDoors.swift`, Android `navigation/LaunchDoors.kt`,
-   Windows `LaunchHooks.cs`, web `?view=`/`?item=`/`?mute=1`; names from
-   `tools/app_config.py`) let `simctl launch` / `adb shell am start` open
-   any screen. No-ops in production.
+   doors (`APP_START_TAB`, `APP_START_ITEM`, mute, door seconds; names from
+   `tools/app_config.py`, files: `docs/AUTONOMOUS-FLEET-TESTING.md` §3)
+   let `simctl launch` / `adb shell am start` open any screen. No-ops in
+   production.
 
 After 3+ iterations of "still broken," invoke `3d-feature-debug-loop`
 and reset to research agents and observable evidence. Stop trying fixes;
@@ -354,7 +353,7 @@ alignment, then ship.
 
 **Trust but verify.** Subagent summaries describe what the agent
 *intended*, not what it *did*. Check the actual diff before reporting
-work as done.
+work as done. Subagents stay out of the owner's browser tabs.
 
 **Auto-pace decisiveness.** When how to build is reasonably inferable,
 make the call and keep going. Reserve questions for decisions only the

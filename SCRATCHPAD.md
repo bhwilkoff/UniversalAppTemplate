@@ -143,3 +143,5 @@ the entry retire when circumstances change).
 
 <!-- Append-only. Format: state found → work done → state left.
      Keep entries short: one paragraph per session. -->
+
+**December 12, 2026.** Found: Meet existed only as a skill, Zoom not at all, and the harness docs trailed the tools (two uncommitted `hsd` fixes, ten `winwin` commands and nine Mac helpers undocumented). Did: committed the `hsd` fix; upstreamed `tools/zoom-test/zoom-meeting.sh` and `tools/meet-addon-diag.sh` (generic); rewrote the device docs (versions table, Video-call apps); added `docs/platforms/google-meet.md` and `zoom.md`, `docs/store/GOOGLE-MEET-MARKETPLACE.md` and `ZOOM-MARKETPLACE.md`, the `zoom-apps` skill, and updates to fourteen skills; PARITY.md video-call family; Decision 056; provenance rows. Left: nothing was driven on a device (no real meeting was run for this change); the plugin sync is checked separately.

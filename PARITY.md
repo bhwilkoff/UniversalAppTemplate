@@ -27,6 +27,27 @@ not its TV form factor gets ⏳ with a reason, never silence. The
 recurring audit finding is parity that lands on new platforms without
 returning to the platform it started on.
 
+**Video-call platforms** (Decision 056): **Google Meet** (an add-on) and
+**Zoom** (an app) are optional platforms of the video-call family. Each is a
+column, and each is a thin shell around the one web build, not a new
+codebase. They share the session, the rooms, and the data plane; they differ
+in idiom (Meet: side panel plus a main-stage activity, no native breakouts;
+Zoom: a right panel, Collaborate or Share, native breakouts, Guest Mode). A
+verb that cannot exist on one is n/a with the reason. A change in a shared
+file is gated or additive, and the other platform's checks run after it. Each
+interface says nothing of the other platform. Pages: `docs/platforms/google-meet.md`,
+`docs/platforms/zoom.md`; skills: `google-meet-addon`, `zoom-apps`.
+
+| Verb | Google Meet | Zoom | Notes |
+|---|---|---|---|
+| Open the app in a call | Activities, then the add-on | Apps, then the app | Zoom: Guest Mode for people who have not added it |
+| Show it to everyone | main-stage activity | Collaborate or Share | Zoom's meeting tab is desktop and host only |
+| Ask, answer, show results | panel plus stage | panel plus stage | same verbs |
+| Rooms | a pool of your own Meet links | native Zoom breakouts | Zoom: stop the shared stage first |
+| Keep a copy | panel | panel | no downloads or clipboard in either frame |
+| Sign in | popup on your origin | hand-off through the person's own browser | neither frame takes a Google window |
+| Store | Workspace Marketplace | Zoom App Marketplace | `docs/store/GOOGLE-MEET-MARKETPLACE.md`, `docs/store/ZOOM-MARKETPLACE.md` |
+
 > **Last audit: YYYY-MM-DD**: <what was walked + which false cells it
 > caught, e.g. "walked every shipped feature; found 3 cells claiming ✅
 > that were actually stubs">. Run the periodic audit from the

@@ -92,6 +92,7 @@ edit, or summarize an entry in place.
 - 053 — The look has one source, and every platform's tokens are generated from it
 - 054 — Permission comes before scale: on someone else's IP, the licensing conversation is the first milestone
 - 055 — Every app is built so it can end well
+- 056 — Google Meet and Zoom are platforms of the template, as the video-call family
 
 ---
 
@@ -610,3 +611,45 @@ a post mortem, and the lessons upstreamed here.
 stop; the people who used the app gain their data back and a promise
 kept; the owner pays a day of careful teardown instead of a week of
 discovery.
+
+## 056 — Google Meet and Zoom are platforms of the template, as the video-call family
+*Date: 2026-12-12 (from ACR Helper, shipped on Google Meet, and a live-session platform, shipped on Meet and Zoom)*
+
+A Google Meet add-on and a Zoom app are platforms this template can build,
+test, and ship for, each with its own platform page, skill, store page, and
+`PARITY.md` column. They are a family of **shells around one web build**, not
+new codebases: the sessions, the rooms, and the data plane are shared, and each
+platform adds a thin shell. Three rules hold the family together. A change in a
+shared file is gated on the page address (`in=meet`, `in=zoom`) or purely
+additive, and the other platform's checks run after it. Each interface says
+nothing of the other platform, enforced by a scan test that swaps whole product
+sentences and never the single word (the word "meet" is also ordinary
+English). Store submissions describe what exists, from the documented record,
+and lead with what a person keeps of their own data.
+
+**Why**: ACR Helper (a no-server Meet add-on) went through four Marketplace
+rejections between November 23 and 27, 2026 before approval, and its lessons
+(a `drive.file` scope with a Picker, an account hint that Meet's tabs shared,
+reviewer paths, a branding check that refuses `*.github.io`, a listing locked
+during review) existed only in its own repository. A live-session platform
+shipped a Meet add-on on October 29, 2026 and a Zoom app from December 10,
+taking Request to Share on December 12; Zoom taught what Meet never had to
+(four headers a static host cannot send, a Production allow list that refuses
+public CDNs, native breakouts, an embedded browser with no clipboard or
+windows, a Request to Share button that submits at once). Without a decision,
+the template carried Meet as one skill and Zoom as nothing, and the next
+project would have rediscovered each rule at the price of a rejection.
+
+**How to apply**: `docs/platforms/google-meet.md` and `docs/platforms/zoom.md`
+first, then the skills `google-meet-addon`, `zoom-apps`, and
+`live-learning-sessions`, and the store pages `docs/store/GOOGLE-MEET-MARKETPLACE.md`
+and `docs/store/ZOOM-MARKETPLACE.md`. Test in a real call on separate devices
+with no audio (`docs/DEVICE-HARNESSES.md`, "Video-call apps"); the agent is
+never the tester. Never press a submit control to see what it asks: Zoom's
+Request to Share submits at once. Add a column per platform to `PARITY.md` and
+mark a verb that cannot exist as n/a with the reason.
+
+**Who was in the room, who gains, who pays:** the owner deciding which call
+products to serve; teachers and learners gain apps that run where their class
+already meets, with their work kept their own; the owner pays two review
+processes and a harness that runs a real meeting.
