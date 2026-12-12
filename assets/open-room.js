@@ -164,7 +164,16 @@
     var mountSide = o.side;
     function stageUp() { if (o.side && o.side.stageState) return o.side.stageState(); return stageOn || (!!room && (room.stages || []).indexOf(you) >= 0); }
     function deck() { return SL.deck(SL.withoutNotes(talk)); }
-    function sendTalk(show) { send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
+    // A GitHub slide reads its public repository once, in the leader's browser (GitHubPublic); the words ride to every stage inside the deck, sent again once they arrive, where the room is.
+    function ghKick() {
+      if (!window.GitHubPublic || !isHost()) return;
+      window.GitHubPublic.preload(talk).then(function (changed) {
+        if (!changed) return;
+        if (room && room.show === 'slides' && deck() !== roomDeck) send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: true, at: room.at || 0, shown: room.shown || 0 });
+        slidesKey = null; drawSlides();
+      });
+    }
+    function sendTalk(show) { ghKick(); send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
 
     function openStage() {
       // The room's own page holds its stage already; in Zoom the side still
@@ -737,7 +746,7 @@
       if (!P || !part) return;
       plan.at = i; put(PLAN, JSON.stringify(plan));
       if (part.kind === 'talk') {
-        talk = part.slides; put(TALK, talk); slidesKey = null;
+        talk = part.slides; put(TALK, talk); slidesKey = null; ghKick();
         // A first slide that builds starts with its first point, as Start the slides does.
         var first = R.stops(SL.frames(talk))[0];
         if (first && first.shown) send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: true, at: first.slide, shown: first.shown });
