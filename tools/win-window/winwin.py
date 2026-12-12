@@ -18,6 +18,9 @@ visible desktop; see winbox.py run_in_console).
     ... names Zoom [--title T]         UI Automation names in that window
     ... press Zoom "Join" [--title T]  invoke (or click) the element named so
     ... click Zoom 560 479 [--title T] a click at that point of the window's picture
+    ... move Zoom 400 600 [--title T]  move the pointer there (shows a hidden toolbar)
+    ... type Zoom 400 300 "text" [--title T]  click there and type
+    ... tree Zoom [--title T]          the UI Automation element tree of that window
     ... open "zoommtg://..."           open a link with its registered app
 
 `check` exits 2 when the session is locked. A locked session still draws the

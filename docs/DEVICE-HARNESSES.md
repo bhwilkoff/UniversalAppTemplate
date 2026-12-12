@@ -29,7 +29,8 @@ the repository root as the working directory.
 | Roku | `roku_run.py` and friends | ECP queries, the 8085 console, dev-channel screenshots | ECP must be Permissive |
 | Web TV, Tizen, webOS | `tv_glass.mjs` and friends | headless Chrome at a true 1920x1080 | a laptop cannot open a TV-sized viewport |
 | Web | `web_run.py` | 375px and 1440px captures | test your working tree, not production |
-| Windows | `win_run.py`, `winbox.py` | a real box over SSH, CI as the gate | SSH lands in an invisible session |
+| Windows | `win_run.py`, `winbox.py`, `win-window/winwin.py` | a real box over SSH, one app's window, CI as the gate | SSH lands in an invisible session |
+| Meet, Zoom | `zoom-test/zoom-meeting.sh`, `meet-addon-diag.sh` | a real call on three devices, window-only captures | a pop-up menu closes when a separate screenshot hides the other apps |
 
 ---
 
@@ -64,6 +65,27 @@ for is a harness BLIND result, not an app failure.
 ScreenOCR reports coordinates with a bottom-left origin (Vision's
 convention). Flip `y` before comparing against a top-left rectangle, or
 you will keep the wrong half of the screen.
+
+## Versions: the harnesses as of December 12, 2026
+
+One table so "latest" means something. Hash and date are the last commit
+that touched the path (`git log -1 -- <path>`); re-read them before relying
+on this page.
+
+| Device class | Tool | Path | Last commit | What it does and what changed |
+|---|---|---|---|---|
+| iPhone, iPad (persistent driver) | `hsd`, `serve.sh`, `DeviceServer.swift` | `tools/ios-device-server/` | `7fe2bcf72`, 2026-12-12 | One UI test kept running as an HTTP server: `shot`, `tap`, `swipe`, `press`, `type`, `tree`, `app`, `home`, `ping`, `stop`. December 12: `press` finds a control in one snapshot by label, identifier, title, or value, and taps its center; `type` checks a keyboard is up first; the ready line loses carriage returns. Earlier: ends itself when idle (`f99666385`, 12-10), skips XCUITest's idle wait (`c37dcf792`), first persistent driver (`aa9cc5e7c`) |
+| iPhone, iPad (older tiers) | `ios_run.py`, `ios_scenario.py`, `apple_device.py`, `devharness.py`, `devlease.py`, `devreset.py`, `bench.py` | `tools/` | `24fd60f36`, 2026-09-30 | Unchanged since September 30 |
+| Mac (background UI) | `axdrive`, `axat`, `axnth`, `axfocus`, `axset`, `keymod`, `keypid`, `movepid`, `typepid`, `build.sh` | `tools/mac-ax/` | `d3c36ef32`, 2026-12-10 | Drive another app through Accessibility without raising it; build once per machine with `OUT=$TMPDIR tools/mac-ax/build.sh` |
+| Mac (look) | `see.sh` | `tools/mac-ax/see.sh` | `f99666385`, 2026-12-10 | One app's window by id; exits 1 on an all-dark capture |
+| Mac (older tier) | `mac_run.py`, `macapp.py`, `mac_window_id.py`, `mac_window_shot.swift` | `tools/` | `24fd60f36`, 2026-09-30 | Unchanged since September 30 |
+| Windows PC (one app's window) | `winwin.py`, ten commands | `tools/win-window/` | `793dfb877`, 2026-12-11 | `check`, `list`, `shot`, `names`, `press`, `click`, `move`, `type`, `tree`, `open`; clicks go to the deepest child window and choose the browser render window, not its overlay |
+| Windows PC (whole box) | `winbox.py`, `win_run.py` | `tools/` | `24fd60f36`, 2026-09-30 | Unchanged since September 30 |
+| Meet, Zoom | `zoom-meeting.sh`, `meet-addon-diag.sh` | `tools/zoom-test/`, `tools/` | `06cde5ebb`, 2026-12-12 | A real meeting on Mac, Windows, and iPad; per-call diagnostics inside Meet's frames. Both generic, driven by environment variables |
+| Android, Google TV, Fire TV, Apple TV, Roku, Web TV | `adb_run.py`, `gtv_scenario.py`, `atv_run.py`, `roku_run.py`, `_tv_cdp.mjs` and friends | `tools/` | `24fd60f36`, 2026-09-30 | Unchanged by the December work |
+| Cloudflare deploys, keys | `cf.sh`, `secrets.sh` | `tools/` | `8ecdae23b` (2026-11-30), `8182a5c2d` (2026-11-22) | Workers deploy with a Keychain token; keys move only through pipes |
+
+---
 
 ---
 
@@ -402,9 +424,19 @@ DEVICE_SERVER_TEAM=<team> HSD_PREFIX=com.you tools/ios-device-server/serve.sh <u
 tools/ios-device-server/hsd shot out.png      # 0.45 s, from inside the test
 tools/ios-device-server/hsd tree              # 0.2 s, one snapshot of the whole hierarchy
 tools/ios-device-server/hsd tap 683 512       # screen points
-tools/ios-device-server/hsd press "Join"      # by label, system alerts included
+tools/ios-device-server/hsd press "Join"      # by label, identifier, title, or value; system alerts included
 tools/ios-device-server/hsd app <bundle-id>   # drive another app
 ```
+
+`press` reads one snapshot of the app (then the home screen) and taps the
+center of the first control whose label, identifier, title, or value matches,
+ignoring case. A query-based `press` that timed out while an app was
+launching once failed the test and ended the server (December 10, 2026), so
+snapshot errors are thrown, not recorded as test failures; `type` first checks
+a keyboard is on screen, since typing with none fails the test the same way
+(`7fe2bcf72`). When two servers run, `HSD_DEVICE` picks the device. A real iPad
+needs its passcode once before UI automation, and a run that waits on it is
+not retried blindly.
 
 Measured on an iPad Pro, December 10, 2026, driving Zoom: one step went
 from about 40 seconds to under a second. The server listens on the
@@ -482,13 +514,32 @@ goes through Accessibility instead, so the app stays behind whatever the
 owner is doing. Web content inside the app's webview is in the same tree.
 
 ```bash
-swiftc -O tools/mac-ax/axdrive.swift -o build/bin/axdrive
-build/bin/axdrive trusted                         # needs Accessibility permission once
-build/bin/axdrive find us.zoom.xos "invite everyone"
-build/bin/axdrive press us.zoom.xos "invite everyone"
-build/bin/axdrive tree us.zoom.xos 6
+OUT=$TMPDIR tools/mac-ax/build.sh                 # once per machine: builds every helper below
+$TMPDIR/axdrive trusted                           # needs Accessibility permission once
+$TMPDIR/axdrive find us.zoom.xos "invite everyone"
+$TMPDIR/axdrive press us.zoom.xos "invite everyone"
+$TMPDIR/axdrive tree us.zoom.xos 6
 tools/mac-ax/see.sh Zoom "Zoom Meeting"          # look at the window
 ```
+
+The helpers (`tools/mac-ax/`, `d3c36ef32`, 2026-12-10), each a small Swift file:
+
+| Helper | What it does |
+|---|---|
+| `axdrive` | read and press controls by name: `trusted`, `find`, `press`, `tree <bundle> [depth]` |
+| `axat` | describe or press the element at a screen point |
+| `axnth` | press the Nth button whose label is exactly X |
+| `axfocus` | focus a text field by label (then `typepid` types into it) |
+| `axset` | set a field's value at a point (does not fire input events) |
+| `keymod` | one key, with modifiers, to one app |
+| `keypid` | plain keys to one app |
+| `movepid` | a pointer move posted to one app, which makes a hidden toolbar appear |
+| `typepid` | text into the focused field of one app |
+
+A pop-up menu is not in the Accessibility tree. Place its clicks from a
+screenshot of the real window. The screenshot tool gives pixels and
+Accessibility gives points (about 0.9 of a point per pixel on a Retina Mac),
+so do not click from a printed Accessibility number.
 
 ---
 
@@ -860,17 +911,86 @@ python3 tools/win_run.py --only home,library
   RGBA, a decoded PNG is BGRA. Normalize both through one decode path, or
   the visual gate reports drift that does not exist.
 - **On a person's own PC, capture one app's window, never the desktop.**
-  `tools/win-window/winwin.py` (`list`, `shot`, `names`, `press`, `open`)
-  reads only the pixels of a window owned by the named process
+  `tools/win-window/winwin.py` (ten commands: `check`, `list`, `shot`,
+  `names`, `press`, `click`, `move`, `type`, `tree`, `open`; `793dfb877`,
+  December 11, 2026) reads only the pixels of a window owned by the named process
   (`PrintWindow` with `PW_RENDERFULLCONTENT`, which draws that window alone
   even when covered, and measured working on a locked session), and presses
   controls through UI Automation by name inside that process's windows. A
   desktop capture once caught the owner's mail (December 10, 2026). A blank
   window capture exits 1. A window wider than the display is cut at its edge.
+  `check` exits 2 when the session is locked; a locked session still draws
+  the app's window and takes UI Automation, and unlocking needs a password
+  this tool never handles. `click`, `move`, and `type` post to the deepest
+  child window, so a web panel inside an app takes them, and they choose the
+  browser render window, not its overlay. `tree` prints the element tree.
 - **Send PowerShell on standard input.** The OpenSSH shell on Windows is cmd,
   which cuts a command line at 8,191 characters; a longer `-EncodedCommand`
   ran nothing and reported nothing. `powershell -Command -` with the script
   on stdin has no such limit.
+
+---
+
+## Video-call apps (Meet, Zoom)
+
+Two tabs are not a call. Anything that crosses a panel and a stage, or that a
+second person sees, is proved only in a real call with separate people, so
+the bench runs the call itself. The agent drives it and reads the evidence;
+the owner's own check of a real call stays the final test
+(`AGENTS.md`: the agent is never the tester).
+
+**A Zoom meeting on three devices** (`tools/zoom-test/zoom-meeting.sh`, see its
+README; environment: `WIN_HOST`, `WIN_KEY`, `GUEST_NAME`, `APP_NAME`):
+
+1. Build the Mac helpers once, give Terminal-run tools Accessibility, and
+   confirm the Windows PC answers `winwin.py check`.
+2. `zoom-meeting.sh host`: the Mac starts a meeting muted, driven through
+   Accessibility without raising Zoom, and prints the number and passcode.
+3. `zoom-meeting.sh pc`: the Windows PC follows a `zoommtg://` link as a
+   signed-out guest, the Mac admits it from the Waiting room, and mutes it.
+   `full` maximizes the guest's window, because layout is judged at the size
+   a real attendee has.
+4. The iPad joins through its own Join dialog by `hsd`; press "No audio"
+   before Join.
+5. Open the app in the host's panel (`app` prints where to click), run the
+   session, and read each device with a window-only capture: `see.sh` on the
+   Mac, `winwin.py shot` on the PC, `hsd shot` on the iPad.
+6. `zoom-meeting.sh end`, then look at the screen. Quit Zoom on the PC and
+   the iPad (`QUIT_PC=1`; `devicectl` terminate on the iPad).
+
+**Rules, each paid for:**
+
+- **No audio on any device.** Test meetings fed back on the owner's Mac. The
+  host starts muted and mutes each guest on entry.
+- **A free Basic host's meeting ends at 40 minutes,** then Zoom enforces a
+  wait before the next one (8 minutes was measured). Keep each test under 35.
+- **Click and screenshot in one batch.** Zoom's pop-up menus close when a
+  separate screenshot hides the other apps. The first click after Zoom
+  regains focus is swallowed, so click twice on what matters.
+- **`end` must say when it did not end.** It once printed "ended" while the
+  meeting ran on. The toolbar End, then End meeting for all, is the reliable
+  path; leave a breakout room first.
+- **Windows only, never displays.** A display capture once caught an
+  applicant's data and a desktop capture caught a mail window.
+- **Never an account that belongs to someone else's organization,** and never
+  change its settings. A free Basic account of your own develops and tests a
+  Zoom app. A guest PC joins signed out because one account cannot sit on two
+  computers.
+- **Test data hygiene.** A session resumes where it stopped, so clear test
+  rows after a rehearsal. A run record the app autosaves into a Drive session
+  file stays in that file: use a copy of the session for tests.
+- **Gallery and review frames:** read every frame and run `tesseract` over it
+  for words that must not appear (the other platform's name, test text);
+  choose warm, uncontroversial teaching content.
+
+**A Meet call** needs separate Chrome profiles signed in as different
+Google accounts (leader, guest learner), and a guest uses "Join here too",
+never "Switch here". Claude in Chrome cannot see Meet's cross-site frames:
+`tools/meet-addon-diag.sh` has each frame report to your own Worker for one
+call. Meet caches a panel's pages for about ten minutes after a push and keeps
+the old frame until the activity ends, so bump `?v=` and rejoin. Skills:
+`google-meet-addon`, `zoom-apps`, `live-learning-sessions`; platform pages:
+`docs/platforms/google-meet.md`, `docs/platforms/zoom.md`.
 
 ---
 

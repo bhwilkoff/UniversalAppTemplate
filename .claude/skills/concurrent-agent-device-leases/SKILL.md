@@ -69,6 +69,16 @@ devices, not roles (`atv`, `atv-control`, `ipad`, `iphone`, `pixel`,
   nonsense; the lease does not.
 - One machine only: `~/.device-lease` is one filesystem.
 
+## A meeting is a leased thing too
+
+A test call is shared state like a device: a leftover meeting, a session that
+resumed where it stopped, or a Drive file holding the last run's record starts
+the next run mid-way. Take the `mac` lease (and the guests') for the whole
+meeting, end it, clean the test rows, and quit the client on the guests
+(`docs/DEVICE-HARNESSES.md`, "Video-call apps"). When a background agent and the
+session share one working tree, the same rule applies to git: `git add` explicit
+paths, never `-A`, because one's commit sweeps in the other's unfinished work.
+
 ## Checklist
 
 - [ ] `devlease.py` copied unchanged into every repo sharing the bench

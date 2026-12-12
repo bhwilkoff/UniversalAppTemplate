@@ -87,5 +87,7 @@ only as far as needed to see the bug.
   verdict disagrees with its own evidence string drops a platform without
   a sound, because a SKIP is quiet.
 
+- A video-call app: the call is the device. Host on the Mac, guest on a Windows PC, learner on an iPad, no audio, window-only captures, end the meeting and check the screen (section 15). The meeting result is evidence; the owner's own check of a real call is the last rung.
+
 See also: `device-observation-harness` (which tool per platform),
 `concurrent-agent-device-leases` (sharing the bench).

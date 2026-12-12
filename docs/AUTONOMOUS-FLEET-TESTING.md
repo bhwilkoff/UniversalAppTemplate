@@ -661,6 +661,28 @@ Before planning any device work, read the ledger, the runbook in
 problems here have been solved once already, and the fastest fix is the
 one someone wrote down.
 
+## 15. A real call is a bench device (Meet, Zoom)
+
+A video-call app (`docs/platforms/google-meet.md`, `docs/platforms/zoom.md`) has
+a surface no single device shows: what a second person sees. Two browser tabs
+cannot prove it, because Meet's panel and stage share no storage and Zoom's
+frames differ from a browser's. So the bench runs the call:
+
+- **Roles.** The host on the Mac, a guest on a Windows PC over ssh, a learner
+  on an iPad, each a bench device with its own lease. A meeting is also shared
+  state: a leftover one, a Drive session that resumed where it stopped, or a
+  run record an app autosaved into a file will fake the next run's start.
+- **Instruments.** Window-only captures from each device (`see.sh`,
+  `winwin.py shot`, `hsd shot`), never a display; the drivers in
+  `docs/DEVICE-HARNESSES.md` ("Versions" and "Video-call apps"). A blank
+  capture is a broken harness.
+- **Manners.** No audio on any device; keep each test inside the free plan's
+  meeting limit; end the meeting and check the screen; quit the client on the
+  guests; never an account that belongs to someone else's organization.
+- **Verdict.** The agent's meeting result is evidence, not a ship decision.
+  The owner's own check in a real call is the last rung (section 9). Record
+  what was seen, and what was not reachable, with the call's time, in the log.
+
 ## 14. Checklist for a new app
 
 1. Doors on every platform from the first screen, including skip
@@ -677,3 +699,4 @@ one someone wrote down.
 10. Store submission wired the same way (`docs/APPLE-SUBMISSION-CLI.md`).
 
 Start with one door and one device.
+- [ ] A video-call app: the call itself is on the bench (section 15), with a host, a guest, a learner, no audio, and the meeting ended
