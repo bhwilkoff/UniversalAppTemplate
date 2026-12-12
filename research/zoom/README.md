@@ -2488,7 +2488,7 @@ Seen in one real meeting (Mac host, full-size PC guest), opened from the lobby's
 - iPad: Ben took it off the bench at 7:10 PM; the iPad server was stopped.
 - Remaining unseen: Make leader for a signed-in cohort member (needs a signed-in member in the call).
 
-### Tick 99, December 11, 2026, 8:50 PM: every part and every slide, from one Drive file
+### Tick 99, December 11, 2026, 9:00 PM: every part and every slide, from one Drive file
 
 Ben: "create a Google Drive session that has one part of every type (including all slide types). I want everything tested before we submit." Built `~/.humanshaped/all-parts-test/build.py` (24 parts: card, timer, plain slides, tables/charts/diagrams/GitHub, kinetic order, kinetic relations, nine question kinds, three model modes, website, workbook, propose and vote, board, video, groups) and saved it as "Every Part and Slide" in benwilkoff@gmail.com's Drive through the editor (the account was verified with Drive's about call before any write). Run in Zoom: Mac host, full-size PC learner; 8:15 to 8:42 PM.
 
@@ -2499,3 +2499,6 @@ Ben: "create a Google Drive session that has one part of every type (including a
   1. A point-by-point slide (`{.build}`) showed all its points at once in a Drive session: the host stage counted its slides from the deck the room sends, which has the marks cleaned out. Fixed in `open-room.js` `shown()`.
   2. The editor offered "A scale" but saved no length and no end words, so the room drew two bare options. The file now keeps `points` (3 to 10, default 5) and `ends`, and the editor has How long, Low end, High end.
 - **Open, for Ben:** (a) a GitHub slide stays on "Reading..." in a Drive session, because the repository is read through the cohort's github-read function (needs a cohort); (b) a website part that refuses framing is a blank white stage with the link only in the panel; (c) a workbook the leader never closes stays above the learner's current question in their panel and in every later part's leader panel; (d) the lanes, seating and net diagrams drew oddly from my sample text, which may be my sample, not the renderer.
+- **Fixes checked in a second meeting (8:49 to 8:59 PM, after deploy):** a point-by-point slide stepped Point 1, 2, 3 on the Mac stage; a GitHub slide read its public repository in a Drive session (the template has no open issues, so "Nothing open right now"); a seven-point scale drew "1 (Muddy)" to "7 (Clear)" on stage and PC, and the PC's pick reached the leader; a typed words answer from the PC reached the leader's panel.
+- **GitHub slides in Drive sessions (Ben chose "Leader reads it once"):** `assets/github-public.js` reads the public repository in the leader's browser and the words ride in the deck; api.github.com is already on the Zoom allow list.
+- **The Drive file the test used** is "Every Part and Slide" in benwilkoff@gmail.com's Drive (built by `~/.humanshaped/all-parts-test/build.py`); its run records are inside the file.
