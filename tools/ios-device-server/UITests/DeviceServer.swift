@@ -82,16 +82,30 @@ final class DeviceServer: XCTestCase {
             let o = app.coordinate(withNormalizedOffset: .zero)
             o.withOffset(CGVector(dx: v[0], dy: v[1])).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: v[2], dy: v[3])))
         case "/press":
-            // A control by label, identifier, or title; system alerts included.
-            let l = q["l"] ?? ""
+            // A control by label, identifier, title, or value; system alerts too.
+            // Found in one snapshot (whose errors are thrown, not recorded as a
+            // test failure) and tapped at its center. A query that timed out
+            // while an app was launching once failed the test and ended the
+            // server (measured, December 10, 2026).
+            let l = (q["l"] ?? "").lowercased()
             let idx = Int(q["i"] ?? "") ?? 0
-            let pred = NSPredicate(format: "label ==[c] %@ OR identifier ==[c] %@ OR title ==[c] %@", l, l, l)
-            var hits = app.descendants(matching: .any).matching(pred).allElementsBoundByIndex.filter { $0.isHittable }
-            if hits.isEmpty { hits = springboard.descendants(matching: .any).matching(pred).allElementsBoundByIndex.filter { $0.isHittable } }
-            if idx < hits.count { hits[idx].tap() } else { out = "missing \(l)" }
+            var hits: [CGRect] = []
+            for target in [app, springboard] {
+                guard let snap = try? target.snapshot() else { continue }
+                Self.find(snap, l, &hits)
+                if !hits.isEmpty { break }
+            }
+            if idx < hits.count {
+                let f = hits[idx]
+                app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+            } else { out = "missing \(l)" }
         case "/type":
-            // Into the focused field; some apps refuse this, then use /tap on keys.
-            app.typeText(q["t"] ?? "")
+            // Into the focused field. With no keyboard up, typeText fails the
+            // test (ending the server), so it is checked first from a snapshot;
+            // some apps' fields refuse it even then: tap the on-screen keys.
+            var keyboard = false
+            for target in [app, springboard] { if let snap = try? target.snapshot(), Self.has(snap, .keyboard) { keyboard = true; break } }
+            if keyboard { app.typeText(q["t"] ?? "") } else { out = "no keyboard is up" }
         case "/tree":
             // The whole hierarchy in one snapshot call, not one query per element.
             let target = q["app"] == "springboard" ? springboard : app
@@ -126,6 +140,17 @@ final class DeviceServer: XCTestCase {
         if let m = class_getInstanceMethod(cls, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) {
             method_setImplementation(m, imp_implementationWithBlock(two))
         }
+    }
+
+    static func has(_ s: XCUIElementSnapshot, _ type: XCUIElement.ElementType) -> Bool {
+        if s.elementType == type { return true }
+        return s.children.contains { has($0, type) }
+    }
+
+    static func find(_ s: XCUIElementSnapshot, _ l: String, _ hits: inout [CGRect]) {
+        let names = [s.label, s.identifier, s.title, (s.value as? String) ?? ""].map { $0.lowercased() }
+        if names.contains(l), s.frame.width > 0, s.frame.height > 0 { hits.append(s.frame) }
+        for k in s.children { find(k, l, &hits) }
     }
 
     static func walk(_ s: XCUIElementSnapshot, _ depth: Int, _ lines: inout [String]) {

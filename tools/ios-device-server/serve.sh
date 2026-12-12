@@ -23,7 +23,7 @@ TEST_RUNNER_HSD_BUNDLE="$B" TEST_RUNNER_HSD_HOURS="${HSD_HOURS:-2}" TEST_RUNNER_
   -project "$S/DeviceServer.xcodeproj" -scheme DeviceServerUITests -destination "id=$U" \
   -derivedDataPath "$S/build" DEVELOPMENT_TEAM="$DEVICE_SERVER_TEAM" HSD_PREFIX="$HSD_PREFIX" >> "$S/log" 2>&1 &
 for i in $(seq 1 120); do
-  line=$(grep -m1 "HSD ready" "$S/log" || true)
+  line=$(grep -m1 "HSD ready" "$S/log" | tr -d '\r' || true)
   if [ -n "$line" ]; then
     port=$(sed -E 's/.*port ([0-9]+).*/\1/' <<<"$line")
     for try in $(seq 1 30); do
