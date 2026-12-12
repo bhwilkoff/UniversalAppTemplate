@@ -21,7 +21,28 @@
   var K = { me: null, cohort: null, session: null }, live = null, row = null, stream = null;
   var SL = window.RoomScreenLib, roomScreen = params.get('screen'), roomName = (params.get('room') || '').slice(0, 60);
   var asRoom = !!(SL && roomScreen && SL.pick(roomScreen) && roomName), group = params.get('g'), relayCode = params.get('code');
-  function tellCard(on) { try { if (window.opener) window.opener.postMessage(SL.message(roomScreen, on), location.origin); } catch (e) {} }
+  // Zoom: no opener, so the page claims its screen with the key its panel
+  // offered the room (room-logic.js claimScreen), and asks every few seconds
+  // whether the panel's Stop sharing took it back.
+  var roomKey = /^[0-9a-f]{32}$/.test(params.get('key') || '') ? params.get('key') : null, keyTimer = null;
+  function claim(extra) {
+    if (!roomKey || !relayCode || !/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(relayCode) || !window.MEET_ADDON) return Promise.resolve(null);
+    var body = Object.assign({ screen: roomScreen, key: roomKey }, extra);
+    return fetch(window.MEET_ADDON.rooms + '/room/' + relayCode + '/screen', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }, function () { return null; });
+  }
+  function tellCard(on) {
+    if (roomKey) {
+      clearInterval(keyTimer); keyTimer = null;
+      if (on) {
+        claim({ on: true }).then(function (r) {
+          if (r && r.ok === false) { $('[data-line]').textContent = 'The room could not take this screen. Press Stop sharing and try again from the room.'; return; }
+          keyTimer = setInterval(function () {
+            claim({ check: true }).then(function (c) { if (c && c.ok === false && live) stop().then(function () { show('done'); }); });
+          }, 5000);
+        });
+      } else claim({ on: false });
+    } try { if (window.opener) window.opener.postMessage(SL.message(roomScreen, on), location.origin); } catch (e) {} }
   // Taken back as the window goes: a beacon or a kept-alive request finishes
   // after the page has gone.
   function clearRoom() {

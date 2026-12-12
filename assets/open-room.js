@@ -1010,7 +1010,8 @@
       if (!SL) return null;
       return SL.box({
         sharing: b.screen, canShare: true, inZoom: IN_ZOOM,
-        url: function (id) { return SL.shareUrl(location.origin, { screen: id, name: b.name, code: parentFor }); },
+        offer: IN_ZOOM ? function (id, key) { sendUp({ t: 'roomsScreenOffer', screen: id, key: key }); } : null,
+        url: function (id, key) { return SL.shareUrl(location.origin, { screen: id, name: b.name, code: parentFor, key: key }); },
         set: function (id) { sendUp({ t: 'roomsScreen', screen: id }); },
         clear: function (id) { sendUp({ t: 'roomsScreen', screen: id, on: false }); },
         redraw: function () {}

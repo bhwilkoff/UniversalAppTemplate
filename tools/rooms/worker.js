@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -244,6 +244,11 @@ export class Room extends DurableObject {
   }
   async screenCall(req) {
     let b; try { b = JSON.parse(await req.text()); } catch (e) { return new Response('{"ok":false}', { status: 400 }); }
+    if (b && b.key) {
+      const c = claimScreen(this.room, b, Date.now());
+      if (c.changed) this.soon();
+      return new Response(JSON.stringify({ ok: c.ok }));
+    }
     const done = stopScreen(this.room, b && b.screen);
     if (done) this.soon();
     return new Response(JSON.stringify({ ok: done }));

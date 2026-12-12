@@ -917,7 +917,7 @@ export function apply(room, who, m, now, opts) {
       return all ? { reply: Object.assign({ t: 'wbAll' }, all) } : { error: 'There is no workbook to collect.' };
     }
     case 'roomsBack': case 'roomsMore': case 'roomsNote': case 'roomsGoing': case 'roomsDone': case 'roomsUp': case 'roomsHelp': case 'roomsMark': case 'roomsTime': case 'roomsTimeNo':
-    case 'roomsAnswer': case 'roomsSay': case 'roomsReply': case 'roomsSend': case 'roomsWb': case 'roomsScreen':
+    case 'roomsAnswer': case 'roomsSay': case 'roomsReply': case 'roomsSend': case 'roomsWb': case 'roomsScreen': case 'roomsScreenOffer':
       return applyBreakout(room, who, m, now, isHost);
     default:
       return { error: 'That message was not understood.' };
@@ -1396,12 +1396,42 @@ function applyBreakout(room, who, m, now, isHost) {
       b.screens[i] = m.screen;
       return { room: true };
     }
+    // In Zoom the /share/ page opens in the person's own browser with no
+    // opener, so the panel offers the screen with a key first and the page
+    // claims it with that key (claimScreen). The key is never broadcast.
+    case 'roomsScreenOffer': {
+      const i = who.room == null ? -1 : at(who.room);
+      if (i < 0) return { error: 'Your room is not open.' };
+      if (!SCREEN.test(m.screen || '') || !/^[0-9a-f]{32}$/.test(m.key || '')) return { error: 'That screen could not be read.' };
+      b.offers = b.offers || {};
+      b.offers[i] = { screen: m.screen, key: m.key };
+      return {};
+    }
   }
   return {};
 }
 const SCREEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // The /share/ window closing clears its screen by its id, which only the
 // room's panels and the stages know (worker.js, /room/<code>/screen).
+// The /share/ page's own claim, with the key its panel offered: on true puts
+// the screen up for its room while the room runs, on false takes it back, and
+// check asks only whether it is still the room's screen (the page stops when
+// the panel's Stop sharing cleared it). -> { ok, changed }.
+export function claimScreen(room, m, now) {
+  const b = room && room.breakout, o = m || {};
+  if (!b || !b.offers || !SCREEN.test(o.screen || '') || !/^[0-9a-f]{32}$/.test(o.key || '')) return { ok: false, changed: false };
+  b.screens = b.screens || {};
+  const i = Object.keys(b.offers).find((k) => b.offers[k].screen === o.screen);
+  if (i == null) return { ok: false, changed: false };
+  const want = b.offers[i].key; let diff = want.length ^ o.key.length;
+  for (let n = 0; n < want.length; n++) diff |= want.charCodeAt(n) ^ (o.key.charCodeAt(n) || 0);
+  if (diff) return { ok: false, changed: false };
+  if (o.check === true) return { ok: b.screens[i] === o.screen, changed: false };
+  if (o.on === false) { const had = b.screens[i] === o.screen; if (had) delete b.screens[i]; return { ok: true, changed: had }; }
+  if (roomPhase(b, Number(i), now).phase !== 'running') return { ok: false, changed: false };
+  const was = b.screens[i] === o.screen; b.screens[i] = o.screen;
+  return { ok: true, changed: !was };
+}
 export function stopScreen(room, id) {
   const b = room && room.breakout;
   if (!b || !b.screens || !SCREEN.test(id || '')) return false;

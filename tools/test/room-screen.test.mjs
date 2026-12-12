@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { apply, blank, publicRoom, breakoutView, stopScreen } from '../rooms/room-logic.js';
+import { apply, blank, publicRoom, breakoutView, stopScreen, claimScreen } from '../rooms/room-logic.js';
 const require = createRequire(import.meta.url);
 globalThis.LiveLib = require('../../assets/live-lib.js');
 const S = require('../../assets/room-screen-lib.js');
@@ -130,4 +130,25 @@ test('closing the window clears its screen by its id alone', () => {
   const w = read('tools/rooms/worker.js');
   assert.match(w, /'roomsScreen'/, 'a room’s own panel may send it');
   assert.match(w, /\/screen\$/, 'the window can clear it when its opener is gone');
+});
+
+test('Zoom: a share page with no opener claims its room screen only with the key its panel offered', () => {
+  const K = 'a'.repeat(32), K2 = 'b'.repeat(32), r = launched();
+  assert.equal(claimScreen(r, { screen: X1, key: K, on: true }, 2000).ok, false, 'no offer, no claim');
+  assert.match(apply(r, inRoom('a', 0), { t: 'roomsScreenOffer', screen: X1, key: 'short' }, 2000).error, /screen/);
+  assert.match(apply(r, H, { t: 'roomsScreenOffer', screen: X1, key: K }, 2000).error, /room/);
+  apply(r, inRoom('a', 0), { t: 'roomsScreenOffer', screen: X1, key: K }, 2000);
+  assert.equal(publicRoom(r, null, 2000).breakout.rooms[0].screen, null, 'an offer shows nothing');
+  assert.equal(JSON.stringify(publicRoom(r, null, 2000)).includes(K), false, 'the key is never broadcast');
+  assert.equal(claimScreen(r, { screen: X1, key: K2, on: true }, 2000).ok, false, 'a wrong key');
+  assert.equal(claimScreen(r, { screen: X2, key: K, on: true }, 2000).ok, false, 'a screen nobody offered');
+  assert.equal(claimScreen(r, { screen: X1, key: K, on: true }, 1000 + 11 * 60000).ok, false, 'rooms called back');
+  assert.deepEqual(claimScreen(r, { screen: X1, key: K, on: true }, 2000), { ok: true, changed: true });
+  assert.equal(publicRoom(r, null, 2000).breakout.rooms[0].screen, X1);
+  assert.equal(claimScreen(r, { screen: X1, key: K, check: true }, 2000).ok, true);
+  apply(r, inRoom('a', 0), { t: 'roomsScreen', screen: X1, on: false }, 2000);
+  assert.equal(claimScreen(r, { screen: X1, key: K, check: true }, 2000).ok, false, 'the panel stopped it');
+  assert.equal(claimScreen(r, { screen: X1, key: K2, on: false }, 2000).ok, false);
+  const w = read('tools/rooms/worker.js');
+  assert.match(w, /claimScreen\(this\.room, b, Date\.now\(\)\)/);
 });

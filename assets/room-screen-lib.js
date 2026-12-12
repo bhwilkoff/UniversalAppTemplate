@@ -45,6 +45,7 @@
     q.set('room', String(o.name || '').slice(0, 60));
     if (o.cohort) { q.set('c', o.cohort); q.set('s', String(o.session)); q.set('g', o.group); }
     if (o.code) q.set('code', o.code);
+    if (o.key && /^[0-9a-f]{32}$/.test(o.key)) q.set('key', o.key);
     return String(origin) + '/share/?' + q.toString();
   }
   // Between the window and the room card that opened it.
@@ -78,6 +79,11 @@
     };
     root.addEventListener('message', heard);
   }
+  function newKey() {
+    if (!root.crypto || !root.crypto.getRandomValues) return null;
+    var b = new Uint8Array(16); root.crypto.getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
   function box(o) {
     var PC = root.PanelControls, wrap = document.createElement('div');
     wrap.className = 'room-screen';
@@ -92,7 +98,7 @@
         if (win && !win.closed) { try { win.postMessage({ type: MESSAGE, screen: sharing, stop: true }, root.location.origin); } catch (e) {} }
         Promise.resolve(o.clear(sharing)).then(o.redraw, o.redraw);
       }));
-    } else if (o.inZoom) {
+    } else if (o.inZoom && !o.offer) {
       var z = document.createElement('p'); z.className = 'small';
       z.textContent = 'Use Zoom’s Share at the foot of the window to show your screen in the room.';
       wrap.appendChild(z);
@@ -101,8 +107,13 @@
       acts.appendChild(PC.b('Share our screen', 'outline', function () {
         var s = root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : null;
         if (!s) return;
+        var key = null;
+        // Zoom opens the page in the person's own browser, with no opener to
+        // tell the room. The room is told the screen and a key first; the page
+        // proves it holds the key (room-logic.js claimScreen).
+        if (o.inZoom) { key = newKey(); if (!key) return; o.offer(s, key); }
         listen(o);
-        win = root.open(o.url(s), 'hs-share-room', 'popup,width=480,height=760');
+        win = root.open(o.url(s, key), 'hs-share-room', 'popup,width=480,height=760');
         winScreen = win ? s : null;
         said.textContent = win ? '' : 'Your browser blocked the sharing window.';
         if (win) closedWatch(o);
@@ -112,7 +123,7 @@
     return wrap;
   }
 
-  var lib = { pick: pick, screenOf: screenOf, upLabel: upLabel, press: press, stageFor: stageFor, stopped: stopped, shareUrl: shareUrl, message: message, readMessage: readMessage, box: box, MESSAGE: MESSAGE };
+  var lib = { pick: pick, screenOf: screenOf, upLabel: upLabel, press: press, stageFor: stageFor, stopped: stopped, shareUrl: shareUrl, newKey: newKey, message: message, readMessage: readMessage, box: box, MESSAGE: MESSAGE };
   root.RoomScreenLib = lib;
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

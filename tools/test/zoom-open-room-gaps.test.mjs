@@ -47,3 +47,24 @@ test('Send to breakouts ends the shared stage and retries when Zoom says the sid
   assert.match(src, /sidecar\|not supported/);
   assert.match(src, /o\.side\.endActivity\(\)/);
 });
+
+test('in Zoom with an offer, Share our screen offers the screen and a key, then opens a link carrying only code and key', () => {
+  shim();
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { randomUUID: () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', getRandomValues: (b) => { b.fill(171); return b; } } });
+  let offered = null, url = null;
+  globalThis.open = (u) => { url = u; return { closed: false }; };
+  globalThis.PanelControls = { b: (t, k, fn) => ({ tag: 'button', textContent: t, children: [], onclick: fn }) };
+  globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {}; globalThis.setInterval = () => 0; globalThis.clearInterval = () => {};
+  const z = S.box({ sharing: null, canShare: true, inZoom: true, offer: (s, k) => { offered = [s, k]; }, url: (s, k) => S.shareUrl('https://humanshaped.org', { screen: s, name: 'Room 1', code: 'abc-defg-hij', key: k }), set() {}, clear() {}, redraw() {} });
+  const btn = (n) => n.tag === 'button' ? n : (n.children || []).map(btn).find(Boolean);
+  const b = btn(z);
+  assert.equal(b.textContent, 'Share our screen');
+  b.onclick();
+  assert.deepEqual(offered, ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ab'.repeat(16)]);
+  assert.equal(new URL(url).searchParams.get('key'), 'ab'.repeat(16));
+  const u = new URL(S.shareUrl('https://humanshaped.org', { screen: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'R', code: 'abc-defg-hij', key: 'ab'.repeat(16) }));
+  assert.equal(u.searchParams.get('key'), 'ab'.repeat(16));
+  assert.equal(new URL(S.shareUrl('https://humanshaped.org', { screen: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'R', code: 'abc-defg-hij', key: 'nope' })).searchParams.get('key'), null);
+  assert.deepEqual([...u.searchParams.keys()].sort(), ['code', 'key', 'room', 'screen']);
+  assert.match(read('assets/share.js'), /claim\(\{ on: true \}\)/);
+});
