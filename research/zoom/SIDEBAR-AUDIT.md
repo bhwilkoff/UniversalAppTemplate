@@ -33,14 +33,14 @@ Status: **Fixed** (shipped December 11), **Open** (a decision for Ben), **Seen o
 | L3 | A video left up from an earlier part put Play, Back 10 s, Show the video again and a second Take it down on top of the In groups part, so Send to breakouts was off screen. | **Fixed:** the same folded row, "Still open: the video". Not yet re-seen in Zoom. |
 | L4 | The panel kept its scroll position when the part changed, so a leader landed mid-panel on the next part. | **Fixed:** back to the top on a new part (seen working). |
 | L5 | A workbook part said "The welcome is on the stage." | **Fixed:** the line names what is up. Not yet re-seen in Zoom. |
-| L6 | Session row plus the record checkbox take 91 px on every part, and the file menu they hide is rare. | **Open:** one line, name and a "record kept" chip; the checkbox moves into the file menu. |
-| L7 | The meta row ("20 of 24 · Stage: the workbook" and a "1 open" chip) wraps to a second line when the stage name is long, adding 45 px. | **Open:** drop the chip (the Tools tab already says what is open) or fold it into the stage word. |
-| L8 | "Before you start" stays as a header over one finished row ("Main stage On"). | **Open:** show it only while something is not done. |
-| L9 | Run of show is 24 rows of about 45 px at the foot of the Session tab, about 1,100 px of scrolling to read. | **Open:** show the previous and the next two parts; the whole list under "All parts". |
-| L10 | The timer pill stays red ("Time is up") on the panel and as "Timer Time is up" on the stage for the rest of the session until the leader presses Stop the clock. | **Open:** clear itself a few seconds after time is up. |
-| L11 | People tab: "Your name" has a Save button, and "Without the add-on" shows a raw link as text. | **Open:** the name saves as it is typed (no Save); the link is only a Copy button. |
-| L12 | People tab: "End the session" sits directly above Next in the same bar of controls. | **Open:** move it away from Next and confirm it. |
-| L13 | Start screen: logo, headline, a sentence, name field, Start a session and "Free, with no account…" come before the sessions a returning leader came for (about 190 px). | **Open:** returning leaders see their sessions first. |
+| L6 | Session row plus the record checkbox take 91 px on every part. | **Fixed in part (seen live):** the "Session" caption is gone and the record line is one short line (about 65 px). The name bar itself stays because the file menu lives in it. |
+| L7 | The meta row wrapped to a second line because of a "1 open" chip (a count of browser tabs). | **Fixed (seen live):** in Zoom the People tab lists who is here, so the chip is not drawn. |
+| L8 | "Before you start" stayed as a header over one finished row. | **Fixed (seen live):** it shows only while the stage is still off. |
+| L9 | Run of show was 24 rows of about 45 px, about 1,100 px to scroll. | **Fixed (seen live):** this part and its neighbours show; "All 24 parts" opens the rest. |
+| L10 | The timer pill stayed red ("Time is up") on the panel and the stage for the rest of the session. | **Fixed, not yet seen:** in Zoom a finished clock clears after 20 seconds (and Stop the clock goes with it). The stage page that was open was loaded before the fix, so the next meeting must show it. |
+| L11 | People tab: a Save button on the name, and a raw link as text. | **Fixed (seen live):** the name keeps itself as it is typed; the link is only a Copy button. |
+| L12 | People tab: "End the session" sat close to Next. | **Fixed (seen live):** it is set apart by a rule and space. It already asked first (the second press says what is kept or erased). |
+| L13 | Start screen: the pitch came before the sessions a returning leader came for (about 190 px). | **Fixed (seen live):** a leader who has run a session here sees their sessions first and no pitch. |
 | L14 | Tapping a part in Run of show while a question is open asks "0 of 1 answered. Go to …? Go / Stay". | **Keep:** this is the right pattern (a component, not a caption). |
 | L15 | Tools tab: eight icon rows in two groups, no wrapping. | **Keep.** |
 
@@ -50,16 +50,16 @@ Status: **Fixed** (shipped December 11), **Open** (a decision for Ben), **Seen o
 |---|---|---|
 | S1 | An open workbook stacked all its blocks above the live question, so the question sat low in the panel. | **Fixed:** the question is first; the workbook is one folded row under it (seen working). |
 | S2 | One of the eight reactions (the snapping fingers) drew as an empty box on Windows, because that emoji is newer than the fonts. | **Fixed:** now 🙌. Not yet re-seen on the PC. |
-| S3 | The bottom block (eight reactions and Agree / Not sure / Disagree) is pinned on every part, about 100 px (15%), and the stage has its own reaction strip as well. | **Open:** one "React" row that opens the rest. |
-| S4 | A line about who keeps the answers sits at the top of the panel on every part. Privacy must stay visible. | **Open:** keep it visible but as a short chip with the full line on tap. |
+| S3 | The bottom block (eight reactions and three stances) was pinned on every part, about 100 px (15%). | **Fixed (seen live on the PC):** one "React" row opens the rest. |
+| S4 | A sentence about who keeps the answers sat at the top of every part. | **Fixed (seen live on the PC):** a one-line row, "Answers kept by the leader", that opens the full sentence. |
 | S5 | The first-time coach mark ("Ask your leader a question here…", 1 of 2, Next) was seen floating over the lower panel on the PC, covering controls. | **Seen only:** check it anchors to its own control and never covers an answer. |
 | S6 | Sort lists one pair of buttons per card (four cards, 280 px). | **Seen only:** fine for four cards, long for twelve. |
 | S7 | A website part whose site refuses framing was a blank white stage with no word of it on the leader's panel; `ideasatplay.org` was wrongly on the can-frame list. | **Fixed for that site** (its models still frame). Other refusing sites still go to each person's own tab by the existing rule. |
 
 ## What the fixes left unverified
 
-L3, L5 and S2 were built and tested (suite 1,505 passing) but not yet looked at in a live Zoom meeting.
+L3 (the stale video fold), L5 (the stage line) and S7's `ideasatplay.org` change were built and tested (suite 1,508 passing) but have not been looked at in a live Zoom meeting; L10 (the clock) was built but the stage page that was open had loaded the old file. S2 (the reaction emoji) was seen: 🙌 draws on the PC.
 
 ## Order proposed for the open items
 
-Biggest height first: L6 and L7 together (about 135 px on every part), then S3, then L9, L8, L10, then the People tab (L11, L12), then S4 and L13.
+All the items Ben chose on December 11 (slimmer leader header, learner reactions in one row, shorter run of show with a clearing timer, People tab clean-up) are built. What is left: L6's name bar (move the file menu into Zoom's own app menu so the bar can go), S5 and S6, and a live look at L3, L5, L10.
