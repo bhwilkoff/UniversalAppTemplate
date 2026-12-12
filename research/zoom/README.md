@@ -2527,3 +2527,7 @@ Closing the unseen list with reasons:
 - **Swallowed first click on the stage tab:** Zoom's own window focus takes the first click after another window had focus; no page code can intercept it. The harness clicks twice.
 - **Expanded layout after a stage reload:** cause found earlier, not seen again; left as a watch item.
 - **Board text note typed by a learner on the iPad:** a drawn shape from the iPad worked; the Text tool tap placed no note. Unseen.
+
+## December 12, 2026: docs page moved behind the Worker
+
+Ben: follow Zoom's "not public" rather than argue unlisted counts. `zoom/docs/index.html` left the site; `tools/zoom-host/docs.html` (source) builds to `docs-page.js` (`build-docs.mjs`) and the Worker serves `/zoom/docs/` itself, noindex, with Zoom's headers. Deployed (version 433db873) and read back live: 200, X-Robots-Tag noindex, title correct. Test: `zoom-docs-page.test.mjs`. Both Z14b migrations confirmed applied.

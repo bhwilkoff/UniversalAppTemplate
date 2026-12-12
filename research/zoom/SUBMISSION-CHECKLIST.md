@@ -14,7 +14,7 @@ published.
 | Privacy policy URL: https://humanshaped.org/privacy/ (has a Zoom section; names Learning is Change, Inc.) | Claude | done; Ben to read the Zoom section once more |
 | Terms of use URL: https://humanshaped.org/terms/ (now says Zoom's own terms apply in Zoom) | Claude | done |
 | Support URL: https://humanshaped.org/support/ (now says Zoom's own terms apply in Zoom) | Claude | done; says weekdays, first reply within 2 business days, and what Zoom users do (Ben decided December 11, 2026) |
-| Documentation URL: https://humanshaped.org/zoom/docs/ (adding, using as leader and learner, removing, data after removal; noindex, linked from nowhere) | Claude | draft; Ben to read; whether unlisted counts as "not public" is open |
+| Documentation URL: https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/ (adding, using as leader and learner, removing, data after removal; noindex; served only by the Zoom Worker, no longer on humanshaped.org) | Claude | live December 12, 2026; Ben to read |
 | Company name matches on app, terms, and privacy: Learning is Change, Inc. | Ben | open: check the Marketplace field |
 
 ## 2. App settings

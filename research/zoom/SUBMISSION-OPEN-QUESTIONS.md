@@ -35,17 +35,17 @@ Each appears in `research/zoom/security/` with the same words.
 
 ## Choices for the submission itself
 
-- Whether an unlisted, noindex page at `/zoom/docs/` counts as "not public"
-  while the app is shared (Z14, open item 8). If Zoom objects, the page can
-  move behind the Worker host instead.
+- Answered December 12, 2026: the docs page is no longer on humanshaped.org.
+  The Zoom Worker serves it at
+  `https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/` (noindex), so
+  that is the Documentation URL to give Zoom (Z14 open item 8 closed).
 - Answered December 11, 2026: file A2, A3, and A4 (vulnerability management
   procedures), not A5. A5 stays in the repository as a spare. No A1 (penetration
   test summary) exists.
-- New: whether both Z14b migrations (20261211150000 and 20261211160000) are
-  applied to the live project; A4 says Ben to confirm.
-- Whether Request to Share (beta URL) or a first Production submission goes
-  first. The checklist covers Production; Request to Share needs a subset.
+- Answered December 12, 2026: both Z14b migrations are applied to the live
+  project (read from its migration list as teachers_read_and_guest_exchanges
+  and anon_reads_cohorts_columns); A4's mark can go.
+- Answered December 12, 2026: Request to Share goes first. Production items
+  (guest mode, allow-list reasons, listing text, screenshots, demo video)
+  approved as drafted in the checklist; nothing is filed until Ben says go.
 - Whether a free Basic account may file at all (Z14, unconfirmed).
-- Production Guest Mode, the Production domain allow list reasons, listing
-  text, screenshots, and the demo video are yours to approve (see
-  SUBMISSION-CHECKLIST.md).

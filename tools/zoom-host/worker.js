@@ -3,6 +3,8 @@
 // X-Content-Type-Options, Content-Security-Policy, Referrer-Policy), and
 // GitHub Pages can't send headers, so this Worker fetches each page from the
 // site and adds them. research/zoom/Z2-zoom-platform.md, section 2.
+import DOCS from './docs-page.js';
+
 const CSP = [
   "default-src 'self' https://humanshaped.org",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://humanshaped.org https://appssdk.zoom.us https://accounts.google.com https://apis.google.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://www.youtube.com https://s.ytimg.com",
@@ -168,6 +170,11 @@ export default {
       h.set('Content-Type', 'application/javascript; charset=utf-8');
       h.set('Cache-Control', 'public, max-age=86400');
       return new Response(v.body, { status: v.status, headers: h });
+    }
+    // Zoom's documentation page lives only here, not on humanshaped.org, so
+    // it is not part of the public site while the app is shared.
+    if (url.pathname === '/zoom/docs' || url.pathname === '/zoom/docs/') {
+      return withZoomHeaders(new Response(request.method === 'HEAD' ? null : DOCS, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex' } }));
     }
     const path = url.pathname === '/' ? '/zoom/' : url.pathname;
     if (path.startsWith('/model-frame/')) {
