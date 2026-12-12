@@ -4909,3 +4909,5 @@ html.in-zoom [data-open-panels] { display: none !important; }
 
 /* Ending the session sits well apart from the Next bar and always asks first (audit L12). */
 .in-zoom .open-end { margin-top: var(--space-5, 32px); padding-top: var(--space-2); border-top: 1px solid var(--rule); }
+
+.open-react-fold { padding-inline: var(--space-2, 12px); }
