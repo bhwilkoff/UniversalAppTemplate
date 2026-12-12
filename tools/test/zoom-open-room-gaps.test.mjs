@@ -69,3 +69,11 @@ test('in Zoom with an offer, Share our screen offers the screen and a key, then 
   assert.deepEqual([...u.searchParams.keys()].sort(), ['code', 'key', 'room', 'screen']);
   assert.match(read('assets/share.js'), /claim\(\{ on: true \}\)/);
 });
+
+test('in Zoom a room shares with Zoom\'s own Share: the panel offers no browser share page (Ben, December 11, 2026)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
+  const box = src.slice(src.indexOf('function screenBox'), src.indexOf('function screenBox') + 900);
+  assert.match(box, /offer: null/);
+  assert.doesNotMatch(box, /roomsScreenOffer/);
+});

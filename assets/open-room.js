@@ -1011,7 +1011,8 @@
       if (!SL) return null;
       return SL.box({
         sharing: b.screen, canShare: true, inZoom: IN_ZOOM,
-        offer: IN_ZOOM ? function (id, key) { sendUp({ t: 'roomsScreenOffer', screen: id, key: key }); } : null,
+        // In Zoom the room uses Zoom's own Share (Ben, December 11, 2026: "Are we not going to use the built in screen sharing of Zoom?"); the key-based share page stays built but off.
+        offer: null,
         url: function (id, key) { return SL.shareUrl(location.origin, { screen: id, name: b.name, code: parentFor, key: key }); },
         set: function (id) { sendUp({ t: 'roomsScreen', screen: id }); },
         clear: function (id) { sendUp({ t: 'roomsScreen', screen: id, on: false }); },
