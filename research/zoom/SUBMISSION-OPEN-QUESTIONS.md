@@ -10,28 +10,20 @@ repository does not show, so nothing was invented.
   2, 7, and 30 day fix windows on the privacy page. `support/index.html` now
   says this and tells Zoom users to use the same address.
 
-## Facts marked "Ben to confirm" in the security drafts
+## Facts marked "Ben to confirm" in the security drafts (all answered December 12, 2026)
 
-Each appears in `research/zoom/security/` with the same words.
+Passkeys on every administrator account, and Ben is the only administrator.
+No stored Worker request logs. Supabase is on the free plan, so the weekly
+watch exports the database (below). Scans weekly; the site's lockfiles are
+checked by the watch, and by hand before each release. Rotation on exposure or
+a role change, plus a yearly review. No second person: the watch is the
+backup. Zoom contact on an incident: marketplace.security@zoom.us and
+meet@humanshaped.org. A2, A3, and A4 now say these things.
 
-1. Two-factor sign-in on every administrator account (GitHub, Cloudflare,
-   Supabase, Google Cloud, Zoom). The record does not say.
-2. Who else, if anyone, holds administrator access besides Ben.
-3. Whether Cloudflare Workers keep request logs you can read, and for how
-   long (A2, A3).
-4. Supabase backup and point-in-time recovery: the plan in use and the
-   retention it gives (A4).
-5. Whether Dependabot reads the `site` branch. The record says it reads the
-   default branch, `main`, so the site's own dependencies are covered by
-   `npm audit` and `osv-scanner`, run by hand (A4).
-6. How often `npm audit` and `osv-scanner` will be re-run after the first
-   submission (A5). The drafts say "before each release"; confirm.
-7. A rotation interval for keys and tokens. The record shows rotation after
-   exposure, not on a schedule (A2, A4).
-8. A named backup person to act on an incident if you are unreachable (A3).
-9. Whether you have emailed or will email Zoom (a security contact address)
-   on an incident that involves Zoom users' data. Z14 says the address is
-   still to look up.
+Still open, and honest in the documents: a second copy of the weekly export in
+Drive (needs Ben's Google consent once; today the export lives in a private
+Supabase bucket, which protects against bad migrations and deletions but not
+against losing the project).
 
 ## Choices for the submission itself
 

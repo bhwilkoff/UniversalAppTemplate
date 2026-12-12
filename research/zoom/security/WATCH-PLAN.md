@@ -9,7 +9,11 @@ because GitHub starts scheduled workflows only from the default branch
 (`main`, the shared template). `gh run list` shows push events only. So a
 Worker on a timer, not a workflow `schedule:`, is the weekly clock.
 
-## Parts (nothing below is built yet)
+## Built December 12, 2026 (changed from the plan: a Supabase Edge Function and Supabase Cron, not a Cloudflare Worker, because Cron and the GitHub App credentials already exist there, so no new token is needed)
+
+Function `watch`, deployed with `tools/deploy-watch.sh`; migration `20261212160000_watch.sql` makes the private `backups` bucket and the Monday 9:00 AM Pacific Cron job; alerts open issues in the private repository humanshaped/watch-log. Logic and tests: `assets/watch-lib.js`, `tools/test/watch-lib.test.mjs`. Read back live: alert test opened and closed issue 1; scan checked 315 packages, none with a known vulnerability; export wrote 79 tables (431 KB) to `db-2026-12-12.json.gz`. Not built: the Drive copy.
+
+## Original parts
 
 1. **Worker `humanshaped-watch`** (`tools/watch/`), cron Monday 9:00 AM Pacific.
 2. **Scan**: reads `tools/credential/package-lock.json` and

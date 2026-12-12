@@ -43,7 +43,7 @@ for the few actions that need a secret.
 - A person's own AI agent, if they connect one, can only read, and sees only
   what that person can see.
 - Administrator access to GitHub, Cloudflare, Supabase, Google Cloud, and Zoom
-  uses two-factor sign-in. Ben to confirm.
+  uses passkeys, which are phishing-resistant and replace both a password and a second factor. Ben is the only administrator of any of them.
 
 ## Secrets
 
@@ -53,7 +53,7 @@ and move to tools only through pipes, never echoed, on a command line, or in a
 file. The Cloudflare token is scoped to what deployment needs. GitHub secret
 scanning and push protection are on. A key or token that is ever exposed is
 revoked, and the review is written down. Keys are rotated after any exposure.
-A schedule for routine rotation: Ben to confirm.
+Keys and tokens are also reviewed once a year, and rotated on any change of who holds a role.
 
 ## Encryption
 
@@ -97,9 +97,10 @@ room can decline. No voiceprint is kept.
 
 ## Logging
 
-Cloudflare, Supabase, and GitHub keep operational logs that we can read when
-investigating an incident, and role changes are logged in the database. How
-long each provider keeps its logs: Ben to confirm.
+Supabase and GitHub keep operational logs that we can read when investigating
+an incident, and role changes are logged in the database. Our Cloudflare
+Workers are not configured to store request logs; Cloudflare shows them only
+while someone is watching live, and we keep none.
 
 ## Review of this policy
 

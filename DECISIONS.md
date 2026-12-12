@@ -1983,3 +1983,11 @@ the credential signers (`tools/credential/common.mjs` falls back to the
 Keychain), `tools/doctor.sh`, and `~/.humanshaped/hsq.py` read from it.
 Every item left in `~/.humanshaped` is owner-only (700 or 600), which
 `tools/doctor.sh` checks.
+
+## The weekly watch lives in Supabase, not a Cloudflare Worker (December 12, 2026)
+
+Weekly scans, database exports, and incident alerts run from the `watch` Edge Function on Supabase Cron, and alert as issues in the private repository humanshaped/watch-log.
+
+**Why:** GitHub starts scheduled workflows only from the default branch, and the `site` branch's CodeQL cron line never fired (only pushes did). A Worker would have needed a new GitHub token; Supabase already holds Cron, the GitHub App credentials, and the database. Ben is the only administrator, so the automation is the backup person.
+
+**How to apply:** change it in `supabase/functions/watch` and `assets/watch-lib.js`, deploy with `tools/deploy-watch.sh`; keep A2, A3, and A4 in `research/zoom/security/` matching.

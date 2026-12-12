@@ -13,16 +13,24 @@ code.
 
 ## Who responds
 
-Ben Wilkoff, who makes Human Shaped, leads every response. A second person who
-can act if he cannot be reached: Ben to confirm.
+Ben Wilkoff, who makes Human Shaped, leads every response. Human Shaped has one administrator, so the plan
+for a day he cannot be reached is automation, not a second person. A weekly
+watch (`supabase/functions/watch`) scans the site's dependencies and opens an
+issue in a private repository when it finds something or fails, which GitHub
+emails to him, and the same run saves a dated export of the database in a
+private bucket, the newest eight kept, so that a bad day can be recovered
+from. The 72-hour notice below still applies; it starts when he sees the
+issue.
 
 ## How we find out
 
 - Reports to meet@humanshaped.org or in the discussions on GitHub, from anyone.
 - Alerts from GitHub secret scanning, push protection, Dependabot, and CodeQL.
+- The weekly watch, which opens an issue when a dependency has a known
+  vulnerability or when the scan or the database export fails.
 - Our own testing, which runs on the live site in labeled test cohorts and in
   real calls.
-- Supabase's security advisor, run on our database (first triaged December 11, 2026). How often after that: Ben to confirm.
+- Supabase's security advisor, run on our database (first triaged December 11, 2026). It is run again before each release.
 
 ## The steps
 
@@ -40,8 +48,8 @@ can act if he cannot be reached: Ben to confirm.
 5. **Tell people.** If information Human Shaped keeps about someone is seen or
    taken by someone who should not have it, we tell the people affected within
    72 hours of finding out, saying what happened, what it touched, and what we
-   are doing about it. If Zoom users' data is involved, we also tell Zoom; the
-   security contact address to use: Ben to confirm. If Google user data is
+   are doing about it. If Zoom users' data is involved, we also tell Zoom; we write to
+   marketplace.security@zoom.us and to meet@humanshaped.org. If Google user data is
    involved, we tell Google.
 6. **Learn.** Record the cause and the rule that prevents it in `DECISIONS.md`,
    in public, without anyone's personal information.

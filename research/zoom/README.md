@@ -2533,3 +2533,7 @@ Closing the unseen list with reasons:
 Ben: follow Zoom's "not public" rather than argue unlisted counts. `zoom/docs/index.html` left the site; `tools/zoom-host/docs.html` (source) builds to `docs-page.js` (`build-docs.mjs`) and the Worker serves `/zoom/docs/` itself, noindex, with Zoom's headers. Deployed (version 433db873) and read back live: 200, X-Robots-Tag noindex, title correct. Test: `zoom-docs-page.test.mjs`. Both Z14b migrations confirmed applied.
 
 Free Basic account: Zoom's Authorization URL FAQ states no plan requirement (72-hour review, 4 weeks plus two extensions, 10 test installs, marketplace.security@zoom.us for more). Recorded in SUBMISSION-OPEN-QUESTIONS.md.
+
+## December 12, 2026: the weekly watch built and read back
+
+Supabase Edge Function `watch` plus a Monday Cron job: OSV scan of the site's lockfiles, database export to a private bucket (newest eight kept), alert issues in humanshaped/watch-log. Live calls: alert opened and closed, scan 315 packages clean, export 79 tables 431 KB. A2, A3, A4 updated to match; all "Ben to confirm" lines answered. Drive copy of the export still waits on Ben's Google consent.
