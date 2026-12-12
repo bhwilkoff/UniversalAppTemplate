@@ -61,3 +61,8 @@ test('the slide editor offers the text view only from a menu, never as a peer of
   assert.match(studio, /Edit as text \(advanced\)/);
   assert.match(studio, /Back to the slide/);
 });
+
+test('on a tablet in Zoom a dot or mark picture is capped by the height there is (iPad, December 11)', () => {
+  const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
+  assert.match(css, /\.in-zoom\.zoom-mobile \.dot-field \.dot-pic \{ width: min\(100%, calc\(\(58dvh - 140px\) \* var\(--ar\)\)\); \}/);
+});
