@@ -134,6 +134,7 @@
     if (inZoomApp()) try { root.localStorage.setItem(STORE, JSON.stringify(t)); } catch (e) {}
     share(t);
   }
+  var ZOOM_RUNWAY = 30 * 60000;
   function inZoomApp() { return !!(root.HSZoomHandoff && root.HSZoomHandoff.active()); }
   function recall() {
     if (held) return held;
@@ -230,7 +231,10 @@
 
   function connect(opt) {
     opt = typeof opt === 'object' && opt ? opt : { hint: opt };
-    if (usable(opt)) return Promise.resolve(held.token);
+    // In Zoom a token left from an earlier meeting may have minutes to live: the list
+    // opens, then Drive vanishes mid-session (measured December 11, 2026, 6:06 PM).
+    // Reuse one only with a half hour left; otherwise the browser round trip again.
+    if (usable(opt) && !(inZoomApp() && recall().expires < Date.now() + ZOOM_RUNWAY)) return Promise.resolve(recall().token);
     if (!root.HUB || !root.HUB.googleClientId) return Promise.reject(new Error('Google is not set up on this site'));
     // In the Meet panel, the site's own token first; then Google, quietly.
     // opt.asking: the caller says Google is asking (C1-a, ADDON-DESIGN.md).

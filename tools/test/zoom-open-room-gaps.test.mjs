@@ -45,7 +45,8 @@ test('Send to breakouts ends the shared stage and retries when Zoom says the sid
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
   assert.match(src, /sidecar\|not supported/);
-  assert.match(src, /o\.side\.endActivity\(\)/);
+  assert.match(src, /mountSide\.endActivity\(\)/);
+  assert.match(src, /var mountSide = o\.side;/);
 });
 
 test('in Zoom with an offer, Share our screen offers the screen and a key, then opens a link carrying only code and key', () => {

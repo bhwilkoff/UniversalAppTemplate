@@ -160,6 +160,7 @@
     function stops() { return R.stops(SL.frames(shown())); }
     function mineOnStage() { return roomDeck == null || roomDeck === deck(); }
     // This person's own stage is open, or Meet has just said it is opening.
+    var mountSide = o.side;
     function stageUp() { if (o.side && o.side.stageState) return o.side.stageState(); return stageOn || (!!room && (room.stages || []).indexOf(you) >= 0); }
     function deck() { return SL.deck(SL.withoutNotes(talk)); }
     function sendTalk(show) { send({ t: 'talk', text: deck(), title: (plan && plan.title) || R.titleOf(talk), show: !!show, at: 0, shown: 0 }); }
@@ -2076,9 +2077,9 @@
           }, function (e) {
             // Zoom makes rooms only while the stage is not shared (measured December 11,
             // 2026: "Api is not supported in collaborateSidecar"): end it, then ask once more.
-            if (!st.retried && e && /sidecar|not supported/i.test(String(e.message || '')) && o.side && o.side.endActivity) {
+            if (!st.retried && e && /sidecar|not supported/i.test(String(e.message || '')) && mountSide && mountSide.endActivity) {
               st.retried = true; st.said = 'Zoom makes rooms only when the stage is not shared. Ending it first…'; paint();
-              return Promise.resolve(o.side.endActivity()).then(function () { setTimeout(function () { st.busy = false; go.click(); }, 4000); }, function () { st.busy = false; st.retried = false; st.said = 'Press Stop above to end the shared stage, then send to breakouts again.'; paint(); });
+              return Promise.resolve(mountSide.endActivity()).then(function () { setTimeout(function () { st.busy = false; go.click(); }, 4000); }, function () { st.busy = false; st.retried = false; st.said = 'Press Stop above to end the shared stage, then send to breakouts again.'; paint(); });
             }
             st.retried = false;
             st.busy = false; st.said = 'Zoom did not make the rooms: ' + ((e && e.message) || 'refused'); paint();

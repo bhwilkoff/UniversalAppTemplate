@@ -29,3 +29,19 @@ test('outside Zoom the token stays in that tab only', () => {
   copy(local, false).accept({ token: 'ya29.t', expires_in: 3000, scope: G });
   assert.equal(copy(local, false).held(), null);
 });
+
+test('in Zoom a leftover token with under half an hour left is not reused for a new session', () => {
+  const local = store();
+  const a = copy(local, true);
+  a.accept({ token: 'ya29.old', expires_in: 10 * 60, scope: G });
+  assert.equal(a.held(), 'ya29.old', 'still usable for what is already open');
+  // connect() must not hand it back as if it were fresh; with no Google client it rejects instead.
+  return a.connect({}).then(() => assert.fail('should not reuse'), (e) => assert.match(String(e.message), /Google is not set up|hand|Zoom/i));
+});
+
+test('in Zoom a token with plenty of time left is reused', async () => {
+  const local = store();
+  const a = copy(local, true);
+  a.accept({ token: 'ya29.new', expires_in: 55 * 60, scope: G });
+  assert.equal(await a.connect({}), 'ya29.new');
+});
