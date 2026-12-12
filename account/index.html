@@ -127,7 +127,7 @@
             </div>
           </div>
 
-          <form class="inline-form name-form" data-name-form>
+          <form method="post" class="inline-form name-form" data-name-form>
             <label>Your name <span data-vis="cohort"></span>
               <input name="display_name" maxlength="80" autocomplete="name" spellcheck="false" data-name-input>
             </label>
@@ -163,7 +163,7 @@
                decision 1). One choice for every cohort. -->
           <div data-calendar-section id="calendar" hidden>
             <h2>Calendar invitations</h2>
-            <form class="inline-form" data-calendar-form>
+            <form method="post" class="inline-form" data-calendar-form>
               <label>Send each session's invitation to
                 <input type="email" name="email" autocomplete="email" maxlength="254" data-calendar-email>
               </label>
@@ -184,7 +184,7 @@
             </div>
             <h2>How your leaders can reach you</h2>
             <p class="ui-meta-line"><span data-vis="teachers" data-vis-what="Your address"></span></p>
-            <form class="inline-form" data-reach-form>
+            <form method="post" class="inline-form" data-reach-form>
               <label>The email address to use
                 <span class="hint">It can be different from the one on your calendar invites. Only the leaders of cohorts you are in see it, and only if you tick the first box.</span>
                 <input type="email" name="email" autocomplete="email" maxlength="254">

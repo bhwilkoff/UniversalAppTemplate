@@ -87,7 +87,7 @@
 
         <section class="account-state times-detail" data-state="teacher" hidden>
             <div data-detail-facts></div>
-            <form class="inline-form times-host-name" data-host-name-form>
+            <form method="post" class="inline-form times-host-name" data-host-name-form>
               <label>Your name on this poll <input name="host_name" maxlength="80" autocomplete="name"></label>
               <div class="actions"><button class="btn-secondary" type="submit">Save the name</button><span class="small" role="status" data-host-name-status></span></div>
             </form>
@@ -146,7 +146,7 @@
                   <button class="btn-secondary" type="button" data-make-change hidden>Change the time or who is invited</button>
                 </div>
               </div>
-              <form class="cohort-form times-make" data-make-form novalidate>
+              <form method="post" class="cohort-form times-make" data-make-form novalidate>
                 <label>The weekly time <select name="slot" data-make-slot></select></label>
                 <p class="small" data-make-none hidden>No answers yet</p>
                 <fieldset class="times-days">

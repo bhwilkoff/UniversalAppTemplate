@@ -209,7 +209,7 @@
                 <p class="ui-meta-line">Groups of three that stay together for the whole cohort.</p>
               <div data-groups></div>
               <div class="ui-toolbar"><button class="btn-secondary" type="button" data-group-open>Add a group</button></div>
-              <form class="cohort-form group-form" data-group-form hidden>
+              <form method="post" class="cohort-form group-form" data-group-form hidden>
                 <label>Name <input name="name" required maxlength="60" placeholder="Group 1"></label>
                 <label>What it is for <input name="expectations" maxlength="400" placeholder="Meet before each session"></label>
                 <div class="actions"><button class="btn-primary" type="submit">Add group</button><button class="btn-secondary" type="button" data-group-cancel>Cancel</button></div>
@@ -218,7 +218,7 @@
               <section class="panel-section" aria-labelledby="teachers">
                 <h2 id="teachers">Leaders</h2>
                 <div data-teachers></div>
-                <form class="inline-form" data-co-teacher-form hidden>
+                <form method="post" class="inline-form" data-co-teacher-form hidden>
                   <label>Add a leader
                     <span class="hint">Another leader can do everything you can here.</span>
                     <select name="user_id" required data-co-teacher-choices></select>
@@ -280,7 +280,7 @@
               <p><span data-status="app.hidden"></span></p>
               <p data-app-hidden-reason hidden></p>
             </div>
-            <form class="cohort-form inline-form" data-my-app>
+            <form method="post" class="cohort-form inline-form" data-my-app>
               <label>Its name <input name="app_name" maxlength="80"></label>
               <label>Its repository on GitHub <input name="app_repo" placeholder="you/your-app" maxlength="140"><span class="hint"><span data-vis="cohort"></span></span></label>
               <label>Where people can use it <input name="app_url" type="url" placeholder="https://" maxlength="300"></label>
@@ -295,7 +295,7 @@
           <section aria-labelledby="share-title" data-student-only>
             <h2 id="share-title">Bring something back</h2>
             <p class="ui-meta-line"><span data-vis="cohort"></span></p>
-            <form class="cohort-form" data-share-form>
+            <form method="post" class="cohort-form" data-share-form>
               <label>What it is <select name="kind">
                 <option value="bring-back">This week's build</option>
                 <option value="for-feedback">Something I would like feedback on</option>

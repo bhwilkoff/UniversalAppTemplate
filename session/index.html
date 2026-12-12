@@ -86,7 +86,7 @@
           <header class="page-head session-head">
             <div class="session-head-words">
               <h1 data-title></h1>
-              <form class="session-rename" data-title-form hidden>
+              <form method="post" class="session-rename" data-title-form hidden>
                 <label>Title <input type="text" name="title" maxlength="200"></label>
                 <div class="row" data-when-fields hidden>
                   <label>Date <input type="date" name="date"></label>
@@ -115,7 +115,7 @@
               <h2 id="outcomes-head">What it practices</h2>
               <ul class="session-outcomes-list" data-outcomes></ul>
             </section>
-            <form class="cohort-form session-before-form" data-before-form hidden>
+            <form method="post" class="cohort-form session-before-form" data-before-form hidden>
               <label>Before this session
                 <span class="hint"><span data-vis="cohort"></span></span>
                 <textarea name="before" rows="5" maxlength="20000"></textarea>
@@ -136,7 +136,7 @@
             <section class="session-prep" aria-label="Before this session" data-prep-section hidden>
               <p class="small" data-prep-note></p>
               <div data-prep-exchanges></div>
-              <form class="cohort-form prep-form" data-prep-form></form>
+              <form method="post" class="cohort-form prep-form" data-prep-form></form>
               <div data-prep-answers></div>
               <div class="prep-add" data-prep-add hidden></div>
             </section>
@@ -154,7 +154,7 @@
               <h2 id="plan-drive-head">Run it in any call</h2>
               <p class="actions"><button class="btn-secondary" type="button" data-plan-drive-save>Save to my Drive</button><span class="ui-inline-status" role="status" data-plan-drive-status></span></p>
             </section>
-            <form class="cohort-form session-before-next" data-next-form hidden>
+            <form method="post" class="cohort-form session-before-next" data-next-form hidden>
               <label>Before the next session
                 <span class="hint"><span data-vis="cohort"></span></span>
                 <textarea name="scope" rows="2" maxlength="2000"></textarea>
@@ -168,7 +168,7 @@
               <h2 id="afterwork-head">After this session</h2>
               <div class="session-before-text" data-afterwork-text></div>
             </section>
-            <form class="cohort-form" data-afterwork-form hidden>
+            <form method="post" class="cohort-form" data-afterwork-form hidden>
               <label>After this session
                 <span class="hint"><span data-vis="cohort"></span></span>
                 <textarea name="after" rows="4" maxlength="20000"></textarea>
@@ -187,7 +187,7 @@
             <section class="session-after" aria-label="What came of it" data-after-leading>
               <p class="ui-meta-line"><span data-vis="staff"></span></p>
               <div data-after-answers></div>
-              <form class="cohort-form" data-heard-form>
+              <form method="post" class="cohort-form" data-heard-form>
                 <label>What I heard, and what changes
                   <span class="hint"><span data-vis="cohort"></span> Shown as people arrive next session.</span>
                   <textarea name="heard" rows="4" maxlength="2000"></textarea>
@@ -196,7 +196,7 @@
               </form>
               <details class="session-recording-link">
                 <summary>Recording link</summary>
-                <form class="cohort-form" data-recording-form>
+                <form method="post" class="cohort-form" data-recording-form>
                   <label>Link <input type="url" name="recording_url" placeholder="https://"></label>
                   <div class="actions"><button class="btn-secondary" type="submit">Save</button><span class="ui-inline-status" role="status" data-recording-status></span></div>
                 </form>

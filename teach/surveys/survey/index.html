@@ -87,7 +87,7 @@
           <div data-detail-facts></div>
 
           <div data-draft hidden>
-            <form class="cohort-form" data-edit-form novalidate>
+            <form method="post" class="cohort-form" data-edit-form novalidate>
               <label>Title <input name="title" maxlength="120" autocomplete="off"></label>
               <fieldset>
                 <legend>Questions</legend>
@@ -115,7 +115,7 @@
 
             <section data-change hidden aria-labelledby="change-title">
               <h2 id="change-title">What will change</h2>
-              <form class="cohort-form" data-change-form>
+              <form method="post" class="cohort-form" data-change-form>
                 <p class="ui-meta-line"><span data-vis="cohort"></span></p>
                 <label><span class="visually-hidden">What will change</span><textarea name="note" rows="5" maxlength="4000"></textarea></label>
                 <div class="actions"><button class="btn-primary" type="submit">Save</button><span class="small" role="status" data-change-status></span></div>

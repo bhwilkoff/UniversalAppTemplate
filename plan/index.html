@@ -69,7 +69,7 @@
       <p class="plan-start-lede">Plan the parts of your hour here. It saves as a file in your own Google Drive.</p>
       <p class="actions"><button class="btn-primary" type="button" data-plan-new>Build a session</button><button class="btn-secondary" type="button" data-plan-open>Open from my Drive</button></p>
       <ul class="plan-files" data-plan-files hidden></ul>
-      <form class="plan-link" data-plan-link>
+      <form method="post" class="plan-link" data-plan-link>
         <label class="plan-field"><span class="plan-label">Open a session shared with you</span><input data-plan-link-input type="url" autocomplete="off" placeholder="Paste its Google Drive link"></label>
         <button class="btn-secondary" type="submit">Open</button>
       </form>
@@ -95,7 +95,7 @@
       <span class="plan-run-title">Start a new call</span>
       <span class="plan-run-sub">Your camera and microphone come on as it opens.</span>
     </button>
-    <form class="plan-run-have" data-plan-run-have>
+    <form method="post" class="plan-run-have" data-plan-run-have>
       <label class="plan-run-title" for="plan-run-code">Use a call I already have</label>
       <span class="plan-run-sub">Meet lets you choose camera and microphone before you join.</span>
       <span class="plan-run-row"><input id="plan-run-code" type="text" inputmode="url" autocomplete="off" placeholder="Paste the call&rsquo;s link or code" data-plan-run-code><button class="btn-secondary small" type="submit">Open</button></span>
@@ -117,7 +117,7 @@
     </a>
     <details class="plan-run-more">
     <summary class="plan-run-sub">Zoom is already open? Send this session to it</summary>
-    <form class="plan-run-have" data-plan-zoom-form>
+    <form method="post" class="plan-run-have" data-plan-zoom-form>
       <label class="plan-run-title" for="plan-zoom-code">Send this session to my meeting</label>
       <span class="plan-run-sub">In Zoom, open Human Shaped, press Open the session from my planning page, and type the code it shows.</span>
       <span class="plan-run-row"><input id="plan-zoom-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="ABC-123" data-plan-zoom-code><button class="btn-secondary small" type="submit">Send</button></span>

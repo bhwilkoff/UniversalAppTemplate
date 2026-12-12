@@ -80,7 +80,7 @@
         <p class="stage-quiet" data-count-note hidden></p>
         <p class="stage-quiet" data-count-total hidden></p>
         <p class="stage-quiet" data-rerun-key hidden>The grey line under each bar is how people answered the first time.</p>
-        <form class="stage-write" data-stage-write hidden></form>
+        <form method="post" class="stage-write" data-stage-write hidden></form>
         <p class="stage-quiet" data-answer-panel>Put these in order in your Human Shaped panel.</p>
       </div>
 
@@ -98,7 +98,7 @@
       <div class="open-board" data-view="roomboard" hidden>
         <h1 class="stage-title" data-rb-prompt></h1>
         <ul class="room-notes" data-rb-notes></ul>
-        <form class="stage-write room-add" data-rb-form>
+        <form method="post" class="stage-write room-add" data-rb-form>
           <input aria-label="Propose an idea" placeholder="Propose an idea" maxlength="280" autocomplete="off">
           <button class="stage-send" type="submit">Propose</button>
         </form>
@@ -225,12 +225,12 @@
         <p class="stage-audience" data-audience hidden></p>
       </div>
       <div class="stage-reacts" data-stage-reacts></div>
-      <form class="stage-ask" data-stage-ask hidden>
+      <form method="post" class="stage-ask" data-stage-ask hidden>
         <input maxlength="500" aria-label="Your question for your leader" placeholder="Ask your leader a question" autocomplete="off">
         <button class="stage-send" type="submit">Send</button>
       </form>
       <div class="stage-chips" data-slide-links hidden></div>
-      <form class="stage-write stage-name" data-rw-name hidden>
+      <form method="post" class="stage-write stage-name" data-rw-name hidden>
         <input aria-label="Your name" placeholder="Your name" maxlength="60" autocomplete="name">
         <button class="stage-send" type="submit">Save</button>
       </form>

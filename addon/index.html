@@ -96,7 +96,7 @@
       <!-- In the call without a member's sign-in: a name for the leader, and
            the way to sign in. Nothing here stands in front of the session. -->
       <section class="addon-guest" data-guest hidden>
-        <form class="addon-guest-form" data-guest-form>
+        <form method="post" class="addon-guest-form" data-guest-form>
           <input aria-label="Your name" placeholder="Your name" data-guest-name maxlength="80" autocomplete="name">
           <button class="btn-secondary" type="submit">Save</button>
         </form>
@@ -168,7 +168,7 @@
           <div class="live-checks" data-checks></div>
           <details class="addon-ask" data-ask-wrap hidden>
             <summary>Ask a question</summary>
-            <form class="inline-form" data-ask>
+            <form method="post" class="inline-form" data-ask>
               <div data-ask-fields></div>
               <label class="check"><input type="checkbox" data-ask-tally> Show everyone the results as answers come in</label>
               <label class="check"><input type="checkbox" data-ask-after> Each person sees the answers after answering</label>

@@ -84,7 +84,7 @@
           <p><button class="btn-secondary" type="button" data-reload>Try again</button></p>
         </section>
         <section class="account-state" data-state="teacher" hidden>
-          <form class="import-form" data-import-form novalidate>
+          <form method="post" class="import-form" data-import-form novalidate>
             <label for="export-url">Course Builder export link</label>
             <p class="hint" id="export-hint">Make an export in Course Builder and paste its link here without opening it. A link works once.</p>
             <input id="export-url" name="export_url" type="url" inputmode="url" autocomplete="off" aria-describedby="export-hint" placeholder="https://coursebuilder.minerva.edu/api/v2/export/courseexport/…">
