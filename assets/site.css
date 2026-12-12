@@ -4902,3 +4902,10 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .open-react-fold > summary, .open-keeps-fold > summary { cursor: pointer; font: 500 13px/1.4 Roboto, system-ui, sans-serif; color: var(--ink-2, var(--ink)); padding: var(--space-1) 0; }
 .open-react-fold[open] { display: grid; gap: 8px; }
 .open-keeps-fold > p { margin: var(--space-1) 0 0; }
+
+/* The run of show in a narrow panel: this part and its neighbours, every part under one fold (audit L9). */
+.pc-run-all { border-top: 1px solid var(--rule); padding-top: var(--space-1); }
+.pc-run-all > details > summary { cursor: pointer; font: 500 13px/1.4 Roboto, system-ui, sans-serif; color: var(--ink-2, var(--ink)); padding: var(--space-1) 0; }
+
+/* Ending the session sits well apart from the Next bar and always asks first (audit L12). */
+.in-zoom .open-end { margin-top: var(--space-5, 32px); padding-top: var(--space-2); border-top: 1px solid var(--rule); }

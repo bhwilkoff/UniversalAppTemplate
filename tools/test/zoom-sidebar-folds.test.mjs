@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
 
 test('in Zoom the start screen folds the rarer ways to open into one row', () => {
@@ -34,4 +35,21 @@ test('in Zoom the header and learner panel are slimmed (audit L6, L7, L8, S3, S4
   assert.match(src, /el\('details', 'open-react-fold'\)/);
   assert.match(src, /el\('summary', null, 'Answers kept by the leader'\)/);
   assert.match(src, /pane\.appendChild\(IN_ZOOM \? keepsFold\(W\.keepsLine\)/);
+});
+
+test('in Zoom a finished clock stops saying Time is up after twenty seconds; elsewhere it stays', () => {
+  const lib = readFileSync(new URL('../../assets/addon-lib.js', import.meta.url), 'utf8');
+  const make = (search) => { const ctx = { location: { search }, window: {}, Math, Number, Date, JSON, Object, Array, String, RegExp, Promise, setTimeout, clearTimeout, console }; ctx.globalThis = ctx; vm.runInNewContext(lib, ctx); return ctx.window.AddonLib || ctx.AddonLib; };
+  const Z = make('?in=zoom'), M = make('?c=abc');
+  assert.equal(Z.timeLeft(1000, 1000 + 5000), 0);
+  assert.equal(Z.timeLeft(1000, 1000 + 21000), null);
+  assert.equal(M.timeLeft(1000, 1000 + 21000), 0);
+  assert.equal(Z.timeLeft(10000, 4000), 6);
+});
+
+test('the People tab and start screen in Zoom (audit L11, L12, L13)', () => {
+  assert.match(src, /var returning = IN_ZOOM && !joining && !ended && !!get\(DRIVE\)/);
+  assert.match(src, /if \(IN_ZOOM && !saved\) \{\s*s\.hidden = true;/);
+  assert.match(src, /if \(!IN_ZOOM\) g\.appendChild\(el\('p', 'small open-link', url\)\)/);
+  assert.match(src, /A\.timeLeft\(room\.clock\.endsAt, Date\.now\(\)\) != null\) part\.appendChild\(btn\('Stop the clock'/);
 });

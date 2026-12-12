@@ -96,7 +96,13 @@
   // countdown on the panel and the stage says its seconds with this.
   function timeLeft(endsAt, now) {
     if (num(endsAt) == null) return null;
+    // In Zoom's narrow sidebar a finished clock stops saying "Time is up" after twenty seconds
+    // (it sat red on the panel and the stage all session; sidebar audit L10).
+    if (now - endsAt > 20000 && inZoomHere()) return null;
     return Math.max(0, Math.ceil((endsAt - now) / 1000));
+  }
+  function inZoomHere() {
+    try { return typeof location !== 'undefined' && /[?&](in|from)=zoom(&|$)|[?&]zoom=1\b/.test(location.search); } catch (e) { return false; }
   }
   // Clocks redraw just after each wall-clock second, so the panel and the
   // stage (separate frames, separate timers) read the same end time at the

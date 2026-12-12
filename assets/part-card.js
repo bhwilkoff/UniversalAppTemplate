@@ -196,12 +196,15 @@
       // rows: PartCardLib.runOfShow; o.onPick(key); o.ask(row) returns the
       // words to ask before going there, or '' to go at once.
       runOfShow: function (rows, o) {
-        var key = JSON.stringify(rows);
+        var key = JSON.stringify(rows) + (o.window ? 'w' : '');
         if (key === drawn.run) return;
         drawn.run = key;
         runList.replaceChildren();
         confirm.hidden = true;
-        rows.forEach(function (r) {
+        // o.window (a narrow panel): the part before, this one and the next two, with every part under one fold.
+        var windowed = !!o.window && rows.length > 6, nowAt = Math.max(0, rows.map(function (r) { return r.state; }).indexOf('now'));
+        var from = Math.max(0, nowAt - 1), upTo = Math.min(rows.length, from + 4);
+        function drawRow(r, host) {
           var li = el('li', 'pc-row is-' + r.state);
           var b = el('button', 'pc-row-btn'); b.type = 'button';
           if (r.state === 'now') b.setAttribute('aria-current', 'step');
@@ -230,8 +233,16 @@
             li.appendChild(confirm);
           });
           li.appendChild(b);
-          runList.appendChild(li);
-        });
+          host.appendChild(li);
+        }
+        (windowed ? rows.slice(from, upTo) : rows).forEach(function (r) { drawRow(r, runList); });
+        if (windowed) {
+          var all = el('li', 'pc-run-all'), fold = el('details');
+          fold.appendChild(el('summary', null, 'All ' + rows.length + ' parts'));
+          var inner = el('ol', 'pc-run-list');
+          rows.forEach(function (r) { drawRow(r, inner); });
+          fold.appendChild(inner); all.appendChild(fold); runList.appendChild(all);
+        }
         run.hidden = !rows.length;
       }
     };

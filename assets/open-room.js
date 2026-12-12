@@ -510,14 +510,21 @@
       // Ended: the open room's invitation to use the tools in your own call
       // (ADDON-DESIGN.md, Words for the session in the call, rule 8).
       if (ended) { var own = el('p', 'small'); own.appendChild(out(W.endLink, W.endHref)); s.appendChild(own); }
-      s.appendChild(el('p', 'small', joining ? 'It appears here when someone in the call starts it.' : W.lobbyLine));
+      // In Zoom a leader who has run a session here before sees their sessions first and no pitch (audit L13).
+      var returning = IN_ZOOM && !joining && !ended && !!get(DRIVE);
+      var lede = el('p', 'small', joining ? 'It appears here when someone in the call starts it.' : W.lobbyLine);
+      lede.hidden = returning;
+      s.appendChild(lede);
       var input = field('input', 'Your name', client.name());
       input.maxLength = 60; input.autocomplete = 'name';
+      var sessionsBox = sessionsPick();
+      if (returning) s.appendChild(sessionsBox);
       s.appendChild(input);
       s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'outline' : 'primary', startRoom));
-      s.appendChild(el('p', 'small', W.lobbyFree));
+      var freeLine = el('p', 'small', W.lobbyFree); freeLine.hidden = returning;
+      s.appendChild(freeLine);
       s.appendChild(status);
-      s.appendChild(sessionsPick());
+      if (!returning) s.appendChild(sessionsBox);
       s.appendChild(links());
       box.appendChild(s);
       lobby = { input: input };
@@ -794,6 +801,7 @@
       var K = window.PartCardLib;
       var rows = K.runOfShow(plan.parts.map(function (p, i) { return { key: String(i), name: p.title, kind: p.kind, minutes: p.minutes }; }), plan.at == null ? -1 : plan.at);
       C.runOfShow(rows, {
+        window: IN_ZOOM,
         onPick: function (key) { runPart(Number(key)); },
         ask: function (row) {
           var st = { open: asking(), here: here, answered: total, tabs: true };
@@ -1668,7 +1676,7 @@
       }
       if (room.breakout) breakoutHost(part);
       else if (room.groups) groupsNow(part, true);
-      if (room.clock) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
+      if (room.clock && A.timeLeft(room.clock.endsAt, Date.now()) != null) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
       if (pnow) openDuring(part, pnow.open, 'h3');
       // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
@@ -2428,6 +2436,13 @@
       var s = PC.submit('Save', 'outline');
       f.appendChild(i); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; i.blur(); if (saved) saved(); });
+      // In Zoom nothing needs a Save button: the name keeps itself a moment after it is typed (audit L11).
+      if (IN_ZOOM && !saved) {
+        s.hidden = true;
+        var nameTimer = null;
+        i.addEventListener('input', function () { clearTimeout(nameTimer); nameTimer = setTimeout(function () { if (i.value.trim()) client.setName(i.value); }, 700); });
+        i.addEventListener('blur', function () { clearTimeout(nameTimer); if (i.value.trim() && i.value !== client.name()) client.setName(i.value); });
+      }
       pane.appendChild(f);
       return i;
     }
@@ -2494,7 +2509,7 @@
       // In Zoom this page is served from the Zoom host's own address; a guest
       // opens humanshaped.org's, which names Zoom (ADDON-DESIGN.md, "In Zoom", rule 5).
       var url = IN_ZOOM ? 'https://humanshaped.org/room/?' + o.code + '&from=zoom' : R.link(location.origin, o.code);
-      g.appendChild(el('p', 'small open-link', url));
+      if (!IN_ZOOM) g.appendChild(el('p', 'small open-link', url));
       var copy = btn('Copy the link', 'outline', function () {
         if (IN_ZOOM && window.HSZoomRoom) return window.HSZoomRoom.copyLink(copy);
         Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Select the link above to copy it'; });
