@@ -223,3 +223,5 @@ Every claim traces to `Z2-zoom-platform.md` section 6 and its SDK tables;
 | 9.5 | Learners start the shared view | A learner starts Collaborate on their own build and invites the class in, so the stage passes to learners without the leader | `startCollaborate` (participants since 5.12.6), `sendAppInvitationToAllParticipants` | Free; not for guests; not in breakout rooms |
 | 9.6 | Zoom's own feedback as a pace signal | Yes, no, and "slower" from Zoom's toolbar reach the leader's panel as counts, so the leader adjusts to the room in the moment | `onFeedbackReaction`, `onEmojiReaction` | Free; desktop only; not in webinars |
 | 9.7 | Live transcript to our server | A learner's own spoken words saved to their record to reread and revise afterward (never summarized for them) | Realtime Media Streams (RTMS) | Paid: Developer Pack credits; on a Basic host unconfirmed. Out under $0 |
+
+- Tick 101 and 102 (Dec 11): the nine question kinds, workbook, vote, board shape and video from a real iPad learner; every kinetic kind on the Mac stage. See README.

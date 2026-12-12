@@ -128,3 +128,5 @@ reason.
 | 1 | 2026-12-10 | Stage in a strip above each panel; Zoom bar on top | Stage out of the side panel; actions into People (tick 37) | F2 (unseen) |
 
 - Tick 101 (Dec 11, 11:09 PM): the nine question kinds, workbook, propose and vote, board drawing and the video seen from the real iPad learner; two layout fixes (iPad dot and mark picture, sort results header). Still unseen: board text note from a learner, kinetic versus, spectrum, define, Make leader, tour card (S5), twelve-card sort (S6), first-click swallow, stage-reload layout.
+
+- Tick 102 (Dec 11, 11:42 PM): every kinetic kind stepped on the Mac stage; S5, S6, first-click swallow and the stage-reload layout closed with reasons (README); Make leader and a learner's board text note stay unseen.

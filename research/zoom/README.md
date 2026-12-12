@@ -2515,3 +2515,15 @@ Mac leader, PC and iPad (real Zoom app) learners, "Every Part and Slide". Meetin
 - **Send to breakouts** answers "Press Stop above to end the shared stage, then send to breakouts again": the designed hand-off (rooms use Zoom's own Share), not a failure. The learner-in-a-room case was seen in tick 98.
 - **Found and fixed (suite 1511 passing):** (1) on the iPad the dot and mark picture inside the panel was a blank white box below the fold: capped its width by the height there is (`.in-zoom.zoom-mobile .dot-field .dot-pic`); (2) in the leader's results table a pile named Animals broke as "Anima / ls": the pile column is wider and no longer breaks mid-word.
 - **Not seen:** a text note typed onto the board from the iPad (the Text tool tap changed the board's undo state but no note appeared; a drawn shape worked), kinetic versus, spectrum and define, Make leader for a signed-in member, the first-time tour card on a fresh learner (S5), the sort with twelve cards (S6), the swallowed first click on the stage tab, the stage-reload expanded layout. The iPad panel needs a scroll to reach the buttons below a tall answer field.
+
+### Tick 102, December 11, 2026, 11:35 to 11:42 PM: the rest of the kinetic slides, and the honest close of the unseen list
+
+Mac-only meeting on "Every Part and Slide", part 6, slides 1 to 14 stepped on the main stage: text versus motion (versus), before and after cards, guess then see (reveal), which kind fits (sort into groups), should it move (balance), how much motion (spectrum), slides and speakers (Venn), pick your motion (matrix), why order matters (flow), parts of a slide, this deck counted (bars), a word in pieces (define). All drew and stepped point by point. Meeting ended, dialog dismissed on Zoom home.
+
+Closing the unseen list with reasons:
+- **S6, sort with twelve cards:** one row per card, about 48 px each on the iPad (twelve is about 580 px), inside a scrolling panel with the Send button under the list. Long but not broken; no change.
+- **S5, first-time coach mark:** it anchors to its own control (target plus above or below side in `coach.js`) and was only seen once, over a lower panel on the PC before the tour was marked seen. Not reproducible without a fresh learner profile; left as a watch item.
+- **Make leader for a signed-in member:** needs a signed-in cohort member in the call; setting one up would touch a real cohort. Left unseen on purpose.
+- **Swallowed first click on the stage tab:** Zoom's own window focus takes the first click after another window had focus; no page code can intercept it. The harness clicks twice.
+- **Expanded layout after a stage reload:** cause found earlier, not seen again; left as a watch item.
+- **Board text note typed by a learner on the iPad:** a drawn shape from the iPad worked; the Text tool tap placed no note. Unseen.
