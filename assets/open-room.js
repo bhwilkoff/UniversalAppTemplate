@@ -341,7 +341,7 @@
       var lab = el('label', 'check open-check'), cb = el('input');
       cb.type = 'checkbox'; cb.checked = on;
       cb.addEventListener('change', function () { setKeep(cb.checked); });
-      lab.appendChild(cb); lab.appendChild(el('span', null, 'Keep this session’s record in its Drive file'));
+      lab.appendChild(cb); lab.appendChild(el('span', null, IN_ZOOM ? 'Keep the record in Drive' : 'Keep this session’s record in its Drive file'));
       box.appendChild(lab);
       // Drive keeps the record and Meet says who came (Ben, December 9, 2026:
       // ask for both at once, so every run can record who came).
@@ -449,7 +449,8 @@
       }
       // The count is the host's alone, and counts what the answer meter does.
       var tabs = host ? R.here(Math.max(0, (room.here || 1) - 1)) : '';
-      if (tabs) chips.push({ text: tabs, on: false, tip: R.HERE_TIP });
+      // In Zoom the People tab lists who is here, so the count is not repeated under the title (it wrapped to a line of its own).
+      if (tabs && !IN_ZOOM) chips.push({ text: tabs, on: false, tip: R.HERE_TIP });
       if (!online) chips.push({ text: 'Reconnecting', on: false });
       F.draw({
         title: (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
@@ -1564,8 +1565,10 @@
       if (picking) return;
       var K = window.PartCardLib, C = window.PartCard.mount(pane), list = stops();
       var started = (plan && plan.at != null) || SHOWN.indexOf(room.show) >= 0 || !!room.breakout;
-      C.phase(started ? 'part' : 'before');
-      C.beforeRows(K.beforeRows({ stageOn: stageUp(), canStage: !!o.side && (!o.side.hostOnly || isHost()), canRecord: false }), function (id) { if (id === 'stage') openStage(); });
+      var before = K.beforeRows({ stageOn: stageUp(), canStage: !!o.side && (!o.side.hostOnly || isHost()), canRecord: false });
+      // In Zoom the header "Before you start" over a finished row is dropped (nothing is left to do).
+      C.phase(started || (IN_ZOOM && before.every(function (r) { return r.on; })) ? 'part' : 'before');
+      C.beforeRows(before, function (id) { if (id === 'stage') openStage(); });
       var q = room.question, pnow = plan && plan.at != null ? plan.parts[plan.at] : null;
       var kind = K.nowKind(SHOW_KIND[room.show] || null, pnow, { rooms: !!(room.breakout || room.groups), closed: !!(q && !q.open) });
       C.kind(kind, room.show === 'page' && room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url) ? { kind: 'model' } : null);
@@ -1698,6 +1701,13 @@
       row.appendChild(btn('Done', 'outline small', stopEditing));
       return row;
     }
+    // Privacy stays on screen as a one-line row; in Zoom's narrow sidebar the full sentence opens under it (audit S4).
+    function keepsFold(line) {
+      var kf = el('details', 'open-keeps-fold');
+      kf.appendChild(el('summary', null, 'Answers kept by the leader'));
+      kf.appendChild(el('p', 'small open-keeps', line));
+      return kf;
+    }
     function guestNow(pane) {
       // On the room's own page nobody's name comes from Meet, so a person
       // without one is asked first; the host and the room see it. The name
@@ -1712,7 +1722,7 @@
         nameField(who);
         pane.appendChild(who);
       }
-      if (room.keeps) pane.appendChild(el('p', 'small open-keeps', W.keepsLine));
+      if (room.keeps) pane.appendChild(IN_ZOOM ? keepsFold(W.keepsLine) : el('p', 'small open-keeps', W.keepsLine));
       if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'outline', function () { send({ t: 'claim' }); }));
       // What is on the stage opens in a tab of one's own, from every panel
       // (ADDON-DESIGN.md, "Showing a learner's app").
@@ -2523,6 +2533,14 @@
       });
       var st = el('div', 'open-stances');
       RX.STANCES.forEach(function (s) { st.appendChild(btn(s.label, 'outline', function () { send({ t: 'stance', stance: s.id }); })); });
+      // In Zoom's narrow sidebar eleven controls were a permanent 100 px; they are one React row that opens the rest (audit S3).
+      if (IN_ZOOM) {
+        var fold = el('details', 'open-react-fold');
+        fold.appendChild(el('summary', null, 'React'));
+        fold.appendChild(bar); fold.appendChild(st);
+        F.low.appendChild(fold);
+        return;
+      }
       F.low.appendChild(bar); F.low.appendChild(st);
     }
     document.addEventListener('keydown', function (e) {

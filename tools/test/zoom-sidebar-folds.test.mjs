@@ -26,3 +26,12 @@ test('the leader panel goes back to the top when the part changes', () => {
 test('a leader sees a video left up from an earlier part as one folded row', () => {
   assert.match(src, /if \(!vpart && room\.video && pnow && pnow\.kind !== 'video'\) \{\s*var vFold = el\('details', 'open-tool-fold'\)/);
 });
+
+test('in Zoom the header and learner panel are slimmed (audit L6, L7, L8, S3, S4)', () => {
+  assert.match(src, /if \(tabs && !IN_ZOOM\) chips\.push/);
+  assert.match(src, /IN_ZOOM \? 'Keep the record in Drive'/);
+  assert.match(src, /\(IN_ZOOM && before\.every\(function \(r\) \{ return r\.on; \}\)\) \? 'part' : 'before'/);
+  assert.match(src, /el\('details', 'open-react-fold'\)/);
+  assert.match(src, /el\('summary', null, 'Answers kept by the leader'\)/);
+  assert.match(src, /pane\.appendChild\(IN_ZOOM \? keepsFold\(W\.keepsLine\)/);
+});
