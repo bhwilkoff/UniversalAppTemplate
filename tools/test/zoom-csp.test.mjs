@@ -46,3 +46,9 @@ test('only the sandboxed model frame may use eval; the stage pages never may (De
   assert.match(read('model-frame/index.html'), /hsFrame/);
   assert.match(read('assets/addon-stage.js'), /f\.src = '\/model-frame\/'/);
 });
+
+test('no page loads from a host Zoom refused in Development (cdnjs.cloudflare.com, December 11, 2026)', () => {
+  for (const f of readdirSync(new URL('assets/', root)).filter((f) => f.endsWith('.js'))) {
+    assert.ok(!/https:\/\/cdnjs\.cloudflare\.com/.test(read('assets/' + f)), f + ' loads from cdnjs; use cdn.jsdelivr.net');
+  }
+});

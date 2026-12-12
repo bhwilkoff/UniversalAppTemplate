@@ -13,7 +13,7 @@ published.
 |---|---|---|
 | Privacy policy URL: https://humanshaped.org/privacy/ (has a Zoom section; names Learning is Change, Inc.) | Claude | done; Ben to read the Zoom section once more |
 | Terms of use URL: https://humanshaped.org/terms/ (now says Zoom's own terms apply in Zoom) | Claude | done |
-| Support URL: https://humanshaped.org/support/ (now says Zoom's own terms apply in Zoom) | Claude | draft; Zoom wants support hours and a first-response time, which Ben must decide (SUBMISSION-OPEN-QUESTIONS.md) |
+| Support URL: https://humanshaped.org/support/ (now says Zoom's own terms apply in Zoom) | Claude | done; says weekdays, first reply within 2 business days, and what Zoom users do (Ben decided December 11, 2026) |
 | Documentation URL: https://humanshaped.org/zoom/docs/ (adding, using as leader and learner, removing, data after removal; noindex, linked from nowhere) | Claude | draft; Ben to read; whether unlisted counts as "not public" is open |
 | Company name matches on app, terms, and privacy: Learning is Change, Inc. | Ben | open: check the Marketplace field |
 
@@ -113,9 +113,10 @@ The list is the Development app's, and Zoom's reviewers read the reasons.
 | DAST results (D3): OWASP ZAP baseline against the Zoom Worker's `/zoom/` and `/room/` | Claude | open |
 | A2 security policy | Claude | draft: `security/A2-security-policy.md` |
 | A3 incident management and response policy | Claude | draft: `security/A3-incident-management-and-response-policy.md` |
-| A5 infrastructure and dependency management policy | Claude | draft: `security/A5-infrastructure-and-dependency-management-policy.md` |
-| Items marked "Ben to confirm" in A2, A3, and A5 | Ben | open: SUBMISSION-OPEN-QUESTIONS.md |
-| Export the three policies as PDFs, bracketed sources removed | Claude | open, after Ben's read |
+| A4 vulnerability management procedures | Claude | draft: `security/A4-vulnerability-management-procedures.md` |
+| A5 infrastructure and dependency management policy | Claude | spare, not filed (Ben chose A2, A3, A4 on December 11, 2026); kept at `security/A5-infrastructure-and-dependency-management-policy.md` |
+| Items marked "Ben to confirm" in A2, A3, and A4 | Ben | open: SUBMISSION-OPEN-QUESTIONS.md |
+| Export the three artifacts (A2, A3, A4) as PDFs, bracketed sources removed | Claude | open, after Ben's read |
 
 ## 7. The submission
 
