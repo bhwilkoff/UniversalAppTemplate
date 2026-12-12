@@ -2469,3 +2469,14 @@ Seen in one real meeting (Mac host, full-size PC guest), the Drive session "Base
 - **Share our screen in a room, new path:** pressing it opened `humanshaped.org/share/?screen=…&room=Room+1&code=<the room's code>&key=…` in the person's own browser (Safari), carrying only the screen id, room name, room code, and the one-use key. The capture step itself was not run (it needs macOS screen-recording permission for the browser and a person choosing the window).
 - Zoom's own Breakout rooms window shows people who have no panel open as Unassigned; the panel assigns by typed name only for people whose copy is open.
 - **Ending a meeting while in a breakout room:** `zoom-meeting.sh end` does not end it (the toolbar button is Leave room: click it, then End meeting for all, then confirm). The meeting did end cleanly at 14 minutes.
+
+### Tick 97, December 11, 2026, 7:05 PM: a cohort session in Zoom (Human Shaped demo, Session 1)
+
+Seen in one real meeting (Mac host, full-size PC guest), opened from the lobby's **Sessions I lead** (a real cohort's session; the Minerva cohorts were not touched):
+- The cohort panel (15 parts, Record, Session 1 again, Session/Tools/People) and the cohort stage with its **reaction strip** (the cohort strip check: present at the foot of the stage).
+- **Slide builds: seen.** The first slide stepped "Point 2 of 3" and "Point 3 of 3" and the stage showed each bullet in turn on the host and the PC.
+- **A cohort question:** the guest's stage said "Answer in your panel", the panel had the choices and Send my answer; the answer ("Someone I teach") appeared as 1 on the host's stage; the guest's panel shows "You answered", Change my answer, Ask your leader, Sign in as a member of this cohort.
+- **Give everyone a model, a copy for each person** in a cohort: "A Line That Predicts Earnings" ran on both, the footer says "Your copy: You and your leaders" and the leader's panel has Take it back and "No copies saved yet".
+- **Ask a question** (the cohort tool) was running with Close it.
+- **Make leader in a cohort is not a guest action:** the People tab lists Leaders and Guests; a guest's control is "Who is this?" (tie them to a cohort member), and making leader applies to signed-in members only, so with no member in the call there was nothing to test. The demo session's own script text still tells leaders to press "the activity icon at the top right of Meet" (the session's content, not code).
+- Ended with the toolbar End (the meeting lasted 16 minutes).
