@@ -84,6 +84,7 @@
       linkNotFound: 'That link cannot be found. It needs to be public.',
       linkNoAnswer: 'That site did not answer. Try again in a minute.',
       linkNoSite: 'That link has no website yet.',
+      linkNoSiteInZoom: 'That link has no website of its own, and Zoom can only show a website. Share your screen instead.',
       linkNoFile: function (file) { return 'That link has no ' + file + '.'; },
       noSites: 'No sites yet.',
       // People who open the room's page instead of the add-on.

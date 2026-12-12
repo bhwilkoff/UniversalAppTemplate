@@ -10,3 +10,9 @@ ORIGIN = "https://humanshaped.org"
 [[kv_namespaces]]
 binding = "HANDOFF"
 id = "eefb5b02be794e5f826144bfc26a42cf"
+
+# Pinned libraries Zoom will not let us load from a public CDN (worker.js,
+# SELF_HOSTED). Static assets are free and unlimited; the Worker is never run
+# first for them.
+[assets]
+directory = "./public"

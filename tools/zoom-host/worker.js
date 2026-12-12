@@ -148,11 +148,40 @@ export async function handoff(request, env, url) {
 // pages name this Worker's copy instead, fetched from the CDN here; Meet and
 // the site keep loading the CDN's.
 export const VENDOR = {
-  '/vendor/supabase-js@2.117.2.min.js': 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js',
+  '/vendor/supabase-js-2.117.2.min.js': 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js',
 };
+// Libraries Zoom's domain policy will not allow us to load from a public CDN
+// (jsDelivr, unpkg, cdnjs serve any author's files). Their pinned files ship
+// with this Worker as static assets (tools/zoom-host/public/vendor, free and
+// unlimited), and in Zoom the pages name them here. A trailing-slash entry is
+// a folder of files. Meet and the plain site keep their CDN addresses.
+export const SELF_HOSTED = {
+  'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js': '/vendor/qrcode-generator-1.4.4/qrcode.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js': '/vendor/pdfjs-3.11.174/pdf.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js': '/vendor/pdfjs-3.11.174/pdf.worker.min.js',
+  'https://cdn.jsdelivr.net/npm/@excalidraw/excalidraw@0.18.1/dist/prod/': '/vendor/excalidraw-0.18.1/',
+  'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/': '/vendor/pyodide-0.26.4/',
+};
+// The scripts that name those addresses. Anything else passes through untouched,
+// so a page's other scripts cost no time here (free plan: 10 ms of CPU a request).
+export const REWRITTEN_JS = new Set(['board.js', 'board-room.js', 'board-pages.js', 'pptx-import.js', 'plan.js', 'code-runner.js']);
+// A quoted address in a script becomes an address on this host. A script opened
+// from a blob (the Python worker) cannot read a relative one, so the origin is
+// added where the page runs.
+export function localJs(js) {
+  let out = js;
+  const all = Object.assign({}, SELF_HOSTED, Object.fromEntries(Object.entries(VENDOR).map(([l, c]) => [c, l])));
+  for (const [cdn, local] of Object.entries(all)) {
+    const q = cdn.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+    out = out.replace(new RegExp("(['\"])" + q + "\\1", 'g'), "(location.origin + '" + local + "')");
+  }
+  return out;
+}
+
 export function localScripts(html) {
   let out = html;
   for (const [local, cdn] of Object.entries(VENDOR)) out = out.split(cdn).join(local);
+  for (const [cdn, local] of Object.entries(SELF_HOSTED)) out = out.split(cdn).join(local);
   // Meet's add-on script has no use in Zoom, and Zoom refuses it (a CSP
   // error in every page's log); pages run without it there.
   out = out.replace(/<script[^>]+src="https:\/\/www\.gstatic\.com\/meetjs\/[^"]+"[^>]*><\/script>\s*/g, '');
@@ -164,13 +193,6 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/handoff' || url.pathname.startsWith('/handoff/')) return handoff(request, env, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('GET only', { status: 405 });
-    if (VENDOR[url.pathname]) {
-      const v = await fetch(VENDOR[url.pathname], { cf: { cacheTtl: 86400 } });
-      const h = new Headers(withZoomHeaders(v).headers);
-      h.set('Content-Type', 'application/javascript; charset=utf-8');
-      h.set('Cache-Control', 'public, max-age=86400');
-      return new Response(v.body, { status: v.status, headers: h });
-    }
     // Zoom's documentation page lives only here, not on humanshaped.org, so
     // it is not part of the public site while the app is shared.
     if (url.pathname === '/zoom/docs' || url.pathname === '/zoom/docs/') {
@@ -185,6 +207,9 @@ export default {
     if ((res.headers.get('Content-Type') || '').includes('text/html') && res.ok) {
       const body = localScripts(await res.text());
       return withZoomHeaders(new Response(body, { status: res.status, headers: res.headers }));
+    }
+    if (res.ok && /\/assets\/[^/]+\.js$/.test(path) && REWRITTEN_JS.has(path.split('/').pop())) {
+      return withZoomHeaders(new Response(localJs(await res.text()), { status: res.status, headers: res.headers }));
     }
     return withZoomHeaders(res);
   },

@@ -2361,6 +2361,7 @@
       line.textContent = 'Looking…';
       api('repos/' + x.owner + '/' + x.repo).then(function (info) {
         if (info.has_pages) return showUrl(R.pagesUrl({ owner: info.owner.login, repo: info.name, homepage: info.homepage }, x.path), info.name, line);
+        if (IN_ZOOM) throw new Error(W.linkNoSiteInZoom);
         var file = R.pageFile(x.path);
         return latest(x).then(function (sha) {
           return fetch(R.rawUrl(x, sha, file), { method: 'HEAD' }).then(function (h) {

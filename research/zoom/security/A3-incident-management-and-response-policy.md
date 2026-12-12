@@ -1,8 +1,6 @@
 # Human Shaped incident management and response policy
 
-Draft for Zoom's security artifact A3, December 11, 2026. Not yet reviewed by
-Ben. Offered by Learning is Change, Inc. Anything marked "Ben to confirm" is
-listed in `research/zoom/SUBMISSION-OPEN-QUESTIONS.md`.
+Offered by Learning is Change, Inc. Version of December 12, 2026.
 
 ## What counts as an incident
 

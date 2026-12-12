@@ -56,9 +56,6 @@ measured only in part.
 | *.youtube.com | YouTube's own player and API hosts. |
 | *.ytimg.com | YouTube's player script and thumbnails (measured: the player failed to load without it). |
 | *.googlevideo.com | Where YouTube streams the video from (measured: playback failed without it). |
-| cdn.jsdelivr.net | Pinned open-source libraries and the repositories of learners' apps that have no site of their own. |
-| unpkg.com | Pinned open-source libraries the board and models load. |
-| raw.githubusercontent.com | A leader's public session content stored in a GitHub repository. |
 | *.github.io | A learner's own published app, which a leader may show on the stage in a sandboxed frame. |
 | humanshaped-ideas.benwilkoff.workers.dev | Our Worker that lists the interactive models a leader can give everyone. |
 | humanshaped-video.benwilkoff.workers.dev | Our Worker that keeps a video playing in step for everyone in the meeting. |
@@ -66,8 +63,20 @@ measured only in part.
 | ideasatplay-sandbox.vercel.app | The sandboxed host that runs Python and R models and the runtimes they need. |
 | repo.r-wasm.org | R packages that those R models load. |
 
+**December 12, 2026 (Ben: "Yes, do it now"): the five flagged domains are gone
+from Production.** Zoom's policy flags public CDNs and raw GitHub as "permits
+serving user-generated content" (jsdelivr.net, unpkg.com, cdnjs.cloudflare.com,
+raw.githubusercontent.com) and one as "invalid SSL" (www.youtube-nocookie.com).
+Delete all five from the Production list. The libraries Zoom pages need now ship
+with the Zoom Worker as static assets (`tools/zoom-host/public/vendor`, free and
+unlimited): pdf.js, qrcode-generator, Excalidraw's fonts, Pyodide's core, and
+supabase-js. What degrades in Zoom only: a public GitHub repository with no
+Pages site cannot be shown on the stage (the leader is told to share their
+screen; `*.github.io` sites still show), and a pasted Excalidraw library
+address is not fetched. Earlier text on this subject follows.
+
 **Zoom already refused in Development, so do not carry them over without a
-decision:**
+decision (settled above):**
 
 - **cdnjs.cloudflare.com.** It is on the Worker's script policy and used only
   by `assets/board-pages.js` and `assets/pptx-import.js`, to load pdf.js for

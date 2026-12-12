@@ -1,9 +1,6 @@
 # Human Shaped security policy
 
-Draft for Zoom's security artifact A2, December 11, 2026. Not yet reviewed by
-Ben. Offered by Learning is Change, Inc. Anything marked "Ben to confirm" is a
-fact the repository does not show, and each is listed in
-`research/zoom/SUBMISSION-OPEN-QUESTIONS.md`.
+Offered by Learning is Change, Inc. Version of December 12, 2026.
 
 ## Who is responsible
 

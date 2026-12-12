@@ -1991,3 +1991,11 @@ Weekly scans, database exports, and incident alerts run from the `watch` Edge Fu
 **Why:** GitHub starts scheduled workflows only from the default branch, and the `site` branch's CodeQL cron line never fired (only pushes did). A Worker would have needed a new GitHub token; Supabase already holds Cron, the GitHub App credentials, and the database. Ben is the only administrator, so the automation is the backup person.
 
 **How to apply:** change it in `supabase/functions/watch` and `assets/watch-lib.js`, deploy with `tools/deploy-watch.sh`; keep A2, A3, and A4 in `research/zoom/security/` matching.
+
+## Zoom pages load their libraries from the Zoom Worker, not a public CDN (December 12, 2026)
+
+pdf.js, qrcode-generator, Excalidraw's fonts, Pyodide's core, and supabase-js ship as static assets of the `humanshaped-zoom` Worker; in Zoom only, the Worker rewrites the CDN addresses to them. Meet and the site keep the CDNs.
+
+**Why:** Zoom's Production domain policy flags public CDNs and raw GitHub as serving user-generated content (anyone can publish a file there), with no reason box to argue it. Static assets cost nothing on the free plan (dynamic Worker requests are capped at 100,000 a day, account-wide).
+
+**How to apply:** a new CDN library a Zoom page needs goes into `tools/zoom-host/public/vendor`, `SELF_HOSTED`, and (if a script names it) `REWRITTEN_JS`; `zoom-self-hosted.test.mjs` fails otherwise. Strangers' code (a repository with no Pages site) is never proxied through our origin; Zoom refuses it with a plain message.
