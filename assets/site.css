@@ -4884,3 +4884,9 @@ html.in-zoom.zoom-mobile body > [data-addon] { flex: 1 1 auto; min-height: 0; ov
 }
 html.in-zoom [data-open-panels] { display: none !important; }
 .open-copy-text { width: 100%; box-sizing: border-box; margin-top: var(--space-1-5, 8px); font: 400 13px/1.4 ui-monospace, Menlo, monospace; padding: var(--space-1-5, 8px); border: 1px solid var(--rule); border-radius: 8px; background: var(--paper, transparent); color: inherit; resize: vertical; }
+
+/* Folded rows in the narrow panel: the rarer ways to open a session, and a tool left open from an earlier part. */
+.open-more, .open-tool-fold { border-top: 1px solid var(--rule); padding-top: var(--space-1-5); }
+.open-more > summary, .open-tool-fold > summary { cursor: pointer; font: 500 13px/1.4 Roboto, system-ui, sans-serif; color: var(--ink-2, var(--ink)); padding: var(--space-1) 0; }
+.open-more[open] { display: grid; gap: 8px; }
+.open-tool-fold[open] > :not(summary) { margin-top: var(--space-1-5); }

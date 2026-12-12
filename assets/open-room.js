@@ -643,6 +643,17 @@
       var lobbyBtns = Array.prototype.filter.call(wrap.children, function (c) { return c.tagName === 'BUTTON' && rank(c) > 0; }).sort(function (a, b) { return rank(a) - rank(b); });
       lobbyBtns.forEach(function (b) { b.remove(); });
       lobbyBtns.forEach(function (b, i) { wrap.insertBefore(b, wrap.children[1 + i] || null); });
+      // In Zoom's narrow sidebar the rarer ways to open sit in one folded row, so the
+      // last session and the Drive list are all that show (Ben, December 11, 2026).
+      if (IN_ZOOM) {
+        var more = el('details', 'open-more');
+        more.appendChild(el('summary', null, 'More ways to open'));
+        Array.prototype.slice.call(wrap.children).forEach(function (c) {
+          var tx = c.textContent || '';
+          if ((c.tagName === 'BUTTON' && /^Open the session from/.test(tx)) || (c.tagName === 'UL' && /^Sessions I lead/.test(tx)) || (c.tagName === 'A' && /^Find a session shared/.test(tx))) more.appendChild(c);
+        });
+        if (more.children.length > 1) wrap.appendChild(more);
+      }
       wrap.appendChild(said);
       return wrap;
     }
@@ -689,7 +700,7 @@
     // Now
     // --------------------------------------------------------------
 
-    var nowKey = null, videoKey = null;
+    var nowKey = null, videoKey = null, lastPartAt = null;
     function drawNow() {
       if (!F || !room || !room.on) return;
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
@@ -706,7 +717,9 @@
       nowKey = key;
       // A box that keeps its state across a redraw keeps the cursor too.
       var keepFocus = active && pane.contains(active) && active.getAttribute ? active.getAttribute('data-keep-focus') : null;
+      var partAt = plan ? plan.at : null, newPart = partAt !== lastPartAt; lastPartAt = partAt;
       pane.replaceChildren();
+      if (newPart) { var scroller = pane.closest && pane.closest('.p2-body'); if (scroller) scroller.scrollTop = 0; }
       if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else { guestNow(pane); openDuring(pane, room.open, 'h2'); }
       pane.appendChild(status);
@@ -1636,7 +1649,14 @@
       // plan's links (or links pasted now) and its minutes on the clock.
       var gpart = plan && plan.at != null && plan.parts[plan.at] && plan.parts[plan.at].kind === 'groups' ? plan.parts[plan.at] : null;
       if (gpart && !room.groups) part.appendChild(groupsLaunch(gpart));
-      if (room.workbook) workbookHost(part);
+      if (room.workbook) {
+        // A workbook from an earlier part stays one folded row, so this part's controls are the ones in view.
+        if (pnow && pnow.kind !== 'workbook') {
+          var stillOpen = el('details', 'open-tool-fold');
+          stillOpen.appendChild(el('summary', null, (room.workbook.open ? 'Still open: ' : 'Closed: ') + (room.workbook.title || 'A workbook')));
+          workbookHost(stillOpen); part.appendChild(stillOpen);
+        } else workbookHost(part);
+      }
       if (room.breakout) breakoutHost(part);
       else if (room.groups) groupsNow(part, true);
       if (room.clock) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
@@ -1699,10 +1719,16 @@
       var parts = A.guestParts(room);
       function has(k) { return parts.indexOf(k) >= 0; }
       if (has('groups')) groupsNow(pane, false);
-      if (has('workbook')) workbookGuest(pane);
+      // A workbook still open when a question is live waits under it, folded, so the
+      // question is the first thing in the panel.
+      var wbFold = null;
+      if (has('workbook')) {
+        if (has('question')) { wbFold = el('details', 'open-tool-fold'); wbFold.appendChild(el('summary', null, 'Workbook, still open: ' + (room.workbook.title || 'A workbook'))); workbookGuest(wbFold); }
+        else workbookGuest(pane);
+      }
       else if (room.workbook && wbMine && wbMine.id === room.workbook.id) closedWorkbook(pane, room.workbook, wbMine.a);
       if (has('works')) offerWork(pane);
-      if (has('question')) return answer(pane);
+      if (has('question')) { answer(pane); if (wbFold) pane.appendChild(wbFold); return; }
       if (has('board')) {
         pane.appendChild(el('h2', null, room.board));
         var f = el('form', 'open-add'), i = field('input', R.isQuestions(room.board) ? 'Ask a question' : 'Propose an idea'); i.maxLength = 280;
