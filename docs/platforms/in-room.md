@@ -59,8 +59,8 @@ Three kinds of device, one room.
 - **The host key lives in the URL fragment**, which a browser never sends to a
   server, and the server stores only its hash. Without the key a room cannot
   be started, claimed, or handed on. The projector page never needs it.
-- **A second leader device is paired, not given the key.** From the controls,
-  Pair a phone asks the server for a one-time token (random, valid about
+- **A second leader device is paired, not given the key.** From the launching
+  page's Live menu (never the controls, which is already the phone), Pair a phone asks the server for a one-time token (random, valid about
   ninety seconds, single use, stored hashed); the phone opens the room with the
   token in the fragment, and the server marks that phone's person as a leader.
   A photo of the token on a mirrored screen is harmless after one use. An
@@ -255,8 +255,9 @@ understanding after talking sends people to each other. So:
 
 A leader's first time must not need the documentation. The Session tab opens
 with a Before-you-start checklist as pills that mark themselves done:
-Projector connected, Phones joined (a count), Screen awake. Pair a phone sits
-below it. The two-press rule for the one destructive move: End asks again
+Projector connected, Phones joined (a count), Screen awake. Pair a phone lives
+in the launch menu beside Open the leader controls, not on the controls page.
+The two-press rule for the one destructive move: End asks again
 ("End now"), because ending erases the room. The end is a moment of its own:
 phones show a closing line and the single button "Your page from today", and
 the projector shows a calm closing view. Before ending, the leader sees a Recap

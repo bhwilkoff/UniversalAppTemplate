@@ -233,7 +233,7 @@ Reasoning and numbers: `docs/platforms/in-room.md`, "Quiz mode".
 ## The leader's first run
 
 A before-you-start checklist that checks itself (projector connected, phones
-joined, screen awake); pairing a second device below it; End takes two presses
+joined, screen awake); pairing a second device from the launch menu (never on the controls page, which is already the phone); End takes two presses
 because ending erases the room; the end is its own moment (phones: a closing
 line and "Your page from today"; projector: a calm view); a recap with counts
 and no names; the attendee's own page built on the phone with a Revisit
