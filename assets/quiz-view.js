@@ -90,6 +90,20 @@
     return true;
   }
 
+  // ---- the leader's table scoring ---------------------------------------------
+  // Two switches that stay in the controls between questions: whether tables score at all, and
+  // whether the standings are up on the projector (only once a table has scored).
+  // ctx: { quiz (the room's quizHost), send, btn }
+  function scoring(box, ctx) {
+    var qz = ctx.quiz;
+    if (!qz) return false;
+    var teams = qz.teams !== false, up = qz.board === 'teams', row = el('div', 'actions quiz-scoring');
+    row.appendChild(ctx.btn(teams ? 'Stop scoring by table' : 'Score by table', 'outline', function () { ctx.send({ t: 'quiz', teams: !teams }); }, { icon: 'users-three' }));
+    if (teams && (qz.done || []).length) row.appendChild(ctx.btn(up ? 'Hide table standings' : 'Show table standings', 'outline', function () { ctx.send({ t: 'quizBoard', show: up ? null : 'teams' }); }, { icon: 'projector-screen' }));
+    box.appendChild(row);
+    return true;
+  }
+
   // ---- a phone ----------------------------------------------------------------
   // Locked, then the person's own result. ctx: { room, q, mine (the person's own
   // answer), qmine (the room's result for this phone), choices }
@@ -164,7 +178,7 @@
     boardEl.appendChild(ol);
   }
 
-  var lib = { askFields: askFields, leaderCard: leaderCard, phone: phone, stageMarks: stageMarks, stageBoard: stageBoard };
+  var lib = { askFields: askFields, leaderCard: leaderCard, scoring: scoring, phone: phone, stageMarks: stageMarks, stageBoard: stageBoard };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.QuizView = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

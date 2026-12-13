@@ -407,6 +407,9 @@ export class Room extends DurableObject {
   // The host's own panel and stage hear everything; a projector, even on the
   // host's computer, is everyone's view.
   isHostSocket(who) { return who.pid === this.room.host && who.role !== 'projector'; }
+  // The leader's views (groups, the quiz, the boards, the trace) go to every device that leads
+  // the room: the one holding the controls, and a second device paired to it or holding the key.
+  isLeadSocket(who) { return this.isHostSocket(who) || (who.lead === true && who.role !== 'projector' && who.role !== 'breakout' && who.role !== 'watch' && who.role !== 'stage'); }
   pubFor(who, full) {
     full = full || this.pub();
     if (!(this.seal && this.seal.inperson) || this.isHostSocket(who)) return full;
@@ -475,7 +478,7 @@ export class Room extends DurableObject {
       if (words && host) this.send(s.ws, Object.assign({ t: 'words' }, words));
       if (works && host) this.send(s.ws, Object.assign({ t: 'works' }, works));
       if (places && host) this.send(s.ws, Object.assign({ t: 'places' }, places));
-      if ((tablesHost || tablesGone) && host) this.send(s.ws, { t: 'tablesHost', tables: tablesHost });
+      if ((tablesHost || tablesGone) && this.isLeadSocket(s.who)) this.send(s.ws, { t: 'tablesHost', tables: tablesHost });
     });
     // One row is written per save, so a busy room saves at most every five
     // seconds. A pending timer keeps the object awake, so nothing is lost to
@@ -517,8 +520,7 @@ export class Room extends DurableObject {
       if (w.role === 'breakout' || w.role === 'watch' || w.role === 'stage') return;
       let key, out;
       if (w.role === 'projector') { key = shown ? shown.mark + ':' + shown.v : 'none'; out = { t: 'gboardShown', board: shown ? { mark: shown.mark, strokes: shown.strokes } : null }; }
-      else if (this.isHostSocket(w)) { key = hostKey; out = { t: 'gboardsHost', boards: boards ? boards.map((b) => ({ index: b.index, mark: b.mark, strokes: b.strokes })) : null }; }
-      else if (w.lead === true) return;
+      else if (this.isLeadSocket(w)) { key = hostKey; out = { t: 'gboardsHost', boards: boards ? boards.map((b) => ({ index: b.index, mark: b.mark, strokes: b.strokes })) : null }; }
       else { const mine = gboardOf(this.room, w.pid); key = mine ? mine.mark + ':' + mine.v + ':' + mine.you : 'none'; out = { t: 'gboard', board: mine ? { mark: mine.mark, you: mine.you, strokes: mine.strokes } : null }; }
       if (this.gbSent.get(s.ws) === key || (key === 'none' && !this.gbSent.has(s.ws))) return;
       this.gbSent.set(s.ws, key);
@@ -539,7 +541,7 @@ export class Room extends DurableObject {
     const body = pub ? JSON.stringify({ t: 'pulse', pulse: pub }) : null, none = JSON.stringify({ t: 'pulse', pulse: null });
     this.sockets().forEach((s) => {
       const proj = s.who.role === 'projector';
-      if (!proj && !this.isHostSocket(s.who)) return;
+      if (!proj && !this.isLeadSocket(s.who)) return;
       const out = proj && this.room.pulseShow !== true ? null : body;
       const key = out ? String(pub.v) + '|' + pub.cur : 'none';
       if (this.pulseSent.get(s.ws) === key || (!out && !this.pulseSent.has(s.ws))) return;
@@ -561,7 +563,7 @@ export class Room extends DurableObject {
       const w = s.who;
       let body = null;
       if (w.role === 'projector') body = boardBody;
-      else if (this.isHostSocket(w)) body = hostBody;
+      else if (this.isLeadSocket(w)) body = hostBody;
       if (!body || this.quizSent.get(s.ws) === body || (!this.quizSent.has(s.ws) && (body === boardBody ? !board : !host))) return;
       this.quizSent.set(s.ws, body);
       try { s.ws.send(body); } catch (e) { /* it has gone */ }
@@ -615,7 +617,7 @@ export class Room extends DurableObject {
   save() {
     // A breakout room's call keeps its drawing too, while the main call links it.
     if (!this.room.on && !this.liveLink()) return;
-    const { html, drawing, drawn, vreports, watch, photoData, gb, quiz, ...kept } = this.room;
+    const { html, drawing, drawn, vreports, watch, photoData, gb, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
@@ -692,7 +694,7 @@ export class Room extends DurableObject {
       const own = this.seal && this.seal.inperson ? mineOf(this.room, me.pid) : null;
       if (own && own.first) this.send(ws, { t: 'mine', mine: own });
       if (this.room.tables && me.role !== 'projector') { const tb = tableOf(this.room, me.pid); if (tb) this.send(ws, { t: 'table', table: tb }); }
-      if (this.room.tables && this.isHostSocket(me)) this.send(ws, { t: 'tablesHost', tables: hostTables(this.room) });
+      if (this.room.tables && this.isLeadSocket(me)) this.send(ws, { t: 'tablesHost', tables: hostTables(this.room) });
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
       { const body = JSON.stringify({ t: 'room', room: this.pubFor(me) }); this.roomSent.delete(ws); if (this.isAttendeePhone(me)) this.roomSent.set(ws, body); try { ws.send(body); } catch (e) { /* it has gone */ } }

@@ -438,7 +438,10 @@ function firstPublic(room) {
 // people here dealt into small groups with no call. A group's mark is a letter
 // (a number past 26 groups). The room hears marks and sizes alone; a person
 // hears their own group's mark and notes; the leader alone hears names.
-export const TABLE_SIZES = [3, 6];
+export const TABLE_SIZES = [2, 6];
+// The leader types the end of the sentence; the lead-in is the room's own, and is not said twice.
+export const NEIGHBOR_LEAD = 'Turn to your neighbor and ';
+const NEIGHBOR_LEAD_IN = /^\s*turn to your neighbou?r\b(\s+and\b)?[\s,:;-]*/i;
 export function tableMark(i, count) { return count <= 26 ? String.fromCharCode(65 + i) : String(i + 1); }
 function tableGroupOf(room, pid) {
   const t = room.tables;
@@ -909,8 +912,9 @@ export function apply(room, who, m, now, opts) {
     case 'neighbor': {
       if (opts.inperson !== true) return { error: IN_PERSON };
       if (m.clear === true) { room.neighbor = null; return { room: true }; }
-      const prompt = line(m.prompt, 200);
-      if (!prompt) return { error: 'Write what to talk about first.' };
+      const typed = line(m.prompt, 200).replace(NEIGHBOR_LEAD_IN, '');
+      if (!typed) return { error: 'Write what to talk about first.' };
+      const prompt = NEIGHBOR_LEAD + typed;
       const seconds = m.seconds == null ? 120 : int(m.seconds, 10, 1800);
       room.neighbor = { prompt, seconds, endsAt: now + seconds * 1000 };
       return { room: true };

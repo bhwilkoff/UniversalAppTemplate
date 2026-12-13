@@ -137,6 +137,7 @@
   function drawTables(v) {
     var p = $('[data-tables-prompt]'); p.textContent = v.prompt || ''; p.hidden = !v.prompt;
     var ul = $('[data-tables-list]'); ul.replaceChildren();
+    ul.setAttribute('data-count', String(v.marks.length));
     v.marks.forEach(function (m) {
       var li = el('li'); li.appendChild(pjShape(m.mark)); li.appendChild(el('span', 'stage-tables-letter', m.mark)); li.appendChild(el('span', 'stage-tables-size', String(m.size)));
       li.setAttribute('aria-label', 'Group ' + m.mark + ', ' + m.size + (m.size === 1 ? ' person' : ' people'));

@@ -962,7 +962,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1254,6 +1254,7 @@
           if (gbNote) { var gn = el('p', 'small', gbNote); gn.setAttribute('role', 'status'); sec.appendChild(gn); }
         }
       }
+      if (window.QuizView && window.QuizView.scoring && quizLead) window.QuizView.scoring(sec, { quiz: quizLead, send: send, btn: btn });
       sec.appendChild(btn('End table groups', 'outline', function () { send({ t: 'tables', open: false }); }));
       box.appendChild(sec);
     }
@@ -1444,7 +1445,7 @@
         leave.classList.add('room-calm-leave');
         calmEl.appendChild(leave);
         calmEnds = c.key;
-        announce('Turn to your neighbor. ' + c.prompt + ' ' + spoken(c.seconds) + '.');
+        announce((/^turn to your neighbou?r/i.test(c.prompt) ? '' : 'Turn to your neighbor. ') + c.prompt + ' ' + spoken(c.seconds) + '.');
         calmTick = setTimeout(function () { drawCalm(); }, 500);
       }
       document.body.appendChild(calmEl);
@@ -1490,7 +1491,7 @@
         else sendTalk(true);
       }
       else {
-        var ms = P.messages(part, i);
+        var ms = P.messages(part, i, { inperson: !!(room && room.inperson) });
         // In Zoom, a site Zoom's frame would show blank goes up as a link card, as Show a website does.
         ms.forEach(function (m) { if (IN_ZOOM && m && m.t === 'site' && window.HSZoomLinks && window.HSZoomLinks.frames && !window.HSZoomLinks.frames(m.url)) m.tab = true; send(m); });
       }

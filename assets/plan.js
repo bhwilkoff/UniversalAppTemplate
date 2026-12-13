@@ -803,6 +803,35 @@
       function sync() { p.choices = rows.get().map(function (r) { return r.c || ''; }); keep(); changed(); }
       mount.addEventListener('input', sync);
       mount.addEventListener('click', function () { setTimeout(sync); });
+      // The right answer, for a Live presentation's quiz: one toggle for each choice, and a reason once one is marked.
+      var okBox = el('div', 'plan-correct'), okList = el('div', 'plan-correct-marks'), okWhy = el('textarea', 'plan-correct-why');
+      okList.setAttribute('role', 'group'); okList.setAttribute('aria-label', 'Correct answer');
+      okWhy.rows = 2; okWhy.maxLength = P.WHY_MAX; okWhy.value = p.why || ''; okWhy.setAttribute('aria-label', 'Why, optional'); okWhy.placeholder = 'Why';
+      okBox.appendChild(okList); okBox.appendChild(okWhy); box.appendChild(okBox);
+      function paintCorrect() {
+        var words = (p.choices || []).filter(function (c) { return String(c || '').trim(); });
+        var marked = (p.correct || []).filter(function (n) { return n >= 1 && n <= words.length; });
+        if (how.value === 'choice' && marked.length > 1) marked = marked.slice(0, 1);
+        if (marked.length) p.correct = marked; else { delete p.correct; delete p.why; }
+        okList.replaceChildren();
+        words.forEach(function (w, i) {
+          var b = el('button', 'btn-secondary plan-correct-mark'); b.type = 'button';
+          b.appendChild(U.icon('check')); b.appendChild(el('span', null, w));
+          b.setAttribute('aria-pressed', String(marked.indexOf(i + 1) >= 0));
+          b.addEventListener('click', function () {
+            var at = marked.indexOf(i + 1);
+            if (at >= 0) marked.splice(at, 1); else if (how.value === 'choice') marked = [i + 1]; else marked = marked.concat(i + 1).sort(function (a, b2) { return a - b2; });
+            if (marked.length) p.correct = marked.slice(); else { delete p.correct; delete p.why; okWhy.value = ''; }
+            paintCorrect(); keep(); changed();
+          });
+          okList.appendChild(b);
+        });
+        okWhy.hidden = !marked.length;
+        okBox.hidden = (how.value !== 'choice' && how.value !== 'multi') || words.length < 2;
+      }
+      okWhy.addEventListener('input', function () { if (p.correct && p.correct.length) { if (okWhy.value.trim()) p.why = okWhy.value; else delete p.why; } keep(); changed(); });
+      mount.addEventListener('input', paintCorrect);
+      mount.addEventListener('click', function () { setTimeout(paintCorrect, 20); });
       var dots = el('select');
       [[1, 'One dot'], [2, 'Up to two dots'], [3, 'Up to three dots']].forEach(function (d) { var o = el('option', null, d[1]); o.value = String(d[0]); dots.appendChild(o); });
       dots.value = String(p.dots === 2 || p.dots === 3 ? p.dots : 1);
@@ -834,6 +863,7 @@
         pileMount.hidden = how.value !== 'sort';
         scLenField.hidden = scLowField.hidden = scHighField.hidden = how.value !== 'scale';
         afterField.hidden = how.value === 'short';
+        paintCorrect();
       }
       how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; if (p.ask === 'scale' && !p.points) p.points = 5; fit(); keep(); changed(); });
       fit();

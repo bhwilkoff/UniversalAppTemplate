@@ -4,8 +4,8 @@
     "stamp": "20261211f3"
   },
   "assets/addon-stage.js": {
-    "hash": "66fc02661763",
-    "stamp": "20261213skok"
+    "hash": "4bfe314f012d",
+    "stamp": "20261213l32l"
   },
   "assets/addon.js": {
     "hash": "f765c435939b",
@@ -328,8 +328,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "e46788844975",
-    "stamp": "202612131rdg"
+    "hash": "d80a11e8dcaa",
+    "stamp": "202612131nxy"
   },
   "assets/panel-controls.js": {
     "hash": "d2b2844bf920",
@@ -368,8 +368,8 @@
     "stamp": "20261209e1g"
   },
   "assets/plan.js": {
-    "hash": "342b33a3bd99",
-    "stamp": "20261213eh3k"
+    "hash": "bda65b062802",
+    "stamp": "202612131gmc"
   },
   "assets/platform.js": {
     "hash": "a239ac702861",
@@ -404,8 +404,8 @@
     "stamp": "20261212p1"
   },
   "assets/projector.css": {
-    "hash": "8d582ace3b2f",
-    "stamp": "20261213137u"
+    "hash": "bbfa6baf117b",
+    "stamp": "202612131g5n"
   },
   "assets/pulse-lib.js": {
     "hash": "49178df51c06",
@@ -424,8 +424,8 @@
     "stamp": "202612131i3p"
   },
   "assets/quiz-view.js": {
-    "hash": "6f69b43fa0dd",
-    "stamp": "20261213uwve"
+    "hash": "af0d32afcfd3",
+    "stamp": "202612131ckj"
   },
   "assets/quiz.css": {
     "hash": "14037555062b",
@@ -484,8 +484,8 @@
     "stamp": "20261209zh"
   },
   "assets/room-tables-lib.js": {
-    "hash": "4d4313dbcad3",
-    "stamp": "20261213lfqy"
+    "hash": "f48e523d7958",
+    "stamp": "202612131vus"
   },
   "assets/rooms-report-lib.js": {
     "hash": "ead579213f93",
@@ -524,8 +524,8 @@
     "stamp": "20261209i"
   },
   "assets/session-plan.js": {
-    "hash": "c1b20c5594b5",
-    "stamp": "20261211k1"
+    "hash": "21659fc392ba",
+    "stamp": "2026121399lc"
   },
   "assets/session-replay.js": {
     "hash": "ec03af6a1c15",
@@ -596,8 +596,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "5463345e228e",
-    "stamp": "20261213nex8"
+    "hash": "c4ef88b7795b",
+    "stamp": "202612131in4"
   },
   "assets/site.js": {
     "hash": "82fed6a64ae4",

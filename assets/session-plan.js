@@ -11,7 +11,10 @@
 //                                                        sort keeps piles: 2 to 4 names, and its
 //                                                        choices are the 2 to 12 cards; any but short
 //                                                        may keep seeAfter: true, each person sees
-//                                                        the answers once they have answered)
+//                                                        the answers once they have answered; choice and
+//                                                        multi may keep correct: [1-based choices] and
+//                                                        why: up to 280 characters, which only a Live
+//                                                        presentation uses, as a quiz question)
 //   { kind: 'model', title, url, use, together }         an Ideas at Play model, used
 //                                                        'lead', 'together', or 'own'
 //   { kind: 'site', title, url }                         a website
@@ -109,6 +112,14 @@
   function clean(parts) {
     return (Array.isArray(parts) ? parts : []).slice(0, 60).map(function (p) { return withOpen(cleanPart(p), p); }).filter(Boolean);
   }
+  // The choices a quiz question marks right (1-based, one for a one-choice question, any for several),
+  // and the most a reason may say; a mark off the list, or on another kind of question, is dropped.
+  var WHY_MAX = 280;
+  function correctOf(list, ask, count) {
+    if (ask !== 'choice' && ask !== 'multi') return [];
+    var out = (Array.isArray(list) ? list : []).map(Number).filter(function (n, i, a) { return n >= 1 && n <= count && Math.floor(n) === n && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+    return ask === 'choice' && out.length > 1 ? [] : out;
+  }
   function cleanPart(p) {
     if (!p || typeof p !== 'object') return null;
     var title = str(p.title, 120);
@@ -132,6 +143,8 @@
         q.piles = piles;
       }
       if (p.seeAfter === true && ask !== 'short') q.seeAfter = true;
+      var key = correctOf(p.correct, ask, choices.length);
+      if (key.length) { q.correct = key; var why = str(p.why, WHY_MAX); if (why) q.why = why; }
       return q;
     }
     // How the model is used (ModelModes): use, read from an older file's together.
@@ -206,7 +219,9 @@
 
   // key: the part's place in the session, so a Draw together part puts up its
   // own drawing (ADDON-DESIGN.md, Board templates, rule 5).
-  function messages(p, key) {
+  // opts.inperson: the room is a Live presentation, which alone takes a correct answer; a
+  // Meet or Zoom run ignores the marks, as the rooms Worker would refuse them.
+  function messages(p, key, opts) {
     if (!p) return [];
     if (p.kind === 'talk') return [{ t: 'talk', text: p.slides, title: p.title, show: true, at: 0, shown: 0 }];
     if (p.kind === 'question') {
@@ -217,7 +232,8 @@
       if (p.ask === 'sort') return [Object.assign({ t: 'ask', kind: 'sort', prompt: p.prompt, choices: (p.piles || []).concat(p.choices || []), points: (p.piles || []).length }, after)];
       // A scale's two end words go first in its choices, and points says how long it is (LiveLib.scaleLabels).
       if (p.ask === 'scale') return [Object.assign({ t: 'ask', kind: 'scale', prompt: p.prompt, choices: p.ends || [], points: p.points || 5 }, after)];
-      return [Object.assign({ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }, after)];
+      var quiz = opts && opts.inperson === true && p.correct && p.correct.length ? Object.assign({ correct: p.correct.slice() }, p.why ? { why: p.why } : {}) : {};
+      return [Object.assign({ t: 'ask', kind: p.ask, prompt: p.prompt, choices: p.choices }, after, quiz)];
     }
     if (p.kind === 'model') { var use = useOf(p); return [{ t: 'site', url: p.url, name: p.title, use: use, together: use === 'together' }]; }
     if (p.kind === 'site') return [{ t: 'site', url: p.url, name: p.title }];
@@ -343,7 +359,7 @@
     return w;
   }
 
-  var lib = { callWaiting: callWaiting, drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, answersTable: answersTable, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
+  var lib = { WHY_MAX: WHY_MAX, callWaiting: callWaiting, drawing: drawing, KIND: KIND, blocks: blocks, clean: clean, answersCsv: answersCsv, answersTable: answersTable, myCopy: myCopy, session: session, messages: messages, fromScenes: fromScenes, meetLinks: meetLinks, launchBoard: launchBoard, layMessages: layMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.SessionPlan = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

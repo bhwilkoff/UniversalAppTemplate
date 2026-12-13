@@ -301,7 +301,7 @@ test('the page announces politely and says nothing every second: the neighbor cl
   const say = () => h.w.document.body.querySelector('[role="status"].visually-hidden');
   assert.ok(say(), 'one hidden status line');
   assert.equal(say().getAttribute('aria-live'), 'polite');
-  assert.match(say().textContent, /Turn to your neighbor\. Tell your neighbor one thing 10 seconds\./);
+  assert.match(say().textContent, /^Turn to your neighbor and Tell your neighbor one thing 10 seconds\./);
   const calm = h.w.document.body.querySelector('.room-calm');
   assert.ok(calm, 'the screen is up');
   assert.notEqual(calm.getAttribute('role'), 'status', 'the screen itself is not a live region');

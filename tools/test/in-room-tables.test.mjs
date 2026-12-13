@@ -123,8 +123,8 @@ test('the leader deals only real attendees, never the projector or a paired lead
   assert.equal(pairedPhone.last('table').table, null, 'a paired leader is in no group');
 });
 
-test('sizes run 3 to 6 with 4 by default, and a group is never larger than asked', async () => {
-  for (const [ask, want] of [[undefined, 4], [2, 3], [9, 6], ['5', 5]]) {
+test('sizes run 2 to 6 with 4 by default, and a group is never larger than asked', async () => {
+  for (const [ask, want] of [[undefined, 4], [1, 2], [2, 2], [9, 6], ['5', 5]]) {
     const { code, lead } = await room(NAMES);
     await W.say(code, lead, { t: 'tables', size: ask });
     assert.equal(W.object(code).room.room.tables.size, want, String(ask));

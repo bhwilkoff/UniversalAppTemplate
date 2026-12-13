@@ -67,6 +67,7 @@ body[data-projector] .stage-slide-frame svg { width: 100%; height: 100%; }
 body[data-projector] .room-off, body[data-projector] .stage-rec { font-size: var(--pj-body); font-weight: 600; }
 
 /* The top line: the mark, and the clock large. */
+body[data-projector] .addon-stage .stage-head { padding: calc(var(--u) * 1) 0 calc(var(--u) * 1.6); }
 body[data-projector] .addon-stage .stage-head .addon-mark { font-size: calc(var(--u) * 1.5); }
 body[data-projector] .stage-part { font-size: var(--pj-body); font-weight: 600; color: var(--muted); }
 body[data-projector] .stage-clock { font-size: calc(var(--u) * 3.6); font-weight: 680; color: var(--ink); }
@@ -101,7 +102,7 @@ body[data-projector] .room-phone strong { font-weight: 680; }
 
 /* A question and its results: thick bars, the number beside each. */
 body[data-projector] .stage-choices { font-size: calc(var(--u) * 2.2); font-weight: 600; gap: calc(var(--u) * 0.8); }
-body[data-projector] .stage-choices li { padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--card); }
+body[data-projector] .stage-choices li { gap: calc(var(--u) * 0.4) calc(var(--u) * 1.6); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--card); }
 body[data-projector] .stage-choices .label { font-weight: 680; }
 body[data-projector] .stage-choices.many, body[data-projector] .stage-choices.long, body[data-projector] .stage-choices.long.many { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: calc(var(--u) * 1.8); gap: calc(var(--u) * 0.7); }
 body[data-projector] .stage-choices .count { font-size: calc(var(--u) * 2.2); font-weight: 680; }
@@ -137,6 +138,21 @@ body[data-projector] .stage-tables-letter { font-size: calc(var(--u) * 7); font-
 body[data-projector] .stage-tables-size { font-size: calc(var(--u) * 2.2); font-weight: 680; color: var(--ink); }
 body[data-projector] .pj-shape { display: block; width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
 body[data-projector] .pj-shape path { stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; }
+/* A few groups fill the screen: one card is large enough to read from the back row, three still share the width. */
+body[data-projector] .stage-tables-list[data-count="1"], body[data-projector] .stage-tables-list[data-count="2"], body[data-projector] .stage-tables-list[data-count="3"] { flex-wrap: nowrap; width: 100%; justify-content: center; gap: calc(var(--u) * 3); }
+body[data-projector] .stage-tables-list[data-count="1"] li, body[data-projector] .stage-tables-list[data-count="2"] li, body[data-projector] .stage-tables-list[data-count="3"] li { flex: 0 1 auto; padding: calc(var(--u) * 2) calc(var(--u) * 3); gap: calc(var(--u) * 0.6); border-radius: calc(var(--u) * 1.6); }
+body[data-projector] .stage-tables-list[data-count="1"] li { min-width: calc(var(--u) * 34); }
+body[data-projector] .stage-tables-list[data-count="2"] li { min-width: calc(var(--u) * 28); }
+body[data-projector] .stage-tables-list[data-count="3"] li { min-width: calc(var(--u) * 22); }
+body[data-projector] .stage-tables-list[data-count="1"] .stage-tables-letter { font-size: calc(var(--u) * 20); }
+body[data-projector] .stage-tables-list[data-count="2"] .stage-tables-letter { font-size: calc(var(--u) * 15); }
+body[data-projector] .stage-tables-list[data-count="3"] .stage-tables-letter { font-size: calc(var(--u) * 11); }
+body[data-projector] .stage-tables-list[data-count="1"] .stage-tables-size { font-size: calc(var(--u) * 4.4); }
+body[data-projector] .stage-tables-list[data-count="2"] .stage-tables-size { font-size: calc(var(--u) * 3.6); }
+body[data-projector] .stage-tables-list[data-count="3"] .stage-tables-size { font-size: calc(var(--u) * 3); }
+body[data-projector] .stage-tables-list[data-count="1"] .pj-shape { width: calc(var(--u) * 10); height: calc(var(--u) * 10); }
+body[data-projector] .stage-tables-list[data-count="2"] .pj-shape { width: calc(var(--u) * 8); height: calc(var(--u) * 8); }
+body[data-projector] .stage-tables-list[data-count="3"] .pj-shape { width: calc(var(--u) * 6); height: calc(var(--u) * 6); }
 body[data-projector] .stage-tables.is-debrief:not([hidden]) { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; column-gap: calc(var(--u) * 4); }
 body[data-projector] .stage-tables-mark { display: grid; justify-items: center; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 14); font-weight: 680; }
 body[data-projector] .stage-tables-mark .pj-shape { width: calc(var(--u) * 9); height: calc(var(--u) * 9); }
@@ -179,12 +195,16 @@ body[data-projector] .stage-photos-grid li { min-height: 0; min-width: 0; displa
 body[data-projector] .stage-photos-grid img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: var(--card); border: calc(var(--u) * 0.15) solid var(--ink); }
 
 /* The pulse: how the room is reacting, over the last minutes, only when the leader puts it up.
-   One thick line, Agree above the dashed middle and Disagree below it in words, the moment named. */
-body[data-projector] .stage-pulse:not([hidden]) { position: fixed; left: 5vw; right: 5vw; bottom: 4vh; height: 25vh; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: calc(var(--u) * 2); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); background: var(--card); border: calc(var(--u) * 0.2) solid var(--ink); }
-body[data-projector] .stage-pulse-moment { grid-column: 1 / -1; margin: 0; font-size: calc(var(--u) * 2); font-weight: 680; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-body[data-projector] .stage-pulse-trace { position: relative; min-height: 0; }
+   One thick line, Agree above the dashed middle and Disagree below it in words, the moment named.
+   The band has a row of its own at the bottom: --pj-pulse is its height and 3vh is bare below it,
+   and everything above it is held to what is left (the reserve), scaled down a little so a full
+   question still fits, so the trace never lies over the results. */
+body[data-projector] { --pj-pulse: 21vh; --pj-reserve: calc(var(--pj-pulse) + 6vh); --pj-pulse-shrink: 0.8; }
+body[data-projector] .stage-pulse:not([hidden]) { --u: min(1vw, 1.7778vh); --pj-body: calc(var(--u) * 1.4584); position: fixed; left: 5vw; right: 5vw; bottom: 3vh; height: var(--pj-pulse); z-index: 6; box-sizing: border-box; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: calc(var(--u) * 2); padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2); background: var(--card); border: calc(var(--u) * 0.2) solid var(--ink); }
+body[data-projector] .stage-pulse-moment { grid-column: 1 / -1; margin: 0; font-size: calc(var(--u) * 1.8); font-weight: 680; line-height: 1.2; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body[data-projector] .stage-pulse-trace { position: relative; min-height: 0; min-width: 0; }
 body[data-projector] .stage-pulse-trace .pulse-svg { display: block; width: 100%; height: 100%; }
-body[data-projector] .stage-pulse-emoji { list-style: none; margin: 0; padding: 0; display: grid; align-content: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 2.4); font-weight: 680; color: var(--ink); }
+body[data-projector] .stage-pulse-emoji { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(2, auto); align-content: center; align-items: center; column-gap: calc(var(--u) * 1.6); row-gap: calc(var(--u) * 0.3); font-size: calc(var(--u) * 2); line-height: 1.15; font-weight: 680; color: var(--ink); }
 body[data-projector] .pulse-svg * { vector-effect: non-scaling-stroke; }
 body[data-projector] .pulse-cur { fill: var(--pj-track); stroke: none; }
 body[data-projector] .pulse-line { fill: none; stroke: var(--pj-first); stroke-width: calc(var(--u) * 0.55); stroke-linecap: round; stroke-linejoin: round; }
@@ -195,8 +215,12 @@ body[data-projector] .pulse-now { stroke: var(--ink); stroke-width: calc(var(--u
 body[data-projector] .pulse-end { position: absolute; left: 0; padding: 0 calc(var(--u) * 0.5); font-size: var(--pj-body); font-weight: 680; line-height: 1.2; color: var(--ink); background: var(--card); }
 body[data-projector] .pulse-end.is-top { top: 0; }
 body[data-projector] .pulse-end.is-bottom { bottom: 0; }
-body[data-projector] .has-pulse .stage-ready:not([hidden]), body[data-projector] .has-pulse .open-board:not([hidden]) { padding: 5vh 5vw 32vh; }
-body[data-projector] .has-pulse .stage-slide:not([hidden]) { inset: 5vh 5vw 32vh; }
+body[data-projector] .has-pulse { --u: min(1vw, calc(1.7778vh * var(--pj-pulse-shrink))); --pj-body: calc(var(--u) * 1.4584); font-size: var(--pj-body); }
+body[data-projector] .has-pulse .stage-ready:not([hidden]), body[data-projector] .has-pulse .open-board:not([hidden]) { padding: 5vh 5vw var(--pj-reserve); box-sizing: border-box; height: 100vh; }
+body[data-projector] .has-pulse .stage-body:not([hidden]) { align-content: start; min-height: 0; }
+body[data-projector] .has-pulse .stage-slide:not([hidden]) { inset: 5vh 5vw var(--pj-reserve); }
+body[data-projector] .has-pulse .stage-calm { padding-bottom: var(--pj-reserve); }
+body[data-projector] .has-pulse .stage-tables.is-board:not([hidden]), body[data-projector] .has-pulse .stage-photos:not([hidden]) { inset: 3vh 3vw var(--pj-reserve); }
 
 /* The close of a Live presentation: the brand and the title, calm, and nothing else. */
 body[data-projector] [data-view="roomend"] .stage-end-mark, body[data-projector] [data-view="roomend"] .stage-end-name { display: none; }

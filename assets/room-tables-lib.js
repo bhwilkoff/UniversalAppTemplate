@@ -3,10 +3,10 @@
 // publishes. Only a room that says it is in person has any; a Meet or Zoom room
 // reads exactly as it did. The room hears marks and sizes, never names.
 (function (root) {
-  var MIN = 3, MAX = 6, FIRST = 4;
+  var MIN = 2, MAX = 6, FIRST = 4;
   function inPerson(room) { return !!(room && room.on && room.inperson === true && room.tables); }
 
-  // The size the leader asks for, kept to 3 to 6.
+  // The size the leader asks for, kept to 2 to 6.
   function sizeOf(v) {
     var n = Math.floor(Number(v));
     if (!isFinite(n) || String(v).trim() === '') return FIRST;

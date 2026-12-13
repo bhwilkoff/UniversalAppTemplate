@@ -349,18 +349,42 @@ test('limits: the reason stops at 280 characters, a correct choice must be on th
   assert.equal(plain.r.quiz, null);
 });
 
-test('the quiz lives in the room’s memory alone: not saved, gone when the room ends', async () => {
+test('the quiz is kept with the room while it runs, and every trace of it goes when the room ends', async () => {
   const r = await room(['Ana']);
   await r.say(r.lead, ASK);
   await r.say(r.lead, { t: 'close' }); await r.say(r.lead, { t: 'quizShow' });
   const o = W.object(r.code);
   o.room.save();
-  const stored = JSON.stringify([...o.storage.map.entries()]);
-  assert.ok(stored.includes('"room"'), 'the room was saved');
-  assert.equal(leaks(stored), false, 'neither the key nor the reason is in storage');
-  assert.equal(stored.includes('"quiz"') || stored.includes('"pts"'), false);
+  await new Promise((res) => setTimeout(res, 5));
+  assert.ok(JSON.stringify([...o.storage.map.entries()]).includes('"quiz"'), 'kept, as the room’s answers are, so a sleeping room wakes with its key');
   await r.say(r.lead, { t: 'end' });
   assert.equal(o.room.room.quiz, null);
+  assert.equal(JSON.stringify([...o.storage.map.entries()]).includes('ZEBRAREASON'), false, 'ending erases it from storage');
+});
+
+// The Durable Object sleeps between taps (found on a device, December 13, 2026: after a wait the
+// leader card stayed stale, Lock dropped the phones to the stage screen, Show the answer marked nothing).
+// A room that wakes from storage must still hold its key.
+test('a room that sleeps and wakes between asking and showing still has its quiz', async () => {
+  const r = await room(['Ana', 'Bo']);
+  await r.say(r.lead, ASK);
+  await r.say(r.phones.Ana, { t: 'answer', id: 'q1', choice: 1 });
+  await r.say(r.phones.Bo, { t: 'answer', id: 'q1', choice: 2 });
+  const o = W.object(r.code);
+  o.room.save();
+  await new Promise((res) => setTimeout(res, 5));
+  o.room = new W.mod.Room(o.ctx, W.env);
+  await o.ready();
+  assert.equal(o.room.room.quiz.keys.q1.key[0], 2, 'the key is back');
+  await r.say(r.lead, { t: 'close' });
+  o.room.flush();
+  assert.equal(r.phones.Ana.last('room').room.quiz.current, true, 'a phone still knows it is a quiz question');
+  assert.deepEqual(r.lead.last('quizHost').quiz.live, { answered: 2, right: 1 });
+  await r.say(r.lead, { t: 'quizShow' });
+  assert.equal(r.lead.last('error'), null, 'no refusal');
+  assert.equal(r.phones.Ana.last('quizMine').mine.right, false);
+  assert.equal(r.phones.Bo.last('quizMine').mine.right, true);
+  assert.equal(o.room.room.quiz.shown.q1, true);
 });
 
 test('the leader’s counts are right for a mix of answers, with no one named', () => {
@@ -374,4 +398,36 @@ test('the leader’s counts are right for a mix of answers, with no one named', 
   const h = hostQuiz(t.r);
   assert.deepEqual(h.done[0].r1, { right: 2, total: 3 });
   assert.equal(JSON.stringify(h).match(/"(A|B|C)"/), null, 'no pid or name in what the leader is sent');
+});
+
+// The real flow from a device pass (December 13, 8:58 AM): a Live room made by /ready, a leader,
+// an iPhone that picked wrong, a PC that picked right, and a projector. What each socket is
+// sent at each step, with the room's own flush between steps as its timer would send.
+test('the full flow through the real worker: each socket hears the right thing at every step', async () => {
+  const r = await room([]);
+  const phone = await W.hello(r.code, { secret: secret('iphone' + r.code), name: 'Phone Tester', role: 'panel' });
+  const pc = await W.hello(r.code, { secret: secret('pc' + r.code), name: 'PC Tester', role: 'panel' });
+  await r.say(r.lead, { t: 'ask', kind: 'choice', prompt: 'Which of these is a prime number?', choices: ['9', '11', '15', '21'], correct: [2], why: 'Eleven has no factors but one and itself.' });
+  r.flush();
+  assert.equal(r.lead.last('quizHost').quiz.key[0], 2);
+  assert.equal(phone.last('room').room.quiz.current, true, 'a phone knows this is a quiz question, not the answer');
+  await r.say(phone, { t: 'answer', id: 'q1', choice: 1 }); r.flush();
+  assert.deepEqual(r.lead.last('quizHost').quiz.live, { answered: 1, right: 0 });
+  await r.say(pc, { t: 'answer', id: 'q1', choice: 2 }); r.flush();
+  assert.deepEqual(r.lead.last('quizHost').quiz.live, { answered: 2, right: 1 }, '1 of 2 right');
+  await r.say(r.lead, { t: 'close' }); r.flush();
+  for (const ws of [phone, pc]) {
+    const v = ws.last('room').room;
+    assert.equal(v.show, 'question', 'a phone stays on the question after Lock');
+    assert.equal(v.question.open, false); assert.equal(v.quiz.current, true);
+    assert.equal(ws.all('quizMine').length, 0, 'no result before the answer is shown');
+  }
+  await r.say(r.lead, { t: 'quizShow' }); r.flush();
+  assert.equal(phone.last('quizMine').mine.right, false);
+  assert.equal(pc.last('quizMine').mine.right, true);
+  assert.deepEqual(phone.last('quizMine').mine.correct, [2]);
+  for (const ws of [phone, pc, r.proj]) assert.deepEqual(ws.last('room').room.answer, { id: 'q1', correct: [2], why: 'Eleven has no factors but one and itself.' });
+  assert.equal(r.proj.last('room').room.question.reveal, true);
+  assert.equal(r.lead.last('quizHost').quiz.shown, true, 'the leader card is sent the new state');
+  assert.equal(r.proj.all('quizMine').length, 0);
 });

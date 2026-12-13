@@ -5209,3 +5209,13 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .stage-tables-mark { margin: 0; font-size: clamp(4rem, 20vmin, 12rem); font-weight: 680; line-height: 1; }
 .stage-tables-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6vmin; max-width: 90%; font-size: clamp(1.2rem, 4vmin, 2.6rem); font-weight: 600; text-align: left; }
 
+
+/* The plan page: which choice is right, for a Live presentation's quiz (marks, then a reason once one is marked). */
+.plan-correct { display: grid; gap: var(--space-2); }
+.plan-correct-marks { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.plan-correct-mark { display: inline-flex; align-items: center; gap: var(--space-2); text-align: left; white-space: normal; }
+.plan-correct-mark .icon { display: none; flex: none; }
+.plan-correct-mark[aria-pressed="true"] { border-width: 2px; border-color: var(--accent); }
+.plan-correct-mark[aria-pressed="true"] .icon { display: inline-block; }
+.plan-correct-why { width: 100%; box-sizing: border-box; }
+.plan-correct[hidden], .plan-correct-why[hidden] { display: none; }

@@ -120,7 +120,7 @@ test('Look up and Turn to your neighbor: the leader’s, in a room in person', a
   await W.say(code, lead, { t: 'neighbor', prompt: 'Tell them what surprised you.', seconds: 90 });
   W.flush(code);
   const nb = roomOf(phones.Ana).neighbor;
-  assert.equal(nb.prompt, 'Tell them what surprised you.');
+  assert.equal(nb.prompt, 'Turn to your neighbor and Tell them what surprised you.', 'the lead-in and what the leader typed');
   const left = nb.endsAt - Date.now();
   assert.ok(left > 85000 && left <= 90000, 'a clock from the leader, here 90 seconds');
   await W.say(code, lead, { t: 'neighbor', clear: true });
