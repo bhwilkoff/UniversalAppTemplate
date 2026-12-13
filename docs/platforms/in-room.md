@@ -205,3 +205,13 @@ An "In the room" family in `PARITY.md`. A verb that needs a room's physical
 presence (Look up, Turn to your neighbor, Photo to the board) is `n/a` in Meet
 and Zoom with that reason; Meet's and Zoom's verbs that need a call (native
 breakouts, a Marketplace listing) are `n/a` here.
+
+## Naming the launch
+
+The planning tool's button that starts a presentation in a room is named
+"Live presentation" ("Live" where space is tight). "Run in the room" names
+nothing a person knows and is not used. Beside it, the Google Meet and Zoom
+launches are icon-only (a camera glyph in each brand's color as a plain mark,
+never a copy of a logo), 44 by 44 px, each with an accessible name and a
+tooltip: Run in Google Meet, Run in Zoom, Live presentation. Live is the
+rightmost, at the top right.

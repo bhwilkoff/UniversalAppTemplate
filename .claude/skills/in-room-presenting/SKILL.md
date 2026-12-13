@@ -180,6 +180,13 @@ phone dropping its socket.
 - A size claim needs a load test on a separate test Worker that refuses
   production (150 of 150 joined, p95 ask latency about 0.3 seconds).
 
+## Name the launch "Live presentation"
+
+Never "Run in the room". The launch button is "Live presentation" (an audience
+glyph, icon-only, rightmost at the top right, with an accessible name and a
+tooltip), after the icon-only Google Meet and Zoom launches. Details:
+`docs/platforms/in-room.md`, "Naming the launch".
+
 ## See also
 
 `live-learning-sessions`, `google-meet-addon`, `zoom-apps`,
