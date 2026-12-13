@@ -180,8 +180,13 @@ Before any screen ships:
 - Vercel — web density discipline
 - Refactoring UI (Steve Schoger / Adam Wathan) — practical visual-hierarchy patterns
 
+## Touch
+
+- [touch-first.md](touch-first.md): targets, fields, safe areas, keyboard, hover, drags, and what only a real device shows. Read it for any screen used with a finger.
+
 ## See also
 
 - [[binding-design-doc-discipline]] — these density rules typically live in a project's DESIGN.md
 - [[native-platform-first]] — native components already obey these rules; custom usually doesn't
 - [[universal-feature-states]] — empty/loading/error states must also obey density rules
+- [[in-room-presenting]] — a presentation in a room, where every attendee's phone is the screen in hand

@@ -653,3 +653,43 @@ mark a verb that cannot exist as n/a with the reason.
 products to serve; teachers and learners gain apps that run where their class
 already meets, with their work kept their own; the owner pays two review
 processes and a harness that runs a real meeting.
+
+## 057 — Presenting in a physical room is a platform of the template, a third shell of the one web build
+*Date: 2026-12-12 (from a live-session platform's in-room build)*
+
+A presentation in a room, where the audience uses their own phones, a projector
+page shows the current moment, and a leader runs it from a device in hand, is a
+platform this template can build, test, and ship for. It has a platform page
+(`docs/platforms/in-room.md`), a skill (`in-room-presenting`), a touch
+reference (`mobile-first-density-design/touch-first.md`), and a group of rows in
+`PARITY.md`. Rules that hold it together: the audience's screen shows only the
+current moment; the projector is a role and never counted as a person; one
+socket per phone; names are anonymous to the room and visible to the leader;
+the host key stays in the URL fragment and a second leader device is paired by
+a one-time token; nothing collects an email; the room's relay is one Durable
+Object per room on the free plan, with its limits rechecked before a size is
+promised.
+
+**Why**: the owner asked that the live-session platform "should also work as a
+standalone platform for doing presentations in real life", and a day's build
+showed what a reused call page gets wrong in a room: a Meet-era frame leaked
+into the phone page, a leader's control did not redraw because a change
+signature omitted a new field, a bottom bar covered the main action, a
+ten-minute page cache hid a fix on a real phone, a room only went live when the
+leader's controls opened, and tap targets of 34 to 36 points passed every
+desktop check. Without a decision, the next project would rebuild the call
+page for a room and rediscover each one.
+
+**How to apply**: read `docs/platforms/in-room.md`, then the skill
+`in-room-presenting`, before any room work; invoke `learning-orientation-design`
+first, because a phone in every hand competes with the people in the room. Gate
+room-only code on the page address (`in=room`), keep shared files additive, and
+run Meet's and Zoom's checks after a shared change (Decision 056). Test on a
+real phone, as the audience, from a projector window and a controls window;
+mark each item verified or not. Add the row group in `PARITY.md` and mark verbs
+that need physical presence n/a in a call, with the reason.
+
+**Who was in the room, who gains, who pays:** the owner choosing a new place to
+teach; people in a room gain a way to answer, talk, and answer again without an
+account or email; the owner pays a real-device test pass and the free plan's
+limits, which must be rechecked.

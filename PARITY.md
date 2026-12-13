@@ -48,6 +48,24 @@ interface says nothing of the other platform. Pages: `docs/platforms/google-meet
 | Sign in | popup on your origin | hand-off through the person's own browser | neither frame takes a Google window |
 | Store | Workspace Marketplace | Zoom App Marketplace | `docs/store/GOOGLE-MEET-MARKETPLACE.md`, `docs/store/ZOOM-MARKETPLACE.md` |
 
+**In the room** (Decision 057): a presentation in a physical room is a third
+shell of the same web build, an optional platform with a column of its own.
+The audience joins on their own phones by QR or a four-character code; a
+projector page and a leader device run it. Page: `docs/platforms/in-room.md`;
+skill: `in-room-presenting`.
+
+| Verb | In the room | Meet / Zoom | Notes |
+|---|---|---|---|
+| Join | QR or four-character code, no account | the call's own invitation | |
+| Ask, answer, show results | phone plus projector | panel plus stage | same verbs |
+| Answer, talk, answer again | yes | n/a in a call | the room's own move; both rounds shown |
+| Look up, Turn to your neighbor | yes | n/a in a call | needs people in one room |
+| Table groups | a mark and notes per table | rooms (Meet: links, Zoom: native) | same verb, native idiom |
+| Photo to the board | to the leader only | n/a | the leader's own storage |
+| Your page from today | built on the phone, saved by the person | panel | no email collection |
+| Second leader device | one-time pairing token | n/a | the host key stays in the URL fragment |
+| Store | none (a web address) | Marketplaces | n/a with the reason |
+
 > **Last audit: YYYY-MM-DD**: <what was walked + which false cells it
 > caught, e.g. "walked every shipped feature; found 3 cells claiming ✅
 > that were actually stubs">. Run the periodic audit from the

@@ -111,6 +111,7 @@ skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
 | Real-time multiplayer, or a $0 watch party | `cross-platform-multiplayer` + `zero-cost-hosted-backend` |
 | A board or document many people edit at once | `shared-canvas-editing` |
 | A Meet add-on, a Zoom app, or live class sessions (questions, guests, breakouts, replay) | `google-meet-addon` + `zoom-apps` + `live-learning-sessions` |
+| Presenting in a physical room: projector, phones, a leader device | `in-room-presenting` + `live-learning-sessions` |
 | A value identical on every platform (daily pick, hash) | `cross-platform-determinism` |
 | Any algorithmic feed / discovery / "for you" surface | `values-based-feed-ranking` |
 | Reader mode or link-preview cards | `web-content-extraction` |
@@ -130,15 +131,13 @@ skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
 
 Read the page BEFORE touching that platform.
 
-- `docs/platforms/web.md`: any web work; the Safari layout rule and the
-  web APIs to reach for.
-- `docs/platforms/apple.md`: any Swift work, or choosing a floor; the macOS
-  and tvOS guardrails.
+- `docs/platforms/web.md`: any web work, and the Safari layout rule.
+- `docs/platforms/apple.md`: any Swift work, or choosing a floor.
 - `docs/platforms/android.md`: any Kotlin / Compose work, or choosing `minSdk`.
 - `docs/platforms/windows.md`: any Windows work (optional platform); then
   `docs/windows/WINDOWS-PLAYBOOK.md`.
-- `docs/platforms/google-meet.md`, `docs/platforms/zoom.md`: Meet add-on,
-  Zoom app (then `docs/store/`).
+- `docs/platforms/google-meet.md`, `zoom.md`: Meet add-on, Zoom app (then
+  `docs/store/`). `docs/platforms/in-room.md`: a presentation in a room.
 - `docs/platforms/tv.md`: Android TV, Fire TV, webOS, Tizen, Cast, Roku;
   then `docs/TV-PLATFORMS.md`. Apple TV is in `apple.md` and
   `docs/TVOS-PLAYBOOK.md`.
@@ -324,15 +323,13 @@ Binding docs for everything unattended. Read the doc before re-deriving.
   on external observation; verified vs merely-fixed is a load-bearing
   distinction in every session log; DECISIONS.md stays context-sized.
 - **`docs/ENGINEERING-PROCESS.md`**: thirteen disciplines, each with its
-  incident (absence is not evidence; a test is not a test until seen to
-  fail).
+  incident.
 - **`docs/MEDIA-PLAYBACK.md`**: media apps only, streaming and captions.
 - **`docs/PROVENANCE.md`**: when you learn something template-worthy in an
   app repo, upstream the generic form to the template in the same session and
   update the map. App-local docs are where lessons go to be lost.
 - **`docs/DEVICE-HARNESSES.md`**: per-platform observation harnesses; an
-  instrument says when it is blind, never perturbs what it measures, and
-  identifies its own configuration.
+  instrument says when it is blind and never perturbs what it measures.
 - **`docs/CLOUD-SUBMISSION.md`**: the cloud build and submit pipeline.
 
 ---
