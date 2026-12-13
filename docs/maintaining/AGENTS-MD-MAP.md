@@ -207,7 +207,7 @@ on the website only, one spelling locale, cross-platform parity, and
 | `SCRATCHPAD.md`, `DECISIONS.md`, `PARITY.md` | Kept |
 | Cloud submission, CI, loops, harnesses, TV stores, Windows docs | Under "Automation, CI, and verification" and "Where each platform's rules live" |
 | Humans start at `docs/path/` and `COURSE.md` | Kept |
-| Presenting in a physical room | `docs/platforms/in-room.md` and the `in-room-presenting` skill; one table row and one bullet here (December 12, 2026: to make room, the web and Apple pointers lost their summaries and two automation bullets were shortened; the pages carry that detail) |
+| Presenting in a physical room | `docs/platforms/in-room.md` and the `in-room-presenting` skill; one table row and one bullet here (December 12, 2026: to make room, the web and Apple pointers lost their summaries and two automation bullets were shortened; the pages carry that detail; December 13, 2026: the rehearsal, hibernation, quiz, and first-run rules went to the page, the skill, and Decision 059, none to this file) |
 
 ## The short version, for small models
 

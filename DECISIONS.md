@@ -720,3 +720,46 @@ in cached browsers.
 trace gains a better next question; people reacting gain a voice without a name
 on it; the owner pays the discipline of never adding a score.
 
+## 059 - A multi-part session is rehearsed end to end, room state survives a sleep, and a quiz pays for understanding
+
+**Rule**: a presentation platform is not done until its whole multi-part
+session has been stepped through on real devices (a projector and phones);
+every piece of room state that must outlive a Durable Object sleep is saved,
+tested by waking a fresh room on the same storage, and erased at the end; and
+quiz mode is leader-gated, scores only the final answer, has no time anywhere,
+shows results privately, and pays table points for members right.
+
+**Why**: the first day of Live presentation passed every check with a one-part
+fixture. The call-era "Open the main stage" bar was the whole next-step control
+of a multi-part session, and in a room the projector is the stage, so the
+button silently did nothing; only posting the real 24-part session to a room
+showed it. The first quiz then lost its answer key between taps because a
+hibernating Durable Object wakes from storage and the key was held only in
+memory; an audit found group boards, a lone reaction, strokes, photos, and the
+notes of what each device was last sent lost the same way, and a source check
+had passed every time. A quiz that pays for speed teaches people to be fast and
+to watch a ranking; one that pays for being right after talking sends them to
+each other, and a red mark or a public bottom of the list teaches people to
+hide.
+
+**How to apply**: keep a checked-in full-session fixture (every part kind, a
+correct answer on a choice part) and a rehearsal test through the real worker
+with a projector and two phones; step the real session on real devices before
+calling it done. Save room state with caps, one key per large value under 90
+KB, only changed keys, debounced so a burst of answers is one write; write a
+test that builds a fresh room on the same storage after each feature and checks
+the next message and broadcast; `deleteAll` at the end; never send a secret
+before the reveal. For a quiz: off by default; final answer only; no time
+anywhere; private results with no red; table points = round(10 x members right
+/ members present at the lock); nicknames only when the leader turns them on,
+one neutral refusal text and a word filter, hide shows "A guest"; the nickname
+board off by default, top 5 with ties; "How sure?" private and unscored; run
+`learning-orientation-design` before adding anything that ranks. Launch icons:
+name the product "Live presentation", use a company's official artwork
+unaltered where it allows, and a generic glyph plus a written permission
+request where it does not (never recolor or enlarge a third-party mark).
+
+**Who was in the room, who gains, who pays:** learners gain a quiz that rewards
+understanding and a room that does not lose its state; the owner pays a
+rehearsal on real devices each time the session's parts change and a test per
+saved state.

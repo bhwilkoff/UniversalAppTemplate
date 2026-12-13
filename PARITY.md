@@ -66,6 +66,10 @@ skill: `in-room-presenting`.
 | Projector view | light high-contrast, 28 px body at 1920 wide | the stage | shape plus color plus label; caps on long lists |
 | Your page from today | built on the phone, saved by the person | panel | no email collection |
 | Second leader device | one-time pairing token | n/a | the host key stays in the URL fragment |
+| Run of show | Start, Next, Back, tappable rows through every part | Open the main stage, then the stage's own steps | a room has no stage to open: the projector is the stage (Decision 059) |
+| Quiz | leader-gated, final answer, no time, private results, table points | n/a for now | Decision 059; the key never leaves the server before the reveal |
+| Nicknames | opt-in per session, one neutral refusal, top-5 board off by default | n/a | names stay anonymous to the room otherwise |
+| Leader recap | counts only, before-you-start checklist, two-press End | the call's own record | no names in the recap |
 | Store | none (a web address) | Marketplaces | n/a with the reason |
 
 > **Last audit: YYYY-MM-DD**: <what was walked + which false cells it

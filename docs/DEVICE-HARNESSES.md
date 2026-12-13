@@ -433,6 +433,14 @@ tools/ios-device-server/hsd drag 100 600 300 600 0.4   # hold, then move slowly
 point; a tap or a swipe is too quick to draw a stroke or pull a handle. Attach
 first: call `hsd app <bundle-id>` before the first `shot`, `tap`, or `press`,
 because a first call made before the app is attached ends the test runner.
+A room is rehearsed with the whole session, not one part: post the real
+multi-part session to a room and step every part with a projector window, a
+leader window, and a real phone; a one-part fixture hid a dead Next button for
+a day (`in-room-presenting`). A slow press-and-drag (`hsd drag`) is how a
+finger drawing is driven; a swipe draws nothing. A static host's ten-minute
+HTML cache makes a fresh deploy look broken: read the version the page
+reports before judging. Load tests (150 and 300 phones) run against a separate
+test deployment that refuses production.
 
 `press` reads one snapshot of the app (then the home screen) and taps the
 center of the first control whose label, identifier, title, or value matches,

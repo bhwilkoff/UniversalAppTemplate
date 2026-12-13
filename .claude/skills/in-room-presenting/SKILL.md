@@ -1,6 +1,6 @@
 ---
 name: in-room-presenting
-description: "Use when building, testing, or running a presentation, class, or workshop in a physical room where the audience uses their own phones (a projector page, phones joined by QR and a short code, a leader device), or when making any audience page used on a touch screen. Carries the decisions and the mistakes of the first build: a four-character code with no vowels or look-alikes, the host key in the URL fragment and a one-time token to pair a second leader device, one socket per phone, a projector that is never counted as a person, names anonymous to the room and visible to the leader, the rule that the attendee screen shows only the current moment, the room-only moves (answer-talk-answer-again, Look up, Turn to your neighbor, table groups, a page built on the phone with no email, a photo only the leader sees), the touch rules (44 and 48 point targets, 16 px fields, 8 px gaps, safe areas, dvh, visualViewport, touch-action, no sticky hover), a Durable Object per room at $0 with the limits to recheck, and how to test on a real phone, with the bugs a Meet-era frame, an incomplete change signature, a covered main action, a ten-minute page cache, and a room that only went live when the controls opened. Pairs with live-learning-sessions, mobile-first-density-design, and universal-feature-states."
+description: "Use when building, testing, or running a presentation, class, or workshop in a physical room where the audience uses their own phones (a projector page, phones joined by QR and a short code, a leader device), or when making any audience page used on a touch screen. Carries the decisions and the mistakes of the first build: a four-character code with no vowels or look-alikes, the host key in the URL fragment and a one-time token to pair a second leader device, one socket per phone, a projector that is never counted as a person, names anonymous to the room and visible to the leader, the rule that the attendee screen shows only the current moment, the room-only moves (answer-talk-answer-again, Look up, Turn to your neighbor, table groups, a page built on the phone with no email, a photo only the leader sees), the touch rules (44 and 48 point targets, 16 px fields, 8 px gaps, safe areas, dvh, visualViewport, touch-action, no sticky hover), a Durable Object per room at $0 with the limits to recheck, rehearsing the whole multi-part session end to end, surviving Durable Object hibernation, quiz mode built for learning, the leader's first run, third-party launch icons, and how to test on a real phone, with the bugs a Meet-era frame, an incomplete change signature, a covered main action, a ten-minute page cache, and a room that only went live when the controls opened. Pairs with live-learning-sessions, mobile-first-density-design, and universal-feature-states."
 ---
 
 # In-room presenting
@@ -178,14 +178,78 @@ phone dropping its socket.
   capped, saved to the leader's own Drive or a zip; a phone's broadcast is
   slim (no other person's name).
 - A size claim needs a load test on a separate test Worker that refuses
-  production (150 of 150 joined, p95 ask latency about 0.3 seconds).
+  production (150 of 150 joined, p95 ask latency about 0.3 seconds; 300 of 300,
+  p95 about 0.2 seconds, on the free plan).
+- **A call-era button silently did nothing in a room.** "Open the main stage"
+  was the whole next-step bar of a multi-part session, and the projector page
+  is the stage (never counted as one), so nothing happened. A one-part fixture
+  hid it for a day of testing. Keep a checked-in full-session fixture (every
+  part kind, a correct answer on a choice part) and a rehearsal test through the
+  real worker with a projector and two phones that steps every part; then
+  rehearse the real session once on real devices. In a room the bar reads
+  Start, then Next with the part and its kind's icon, Back, and tappable
+  run-of-show rows; an expired timer chip must clear on its own.
+- **Hibernation lost state mid-session.** A Durable Object leaves memory
+  between messages and wakes from storage; anything not saved resets silently
+  (the quiz key, group boards, a lone reaction, strokes, photos, what each
+  device was last sent). Save it with caps, one key per large value (none past
+  about 90 KB), only changed keys, debounced so a burst of answers is one write;
+  erase it all at the end; never send a secret before the reveal. Test by
+  building a fresh Room on the same storage after each feature's messages and
+  checking that the next message and broadcast work; a source check cannot.
+- **A phone UI test runner must attach before its first call** (`hsd app
+  <bundle-id>`), and **drawing needs `hsd drag`** with a hold, not a swipe.
+- **A message dropped by the client layer** passes a source check and fails on
+  a device: send each new message from a phone and see it on the leader and the
+  projector.
+
+## Quiz mode, built for learning
+
+Run `learning-orientation-design` first. A quiz question is an ordinary choice
+question the leader has given a correct answer and, optionally, a reason; the
+sequence is answer alone, lock, spread, talk, answer again, then the answer
+with its reason. The rules, each testable:
+
+- Leader-gated, off by default, per session and per question.
+- Final answer only; the first answer is private and unscored.
+- No time anywhere: no countdown that scores, no speed bonus, streaks, wagers,
+  podium, or sound; the server ignores arrival time.
+- Private results: right or not only on your own phone and page, never red,
+  never "Wrong", no vibration; the key never leaves the server before the reveal.
+- Table points (when groups exist) = round(10 x members right on their final
+  answer / members present at the lock): correctness, not agreement; standings
+  a leader switch.
+- Nicknames only when the leader turns them on; one skippable moment; 2 to 20
+  characters, unique, refused when equal to a real name or on a word filter;
+  one neutral refusal text ("Try another") so the filter is not a game; hiding
+  one shows "A guest".
+- The nickname board is off by default, projector only, top 5 with ties
+  sharing a place, never zeros, skippers, or the bottom.
+- "How sure?" is private, unscored, and off by default.
+- Counts in the recap and the run record, never names.
+
+Reasoning and numbers: `docs/platforms/in-room.md`, "Quiz mode".
+
+## The leader's first run
+
+A before-you-start checklist that checks itself (projector connected, phones
+joined, screen awake); pairing a second device below it; End takes two presses
+because ending erases the room; the end is its own moment (phones: a closing
+line and "Your page from today"; projector: a calm view); a recap with counts
+and no names; the attendee's own page built on the phone with a Revisit
+section, saved by the share sheet, sent nowhere. The reaction pulse is current
+as written in `docs/platforms/in-room.md`: leader-gated, count-only, never a
+score.
 
 ## Name the launch "Live presentation"
 
 Never "Run in the room". The launch button is "Live presentation" (an audience
 glyph, icon-only, rightmost at the top right, with an accessible name and a
-tooltip), after the icon-only Google Meet and Zoom launches. Details:
-`docs/platforms/in-room.md`, "Naming the launch".
+tooltip), after the icon-only Google Meet and Zoom launches. Use a company's official
+artwork unaltered where it publishes it for this use (Google Meet's branding
+page); where a company requires written permission (Zoom), use a generic glyph
+and send the request. Never recolor, redraw, or enlarge a third-party mark.
+Details: `docs/platforms/in-room.md`, "Naming the launch".
 
 ## See also
 
