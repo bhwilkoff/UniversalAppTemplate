@@ -74,6 +74,14 @@ designing the page and not just smashing the different pages together."
   on a guest's panel once the session has ended, and on `/room/`, goes to
   `/meet/` (`PanelWords` `endHref`). *Check: `tools/test/panel-words.test.mjs`.*
 
+## Live presentation (`/live-presentation/`, December 13, 2026)
+
+Ben, December 13, 2026: "Do as many rounds of the loop as you need in order to fully implement the vision of this third type of presentation." The three types are Google Meet, Zoom, and Live presentation (a room with a projector, phones joined by a QR code and four characters, and a leader who can hold the controls on their own phone).
+
+- **Route: `/live-presentation/`.** `/live/` already forwards to `/session/`, and rule 7 keeps it there. The new name is the one the Plan page's button uses.
+- **Status: draft, unlisted.** The page carries `noindex`, is not in the sitemap, and is linked from no page (the navigation, the home page, and `/meet/` included) until the owner has reviewed the copy. Adding a link is a second change, made after his answer.
+- **One page, one reader.** A leader deciding whether to try it. It shows the three pieces with pictures of the real pages (`tools/live-presentation-shots.mjs` draws them in headless Chrome against a local copy of the rooms Worker), so no picture is drawn by hand. *Check: `tools/test/live-presentation-page.test.mjs`.*
+
 ## The signed-in platform
 
 Ben, October 22, 2026: "Start with the user who is logged in. What do they
@@ -161,6 +169,7 @@ role you hold and the role named on the page, never a switcher.
 | `/meet/built/` | How the add-on was built with an agent, a Course Builder course running in Meet, and the template and skills to take away (shared after demos) | Open the template |
 | `/room/` and `/room/?<code>` | Anyone in the call whose Meet cannot run the add-on (a phone) or who has not installed it; in a room (no call), everyone on their own phone, and the leader's controller | With no code: the call's code, typed or pasted however it comes, or a room's four characters (K7M2) or an old six digits. With a code: the main stage and the open room's panel together, side by side on a wide screen, the stage over the panel on a phone (scaled down whole, growing on its own for drawing or a website, Larger stage by hand); a name first, answering every question kind including an order, workbooks with Keep a copy as a download, breakout links, reactions and stances, drawing together. In a room (`/room/?<short code>`, or `&in=room`): the panel alone, phone-first, one connection, with See the stage here as a choice; a name is seen by the leader only. Whoever holds the room's host key (`#lead=<key>` in the address, kept in that browser) has the host's panel, and so does a phone paired from it (`#pair=<token>`, one use, 90 seconds, taken out of the address bar), the role shown by the interface |
 | `/stage/?<code>` | The main stage for a projector or a shared screen in a room, full screen, no call (opened by the leader) | Shows what the leader puts up; the welcome shows the room's four characters in two pairs and a code to scan, large. No name, reactions, stances, or propose form, and it is never counted as a person, an open tab, an answer, or a member of a group. Takes the short code too; never holds the host key or a pairing token |
+| `/live-presentation/` | **Draft, unlisted, awaiting the owner's review** (noindex; linked from no page and left out of the sitemap until Ben has read the copy). A leader meeting Live presentation, the third way to run a session beside Meet and Zoom: what it is, its three pieces shown as the real projector, phone, and controls pages, what people do, what is kept and by whom, how to start, what it needs | Read; Build a session |
 | `/apps/`, `/apps/app/?…` | Apps built this way; one app | Read, open the app |
 | `/events/`, `/start/…` | Events; kits for running one | Read, add an event |
 | `/showcase/?c=` | One cohort's public showing | Read, come to it |

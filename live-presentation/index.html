@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live presentation | Human Shaped</title>
+  <meta name="description" content="A session run in a room: a projector at the front, everyone's phone as their own screen, and your controls in your hand.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.svg?v=20261006q" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=20261006q">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css?v=20261213nex8">
+  <script>
+    (function () {
+      var q = location.search, t = null;
+      if (/[?&]dark\b/.test(q)) t = 'dark'; else if (/[?&]light\b/.test(q)) t = 'light';
+      else { try { t = localStorage.getItem('hs-theme'); } catch (e) {} }
+      if (t) document.documentElement.setAttribute('data-theme', t);
+      // Signed in: the page wears the hub's sidebar (PAGES.md), chosen before
+      // it draws, from the session this browser keeps.
+      try { var se = JSON.parse(localStorage.getItem('sb-bifrieqzkihuxfzttgvd-auth-token') || 'null'); if (se && se.user && se.expires_at * 1000 > Date.now() - 7 * 864e5) document.documentElement.setAttribute('data-signed-in', ''); } catch (e) {}
+      try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
+    })();
+  </script>
+  <script src="/assets/site.js?v=20261209h4c" defer></script>
+  <script src="/assets/ui.js?v=20261209f4b" defer></script>
+
+  <style>
+    /* The pictures below are the real pages, drawn in a browser by tools/live-presentation-shots.mjs; the frames only hold them. */
+    .lp-screen, .lp-phone { margin: 0; background: var(--night); }
+    .lp-screen { border: 0.4rem solid var(--night); border-radius: var(--radius-md); overflow: hidden; }
+    .lp-phone { border: 0.45rem solid var(--night); border-radius: 1.75rem; overflow: hidden; width: 100%; max-width: 16rem; }
+    .lp-screen img, .lp-phone img { display: block; width: 100%; height: auto; }
+    .lp-pieces { display: grid; gap: var(--space-7); }
+    .lp-piece { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+    .lp-piece h3, .lp-move h3 { margin: 0; }
+    .lp-piece p { margin: 0; max-width: var(--measure); }
+    .lp-pair { display: grid; gap: var(--space-7); grid-template-columns: minmax(0, 1fr); }
+    .lp-moves { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-6) var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+    .lp-move { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+    .lp-move p { margin: 0; }
+    .lp-move .lp-phone { max-width: 100%; }
+    .lp-wide { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-5); }
+    .lp-wide > div { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+    .lp-wide .lp-phone { max-width: 100%; }
+    .lp-start { display: grid; gap: var(--space-6); }
+    .lp-icon { display: inline-flex; vertical-align: middle; padding: var(--space-1) var(--space-2); }
+    .lp-icon svg { width: 1.25rem; height: 1.25rem; }
+    @media (min-width: 48rem) {
+      .lp-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+      .lp-pair .lp-phone { max-width: 16rem; }
+    }
+  </style>
+</head>
+<body>
+    <a class="skip" href="#main">Skip to the page</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="wordmark" href="/" aria-label="Human Shaped, home"><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></a>
+      <nav class="nav" aria-label="Main">
+        <ul>
+          <li><a href="/principles/">Principles</a></li>
+          <li><a href="/path/">Method</a></li>
+          <li><a href="/cohorts/">Cohorts</a></li>
+          <li><a href="/meet/">Sessions</a></li>
+          <li><a href="/apps/">Apps</a></li>
+          <li><a href="/events/">Events</a></li>
+        </ul>
+      </nav>
+      <div class="header-actions">
+        <button class="theme-toggle" type="button" aria-label="Switch between light and dark" data-theme-toggle>
+          <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261213urbz#moon"/></svg>
+        </button>
+        <a class="btn-primary small" href="/account/">
+          <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261213urbz#github"/></svg>
+          <span>Sign in<span class="long"> with GitHub</span></span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- A draft for the owner's review (PAGES.md, /live-presentation/): unlisted,
+         noindex, and linked from nowhere until Ben has read the copy. The pictures
+         are the real stage, phone, and controls pages. Words by Claude, awaiting
+         Ben's review. -->
+    <div class="wrap">
+      <header class="page-head">
+        <div>
+          <h1>Live presentation</h1>
+          <p class="lead">Live presentation runs a session in the room you are standing in, with a projector at the front and each person's own phone as their screen.</p>
+          <p class="actions"><a class="btn-primary" href="/plan/">Build a session</a><a class="btn-secondary" href="#start">How to start</a></p>
+        </div>
+      </header>
+
+      <section class="section first" aria-labelledby="pieces-title">
+        <div class="topics single">
+          <div class="topic" id="pieces">
+            <h2 id="pieces-title">Three pieces</h2>
+            <div class="lp-pieces">
+              <div class="lp-piece">
+                <h3>The projector</h3>
+                <p>One page for the screen at the front, with the part you are on in type meant for the back row, and every count shown without a name on it.</p>
+                <figure class="lp-screen"><img src="/assets/live/projector-results.png" width="960" height="540" alt="The projector page: the question What helped most the last time someone gave you feedback, with four choices, each with a bar and its count of answers, and the line 4 answers so far, with no names."></figure>
+              </div>
+              <div class="lp-pair">
+                <div class="lp-piece">
+                  <h3>Everyone's phone</h3>
+                  <p>A phone shows one moment at a time and nothing else, so there is nothing to find and nowhere to get lost.</p>
+                  <figure class="lp-phone"><img src="/assets/live/phone-question.png" width="780" height="1688" loading="lazy" alt="An attendee's phone: the question What helped most the last time someone gave you feedback, with four choices as large buttons."></figure>
+                </div>
+                <div class="lp-piece">
+                  <h3>Your controls</h3>
+                  <p>Your controls open in a browser on a laptop or on a second phone, so the projector can stay on your computer while you walk the room.</p>
+                  <figure class="lp-phone"><img src="/assets/live/controls-phone.png" width="780" height="1688" loading="lazy" alt="The leader's controls on a phone: Reveal answers and Ask again, 4 of 4 answered, the same four choices with their counts, and below them the buttons to turn on reactions, Look up, and Turn to your neighbor, with Next at the foot."></figure>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="topic" id="people-do">
+            <h2>What people do</h2>
+            <div class="prose">
+              <p>Answering works as it does in a call. What a room adds are the moves that need people in the same place.</p>
+            </div>
+            <ul class="lp-moves">
+              <li class="lp-move">
+                <figure class="lp-phone"><img src="/assets/live/phone-question.png" width="780" height="1688" loading="lazy" alt="A phone showing a question with four choices as large buttons."></figure>
+                <p><strong>Answer.</strong> Each person chooses, ranks, places a dot, or writes, and the counts come up without names.</p>
+              </li>
+              <li class="lp-move">
+                <figure class="lp-phone"><img src="/assets/live/phone-two-rounds.png" width="780" height="1688" loading="lazy" alt="A phone showing a question with the person's first answer and second answer listed above the four choices, and the results below."></figure>
+                <p><strong>Answer again.</strong> Ask the same question after people have talked, and the projector sets the two rounds side by side.</p>
+              </li>
+              <li class="lp-move">
+                <figure class="lp-phone"><img src="/assets/live/phone-neighbor.png" width="780" height="1688" loading="lazy" alt="A dark phone screen with the words Tell your neighbor one thing that made feedback worth having, a large clock reading 2:00, and a Leave button."></figure>
+                <p><strong>Turn to your neighbor.</strong> Every phone shows what to talk about and a quiet clock, then goes back to the room.</p>
+              </li>
+              <li class="lp-move">
+                <figure class="lp-phone"><img src="/assets/live/phone-lookup.png" width="780" height="1688" loading="lazy" alt="A dark phone screen with the words Look up."></figure>
+                <p><strong>Look up.</strong> Every phone goes dark with two words on it, so heads come up and eyes go to the front.</p>
+              </li>
+              <li class="lp-move">
+                <figure class="lp-phone"><img src="/assets/live/phone-table.png" width="780" height="1688" loading="lazy" alt="A phone showing a blue card with a white circle, the letter A, and the number 4, above a field to add a note for the group."></figure>
+                <p><strong>Table groups.</strong> People are dealt into small groups, and each phone shows a color, a shape, and a letter to find your table by.</p>
+              </li>
+              <li class="lp-move">
+                <figure class="lp-phone"><img src="/assets/live/phone-photo.png" width="780" height="1688" loading="lazy" alt="A phone showing the words Your notes from the table above a large blue button, Take a photo, and the line Only the leader sees your photo."></figure>
+                <p><strong>A photo to the board.</strong> People photograph what is on their table, and you choose which ones go up on the projector.</p>
+              </li>
+              <li class="lp-move lp-wide">
+                <div>
+                  <figure class="lp-phone"><img src="/assets/live/phone-react.png" width="780" height="1688" loading="lazy" alt="A phone with a question and its results, and at the foot a grid of eight emoji reactions with Agree, Not sure, and Disagree below them."></figure>
+                </div>
+                <div>
+                  <figure class="lp-phone"><img src="/assets/live/controls-pulse.png" width="780" height="1688" loading="lazy" alt="The leader's controls with a trace of the room's reactions: a dashed line between Agree and Disagree, small bars for how many reacted, and counts for each emoji."></figure>
+                </div>
+                <p><strong>Reactions.</strong> When you turn them on, each phone gets one quiet icon, and the mood of the room draws as a live trace on your controls, which you can put on the projector.</p>
+              </li>
+            </ul>
+          </div>
+
+          <div class="topic" id="kept">
+            <h2>What is kept, and by whom</h2>
+            <div class="prose">
+              <ul>
+                <li><strong>Each person keeps their own page.</strong> At the end, anyone can save a page of their own answers and reactions from the day to their own device, and nothing about it is sent to anyone.</li>
+                <li><strong>You keep the counts, with no names.</strong> What you see of the room is how many chose what, never who.</li>
+                <li><strong>No one is asked for an email, and nothing is sold.</strong> The room is erased when you end the session, or a day after anything in it last changed.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="topic" id="start">
+            <h2>How to start</h2>
+            <div class="lp-start">
+              <div class="prose">
+                <ol class="rounds">
+                  <li>Open your session on <a href="/plan/">the Plan page</a>.</li>
+                  <li>Press <strong>Live presentation</strong>, the audience icon <span class="btn-secondary lp-icon"><svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261213urbz#audience"/></svg></span> beside Run in Zoom.</li>
+                  <li>Drag the projector window to the screen. Your controls open in a second window, or on a second phone.</li>
+                  <li>Each person joins by scanning the code or typing the four characters beside it.</li>
+                </ol>
+              </div>
+              <figure class="lp-screen"><img src="/assets/live/projector-welcome.png" width="960" height="540" loading="lazy" alt="The projector's welcome: the session's name, Feedback that helps, a square code to scan, and four large characters to type, with the address of the room beneath."></figure>
+            </div>
+          </div>
+
+          <div class="topic" id="need">
+            <h2>What you need</h2>
+            <div class="prose">
+              <p>A projector or a shared screen, a computer to drive it, and phones with an ordinary web browser. Nobody installs anything, and it costs nothing.</p>
+            </div>
+            <p class="actions"><a class="btn-primary" href="/plan/">Build a session</a></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-brand">
+        <a class="wordmark" href="/" aria-label="Human Shaped, home"><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></a>
+        <p>The ideas, the method, the Meet add-on, and the cohorts are free. What you build and say is yours.</p>
+        <p><a href="/about/">About Human Shaped</a></p>
+      </div>
+      <nav class="footer-links" aria-label="More of the site">
+        <div>
+          <p class="footer-head">Take part</p>
+          <ul>
+            <li><a href="/account/">Your account</a></li>
+            <li><a href="/teach/guide/">Lead a cohort</a></li>
+            <li><a href="/meet/">Sessions</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="footer-head">Tools</p>
+          <ul>
+            <li><a href="/plan/">Build a session</a></li>
+            <li><a href="/connect/">Connect your agent</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="footer-head">On GitHub</p>
+          <ul>
+            <li><a href="https://github.com/bhwilkoff/UniversalAppTemplate">The template</a></li>
+            <li><a href="https://github.com/orgs/humanshaped/discussions">Discussions</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="footer-head">The fine print</p>
+          <ul>
+            <li><a href="/support/">Help</a></li>
+            <li><a href="/privacy/">Privacy</a></li>
+            <li><a href="/terms/">Terms</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p class="footer-made">Made by <a href="https://learningischange.com">Ben Wilkoff</a>, with <a href="/support/#credits">help from people and tools</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>
