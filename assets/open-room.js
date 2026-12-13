@@ -118,8 +118,7 @@
         if (o.pair && m.lead !== true) { send({ t: 'pair', token: o.pair }); o.pair = null; }
       },
       // The room made a one-time link for a second device, or took this one in.
-      pairing: function (p) { pairing = p; drawPairing(); },
-      paired: function () { pairing = null; pairedHere = true; becameLeader(); },
+      paired: function () { pairedHere = true; becameLeader(); },
       // Table groups (room in person): this phone's own group, and, for the leader alone, every group with its names.
       table: function (t) { myTable = t; keepGroupNotes(); drawNow(); },
       tablesHost: function (t) { tablesLead = t; drawNow(); },
@@ -177,7 +176,7 @@
         var fin = liveRec();
         endedAsLeader = !!(fin && room && room.inperson);
         if (endedAsLeader) lastRecap = RR.recap(fin);
-        recapRec = null; put(RECAP, ''); pairing = null; confirmLive = false; clearTimeout(confirmLiveT);
+        recapRec = null; put(RECAP, ''); confirmLive = false; clearTimeout(confirmLiveT);
         endRun();
         drawCalm(true);
         ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; qmine = null; quizLead = null; nickMine = null; sureMine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
@@ -193,36 +192,9 @@
     function send(m) { client.send(m); }
     // A device that holds the room's key, or was paired with a leader's: the
     // room says so (welcome.lead), never this page. It keeps the screen on.
-    var leadHere = !!o.key, pairing = null, pairTimer = null, awake = window.RoomLib && window.RoomLib.keepAwake ? window.RoomLib.keepAwake(navigator, document) : null;
+    var leadHere = !!o.key, awake = window.RoomLib && window.RoomLib.keepAwake ? window.RoomLib.keepAwake(navigator, document) : null;
     function becameLeader() { leadHere = true; if (awake) awake.start(); if (room) draw(); }
-    // Pair a phone: a code to scan that makes the phone this room's second
-    // controller, good for 90 seconds and once. Drawn with the qrcode library
-    // the projector's welcome uses.
-    function pairRow(parent) {
-      if (!room || !room.keyed || !leadHere || !window.RoomLib) return;
-      var row = el('div', 'actions open-pair');
-      if (pairing && pairing.until > Date.now()) {
-        var qr = el('div', 'room-phone-qr'); row.appendChild(qr);
-        var url = window.RoomLib.pairLink(location.origin, o.code, pairing.token);
-        if (window.qrcode) drawQr(qr, url);
-        row.appendChild(el('p', 'small', url.replace(/^https?:\/\//, '')));
-        row.appendChild(btn('Done', 'outline', function () { pairing = null; draw(); }));
-        clearTimeout(pairTimer); pairTimer = setTimeout(function () { pairing = null; draw(); }, Math.max(0, pairing.until - Date.now()) + 50);
-      } else row.appendChild(btn('Pair a phone', 'outline', function () { send({ t: 'pairmint' }); }));
-      parent.appendChild(row);
-    }
-    function drawPairing() { if (room) draw(); }
-    function drawQr(box, url) {
-      box.replaceChildren();
-      var q = window.qrcode(0, 'M'); q.addData(url); q.make();
-      var n = q.getModuleCount(), d = '', NS = 'http://www.w3.org/2000/svg';
-      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
-      var svg = document.createElementNS(NS, 'svg'), bg = document.createElementNS(NS, 'rect'), path = document.createElementNS(NS, 'path');
-      svg.setAttribute('viewBox', '0 0 ' + (n + 8) + ' ' + (n + 8)); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'A code to scan to pair a phone'); svg.setAttribute('shape-rendering', 'crispEdges');
-      bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#fff');
-      path.setAttribute('fill', '#000'); path.setAttribute('d', d);
-      svg.appendChild(bg); svg.appendChild(path); box.appendChild(svg);
-    }
+    // Pairing a phone starts from the plan page's Live presentation menu, never here: this page is already the phone.
     if (leadHere && awake) awake.start();
     if (window.HSDiag) window.HSDiag.state('room', function () {
       return { role: frameRole, you: you, online: online, room: room && { on: room.on, host: room.host === you, title: room.title, show: room.show, at: room.at, shown: room.shown, people: (room.people || []).length, stages: (room.stages || []).length },
@@ -981,7 +953,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1088,7 +1060,6 @@
       }
       tablesControls(box);
       photoControls(box);
-      if (!checklistEl) pairRow(box);
       box.appendChild(btn(recapOpen ? 'Hide the recap' : 'Recap', 'outline', function () { observe(); recapOpen = !recapOpen; nowKey = null; drawNow(); }, { icon: 'chart-bar' }));
       if (recapOpen) { var rc = currentRecap(); if (rc) recapCard(box, rc); }
       endLive(box);
@@ -1116,7 +1087,6 @@
       checklistEl = sec;
       checklistList = el('ul', 'open-before-list'); sec.appendChild(checklistList);
       paintChecklist();
-      pairRow(sec);
       pane.appendChild(sec);
     }
     function paintChecklist() {
@@ -2625,7 +2595,6 @@
       if (room.keeps) pane.appendChild(IN_ZOOM ? keepsFold(W.keepsLine) : el('p', 'small open-keeps', W.keepsLine));
       // A keyed room's leader, on any device with the key, takes it back at once.
       if (room.canTakeOver || (room.keyed && leadHere && room.on && !isHost() && !pairedHere)) pane.appendChild(btn(W.takeOver, 'outline', function () { send({ t: 'claim' }); }));
-      if (!isHost()) pairRow(pane);
       // What is on the stage opens in a tab of one's own, from every panel
       // (ADDON-DESIGN.md, "Showing a learner's app").
       if ((!attendee() || room.page && room.page.tab === true) && room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {

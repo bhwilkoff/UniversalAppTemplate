@@ -342,9 +342,13 @@ test('the link, the token in the address bar, and the screen kept awake', async 
   assert.match(page, /if \(pair\) \{ try \{ history\.replaceState\(null, '', location\.pathname \+ location\.search\)/, 'taken out of the address bar');
   assert.match(page, /pair: pair \|\| undefined/);
   const open = read('assets/open-room.js');
-  assert.match(open, /Pair a phone/);
-  assert.match(open, /pairRow\(box\)/, 'in the leader’s controls');
-  assert.match(open, /if \(!room \|\| !room\.keyed \|\| !leadHere/, 'only for a leader, only in a keyed room');
+  assert.doesNotMatch(open, /Pair a phone|pairRow|pairmint/, 'the controls page is already the phone: pairing is not drawn there');
+  const plan = read('assets/plan.js'), planHtml = read('plan/index.html');
+  assert.match(planHtml, /data-plan-live-pair[^>]*>\s*<span class="plan-run-title">Pair a phone</, 'the plan page’s Live menu holds Pair a phone');
+  assert.match(plan, /t: 'pairmint'/, 'the plan page asks for the token with the room’s key');
+  assert.match(plan, /key: liveRoom\.key/);
+  assert.ok(!/localStorage|sessionStorage/.test(plan.slice(plan.indexOf('function livePair('), plan.indexOf('function livePair(') + 2500)), 'the key and token are kept nowhere on disk');
+  assert.match(planHtml, /qrcode-generator@1\.4\.4/, 'the same code library as the projector’s welcome');
   assert.match(open, /m\.lead === true/, 'the room, never the page, says who leads');
   assert.match(open, /keepAwake\(navigator, document\)/);
   assert.match(read('room/index.html'), /qrcode-generator@1\.4\.4/, 'the same code library as the projector’s welcome');
@@ -369,10 +373,10 @@ test('the link, the token in the address bar, and the screen kept awake', async 
   assert.doesNotThrow(() => RL.keepAwake(undefined, undefined).start());
 });
 
-test('the leader’s controls are drawn again when Look up, a neighbor turn, or a pairing changes', () => {
+test('the leader’s controls are drawn again when Look up, a neighbor turn, changes', () => {
   const src = read('assets/open-room.js');
   const key = /var key = JSON\.stringify\(\[picking,([^\n]*)\]\);\n      if \(key === nowKey\) return;/.exec(src);
   assert.ok(key, 'the panel’s change signature is found');
-  for (const part of ['room.calm', 'room.neighbor', 'room.first', 'room.question', 'room.inperson', 'room.keyed', 'leadHere', 'pairing']) assert.ok(key[1].includes(part), 'the signature has ' + part);
+  for (const part of ['room.calm', 'room.neighbor', 'room.first', 'room.question', 'room.inperson', 'room.keyed', 'leadHere']) assert.ok(key[1].includes(part), 'the signature has ' + part);
   assert.ok(!/room\.nope/.test(key[1]), 'negative control: the check does read the list');
 });

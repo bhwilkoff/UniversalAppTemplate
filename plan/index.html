@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/vendor/excalidraw-0.18.1/excalidraw.css">
-  <link rel="stylesheet" href="/assets/site.css?v=202612131in9">
+  <link rel="stylesheet" href="/assets/site.css?v=20261213jf28">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
   <script>
     // The session editor is its own tool (PLAN-DESIGN.md): no site chrome and
@@ -136,12 +136,22 @@
       <span class="plan-run-title">Open the leader controls</span>
       <span class="plan-run-sub" data-plan-live-said>Press the audience icon to get the room ready.</span>
     </button>
+    <button class="plan-run-new" type="button" data-plan-live-pair disabled>
+      <span class="plan-run-title">Pair a phone</span>
+      <span class="plan-run-sub" data-plan-live-pair-said>Run the controls from your phone while this screen shows the room.</span>
+    </button>
+    <div class="plan-live-pair" data-plan-live-pair-box hidden>
+      <div class="room-phone-qr" data-plan-live-qr></div>
+      <p class="plan-run-sub" data-plan-live-link></p>
+      <button class="btn-secondary small" type="button" data-plan-live-pair-done>Done</button>
+    </div>
     <button class="plan-run-new" type="button" data-plan-live-projector disabled>
       <span class="plan-run-title">Open the projector again</span>
       <span class="plan-run-sub">Drag it to the screen the room sees.</span>
     </button>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/panel-controls.js?v=202612131mgl" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
@@ -165,6 +175,6 @@
   <script src="/assets/run-record.js?v=202612131i07" defer></script>
   <script src="/assets/prework-lib.js?v=20261209e4" defer></script>
   <script src="/assets/plan-calendar.js?v=20261209e1g" defer></script>
-  <script src="/assets/plan.js?v=202612131twg" defer></script>
+  <script src="/assets/plan.js?v=202612131jcu" defer></script>
 </body>
 </html>

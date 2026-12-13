@@ -43,14 +43,14 @@ async function room(names, plain) {
 
 // ---- job 1: the leader's controls from the start
 
-test('Look up, Turn to your neighbor, and Pair a phone sit outside the part card, so they show before any question', () => {
+test('Look up and Turn to your neighbor sit outside the part card, so they show before any question', () => {
   const src = read('assets/open-room.js');
   const host = body(src, 'hostNow');
   assert.match(host, /if \(room\.inperson\) inRoomMoves\(pane\)/, 'drawn into the pane, not the card’s hidden part');
   assert.doesNotMatch(host, /inRoomMoves\(part\)/, 'the part is hidden until a part has actions');
   const moves = body(src, 'inRoomMoves');
-  for (const w of ['Look up', 'Turn to your neighbor', 'pairRow(box)', 'tablesControls(box)']) assert.ok(moves.includes(w), w);
-  assert.match(body(src, 'pairRow'), /!room\.keyed \|\| !leadHere/, 'a room with no key (Meet, Zoom) draws no pairing');
+  for (const w of ['Look up', 'Turn to your neighbor', 'tablesControls(box)']) assert.ok(moves.includes(w), w);
+  assert.ok(!src.includes('pairRow'), 'pairing is no longer drawn in the controls');
   // Negative control: the check does read where it is called.
   assert.doesNotMatch('if (room.inperson) inRoomMoves(part);', /inRoomMoves\(pane\)/);
   // The card hides its part with no actions; so a control inside it would not show from the start.
@@ -92,7 +92,7 @@ test('a phone that pairs is offered the controls as one tap; the claim is its ow
   assert.match(plain.last('error').text, /Only this room’s leader/);
 
   const src = read('assets/open-room.js');
-  assert.match(src, /paired: function \(\) \{ pairing = null; pairedHere = true; becameLeader\(\); \}/);
+  assert.match(src, /paired: function \(\) \{ pairedHere = true; becameLeader\(\); \}/);
   const guest = body(src, 'guestNow');
   assert.match(guest, /pairedHere && room\.keyed && room\.on && !isHost\(\)\) pane\.appendChild\(btn\('Use this phone for the controls', 'primary', function \(\) \{ send\(\{ t: 'claim' \}\); \}\)\)/, 'one primary tap that sends claim');
   assert.ok(guest.indexOf('Use this phone for the controls') < guest.indexOf('tableCard(pane)'), 'first thing on the phone');

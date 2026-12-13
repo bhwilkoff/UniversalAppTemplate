@@ -1707,6 +1707,50 @@
     });
     liveMenu.querySelector('[data-plan-live-controls]').addEventListener('click', function () { if (liveRoom) window.open(liveRoom.controls, 'hs-room-controls'); });
     liveMenu.querySelector('[data-plan-live-projector]').addEventListener('click', function () { if (liveRoom) window.open(liveRoom.projector, 'hs-room-projector'); });
+    liveMenu.querySelector('[data-plan-live-pair]').addEventListener('click', livePair);
+    liveMenu.querySelector('[data-plan-live-pair-done]').addEventListener('click', function () { livePairEnd(); });
+  }
+  // Pair a phone: a short-lived connection with the room's key asks the room
+  // for a token (good for 90 seconds, once), draws it as a code to scan, and
+  // lets go. The key stays in this page; the token is not the key.
+  var pairSock = null, pairTimer = null;
+  function livePairEnd() {
+    clearTimeout(pairTimer);
+    if (pairSock) { try { pairSock.close(); } catch (e) {} pairSock = null; }
+    var q = liveMenu.querySelector('[data-plan-live-pair-box]'), b = liveMenu.querySelector('[data-plan-live-pair]');
+    q.hidden = true; b.hidden = false; liveMenu.querySelector('[data-plan-live-qr]').replaceChildren();
+  }
+  function livePairDraw(box, url) {
+    var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    var n = q.getModuleCount(), d = '', NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), bg = document.createElementNS(NS, 'rect'), path = document.createElementNS(NS, 'path');
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
+    svg.setAttribute('viewBox', '0 0 ' + (n + 8) + ' ' + (n + 8)); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'A code to scan to pair a phone'); svg.setAttribute('shape-rendering', 'crispEdges');
+    bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#fff');
+    path.setAttribute('fill', '#000'); path.setAttribute('d', d);
+    svg.appendChild(bg); svg.appendChild(path); box.replaceChildren(svg);
+  }
+  function livePair() {
+    var R = window.RoomLib, said = liveMenu.querySelector('[data-plan-live-pair-said]');
+    if (!liveRoom || !R || !window.qrcode) { said.textContent = 'Not ready yet. Try again in a moment.'; return; }
+    livePairEnd(); said.textContent = 'Making a code…';
+    var secret = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    var ws = pairSock = new WebSocket(R.socket(ROOMS, liveRoom.code));
+    ws.onopen = function () { ws.send(JSON.stringify({ t: 'hello', secret: secret, name: '', role: 'panel', key: liveRoom.key })); };
+    ws.onmessage = function (e) {
+      var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'welcome') ws.send(JSON.stringify({ t: 'pairmint' }));
+      else if (m.t === 'error') { said.textContent = m.text || 'It did not work. Try again.'; livePairEnd(); }
+      else if (m.t === 'pairing') {
+        var url = R.pairLink(location.origin, liveRoom.code, m.token);
+        livePairDraw(liveMenu.querySelector('[data-plan-live-qr]'), url);
+        liveMenu.querySelector('[data-plan-live-link]').textContent = url.replace(/^https?:\/\//, '');
+        liveMenu.querySelector('[data-plan-live-pair]').hidden = true; liveMenu.querySelector('[data-plan-live-pair-box]').hidden = false;
+        said.textContent = 'Run the controls from your phone while this screen shows the room.';
+        try { ws.close(); } catch (x) {} pairSock = null;
+        clearTimeout(pairTimer); pairTimer = setTimeout(livePairEnd, Math.max(0, m.until - Date.now()) + 50);
+      }
+    };
+    ws.onerror = function () { said.textContent = 'It did not work. Try again.'; livePairEnd(); };
   }
   function runLive() {
     if (liveRoom || (liveMenu && liveMenu.querySelector('[data-plan-live-controls]').dataset.busy)) return;
@@ -1722,7 +1766,7 @@
       return fetch(ROOMS + '/room/' + code + '/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: R.inRoomBody(Merge.planOf(whole()), { id: fileId || '', name: sessionTitle() }, h) })
         .then(function (r) { if (!r.ok) throw new Error('The room could not be made ready. Try again.'); });
     }).then(function () {
-      liveRoom = { projector: R.projectorUrl(location.origin, code), controls: R.roomLink(location.origin, code) + '#lead=' + key };
+      liveRoom = { code: code, key: key, projector: R.projectorUrl(location.origin, code), controls: R.roomLink(location.origin, code) + '#lead=' + key };
       proj.location.href = liveRoom.projector;
       if (ctl) ctl.location.href = liveRoom.controls;
       delete busy.dataset.busy; liveEnable(true);
