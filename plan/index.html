@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/vendor/excalidraw-0.18.1/excalidraw.css">
-  <link rel="stylesheet" href="/assets/site.css?v=20261213jf28">
+  <link rel="stylesheet" href="/assets/site.css?v=202612134yjz">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
   <script>
     // The session editor is its own tool (PLAN-DESIGN.md): no site chrome and
@@ -136,7 +136,11 @@
       <span class="plan-run-title">Open the projector</span>
       <span class="plan-run-sub">Starts the room. Drag the window to the screen the room sees.</span>
     </button>
-      <button class="plan-run-new" type="button" data-plan-live-controls disabled>
+      <div class="plan-live-join" data-plan-live-join hidden>
+      <div class="room-phone-qr" data-plan-live-joinqr></div>
+      <div class="plan-live-joinwords"><p class="plan-run-title">Join</p><p class="plan-live-code" data-plan-live-digits></p><p class="plan-run-sub" data-plan-live-joinlink></p></div>
+    </div>
+    <button class="plan-run-new" type="button" data-plan-live-controls disabled>
       <span class="plan-run-title">Open the leader controls</span>
       <span class="plan-run-sub" data-plan-live-said>Open the projector first.</span>
     </button>
@@ -175,6 +179,6 @@
   <script src="/assets/run-record.js?v=202612131i07" defer></script>
   <script src="/assets/prework-lib.js?v=20261209e4" defer></script>
   <script src="/assets/plan-calendar.js?v=20261209e1g" defer></script>
-  <script src="/assets/plan.js?v=202612131tw1" defer></script>
+  <script src="/assets/plan.js?v=20261213166f" defer></script>
 </body>
 </html>

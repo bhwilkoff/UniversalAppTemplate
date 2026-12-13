@@ -1720,11 +1720,11 @@
     var q = liveMenu.querySelector('[data-plan-live-pair-box]'), b = liveMenu.querySelector('[data-plan-live-pair]');
     q.hidden = true; b.hidden = false; liveMenu.querySelector('[data-plan-live-qr]').replaceChildren();
   }
-  function livePairDraw(box, url) {
+  function liveDrawQr(box, url, label) {
     var q = window.qrcode(0, 'M'); q.addData(url); q.make();
     var n = q.getModuleCount(), d = '', NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), bg = document.createElementNS(NS, 'rect'), path = document.createElementNS(NS, 'path');
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z';
-    svg.setAttribute('viewBox', '0 0 ' + (n + 8) + ' ' + (n + 8)); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'A code to scan to pair a phone'); svg.setAttribute('shape-rendering', 'crispEdges');
+    svg.setAttribute('viewBox', '0 0 ' + (n + 8) + ' ' + (n + 8)); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label); svg.setAttribute('shape-rendering', 'crispEdges');
     bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#fff');
     path.setAttribute('fill', '#000'); path.setAttribute('d', d);
     svg.appendChild(bg); svg.appendChild(path); box.replaceChildren(svg);
@@ -1742,7 +1742,7 @@
       else if (m.t === 'error') { said.textContent = m.text || 'It did not work. Try again.'; livePairEnd(); }
       else if (m.t === 'pairing') {
         var url = R.pairLink(location.origin, liveRoom.code, m.token);
-        livePairDraw(liveMenu.querySelector('[data-plan-live-qr]'), url);
+        liveDrawQr(liveMenu.querySelector('[data-plan-live-qr]'), url, 'A code to scan to pair a phone');
         liveMenu.querySelector('[data-plan-live-link]').textContent = url.replace(/^https?:\/\//, '');
         liveMenu.querySelector('[data-plan-live-pair]').hidden = true; liveMenu.querySelector('[data-plan-live-pair-box]').hidden = false;
         said.textContent = 'Run the controls from your phone while this screen shows the room.';
@@ -1751,6 +1751,16 @@
       }
     };
     ws.onerror = function () { said.textContent = 'It did not work. Try again.'; livePairEnd(); };
+  }
+  // Who joins the room: the code and a code to scan, drawn once the room exists.
+  function liveJoinShow(short, code) {
+    var R = window.RoomLib, via = short || code, box = liveMenu.querySelector('[data-plan-live-join]');
+    if (!R || !window.qrcode) return;
+    var url = R.link(location.origin, via);
+    liveDrawQr(liveMenu.querySelector('[data-plan-live-joinqr]'), url, 'A code to scan to join the presentation');
+    liveMenu.querySelector('[data-plan-live-digits]').textContent = short ? R.shortShown(short) : '';
+    liveMenu.querySelector('[data-plan-live-joinlink]').textContent = url.replace(/^https?:\/\//, '');
+    box.hidden = false;
   }
   function runLive() {
     if (liveRoom || liveBusy) return;
@@ -1763,11 +1773,11 @@
     if (!proj) { liveBusy = false; return liveSay('Your browser blocked the projector window. Allow pop-ups for humanshaped.org and press the audience icon again.'); }
     R.keyHash(key).then(function (h) {
       return fetch(ROOMS + '/room/' + code + '/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: R.inRoomBody(Merge.planOf(whole()), { id: fileId || '', name: sessionTitle() }, h) })
-        .then(function (r) { if (!r.ok) throw new Error('The room could not be made ready. Try again.'); });
-    }).then(function () {
+        .then(function (r) { if (!r.ok) throw new Error('The room could not be made ready. Try again.'); return r.json().catch(function () { return {}; }); });
+    }).then(function (ready) {
       liveRoom = { code: code, key: key, projector: R.projectorUrl(location.origin, code), controls: R.roomLink(location.origin, code) + '#lead=' + key };
       proj.location.href = liveRoom.projector;
-      liveBusy = false; liveEnable(true);
+      liveBusy = false; liveEnable(true); liveJoinShow(ready && ready.short, code);
       liveSay('Your own page to run it from this screen.');
       token().then(function (t) { return D.markRun(t, fileId); }).then(null, function () {});
     }, function (e) { try { proj.close(); } catch (x) {} liveBusy = false; liveSay((e && e.message) || 'The room could not be made ready. Try again.'); });
