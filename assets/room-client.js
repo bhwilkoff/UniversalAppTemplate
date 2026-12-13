@@ -1,6 +1,6 @@
 // One connection to an open room, shared in shape by the panel and the stage.
 // RoomClient.connect({ code, role, name, from, key, on: { room, talk, html, mine, words,
-// floats, ended, error, status, time, breakout, rooms } }). role 'breakout' with
+// floats, ended, error, status, time, breakout, rooms, pairing, paired } }). role 'breakout' with
 // from (this call's code) joins the main call's room from a breakout room's call; key is
 // a room's host key (RoomLib.leadOf), checked by the room once per connection. It reconnects by itself, with a pause that
 // grows, because the first connections to a sleeping room can fail (measured
@@ -57,6 +57,8 @@
         else if (m.t === 'time' && on.time) on.time(m);
         else if (m.t === 'breakout' && on.breakout) on.breakout(m.b);
         else if (m.t === 'rooms' && on.rooms) on.rooms(m.rooms);
+        else if (m.t === 'pairing' && on.pairing) on.pairing(m);
+        else if (m.t === 'paired' && on.paired) on.paired();
         else if (m.t === 'ended' && on.ended) on.ended();
         else if (m.t === 'error' && on.error) on.error(m.text);
       };

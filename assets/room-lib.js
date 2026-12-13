@@ -27,18 +27,43 @@
   }
   function link(origin, c) { return origin + '/room/?' + c; }
 
-  // A room in a room, with no call (research/inroom): six digits to join by,
-  // typed with spaces or a dash, or carried as the whole query, /room/?123456.
-  function shortOf(s) { var d = String(s == null ? '' : s).trim().replace(/[\s-]/g, ''); return /^\d{6}$/.test(d) ? d : null; }
-  function shortOfSearch(search) { var m = /^\??(\d{6})(?:&|$)/.exec(String(search || '')); return m ? m[1] : null; }
+  // A room in a room, with no call (research/inroom/ROOM-CODE.md): four
+  // characters to join by, from 26 (the consonants B C D F G H J K M N P R S T
+  // V W X Z and the digits 2 to 9), typed in any case with spaces or a dash, or
+  // carried as the whole query, /room/?K7M2. Six digits made before this still
+  // open their room until it ends. Neither is ten letters, so neither can be
+  // read as a call's code (abc-defg-hij), and the other way round.
+  var SHORT = /^[BCDFGHJKMNPRSTVWXZ2-9]{4}$/, SHORT_LEGACY = /^\d{6}$/;
+  function shortOf(s) { var d = String(s == null ? '' : s).replace(/[\s-]/g, '').toUpperCase(); return SHORT.test(d) || SHORT_LEGACY.test(d) ? d : null; }
+  function shortOfSearch(search) { var m = /^\??([A-Za-z0-9]{4}|\d{6})(?:&|$)/.exec(String(search || '')); return m ? shortOf(m[1]) : null; }
+  // Shown as two pairs, large: K7 M2. Six old digits stay as they were.
+  function shortShown(s) { var d = shortOf(s); return d && d.length === 4 ? d.slice(0, 2) + ' ' + d.slice(2) : d; }
+  // The second device (research/inroom/PLAN.md, Queue 1): the link a phone
+  // opens to become a leader's controller, and the token read back out of it.
+  function pairOf(hash) { var m = /(?:^#|&)pair=([0-9a-f]{32})(?:&|$)/.exec(String(hash || '')); return m ? m[1] : null; }
+  function pairLink(origin, c, token) { return origin + '/room/?' + c + '&in=room#pair=' + token; }
+  // Keeps the screen on while a leader's phone runs the room, asked again when
+  // the page comes back (the browser lets go of it when the page is hidden).
+  // A browser with no Screen Wake Lock does without; nothing is shown.
+  function keepAwake(nav, doc) {
+    var lock = null, on = false;
+    function ask() {
+      if (!on || !nav || !nav.wakeLock || typeof nav.wakeLock.request !== 'function' || (lock && !lock.released)) return;
+      try { Promise.resolve(nav.wakeLock.request('screen')).then(function (l) { lock = l; }, function () { lock = null; }); } catch (e) { lock = null; }
+    }
+    if (doc && doc.addEventListener) doc.addEventListener('visibilitychange', function () { if (!doc.hidden) ask(); });
+    return { start: function () { on = true; ask(); }, stop: function () { on = false; if (lock && lock.release) { try { lock.release(); } catch (e) {} } lock = null; }, held: function () { return !!lock && !lock.released; } };
+  }
   // The room's page in a room: the panel alone, one connection per phone.
   function inRoom(search) { return /(?:^\?|&)in=room(?:&|$)/.test(String(search || '')); }
   function roomLink(origin, c) { return origin + '/room/?' + c + '&in=room'; }
   // The projector's stage (/stage/?<code>): the open room's stage, unframed.
   function projectorUrl(origin, c) { return origin + '/stage/?' + c; }
-  // Which room six digits open, from the rooms Worker; null when they open
+  // Which room a short code opens, from the rooms Worker; null when they open
   // none (never made, or their room has ended).
   function resolveShort(fetcher, base, digits) {
+    digits = shortOf(digits);
+    if (!digits) return Promise.resolve(null);
     return Promise.resolve(fetcher(String(base).replace(/\/$/, '') + '/join/' + digits)).then(function (r) { return r && r.ok ? r.json() : null; })
       .then(function (j) { return j && j.ok ? code(j.code) : null; }, function () { return null; });
   }
@@ -502,7 +527,7 @@
   }
 
   var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
-    shortOf: shortOf, shortOfSearch: shortOfSearch, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
+    shortOf: shortOf, shortOfSearch: shortOfSearch, shortShown: shortShown, pairOf: pairOf, pairLink: pairLink, keepAwake: keepAwake, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

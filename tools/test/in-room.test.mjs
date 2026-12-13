@@ -179,11 +179,11 @@ test('names are the leader’s alone in a room in a room', async () => {
   assert.equal(anonymous({ people: [{ id: 'a', name: 'Ana' }] }).people[0].name, '');
 });
 
-test('six digits: made with the room, resolved, erased with it, refused when stale', async () => {
+test('a short code: made with the room, resolved, erased with it, refused when stale', async () => {
   const code = nextCode();
   const { keyHash } = await keyPair();
   const res = await (await W.readyPost(code, { session: SESSION, keyHash, inperson: true })).json();
-  assert.match(res.short, /^[1-9]\d{5}$/);
+  assert.match(res.short, /^[BCDFGHJKMNPRSTVWXZ2-9]{4}$/);
   assert.equal(shortOk(res.short), res.short);
   const j = await W.join(res.short);
   assert.equal(j.status, 200);

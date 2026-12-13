@@ -45,8 +45,8 @@
   // room itself, inside Meet or on the room's own page.
   var RL = window.RoomLib, roomCode = RL ? RL.codeOfSearch(location.search) : null;
   // The projector (/stage/?<code>, or ?projector=1): everyone's view of an
-  // open room, never a person in it (research/inroom). Six digits stand for
-  // the room, so they are traded for its code before anything connects.
+  // open room, never a person in it (research/inroom). A short code stands for
+  // the room, so it is traded for its code before anything connects.
   var projector = !!document.body.hasAttribute('data-projector') || /[?&]projector=1\b/.test(location.search);
   if (projector && RL && !roomCode) {
     var digits = RL.shortOfSearch(location.search);
@@ -1212,13 +1212,13 @@
     var box = $('[data-rw-phone]');
     if (!box || (roomPage && !projector) || !window.qrcode) return;
     box.hidden = false;
-    // A projector shows the room's six digits when it has them, large.
+    // A projector shows the room's short code when it has one, large, in two pairs.
     var short = projector && roomState && roomState.short ? roomState.short : null, via = short || roomCode;
     if (phoneDrawn === via) return;
     phoneDrawn = via;
     var url = RL.link(location.origin, via);
     $('[data-rw-link]').textContent = url.replace(/^https?:\/\//, '');
-    var dg = $('[data-rw-digits]'); if (dg) { dg.textContent = short || ''; dg.hidden = !short; }
+    var dg = $('[data-rw-digits]'); if (dg) { dg.textContent = short ? RL.shortShown(short) : ''; dg.hidden = !short; }
     if (projector) { var lead = box.querySelector('[data-w="withoutAddonOpen"]'); if (lead) lead.textContent = ''; }
     drawQr($('[data-rw-qr]'), url);
   }

@@ -3,7 +3,7 @@
 // runs only add-ons built as Android apps, iOS none), so a person on a phone
 // opens this beside the call: the main stage in a frame and the side panel
 // under it, one person in the room. With no code, it asks for the call's.
-// In a room with no call (research/inroom), /room/?<six digits> opens the
+// In a room with no call (research/inroom), /room/?<short code> opens the
 // room they stand for with the panel alone (&in=room): one connection per
 // phone, the stage on the projector, and See the stage here as a choice.
 (function () {
@@ -50,11 +50,15 @@
   page.hidden = false;
   // The room's host key, from the controller's link (#lead=<key>), kept in
   // this browser for this room and taken out of the address bar.
+  // A second device's one-time link (#pair=<token>) is presented once and,
+  // like the key, taken out of the address bar at once.
+  var pair = R.pairOf(location.hash);
   var LEAD = 'hs-room-lead:' + code, lead = R.leadOf(location.hash);
   try {
     if (lead) { localStorage.setItem(LEAD, lead); history.replaceState(null, '', location.pathname + location.search); }
     else lead = R.leadOf('#lead=' + (localStorage.getItem(LEAD) || ''));
   } catch (e) {}
+  if (pair) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): the side panel is
   // the panel alone, as in Meet; the stage goes on the meeting's main screen
   // (rule 14), and what only Zoom needs lives where Meet keeps the same verb
@@ -242,7 +246,7 @@
     notifyMainStage: function () { return Promise.resolve(); },
     endActivity: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.endCollaborate(); }).then(function () { collaborating = false; window.dispatchEvent(new Event('hs-zoom-stage')); }); }
   } : null;
-  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, inRoom: inRoom, key: lead || undefined, name: '', toStage: function (k, data) {
+  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, inRoom: inRoom, key: lead || undefined, pair: pair || undefined, name: '', toStage: function (k, data) {
     var m = R.toRoomPage(k, data);
     if (m) { lastRoom = m; toFrame(); }
   } });

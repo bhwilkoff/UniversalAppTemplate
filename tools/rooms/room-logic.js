@@ -40,9 +40,48 @@ export function hereOf(list, host) {
 // by the rooms Worker, and its host key. The key is made in the leader's
 // browser and only its SHA-256 reaches the room; in a keyed room, starting,
 // taking over, and handing the host need the key (apply, opts.keyed).
-export const SHORT = /^\d{6}$/;
-export function shortOk(s) { return typeof s === 'string' && SHORT.test(s) ? s : null; }
-export function newShort(rand) { return String(Math.floor((rand || Math.random)() * 900000) + 100000); }
+// Four characters from 26: the consonants B C D F G H J K M N P R S T V W X Z
+// and the digits 2 to 9 (research/inroom/ROOM-CODE.md). No vowels, so no word;
+// no 0, 1, L, O, I, Q, or Y, so nothing reads as another. Typed in any case,
+// kept upper case. A full room code has dashes and ten letters, so the two
+// never parse as each other. Six digits made before this stay good until
+// their room ends (a day at most), then no more are made.
+export const SHORT_ALPHABET = 'BCDFGHJKMNPRSTVWXZ23456789';
+export const SHORT = /^[BCDFGHJKMNPRSTVWXZ2-9]{4}$/;
+export const SHORT_LEGACY = /^\d{6}$/;
+export function shortNorm(s) { return typeof s === 'string' ? s.replace(/[\s-]/g, '').toUpperCase() : ''; }
+export function shortOk(s) { const d = shortNorm(s); return SHORT.test(d) || SHORT_LEGACY.test(d) ? d : null; }
+export function newShort(rand) {
+  let out = '';
+  if (rand) { for (let i = 0; i < 4; i++) out += SHORT_ALPHABET[Math.floor(rand() * 26) % 26]; return out; }
+  // Fair draws: bytes past the last whole multiple of 26 are thrown away.
+  while (out.length < 4) { const b = crypto.getRandomValues(new Uint8Array(8)); for (const x of b) if (x < 234 && out.length < 4) out += SHORT_ALPHABET[x % 26]; }
+  return out;
+}
+// Misses a network address may make at /join in a minute before it is
+// refused; the count is kept by a small object named for a hash of the
+// address, and let go a few minutes after the last miss.
+export const JOIN_MISSES = 20, JOIN_WINDOW = 60000;
+export function missCount(st, now) {
+  const s = st && typeof st === 'object' ? st : { n: 0, at: 0 };
+  return now - s.at < JOIN_WINDOW ? s.n : 0;
+}
+export function missNote(st, now) { return { n: missCount(st, now) + 1, at: missCount(st, now) ? st.at : now }; }
+// A pairing token: a second device becomes a leader of a keyed room by one
+// short-lived, single-use token (research/inroom/PLAN.md, Queue 1). The room
+// keeps only its hash.
+export const PAIR_MS = 90000, PAIR_MAX = 4, LEADERS_MAX = 8;
+export const PAIR_TOKEN = /^[0-9a-f]{32}$/;
+export function pairTokenOk(t) { return typeof t === 'string' && PAIR_TOKEN.test(t) ? t : null; }
+// The tokens still good, after dropping the lapsed; a new one is refused when
+// too many are out.
+export function pairsLive(list, now) { return (Array.isArray(list) ? list : []).filter((p) => p && p.until > now); }
+export function pairTake(list, hash, now) {
+  const live = pairsLive(list, now), i = live.findIndex((p) => p.h === hash);
+  if (i < 0) return { ok: false, list: live };
+  live.splice(i, 1);
+  return { ok: true, list: live };
+}
 export const KEY_HASH = /^[0-9a-f]{64}$/;
 export function keyHashOk(h) { return typeof h === 'string' && KEY_HASH.test(h) ? h : null; }
 export const KEPT = 'Only this room’s leader can do that.';

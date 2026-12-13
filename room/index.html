@@ -26,10 +26,10 @@
     <p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>
     <h1>Join the session</h1>
     <form method="post" class="room-ask-form" data-room-ask-form novalidate>
-      <label for="room-code">The call’s code or the room’s six digits</label>
-      <input id="room-code" name="code" placeholder="abc-defg-hij" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
+      <label for="room-code">The call’s code or the room’s four characters</label>
+      <input id="room-code" name="code" placeholder="abc-defg-hij or K7M2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
       <button class="btn-primary" type="submit">Join</button>
-      <p class="small room-ask-error" data-room-ask-error role="alert" hidden>That is not a Meet code. It has three letters, four, and three, like abc-defg-hij.</p>
+      <p class="small room-ask-error" data-room-ask-error role="alert" hidden>That is not a code. A call’s has three letters, four, and three, like abc-defg-hij; a room’s has four characters, like K7M2.</p>
       <p class="small room-ask-error" data-room-ask-gone role="alert" hidden>That room is not open.</p>
     </form>
     <p class="small" data-room-ask-call>Keep Meet open for the call’s sound and video.</p>
@@ -45,10 +45,11 @@
     </main>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/ui.js?v=20261209f4b" defer></script>
 
   <script src="/assets/zoom-words.js?v=20261212z1" defer></script>
-  <script src="/assets/panel-controls.js?v=20261212m1" defer></script>
+  <script src="/assets/panel-controls.js?v=20261212m2" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
   <script src="/assets/addon-config.js" defer></script>
   <script src="/assets/live-lib.js?v=20261209f4" defer></script>
@@ -64,8 +65,8 @@
   <script src="/assets/room-screen-lib.js?v=20261211r1" defer></script>
   <script src="/assets/room-moves-lib.js?v=20261212m1" defer></script>
   <script src="/assets/my-page-lib.js?v=20261212m1" defer></script>
-  <script src="/assets/room-lib.js?v=20261212r7" defer></script>
-  <script src="/assets/room-client.js?v=20261209f4b" defer></script>
+  <script src="/assets/room-lib.js?v=20261212r8" defer></script>
+  <script src="/assets/room-client.js?v=20261209f4c" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
   <script src="/assets/video-part.js?v=20261204iw" defer></script>
   <script src="/assets/model-modes.js?v=20261203cv" defer></script>
@@ -88,11 +89,11 @@
   <script src="/assets/rooms-view-lib.js?v=20261209cq" defer></script>
   <script src="/assets/pick-list.js?v=20261204fx" defer></script>
   <script src="/assets/breakouts-lib.js?v=20261209mc" defer></script>
-  <script src="/assets/open-room.js?v=20261212m1" defer></script>
+  <script src="/assets/open-room.js?v=20261212m2" defer></script>
   <script src="/assets/breakouts.js?v=20261211n1" defer></script>
   <script src="/assets/platform.js?v=20261210z7" defer></script>
   <script src="/assets/zoom-links.js?v=20261210m2" defer></script>
   <script src="/assets/zoom-rooms.js?v=20261210i1" defer></script>
-  <script src="/assets/room-page.js?v=20261211e1" defer></script>
+  <script src="/assets/room-page.js?v=20261211e2" defer></script>
 </body>
 </html>

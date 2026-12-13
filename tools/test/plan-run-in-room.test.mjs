@@ -38,7 +38,7 @@ test('the rooms Worker takes that body and keeps the room its leader\'s', async 
   const r = await W.fetchWorker('/room/' + code + '/ready', { method: 'POST', headers: { origin: 'https://humanshaped.org', 'content-type': 'application/json' }, body: RL.inRoomBody(SESSION, { id: '', name: 'T' }, hash) });
   assert.equal(r.status, 200);
   const j = await r.json();
-  assert.match(String(j.short), /^\d{6}$/);
+  assert.match(String(j.short), /^[BCDFGHJKMNPRSTVWXZ2-9]{4}$/);
   const other = await RL.keyHash(RL.hostKey(webcrypto), webcrypto);
   const r2 = await W.fetchWorker('/room/' + code + '/ready', { method: 'POST', headers: { origin: 'https://humanshaped.org', 'content-type': 'application/json' }, body: RL.inRoomBody(SESSION, null, other) });
   assert.equal(r2.status, 403, 'negative control: another key cannot take the room');

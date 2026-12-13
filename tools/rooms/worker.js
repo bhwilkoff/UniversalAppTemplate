@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -19,7 +19,7 @@ export default {
     if (rd) return ready(req, env, rd[1]);
     const sc = /^\/room\/([a-z-]+)\/screen$/.exec(url.pathname);
     if (sc) return screenStop(req, env, sc[1]);
-    const jn = /^\/join\/([0-9]+)$/.exec(url.pathname);
+    const jn = /^\/join\/([A-Za-z0-9]{4,12})$/.exec(url.pathname);
     if (jn) return join(req, env, jn[1]);
     const m = /^\/room\/([a-z-]+)$/.exec(url.pathname);
     if (!m || !CODE.test(m[1])) return new Response('Not found', { status: 404 });
@@ -46,24 +46,34 @@ async function ready(req, env, code) {
   return new Response(res.body, { status: res.status, headers: head });
 }
 
-// A room in a room (no call) is joined by six digits (research/inroom): each
-// is a small object of its own ('join:' and the digits, the Room class with no
+// A room in a room (no call) is joined by four characters (research/inroom,
+// ROOM-CODE.md; six digits made before that still work until they expire): each
+// is a small object of its own ('join:' and the code, the Room class with no
 // sockets) holding the room's code for at most a day. The room itself says
 // whether the digits are still its own, so digits outliving their room are
 // refused, and erased.
-async function join(req, env, digits) {
+async function join(req, env, typed) {
   const origin = req.headers.get('origin') || '';
   const ok = String(env.ORIGINS || '').split(' ').includes(origin);
   const head = { 'content-type': 'application/json', 'access-control-allow-origin': ok ? origin : 'null', vary: 'origin' };
   if (!ok || req.method !== 'GET') return new Response('{"ok":false}', { status: 403, headers: head });
-  if (!shortOk(digits)) return new Response('{"ok":false}', { status: 404, headers: head });
+  const digits = shortOk(typed);
+  if (!digits) return new Response('{"ok":false}', { status: 404, headers: head });
+  // A network address that keeps missing is refused for the rest of the
+  // minute: the miss count lives in a small object named for a hash of the
+  // address, so no address is kept.
+  const ip = req.headers.get('cf-connecting-ip') || 'none';
+  const misses = env.ROOM.get(env.ROOM.idFromName('miss:' + (await sha256(ip)).slice(0, 16)));
+  const asked = await (await misses.fetch(new Request('https://room/miss'))).json();
+  if (asked && asked.blocked) return new Response('{"ok":false,"why":"slow"}', { status: 429, headers: Object.assign({ 'retry-after': '60' }, head) });
+  const miss = async () => { await misses.fetch(new Request('https://room/miss', { method: 'POST' })); return new Response('{"ok":false}', { status: 404, headers: head }); };
   const alias = env.ROOM.get(env.ROOM.idFromName('join:' + digits));
   const a = await (await alias.fetch(new Request('https://room/alias'))).json();
-  if (!a || !CODE.test(a.code || '')) return new Response('{"ok":false}', { status: 404, headers: head });
+  if (!a || !CODE.test(a.code || '')) return miss();
   const r = await (await env.ROOM.get(env.ROOM.idFromName(a.code)).fetch(new Request('https://room/short'))).json();
   if (!r || r.short !== digits) {
     await alias.fetch(new Request('https://room/alias', { method: 'DELETE', body: JSON.stringify({ code: a.code }) }));
-    return new Response('{"ok":false}', { status: 404, headers: head });
+    return miss();
   }
   return new Response(JSON.stringify({ ok: true, code: a.code }), { headers: head });
 }
@@ -196,7 +206,7 @@ export class Room extends DurableObject {
         this.room.drawOrder = (this.room.drawOrder || []).filter((k) => this.room.drawn['k:' + k]);
         this.alarmAt = (await ctx.storage.getAlarm()) || 0;
         this.link = (await ctx.storage.get('link')) || null;
-        // A room in a room: its host key's hash, its six digits, and that it
+        // A room in a room: its host key's hash, its short code, and that it
         // is in person. Kept from its first ready session until it ends.
         this.seal = (await ctx.storage.get('seal')) || null;
       } catch (e) {
@@ -213,6 +223,7 @@ export class Room extends DurableObject {
     if (path === '/link') return this.linkCall(req);
     if (path === '/screen') return this.screenCall(req);
     if (path === '/alias') return this.aliasCall(req);
+    if (path === '/miss') return this.missCall(req);
     if (path === '/short') return new Response(JSON.stringify({ short: (this.seal && this.seal.short) || null }));
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('This room is full', { status: 503 });
     const pair = new WebSocketPair();
@@ -255,10 +266,11 @@ export class Room extends DurableObject {
     }
     return json({ ok: true, short: (this.seal && this.seal.short) || null });
   }
-  // Six digits for this room that no other live room holds, tried a few times.
+  // Four characters for this room that no other live room holds (a live alias
+  // answers 409 and another is drawn), tried a few times.
   async makeShort(code) {
-    for (let i = 0; i < 8; i++) {
-      const d = newShort();
+    for (let i = 0; i < 12; i++) {
+      const d = newShort(this.rand);
       const res = await this.env.ROOM.get(this.env.ROOM.idFromName('join:' + d)).fetch(new Request('https://room/alias', { method: 'POST', body: JSON.stringify({ code }) }));
       if (res.status === 200) return d;
     }
@@ -271,7 +283,19 @@ export class Room extends DurableObject {
     if (!s || !s.short || !code) return;
     try { await this.env.ROOM.get(this.env.ROOM.idFromName('join:' + s.short)).fetch(new Request('https://room/alias', { method: 'DELETE', body: JSON.stringify({ code }) })); } catch (e) { console.log('[room] digits not let go: ' + (e && e.message)); }
   }
-  // When this object is six digits ('join:'), not a room: which room they open.
+  // When this object is a network address's misses ('miss:'), not a room: how
+  // many /join lookups from it found nothing in the last minute.
+  async missCall(req) {
+    const st = this.ctx.storage, now = Date.now(), json = (o) => new Response(JSON.stringify(o));
+    const kept = await st.get('miss'), n = missCount(kept, now);
+    if (req.method === 'POST') {
+      await st.put('miss', missNote(kept, now));
+      await st.setAlarm(now + JOIN_WINDOW * 3);
+      return json({ ok: true });
+    }
+    return json({ blocked: n >= JOIN_MISSES });
+  }
+  // When this object is a room's short code ('join:'), not a room: which room it opens.
   async aliasCall(req) {
     const st = this.ctx.storage, now = Date.now(), json = (o, status) => new Response(JSON.stringify(o), { status: status || 200 });
     const a = await st.get('alias'), live = a && a.until > now ? a : null;
@@ -284,6 +308,36 @@ export class Room extends DurableObject {
     await st.put('alias', { code, until: now + DAY });
     await st.setAlarm(now + DAY);
     return json({ ok: true });
+  }
+  // A pairing token for a second device: random, good for 90 seconds, used
+  // once, kept only as its hash. A paired device may mint more (it is a leader
+  // already, with the key's powers), an attendee never; an unkeyed room, which
+  // is Meet's or Zoom's, has no pairing at all.
+  async pairMint(ws, me) {
+    if (!(this.seal && this.seal.keyHash) || me.lead !== true) return this.send(ws, { t: 'error', text: 'Only this room’s leader can do that.' });
+    const st = this.ctx.storage, now = Date.now(), live = pairsLive(await st.get('pairs'), now);
+    if (live.length >= PAIR_MAX) return this.send(ws, { t: 'error', text: 'Too many links are open. Wait a minute.' });
+    const token = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    live.push({ h: await sha256(token), until: now + PAIR_MS });
+    await st.put('pairs', live);
+    if (!this.alarmAt || this.alarmAt > now + READY_MS) { this.alarmAt = now + READY_MS; try { await st.setAlarm(this.alarmAt); } catch (e) { /* storage refused */ } }
+    this.send(ws, { t: 'pairing', token, until: now + PAIR_MS });
+  }
+  async pairRedeem(ws, me, raw) {
+    const token = pairTokenOk(raw), st = this.ctx.storage, now = Date.now();
+    const refuse = () => this.send(ws, { t: 'error', text: 'That link has run out. Ask for a new one.' });
+    if (!token || !(this.seal && this.seal.keyHash)) return refuse();
+    const got = pairTake(await st.get('pairs'), await sha256(token), now);
+    await st.put('pairs', got.list);
+    if (!got.ok) return refuse();
+    const leaders = (this.seal.leaders || []).filter((p) => p !== me.pid);
+    leaders.push(me.pid);
+    this.seal = Object.assign({}, this.seal, { leaders: leaders.slice(-LEADERS_MAX) });
+    await st.put('seal', this.seal);
+    this.sockets().forEach((s) => { if (s.who.pid === me.pid && s.who.role !== 'projector') { s.who.lead = true; s.ws.serializeAttachment(s.who); } });
+    this.send(ws, { t: 'paired' });
+    await this.handReady(ws, Object.assign({}, me, { lead: true }));
+    this.soonQuiet();
   }
   // The session made ready for this call, to the first panel that opens in it;
   // in a keyed room, only to a panel that brought the key.
@@ -453,7 +507,7 @@ export class Room extends DurableObject {
       me.name = String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, LIMITS.name);
       me.role = roleOf(m.role);
       // The room's host key, checked against its hash once per connection.
-      me.lead = !!(this.seal && this.seal.keyHash && typeof m.key === 'string' && m.key.length >= 16 && m.key.length <= 128 && (await sha256(m.key)) === this.seal.keyHash);
+      me.lead = !!(this.seal && this.seal.keyHash && ((typeof m.key === 'string' && m.key.length >= 16 && m.key.length <= 128 && (await sha256(m.key)) === this.seal.keyHash) || (this.seal.leaders || []).includes(me.pid)));
       // A panel in a breakout room's call, naming its own call: it is not in
       // this call, and gets only its room's part (breakoutView).
       if (me.role === 'breakout') {
@@ -468,7 +522,7 @@ export class Room extends DurableObject {
       ws.serializeAttachment(me);
       if (me.pid === this.room.host && me.role !== 'projector') this.room.hostLeft = null;
       const a = this.room.answers[me.pid], q = this.room.question;
-      this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null });
+      this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null, lead: me.lead === true });
       const own = this.seal && this.seal.inperson ? mineOf(this.room, me.pid) : null;
       if (own && own.first) this.send(ws, { t: 'mine', mine: own });
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
@@ -494,6 +548,10 @@ export class Room extends DurableObject {
     if (!me.pid) return;
     if (me.role === 'breakout' && !['roomsHelp', 'roomsTime', 'roomsMark', 'roomsAnswer', 'roomsSay', 'roomsScreen', 'name'].includes(m.t)) return;
     if (me.role === 'projector' && !PROJECTOR_MAY.includes(m.t)) return;
+    // A second device for the leader: a leader (the key, or a device paired
+    // before) asks for a one-time token; the second device presents it.
+    if (m.t === 'pairmint') return this.pairMint(ws, me);
+    if (m.t === 'pair') return this.pairRedeem(ws, me, m.token);
     if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer')) return;
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.

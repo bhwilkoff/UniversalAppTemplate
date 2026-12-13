@@ -100,8 +100,10 @@ export async function roomsWorker() {
   async function readyPost(code, body) {
     return fetchWorker('/room/' + code + '/ready', { method: 'POST', headers: { origin: 'https://humanshaped.org', 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }
-  async function join(digits, origin) {
-    return fetchWorker('/join/' + digits, { headers: { origin: origin === undefined ? 'https://humanshaped.org' : origin } });
+  async function join(digits, origin, ip) {
+    const headers = { origin: origin === undefined ? 'https://humanshaped.org' : origin };
+    if (ip) headers['cf-connecting-ip'] = ip;
+    return fetchWorker('/join/' + digits, { headers });
   }
   return { mod, env, object, objects, connect, hello, say, leave, flush, stop, fetchWorker, readyPost, join };
 }
