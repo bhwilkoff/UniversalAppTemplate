@@ -236,8 +236,8 @@ ADDON-DESIGN.md 393 to 398) is the same panel. What is missing for the room:
   my Drive (`assets/session.js` 447), which also copies deck pictures out of
   the private `deck-pictures` bucket into Drive (435 to 445).
 
-**Yes, the same session can run in the room with no change to authoring.**
-A Drive session needs only a "Run in the room" beside Run in Meet that posts
+**Yes, the same session can run as a live presentation with no change to authoring.**
+A Drive session needs only a "Live presentation" beside Run in Meet that posts
 the same body to a new room code. A cohort session can go the same way
 through `fromScenes`, with one loss: what people do lands in the open room
 (names typed, no accounts), not in `live_answers`, `session_events`, or each
@@ -378,8 +378,8 @@ daily limit stops rooms for the day and costs nothing", `tools/rooms/README.md`)
 |---|---|---|
 | `/stage/?<code>` | **New** (no `/stage/` exists) | The main stage for a projector, full screen, under "Everyone": the open-room stage with `projector=1`. Shows the welcome's QR and short code large, hides the name form, the reaction and stance buttons, and the propose form; plays video and websites; never counted as a person. It can take a clicker's arrow and Page Down keys only when opened with the host key |
 | `/room/?<code>` | **Changed row** | The audience page and the controller. An in-person room opens phone-first with the panel alone (one socket); "See the stage here" is a choice, not the default. Its no-code form also takes the short code. Whoever holds the room's host key (`#lead=<key>` in the address, kept in that browser) sees the host's panel: the same page, the role shown by the interface (PAGES.md rule 5) |
-| `/plan/` | **Changed row** | Gains Run in the room beside Run in Meet |
-| `/session/?c=&s=` | **Changed row, later** | A leader's Run in the room, through `SessionPlan.fromScenes` |
+| `/plan/` | **Changed row** | Gains Live presentation beside Run in Meet |
+| `/session/?c=&s=` | **Changed row, later** | A leader's Live presentation, through `SessionPlan.fromScenes` |
 
 Recommend against a separate `/join/` page: `/room/` already is the join page
 (PAGES.md rule 3, one home for each thing). The QR points at
@@ -401,7 +401,7 @@ Recommend against a separate `/join/` page: `/room/` already is the join page
 
 ### The protected host
 
-- Run in the room makes a random host key in the leader's browser and sends
+- Live presentation makes a random host key in the leader's browser and sends
   its SHA-256 with the ready session (`POST /room/<code>/ready`, `keyHash`).
 - In a keyed room, `start`, `claim`, and `hand` need the key: the first
   `start` must carry it, and `claim` is refused unless it does (the 60-second
@@ -431,7 +431,7 @@ New or changed:
   forced, larger minimums).
 - `/room/`: an in-person mode without the stage frame; the short code;
   controller recognition by key; a group card for table groups.
-- `/plan/`: Run in the room.
+- `/plan/`: Live presentation.
 
 ### Migrations
 
@@ -505,7 +505,7 @@ Each slice ends with a check that can fail, and a real-device look.
 5. **Short code and QR.** Six digits mapped to the room; `/room/` accepts
    them; the projector's welcome shows the QR and digits. Tests: alias made,
    resolved, erased with the room, refused when stale.
-6. **Run in the room from `/plan/`.** Makes the code and key, posts the
+6. **Live presentation from `/plan/`.** Makes the code and key, posts the
    session, opens the projector window and the controller. First full
    in-person run on Mac, PC, and iPad: project, join by code, answer a
    multiple-choice question, see results live.

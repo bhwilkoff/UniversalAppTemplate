@@ -3865,6 +3865,12 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-person { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; margin-left: -0.35rem; border: 2px solid var(--paper); border-radius: 50%; background: var(--thistle); color: var(--on-thistle); font-size: 0.72rem; font-weight: 600; }
 .plan-person.small { width: 1.35rem; height: 1.35rem; margin-left: -0.25rem; border-width: 1.5px; font-size: 0.58rem; }
 .plan-top-actions { display: flex; align-items: center; gap: var(--space-2); flex: none; margin-left: auto; }
+.plan-app-button { display: inline-grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
+.plan-app-button[hidden] { display: none; }
+.plan-app-button .icon { width: 1.5rem; height: 1.5rem; }
+:root { --glyph-meet: #00832d; --glyph-zoom: #0b5cff; }
+:root[data-theme="dark"] { --glyph-meet: #34c46a; --glyph-zoom: #5b9bff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glyph-meet: #34c46a; --glyph-zoom: #5b9bff; } }
 
 .plan-start { max-width: 34rem; margin: 11vh auto var(--space-8); padding: 0 var(--space-4); }
 .plan-start h1 { margin: var(--space-3) 0 var(--space-1-5); font-size: 2rem; letter-spacing: -0.015em; }

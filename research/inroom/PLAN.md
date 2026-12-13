@@ -5,7 +5,7 @@ Ben, December 12, 2026: "human shaped should also work as a standalone platform 
 Sources: RESEARCH.md (tools, pedagogy, room-only moves, 22 components) and CODE-AUDIT.md (the open room already exists: one Durable Object per code, `/addon/stage/?room=` unframed, `/room/?<code>` phone page with nine question kinds, Propose and vote, workbooks).
 
 ## Milestone 1: a room you can run today, safely
-Build slices 1 to 6 of CODE-AUDIT.md section 7: measure today's path; `/stage/?<code>` projector page with a projector role; one socket per phone; protected host key; six-digit code plus QR; "Run in the room" from /plan/.
+Build slices 1 to 6 of CODE-AUDIT.md section 7: measure today's path; `/stage/?<code>` projector page with a projector role; one socket per phone; protected host key; six-digit code plus QR; "Live presentation" from /plan/.
 
 ## Milestone 2: the moves only a room allows
 Answer, talk, answer again; Turn to your neighbor; Table groups; Look up; Photo to the board; Your page from today.
@@ -30,7 +30,7 @@ Ben: "since you'd likely be presenting by mirroring your screen from a computer 
 Design (no native app needed; web page plus Screen Wake Lock):
 - The computer or iPad shows only `/stage/` full screen (what is mirrored). It never shows the controls or the host key.
 - The phone is a second leader device. Pairing: from the leader's controls (or from the first device that holds the key), "Pair a phone" asks the Worker for a one-time pairing token (random, valid 90 seconds, single use, stored hashed); the phone opens `/room/?<code>&in=room#pair=<token>`. The Worker, on a socket carrying a valid token, marks that device's pid as a leader (the pid is derived from a secret kept on the phone, so reconnects after the phone locks keep the role). The token is useless after one use, so a photo of it on a mirrored screen is harmless after 90 seconds or one use.
-- Alternative start: the phone starts the room itself (opens the session from Drive in /plan/ on the phone, Run in the room, and then only the computer opens `/stage/?<code>` by typing the short code; no key ever on the computer).
+- Alternative start: the phone starts the room itself (opens the session from Drive in /plan/ on the phone, Live presentation, and then only the computer opens `/stage/?<code>` by typing the short code; no key ever on the computer).
 - The phone controller at 375px: Next, Back, Reveal, Ask again, Look up, the clock, Remove; Wake Lock; reconnect on unlock.
 - Why not native: a web page already gets sockets, Wake Lock (iOS 16.4 and later), and reconnect. A native app earns its place only for hardware clicker keys, background audio-grade persistence, or lock-screen controls; revisit after a real phone test.
 - Tests: the second device is refused without a valid token; a token works once; a token expires; an attendee cannot mint one; the paired phone can start, claim, and hand but a plain attendee cannot (negative controls).

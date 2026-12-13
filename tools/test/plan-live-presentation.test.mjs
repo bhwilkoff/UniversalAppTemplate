@@ -1,4 +1,4 @@
-// Run in the room from /plan/ (research/inroom, slice 6): a code and a host
+// Live presentation from /plan/ (research/inroom, slice 6): a code and a host
 // key made in the leader's browser, only the key's hash posted, the key kept
 // to the controls' address fragment. Meet and Zoom runs are untouched.
 import { test, after } from 'node:test';
@@ -14,7 +14,7 @@ const W = await roomsWorker();
 after(() => W.stop());
 
 const plan = read('assets/plan.js');
-const start = plan.indexOf('function runInRoom()');
+const start = plan.indexOf('function runLive()');
 const body = plan.slice(start, plan.indexOf("$('[data-plan-run-have]')", start));
 
 test('the room code is the shape every room takes, and differs each time', () => {
@@ -45,7 +45,7 @@ test('the rooms Worker takes that body and keeps the room its leader\'s', async 
 });
 
 test('plan.js: the key goes only into the controls\' fragment', () => {
-  assert.ok(start > 0, 'runInRoom is in plan.js');
+  assert.ok(start > 0, 'runLive is in plan.js');
   assert.match(body, /roomLink\([^)]*\) \+ '#lead=' \+ key/);
   assert.match(body, /inRoomBody\(/);
   const uses = body.match(/\bkey\b/g) || [];
@@ -61,11 +61,16 @@ test('plan.js: the key goes only into the controls\' fragment', () => {
 
 test('plan.js and the page: the button, the library, and Meet and Zoom as they were', () => {
   const html = read('plan/index.html');
-  assert.match(html, /data-plan-run-room[^>]*hidden>Run in the room</);
+  assert.match(html, /data-plan-live[^>]*aria-label="Live presentation"[^>]*title="Live presentation"[^>]*hidden>/);
+  assert.ok(!/Run in the room/i.test(html + plan), 'negative control: the retired button name appears nowhere');
+  const order = ['data-plan-run ', 'data-plan-run-zoom', 'data-plan-live'].map((a) => html.indexOf(a));
+  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], 'Meet, Zoom, then Live as the rightmost');
+  assert.match(html, /data-plan-run popovertarget="plan-run-menu" aria-label="Run in Google Meet" title="Run in Google Meet"/);
+  assert.match(html, /data-plan-run-zoom popovertarget="plan-zoom-menu" aria-label="Run in Zoom" title="Run in Zoom"/);
+  for (const n of ['meet', 'zoom', 'audience']) assert.match(read('assets/icons.svg'), new RegExp('<symbol id="' + n + '"'));
   assert.ok(html.indexOf('room-lib.js') > 0 && html.indexOf('room-lib.js') < html.indexOf('assets/plan.js'), 'room-lib loads before plan.js');
-  assert.match(html, /data-plan-run popovertarget="plan-run-menu"[^>]*>Run in Meet</);
-  assert.match(html, /data-plan-run-zoom popovertarget="plan-zoom-menu"/);
+    assert.match(html, /data-plan-run-zoom popovertarget="plan-zoom-menu"/);
   assert.match(plan, /function prepare\(code\) \{[^}]*JSON\.stringify\(\{ session: Merge\.planOf\(whole\(\)\), file: \{ id: fileId \|\| '', name: sessionTitle\(\) \} \}\)/, 'Meet\'s ready body has no key, hash, or in-person mark');
   assert.ok(!/keyHash|inperson/.test(plan.slice(plan.indexOf('function prepare(code)'), plan.indexOf('function codeOf'))));
-  assert.match(plan, /\$\('\[data-plan-run-room\]'\)\.addEventListener\('click', runInRoom\)/);
+  assert.match(plan, /\$\('\[data-plan-live\]'\)\.addEventListener\('click', runLive\)/);
 });
