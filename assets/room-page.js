@@ -260,7 +260,7 @@
   f.title = 'The main stage';
   // The stage's own stamp, bumped with addon-stage.js, so a browser that
   // kept an older stage page (Pages lets it for ten minutes) loads this one.
-  f.src = '/addon/stage/?room=' + code + '&v=20261204so';
+  f.src = '/addon/stage/?room=' + code + '&v=20261212t1';
   f.allow = 'fullscreen; clipboard-write';
   // In a room the stage is the projector's, so a phone holds none (one
   // connection each) until its person asks to see it here.

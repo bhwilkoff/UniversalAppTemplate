@@ -39,3 +39,7 @@ Design (no native app needed; web page plus Screen Wake Lock):
 See ROOM-CODE.md: four characters, no vowels, no look-alikes; refuse misses per address.
 
 ### 3. First room-only moves (builder running): answer-talk-answer-again, turn to your neighbor, look up, your page from today.
+
+### 0. Touch first, any screen size (Ben, December 12, 2026, 8:20 PM) - top priority after the current batch
+Ben: "Let's make sure that the design of the audience 'on phone' experience does a great job adapting to any screen size. And that it meets the needs of a touch interface rather than what we have been building, which is pretty exclusively a mouse and keyboard experience."
+Opus design audit running -> TOUCH-DESIGN.md and touch-measure.js. Then a Sonnet builder implements the ranked fixes (must fix first), adds the rules to DESIGN-KIT.md and a test that fails on a target under 44 CSS pixels, then I measure with touch-measure.js at 320, 375, 390, 430, 768, and 1024 widths (iframes) and look at screenshots on the Mac, the PC, and a real iPhone or iPad if Ben says one is free.

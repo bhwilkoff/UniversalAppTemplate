@@ -47,7 +47,7 @@
     'Put the board on the main stage': 'projector-screen', 'Take the board down': 'eye-slash', 'Open the board': 'palette',
     // Questions
     'Open the question': 'play', 'Open it again': 'arrow-counter-clockwise', 'Reveal answers': 'eye', 'Hide answers': 'eye-slash', 'Ask it now': 'play', 'Ask it again': 'arrow-counter-clockwise', 'Ask again': 'arrow-counter-clockwise',
-    'Pair a phone': 'device-mobile', 'Look up': 'eye', 'Phones back': 'arrow-counter-clockwise', 'Turn to your neighbor': 'users', 'End Turn to your neighbor': 'stop', 'Leave': 'sign-out', 'Your page from today': 'floppy-disk',
+    'Pair a phone': 'device-mobile', 'Make table groups': 'squares-four', 'Send to groups': 'paper-plane-right', 'Back to groups': 'arrow-u-up-left', 'End table groups': 'stop', 'Use this phone for the controls': 'device-mobile', 'Add': 'plus', 'Look up': 'eye', 'Phones back': 'arrow-counter-clockwise', 'Turn to your neighbor': 'users', 'End Turn to your neighbor': 'stop', 'Leave': 'sign-out', 'Your page from today': 'floppy-disk',
     'Show everyone the results': 'chart-bar', 'Hide the results': 'eye-slash', 'Ask everyone': 'paper-plane-right', 'Ask the two closing questions': 'chat-centered-text',
     'Send my answer': 'paper-plane-right', 'Change my answer': 'pencil-simple', 'Send our answer': 'paper-plane-right', 'Change our answer': 'pencil-simple', 'Send my order': 'paper-plane-right', 'Change my order': 'pencil-simple',
     'Move up': 'arrow-up', 'Move down': 'arrow-down', 'Pick': 'push-pin', 'Pick again': 'shuffle', 'Feature them': 'user-focus',
@@ -90,7 +90,7 @@
   // Words that change with a name or a number, by how they begin.
   var PATTERNS = [
     [/^Next: /, 'arrow-right'], [/^Put up /, 'projector-screen'], [/^Put the rooms on/, 'squares-four'], [/^Put .+ on (the )?(main )?stage$/, 'projector-screen'], [/^Take .+ (off|down)/, 'eye-slash'], [/^Bring up /, 'user-focus'], [/^Thank them, and bring up /, 'user-focus'],
-    [/^Join /, 'door-open'], [/^Visit /, 'door-open'], [/^Put in /, 'arrows-left-right'], [/^Rooms from /, 'arrow-counter-clockwise'],
+    [/^Debrief /, 'projector-screen'], [/^Join /, 'door-open'], [/^Visit /, 'door-open'], [/^Put in /, 'arrows-left-right'], [/^Rooms from /, 'arrow-counter-clockwise'],
     [/^Open .+ again$/, 'arrow-counter-clockwise'], [/^Show in order/, 'list-numbers'], [/^Picked \d/, 'check'], [/^\d+ min$/, 'timer'],
     [/^Our answer to /, 'chat-centered-text'], [/^Our (whole )?workbook/, 'book-open-text'], [/^Our board/, 'palette'], [/’s app$/, 'app-window'], [/’s work$/, 'app-window'], [/^Our screen$/, 'screencast'], [/^Open \S.* in a new tab$/, 'arrow-up-right'], [/^Open \S/, 'arrow-square-out']
   ];

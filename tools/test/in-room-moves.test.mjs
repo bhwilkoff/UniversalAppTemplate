@@ -209,7 +209,7 @@ test('the leader’s controls: Ask again only in a room in person', () => {
   const src = read('assets/open-room.js');
   assert.match(src, /kind === 'question' && q && room\.inperson && q\.round !== 2/);
   assert.match(src, /send\(\{ t: 'again' \}\)/);
-  assert.match(src, /if \(room\.inperson\) inRoomMoves\(part\)/);
+  assert.match(src, /if \(room\.inperson\) inRoomMoves\(pane\)/);
   assert.match(body(src, 'inRoomMoves'), /Look up/);
   assert.match(body(src, 'inRoomMoves'), /'2'/, 'two minutes to start with');
 });

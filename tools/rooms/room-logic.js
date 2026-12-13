@@ -3,7 +3,7 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
@@ -415,6 +415,37 @@ function firstPublic(room) {
   const s = summaryOf(q, Object.values(r.answers));
   return { id: r.id, summary: { total: s.total, counts: s.counts || null } };
 }
+// Table groups in a room in person (research/inroom, "Table groups"): the
+// people here dealt into small groups with no call. A group's mark is a letter
+// (a number past 26 groups). The room hears marks and sizes alone; a person
+// hears their own group's mark and notes; the leader alone hears names.
+export const TABLE_SIZES = [3, 6];
+export function tableMark(i, count) { return count <= 26 ? String.fromCharCode(65 + i) : String(i + 1); }
+function tableGroupOf(room, pid) {
+  const t = room.tables;
+  if (!t) return -1;
+  return t.groups.findIndex((g) => g.members.includes(pid));
+}
+// What one phone is sent: its own group's mark, size, the leader's prompt, and
+// its group's notes with no names (its own are marked so they can be taken back).
+export function tableOf(room, pid) {
+  const i = tableGroupOf(room, pid);
+  if (i < 0) return null;
+  const g = room.tables.groups[i];
+  return { mark: g.mark, size: g.members.length, prompt: room.tables.prompt || '', notes: g.notes.map((n) => ({ id: n.id, text: n.text, mine: n.pid === pid })) };
+}
+// What the leader alone is sent: every group's names and notes, with names.
+export function hostTables(room) {
+  const t = room.tables;
+  if (!t) return null;
+  return { size: t.size, prompt: t.prompt || '', debrief: t.debrief == null ? null : t.debrief, groups: t.groups.map((g) => ({ mark: g.mark, names: g.names.slice(), notes: g.notes.map((n) => ({ id: n.id, name: n.name, text: n.text })) })) };
+}
+function tablesPublic(room) {
+  const t = room.tables;
+  if (!t) return null;
+  const d = t.debrief != null && t.groups[t.debrief] ? t.groups[t.debrief] : null;
+  return { size: t.size, prompt: t.prompt || '', marks: t.groups.map((g) => ({ mark: g.mark, size: g.members.length })), debrief: d ? { mark: d.mark, notes: d.notes.map((n) => n.text) } : null };
+}
 // What a person is sent about their own two answers; null when they have none.
 export function mineOf(room, pid) {
   const q = room.question, a = room.answers[pid];
@@ -454,6 +485,7 @@ export function publicRoom(room, here, now) {
     summary: summary(room),
     ...(firstPublic(room) ? { first: firstPublic(room) } : {}),
     ...(room.calm === true ? { calm: true } : {}),
+    ...(room.tables ? { tables: tablesPublic(room) } : {}),
     ...(neighborPublic(room, now == null ? Date.now() : now) ? { neighbor: neighborPublic(room, now == null ? Date.now() : now) } : {}),
     pin: publicPin(room),
     notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead' || !room.on) && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
@@ -623,7 +655,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -733,6 +765,53 @@ export function apply(room, who, m, now, opts) {
       if (!prompt) return { error: 'Write what to talk about first.' };
       const seconds = m.seconds == null ? 120 : int(m.seconds, 10, 1800);
       room.neighbor = { prompt, seconds, endsAt: now + seconds * 1000 };
+      return { room: true };
+    }
+    // Table groups: deal only the people here, never the host, a paired
+    // leader, or a projector, into small groups, one mark each.
+    case 'tables': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (m.open === false) { room.tables = null; return { room: true }; }
+      const size = m.size == null ? 4 : int(m.size, TABLE_SIZES[0], TABLE_SIZES[1]);
+      const skip = new Set([room.host].concat(who.leaders || []));
+      const present = (who.present || []).map((p) => (typeof p === 'string' ? { id: p, name: '' } : p)).filter((p) => p && p.id && !skip.has(p.id));
+      if (!present.length) return { error: 'No one is here to put in groups yet.' };
+      const named = {}; present.forEach((p) => { named[p.id] = line(p.name, LIMITS.name); });
+      const order = (opts.shuffle || shuffle)(present.map((p) => p.id));
+      const count = Math.ceil(order.length / size);
+      const groups = [];
+      for (let i = 0; i < count; i++) groups.push({ mark: tableMark(i, count), members: [], names: [], notes: [] });
+      order.forEach((id, i) => { const g = groups[i % count]; g.members.push(id); g.names.push(named[id] || ''); });
+      room.tables = { size, prompt: '', debrief: null, seq: 0, groups };
+      return { room: true };
+    }
+    case 'tablesPrompt': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (!room.tables) return { error: 'Make table groups first.' };
+      room.tables.prompt = line(m.text, LIMITS.tablePrompt);
+      return { room: true };
+    }
+    // The leader shows one group's notes on the projector, or goes back to the marks.
+    case 'tableDebrief': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (!room.tables) return { error: 'Make table groups first.' };
+      const i = m.group == null ? null : Math.floor(Number(m.group));
+      if (i != null && !room.tables.groups[i]) return { error: 'There is no such group.' };
+      room.tables.debrief = i;
+      return { room: true };
+    }
+    // A note on one's own group's list: shared with the group, with no name to the room.
+    case 'tableNote': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const i = tableGroupOf(room, who.pid);
+      if (i < 0) return { error: 'You are not in a group.' };
+      const g = room.tables.groups[i];
+      if (m.remove != null) { g.notes = g.notes.filter((n) => !(n.id === m.remove && n.pid === who.pid)); return { room: true }; }
+      const body = line(m.text, LIMITS.tableNote);
+      if (!body) return {};
+      if (g.notes.length >= LIMITS.tableNotes) return { error: 'This group has as many notes as fit.' };
+      room.tables.seq += 1;
+      g.notes.push({ id: 'n' + room.tables.seq, pid: who.pid, name: line(who.name, LIMITS.name), text: body });
       return { room: true };
     }
     case 'reveal':

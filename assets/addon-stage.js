@@ -131,6 +131,22 @@
       ul.appendChild(li);
     });
   }
+  // Table groups: each group's mark and its size, with no names; in a debrief,
+  // one group's notes, with no names.
+  function drawTables(v) {
+    var p = $('[data-tables-prompt]'); p.textContent = v.prompt || ''; p.hidden = !v.prompt;
+    var ul = $('[data-tables-list]'); ul.replaceChildren();
+    v.marks.forEach(function (m) {
+      var li = el('li'); li.appendChild(el('span', 'stage-tables-letter', m.mark)); li.appendChild(el('span', 'stage-tables-size', String(m.size)));
+      li.setAttribute('aria-label', 'Group ' + m.mark + ', ' + m.size + (m.size === 1 ? ' person' : ' people'));
+      ul.appendChild(li);
+    });
+  }
+  function drawDebrief(v) {
+    $('[data-debrief-mark]').textContent = v.mark;
+    var ul = $('[data-debrief-notes]'); ul.replaceChildren();
+    v.notes.forEach(function (n) { ul.appendChild(el('li', null, n)); });
+  }
   function draw() {
     fitSoon();
     root.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== view.mode; });
@@ -146,7 +162,7 @@
     // live app or website covers the part line (found after Week 2).
     var leaderClock = !!(part && part.key === 'clock' && part.endsAt) && view.mode !== 'studio' && view.mode !== 'part';
     $('[data-leader-clock]').hidden = !leaderClock;
-    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || view.mode === 'rounds' || view.mode === 'calm' || view.mode === 'neighbor' || !part);
+    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || view.mode === 'rounds' || view.mode === 'tables' || view.mode === 'tablesdebrief' || view.mode === 'calm' || view.mode === 'neighbor' || !part);
     if (view.mode === 'slides') drawSlide(view.slides);
     drawLinks(view.mode === 'slides' ? view.slides.links : null);
     drawAsk();
@@ -273,6 +289,8 @@
       hideWhileWriting();
     } else { drawDots(null); drawSort(null); }
     if (view.mode === 'rounds') drawRounds(view.rounds);
+    if (view.mode === 'tables') drawTables(view);
+    if (view.mode === 'tablesdebrief') drawDebrief(view);
     // Look up and Turn to your neighbor: the clock redraws itself each half second, saying nothing to the room.
     clearTimeout(moveTick);
     if (view.mode === 'calm') $('[data-calm-word]').textContent = view.word;

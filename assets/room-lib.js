@@ -401,6 +401,9 @@
     var moves = root.RoomMoves || (typeof require === 'function' ? require('./room-moves-lib.js') : null);
     var calmed = moves && moves.projector(room, Date.now());
     if (calmed) return Object.assign({ part: null }, calmed);
+    var tables = root.RoomTables || (typeof require === 'function' ? require('./room-tables-lib.js') : null);
+    var grouped = tables && tables.projector(room);
+    if (grouped) return Object.assign({ part: null }, grouped);
     var both = moves && moves.rounds(room);
     if (both && room.show === 'question') return { mode: 'rounds', part: null, rounds: both };
     if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null, root.BreakoutsLib || c.breakouts || null);

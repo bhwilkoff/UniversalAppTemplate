@@ -4973,3 +4973,22 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .stage-rounds-key .is-second::before { background: var(--accent); }
 .stage-rounds-list li { grid-template-columns: minmax(0, 1fr) auto; }
 .stage-rounds-list .bar.is-one::after { background: var(--edge); }
+
+/* Table groups in a room in person (research/inroom): a phone's own mark,
+   large; the projector's marks and sizes, with no names; one group's notes. */
+.room-table { display: grid; gap: var(--space-2); justify-items: center; margin: 0 0 var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--accent); color: var(--on-ink); text-align: center; }
+.room-table-mark { margin: 0; font-size: clamp(5rem, 40vw, 11rem); font-weight: 680; line-height: 1; }
+.room-table-size { margin: 0; font-weight: 600; }
+.room-table-prompt { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.room-table-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); width: 100%; text-align: left; }
+.room-table-notes li { display: flex; gap: var(--space-2); align-items: baseline; justify-content: space-between; padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); background: color-mix(in srgb, currentColor 14%, transparent); }
+.open-tables-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.open-tables-groups li { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; }
+.open-tables-groups .open-tables-mark { font-weight: 680; min-width: 1.5em; }
+.stage-tables { display: grid; align-content: center; justify-items: center; gap: 4vmin; padding: 4vmin; text-align: center; }
+.stage-tables-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2.4vmin; }
+.stage-tables-list li { display: grid; justify-items: center; min-width: 14vmin; padding: 1.6vmin 2.4vmin; border-radius: 1.6vmin; background: color-mix(in srgb, currentColor 12%, transparent); }
+.stage-tables-letter { font-size: clamp(3rem, 14vmin, 9rem); font-weight: 680; line-height: 1; }
+.stage-tables-size { font-size: clamp(1rem, 3.6vmin, 2.2rem); color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage-tables-mark { margin: 0; font-size: clamp(4rem, 20vmin, 12rem); font-weight: 680; line-height: 1; }
+.stage-tables-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6vmin; max-width: 90%; font-size: clamp(1.2rem, 4vmin, 2.6rem); font-weight: 600; text-align: left; }
