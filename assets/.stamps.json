@@ -4,8 +4,8 @@
     "stamp": "20261211f3"
   },
   "assets/addon-stage.js": {
-    "hash": "95c5f2ba9e9a",
-    "stamp": "20261212u2"
+    "hash": "6aa694f73255",
+    "stamp": "20261213tlay"
   },
   "assets/addon.js": {
     "hash": "f765c435939b",
@@ -324,8 +324,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "8ed315e32958",
-    "stamp": "20261212u2"
+    "hash": "67669a2a69d3",
+    "stamp": "20261213soua"
   },
   "assets/panel-controls.js": {
     "hash": "462d95f9e951",
@@ -440,8 +440,8 @@
     "stamp": "20261204mf"
   },
   "assets/room-client.js": {
-    "hash": "e02b998eb9c2",
-    "stamp": "20261212p1"
+    "hash": "cee27441d01b",
+    "stamp": "202612131lei"
   },
   "assets/room-lib.js": {
     "hash": "ec253f244623",

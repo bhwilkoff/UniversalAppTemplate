@@ -57,6 +57,7 @@
         else if (m.t === 'time' && on.time) on.time(m);
         else if (m.t === 'breakout' && on.breakout) on.breakout(m.b);
         else if (m.t === 'rooms' && on.rooms) on.rooms(m.rooms);
+        else if (m.t === 'pulse' && on.pulse) on.pulse(m.pulse);
         else if (m.t === 'table' && on.table) on.table(m.table);
         else if (m.t === 'tablesHost' && on.tablesHost) on.tablesHost(m.tables);
         else if (m.t === 'photo' && on.photo) on.photo(m.item);

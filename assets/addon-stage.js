@@ -145,6 +145,7 @@
   // Photo to the board: the pictures the leader put up, one large or a grid, with no names.
   var photoShown = [], pulseData = null;
   // The trace over whatever the projector shows: only when the leader turned it on, drawn from counts.
+  function pulseUp() { return !!(projector && window.PulseLib && roomState && roomState.pulseShow === true && pulseData); }
   function drawPulse() {
     var box = root.querySelector('[data-pulse]'), PU = window.PulseLib;
     if (!box) return;
@@ -152,8 +153,10 @@
     box.hidden = !on;
     root.classList.toggle('has-pulse', on);
     if (!on) return;
+    // The trace replaces the older Agree and Disagree band.
+    $('[data-stance]').hidden = true; root.classList.remove('has-stance');
     var v = PU.view(pulseData, Date.now(), { emoji: 4 });
-    root.querySelector('[data-pulse-moment]').textContent = v.label;
+    root.querySelector('[data-pulse-moment]').textContent = 'Reactions: ' + v.label;
     PU.draw(document, root.querySelector('[data-pulse-trace]'), v);
     var ul = root.querySelector('[data-pulse-emoji]'); ul.replaceChildren();
     v.emoji.forEach(function (x) { var r = R.reaction(x.id); ul.appendChild(el('li', null, (r ? r.emoji : '') + ' ' + x.n)); });
@@ -1032,7 +1035,7 @@
       d.addEventListener('animationend', function () { d.remove(); });
       layer.appendChild(d);
     });
-    var bar = $('[data-stance]'), sh = R.shares(m.stance);
+    var bar = $('[data-stance]'), sh = pulseUp() ? null : R.shares(m.stance);
     bar.hidden = !sh;
     // The stage keeps room at its foot for the bar, so nothing runs under it.
     root.classList.toggle('has-stance', !!sh);

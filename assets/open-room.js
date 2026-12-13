@@ -998,7 +998,7 @@
       if (!PU || !pulseCard || !pulseCard.getClientRects().length) return;
       pulseCard.replaceChildren();
       var v = PU.view(pulseData, Date.now(), { emoji: 4 });
-      pulseCard.appendChild(el('p', 'open-pulse-moment', v.label));
+      pulseCard.appendChild(el('p', 'open-pulse-moment', 'Reactions: ' + (v.label || (room && room.moment && room.moment.label) || 'this moment')));
       var host = el('div', 'open-pulse-trace'); pulseCard.appendChild(host);
       PU.draw(document, host, v);
       if (v.emoji.length) {

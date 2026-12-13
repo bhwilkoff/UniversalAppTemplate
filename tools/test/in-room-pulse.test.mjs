@@ -31,7 +31,7 @@ async function room(plain, start) {
   const ana = await W.hello(code, { secret: secret('ana' + code), name: 'Ana', role: 'panel' });
   const bo = await W.hello(code, { secret: secret('bo' + code), name: 'Bo', role: 'panel' });
   const proj = await W.hello(code, { secret: secret('pj' + code), name: '', role: 'projector' });
-  return { code, lead, ana, bo, proj, R: () => W.object(code).room.room };
+  return { code, lead, leadKey: key, ana, bo, proj, R: () => W.object(code).room.room };
 }
 
 test('a room in person ignores reactions until the session or the leader turns them on', async () => {
@@ -231,4 +231,50 @@ test('the leader’s controls and the projector draw the trace, and the stage sh
   assert.match(block, /\.pulse-svg \* \{ vector-effect: non-scaling-stroke/, 'and it keeps its thickness however the box is shaped');
   assert.match(block, /\.pulse-end \{[^}]*font-size: var\(--pj-body\)/, 'the ends in words at body size');
   assert.match(block, /\.pulse-zero \{[^}]*stroke-dasharray/, 'the middle is dashed, not colored');
+});
+
+// ---- the first real-device run: the trace never drew
+
+import { openRoomHost } from './fixtures/open-room-harness.mjs';
+
+test('the page hears the pulse message: the room client hands it to the panel and the stage', () => {
+  assert.match(read('assets/room-client.js'), /m\.t === 'pulse' && on\.pulse\) on\.pulse\(m\.pulse\)/);
+});
+
+test('an ad hoc question, with no slide, is a moment, and the leader gets the snapshot when its panel connects', async () => {
+  const r = await room(false, { reactions: true });
+  await W.say(r.code, r.lead, { t: 'stances', open: true });
+  await W.say(r.code, r.lead, { t: 'ask', kind: 'choice', prompt: 'Which one?', choices: ['A', 'B'] });
+  await W.say(r.code, r.ana, { t: 'stance', stance: 'agree' });
+  await W.say(r.code, r.ana, { t: 'react', r: 'clap' });
+  const p = pulsePublic(r.R(), Date.now());
+  assert.equal(p.moments[0].label, 'Which one?');
+  assert.equal(p.moments[0].a, 1);
+  // The leader's panel closes and opens again: it is told at once, with no new reaction.
+  const again = await W.hello(r.code, { secret: secret('lead' + r.code), name: 'Lead', role: 'panel', key: r.leadKey });
+  W.flush(r.code);
+  assert.ok(again.last('pulse') && again.last('pulse').pulse.moments[0].a === 1, 'the snapshot comes with the connection');
+});
+
+test('the leader’s card draws a line from a single reaction and names the moment', async () => {
+  const h = openRoomHost({ inperson: true });
+  await h.advance(100);
+  const say = (m) => h.relay.sockets[0].send(JSON.stringify(m));
+  say({ t: 'start', title: 'Demo' }); say({ t: 'reactions', open: true });
+  say({ t: 'ask', kind: 'choice', prompt: 'Which one?', choices: ['A', 'B'] });
+  await h.advance(100);
+  const now = Math.floor(h.clock.t / 5000);
+  const one = { v: 1, now, cur: 'q:x', bucketMs: 5000, moments: [{ k: 'q:x', label: 'Which one?', a: 1, d: 0, u: 0, e: {} }], buckets: [{ b: now, m: 0, a: 1, d: 0, e: {} }] };
+  h.relay.sockets.forEach((s) => s.onmessage({ data: JSON.stringify({ t: 'pulse', pulse: one }) }));
+  await h.advance(100);
+  const card = h.root.querySelector('.open-pulse-card');
+  assert.ok(card, 'the card');
+  assert.equal(card.querySelectorAll('path').length, 1, 'a stroke for one reaction');
+  assert.match(card.querySelector('.open-pulse-moment').textContent, /Which one\?/);
+});
+
+test('the projector says what the band is and drops the older stance band while it shows', () => {
+  const stage = read('assets/addon-stage.js');
+  assert.match(stage, /Reactions: /);
+  assert.match(stage, /\[data-stance\]'\)\.hidden = true/);
 });
