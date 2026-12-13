@@ -177,6 +177,13 @@
   // of the part on now. Its button follows the file's parts alone (ADDON-
   // DESIGN.md, Open rooms, rule 17): slides are a step only in a part that
   // is slides, and a last part that is not says Last part.
+  // A timer in a room in person that ran out stays up a few seconds, then every device lets it go on its own.
+  var CLOCK_GRACE = 5000;
+  function clockLive(room, now) {
+    if (!room || !room.clock) return null;
+    if (room.inperson === true && typeof room.clock.endsAt === 'number' && (now == null ? Date.now() : now) - room.clock.endsAt > CLOCK_GRACE) return null;
+    return room.clock;
+  }
   function nextStep(room, s) {
     s = s || {};
     // A Live presentation's projector is its stage and joins by itself, so the
@@ -396,7 +403,7 @@
   // until they have, so nobody answers with the crowd; the host always sees it.
   function toView(room, c) {
     c = c || {};
-    var A = c.addon, part = room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null;
+    var A = c.addon, lc = clockLive(room), part = lc ? { key: 'clock', name: lc.label || '', endsAt: lc.endsAt } : null;
     var rc = roomCallView(room, c.breakout, A);
     if (rc) return rc;
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
@@ -535,7 +542,7 @@
     return f && f.k === 'room' ? f : null;
   }
 
-  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
+  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, clockLive: clockLive, CLOCK_GRACE: CLOCK_GRACE, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
     shortOf: shortOf, shortOfSearch: shortOfSearch, shortShown: shortShown, pairOf: pairOf, pairLink: pairLink, keepAwake: keepAwake, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

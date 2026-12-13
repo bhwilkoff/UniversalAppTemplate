@@ -1107,7 +1107,7 @@
   // An open room
   // ------------------------------------------------------------------
 
-  var roomsTimer = null, room = null, roomState = null, roomEnded = false, roomEndTitle = null, roomTalk = '', roomHtml = '', roomMine = null, pageKey = null, roomHost = null;
+  var roomsTimer = null, clockTimer = null, room = null, roomState = null, roomEnded = false, roomEndTitle = null, roomTalk = '', roomHtml = '', roomMine = null, pageKey = null, roomHost = null;
   // The host edits their slides on their own stage. Inside Meet the stage and
   // the panel do not share storage, so the panel says when through Meet's
   // frame messages and the stage sends each change back. Outside Meet (a test
@@ -1177,6 +1177,12 @@
       if (o > 0 && (left <= 0 || o < left)) left = o;
     });
     if (left > 0) roomsTimer = setTimeout(roomDraw, Math.min(left + 500, 2147483000));
+    // A timer that ran out lets go of this stage by itself, with nothing sent.
+    clearTimeout(clockTimer);
+    root.classList.toggle('is-inperson', roomState.inperson === true);
+    root.classList.toggle('has-lclock', !!(view.part && view.part.key === 'clock' && view.part.endsAt));
+    var cl = roomState.inperson === true && roomState.clock && typeof roomState.clock.endsAt === 'number' ? roomState.clock.endsAt + RL.CLOCK_GRACE + 100 - Date.now() : -1;
+    if (cl > 0) clockTimer = setTimeout(roomDraw, Math.min(cl, 2147483000));
     // The room's own page enlarges this stage for what people use with their
     // hands (drawing, a website or model) and lets it go after.
     if (embedded) try { window.parent.postMessage({ hsRoomPage: 'mode', mode: view.mode }, location.origin); } catch (e) {}

@@ -532,7 +532,7 @@
       if (!F || !room || !room.on) return;
       if (frameRole === 'guest' && attendee()) return F.draw();
       var bk = room.breakout, bEnds = bk && R.roomsPhase(bk, Date.now()).phase === 'running' ? bk.endsAt : null;
-      var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
+      var host = isHost(), lclock = R.clockLive(room), left = lclock ? A.timeLeft(lclock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
       var on = stageUp(), step = host ? stepNow(on) : null, K = window.PartCardLib;
       var chips = [];
       // The frame is two lines, as in a cohort's panel (One card, one
@@ -1498,6 +1498,11 @@
       var P = window.SessionPlan, part = plan && plan.parts[i];
       if (!P || !part) return;
       plan.at = i; put(PLAN, JSON.stringify(plan));
+      // In a room in person a part starts at once: an open question closes first (it stays for the leader to show), and a timer that ran out goes.
+      if (room && room.inperson) {
+        if (room.question && room.question.open !== false) send({ t: 'close' });
+        if (room.clock && !R.clockLive(room)) send({ t: 'clock', seconds: 0 });
+      }
       if (part.kind === 'talk') {
         talk = part.slides; put(TALK, talk); slidesKey = null; ghKick();
         // A first slide that builds starts with its first point, as Start the slides does.
@@ -1544,6 +1549,7 @@
         shape: !!(room && room.inperson),
         onPick: function (key) { runPart(Number(key)); },
         ask: function (row) {
+          if (room && room.inperson) return '';
           var st = { open: asking(), here: here, answered: total, tabs: true };
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
@@ -2665,7 +2671,7 @@
     // A timer that ran out half a minute ago is not the moment any more.
     function tickMomentClock() {
       if (!momentClock || !room || !room.clock) return;
-      var left = A.timeLeft(room.clock.endsAt, Date.now()), gone = !left && Date.now() - room.clock.endsAt > 30000;
+      var left = A.timeLeft(room.clock.endsAt, Date.now()), gone = !left && Date.now() - room.clock.endsAt > (room.inperson ? R.CLOCK_GRACE : 30000);
       momentClock.hidden = gone; if (momentClockLabel) momentClockLabel.hidden = gone;
       momentClock.textContent = left ? L.clock(left) : 'Time is up';
     }

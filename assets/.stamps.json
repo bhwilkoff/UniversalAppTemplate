@@ -4,8 +4,8 @@
     "stamp": "20261211f3"
   },
   "assets/addon-stage.js": {
-    "hash": "4bfe314f012d",
-    "stamp": "20261213l32l"
+    "hash": "fd1d7526d04d",
+    "stamp": "202612131y8a"
   },
   "assets/addon.js": {
     "hash": "f765c435939b",
@@ -328,8 +328,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "30248cbd7c64",
-    "stamp": "20261213dcvu"
+    "hash": "57523e0abaa2",
+    "stamp": "20261213o887"
   },
   "assets/panel-controls.js": {
     "hash": "d2b2844bf920",
@@ -404,8 +404,8 @@
     "stamp": "20261212p1"
   },
   "assets/projector.css": {
-    "hash": "bbfa6baf117b",
-    "stamp": "202612131g5n"
+    "hash": "e6eb075e8d51",
+    "stamp": "202612131s2k"
   },
   "assets/pulse-lib.js": {
     "hash": "49178df51c06",
@@ -460,8 +460,8 @@
     "stamp": "20261213a0fy"
   },
   "assets/room-lib.js": {
-    "hash": "a4babffc346d",
-    "stamp": "2026121319pf"
+    "hash": "88dddeb97d12",
+    "stamp": "2026121311z4"
   },
   "assets/room-moves-lib.js": {
     "hash": "e43fdd306b8f",
@@ -596,8 +596,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "e5e172970653",
-    "stamp": "202612131rs7"
+    "hash": "c4f2a02eaaa2",
+    "stamp": "202612131in9"
   },
   "assets/site.js": {
     "hash": "82fed6a64ae4",

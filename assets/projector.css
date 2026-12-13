@@ -232,3 +232,11 @@ body[data-projector] [data-view="roomend"].is-closing .stage-end-mark .w, body[d
 body[data-projector] [data-view="roomend"].is-closing .stage-end-mark .arch { color: var(--accent); }
 body[data-projector] [data-view="roomend"].is-closing .stage-end-name:not([hidden]) { display: block; max-width: 24ch; font-size: calc(var(--u) * 4.6); font-weight: 680; line-height: 1.1; color: var(--ink); overflow-wrap: anywhere; }
 body[data-projector] .is-closing-view .stage-head { display: none; }
+
+/* A timer still running: a small chip in the bare top margin, clear of the content. */
+body[data-projector] .addon-stage.is-inperson .stage-leader-clock { top: 0.6vh; right: 1.5vw; left: auto; padding: 0.3vh 1.2vh; border-radius: 999px; font-size: 2.6vh; line-height: 1.2; }
+body[data-projector] .addon-stage.is-inperson.has-lclock .stage-ready:not([hidden]), body[data-projector] .addon-stage.is-inperson.has-lclock .open-board:not([hidden]) { padding-top: 5vh; }
+
+/* The brand mark stays on the propose and vote board and the drawing, in the bare top margin. */
+body[data-projector] .stage-ready:has([data-view="roomdraw"]:not([hidden]), [data-view="roomboard"]:not([hidden])) .stage-head .addon-mark { visibility: visible; position: fixed; top: 1vh; left: 2.5vw; z-index: 4; font-size: 2.6vh; }
+body[data-projector] [data-view="roomdraw"]:not([hidden]) { top: 6vh; }

@@ -5229,3 +5229,7 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .moment-card { margin: var(--space-4) 0 0; }
 .in-room .moment-clock-label { margin: var(--space-4) 0 0; color: var(--muted); }
 .in-room .moment-clock { margin: var(--space-1) 0 0; font-size: 3rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+
+/* A timer that is still running over a later part: a slim line on a phone, never a chip over the content. */
+.addon-stage.is-inperson .stage-leader-clock { top: 0; right: 0; left: 0; padding: 0.15rem 0.5rem; border-radius: 0; box-shadow: none; text-align: center; font-size: 0.8125rem; line-height: 1.3; }
+.addon-stage.is-inperson.has-lclock .stage-ready:not([hidden]), .addon-stage.is-inperson.has-lclock .open-board:not([hidden]) { padding-top: 1.75rem; box-sizing: border-box; }
