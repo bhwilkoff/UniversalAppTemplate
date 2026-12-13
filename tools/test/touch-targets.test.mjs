@@ -146,6 +146,7 @@ test('Put in order is one 56 px row of five columns, and Send is sticky with roo
   const send = rules.find((r) => /\.moment-send$/.test(r.sel));
   assert.equal(send.decls.position, 'sticky');
   assert.equal(send.decls.bottom, '0');
-  const body = rules.find((r) => /\.moment-body$/.test(r.sel) && r.decls['padding-bottom']);
-  assert.match(body.decls['padding-bottom'], /--inset-b/, 'the safe area under the last of it');
+  assert.match(send.decls.padding, /--inset-b/, 'the bar itself takes the safe area, so its background fills to the bottom');
+  const pane = rules.find((r) => /\.moment-pane$/.test(r.sel) && r.decls['padding-bottom']);
+  assert.match(pane.decls['padding-bottom'], /--inset-b/, 'the safe area under the last of a moment with no bar');
 });

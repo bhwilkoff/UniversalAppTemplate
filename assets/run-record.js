@@ -155,6 +155,8 @@
     // The room's reactions as counts, per moment and for the whole session, with no names.
     if (s.pulse) { var pr = pulse(s.pulse); if (pr) rec.pulse = pr; }
     board(rec, room, m);
+    // Quiz questions scored, as counts and table letters, from the leader's own view of the quiz (QuizLib).
+    if (s.quiz && s.quiz.done) rec.quiz = { done: s.quiz.done.slice(0, 60) };
     // A room in person: how many phones joined, how many table notes, and how many
     // photos were taken, as counts at their highest. Never who.
     if (s.extra) {
@@ -245,6 +247,7 @@
       if (Array.isArray(a.choices)) q.choices = a.choices.slice(0, 12).map(function (c) { return clip(c, 120); });
       var two = asks.filter(function (x) { return x.of === a.id; })[0];
       if (two) q.rounds.push(roundOf(two));
+      if (rec && rec.quiz && root.QuizLib) root.QuizLib.recapQuestion(q, rec.quiz.done.filter(function (d) { return d.id === a.id; })[0]);
       var mo = p && p.moments && p.moments.filter(function (x) { return x.k === 'q:' + a.id; })[0];
       if (mo) { used[mo.k] = 1; var f = feel(mo); if (f) q.feel = f; }
       out.questions.push(q);
@@ -256,6 +259,8 @@
     });
     var w = p && p.whole ? feel(p.whole) : null;
     if (w) out.feel = w;
+    var tb = rec && rec.quiz && root.QuizLib ? root.QuizLib.recapTables(rec.quiz.done) : [];
+    if (tb.length) out.tables = tb;
     return out;
   }
   function signed(n) { return (n > 0 ? '+' : '') + n; }
@@ -276,6 +281,7 @@
           out.push('- ' + tag + rd.total + (rd.total === 1 ? ' answer' : ' answers'));
           if (rd.counts && q.choices) q.choices.forEach(function (c, k) { out.push('  - ' + c + ': ' + (rd.counts[k] || 0)); });
         });
+        if (root.QuizLib) root.QuizLib.recapLines(q).forEach(function (l) { out.push(l); });
         if (q.feel) out.push('- Reactions: ' + lean(q.feel));
         out.push('');
       });
@@ -286,6 +292,7 @@
       out.push('');
     }
     if (r.feel) out.push('## The whole session', '', '- Reactions: ' + lean(r.feel), '');
+    if (r.tables && root.QuizLib) root.QuizLib.tablesMarkdown(r.tables).forEach(function (l) { out.push(l); });
     return out.join('\n');
   }
 

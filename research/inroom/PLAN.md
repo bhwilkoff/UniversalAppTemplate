@@ -68,3 +68,13 @@ Definition of done, each with a check that can fail and a real-device look:
 8. Docs and parity: PARITY.md and PAGES.md rows, the template page and skill, the plugin sync, the research notes.
 
 Ben-gated (ask by multiple choice with a recommendation first when reached): Zoom's icon permission email (draft written), a real projector and venue Wi-Fi run, anything that touches Marketplace listings.
+
+### Quiz mode decision record (December 13, 2026, 8:30 AM)
+QUIZ-DESIGN.md (Opus) says build it as an extension of ask, close, reveal, and again: a question becomes a quiz question when the leader marks a correct choice (choice and multi only) and may add a reason up to 280 characters; only the final answer earns points; no time or speed anywhere; table points are round(10 x members right / members at the lock); individuals see right or not only on their own phone with no red and no vibration; the nickname board is off by default (top 5, ties shared, never the bottom); nicknames are asked once, skippable, only when the leader turns them on, with unique 2 to 20 character names and a word filter; the answer key never reaches any device before the reveal. Defaults chosen by the lead (Ben may change): top 5 on the board; table standings OFF until the leader turns them on; "How sure?" OFF. Phases: 1 correct answers, reveal, private results; 2 table points; 3 nicknames and the board (DESIGN-KIT.md's "one skippable first moment" rule must be amended first); 4 "How sure?" and editing correct answers on the plan page.
+
+### Defect queue found by the draft-page builder (December 13, 2026, 8:27 AM), build in the next round
+1. With the trace on the projector, the reaction card overlaps the results and the emoji list runs past its card (projector layout).
+2. The leader's "Show the trace on the projector" label does not flip to "Hide the trace from the projector" after it is pressed (a redraw-signature miss like the Look up bug: include pulseShow in the change signature).
+3. The neighbor prompt shows only the typed words, without "Turn to your neighbor and"; the leader must write a whole sentence (the placeholder promises a lead-in): the stored prompt should be the lead-in plus the typed words.
+4. The table group size minimum is 3, and a single-group projector card is tiny (scale a small number of groups up).
+Also from the page: copy lines for Ben to review are listed in the builder report (kept in README.md).

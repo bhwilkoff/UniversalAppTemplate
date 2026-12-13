@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
+import { hostQuiz, boardPublic, quizMineOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -460,6 +460,7 @@ export class Room extends DurableObject {
     this.sendGboards();
     this.sendPhotos();
     this.sendPulse();
+    this.sendQuiz();
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
@@ -546,6 +547,34 @@ export class Room extends DurableObject {
       try { s.ws.send(out || none); } catch (e) { /* it has gone */ }
     });
   }
+  // Quiz mode (room in person): the leader's own devices are sent the key, the live count right, and
+  // every table's points; the projector is sent table standings only while the leader has them up.
+  // A phone's own result is sent once, when the answer is shown (sendMyQuiz), and nothing else.
+  sendQuiz() {
+    if (!(this.seal && this.seal.inperson)) return;
+    if (!this.quizSent) this.quizSent = new WeakMap();
+    const host = hostQuiz(this.room), board = boardPublic(this.room);
+    if (!host && !this.quizSeen) return;
+    this.quizSeen = !!host;
+    const hostBody = JSON.stringify({ t: 'quizHost', quiz: host }), boardBody = JSON.stringify({ t: 'quizBoard', board });
+    this.sockets().forEach((s) => {
+      const w = s.who;
+      let body = null;
+      if (w.role === 'projector') body = boardBody;
+      else if (this.isHostSocket(w)) body = hostBody;
+      if (!body || this.quizSent.get(s.ws) === body || (!this.quizSent.has(s.ws) && (body === boardBody ? !board : !host))) return;
+      this.quizSent.set(s.ws, body);
+      try { s.ws.send(body); } catch (e) { /* it has gone */ }
+    });
+  }
+  sendMyQuiz(only) {
+    if (!(this.seal && this.seal.inperson)) return;
+    this.sockets().forEach((s) => {
+      if (!this.isAttendeePhone(s.who) || (only && s.ws !== only)) return;
+      const mine = quizMineOf(this.room, s.who.pid);
+      if (mine) this.send(s.ws, { t: 'quizMine', mine });
+    });
+  }
   pulseSoon() {
     if (this.pulseTimer) return;
     this.pulseTimer = setTimeout(() => { this.pulseTimer = null; this.sendPulse(); }, 1000);
@@ -586,7 +615,7 @@ export class Room extends DurableObject {
   save() {
     // A breakout room's call keeps its drawing too, while the main call links it.
     if (!this.room.on && !this.liveLink()) return;
-    const { html, drawing, drawn, vreports, watch, photoData, gb, ...kept } = this.room;
+    const { html, drawing, drawn, vreports, watch, photoData, gb, quiz, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
@@ -668,6 +697,8 @@ export class Room extends DurableObject {
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
       { const body = JSON.stringify({ t: 'room', room: this.pubFor(me) }); this.roomSent.delete(ws); if (this.isAttendeePhone(me)) this.roomSent.set(ws, body); try { ws.send(body); } catch (e) { /* it has gone */ } }
       this.photoSent.delete(ws); this.shownSent.delete(ws); this.sendPhotos();
+      if (this.quizSent) this.quizSent.delete(ws);
+      this.sendMyQuiz(ws);
       if (this.gbSent) this.gbSent.delete(ws);
       this.sendGboards();
       const isHost = this.isHostSocket(me);
@@ -736,7 +767,7 @@ export class Room extends DurableObject {
       const closing = !!(this.seal && this.seal.inperson) && m.next !== true ? { t: 'ended', done: true, title: String(this.room.title || '').slice(0, LIMITS.title) } : { t: 'ended' };
       for (const k of ['pulseTimer', 'gbTimer', 'floatTimer', 'watchTimer']) if (this[k]) { clearTimeout(this[k]); this[k] = null; }
       this.floats = [];
-      this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.gbSent = new WeakMap(); this.pulseSent = new WeakMap(); this.hadTables = false;
+      this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.gbSent = new WeakMap(); this.pulseSent = new WeakMap(); this.quizSent = new WeakMap(); this.quizSeen = false; this.hadTables = false;
       this.room = blank();
       // Switching sessions (next) keeps a room in a room its key and digits;
       // ending it lets them go.
@@ -771,6 +802,7 @@ export class Room extends DurableObject {
     if (did.strokes) { this.toStages({ t: 'strokes', elements: did.strokes }, ws); this.drawingSoon(); }
     if (did.drawing) { this.toStages({ t: 'drawing', key: this.room.drawKey || '', elements: Object.values(this.room.drawing || {}).map((d) => d.e) }); this.drawnDirty = true; this.drawingSoon(); }
     if (did.myWork !== undefined) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'myWork', url: did.myWork }); });
+    if (did.quizMine) this.sendMyQuiz();
     if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'mine', mine: did.mine }); });
     if (did.places) {
       const places = hostPlaces(this.room, this.presence());

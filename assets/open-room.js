@@ -69,7 +69,7 @@
     // ends it, and what this screen is holding while the room is not yet on its first moment.
     var recapOpen = false, lastRecap = null, endedAsLeader = false, recapRec = null, confirmLive = false, confirmLiveT = null, photosSaved = false, checklistEl = null, checklistList = null, awakeAsked = false;
     var myBoard = null, boardsLead = null, gbDrawing = true, gbPaint = null, gbNote = '', gbLeadPaint = [];
-    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
+    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, qmine = null, quizLead = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
     // file has only its own (Open rooms, rule 17; real call, December 4, 2026).
@@ -123,6 +123,9 @@
       // Table groups (room in person): this phone's own group, and, for the leader alone, every group with its names.
       table: function (t) { myTable = t; keepGroupNotes(); drawNow(); },
       tablesHost: function (t) { tablesLead = t; drawNow(); },
+      // Quiz mode (room in person): the leader's key, live count, and table points; a phone's own result.
+      quizHost: function (qz) { quizLead = qz; observe(); drawNow(); },
+      quizMine: function (m) { qmine = m; keepPage(); drawNow(); },
       // Group boards: this phone's own group's drawing; for the leader alone, every group's.
       gboard: function (b) { myBoard = b; if (gbPaint) gbPaint(); },
       gboardsHost: function (b) { boardsLead = b; gbLeadPaint.forEach(function (f) { f(); }); },
@@ -173,7 +176,7 @@
         recapRec = null; put(RECAP, ''); pairing = null; confirmLive = false; clearTimeout(confirmLiveT);
         endRun();
         drawCalm(true);
-        ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
+        ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; qmine = null; quizLead = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
       },
@@ -339,7 +342,7 @@
     function observe() {
       var rec = liveRec();
       if (!rec || !room || !room.on) return;
-      RR.observe(rec, { room: room, words: words, works: works, rooms: hostR, part: partNow(), pulse: window.PulseLib ? window.PulseLib.record(pulseData) : null, extra: liveExtras() }, Date.now());
+      RR.observe(rec, { room: room, words: words, works: works, rooms: hostR, part: partNow(), pulse: window.PulseLib ? window.PulseLib.record(pulseData) : null, extra: liveExtras(), quiz: quizLead }, Date.now());
     }
     function keepTick() {
       if (!rk) { if (recapRec) { observe(); put(RECAP, JSON.stringify({ code: o.code, rec: recapRec })); } return; }
@@ -932,12 +935,34 @@
     // --------------------------------------------------------------
 
     var nowKey = null, videoKey = null, lastPartAt = null;
+    // iOS can leave the page scrolled after a field's keyboard or a new screen, which puts the brand mark
+    // under the status bar. The page itself never scrolls (the moment does), so it goes back to the top
+    // whenever no field has focus and the person has not pinched in.
+    function pageToTop() {
+      if (!attendee()) return;
+      var a = document.activeElement, vv = window.visualViewport;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      if (vv && vv.scale > 1.01) return;
+      var de = document.documentElement;
+      if ((window.scrollY || window.pageYOffset || (de && de.scrollTop) || 0) > 0 || (vv && vv.offsetTop > 0)) window.scrollTo(0, 0);
+    }
+    function settleTop() { pageToTop(); setTimeout(pageToTop, 120); }
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', settleTop);
+      window.visualViewport.addEventListener('scroll', settleTop);
+    }
+    o.root.addEventListener('focusout', function () { setTimeout(settleTop, 80); });
+    var lastMoment = null;
+    // A new moment is a new screen; the same one drawn again (a count moved) keeps where the person scrolled to.
+    function momentKey() {
+      return JSON.stringify([room.moment && !/^q:/.test(room.moment.k) ? room.moment.k : null, room.question && room.question.id, room.show, !!room.calm, !!(room.photos && room.photos.open), !!room.tables, myTable && myTable.mark, nameSettled(), !!ended]);
+    }
     function drawNow() {
       if (!F || !room || !room.on) return;
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -949,8 +974,11 @@
       // A box that keeps its state across a redraw keeps the cursor too.
       var keepFocus = active && pane.contains(active) && active.getAttribute ? active.getAttribute('data-keep-focus') : null;
       var partAt = plan ? plan.at : null, newPart = partAt !== lastPartAt; lastPartAt = partAt;
+      var mk = attendee() ? momentKey() : null, newMoment = mk !== lastMoment; lastMoment = mk;
       pane.replaceChildren();
       if (newPart) { var scroller = pane.closest && pane.closest('.p2-body'); if (scroller) scroller.scrollTop = 0; }
+      if (mk && newMoment) { var momentScroller = pane.closest && pane.closest('.p2-body'); if (momentScroller) momentScroller.scrollTop = 0; }
+      if (mk && newMoment) settleTop();
       if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else { guestNow(pane); openDuring(pane, room.open, 'h2'); }
       pane.appendChild(status);
@@ -973,6 +1001,8 @@
       if (mine && q && mine.id === q.id && mine.answer && MP.noteAnswer(rec, q, mine.answer)) ch = true;
       if (mine && q && q.round === 2 && mine.id === q.id && mine.first && MP.noteAnswer(rec, q, mine.first, 1)) ch = true;
       if (wbMine && room.workbook && wbMine.id === room.workbook.id && MP.noteWorkbook(rec, room.workbook, wbMine.a)) ch = true;
+      if (qmine && window.QuizLib && MP.noteQuiz && MP.noteQuiz(rec, qmine.first, qmine)) ch = true;
+      if (qmine && MP.noteTable && MP.noteTable(rec, qmine.table && qmine.table.mark, qmine.table && qmine.table.pts, !!(room.quiz && room.quiz.board === 'teams'))) ch = true;
       if (ch) MP.save(store(), rec);
     }
     // The notes this person wrote for their own table group, from what the room sent this phone.
@@ -1367,23 +1397,54 @@
     // a quiet count for Turn to your neighbor. It draws itself again from a
     // local timer, so the phone says nothing to the room while it runs, and
     // it never vibrates or flashes.
+    // What a screen reader hears from the calm screens: a word when one starts and when the clock ends, never the seconds between.
+    var announcer = null, calmEnds = 0;
+    function announce(text) {
+      if (!announcer) { announcer = el('p', 'visually-hidden'); announcer.setAttribute('role', 'status'); announcer.setAttribute('aria-live', 'polite'); document.body.appendChild(announcer); }
+      announcer.textContent = text;
+    }
+    function spoken(s) {
+      var m = Math.floor(s / 60), r = s % 60, out = [];
+      if (m) out.push(m + (m === 1 ? ' minute' : ' minutes'));
+      if (r || !m) out.push(r + (r === 1 ? ' second' : ' seconds'));
+      return out.join(' ');
+    }
     function drawCalm(gone) {
       var c = gone || !RM || !room || isHost() || frameRole === 'host' ? null : RM.calm(room, Date.now(), leftNeighbor);
       clearTimeout(calmTick);
-      if (!c) { if (calmEl) { calmEl.remove(); calmEl = null; } return; }
-      var key = c.kind + '|' + (c.prompt || '') + '|' + (c.text || '');
-      if (calmEl && calmEl.getAttribute('data-calm') === key) { if (c.kind === 'neighbor') calmTick = setTimeout(function () { drawCalm(); }, 500); return; }
+      if (!c) {
+        if (calmEl) {
+          if (calmEl.getAttribute('data-calm-kind') === 'neighbor' && !gone && !calmEl.getAttribute('data-left') && Date.now() >= calmEnds) announce('The time is up.');
+          calmEl.remove(); calmEl = null;
+        }
+        return;
+      }
+      var key = c.kind + '|' + (c.prompt || '') + '|' + (c.kind === 'neighbor' ? c.key : (c.text || ''));
+      if (calmEl && calmEl.getAttribute('data-calm') === key) {
+        if (c.kind === 'neighbor') {
+          var clock = calmEl.querySelector('.room-calm-clock');
+          if (clock && clock.textContent !== c.text) clock.textContent = c.text;
+          calmTick = setTimeout(function () { drawCalm(); }, 500);
+        }
+        return;
+      }
       if (calmEl) calmEl.remove();
       calmEl = el('div', 'room-calm is-' + c.kind);
       calmEl.setAttribute('data-calm', key);
-      calmEl.setAttribute('role', 'status');
-      if (c.kind === 'look') calmEl.appendChild(el('p', 'room-calm-word', c.word));
+      calmEl.setAttribute('data-calm-kind', c.kind);
+      calmEl.setAttribute('role', 'group');
+      calmEl.setAttribute('aria-label', c.kind === 'look' ? 'Look up' : 'Turn to your neighbor');
+      if (c.kind === 'look') { calmEl.appendChild(el('p', 'room-calm-word', c.word)); announce('Look up.'); }
       else {
         calmEl.appendChild(el('p', 'room-calm-prompt', c.prompt));
-        calmEl.appendChild(el('p', 'room-calm-clock', c.text));
-        var leave = btn('Leave', 'outline', function () { leftNeighbor = c.key; drawCalm(); });
+        var ck = el('p', 'room-calm-clock', c.text);
+        ck.setAttribute('role', 'timer'); ck.setAttribute('aria-live', 'off');
+        calmEl.appendChild(ck);
+        var leave = btn('Leave', 'outline', function () { leftNeighbor = c.key; calmEl.setAttribute('data-left', '1'); drawCalm(); });
         leave.classList.add('room-calm-leave');
         calmEl.appendChild(leave);
+        calmEnds = c.key;
+        announce('Turn to your neighbor. ' + c.prompt + ' ' + spoken(c.seconds) + '.');
         calmTick = setTimeout(function () { drawCalm(); }, 500);
       }
       document.body.appendChild(calmEl);
@@ -2256,6 +2317,7 @@
       // In a room in person, a question asked can go round again: the same
       // question as round two, with round one's answers kept.
       if (kind === 'question' && q && room.inperson && q.round !== 2 && q.kind !== 'sort' && ['choice', 'multi', 'scale'].indexOf(q.kind) >= 0) acts = acts.filter(function (a) { return a.id !== 'again'; }).concat([{ id: 'ask-again', label: 'Ask again' }]);
+      if (kind === 'question' && q && quizLead && quizLead.id === q.id && quizLead.key) acts = acts.filter(function (a) { return a.id !== 'ask-again' && a.id !== 'again'; });
       C.actions(acts, function (id) {
         if (id === 'ask-again') return send({ t: 'again' });
         if (id === 'again') return send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: !!q.reveal, seeAfter: !!q.seeAfter });
@@ -2266,6 +2328,7 @@
         if (id === 'board-down') return send({ t: 'show', show: 'blank' });
       });
       var part = C.part, roomBox = C.room;
+      if (kind === 'question' && q && room.inperson && window.QuizView) window.QuizView.leaderCard(roomBox, { q: q, quiz: quizLead, choices: q.choices || [], phones: room.phones || 0, room: room, send: send, btn: btn });
       if (editing()) part.appendChild(editRow());
       // Where the slides are is the frame's stage line (One card, one button).
       if (room.show === 'slides') { /* the bar's Next steps them */ }
@@ -2505,7 +2568,7 @@
       // A phone just paired with the leader's offers the whole controls, as one tap (Ben, December 12, 2026).
       if (pairedHere && room.keyed && room.on && !isHost()) pane.appendChild(btn('Use this phone for the controls', 'primary', function () { send({ t: 'claim' }); }));
       // A group is the moment: on a phone it replaces the question, never stacks above it.
-      if (tableCard(pane) && attendee()) return;
+      if (!(RT && RT.quizUp && RT.quizUp(room)) && tableCard(pane) && attendee()) return;
       // On the room's own page nobody's name comes from Meet, so a person
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
@@ -2555,6 +2618,7 @@
         pane.appendChild(f);
         return noteList(pane, false);
       }
+      if (attendee() && room.inperson && window.QuizView && room.question && window.QuizView.phone(pane, { room: room, q: room.question, mine: mine && mine.id === room.question.id ? mine.answer : null, qmine: qmine, choices: room.question.choices || [] })) return;
       pane.appendChild(el('p', 'small', window.PanelWords.followLine(room.show) || A.followLine(room)));
     }
     function answer(pane) {
@@ -3086,21 +3150,23 @@
       var afterLab = el('label', 'check open-check'); afterLab.appendChild(after); afterLab.appendChild(document.createTextNode(' Each person sees the answers after answering'));
       function fit(k) {
         kind = k;
+        if (qa) qa.update(k);
         choices.hidden = !(k === 'choice' || k === 'multi' || k === 'rank'); ends.hidden = k !== 'scale'; lab.hidden = k === 'short' || k === 'mark' || k === 'dot';
         dotRow.hidden = k !== 'dot';
         markRow.hidden = k !== 'mark';
         piles.hidden = cards.hidden = k !== 'sort';
         afterLab.hidden = k === 'short';
       }
+      var qa = window.QuizView && room.inperson ? window.QuizView.askFields({ choices: choices, btn: btn }) : null;
       var g = el('div', 'p2-group');
       g.appendChild(el('h3', 'open-label', 'People answer with'));
       g.appendChild(choose(kinds, kind, fit));
       fit(kind);
-      [prompt, g, choices, ends, dotRow, markRow, piles, cards, lab, afterLab].forEach(function (n) { pane.appendChild(n); });
+      [prompt, g, choices].concat(qa ? [qa.el] : [], [ends, dotRow, markRow, piles, cards, lab, afterLab]).forEach(function (n) { pane.appendChild(n); });
       pane.appendChild(btn('Ask everyone', 'primary', function () {
         var q = L.parseQuestion({ kind: kind, prompt: prompt.value, choices: choices.value, points: kind === 'dot' ? dots : kind === 'mark' ? marks : 5, low: low.value, high: high.value, piles: piles.value, cards: cards.value });
         if (q.error) return (line.textContent = q.error);
-        send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked && q.kind !== 'mark' && q.kind !== 'dot', seeAfter: after.checked && q.kind !== 'short' });
+        send(Object.assign({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: reveal.checked && q.kind !== 'mark' && q.kind !== 'dot', seeAfter: after.checked && q.kind !== 'short' }, qa ? qa.values() : {}));
         done();
       }));
     }

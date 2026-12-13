@@ -4,8 +4,8 @@
     "stamp": "20261211f3"
   },
   "assets/addon-stage.js": {
-    "hash": "bcf8ca7c0345",
-    "stamp": "202612131gfl"
+    "hash": "66fc02661763",
+    "stamp": "20261213skok"
   },
   "assets/addon.js": {
     "hash": "f765c435939b",
@@ -320,20 +320,20 @@
     "stamp": "20261213etk3"
   },
   "assets/my-page-lib.js": {
-    "hash": "afdc5858edaa",
-    "stamp": "202612131csm"
+    "hash": "e86d2fbb699f",
+    "stamp": "202612131shn"
   },
   "assets/og.png": {
     "hash": "7fe3499a4ebd",
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "965e8b761993",
-    "stamp": "2026121315pz"
+    "hash": "e46788844975",
+    "stamp": "202612131rdg"
   },
   "assets/panel-controls.js": {
-    "hash": "2e13f83c67e1",
-    "stamp": "20261213cs9d"
+    "hash": "d2b2844bf920",
+    "stamp": "202612131mgl"
   },
   "assets/panel-frame.js": {
     "hash": "af69c3191772",
@@ -419,6 +419,18 @@
     "hash": "8b60c005c47d",
     "stamp": "20261212u2"
   },
+  "assets/quiz-lib.js": {
+    "hash": "c2fdc64db4b2",
+    "stamp": "202612131i3p"
+  },
+  "assets/quiz-view.js": {
+    "hash": "6f69b43fa0dd",
+    "stamp": "20261213uwve"
+  },
+  "assets/quiz.css": {
+    "hash": "14037555062b",
+    "stamp": "20261213q1"
+  },
   "assets/react-lib.js": {
     "hash": "c7b4168d2947",
     "stamp": "20261107a"
@@ -444,12 +456,12 @@
     "stamp": "20261204mf"
   },
   "assets/room-client.js": {
-    "hash": "0841c82fc5f8",
-    "stamp": "202612132ah5"
+    "hash": "2415c5baa459",
+    "stamp": "20261213a0fy"
   },
   "assets/room-lib.js": {
-    "hash": "ec253f244623",
-    "stamp": "20261212p1"
+    "hash": "8eee92e4b786",
+    "stamp": "2026121313np"
   },
   "assets/room-moves-lib.js": {
     "hash": "e43fdd306b8f",
@@ -472,8 +484,8 @@
     "stamp": "20261209zh"
   },
   "assets/room-tables-lib.js": {
-    "hash": "85d07809336c",
-    "stamp": "20261213114m"
+    "hash": "4d4313dbcad3",
+    "stamp": "20261213lfqy"
   },
   "assets/rooms-report-lib.js": {
     "hash": "ead579213f93",
@@ -496,8 +508,8 @@
     "stamp": "20261111y"
   },
   "assets/run-record.js": {
-    "hash": "d5d9918fe89d",
-    "stamp": "202612131nc3"
+    "hash": "f40cab427cd6",
+    "stamp": "202612131vpq"
   },
   "assets/screen-share.js": {
     "hash": "297ba17d6e7b",
@@ -584,8 +596,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "e43df3b8d889",
-    "stamp": "202612131rbu"
+    "hash": "5463345e228e",
+    "stamp": "20261213nex8"
   },
   "assets/site.js": {
     "hash": "82fed6a64ae4",

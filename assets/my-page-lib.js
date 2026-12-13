@@ -24,6 +24,9 @@
     e.rounds[r] = answer;
     return true;
   }
+  // A quiz question's result, this person's own, kept with the question (QuizLib).
+  function noteQuiz(rec, key, mine) { return !!root.QuizLib && root.QuizLib.noteQuiz(rec, key, mine); }
+  function noteTable(rec, mark, pts, up) { return !!root.QuizLib && root.QuizLib.noteTable(rec, mark, pts, up); }
   function noteIdea(rec, board, text) {
     var t = line(text, 280);
     if (!t) return false;
@@ -97,6 +100,8 @@
     var out = ['# Your page from today', ''];
     if (rec.title) out.push(rec.title, '');
     if (date) out.push(date, '');
+    var top = root.QuizLib ? root.QuizLib.pageTop(rec) : '';
+    if (top) out.push(top, '');
     if (isEmpty(rec)) { out.push('Nothing was recorded on this device.', ''); return out.join('\n'); }
     if (rec.questions.length) {
       out.push('## Your answers', '');
@@ -107,6 +112,7 @@
           out.push('- First answer: ' + (one || '(none)'));
           out.push('- Second answer: ' + two);
         } else if (one) out.push('- ' + one);
+        if (e.quiz && root.QuizLib) root.QuizLib.pageLines(e).forEach(function (l) { out.push(l); });
         out.push('');
       });
     }
@@ -171,7 +177,7 @@
     } catch (e) { return { how: 'blocked' }; }
   }
 
-  var lib = { NAME: NAME, blank: blank, load: load, save: save, noteAnswer: noteAnswer, noteIdea: noteIdea, noteWorkbook: noteWorkbook, noteTitle: noteTitle, noteReact: noteReact, noteGroup: noteGroup, forgetGroup: forgetGroup, isEmpty: isEmpty, toMarkdown: toMarkdown, fileName: fileName, give: give };
+  var lib = { NAME: NAME, blank: blank, load: load, save: save, noteAnswer: noteAnswer, noteIdea: noteIdea, noteQuiz: noteQuiz, noteTable: noteTable, noteWorkbook: noteWorkbook, noteTitle: noteTitle, noteReact: noteReact, noteGroup: noteGroup, forgetGroup: forgetGroup, isEmpty: isEmpty, toMarkdown: toMarkdown, fileName: fileName, give: give };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.MyPage = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

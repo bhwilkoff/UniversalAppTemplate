@@ -35,6 +35,11 @@ export function openRoomHost(o) {
   w.crypto = globalThis.crypto;
   w.URL = URL; w.URLSearchParams = URLSearchParams;
   w.addEventListener = () => {}; w.removeEventListener = () => {};
+  // The page's own scroll and the visual viewport, for the tests of a phone's keyboard (in-room-a11y-and-top.test.mjs).
+  w.scrollY = 0; w.scrolls = [];
+  w.scrollTo = (x, y) => { w.scrollY = y; w.scrolls.push(y); };
+  const vvl = {};
+  w.visualViewport = { scale: 1, offsetTop: 0, addEventListener: (t, f) => { (vvl[t] = vvl[t] || []).push(f); }, fire: (t) => (vvl[t] || []).forEach((f) => f()) };
   w.location = Object.assign(w.location, { hostname: 'humanshaped.org', pathname: '/addon/', hash: '' });
   w.history = { replaceState() {} };
   w.fetch = () => Promise.reject(new Error('no network in the test'));

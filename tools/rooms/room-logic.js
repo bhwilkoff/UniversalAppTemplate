@@ -3,6 +3,8 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
+import { cleanKey, keyOf, newQuiz, lockSnapshot, score, quizPublic } from './quiz-logic.js';
+export { hostQuiz, boardPublic, quizMineOf, standings, QUIZ } from './quiz-logic.js';
 export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
@@ -124,7 +126,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function int(v, lo, hi) { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; }
 
 export function blank() {
-  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0, photos: null, photoData: {}, gb: null };
+  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0, photos: null, photoData: {}, gb: null, quiz: null };
 }
 
 // A website a host shows by its address: https only, and never this site or the
@@ -622,6 +624,7 @@ export function publicRoom(room, here, now) {
     ...(room.pulseShow === true ? { pulseShow: true } : {}),
     ...(room.reactsOpen === true || room.stancesOpen === true ? { moment: momentOf(room) } : {}),
     ...(room.tables ? { tables: tablesPublic(room) } : {}),
+    ...(room.quiz ? quizPublic(room) : {}),
     ...(room.photos ? { photos: photosPublic(room) } : {}),
     ...(neighborPublic(room, now == null ? Date.now() : now) ? { neighbor: neighborPublic(room, now == null ? Date.now() : now) } : {}),
     pin: publicPin(room),
@@ -792,7 +795,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -872,8 +875,13 @@ export function apply(room, who, m, now, opts) {
     case 'ask': {
       const q = cleanQuestion(m);
       if (q.error) return q;
+      // A correct answer makes a quiz question, in a room in person alone; it is kept in the quiz, never in the question.
+      if (m.correct != null && opts.inperson !== true) return { error: IN_PERSON };
+      const key = cleanKey(m, q, room);
+      if (key && key.error) return key;
       room.seq += 1;
       room.question = { id: 'q' + room.seq, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: m.reveal === true, open: true };
+      if (key) { room.quiz = room.quiz || newQuiz(); room.quiz.keys['q' + room.seq] = key; }
       // See the answers after answering: each person's page shows the results once they have answered.
       if (q.seeAfter) room.question.seeAfter = true;
       room.answers = {}; room.round1 = null; room.show = 'question'; clearPicks(room);
@@ -884,6 +892,7 @@ export function apply(room, who, m, now, opts) {
       if (opts.inperson !== true) return { error: IN_PERSON };
       const q = room.question;
       if (!q || q.round === 2) return { error: 'There is no question to ask again.' };
+      if (room.quiz && room.quiz.shown[q.id]) return { error: 'The answer is already up.' };
       if (!AGAIN_KINDS.includes(q.kind)) return { error: 'That kind of question has no second round.' };
       room.round1 = { id: q.id, answers: room.answers };
       room.seq += 1;
@@ -910,7 +919,7 @@ export function apply(room, who, m, now, opts) {
     // leader, or a projector, into small groups, one mark each.
     case 'tables': {
       if (opts.inperson !== true) return { error: IN_PERSON };
-      if (m.open === false) { room.tables = null; room.gb = null; return { room: true, gboards: true }; }
+      if (m.open === false) { room.tables = null; room.gb = null; if (room.quiz) { room.quiz.tbl = {}; room.quiz.board = null; } return { room: true, gboards: true }; }
       const size = m.size == null ? 4 : int(m.size, TABLE_SIZES[0], TABLE_SIZES[1]);
       const skip = new Set([room.host].concat(who.leaders || []));
       const present = (who.present || []).map((p) => (typeof p === 'string' ? { id: p, name: '' } : p)).filter((p) => p && p.id && !skip.has(p.id));
@@ -923,6 +932,7 @@ export function apply(room, who, m, now, opts) {
       order.forEach((id, i) => { const g = groups[i % count]; g.members.push(id); g.names.push(named[id] || ''); });
       room.tables = { size, prompt: '', debrief: null, seq: 0, groups };
       room.gb = null;
+      if (room.quiz) { room.quiz.tbl = {}; room.quiz.board = null; }
       return { room: true, gboards: true };
     }
     case 'tablesPrompt': {
@@ -1045,7 +1055,38 @@ export function apply(room, who, m, now, opts) {
       // Close only ends answering: the stage keeps what it shows, and the
       // host's Next moves on (Ben, December 9, 2026).
       room.question.open = false;
+      if (room.quiz && keyOf(room)) room.quiz.lock[room.question.id] = lockSnapshot(room, who.isHere);
       return { room: true };
+    // Show the answer: the correct choices and the leader's reason go up, each phone is sent its own
+    // result, and the points are counted, once. Only after answering has closed.
+    case 'quizShow': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const q = room.question, key = keyOf(room);
+      if (!q || !key) return { error: 'Ask a question with a correct answer first.' };
+      if (q.open) return { error: 'Lock answers first.' };
+      const qz = room.quiz;
+      if (!qz.shown[q.id]) { qz.shown[q.id] = true; q.reveal = true; score(room, q, key); }
+      return { room: true, quizMine: true };
+    }
+    // Table standings on the projector, only when the leader asks for them.
+    case 'quizBoard': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const qz = room.quiz;
+      if (m.show == null || m.show === false) { if (qz) qz.board = null; return { room: true }; }
+      if (m.show !== 'teams') return { error: 'That list is not here yet.' };
+      if (!qz || !qz.done.length) return { error: 'Show an answer first.' };
+      if (!room.tables) return { error: 'Make table groups first.' };
+      qz.board = 'teams';
+      return { room: true };
+    }
+    // Quiz settings: whether tables score, or taking the quiz down.
+    case 'quiz': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (m.off === true) { room.quiz = null; return { room: true }; }
+      if (!room.quiz) return { error: 'Ask a question with a correct answer first.' };
+      if (typeof m.teams === 'boolean') room.quiz.teams = m.teams;
+      return { room: true };
+    }
     case 'answer': {
       const q = room.question;
       if (!q || !q.open || q.id !== m.id) return { error: 'That question has closed.' };

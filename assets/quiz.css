@@ -1,0 +1,50 @@
+/* Quiz mode in a Live presentation (research/inroom/QUIZ-DESIGN.md). Loaded by
+   the in-person audience page and the projector page alone. Every rule starts
+   with .in-room (the leader's and the audience's own device) or
+   body[data-projector] (the projector), so Meet's and Zoom's panels and stages
+   are never touched. No red anywhere: a result is a check or a neutral mark,
+   and the correct answer is shown by an outline, an icon, and a word, never by
+   color alone. */
+
+/* The leader's Ask a question form: a toggle on each choice, then a reason. */
+.in-room .quiz-ask { display: grid; gap: var(--tap-gap, 8px); }
+.in-room .quiz-marks { display: grid; gap: var(--tap-gap, 8px); }
+.in-room .quiz-mark { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); min-height: var(--tap, 48px); text-align: left; white-space: normal; touch-action: manipulation; }
+.in-room .quiz-mark .quiz-mark-icon { display: none; width: 22px; height: 22px; margin: 0; color: currentColor; }
+.in-room .quiz-mark[aria-pressed="true"] .quiz-mark-icon { display: block; }
+.in-room .quiz-mark[aria-pressed="true"] { border-width: 2px; }
+.in-room .quiz-why-field { width: 100%; box-sizing: border-box; }
+
+/* The leader's card for a quiz question. */
+.in-room .quiz-lead { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.in-room .quiz-key { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-weight: 600; }
+.in-room .quiz-key .icon { width: 22px; height: 22px; margin: 0; }
+.in-room .quiz-live { display: grid; gap: var(--space-2); margin: 0; font-weight: 600; }
+.in-room .quiz-bar { display: block; height: 8px; border: 1px solid var(--ink); border-radius: 4px; background: var(--paper); overflow: hidden; position: relative; }
+.in-room .quiz-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--share, 0%); background: var(--accent); }
+.in-room .quiz-steps { display: flex; flex-wrap: wrap; gap: var(--tap-gap, 8px); }
+.in-room .quiz-tables { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; font-weight: 600; }
+
+/* A phone: locked, then its own result. Calm and neutral, never red. */
+.in-room .quiz-card { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-4); border: 2px solid var(--rule); border-radius: 12px; background: var(--card); }
+.in-room .quiz-card .quiz-card-icon { width: 40px; height: 40px; margin: 0; color: var(--ink); }
+.in-room .quiz-card.is-right { border-color: var(--accent); }
+.in-room .quiz-card.is-right .quiz-card-icon { color: var(--accent); }
+.in-room .quiz-head { margin: 0; font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+.in-room .quiz-line, .in-room .quiz-reason, .in-room .quiz-count { margin: 0; font-size: 1rem; line-height: 1.5; }
+.in-room .quiz-count { color: var(--muted); }
+
+/* The projector: the correct choice, the reason, and the standings. */
+body[data-projector] .stage-choices li.is-correct { border-width: calc(var(--u) * 0.35); border-color: var(--accent); }
+body[data-projector] .stage-choices .quiz-stage-icon { display: inline-block; width: 1.1em; height: 1.1em; margin: 0 0.35em 0 0; vertical-align: -0.15em; color: var(--accent); }
+body[data-projector] .stage-choices .quiz-word { margin-left: 0.6em; font-size: 0.8em; font-weight: 680; color: var(--accent); }
+body[data-projector] .quiz-why-stage { margin: calc(var(--u) * 0.6) 0 0; max-width: 46ch; font-size: calc(var(--u) * 2); font-weight: 600; line-height: 1.3; color: var(--ink); }
+body[data-projector] .quiz-board:not([hidden]) { position: fixed; inset: 0; z-index: 30; display: grid; align-content: center; gap: calc(var(--u) * 2); padding: 5vh 5vw; background: var(--paper); color: var(--ink); }
+body[data-projector] .quiz-board-head { margin: 0; font-size: calc(var(--u) * 3.4); font-weight: 680; line-height: 1.1; }
+body[data-projector] .quiz-board-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--u) * 0.8); margin: 0; padding: 0; list-style: none; }
+body[data-projector] .quiz-board-list.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-projector] .quiz-board-row { display: grid; grid-template-columns: calc(var(--u) * 3) calc(var(--u) * 3.4) 1fr auto; align-items: center; column-gap: calc(var(--u) * 1.4); padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--card); }
+body[data-projector] .quiz-place { font-size: calc(var(--u) * 2.2); font-weight: 680; }
+body[data-projector] .quiz-board-row .pj-shape { width: calc(var(--u) * 3); height: calc(var(--u) * 3); }
+body[data-projector] .quiz-mark-letter { font-size: calc(var(--u) * 3); font-weight: 680; }
+body[data-projector] .quiz-pts { font-size: calc(var(--u) * 4); font-weight: 680; line-height: 1; }

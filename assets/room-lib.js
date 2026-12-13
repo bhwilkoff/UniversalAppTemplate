@@ -404,7 +404,7 @@
     // Photo to the board: the leader put pictures up. The pictures themselves reach the projector in a message of their own.
     if (moves && moves.inPerson(room) && room.photos && room.photos.shown > 0) return { mode: 'photos', part: null, count: room.photos.shown };
     var tables = root.RoomTables || (typeof require === 'function' ? require('./room-tables-lib.js') : null);
-    var grouped = tables && tables.projector(room);
+    var grouped = tables && !(tables.quizUp && tables.quizUp(room)) && tables.projector(room);
     if (grouped) return Object.assign({ part: null }, grouped);
     var both = moves && moves.rounds(room);
     if (both && room.show === 'question') return { mode: 'rounds', part: null, rounds: both };

@@ -130,6 +130,7 @@
       });
       ul.appendChild(li);
     });
+    if (window.QuizView && roomState && roomState.inperson) window.QuizView.stageMarks(ul, r.rows, { choices: roomState.question && roomState.question.choices }, roomState);
   }
   // Table groups: each group's mark and its size, with no names; in a debrief,
   // one group's notes, with no names.
@@ -322,6 +323,7 @@
         ul.appendChild(li);
       });
       ul.classList.toggle('counted', !!(count && count.rows.length));
+      if (window.QuizView && roomState && roomState.inperson) window.QuizView.stageMarks(ul, rows, view, roomState);
       drawDots(view);
       drawSort(view);
       drawWriting();
@@ -1227,6 +1229,8 @@
       photoShown: function (list) { photoShown = Array.isArray(list) ? list : []; roomDraw(); },
       // The room's reactions as counts, sent to a projector only while the leader has it on.
       pulse: function (p) { pulseData = p; drawPulse(); },
+      // Table standings, sent to a projector only while the leader has them up.
+      quizBoard: function (b) { if (window.QuizView) window.QuizView.stageBoard(b); },
       html: function (h) { roomHtml = h; roomDraw(); },
       welcome: function (m) { roomMine = m.mine; if (videoApi) videoApi.reconnected(); },
       time: function (m) { if (videoApi) videoApi.time(m); },

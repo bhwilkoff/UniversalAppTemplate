@@ -4968,15 +4968,15 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .in-room {
   --tap: 48px; --tap-min: 44px; --tap-gap: 8px; --field-font: max(16px, 1rem);
   --inset-l: max(var(--space-4), env(safe-area-inset-left)); --inset-r: max(var(--space-4), env(safe-area-inset-right));
-  --inset-b: max(var(--space-2), env(safe-area-inset-bottom)); --inset-t: max(var(--space-2), env(safe-area-inset-top));
+  --inset-b: max(var(--space-2), env(safe-area-inset-bottom)); --inset-t: calc(env(safe-area-inset-top) + var(--space-3));
 }
 html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
 .in-room .room-page { height: 100vh; height: 100dvh; max-width: 40rem; }
-.in-room .p2-panel { font-size: 16px; line-height: 24px; }
+.in-room .p2-panel { font-size: 1rem; line-height: 1.5; }
 .in-room .room-panel { border-top: 0; padding-bottom: 0; }
 .in-room .p2-panel .ctl.btn-primary, .in-room .p2-panel .ctl.btn-secondary, .in-room .p2-panel .ctl.btn-danger,
 .in-room .p2-panel .ctl-text, .in-room .p2-panel .ctl.small, .in-room .sort-chip, .in-room .open-vote, .in-room .react-btn, .in-room .open-picks .ctl {
-  min-height: var(--tap); min-width: var(--tap-min); font-size: 16px; line-height: 24px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  min-height: var(--tap); min-width: var(--tap-min); font-size: 1rem; line-height: 1.5; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .in-room .p2-panel .ctl-icon { width: var(--tap); height: var(--tap); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .in-room .p2-panel .ctl-icon > svg { width: 24px; height: 24px; }
@@ -4994,12 +4994,12 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .open-picks .ctl[aria-pressed="true"]::before { background: currentColor; box-shadow: inset 0 0 0 3px var(--accent); }
 .in-room .open-picks.is-scale { grid-template-columns: repeat(auto-fit, minmax(var(--tap-min), 1fr)); }
 .in-room .open-picks.is-scale .ctl { justify-content: center; text-align: center; min-height: 56px; padding: 0; }
-.in-room .open-scale-ends { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
+.in-room .open-scale-ends { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
 .in-room .open-notes li { grid-template-columns: minmax(0, 1fr); }
 .in-room .open-notes li > .ctl, .in-room .open-notes li > .open-vote { justify-self: start; }
 .in-room .sort-rows li { padding: var(--space-2-5); }
-.in-room .sort-chip { padding: var(--space-2) var(--space-3-5, 14px); font-size: 16px; }
-.in-room .sort-row-card { font-size: 16px; }
+.in-room .sort-chip { padding: var(--space-2) var(--space-3-5, 14px); font-size: 1rem; }
+.in-room .sort-row-card { font-size: 1rem; }
 /* Put in order: a number to tap, a handle to drag, and the two small moves. */
 .in-room .question-rank.is-touch { gap: var(--tap-gap); }
 .in-room .question-rank.is-touch li { grid-template-columns: var(--tap-min) minmax(0, 1fr) var(--tap-min) var(--tap-min) var(--tap-min); gap: var(--tap-gap); padding: var(--space-1) var(--space-2); min-height: 56px; align-items: center; }
@@ -5011,9 +5011,13 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .question-rank.is-touch li.is-lifted { box-shadow: var(--shadow-menu); border-color: var(--accent); }
 .in-room .question-rank.is-touch .question-rank-place { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--tap-gap); justify-content: flex-start; }
 /* The main action of a question stays in reach above the foot, and the last of the content clears it. */
-.in-room .moment-send { position: sticky; bottom: 0; z-index: 2; padding: var(--space-2) 0 var(--space-1); background: var(--paper); }
+.in-room .moment-send { position: sticky; bottom: 0; z-index: 2; margin: 0 calc(-1 * var(--inset-r)) 0 calc(-1 * var(--inset-l)); padding: var(--space-2) var(--inset-r) var(--inset-b) var(--inset-l); background: var(--paper); box-shadow: 0 -1px 0 var(--rule); }
 .in-room .moment-send > .ctl { width: 100%; }
-.in-room .moment-body { padding-bottom: calc(var(--inset-b) + var(--space-6)); }
+.in-room .moment-body { padding-bottom: 0; }
+.in-room .moment-pane { padding-bottom: calc(var(--inset-b) + var(--space-6)); }
+.in-room .moment-pane:has(.moment-send) { padding-bottom: 0; }
+.in-room .moment-pane > .small:empty { display: none; }
+.in-room .moment-pane .open-more:empty { display: none; }
 /* Put a dot on it, Mark it up: seeing where it lands, and a step to draw. */
 .in-room .dot-ring { position: absolute; width: 28px; height: 28px; transform: translate(-50%, -50%); border: 3px solid var(--accent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .in-room .dot-tools, .in-room .mark-tools { display: flex; flex-wrap: wrap; gap: var(--tap-gap); margin-bottom: var(--space-2); }
@@ -5023,11 +5027,12 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 @media (max-width: 39.99rem) { .in-room .mark-field.is-drawing-on .dot-pic { max-height: 70svh; } }
 /* The moment: the brand, one thing at a time, and nothing else. */
 .in-room .moment { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.in-room .moment-brand { flex: none; padding: var(--inset-t) var(--inset-r) var(--space-1) var(--inset-l); font-size: 14px; line-height: 20px; color: var(--muted); }
+.in-room .moment-brand { flex: none; padding: var(--inset-t) var(--inset-r) var(--space-1) var(--inset-l); font-size: 0.875rem; line-height: 1.43; color: var(--muted); }
 .in-room .moment-brand .w, .in-room .moment-brand .arch { color: inherit; }
 .in-room .moment-brand .arch { color: var(--accent); }
-.in-room .moment-offline { flex: none; margin: 0 var(--inset-r) var(--space-1) var(--inset-l); color: var(--muted); font-size: 14px; line-height: 20px; }
+.in-room .moment-offline { flex: none; margin: 0 var(--inset-r) var(--space-1) var(--inset-l); color: var(--muted); font-size: 0.875rem; line-height: 1.43; }
 .in-room .moment-body { padding-left: var(--inset-l); padding-right: var(--inset-r); overscroll-behavior: contain; scroll-padding-bottom: 96px; }
+.in-room .moment-pane h2 { font-size: 1rem; line-height: 1.5; }
 .in-room .moment-pane { align-content: start; gap: var(--space-3); }
 .in-room .moment .p2-low { padding: var(--space-2) var(--inset-r) var(--inset-b) var(--inset-l); }
 .in-room .moment .p2-low:empty { display: none; }
@@ -5058,11 +5063,12 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 @media (prefers-reduced-motion: reduce) {
   .in-room .ctl:active, .in-room .sort-chip:active, .in-room .react-btn:active { transform: none; }
   .in-room .open-pulse i { animation: none; opacity: 0.6; }
+  .in-room *, .in-room *::before, .in-room *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 /* A short screen (a phone turned sideways): the brand is quieter, the question keeps the room. */
-@media (max-height: 30rem) { .in-room .moment-brand { padding-top: var(--space-1); } .in-room .open-lobby.is-joined { align-content: start; } }
+@media (max-height: 30rem) { .in-room .moment-brand { padding-top: calc(env(safe-area-inset-top) + var(--space-1)); } .in-room .open-lobby.is-joined { align-content: start; } }
 /* A tablet or a laptop gets a wider column and larger type, not more margin. */
-@media (min-width: 48rem) { .in-room .room-page { max-width: 46rem; } .in-room .p2-panel { font-size: 18px; line-height: 28px; } }
+@media (min-width: 48rem) { .in-room .room-page { max-width: 46rem; } .in-room .p2-panel { font-size: 1.125rem; line-height: 1.55; } }
 /* Photo to the board: one big button on the phone; the leader's own small grid. */
 .in-room .room-photo { display: grid; gap: var(--space-3); align-content: start; }
 .in-room .p2-panel .room-photo .room-photo-pick { display: flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: 40dvh; font-size: 24px; line-height: 32px; text-align: center; }
@@ -5098,10 +5104,10 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .pulse-mark { stroke: var(--edge); stroke-width: 1; stroke-dasharray: 3 6; }
 .in-room .pulse-now { stroke: var(--accent); stroke-width: 2; }
 .in-room .room-table-notes .ctl { color: inherit; }
-.in-room .pulse-end { position: absolute; left: 2%; padding: 0 var(--space-1); font-size: 14px; line-height: 20px; color: var(--muted); background: var(--paper); }
+.in-room .pulse-end { position: absolute; left: 2%; padding: 0 var(--space-1); font-size: 0.875rem; line-height: 1.43; color: var(--muted); background: var(--paper); }
 .in-room .pulse-end.is-top { top: 0; }
 .in-room .pulse-end.is-bottom { bottom: 0; }
-.in-room .open-pulse-emoji { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 18px; }
+.in-room .open-pulse-emoji { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 1.125rem; }
 /* The leader's first run and the end: what to have in place before the first moment, and the recap. */
 .in-room .open-before { display: grid; gap: var(--space-2); }
 .in-room .open-before-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--tap-gap); }
@@ -5114,7 +5120,7 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .open-recap-stats li { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface); }
 .in-room .open-recap-stats svg { width: 22px; height: 22px; fill: currentColor; color: var(--muted); }
 .in-room .open-recap-stats strong { font-size: 24px; line-height: 28px; font-variant-numeric: tabular-nums; }
-.in-room .open-recap-stats span { font-size: 14px; line-height: 20px; color: var(--muted); }
+.in-room .open-recap-stats span { font-size: 0.875rem; line-height: 1.43; color: var(--muted); }
 .in-room .open-recap-q { display: grid; gap: var(--space-2); }
 .in-room .open-recap-q h3 { margin: 0; font-size: inherit; line-height: inherit; overflow-wrap: anywhere; }
 .in-room .open-recap-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
@@ -5123,7 +5129,7 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .open-recap-rounds { display: grid; gap: var(--space-1); }
 .in-room .open-recap-round { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.5ch; align-items: center; gap: var(--space-2); }
 .in-room .open-recap-round:not(:has(.open-recap-r)) { grid-template-columns: minmax(0, 1fr) 2.5ch; }
-.in-room .open-recap-r { min-width: 1.5ch; font-size: 14px; line-height: 20px; font-weight: 680; color: var(--muted); text-align: center; }
+.in-room .open-recap-r { min-width: 1.5ch; font-size: 0.875rem; line-height: 1.43; font-weight: 680; color: var(--muted); text-align: center; }
 .in-room .open-recap-bar { display: block; height: 10px; border-radius: 999px; background: var(--surface); overflow: hidden; }
 .in-room .open-recap-bar i { display: block; height: 100%; background: var(--edge); }
 .in-room .open-recap-bar.is-r2 i { background: var(--accent); }
@@ -5133,6 +5139,22 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .open-recap-lean { font-weight: 680; font-variant-numeric: tabular-nums; }
 .in-room .open-recap-total { margin: 0; color: var(--muted); }
 .in-room .open-ended { display: grid; gap: var(--space-3); align-content: start; padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l); }
+/* The leader's controls on a phone (research/inroom, December 13, 2026): bigger tabs and stage line, a Next that grows with its words, and the live moves two to a row so Look up and End sit closer to the thumb. */
+.in-room .p2-panel .p2-tab { min-height: var(--tap); }
+.in-room .p2-panel .p2-stage-what, .in-room .p2-panel .p2-stage-btn { min-height: var(--tap-min); }
+.in-room .p2-panel .p2-next { height: auto; min-height: 56px !important; padding-block: var(--space-2); white-space: normal; }
+.in-room .p2-panel .p2-next .ctl-label { white-space: normal; overflow: visible; }
+.in-room .p2-panel .p2-next.has-sub .ctl-label { line-height: 1.3; }
+.in-room .p2-next-sub { white-space: normal; font-size: 0.75rem; line-height: 1.33; }
+.in-room .open-session-name { white-space: normal; overflow-wrap: anywhere; }
+.in-room .open-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: var(--tap-gap); }
+.in-room .open-moves > form, .in-room .open-moves > .ctl:last-child { grid-column: 1 / -1; }
+.in-room .open-moves > .ctl { min-width: 0; }
+/* Keyboard and screen reader: one visible ring on everything, a mark besides color on every pressed control, and no motion when asked. */
+.in-room :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.in-room .p2-panel input:focus-visible, .in-room .p2-panel textarea:focus-visible, .in-room .p2-panel select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.in-room [aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; font-weight: 680; }
+.in-room .sort-chip[aria-pressed="true"]::after, .in-room .react-btn[aria-pressed="true"]::after, .in-room .open-vote[aria-pressed="true"]::after, .in-room .moment-stances .ctl[aria-pressed="true"]::after { content: ""; flex: none; width: 6px; height: 12px; margin-left: var(--space-2); border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-2px, -2px); }
 /* A table group's board: the phone draws with a finger only while Draw is on (touch-action), and the leader sees every group's. */
 .in-room .room-table.is-board { padding: var(--space-3); justify-items: stretch; }
 .in-room .room-board-head { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
