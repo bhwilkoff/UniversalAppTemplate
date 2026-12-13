@@ -3867,10 +3867,11 @@ html.stage-in-panel .stage-corner { display: none !important; }
 .plan-top-actions { display: flex; align-items: center; gap: var(--space-2); flex: none; margin-left: auto; }
 .plan-app-button { display: inline-grid; place-items: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
 .plan-app-button[hidden] { display: none; }
-.plan-app-button .icon { width: 1.5rem; height: 1.5rem; }
-:root { --glyph-meet: #00832d; --glyph-zoom: #0b5cff; }
-:root[data-theme="dark"] { --glyph-meet: #34c46a; --glyph-zoom: #5b9bff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glyph-meet: #34c46a; --glyph-zoom: #5b9bff; } }
+.plan-app-button .icon, .plan-app-button .plan-app-mark { width: 1.75rem; height: 1.75rem; }
+.plan-app-button .plan-app-mark { display: block; }
+:root { --glyph-zoom: #0b5cff; }
+:root[data-theme="dark"] { --glyph-zoom: #5b9bff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --glyph-zoom: #5b9bff; } }
 
 .plan-start { max-width: 34rem; margin: 11vh auto var(--space-8); padding: 0 var(--space-4); }
 .plan-start h1 { margin: var(--space-3) 0 var(--space-1-5); font-size: 2rem; letter-spacing: -0.015em; }
