@@ -81,6 +81,14 @@ final class DeviceServer: XCTestCase {
             let v = ["x1", "y1", "x2", "y2"].map { Double(q[$0] ?? "") ?? 0 }
             let o = app.coordinate(withNormalizedOffset: .zero)
             o.withOffset(CGVector(dx: v[0], dy: v[1])).press(forDuration: 0.05, thenDragTo: o.withOffset(CGVector(dx: v[2], dy: v[3])))
+        case "/drag":
+            // A finger that holds, then moves slowly: what drawing, ordering by
+            // handle, and long-press gestures need. /swipe is a fast flick and
+            // can draw nothing on a canvas that listens for a held touch.
+            let v = ["x1", "y1", "x2", "y2"].map { Double(q[$0] ?? "") ?? 0 }
+            let hold = Double(q["hold"] ?? "") ?? 0.3
+            let o = app.coordinate(withNormalizedOffset: .zero)
+            o.withOffset(CGVector(dx: v[0], dy: v[1])).press(forDuration: hold, thenDragTo: o.withOffset(CGVector(dx: v[2], dy: v[3])), withVelocity: .slow, thenHoldForDuration: 0.2)
         case "/press":
             // A control by label, identifier, title, or value; system alerts too.
             // Found in one snapshot (whose errors are thrown, not recorded as a
