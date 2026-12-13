@@ -46,6 +46,7 @@ export function newShort(rand) { return String(Math.floor((rand || Math.random)(
 export const KEY_HASH = /^[0-9a-f]{64}$/;
 export function keyHashOk(h) { return typeof h === 'string' && KEY_HASH.test(h) ? h : null; }
 export const KEPT = 'Only this room’s leader can do that.';
+const IN_PERSON = 'That is only for a room in person.';
 
 // What everyone but the host reads in a room in a room: no one's name (Ben,
 // December 12, 2026: names are anonymous to the room and seen by the leader
@@ -320,6 +321,9 @@ export function summary(room) {
   const q = room.question;
   if (!q) return null;
   const all = Object.values(room.answers);
+  return summaryOf(q, all);
+}
+function summaryOf(q, all) {
   const out = { total: all.length };
   if (q.kind === 'choice' || q.kind === 'multi' || q.kind === 'scale') {
     const n = q.kind === 'scale' ? q.points : q.choices.length;
@@ -354,6 +358,38 @@ export function summary(room) {
   return out;
 }
 
+
+// Answer, talk, answer again (research/inroom; Mazur's peer instruction), in a
+// room in person only. Round one's answers are kept when the leader asks
+// again; round two is the same question under an id of its own, so every
+// panel treats it as a fresh question while each person's own first answer
+// stays theirs. Only questions that read as bars take a second round.
+export const AGAIN_KINDS = ['choice', 'multi', 'scale'];
+export function firstOf(room, pid) {
+  const r = room.round1;
+  return r && room.question && room.question.of === r.id && r.answers[pid] ? r.answers[pid] : null;
+}
+// Round one beside round two, counts only, once the leader reveals round two.
+function firstPublic(room) {
+  const q = room.question, r = room.round1;
+  if (!q || !r || q.of !== r.id || !q.reveal) return null;
+  const s = summaryOf(q, Object.values(r.answers));
+  return { id: r.id, summary: { total: s.total, counts: s.counts || null } };
+}
+// What a person is sent about their own two answers; null when they have none.
+export function mineOf(room, pid) {
+  const q = room.question, a = room.answers[pid];
+  if (!q) return null;
+  const first = firstOf(room, pid);
+  if (!a && !first) return null;
+  return Object.assign({ id: q.id, answer: a || null }, first ? { first } : {});
+}
+// The leader's calm moves: Look up and Turn to your neighbor.
+function neighborPublic(room, now) {
+  const n = room.neighbor;
+  return n && n.endsAt > now ? { prompt: n.prompt, endsAt: n.endsAt, seconds: n.seconds } : null;
+}
+
 export function stanceCounts(room) {
   const out = { agree: 0, unsure: 0, disagree: 0, total: 0 };
   Object.values(room.stances).forEach((s) => { if (STANCES.includes(s)) { out[s] += 1; out.total += 1; } });
@@ -375,8 +411,11 @@ export function publicRoom(room, here, now) {
   const use = room.page && room.page.use;
   return {
     on: room.on, host: room.host, hostName: room.hostName, title: room.title, purpose: room.purpose || '', when: room.when || '', goals: room.goals || [], keeps: room.keeps === true, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
-    question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}) : null,
+    question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}, q.round === 2 ? { round: 2, of: q.of } : {}) : null,
     summary: summary(room),
+    ...(firstPublic(room) ? { first: firstPublic(room) } : {}),
+    ...(room.calm === true ? { calm: true } : {}),
+    ...(neighborPublic(room, now == null ? Date.now() : now) ? { neighbor: neighborPublic(room, now == null ? Date.now() : now) } : {}),
     pin: publicPin(room),
     notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead' || !room.on) && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
     people: here.people.slice(0, LIMITS.people), here: here.count, hostHere: here.hostHere, stages: here.stages,
@@ -545,7 +584,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open']);
+const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -627,7 +666,34 @@ export function apply(room, who, m, now, opts) {
       room.question = { id: 'q' + room.seq, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: m.reveal === true, open: true };
       // See the answers after answering: each person's page shows the results once they have answered.
       if (q.seeAfter) room.question.seeAfter = true;
+      room.answers = {}; room.round1 = null; room.show = 'question'; clearPicks(room);
+      return { room: true };
+    }
+    // Ask the same question again as round two, keeping round one's answers.
+    case 'again': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const q = room.question;
+      if (!q || q.round === 2) return { error: 'There is no question to ask again.' };
+      if (!AGAIN_KINDS.includes(q.kind)) return { error: 'That kind of question has no second round.' };
+      room.round1 = { id: q.id, answers: room.answers };
+      room.seq += 1;
+      room.question = { id: 'q' + room.seq, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: false, open: true, round: 2, of: q.id };
       room.answers = {}; room.show = 'question'; clearPicks(room);
+      return { room: true };
+    }
+    // Look up: every phone turns calm until the leader clears it.
+    case 'lookup':
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (m.on === true) room.calm = true; else delete room.calm;
+      return { room: true };
+    // Turn to your neighbor: a prompt and a quiet clock on every phone.
+    case 'neighbor': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (m.clear === true) { room.neighbor = null; return { room: true }; }
+      const prompt = line(m.prompt, 200);
+      if (!prompt) return { error: 'Write what to talk about first.' };
+      const seconds = m.seconds == null ? 120 : int(m.seconds, 10, 1800);
+      room.neighbor = { prompt, seconds, endsAt: now + seconds * 1000 };
       return { room: true };
     }
     case 'reveal':
@@ -647,7 +713,7 @@ export function apply(room, who, m, now, opts) {
       if (!a) return { error: 'That answer could not be read.' };
       room.answers[who.pid] = a;
       answerId(room, who.pid);
-      return { room: true, mine: { id: q.id, answer: a } };
+      return { room: true, mine: mineOf(room, who.pid) };
     }
     // Pick for discussion: the host's own list, in the order picked.
     case 'pick': {

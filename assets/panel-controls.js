@@ -46,7 +46,8 @@
     'Back to the rooms': 'squares-four', 'Put up the rooms': 'squares-four', 'Put the video up': 'play', 'Put the drawing up': 'pencil-simple', 'The drawing is up': 'check',
     'Put the board on the main stage': 'projector-screen', 'Take the board down': 'eye-slash', 'Open the board': 'palette',
     // Questions
-    'Open the question': 'play', 'Open it again': 'arrow-counter-clockwise', 'Reveal answers': 'eye', 'Hide answers': 'eye-slash', 'Ask it now': 'play', 'Ask it again': 'arrow-counter-clockwise',
+    'Open the question': 'play', 'Open it again': 'arrow-counter-clockwise', 'Reveal answers': 'eye', 'Hide answers': 'eye-slash', 'Ask it now': 'play', 'Ask it again': 'arrow-counter-clockwise', 'Ask again': 'arrow-counter-clockwise',
+    'Look up': 'eye', 'Phones back': 'arrow-counter-clockwise', 'Turn to your neighbor': 'users', 'End Turn to your neighbor': 'stop', 'Leave': 'sign-out', 'Your page from today': 'floppy-disk',
     'Show everyone the results': 'chart-bar', 'Hide the results': 'eye-slash', 'Ask everyone': 'paper-plane-right', 'Ask the two closing questions': 'chat-centered-text',
     'Send my answer': 'paper-plane-right', 'Change my answer': 'pencil-simple', 'Send our answer': 'paper-plane-right', 'Change our answer': 'pencil-simple', 'Send my order': 'paper-plane-right', 'Change my order': 'pencil-simple',
     'Move up': 'arrow-up', 'Move down': 'arrow-down', 'Pick': 'push-pin', 'Pick again': 'shuffle', 'Feature them': 'user-focus',

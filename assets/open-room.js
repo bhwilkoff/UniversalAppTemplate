@@ -15,7 +15,7 @@
   var RUNF = 'hs-room-runfile', RUN = 'hs-room-run', KEEPOFF = 'hs-room-keepoff';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
-  var PC = window.PanelControls;
+  var PC = window.PanelControls, RM = window.RoomMoves;
   // Which part's video controls stay folded after the rooms (Controls in the panel, rule 15).
   var videoFoldAt = null, videoFoldOpen = { at: null, open: false };
   function btn(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
@@ -58,6 +58,10 @@
   function mount(o) {
     var box = o.root.querySelector('[data-state="open"]');
     var room = null, you = null, F = null, frameRole = null, online = true, ended = false, stageOn = false;
+    // The moves only a room in person allows (research/inroom): a calm screen
+    // the leader turns on, a step put away by this person alone, and the page
+    // this device keeps from what its person did (MyPage).
+    var calmEl = null, calmTick = null, leftNeighbor = null, pageRec = null, wasInPerson = false;
     var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
@@ -102,7 +106,7 @@
     var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, key: o.key || undefined, on: {
       welcome: function (m) { you = m.you; mine = m.mine; placeSent = null; },
       room: function (r) {
-        room = r; if (r.on) ended = false; linkUp(r.link); zoomAssign(); draw();
+        room = r; if (r.on) ended = false; if (r.inperson) wasInPerson = true; linkUp(r.link); zoomAssign(); draw(); keepPage(); drawCalm();
         if (r.on && r.host === you && !rk) startRun();
         observe();
         // A session handed over from a cohort's run: Meet's activity is
@@ -123,7 +127,7 @@
       works: function (w) { works = w; observe(); drawNow(); },
       myWork: function (u) { myWork = u; if (!u) myWorkTab = false; drawNow(); },
       places: function (p) { places = p || []; if (F && F.current() === 'people') drawPeople(); },
-      wbMine: function (m) { wbMine = m; if (room && room.workbook && room.workbook.id === m.id) lastWb = { w: room.workbook, a: m.a }; drawNow(); },
+      wbMine: function (m) { wbMine = m; if (room && room.workbook && room.workbook.id === m.id) lastWb = { w: room.workbook, a: m.a }; keepPage(); drawNow(); },
       wbAll: function (all) {
         if (rk && rk.keeper.on() && window.SessionPlan && window.SessionPlan.answersTable) {
           RR.workbook(rk.rec, all.id, all.title, window.SessionPlan.answersTable(all), Date.now());
@@ -131,9 +135,10 @@
         } else keepAnswers(all);
       },
       talk: function (t) { roomDeck = t; drawNow(); drawTop(); drawSlides(); },
-      mine: function (m) { mine = m; drawNow(); },
+      mine: function (m) { mine = m; keepPage(); drawNow(); },
       ended: function () {
         endRun();
+        drawCalm(true);
         ended = true; roomDeck = null; mine = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
@@ -509,6 +514,7 @@
       var joining = !!o.stageHere && !ended;
       s.appendChild(el('h1', null, ended ? 'That session has ended.' : joining ? 'The session has not started yet.' : 'Teach this call together.'));
       if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
+      if (ended && wasInPerson) s.appendChild(pageRow());
       // Ended: the open room's invitation to use the tools in your own call
       // (ADDON-DESIGN.md, Words for the session in the call, rule 8).
       if (ended) { var own = el('p', 'small'); own.appendChild(out(W.endLink, W.endHref)); s.appendChild(own); }
@@ -716,7 +722,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -732,8 +738,92 @@
       if (newPart) { var scroller = pane.closest && pane.closest('.p2-body'); if (scroller) scroller.scrollTop = 0; }
       if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else { guestNow(pane); openDuring(pane, room.open, 'h2'); }
+      if (!host && room.inperson) pane.appendChild(pageRow());
       pane.appendChild(status);
       if (keepFocus) { var kf = pane.querySelector('[data-keep-focus="' + keepFocus + '"]'); if (kf && !kf.hidden) kf.focus(); }
+    }
+
+    // --------------------------------------------------------------
+    // Moves only a room in person allows (research/inroom)
+    // --------------------------------------------------------------
+
+    function store() { try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; } }
+    function keepRec() { return pageRec || (pageRec = window.MyPage.load(store(), o.code)); }
+    // What this person did, kept on this device alone: their answers (both
+    // rounds), the workbook they filled in, and the ideas they proposed.
+    function keepPage() {
+      var MP = window.MyPage;
+      if (!MP || !room || !room.on || !room.inperson || isHost()) return;
+      var rec = keepRec(), q = room.question, ch = false;
+      if (MP.noteTitle(rec, room.title)) ch = true;
+      if (mine && q && mine.id === q.id && mine.answer && MP.noteAnswer(rec, q, mine.answer)) ch = true;
+      if (mine && q && q.round === 2 && mine.id === q.id && mine.first && MP.noteAnswer(rec, q, mine.first, 1)) ch = true;
+      if (wbMine && room.workbook && wbMine.id === room.workbook.id && MP.noteWorkbook(rec, room.workbook, wbMine.a)) ch = true;
+      if (ch) MP.save(store(), rec);
+    }
+    function keepIdea(board, text) {
+      var MP = window.MyPage;
+      if (!MP || !room || !room.inperson || isHost()) return;
+      var rec = keepRec();
+      if (MP.noteIdea(rec, board, text)) MP.save(store(), rec);
+    }
+    function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    // The page is built here, from this device's own record, and handed over
+    // by the browser; nothing is sent anywhere.
+    function giveMyPage() {
+      var MP = window.MyPage, rec = keepRec(), date = today();
+      var res = MP.give({ document: document, URL: window.URL, Blob: window.Blob, open: function (u, t) { return window.open(u, t); }, later: function (f) { setTimeout(f, 4000); } }, MP.toMarkdown(rec, date), MP.fileName(date));
+      if (res.how === 'blocked') say('Your browser kept the page from opening.');
+    }
+    function pageRow() {
+      var row = el('div', 'actions open-mypage');
+      row.appendChild(btn('Your page from today', 'outline', giveMyPage));
+      return row;
+    }
+    // The leader's two calm moves, and their way back.
+    function inRoomMoves(part) {
+      var box = el('section', 'p2-group open-moves');
+      box.setAttribute('aria-label', 'In the room');
+      var looking = room.calm === true;
+      box.appendChild(btn(looking ? 'Phones back' : 'Look up', looking ? 'primary' : 'outline', function () { send({ t: 'lookup', on: !looking }); }));
+      var running = room.neighbor && room.neighbor.endsAt > Date.now();
+      if (running) {
+        box.appendChild(el('p', 'small', room.neighbor.prompt));
+        box.appendChild(btn('End Turn to your neighbor', 'outline', function () { send({ t: 'neighbor', clear: true }); }));
+      } else {
+        var f = el('form', 'open-add'), i = field('input', 'Turn to your neighbor and'); i.maxLength = 200;
+        var m = field('input', 'Minutes', '2'); m.type = 'number'; m.min = '1'; m.max = '30'; m.inputMode = 'numeric'; m.className = 'open-moves-min';
+        f.appendChild(i); f.appendChild(m);
+        var go = btn('Turn to your neighbor', 'outline', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
+        f.addEventListener('submit', function (e) { e.preventDefault(); if (!i.value.trim()) return; send({ t: 'neighbor', prompt: i.value, seconds: Math.max(1, Math.min(30, Number(m.value) || 2)) * 60 }); });
+        box.appendChild(f);
+      }
+      part.appendChild(box);
+    }
+    // A calm full screen on a phone: one word for Look up, or the prompt and
+    // a quiet count for Turn to your neighbor. It draws itself again from a
+    // local timer, so the phone says nothing to the room while it runs, and
+    // it never vibrates or flashes.
+    function drawCalm(gone) {
+      var c = gone || !RM || !room || isHost() || frameRole === 'host' ? null : RM.calm(room, Date.now(), leftNeighbor);
+      clearTimeout(calmTick);
+      if (!c) { if (calmEl) { calmEl.remove(); calmEl = null; } return; }
+      var key = c.kind + '|' + (c.prompt || '') + '|' + (c.text || '');
+      if (calmEl && calmEl.getAttribute('data-calm') === key) { if (c.kind === 'neighbor') calmTick = setTimeout(function () { drawCalm(); }, 500); return; }
+      if (calmEl) calmEl.remove();
+      calmEl = el('div', 'room-calm is-' + c.kind);
+      calmEl.setAttribute('data-calm', key);
+      calmEl.setAttribute('role', 'status');
+      if (c.kind === 'look') calmEl.appendChild(el('p', 'room-calm-word', c.word));
+      else {
+        calmEl.appendChild(el('p', 'room-calm-prompt', c.prompt));
+        calmEl.appendChild(el('p', 'room-calm-clock', c.text));
+        var leave = btn('Leave', 'outline', function () { leftNeighbor = c.key; drawCalm(); });
+        leave.classList.add('room-calm-leave');
+        calmEl.appendChild(leave);
+        calmTick = setTimeout(function () { drawCalm(); }, 500);
+      }
+      document.body.appendChild(calmEl);
     }
     function bars(pane) {
       var q = room.question, r = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {});
@@ -1599,7 +1689,11 @@
       var acts = kind === 'question' && q && !q.open
         ? (q.kind !== 'sort' ? [{ id: 'again', label: 'Ask it again' }] : [])
         : kind !== (SHOW_KIND[room.show] || null) ? [] : K.actions(kind, st).filter(function (a) { return !(kind === 'question' && a.id === 'close'); });
+      // In a room in person, a question asked can go round again: the same
+      // question as round two, with round one's answers kept.
+      if (kind === 'question' && q && room.inperson && q.round !== 2 && q.kind !== 'sort' && ['choice', 'multi', 'scale'].indexOf(q.kind) >= 0) acts = acts.filter(function (a) { return a.id !== 'again'; }).concat([{ id: 'ask-again', label: 'Ask again' }]);
       C.actions(acts, function (id) {
+        if (id === 'ask-again') return send({ t: 'again' });
         if (id === 'again') return send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: !!q.reveal, seeAfter: !!q.seeAfter });
         if (id === 'back') return back();
         if (id === 'forward' && list[at + 1]) return send({ t: 'go', at: list[at + 1].slide, shown: list[at + 1].shown });
@@ -1679,6 +1773,7 @@
       if (room.breakout) breakoutHost(part);
       else if (room.groups) groupsNow(part, true);
       if (room.clock && A.timeLeft(room.clock.endsAt, Date.now()) != null) part.appendChild(btn('Stop the clock', 'outline', function () { send({ t: 'clock', seconds: 0 }); }));
+      if (room.inperson) inRoomMoves(part);
       if (pnow) openDuring(part, pnow.open, 'h3');
       // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
@@ -1761,7 +1856,7 @@
         var f = el('form', 'open-add'), i = field('input', R.isQuestions(room.board) ? 'Ask a question' : 'Propose an idea'); i.maxLength = 280;
         f.appendChild(i); f.appendChild(btn('Propose', 'outline', function () { f.requestSubmit(); }));
         f.lastChild.type = 'submit';
-        f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) send({ t: 'note', text: i.value }); i.value = ''; });
+        f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) { keepIdea(room.board, i.value); send({ t: 'note', text: i.value }); } i.value = ''; });
         pane.appendChild(f);
         return noteList(pane, false);
       }
@@ -1770,6 +1865,8 @@
     function answer(pane) {
       var q = room.question, a = mine && mine.id === q.id ? mine.answer : null;
       pane.appendChild(el('h2', null, q.prompt));
+      // Round two: this person's own first answer stays beside the new one.
+      if (RM) { var own = RM.ownRounds(room, mine); if (own.length) { var ol = el('ul', 'open-rounds'); own.forEach(function (r) { var li = el('li'); li.appendChild(el('span', null, r.label)); li.appendChild(el('strong', null, r.text)); ol.appendChild(li); }); pane.appendChild(ol); } }
       var kind = q.kind;
       // The results, once revealed, or once this person has answered a
       // question that lets each person see the answers after answering.

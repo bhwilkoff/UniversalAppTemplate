@@ -115,6 +115,22 @@
     var b = document.querySelector('[data-stage-rooms-open]');
     if (b) b.addEventListener('click', function () { try { Promise.resolve(stageClient.loadSidePanel()).catch(function () {}); } catch (e) {} });
   })();
+  var moveTick = null;
+  // Round one beside round two, by share, with no names.
+  function drawRounds(r) {
+    $('[data-rounds-prompt]').textContent = r.prompt;
+    var ul = $('[data-rounds-list]'); ul.replaceChildren();
+    ul.classList.add('counted');
+    r.rows.forEach(function (row) {
+      var li = el('li');
+      li.appendChild(el('span', 'label', row.label));
+      [['one', row.one, row.countOne], ['two', row.two, row.countTwo]].forEach(function (x) {
+        var bar = el('span', 'bar is-' + x[0]); bar.style.setProperty('--share', x[1] + '%');
+        li.appendChild(bar); li.appendChild(el('span', 'count', String(x[2])));
+      });
+      ul.appendChild(li);
+    });
+  }
   function draw() {
     fitSoon();
     root.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== view.mode; });
@@ -130,7 +146,7 @@
     // live app or website covers the part line (found after Week 2).
     var leaderClock = !!(part && part.key === 'clock' && part.endsAt) && view.mode !== 'studio' && view.mode !== 'part';
     $('[data-leader-clock]').hidden = !leaderClock;
-    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || !part);
+    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || view.mode === 'rounds' || view.mode === 'calm' || view.mode === 'neighbor' || !part);
     if (view.mode === 'slides') drawSlide(view.slides);
     drawLinks(view.mode === 'slides' ? view.slides.links : null);
     drawAsk();
@@ -256,6 +272,15 @@
         : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
       hideWhileWriting();
     } else { drawDots(null); drawSort(null); }
+    if (view.mode === 'rounds') drawRounds(view.rounds);
+    // Look up and Turn to your neighbor: the clock redraws itself each half second, saying nothing to the room.
+    clearTimeout(moveTick);
+    if (view.mode === 'calm') $('[data-calm-word]').textContent = view.word;
+    if (view.mode === 'neighbor') {
+      $('[data-neighbor-prompt]').textContent = view.prompt;
+      $('[data-neighbor-clock]').textContent = view.text;
+      if (roomPage) moveTick = setTimeout(function () { roomDraw(); }, 500);
+    }
     if (view.mode === 'rooms') drawRooms(view.rooms);
     if (view.mode === 'path') {
       var pr = $('[data-path-rows]'); pr.replaceChildren();

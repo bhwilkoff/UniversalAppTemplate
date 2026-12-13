@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261212r1">
+  <link rel="stylesheet" href="/assets/site.css?v=20261212r2">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
   <link rel="stylesheet" href="/assets/rooms-view.css?v=20261209mc">
   <!-- Diagnostics for building and testing, off unless switched on for a call (tools/diag.sh). First, so it hears everything. -->
@@ -102,6 +102,16 @@
           <input aria-label="Propose an idea" placeholder="Propose an idea" maxlength="280" autocomplete="off">
           <button class="stage-send" type="submit">Propose</button>
         </form>
+      </div>
+      <div class="stage-body stage-rounds" data-view="rounds" hidden>
+        <h1 class="stage-title" data-rounds-prompt></h1>
+        <p class="stage-rounds-key"><span class="is-first">First</span><span class="is-second">Second</span></p>
+        <ul class="stage-choices stage-rounds-list" data-rounds-list></ul>
+      </div>
+      <div class="stage-calm is-look" data-view="calm" hidden><p class="stage-calm-word" data-calm-word></p></div>
+      <div class="stage-calm is-neighbor" data-view="neighbor" hidden>
+        <p class="stage-calm-prompt" data-neighbor-prompt></p>
+        <p class="stage-calm-clock" data-neighbor-clock role="timer"></p>
       </div>
       <div class="stage-app" data-view="page" hidden><div class="stage-app-frame" data-page-frame></div></div>
       <div class="stage-app stage-video" data-view="video" hidden><div class="stage-app-frame vt-frame" data-video-frame></div></div>
@@ -238,7 +248,7 @@
     </section>
   </main>
   <script src="https://www.gstatic.com/meetjs/addons/1.2.0/meet.addons.js" defer></script>
-  <script src="/assets/panel-controls.js?v=20261210j1" defer></script>
+  <script src="/assets/panel-controls.js?v=20261212m1" defer></script>
   <script src="/assets/vendor/deck-kit.js?v=20261112v" defer></script>
   <script src="/assets/addon-config.js" defer></script>
   <script src="/assets/live-lib.js?v=20261209f4" defer></script>
@@ -259,7 +269,8 @@
   <script src="/assets/room-posts-lib.js?v=20261209zb" defer></script>
   <script src="/assets/room-sends-lib.js?v=20261209zh" defer></script>
   <script src="/assets/room-screen-lib.js?v=20261211r1" defer></script>
-  <script src="/assets/room-lib.js?v=20261212r6" defer></script>
+  <script src="/assets/room-moves-lib.js?v=20261212m1" defer></script>
+  <script src="/assets/room-lib.js?v=20261212r7" defer></script>
   <script src="/assets/room-client.js?v=20261209f4b" defer></script>
   <script src="/assets/coach-lib.js?v=20261210p1" defer></script>
   <script src="/assets/coach.js?v=20261112x" defer></script>
@@ -271,7 +282,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
   <script src="/assets/video-stage.js?v=20261210n2" defer></script>
-  <script src="/assets/addon-stage.js?v=20261211o1" defer></script>
+  <script src="/assets/addon-stage.js?v=20261212m1" defer></script>
   <script src="/assets/zoom-immersive.js?v=20261210c1" defer></script>
 </body>
 </html>

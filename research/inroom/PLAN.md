@@ -21,3 +21,21 @@ See README.md.
 2. Size: build for about 150 now; slim broadcast and load test later (milestone 3).
 3. Photos to the board: the leader's own Drive.
 4. Follow-up: people download or save their own content at the end; no email collection at all.
+
+## Queue (newest first; the loop reads this before its own list)
+
+### 1. Controls on a second device (Ben, December 12, 2026, 8:15 PM)
+Ben: "since you'd likely be presenting by mirroring your screen from a computer or iPad, I'd like to be able to control the session from a second device (I.e., the sidebar controls are on my phone while the presentation is being displayed from my computer). If we need to write a native app to do that, I'm okay to go down that route."
+
+Design (no native app needed; web page plus Screen Wake Lock):
+- The computer or iPad shows only `/stage/` full screen (what is mirrored). It never shows the controls or the host key.
+- The phone is a second leader device. Pairing: from the leader's controls (or from the first device that holds the key), "Pair a phone" asks the Worker for a one-time pairing token (random, valid 90 seconds, single use, stored hashed); the phone opens `/room/?<code>&in=room#pair=<token>`. The Worker, on a socket carrying a valid token, marks that device's pid as a leader (the pid is derived from a secret kept on the phone, so reconnects after the phone locks keep the role). The token is useless after one use, so a photo of it on a mirrored screen is harmless after 90 seconds or one use.
+- Alternative start: the phone starts the room itself (opens the session from Drive in /plan/ on the phone, Run in the room, and then only the computer opens `/stage/?<code>` by typing the short code; no key ever on the computer).
+- The phone controller at 375px: Next, Back, Reveal, Ask again, Look up, the clock, Remove; Wake Lock; reconnect on unlock.
+- Why not native: a web page already gets sockets, Wake Lock (iOS 16.4 and later), and reconnect. A native app earns its place only for hardware clicker keys, background audio-grade persistence, or lock-screen controls; revisit after a real phone test.
+- Tests: the second device is refused without a valid token; a token works once; a token expires; an attendee cannot mint one; the paired phone can start, claim, and hand but a plain attendee cannot (negative controls).
+
+### 2. A shorter room code
+See ROOM-CODE.md: four characters, no vowels, no look-alikes; refuse misses per address.
+
+### 3. First room-only moves (builder running): answer-talk-answer-again, turn to your neighbor, look up, your page from today.

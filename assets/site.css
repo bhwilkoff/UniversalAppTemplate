@@ -4952,3 +4952,24 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .sort-results-row { grid-template-columns: minmax(0, 1fr) repeat(var(--piles), minmax(4.6em, 5.6em)); }
 .sort-results-pile { overflow-wrap: normal; word-break: normal; font-size: 0.8em; }
 .stage-sort .sort-results-row { grid-template-columns: minmax(8em, 1.6fr) repeat(var(--piles), minmax(3em, 1fr)); }
+
+/* The moves only a room in person allows (research/inroom). Look up and Turn
+   to your neighbor are one flat ground in which nothing moves or flashes. */
+.room-calm, .stage-calm { display: grid; place-content: center; justify-items: center; gap: 4vmin; padding: 6vmin; text-align: center; background: var(--night); color: var(--night-ink); }
+.room-calm { position: fixed; inset: 0; z-index: 2000; }
+.stage-calm { position: fixed; inset: 0; z-index: 5; }
+.stage-calm[hidden] { display: none; }
+.room-calm-word, .stage-calm-word { margin: 0; font-size: clamp(3rem, 18vmin, 10rem); font-weight: 680; line-height: 1; }
+.room-calm-prompt, .stage-calm-prompt { margin: 0; max-width: 24ch; font-size: clamp(1.4rem, 6vmin, 3.5rem); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.room-calm-clock, .stage-calm-clock { margin: 0; font-size: clamp(4rem, 26vmin, 14rem); font-weight: 680; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.room-calm-leave { color: var(--night-ink); border-color: var(--night-muted); background: transparent; }
+.open-rounds { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-1); }
+.open-rounds li { display: flex; gap: var(--space-3); align-items: baseline; justify-content: space-between; }
+.open-rounds li span { color: var(--muted); }
+.open-moves-min { max-width: 6rem; }
+.stage-rounds-key { display: flex; gap: 3vmin; margin: 0; font-size: clamp(1rem, 2.6vmin, 1.6rem); font-weight: 600; }
+.stage-rounds-key span::before { content: ""; display: inline-block; width: 1.6em; height: 0.5em; margin-right: 0.5em; border-radius: 999px; vertical-align: middle; }
+.stage-rounds-key .is-first::before { background: var(--edge); }
+.stage-rounds-key .is-second::before { background: var(--accent); }
+.stage-rounds-list li { grid-template-columns: minmax(0, 1fr) auto; }
+.stage-rounds-list .bar.is-one::after { background: var(--edge); }

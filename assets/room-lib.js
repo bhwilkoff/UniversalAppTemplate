@@ -371,6 +371,13 @@
     var rc = roomCallView(room, c.breakout, A);
     if (rc) return rc;
     if (!room.on) return { mode: 'roomwelcome', part: null, waiting: true, title: '', host: '' };
+    // A room in person (research/inroom): Look up and Turn to your neighbor
+    // take the whole stage, and a second round shows beside the first.
+    var moves = root.RoomMoves || (typeof require === 'function' ? require('./room-moves-lib.js') : null);
+    var calmed = moves && moves.projector(room, Date.now());
+    if (calmed) return Object.assign({ part: null }, calmed);
+    var both = moves && moves.rounds(room);
+    if (both && room.show === 'question') return { mode: 'rounds', part: null, rounds: both };
     if (room.show === 'rooms' && room.breakout) return roomsStage(room.breakout, c.rooms || null, Date.now(), root.RoomsViewLib || c.roomsView || null, root.BreakoutsLib || c.breakouts || null);
     if (room.show === 'slides' && c.talk) return { mode: 'slides', part: part, slides: { text: c.talk, at: room.at, shown: room.shown } };
     // Pick for discussion: one answer the host put up, with no name, on the

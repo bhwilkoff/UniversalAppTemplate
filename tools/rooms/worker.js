@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -469,6 +469,8 @@ export class Room extends DurableObject {
       if (me.pid === this.room.host && me.role !== 'projector') this.room.hostLeft = null;
       const a = this.room.answers[me.pid], q = this.room.question;
       this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null });
+      const own = this.seal && this.seal.inperson ? mineOf(this.room, me.pid) : null;
+      if (own && own.first) this.send(ws, { t: 'mine', mine: own });
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
       this.send(ws, { t: 'room', room: this.pubFor(me) });
@@ -546,7 +548,7 @@ export class Room extends DurableObject {
     const pids = new Set(here.people.map((p) => p.id));
     const codes = breakoutCodes(this.room);
     const room = me.role === 'breakout' ? roomOfCode(this.room, me.from) : null;
-    const did = apply(this.room, { pid: me.pid, name: me.name, lead: me.lead === true, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean), linked: !!this.liveLink(), keyed: !!(this.seal && this.seal.keyHash) });
+    const did = apply(this.room, { pid: me.pid, name: me.name, lead: me.lead === true, hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean), linked: !!this.liveLink(), keyed: !!(this.seal && this.seal.keyHash), inperson: !!(this.seal && this.seal.inperson) });
     if (did.error) return this.send(ws, { t: 'error', text: did.error });
     if (m.t === 'groups') await this.relink(codes, breakoutCodes(this.room));
     if (m.t === 'start') { try { await this.ctx.storage.delete('ready'); } catch (e) { /* storage refused */ } }
