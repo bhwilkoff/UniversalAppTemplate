@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -189,7 +189,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.room = blank();
     this.timer = null; this.saveTimer = null; this.floats = []; this.floatTimer = null; this.dirty = false; this.alarmAt = 0;
-    this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.photosDirty = false; this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.drawnDirty = false; this.watchTimer = null; this.seal = null;
+    this.photoSent = new WeakMap(); this.roomSent = new WeakMap(); this.shownSent = new WeakMap(); this.photosDirty = false; this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.drawnDirty = false; this.watchTimer = null; this.seal = null;
     // A room lasts one call, so storage only carries it across a restart. When
     // storage refuses (seen November 23, 2026: every room with saved state threw
     // 1101 on waking, and the whole call lost its room), the room goes on from
@@ -404,7 +404,21 @@ export class Room extends DurableObject {
   // The host's own panel and stage hear everything; a projector, even on the
   // host's computer, is everyone's view.
   isHostSocket(who) { return who.pid === this.room.host && who.role !== 'projector'; }
-  pubFor(who, full) { full = full || this.pub(); return this.seal && this.seal.inperson && !this.isHostSocket(who) ? anonymous(full) : full; }
+  pubFor(who, full) {
+    full = full || this.pub();
+    if (!(this.seal && this.seal.inperson) || this.isHostSocket(who)) return full;
+    return this.isAttendeePhone(who) ? this.slimOf(anonymous(full), who.pid) : anonymous(full);
+  }
+  // An attendee's phone in a room in person: a panel that is not a leader's
+  // device. Stages, projectors, watchers, breakouts, and leaders keep the full
+  // anonymous view; Meet and Zoom rooms are never in person, so never slim.
+  isAttendeePhone(who) { return !!(this.seal && this.seal.inperson) && who.role === 'panel' && who.lead !== true && !this.isHostSocket(who); }
+  // The slim view for one phone: its stage pid is added so it can tell it is up.
+  slimOf(anon, pid) {
+    const v = slim(anon), st = anon.stages || [];
+    if (pid && st.includes(pid) && st[0] !== pid) v.stages = [st[0], pid];
+    return v;
+  }
   // Who has Human Shaped open in each room's call, and in this one.
   presence() {
     const rooms = {}, main = [];
@@ -431,7 +445,9 @@ export class Room extends DurableObject {
   }
   flush() {
     const full = this.pub(), out = JSON.stringify({ t: 'room', room: full });
-    const anon = this.seal && this.seal.inperson ? JSON.stringify({ t: 'room', room: anonymous(full) }) : out;
+    const anonRoom = this.seal && this.seal.inperson ? anonymous(full) : null;
+    const anon = anonRoom ? JSON.stringify({ t: 'room', room: anonRoom }) : out;
+    const slimBody = anonRoom ? JSON.stringify({ t: 'room', room: this.slimOf(anonRoom, null) }) : null, stagesOn = anonRoom ? anonRoom.stages || [] : [];
     const words = hostAnswers(this.room), works = hostWorks(this.room), now = Date.now();
     const rooms = this.room.breakout ? hostRooms(this.room, this.presence()) : null;
     const places = hostPlaces(this.room, this.presence());
@@ -444,7 +460,12 @@ export class Room extends DurableObject {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
       const host = this.isHostSocket(s.who);
-      try { s.ws.send(host ? out : anon); } catch (e) { /* it has gone */ }
+      if (!host && slimBody && this.isAttendeePhone(s.who)) {
+        const body = stagesOn.includes(s.who.pid) && stagesOn[0] !== s.who.pid ? JSON.stringify({ t: 'room', room: this.slimOf(anonRoom, s.who.pid) }) : slimBody;
+        // A phone is sent nothing when its view has not changed; every flush
+        // is at least 150 ms after the last, so a burst is one message.
+        if (this.roomSent.get(s.ws) !== body) { this.roomSent.set(s.ws, body); try { s.ws.send(body); } catch (e) { /* it has gone */ } }
+      } else try { s.ws.send(host ? out : anon); } catch (e) { /* it has gone */ }
       if (rooms && host) this.send(s.ws, { t: 'rooms', rooms });
       if (words && host) this.send(s.ws, Object.assign({ t: 'words' }, words));
       if (works && host) this.send(s.ws, Object.assign({ t: 'works' }, works));
@@ -614,7 +635,7 @@ export class Room extends DurableObject {
       if (this.room.tables && this.isHostSocket(me)) this.send(ws, { t: 'tablesHost', tables: hostTables(this.room) });
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
-      this.send(ws, { t: 'room', room: this.pubFor(me) });
+      { const body = JSON.stringify({ t: 'room', room: this.pubFor(me) }); this.roomSent.delete(ws); if (this.isAttendeePhone(me)) this.roomSent.set(ws, body); try { ws.send(body); } catch (e) { /* it has gone */ } }
       this.photoSent.delete(ws); this.shownSent.delete(ws); this.sendPhotos();
       const isHost = this.isHostSocket(me);
       const words = hostAnswers(this.room);

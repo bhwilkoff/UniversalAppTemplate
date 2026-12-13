@@ -99,6 +99,23 @@ export function anonymous(pub) {
   return out;
 }
 
+// What an attendee's phone is sent in a room in person (research/inroom,
+// LIMITS.md): the anonymous view cut to what its screen draws for the moment
+// on. No list of people (the count stays in `here`), no ideas or board prompt
+// except on the board moment, no session goals, and a model's shared state
+// only on the page moment. Keys stay, emptied, so the page reads the same
+// shape. `stages` is cut to its first entry; the worker adds the phone's own.
+export function slim(pub) {
+  const out = Object.assign({}, pub), show = pub.show;
+  out.people = [];
+  out.goals = []; out.purpose = ''; out.when = '';
+  if (show !== 'board') { out.notes = []; out.board = ''; }
+  if (show !== 'page') out.mstate = null;
+  out.stages = (pub.stages || []).slice(0, 1);
+  delete out.link; delete out.short; delete out.projectors;
+  return out;
+}
+
 function text(v, n) { return String(v == null ? '' : v).replace(/\u0000/g, '').slice(0, n); }
 // The session's call time (ADDON-DESIGN.md, E5): an ISO time, or nothing.
 function whenOf(v) { const t = Date.parse(typeof v === 'string' ? v.slice(0, 40) : ''); return isFinite(t) ? new Date(t).toISOString() : ''; }

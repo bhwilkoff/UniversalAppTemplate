@@ -1,0 +1,29 @@
+# A separate deployment of the rooms Worker for load tests only
+# (research/inroom/LOADTEST.md). Its own name, so its Durable Objects are its
+# own and no real room is touched. Deploy from the repository root with:
+#   tools/cf.sh wrangler --dir tools/rooms --config wrangler.test.toml deploy
+name = "humanshaped-rooms-test"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[vars]
+# Only the load tool's own origin: no real site may use this Worker.
+ORIGINS = "https://loadtest.humanshaped.test"
+BLOCKED_REPOS = ""
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "DIAG"
+class_name = "Diag"
+
+[[migrations]]
+tag = "test-v1"
+new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "test-v2"
+new_sqlite_classes = ["Diag"]
