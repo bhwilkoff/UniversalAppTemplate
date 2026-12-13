@@ -1,0 +1,766 @@
+{
+  "assets/addon-lib.js": {
+    "hash": "79f82e3f4ce3",
+    "stamp": "20261211f3"
+  },
+  "assets/addon-stage.js": {
+    "hash": "95c5f2ba9e9a",
+    "stamp": "20261212u2"
+  },
+  "assets/addon.js": {
+    "hash": "f765c435939b",
+    "stamp": "20261211n1"
+  },
+  "assets/admin-lib.js": {
+    "hash": "1af109fac1e3",
+    "stamp": "20261022j"
+  },
+  "assets/admin-page.js": {
+    "hash": "b1aa12a24157",
+    "stamp": "20261022j"
+  },
+  "assets/admin-person.js": {
+    "hash": "cde041017064",
+    "stamp": "20261208e"
+  },
+  "assets/admin.js": {
+    "hash": "cdf0e3692ac5",
+    "stamp": "20261022j"
+  },
+  "assets/announcements.js": {
+    "hash": "b377d5750523",
+    "stamp": "20261112b"
+  },
+  "assets/apple-touch-icon.png": {
+    "hash": "b0a846bc4014",
+    "stamp": "20261006q"
+  },
+  "assets/apps-lib.js": {
+    "hash": "a6b5a75cc2d9",
+    "stamp": "20261118b"
+  },
+  "assets/apps-mine.js": {
+    "hash": "86226795e8a7",
+    "stamp": "20261208e"
+  },
+  "assets/apps.js": {
+    "hash": "baad202a1466",
+    "stamp": "20261208d"
+  },
+  "assets/asks-lib.js": {
+    "hash": "85e0320be2ca",
+    "stamp": "20261023m"
+  },
+  "assets/asks.js": {
+    "hash": "cf71f83c63c5",
+    "stamp": "20261209f4"
+  },
+  "assets/board-lib.js": {
+    "hash": "d83cce866d2e",
+    "stamp": "20261209m"
+  },
+  "assets/board-pages-lib.js": {
+    "hash": "415df128f1c3",
+    "stamp": "20261022a"
+  },
+  "assets/board-pages.js": {
+    "hash": "6c916a287710",
+    "stamp": "20261211q1"
+  },
+  "assets/board-room.js": {
+    "hash": "de069c4b4d8f",
+    "stamp": "20261210d"
+  },
+  "assets/board-save.js": {
+    "hash": "401eb5f982fd",
+    "stamp": "20261124j"
+  },
+  "assets/board-templates-lib.js": {
+    "hash": "e652dba528fc",
+    "stamp": "20261208b"
+  },
+  "assets/board-tools.js": {
+    "hash": "bff69f0cd99b",
+    "stamp": "20261124i"
+  },
+  "assets/board.js": {
+    "hash": "e3de73ef1b69",
+    "stamp": "20261210d"
+  },
+  "assets/breakouts-lib.js": {
+    "hash": "613f8aa0f606",
+    "stamp": "20261209mc"
+  },
+  "assets/breakouts.js": {
+    "hash": "2c3e4b0a89fa",
+    "stamp": "20261211n1"
+  },
+  "assets/builder-lib.js": {
+    "hash": "e5376ac3fb32",
+    "stamp": "20261022a"
+  },
+  "assets/calendar-lib.js": {
+    "hash": "1ae077b23cb2",
+    "stamp": "20261209za"
+  },
+  "assets/card.js": {
+    "hash": "7de75d59c889",
+    "stamp": "20261208e"
+  },
+  "assets/chat-lib.js": {
+    "hash": "d0d0da18f3b8",
+    "stamp": "20261208e"
+  },
+  "assets/chat-view.js": {
+    "hash": "b15a1cc48038",
+    "stamp": "20261204id"
+  },
+  "assets/class-channel.js": {
+    "hash": "58dc9ca4cbd0",
+    "stamp": "20261107a"
+  },
+  "assets/coach-lib.js": {
+    "hash": "8f1cfe1474c2",
+    "stamp": "20261210p1"
+  },
+  "assets/coach.js": {
+    "hash": "1efd0b45c15b",
+    "stamp": "20261112x"
+  },
+  "assets/code-runner.js": {
+    "hash": "40bdb89d4cc6",
+    "stamp": "20261022j"
+  },
+  "assets/cohort-files-lib.js": {
+    "hash": "294ed895dfb0",
+    "stamp": "20261111i"
+  },
+  "assets/cohort-files.js": {
+    "hash": "2f19e45a850e",
+    "stamp": "20261208e"
+  },
+  "assets/cohort-lib.js": {
+    "hash": "64195ef10a64",
+    "stamp": "20261209h1b"
+  },
+  "assets/cohort-nav.js": {
+    "hash": "cde7310e1d8b",
+    "stamp": "20261107a"
+  },
+  "assets/cohort-room.js": {
+    "hash": "c8004bcc18cd",
+    "stamp": "20261210k2"
+  },
+  "assets/cohort-watch.js": {
+    "hash": "8ed4d35b17af",
+    "stamp": "20261022y"
+  },
+  "assets/cohort.js": {
+    "hash": "8d3f7b65fbea",
+    "stamp": "20261209f4"
+  },
+  "assets/cohorts.js": {
+    "hash": "20cbbf97e8eb",
+    "stamp": "20261128a"
+  },
+  "assets/community.js": {
+    "hash": "6217224a0f9e",
+    "stamp": "20261022a"
+  },
+  "assets/consent.js": {
+    "hash": "3991f724896f",
+    "stamp": "20261208e"
+  },
+  "assets/credential-check.js": {
+    "hash": "9252396dfa3a",
+    "stamp": "20261021a"
+  },
+  "assets/credential-lib.js": {
+    "hash": "82b25b6b77c4",
+    "stamp": "20261022j"
+  },
+  "assets/credential.js": {
+    "hash": "5f4f9aac7f70",
+    "stamp": "20261022a"
+  },
+  "assets/curriculum-lib.js": {
+    "hash": "d90a75205963",
+    "stamp": "20261209h1b"
+  },
+  "assets/curriculum-seed.js": {
+    "hash": "8ee2d7adbbb8",
+    "stamp": "20261107a"
+  },
+  "assets/deck-pictures.js": {
+    "hash": "c2922955efcb",
+    "stamp": "20261127a"
+  },
+  "assets/diag.js": {
+    "hash": "1ba75a6aafd7",
+    "stamp": "20261130j"
+  },
+  "assets/discussions.js": {
+    "hash": "ca3692ffd9f1",
+    "stamp": "20261208e"
+  },
+  "assets/exchange-drive.js": {
+    "hash": "14cf1937af36",
+    "stamp": "20261204rr"
+  },
+  "assets/exchange-lib.js": {
+    "hash": "a18f4f7dac7a",
+    "stamp": "20261107a"
+  },
+  "assets/exchange-list.js": {
+    "hash": "9a0d0a37831e",
+    "stamp": "20261022d"
+  },
+  "assets/exchange-new.js": {
+    "hash": "e2c34077ab61",
+    "stamp": "20261107a"
+  },
+  "assets/exchange-recorder.js": {
+    "hash": "08965a7a0177",
+    "stamp": "20261022a"
+  },
+  "assets/exchange.js": {
+    "hash": "450d90c0b17b",
+    "stamp": "20261022a"
+  },
+  "assets/favicon.svg": {
+    "hash": "3ea553cb9d3c",
+    "stamp": "20261006q"
+  },
+  "assets/feedback-lib.js": {
+    "hash": "900f2aa21219",
+    "stamp": "20261204mf"
+  },
+  "assets/followup-lib.js": {
+    "hash": "2b75cb0ebac2",
+    "stamp": "20261107a"
+  },
+  "assets/github-block.js": {
+    "hash": "6098ba9f111a",
+    "stamp": "20261107a"
+  },
+  "assets/github-public.js": {
+    "hash": "d5272f6d48cb",
+    "stamp": "20261211a"
+  },
+  "assets/github-token.js": {
+    "hash": "5dc6d756b7b2",
+    "stamp": "20261106b"
+  },
+  "assets/guide.js": {
+    "hash": "8d61706a4602",
+    "stamp": "20261023b"
+  },
+  "assets/home.js": {
+    "hash": "8ead371e21a3",
+    "stamp": "20261208d"
+  },
+  "assets/hub-config.js": {
+    "hash": "a433b8637458",
+    "stamp": "20261211h1"
+  },
+  "assets/hub.js": {
+    "hash": "68bec531442f",
+    "stamp": "20261208e"
+  },
+  "assets/icons.svg": {
+    "hash": "044109d6e4b4",
+    "stamp": "20261204id"
+  },
+  "assets/kinetic-kit.js": {
+    "hash": "ab34111c39b2",
+    "stamp": "20261130p"
+  },
+  "assets/leader-calendar.js": {
+    "hash": "37cc3bec1f9b",
+    "stamp": "20261209za"
+  },
+  "assets/learner-glance.js": {
+    "hash": "9dd2303cad6a",
+    "stamp": "20261209h3"
+  },
+  "assets/live-lib.js": {
+    "hash": "7235b73d9f70",
+    "stamp": "20261209f4"
+  },
+  "assets/meet-attendance-lib.js": {
+    "hash": "98e2c30a71a6",
+    "stamp": "20261209x"
+  },
+  "assets/meet-presence.js": {
+    "hash": "3811c6044242",
+    "stamp": "20261209x"
+  },
+  "assets/model-modes.js": {
+    "hash": "b1ba3e070069",
+    "stamp": "20261203cv"
+  },
+  "assets/model-picker.js": {
+    "hash": "f7e1bcfe6ffe",
+    "stamp": "20261209zb"
+  },
+  "assets/moment-feedback-lib.js": {
+    "hash": "ccffd77fab48",
+    "stamp": "20261204m2"
+  },
+  "assets/moment-feedback.js": {
+    "hash": "2bfb4e52be55",
+    "stamp": "20261204m2"
+  },
+  "assets/my-drive.js": {
+    "hash": "ee11df225d9e",
+    "stamp": "20261212p1"
+  },
+  "assets/my-page-lib.js": {
+    "hash": "04895bd0aeee",
+    "stamp": "20261212u2"
+  },
+  "assets/og.png": {
+    "hash": "7fe3499a4ebd",
+    "stamp": "20261208"
+  },
+  "assets/open-room.js": {
+    "hash": "8ed315e32958",
+    "stamp": "20261212u2"
+  },
+  "assets/panel-controls.js": {
+    "hash": "462d95f9e951",
+    "stamp": "20261212u2"
+  },
+  "assets/panel-frame.js": {
+    "hash": "af69c3191772",
+    "stamp": "20261209h3"
+  },
+  "assets/panel-words.js": {
+    "hash": "2287bc473bf0",
+    "stamp": "20261212z1"
+  },
+  "assets/part-card-lib.js": {
+    "hash": "844b99242143",
+    "stamp": "20261209h3"
+  },
+  "assets/part-card.js": {
+    "hash": "689770739812",
+    "stamp": "20261211h4"
+  },
+  "assets/path-marks.js": {
+    "hash": "e03a8d426cf1",
+    "stamp": "20261107n"
+  },
+  "assets/photo-lib.js": {
+    "hash": "23ab70d0ce7b",
+    "stamp": "20261212p1"
+  },
+  "assets/pick-list.js": {
+    "hash": "c2621da3e03e",
+    "stamp": "20261204fx"
+  },
+  "assets/plan-calendar.js": {
+    "hash": "1a64aa6ddf0c",
+    "stamp": "20261209e1g"
+  },
+  "assets/plan.js": {
+    "hash": "766433b3aed4",
+    "stamp": "20261212u2"
+  },
+  "assets/platform.js": {
+    "hash": "a239ac702861",
+    "stamp": "20261210z7"
+  },
+  "assets/pptx-import-lib.js": {
+    "hash": "dbce4563efdc",
+    "stamp": "20261203c"
+  },
+  "assets/pptx-import.js": {
+    "hash": "de64ff8cd6c6",
+    "stamp": "20261211q1"
+  },
+  "assets/prework-lib.js": {
+    "hash": "99b2f848e3a9",
+    "stamp": "20261209e4"
+  },
+  "assets/principles-lib.js": {
+    "hash": "6018123d657f",
+    "stamp": "20261006i"
+  },
+  "assets/principles-page.js": {
+    "hash": "966a95a6165d",
+    "stamp": "20261006i"
+  },
+  "assets/principles.js": {
+    "hash": "1a003273d9d6",
+    "stamp": "20261005c"
+  },
+  "assets/projector-lib.js": {
+    "hash": "c4f074a7f42f",
+    "stamp": "20261212p1"
+  },
+  "assets/projector.css": {
+    "hash": "9f5d60725390",
+    "stamp": "20261212u2"
+  },
+  "assets/pulse-lib.js": {
+    "hash": "9e52b321a616",
+    "stamp": "20261212u1"
+  },
+  "assets/question-bank.js": {
+    "hash": "4bad570a90a9",
+    "stamp": "20261022j"
+  },
+  "assets/question-view.js": {
+    "hash": "8b60c005c47d",
+    "stamp": "20261212u2"
+  },
+  "assets/react-lib.js": {
+    "hash": "c7b4168d2947",
+    "stamp": "20261107a"
+  },
+  "assets/record-lib.js": {
+    "hash": "680c611f2e9a",
+    "stamp": "20261204rr"
+  },
+  "assets/record.js": {
+    "hash": "5b763afb49be",
+    "stamp": "20261204rr"
+  },
+  "assets/reminders-lib.js": {
+    "hash": "66748869b7a4",
+    "stamp": "20261209sv"
+  },
+  "assets/render.js": {
+    "hash": "258555f6b421",
+    "stamp": "20261118b"
+  },
+  "assets/replay-lib.js": {
+    "hash": "11c373126eb8",
+    "stamp": "20261204mf"
+  },
+  "assets/room-client.js": {
+    "hash": "e02b998eb9c2",
+    "stamp": "20261212p1"
+  },
+  "assets/room-lib.js": {
+    "hash": "ec253f244623",
+    "stamp": "20261212p1"
+  },
+  "assets/room-moves-lib.js": {
+    "hash": "e43fdd306b8f",
+    "stamp": "20261212m1"
+  },
+  "assets/room-page.js": {
+    "hash": "ebc3886be85c",
+    "stamp": "20261212tc"
+  },
+  "assets/room-posts-lib.js": {
+    "hash": "da4b23158d62",
+    "stamp": "20261209zb"
+  },
+  "assets/room-screen-lib.js": {
+    "hash": "8349984843f7",
+    "stamp": "20261211r1"
+  },
+  "assets/room-sends-lib.js": {
+    "hash": "658f4a2a505b",
+    "stamp": "20261209zh"
+  },
+  "assets/room-tables-lib.js": {
+    "hash": "142b26926a5a",
+    "stamp": "20261212t1"
+  },
+  "assets/rooms-report-lib.js": {
+    "hash": "ead579213f93",
+    "stamp": "20261209t"
+  },
+  "assets/rooms-view-lib.js": {
+    "hash": "94ada43f5a14",
+    "stamp": "20261209cq"
+  },
+  "assets/rooms-view.css": {
+    "hash": "f0e0fdecb4f0",
+    "stamp": "20261209mc"
+  },
+  "assets/rooms.js": {
+    "hash": "e689634f99d2",
+    "stamp": "20261204id"
+  },
+  "assets/roster-lib.js": {
+    "hash": "43451d78c103",
+    "stamp": "20261111y"
+  },
+  "assets/run-record.js": {
+    "hash": "dbe07452db36",
+    "stamp": "20261212u2"
+  },
+  "assets/screen-share.js": {
+    "hash": "297ba17d6e7b",
+    "stamp": "20261123a"
+  },
+  "assets/session-live.js": {
+    "hash": "1427949c3ace",
+    "stamp": "20261202b"
+  },
+  "assets/session-merge.js": {
+    "hash": "92c7c2aa25c0",
+    "stamp": "20261209i"
+  },
+  "assets/session-plan.js": {
+    "hash": "c1b20c5594b5",
+    "stamp": "20261211k1"
+  },
+  "assets/session-replay.js": {
+    "hash": "ec03af6a1c15",
+    "stamp": "20261204mf"
+  },
+  "assets/session-runs.js": {
+    "hash": "2a20012b9bf0",
+    "stamp": "20261204dr"
+  },
+  "assets/session-story-lib.js": {
+    "hash": "3d1e76b54990",
+    "stamp": "20261107c"
+  },
+  "assets/session-thread-lib.js": {
+    "hash": "438121d993fa",
+    "stamp": "20261111i"
+  },
+  "assets/session.js": {
+    "hash": "93119019f7ee",
+    "stamp": "20261209f4d"
+  },
+  "assets/share.js": {
+    "hash": "bdd8af5fe017",
+    "stamp": "20261211r1"
+  },
+  "assets/sheet-lib.js": {
+    "hash": "245e42053e04",
+    "stamp": "20261005c"
+  },
+  "assets/sheets.js": {
+    "hash": "0cb4074f3407",
+    "stamp": "20261005c"
+  },
+  "assets/show-builder.js": {
+    "hash": "1cc4cbf47296",
+    "stamp": "20261208b"
+  },
+  "assets/show-lib.js": {
+    "hash": "7334301f3ea9",
+    "stamp": "20261208b"
+  },
+  "assets/show-run.js": {
+    "hash": "9bd9a6e29a15",
+    "stamp": "20261208b"
+  },
+  "assets/show-view-lib.js": {
+    "hash": "9fc55f924381",
+    "stamp": "20261209e"
+  },
+  "assets/show-view.js": {
+    "hash": "6000f2359a62",
+    "stamp": "20261209h3"
+  },
+  "assets/showcase-lib.js": {
+    "hash": "d8224108932b",
+    "stamp": "20261208a"
+  },
+  "assets/showcase.js": {
+    "hash": "afc8f22fd4d6",
+    "stamp": "20261022j"
+  },
+  "assets/signals-lib.js": {
+    "hash": "ffb1132e09e9",
+    "stamp": "20261209h3"
+  },
+  "assets/signals.js": {
+    "hash": "7b241cdde788",
+    "stamp": "20261210p1"
+  },
+  "assets/site.css": {
+    "hash": "491d95c62ccd",
+    "stamp": "20261212u2"
+  },
+  "assets/site.js": {
+    "hash": "82fed6a64ae4",
+    "stamp": "20261209h4c"
+  },
+  "assets/slide-editor.js": {
+    "hash": "a6c42c82ecaf",
+    "stamp": "20261126b"
+  },
+  "assets/slide-model.js": {
+    "hash": "bd908d33fee4",
+    "stamp": "20261130b"
+  },
+  "assets/slide-studio.js": {
+    "hash": "d67d11826659",
+    "stamp": "20261211s2"
+  },
+  "assets/slides-lib.js": {
+    "hash": "a19d9160ac96",
+    "stamp": "20261209h6"
+  },
+  "assets/submit-lib.js": {
+    "hash": "5eb2f4515270",
+    "stamp": "20261022a"
+  },
+  "assets/survey-editor.js": {
+    "hash": "b24865ad1444",
+    "stamp": "20261209a"
+  },
+  "assets/survey-lib.js": {
+    "hash": "50edfab02681",
+    "stamp": "20261209a"
+  },
+  "assets/survey.js": {
+    "hash": "8aa9a4bd5c68",
+    "stamp": "20261209sv2"
+  },
+  "assets/teach-cohort-form.js": {
+    "hash": "1af620a7f2a5",
+    "stamp": "20261128b"
+  },
+  "assets/teach-cohort.js": {
+    "hash": "74c179d7a9bb",
+    "stamp": "20261208e"
+  },
+  "assets/teach-feedback.js": {
+    "hash": "1eaeaf655f90",
+    "stamp": "20261022q"
+  },
+  "assets/teach-import.js": {
+    "hash": "7f5aa551b5bf",
+    "stamp": "20261111j"
+  },
+  "assets/teach-lib.js": {
+    "hash": "e9cb383304e2",
+    "stamp": "20261208e"
+  },
+  "assets/teach-page.js": {
+    "hash": "a1b619570340",
+    "stamp": "20261208e"
+  },
+  "assets/teach-requests.js": {
+    "hash": "540f6b531a48",
+    "stamp": "20261022j"
+  },
+  "assets/teach-signing.js": {
+    "hash": "dc232df9e2c9",
+    "stamp": "20261022a"
+  },
+  "assets/teach-survey.js": {
+    "hash": "f74ec72651fc",
+    "stamp": "20261209sv2"
+  },
+  "assets/teach-surveys-new.js": {
+    "hash": "37604f47371a",
+    "stamp": "20261209a"
+  },
+  "assets/teach-surveys.js": {
+    "hash": "6c4f199114e1",
+    "stamp": "20261209a"
+  },
+  "assets/teach-times-new.js": {
+    "hash": "498060aad99e",
+    "stamp": "20261021a"
+  },
+  "assets/teach-times-poll.js": {
+    "hash": "f404a68d346f",
+    "stamp": "20261022q"
+  },
+  "assets/teach-times.js": {
+    "hash": "a46b64e7d966",
+    "stamp": "20261021a"
+  },
+  "assets/teach-workbook.js": {
+    "hash": "88d096b1e2df",
+    "stamp": "20261128c"
+  },
+  "assets/teach.js": {
+    "hash": "74ed577a2dbf",
+    "stamp": "20261209sv"
+  },
+  "assets/times-calendar.js": {
+    "hash": "22b855942f97",
+    "stamp": "20261009b"
+  },
+  "assets/times-grid.js": {
+    "hash": "6a81b9ae1336",
+    "stamp": "20261124a"
+  },
+  "assets/times-lib.js": {
+    "hash": "d8f3c3e372b0",
+    "stamp": "20261021a"
+  },
+  "assets/times.js": {
+    "hash": "7628043246b6",
+    "stamp": "20261023p"
+  },
+  "assets/ui.js": {
+    "hash": "39c65a902dad",
+    "stamp": "20261209f4b"
+  },
+  "assets/vendor/deck-kit.js": {
+    "hash": "809670261a0a",
+    "stamp": "20261112v"
+  },
+  "assets/vendor/excalidraw-0.18.1/excalidraw.js": {
+    "hash": "de115cb325d5",
+    "stamp": "20261211b"
+  },
+  "assets/video-part.js": {
+    "hash": "5d1c7026a358",
+    "stamp": "20261204iw"
+  },
+  "assets/video-stage.js": {
+    "hash": "8eb6b3f8b742",
+    "stamp": "20261210n2"
+  },
+  "assets/video-sync-lib.js": {
+    "hash": "2e49dab7d287",
+    "stamp": "20261203c"
+  },
+  "assets/video.css": {
+    "hash": "eeaee0950030",
+    "stamp": "20261204b3"
+  },
+  "assets/workbook-lib.js": {
+    "hash": "bc8a1a744dbe",
+    "stamp": "20261128a"
+  },
+  "assets/workbook-view.js": {
+    "hash": "2fa5a0c59430",
+    "stamp": "20261111b"
+  },
+  "assets/zoom-connect.js": {
+    "hash": "aee63ce858dc",
+    "stamp": "20261211g1"
+  },
+  "assets/zoom-handoff.js": {
+    "hash": "214dd991f555",
+    "stamp": "20261211d1"
+  },
+  "assets/zoom-immersive.js": {
+    "hash": "3b304ff4a337",
+    "stamp": "20261210c1"
+  },
+  "assets/zoom-links.js": {
+    "hash": "92d582c03443",
+    "stamp": "20261210m2"
+  },
+  "assets/zoom-rooms.js": {
+    "hash": "9c80ad9f00aa",
+    "stamp": "20261210i1"
+  },
+  "assets/zoom-side.js": {
+    "hash": "1272b58b81f1",
+    "stamp": "20261210q1"
+  },
+  "assets/zoom-words.js": {
+    "hash": "075c8a8e4c61",
+    "stamp": "20261212z1"
+  }
+}

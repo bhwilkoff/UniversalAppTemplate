@@ -234,6 +234,8 @@ what waits on Ben.
   `hub.js`, `cohorts.js`, `teach.js` with `teach-lib.js`, `cohort.js` and `live.js`
   with `cohort-lib.js` and `live-lib.js`, and `apps.js` with `apps-lib.js`, and `times.js` and the `teach-times*.js` pages with `times-lib.js` and `times-grid.js`. Pure logic lives in the `-lib.js` files with
   tests in `tools/test/` (`node --test tools/test/*.mjs`, 436 tests).
+- **Asset stamps:** after editing any file a page loads as `?v=STAMP`, run `node tools/stamp-assets.mjs` (restamps it on every page, rebuilds the Zoom docs page), then commit.
+  `tools/test/asset-stamps.test.mjs` (run by the pre-commit hook) fails on any asset whose content changed without a new stamp.
 - **Responsiveness:** `node tools/responsive/check.mjs` (add `--base
   http://127.0.0.1:8765` for a local copy, `--only exchange`, `--shots`)
   loads every page at five widths and drags one open copy from 1600px to
