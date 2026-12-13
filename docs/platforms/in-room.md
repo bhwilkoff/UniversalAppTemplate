@@ -98,6 +98,64 @@ Each one sends people to each other, not into their screens.
   goes only to the leader (the leader's own storage), who chooses what reaches
   the projector.
 
+## The reaction pulse
+
+A live, count-only feedback loop, off until the leader turns it on for a
+presentation (one switch per presentation, never a default).
+
+- **On the phone**: one quiet icon-only button, shown only while the switch is
+  on; it opens a small grid of emoji plus Agree, Not sure, and Disagree when
+  the leader enabled those. No label text, no streaks, no prompts to react.
+- **What is counted**: per moment (the question or slide on screen) and per
+  5-second bucket, as counts only. The room keeps no list of who reacted.
+- **The trace**: a line over time with volume bars and the top emoji, shown on
+  the leader's device always and on the projector only when the leader toggles
+  it. Label the axes in words (Agree above the line, Disagree below).
+- **Your own reactions**: each person sees their own reactions on their own
+  page from today, and nowhere else.
+- **The run record** keeps counts per moment without names.
+- **Guardrails** (`learning-orientation-design`): the pulse is never a score,
+  a grade, or a rating of the presenter or of any person; people are never
+  ranked by how they reacted; it informs the leader's next move and invites
+  people to think, it does not replace asking a real question.
+
+## Photo to the board
+
+A person sends a photo of what is on their table to the leader only. The
+phone downsizes it before sending (long edge about 1280 px, JPEG quality
+stepped down until it fits about 150 KB), and the room caps the total (about
+40 photos, 3 per person, a grid of 9 on screen). The leader's device saves them
+to the leader's own Drive or as one zip downloaded through the browser; the
+room's Worker never stores a picture past the session. File names are numbers,
+never a person's name. The leader chooses what reaches the projector.
+
+## The projector reading pass
+
+The projector is read from the back row, not at arm's length. Rules: a light,
+high-contrast theme; body text 28 px at 1920 px wide with the rest scaled from
+it; every distinction carried by shape plus color plus a label (never color
+alone: a table group shows a color, a shape, a letter, and its size); thick
+outlined bars with numerals; caps on long lists (40 notes, about 12 words)
+with a count of the rest; footnotes large enough to read. Check by
+screenshots at 1920 by 1080 and at quarter size, then in a real window.
+
+## A slim broadcast for 150 phones
+
+Send each phone only what its screen draws. With a fixture of 150 named
+attendees, 40 answers, 10 ideas, and a six-choice question, a phone was sent
+7,678 bytes per broadcast before and 878 after (89 percent fewer); the leader
+still receives the detail (10,588 bytes). Test that a phone's message carries
+no other person's name.
+
+## The load test
+
+A script opened 150 phones against a separate test Worker (it refuses to run
+against production, with a negative control in its test) and ran three rounds
+of ask, answer, react from a home connection: 150 of 150 joined in about 3.8
+seconds, 0 failures, 0 missed questions, ask-to-phone latency p50 238 ms and
+p95 about 0.3 seconds (450 samples). Not measured: 300 phones, a venue's own
+Wi-Fi, and the vendor dashboard's request and duration counts afterward.
+
 ## Backend at $0
 
 One Cloudflare Durable Object per room, on the Workers Free plan, holds the
@@ -114,6 +172,13 @@ per room object; CPU and duration limits that a broadcast to 300 sockets every
 150 ms had not been tested against. Build for the size you have measured (about
 150 was the first target), slim the broadcast (send counts, not every name),
 and load-test on a test Worker before saying a larger number.
+
+Free-plan estimates, **to be rechecked** before a large event: a 90-minute
+session of 150 phones was estimated at about 3.5 percent of the daily request
+allowance (incoming messages at 20 to 1); duration and storage stay far under
+their limits; the maximum sockets per object is not documented as a number, and
+the room's own cap is far below the figure a search summary gave. The
+estimates came from reading the vendor's pages, not from the dashboard.
 
 ## Build
 

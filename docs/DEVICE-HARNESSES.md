@@ -426,7 +426,13 @@ tools/ios-device-server/hsd tree              # 0.2 s, one snapshot of the whole
 tools/ios-device-server/hsd tap 683 512       # screen points
 tools/ios-device-server/hsd press "Join"      # by label, identifier, title, or value; system alerts included
 tools/ios-device-server/hsd app <bundle-id>   # drive another app
+tools/ios-device-server/hsd drag 100 600 300 600 0.4   # hold, then move slowly
 ```
+
+`drag X1 Y1 X2 Y2 [hold-seconds]` presses, holds, then moves slowly to the end
+point; a tap or a swipe is too quick to draw a stroke or pull a handle. Attach
+first: call `hsd app <bundle-id>` before the first `shot`, `tap`, or `press`,
+because a first call made before the app is attached ends the test runner.
 
 `press` reads one snapshot of the app (then the home screen) and taps the
 center of the first control whose label, identifier, title, or value matches,

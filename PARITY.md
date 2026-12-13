@@ -62,6 +62,8 @@ skill: `in-room-presenting`.
 | Look up, Turn to your neighbor | yes | n/a in a call | needs people in one room |
 | Table groups | a mark and notes per table | rooms (Meet: links, Zoom: native) | same verb, native idiom |
 | Photo to the board | to the leader only | n/a | the leader's own storage |
+| Reaction pulse | leader switch, icon-only phone button, counts per moment | n/a | count-only, no names, never a score (Decision 058) |
+| Projector view | light high-contrast, 28 px body at 1920 wide | the stage | shape plus color plus label; caps on long lists |
 | Your page from today | built on the phone, saved by the person | panel | no email collection |
 | Second leader device | one-time pairing token | n/a | the host key stays in the URL fragment |
 | Store | none (a web address) | Marketplaces | n/a with the reason |

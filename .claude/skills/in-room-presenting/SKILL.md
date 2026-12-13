@@ -146,6 +146,39 @@ phone dropping its socket.
   not only once a question is live.
 - Targets measured at 34 to 36 points (reactions, stances, Save, choices) were
   under the floor on a real phone though readable on a desktop.
+- **A changed asset without a new `?v=` stamp hid a fix in cached browsers.**
+  Pages and browsers keep a script or stylesheet by its address, so an edit
+  that keeps the same stamp never reaches a phone that has seen it. Keep a
+  stamp guard: a record of each asset's content hash and stamp, a check that
+  fails when bytes changed and the stamp did not (run by the commit hook), and
+  a command that restamps and rewrites every page. When the hook runs a test
+  that builds a temporary tree, the hook's environment leaks `GIT_DIR` and
+  `GIT_INDEX_FILE` into it and git reads the wrong repository; clear those
+  variables for any git call the test makes.
+- **A message dropped by the client layer never reached the panel.** The
+  pulse's message was ignored by the room client's own switch, and a check of
+  the source passed. Test every new message end to end on a device (send from
+  a phone, see it on the leader and the projector), not only in the source.
+- **A phone UI test runner ended on its first call.** The first command before
+  the app is attached ended the runner. Attach first (`hsd app <bundle-id>`),
+  then drive.
+- **Drawing needs a slow press-and-drag.** A tap or a swipe draws nothing; use
+  `hsd drag X1 Y1 X2 Y2 [hold-seconds]` (hold, then move slowly). Make the
+  Draw button's state unmistakable, or the first drag is spent finding out
+  whether it is armed.
+- **Pages' ten-minute HTML cache made a fresh deploy look broken on a phone.**
+  Static pages are cached by HTML address even when assets are stamped. Read
+  the version the page reports, hard reload the projector window, or wait,
+  before judging a fix; do not "fix" a working build.
+- Reactions are a count-only pulse the leader turns on, never a score and
+  never a ranking of people; see `docs/platforms/in-room.md`.
+- A projector page is read from the back row: light high-contrast theme, 28 px
+  body at 1920 wide, shape plus color plus label, caps on long lists.
+- A photo to the board goes only to the leader, downscaled on the phone,
+  capped, saved to the leader's own Drive or a zip; a phone's broadcast is
+  slim (no other person's name).
+- A size claim needs a load test on a separate test Worker that refuses
+  production (150 of 150 joined, p95 ask latency about 0.3 seconds).
 
 ## See also
 

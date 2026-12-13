@@ -693,3 +693,30 @@ that need physical presence n/a in a call, with the reason.
 teach; people in a room gain a way to answer, talk, and answer again without an
 account or email; the owner pays a real-device test pass and the free plan's
 limits, which must be rechecked.
+
+## 058 - The reaction pulse is a leader-gated, count-only feedback loop, never a score
+
+**Rule**: a room's reactions are off until the leader turns them on for one
+presentation; they are counted per moment and per 5-second bucket without
+names, shown to the leader and, on a toggle, to the projector, and each person
+sees only their own on their own page. Nothing is scored, graded, or ranked.
+
+**Why**: a phone in every hand can turn a room into spectators who rate the
+presenter, which is passive and pulls people from each other. A trace of how
+the room is moving lets the presenter ask a better next question and lets
+people notice their own reaction, which invites thought. Names would turn it
+into a measure of people, and a score into a target to chase.
+
+**How to apply**: the leader's switch is per presentation; the phone button is
+icon only; the run record keeps counts without names; refuse a total score, a
+leaderboard, or any per-person display to others. Run
+`learning-orientation-design` for any change to it.
+
+**Stamp guard (one line)**: an asset's `?v=` stamp must change whenever its
+bytes do, checked by the commit hook from a content-hash record, or a fix hides
+in cached browsers.
+
+**Who was in the room, who gains, who pays:** a presenter reading a quiet
+trace gains a better next question; people reacting gain a voice without a name
+on it; the owner pays the discipline of never adding a score.
+
