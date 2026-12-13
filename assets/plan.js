@@ -1712,11 +1712,11 @@
       var controls = R.roomLink(location.origin, code) + '#lead=' + key;
       if (ctl) ctl.location.href = controls;
       else {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-secondary small'; b.textContent = 'Open the leader controls';
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary small'; b.textContent = 'Open the leader controls';
         b.addEventListener('click', function () { window.open(controls, 'hs-room-controls'); b.remove(); });
         $('[data-plan-status]').insertAdjacentElement('afterend', b);
       }
-      said('Your live presentation is open. Drag the projector window to the screen.');
+      said(ctl ? 'Your live presentation is open. Drag the projector window to the screen.' : 'The projector is open. Press Open the leader controls below to get your controls.');
       token().then(function (t) { return D.markRun(t, fileId); }).then(null, function () {});
     }, function (e) { try { proj.close(); if (ctl) ctl.close(); } catch (x) {} said((e && e.message) || 'The room could not be made ready. Try again.', 'problem'); });
   }
