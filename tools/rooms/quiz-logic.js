@@ -1,8 +1,9 @@
 // Quiz mode for a Live presentation (research/inroom/QUIZ-DESIGN.md, phases 1
 // and 2): a question the leader gave a correct choice, the answer shown after
 // the room has talked, each person's result sent to their own phone alone, and
-// table points. Pure functions over the room's state, kept in memory only
-// (room.quiz is left out of what the room saves), never sent to a Meet or Zoom
+// table points. Pure functions over the room's state, saved with the room
+// (room.quiz, so a room woken from storage keeps its key, and erased when the
+// room ends), never sent to a Meet or Zoom
 // room. Nothing here reads the time: a point never depends on when an answer
 // arrived (Q2), and only the final answer is scored (Q3).
 export const QUIZ = { why: 280, quizzes: 60, tablePoints: 10, kinds: ['choice', 'multi'] };

@@ -53,7 +53,7 @@ export function openRoomHost(o) {
   function here() {
     const people = relay.sockets.filter((s) => s.pid).map((s) => ({ id: s.pid, name: s.name })).concat(relay.guests);
     // Every stage is open, so the host's panel never waits on Meet.
-    return { people, count: people.length, hostHere: relay.sockets.some((s) => s.pid === relay.room.host), stages: people.map((p) => p.id) };
+    return { people, count: people.length, hostHere: relay.sockets.some((s) => s.pid === relay.room.host), stages: o.noStages ? [] : people.map((p) => p.id) };
   }
   const pub = () => Object.assign(RL.publicRoom(relay.room, here(), clock.t), { link: null }, o.inperson ? { inperson: true, phones: relay.phones || 0, projectors: relay.projectors || 0 } : {});
   function deliver(s, m) { w.setTimeout(() => { if (s.onmessage) s.onmessage({ data: JSON.stringify(m) }); }, 0); }
@@ -92,6 +92,7 @@ export function openRoomHost(o) {
       deliver(s, { t: 'welcome', you: s.pid, mine: null });
       if (relay.room.talk) deliver(s, { t: 'talk', v: relay.room.talkV, text: relay.room.talk });
       deliver(s, { t: 'room', room: pub() });
+      if (o.ready) deliver(s, { t: 'ready', session: o.ready, file: { id: '', name: '' } });
       return;
     }
     if (m.t === 'end') { const title = relay.room.title; relay.room = RL.blank(); relay.sockets.forEach((x) => deliver(x, o.inperson && m.next !== true ? { t: 'ended', done: true, title } : { t: 'ended' })); flush(); return; }
@@ -124,7 +125,9 @@ export function openRoomHost(o) {
       if (a === 'pending') return new Promise((res, rej) => google.pending.push({ res, rej }));
       return Promise.reject(new Error('The Google window closed before Drive was connected.'));
     },
-    space: () => Promise.reject(new Error('no calls in the test'))
+    space: () => Promise.reject(new Error('no calls in the test')),
+    talkOf: (sess) => { const p = ((sess && sess.parts) || []).filter((x) => typeof x.slides === 'string')[0]; return p ? p.slides : ''; },
+    callOf: () => null, nextStart: () => ''
   };
 
   const root = w.document.createElement('div');

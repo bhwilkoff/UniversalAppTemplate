@@ -1,0 +1,234 @@
+{
+ "title": "Every Part and Slide",
+ "parts": [
+  {
+   "kind": "card",
+   "title": "Instructions",
+   "body": "This session has one part of every kind. Answer each as it comes."
+  },
+  {
+   "kind": "clock",
+   "title": "Timer",
+   "minutes": 2
+  },
+  {
+   "kind": "talk",
+   "title": "Plain slides",
+   "slides": "## Every part and slide {.title}\n\nOne session that uses all of it\n\n> Welcome. This file has one part of every kind and a slide of every kind.\n\n---\n\n## One idea, in a few words\n\n- What you will say about it\n- A second line\n\n> A plain slide.\n\n---\n\n## One idea, a point at a time {.build}\n\n- The first point\n- The next point\n- The last point\n\n> A build slide: one point per press.\n\n---\n\n## Two sides {.two}\n\n- On the left\n- Also on the left\n\n|\n\n- On the right\n- Also on the right\n\n> Two columns.\n\n---\n\n## :lightbulb: One idea {.icon}\n\n- Beside a big icon\n\n> A big-icon slide.\n\n---\n\n## One idea, with a picture\n\n- A picture from our own host\n\n![A stack of blocks](https://humanshaped-zoom.benwilkoff.workers.dev/assets/kinetic/stack.png)\n\n> A picture slide."
+  },
+  {
+   "kind": "talk",
+   "title": "Tables, charts, diagrams, GitHub",
+   "slides": "## A table\n\n```sheet\nPart | Count\n--- | ---\nSlides | 3\nQuestions | 9\nModels | 3\n```\n\n> A table.\n\n---\n\n## A bar chart\n\n```sheet\n---\nchart: bar\n---\nKind | Count:number\n--- | ---\nSlides | 3\nQuestions | 9\nModels | 3\n```\n\n> A bar chart.\n\n---\n\n## A line chart\n\n```sheet\n---\nchart: line\n---\nWeek | Answers:number\n--- | ---\n1 | 4\n2 | 9\n3 | 12\n4 | 15\n```\n\n> A line chart.\n\n---\n\n## A pie chart\n\n```sheet\n---\nchart: pie\n---\nTool | Share:number\n--- | ---\nSlides | 40\nQuestions | 35\nBoard | 25\n```\n\n> A pie chart.\n\n---\n\n## From GitHub\n\n```github\nrepo: bhwilkoff/UniversalAppTemplate\n```\n\n> A repository as it is right now.\n\n---\n\n## A diagram: mind\n\n```diagram\n---\nkind: mind\n---\n- The center\n  - One branch\n  - Another branch\n```\n\n> The mind diagram.\n\n---\n\n## A diagram: org\n\n```diagram\n---\nkind: org\n---\n- Lead\n  - Left\n  - Right\n```\n\n> The org diagram.\n\n---\n\n## A diagram: family\n\n```diagram\n---\nkind: family\n---\n- Parent\n  - Child\n  - Other child\n```\n\n> The family diagram.\n\n---\n\n## A diagram: lanes\n\n```diagram\n---\nkind: lanes\n---\n- Lane one\n  - First step\n  - Second step\n- Lane two\n  - Other step\n```\n\n> The lanes diagram.\n\n---\n\n## A diagram: timeline\n\n```diagram\n---\nkind: timeline\n---\n- Start\n  - Middle\n  - End\n```\n\n> The timeline diagram.\n\n---\n\n## A diagram: venn\n\n```diagram\n---\nkind: venn\n---\n- Left idea\n- Right idea\n- Both\n```\n\n> The venn diagram.\n\n---\n\n## A diagram: seating\n\n```diagram\n---\nkind: seating\n---\n- Table one\n  - A\n  - B\n```\n\n> The seating diagram.\n\n---\n\n## A diagram: net\n\n```diagram\n---\nkind: net\n---\n- Hub\n  - Node one\n  - Node two\n```\n\n> The net diagram."
+  },
+  {
+   "kind": "talk",
+   "title": "Kinetic slides, order",
+   "slides": "# Kinetic Slides {.title}\n\nTwenty-four ways for an idea to arrive\n\n> Each press of Next brings one point in, on every screen at once. Every slide in this deck shows its own kind of motion while it explains something about presenting.\n\n---\n\n# One thing after another {.title}\n\nTwelve kinds for order, steps, and time\n\n> The first twelve kinds all show a sequence. The motion makes the order visible.\n\n---\n\n## Build an idea\n\n```kinetic\n---\nkind: stack\n---\n- Start with the foundation\n- Add one layer at a time\n- Each layer rests on the last\n- Finish with what it supports\n```\n\n> Blocks stack up. Choose it for something built a piece at a time.\n\n---\n\n## Gather the evidence\n\n```kinetic\n---\nkind: pile\n---\n- \"I finally saw why it works.\"\n- \"I wanted more time to try it.\"\n- \"The pictures helped me remember.\"\n```\n\n> Cards land in a pile. Choose it for quotes, notes, or feedback gathered together.\n\n---\n\n## One at a time\n\n```kinetic\n---\nkind: forward\n---\n- Show only what you are saying\n- Keep the rest face down\n- Bring each idea forward when ready\n```\n\n> Cards come forward. Choose it when each idea deserves the whole stage.\n\n---\n\n## Take turns\n\n```kinetic\n---\nkind: spotlight\n---\n- Whoever asked the question\n- Someone not yet heard\n- Someone who disagrees\n- Whoever has an example\n```\n\n> A spotlight moves. Choose it for turns, roles, or people in order.\n\n---\n\n## Follow the steps\n\n```kinetic\n---\nkind: path\n---\n- Read the prompt\n- Make a guess\n- Try the model\n- Compare with a partner\n```\n\n> A path, stop by stop. Choose it for steps in order or a journey.\n\n---\n\n## Around again\n\n```kinetic\n---\nkind: loop\n---\n- Try something\n- Notice what happens\n- Change one thing\n```\n\n> Around a loop. Choose it for a cycle that repeats.\n\n---\n\n## Chain reactions\n\n```kinetic\n---\nkind: dominoes\n---\n- A slide shows everything at once\n- The audience reads ahead\n- The speaker loses the room\n```\n\n> Dominoes fall. Choose it when each thing causes the next.\n\n---\n\n## Climb the levels\n\n```kinetic\n---\nkind: stairs\n---\n- Remember\n- Understand\n- Apply\n- Analyze\n- Evaluate\n- Create\n```\n\n> Stairs climb. Choose it for levels from where you start to where you reach. These are the levels of Bloom's taxonomy.\n\n---\n\n## Narrow the focus\n\n```kinetic\n---\nkind: target\n---\n- A topic\n- A question about it\n- The one thing to remember\n```\n\n> Rings close in. Choose it to move from the broad to the point.\n\n---\n\n## Small beginnings\n\n```kinetic\n---\nkind: grow\n---\n- A question\n- A rough sketch\n- A first version\n- Something others can use\n```\n\n> Plants grow. Choose it for ideas that grow from small starts.\n\n---\n\n## Slides through time\n\n```kinetic\n---\nkind: timeline\n---\n- 1890s: Magic lantern slides\n- 1960s: Overhead projectors\n- 1987: PowerPoint arrives\n- 2009: Zooming canvases\n- Today: Slides that move with the idea\n```\n\n> A timeline. Choose it for things in the order they happened. Write \"When: what\" to put the when on the line.\n\n---\n\n## Say it large\n\n```kinetic\n---\nkind: gather\n---\n- Fewer words\n- More meaning\n- One idea at a time\n```\n\n> Words gather. Choose it for a few words that should land hard."
+  },
+  {
+   "kind": "talk",
+   "title": "Kinetic slides, relations",
+   "slides": "# How things relate {.title}\n\nTwelve kinds for contrast, groups, and parts\n\n> These twelve kinds show how ideas relate to each other, not just which comes first.\n\n---\n\n## Text versus motion\n\n```kinetic\n---\nkind: versus\nlabels: A plain list | A kinetic slide\n---\n- Everything at once | One point at a time\n- Readers race ahead | Everyone stays together\n- Order is the only clue | The shape shows the relation\n```\n\n> Side by side. Choose it to compare two things point by point. Write each row as \"left | right\".\n\n---\n\n## What changes\n\n```kinetic\n---\nkind: flip\nlabels: Before | After\n---\n- Bullets read aloud | Points that arrive as you speak\n- A wall of text | One idea on the stage\n- Eyes on the slide | Eyes on the speaker\n```\n\n> Cards turn over. Choose it for before and after. Every \"before\" shows first.\n\n---\n\n## Guess, then see\n\n```kinetic\n---\nkind: ask\n---\n- Why animate a slide at all? | To show how ideas connect\n- When should a point appear? | The moment you say it\n- What should never move? | Anything that only decorates\n```\n\n> Question, then answer. Choose it when the room should guess before you tell them. Each question waits for a press before its answer turns over.\n\n---\n\n## Which kind fits?\n\n```kinetic\n---\nkind: sort\n---\n- Steps in a process | Sequence\n- Two options to weigh | Relation\n- A short history | Sequence\n- Traits two things share | Relation\n```\n\n> Sorted into groups. Choose it for things that belong in different groups. Each item waits so the room can call out its group.\n\n---\n\n## Should it move?\n\n```kinetic\n---\nkind: scale\nlabels: Animate | Keep it still\n---\n- It shows the order | It can distract\n- It reveals a relation | It can be decoration\n- It paces the room |\n```\n\n> A balance tips. Choose it to weigh one side against the other. Write \"for | against\"; either side can be empty.\n\n---\n\n## How much motion?\n\n```kinetic\n---\nkind: spectrum\nlabels: Still | Moving\n---\n- A single quote | 6\n- A list of steps | 45\n- A process that loops | 78\n- A swarm of words | 96\n```\n\n> Placed on a line. Choose it to show where things sit between two ends. Write \"thing | 0 to 100\".\n\n---\n\n## Slides and speakers\n\n```kinetic\n---\nkind: venn\nlabels: Slides | Speaker\n---\n- Shows pictures | Slides\n- Reads the room | Speaker\n- Tells the story | both\n- Keeps exact words | Slides\n- Answers questions | Speaker\n- Sets the pace | both\n```\n\n> Circles overlap. Choose it for what two things share and what is their own. Write \"thing | left, right, or both\".\n\n---\n\n## Pick your motion\n\n```kinetic\n---\nkind: matrix\nlabels: Effort | Clarity\n---\n- Plain bullets | 12, 30\n- A kinetic slide | 28, 82\n- Custom animation | 78, 86\n- Clip art | 40, 14\n```\n\n> Four corners. Choose it to place ideas on two scales at once. Write \"idea | across, up\", each from 0 to 100.\n\n---\n\n## Why order matters\n\n```kinetic\n---\nkind: cause\n---\n- Points arrive one at a time\n  - People listen instead of reading ahead\n    - They remember more of what was said\n  - The speaker sets the pace\n    - Questions come at the right moment\n```\n\n> Causes branch. Choose it for one thing leading to several. Indent a point two spaces under the one that caused it.\n\n---\n\n## Parts of a slide\n\n```kinetic\n---\nkind: zoom\n---\n- A kinetic slide\n- Headline | Says what it is about\n- Points | Arrive one step at a time\n- Kind | How the points move\n- Spoken words | Only the presenter sees them\n```\n\n> Zoom into the parts. Choose it for a whole and then each of its parts. The first point is the whole.\n\n---\n\n## This deck, counted\n\n```kinetic\n---\nkind: size\n---\n- Kinds of motion | 24\n- Slides | 28\n- Points | 91\n```\n\n> Sizes to scale. Choose it to compare amounts honestly. Write \"thing | amount\"; every column is in true proportion. These numbers count this deck itself.\n\n---\n\n## A word in pieces\n\n```kinetic\n---\nkind: define\n---\n- anim | life, breath (Latin)\n- ation | the act of\n- Animation: giving still things life\n```\n\n> A word comes apart. Choose it for a term and the meaning of its pieces. A last point without a bar is the whole meaning.\n\n---\n\n# Make one yourself {.title}\n\nOpen any slide, then choose how it moves\n\n> Any slide can become kinetic in the slide editor: open it, then How it moves. The points stay plain text, so nothing is lost if you change your mind."
+  },
+  {
+   "kind": "question",
+   "title": "One choice",
+   "ask": "choice",
+   "prompt": "Which of these is a color?",
+   "choices": [
+    "Red",
+    "Run",
+    "Rain"
+   ],
+   "correct": [
+    2
+   ],
+   "why": "ZEBRAREASON seven stripes"
+  },
+  {
+   "kind": "question",
+   "title": "Several choices",
+   "ask": "multi",
+   "prompt": "Which of these are fruit?",
+   "choices": [
+    "Apple",
+    "Pear",
+    "Chair",
+    "Plum"
+   ]
+  },
+  {
+   "kind": "question",
+   "title": "A scale",
+   "ask": "scale",
+   "prompt": "How clear is this so far?",
+   "choices": []
+  },
+  {
+   "kind": "question",
+   "title": "In their words",
+   "ask": "words",
+   "prompt": "In a sentence, what is a test for?",
+   "choices": []
+  },
+  {
+   "kind": "question",
+   "title": "One word",
+   "ask": "short",
+   "prompt": "One word for how this feels",
+   "choices": []
+  },
+  {
+   "kind": "question",
+   "title": "Put in order",
+   "ask": "rank",
+   "prompt": "Order these by how often you use them",
+   "choices": [
+    "Email",
+    "Calls",
+    "Chat",
+    "Mail"
+   ]
+  },
+  {
+   "kind": "question",
+   "title": "Place dots",
+   "ask": "dot",
+   "dots": 2,
+   "prompt": "Put your dots on what matters most",
+   "choices": []
+  },
+  {
+   "kind": "question",
+   "title": "Mark the slide",
+   "ask": "mark",
+   "marks": 2,
+   "prompt": "Circle what you would change",
+   "choices": []
+  },
+  {
+   "kind": "question",
+   "title": "Sort the cards",
+   "ask": "sort",
+   "prompt": "Sort these into two piles",
+   "piles": [
+    "Animals",
+    "Plants"
+   ],
+   "choices": [
+    "Cat",
+    "Oak",
+    "Fern",
+    "Dog"
+   ]
+  },
+  {
+   "kind": "model",
+   "title": "Model, the leader drives",
+   "url": "https://ideasatplay.org/play/the-positive-test-fa15c9?v=8",
+   "use": "lead"
+  },
+  {
+   "kind": "model",
+   "title": "Model, shared",
+   "url": "https://ideasatplay.org/play/praise-or-yell-5ad08e?v=3",
+   "use": "together"
+  },
+  {
+   "kind": "model",
+   "title": "Model, a copy each",
+   "url": "https://ideasatplay.org/play/the-positive-test-fa15c9?v=8",
+   "use": "own"
+  },
+  {
+   "kind": "site",
+   "title": "A website",
+   "url": "https://ideasatplay.org/"
+  },
+  {
+   "kind": "workbook",
+   "title": "A workbook",
+   "blocks": [
+    {
+     "type": "text",
+     "text": "Answer each below."
+    },
+    {
+     "type": "free",
+     "text": "What did you notice?"
+    },
+    {
+     "type": "choice",
+     "text": "Pick one",
+     "choices": [
+      "Yes",
+      "No",
+      "Maybe"
+     ]
+    },
+    {
+     "type": "choice",
+     "text": "Pick any",
+     "multiple": true,
+     "choices": [
+      "A",
+      "B",
+      "C"
+     ]
+    },
+    {
+     "type": "table",
+     "text": "Fill in the table",
+     "rows": [
+      [
+       {
+        "text": "Item"
+       },
+       {
+        "text": "Note"
+       }
+      ],
+      [
+       {
+        "text": "One"
+       },
+       {
+        "text": ""
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "vote",
+   "title": "Propose and vote",
+   "prompt": "What should we try next?"
+  },
+  {
+   "kind": "draw",
+   "title": "Draw together",
+   "board": {
+    "shape": "columns",
+    "labels": [
+     "Keep",
+     "Change"
+    ],
+    "prompt": "Sort your ideas"
+   }
+  },
+  {
+   "kind": "video",
+   "title": "Video together",
+   "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+  },
+  {
+   "kind": "groups",
+   "title": "In groups",
+   "minutes": 5,
+   "prompt": "Talk it through",
+   "rooms": 2
+  }
+ ]
+}

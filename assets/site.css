@@ -4983,6 +4983,11 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .p2-panel .p2-pane input:not([type="checkbox"]):not([type="radio"]), .in-room .p2-panel .p2-pane textarea, .in-room .p2-panel .p2-pane select,
 .in-room .open-lobby input { font-size: var(--field-font); min-height: var(--tap); padding: var(--space-2) var(--space-3); }
 .in-room .p2-panel .p2-pane textarea { min-height: calc(var(--tap) * 2); }
+.in-room .pc-row-btn { min-height: 44px; align-items: center; touch-action: manipulation; }
+.in-room .pc-row.is-now .pc-row-btn { box-shadow: inset 3px 0 0 var(--accent); padding-left: 8px; }
+.in-room .pc-row-n > svg { width: 12px; height: 12px; }
+.in-room .p2-next-sub { display: flex; align-items: center; gap: 8px; }
+.in-room .p2-next-sub > svg { flex: none; width: 14px; height: 14px; fill: currentColor; }
 .in-room .p2-panel .p2-pane .actions, .in-room .open-add, .in-room .open-picks, .in-room .sort-row-piles, .in-room .question-rank-moves { gap: var(--tap-gap); }
 .in-room .open-add { grid-template-columns: minmax(0, 1fr); }
 .in-room .open-add > .ctl { width: 100%; }
@@ -5219,3 +5224,8 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .plan-correct-mark[aria-pressed="true"] .icon { display: inline-block; }
 .plan-correct-why { width: 100%; box-sizing: border-box; }
 .plan-correct[hidden], .plan-correct-why[hidden] { display: none; }
+
+/* A room in person: what a phone holds for a moment that lives on the projector. */
+.in-room .moment-card { margin: var(--space-4) 0 0; }
+.in-room .moment-clock-label { margin: var(--space-4) 0 0; color: var(--muted); }
+.in-room .moment-clock { margin: var(--space-1) 0 0; font-size: 3rem; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }

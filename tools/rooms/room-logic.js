@@ -471,7 +471,7 @@ function tablesPublic(room) {
 }
 // A board for each table group in a room in person (research/inroom, "Table
 // groups"): a drawing only its own members are sent, kept in the room's memory
-// (room.gb, never saved to storage and never inside what is published). A
+// (room.gb, saved by the worker one key a group so a sleeping room wakes with its boards, and never inside what is published). A
 // stroke is a member's slot (0 to 5, which sets a color and a shape), a flat
 // list of points in a 1000 by 750 board, and nothing that names a person.
 export const GBOARD = { w: 1000, h: 750 };
@@ -480,6 +480,11 @@ function gbGroup(room, i, make) {
   if (!room.gb) { if (!make) return null; room.gb = { g: {} }; }
   if (!room.gb.g[i]) { if (!make) return null; room.gb.g[i] = { v: 0, bytes: 0, seq: 0, strokes: [] }; }
   return room.gb.g[i];
+}
+// A room woken from storage: the stroke counter goes on past the highest version kept, so a
+// board that changes after the wake never repeats a version a device was already sent.
+export function gbRestore(room) {
+  if (room.gb) for (const g of Object.values(room.gb.g)) GBCLOCK = Math.max(GBCLOCK, g.v || 0);
 }
 function gbTotal(room) { return room.gb ? Object.values(room.gb.g).reduce((n, g) => n + g.bytes, 0) : 0; }
 function gbPoints(pts) {
@@ -557,6 +562,39 @@ export function mineOf(room, pid) {
 function neighborPublic(room, now) {
   const n = room.neighbor;
   return n && n.endsAt > now ? { prompt: n.prompt, endsAt: n.endsAt, seconds: n.seconds } : null;
+}
+
+// A saved room is one value under one key, and a value must stay under 100 KB, so a field that
+// outgrows MAX_KEY (answers from 150 phones, many notes) is cut into parts of its own, each under
+// the cap, and put back whole on waking. A small room is one value, exactly as it always was.
+export const MAX_KEY = 90000;
+const bytesOf = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
+export function shardRoom(kept) {
+  const main = {}, parts = {};
+  for (const [f, v] of Object.entries(kept)) {
+    const isArr = Array.isArray(v), isObj = v && typeof v === 'object' && !isArr;
+    if (!(isArr || isObj) || bytesOf(v) <= MAX_KEY) { main[f] = v; continue; }
+    const entries = isArr ? v.map((x, i) => [i, x]) : Object.entries(v);
+    let cur = isArr ? [] : {}, size = 2, k = 0;
+    const flush = () => { parts['rp:' + f + ':' + String(k++).padStart(3, '0')] = cur; cur = isArr ? [] : {}; size = 2; };
+    for (const [key, x] of entries) {
+      const add = bytesOf(x) + (isArr ? 1 : bytesOf(key) + 2);
+      if (size + add > MAX_KEY && size > 2) flush();
+      if (isArr) cur.push(x); else cur[key] = x;
+      size += add;
+    }
+    if (size > 2) flush();
+    main[f] = isArr ? [] : {};
+  }
+  return { main, parts };
+}
+export function unshardRoom(main, parts) {
+  const out = Object.assign({}, main);
+  for (const k of Object.keys(parts).sort()) {
+    const f = k.split(':')[1], v = parts[k];
+    if (Array.isArray(v)) out[f] = (Array.isArray(out[f]) ? out[f] : []).concat(v); else out[f] = Object.assign({}, out[f], v);
+  }
+  return out;
 }
 
 // The pulse (research/inroom, PLAN.md 0c): what a room in person feels about

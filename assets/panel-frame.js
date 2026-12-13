@@ -142,7 +142,11 @@
     function nextWords(n) {
       C.relabel(next, n.label, { icon: n.disabled ? false : 'arrow-right', aria: n.aria || null });
       var lab = next.querySelector('.ctl-label');
-      if (lab && n.sub) { lab.appendChild(el('span', 'p2-next-sub', n.sub)); lab.title = n.sub; }
+      if (lab && n.sub) {
+        var subEl = el('span', 'p2-next-sub', n.sub);
+        if (n.icon && C.icon) { var ic = C.icon(n.icon); ic.setAttribute('aria-hidden', 'true'); subEl.insertBefore(ic, subEl.firstChild); }
+        lab.appendChild(subEl); lab.title = n.sub;
+      }
       next.classList.toggle('has-sub', !!n.sub);
       next.disabled = !!n.disabled;
     }
@@ -191,7 +195,7 @@
       dot: function (key) { if (key === 'plan' && plan) key = 'now'; if (buttons[key] && key !== current) buttons[key].querySelector('.p2-dot').hidden = false; },
       // title, time, chips [{ text, on }], next { label, disabled }, canBack
       draw: function (s) {
-        var key = JSON.stringify([s.title, s.step, s.chips, s.next && s.next.label, s.next && s.next.sub, s.next && s.next.disabled, s.canBack]);
+        var key = JSON.stringify([s.title, s.step, s.chips, s.next && s.next.label, s.next && s.next.sub, s.next && s.next.icon, s.next && s.next.disabled, s.canBack]);
         time.textContent = s.time || '';
         clockBox.classList.toggle('is-over', !!s.over);
         clockBox.hidden = !s.time;

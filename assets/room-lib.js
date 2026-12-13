@@ -179,11 +179,15 @@
   // is slides, and a last part that is not says Last part.
   function nextStep(room, s) {
     s = s || {};
-    if (!s.stageOn) return { label: 'Open the main stage', act: 'stage' };
+    // A Live presentation's projector is its stage and joins by itself, so the
+    // button never waits on a stage; before the first part it starts the first one.
+    if (!s.stageOn && !s.inperson) return { label: 'Open the main stage', act: 'stage' };
     if (room.show === 'question' && !(room.question && room.question.open === false)) return { label: 'Close the question', act: 'close' };
-    if (s.planned && s.partKind && s.partKind !== 'talk') return s.planNext ? { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part } : { label: 'Last part', act: null, disabled: true };
+    var nx = s.planNext ? { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part, kind: s.planNext.kind } : null;
+    if (s.inperson && s.planned && s.partKind == null && nx) return { label: 'Start: ' + s.planNext.title, act: 'part', part: s.planNext.part, kind: s.planNext.kind };
+    if (s.planned && s.partKind && s.partKind !== 'talk') return nx || { label: 'Last part', act: null, disabled: true };
     var step = slideStep(room, s);
-    if (s.planNext && step.act !== 'next') return { label: 'Next: ' + s.planNext.title, act: 'part', part: s.planNext.part };
+    if (nx && step.act !== 'next') return nx;
     return step;
   }
   function slideStep(room, s) {
@@ -436,7 +440,7 @@
     }
     if (room.show === 'draw') return { mode: 'roomdraw', part: part };
     // A workbook is answered in each person's own panel; the stage says so.
-    if (room.show === 'workbook' && room.workbook) return { mode: 'card', part: null, card: { body: 'Answer “' + room.workbook.title + '” in ' + (c.here ? 'the panel.' : 'the Human Shaped panel beside the call.'), endsAt: part ? part.endsAt : null } };
+    if (room.show === 'workbook' && room.workbook) return { mode: 'card', part: null, card: { body: 'Answer “' + room.workbook.title + (room.inperson ? '” on your own screen.' : '” in ' + (c.here ? 'the panel.' : 'the Human Shaped panel beside the call.')), endsAt: part ? part.endsAt : null } };
     if (room.show === 'board') return { mode: 'roomboard', part: part, prompt: room.board || '', notes: isQuestions(room.board) ? (room.notes || []).map(function (n) { return Object.assign({}, n, { name: '' }); }) : room.notes || [], you: c.you, host: room.host === c.you, questions: isQuestions(room.board) };
     // Video together: every stage plays its own copy, steered toward the room's.
     if (room.show === 'video' && room.video) return { mode: 'video', part: part, video: room.video, lead: room.host === c.you };

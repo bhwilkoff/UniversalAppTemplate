@@ -199,7 +199,7 @@ All through `PanelControls` (`b`, `menu`, `row`, `segmented`), icons from `Panel
 
 ## 7. Server messages and room state
 
-In the style of room-logic.js: plain objects, cut to LIMITS, all in the Durable Object's memory, erased when the room ends, never written to storage.
+In the style of room-logic.js: plain objects, cut to LIMITS, saved with the room (it sleeps between taps and wakes from storage, so a key held only in memory is lost: found December 13, 2026), erased by deleteAll when the room ends, and the key and the reason never sent to a phone or projector before the reveal.
 
 ### New LIMITS
 
@@ -271,7 +271,7 @@ In `tools/test/in-room-quiz.test.mjs`, each with a negative control seen to fail
 9. **Board top only**: at most 5 places, ties to 8 lines, no zeros, skippers, or hidden nicknames.
 10. **Nicknames leader-only** while the board is down.
 11. **Refused outside a room in person** and for other kinds.
-12. **Memory only**: nothing in storage; room end clears it.
+12. **Saved with the room, erased at its end**: the key lives in storage under the room's own key (never sent to a device before the reveal); room end clears it. Check: tools/test/in-room-hibernation.test.mjs.
 
 Also: `in-person-moment.test.mjs` (nickname moment only when on, once; no cross, "Wrong," or red on the result), `touch-targets.test.mjs` (48 px), `projector-reading.test.mjs` (icon and word on the correct mark, reason at body size, board capped), `in-room-your-page.test.mjs` (only one's own answers and nickname), `run-record.test.mjs` (counts and table letters, no nicknames), and Meet's and Zoom's suites unchanged.
 

@@ -255,7 +255,7 @@
     if (kind === momentNow) return;
     momentNow = kind;
     if (!stageMoment) return;
-    stageMoment(kind === 'draw');
+    stageMoment(kind === 'draw' || kind === 'model');
   }
   var stageMoment = null;
   if (inRoom) {
@@ -288,7 +288,7 @@
   if (!inRoom) box.insertBefore(f, box.firstChild);
   else if (!see) {
     stageMoment = function (on) { page.classList.toggle('is-moment-stage', on); seeHere(on); };
-    stageMoment(momentNow === 'draw');
+    stageMoment(momentNow === 'draw' || momentNow === 'model');
   } else if (see) {
     see.hidden = false;
     seeHere(false);

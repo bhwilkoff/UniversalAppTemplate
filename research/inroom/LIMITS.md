@@ -45,6 +45,35 @@ before a large event; the numbers change.
   disagree. A room keeps well under 1 MB, so it does not matter here.
 - **Bandwidth.** Neither page states a cap on WebSocket bytes on Free.
 
+## Sleep and wake: what is saved, what is not
+
+A room's object is dropped from memory between messages and woken from storage
+(December 13, 2026: the quiz key was lost this way). Saved, so a wake loses
+nothing: everything in `room` (answers, first answers, notes, stances, pulse
+buckets and moments, table groups and notes, debrief, calm, neighbor clock,
+reactions and stances open, quiz, photo list), the photos (`photo:<id>`), the
+page and drawings, each group board (`gb:<n>`), the seal with its leaders and
+short code, pairing token hashes (`pairs`), and the short-code alias. A field of
+`room` past 90 KB is cut into `rp:<field>:<n>` keys, so no key passes 100 KB
+(the board is capped at 60 KB a group, a photo at 150 KB). Everything is erased
+by `deleteAll` when the room ends.
+
+Not saved, on purpose, and rebuilt or harmless to lose: the floating emoji
+(`floats`, 250 ms), a drawing pointer, the notes of what each device was last
+sent (the next broadcast resends, `resync()`), Meet's video reports and watch
+counts, and the leader's Recap counters (kept on the leader's own device, not
+in the room). The checklist counts (phones, projectors) are read from the live
+sockets, which survive a sleep.
+
+Storage cost for 150 phones and 90 minutes: a save is at most one per five
+seconds and writes only the keys that changed since the last one (a burst of 150
+answers is one write: tested), so about 1,080 writes of `room` at most (usually
+a few hundred, since a quiet room writes nothing), plus a write per group board
+that changed (at most 20 groups) and one per photo (at most 40). That is
+under 2,500 rows a day against the 100,000 free limit (2.5%). `room` holds about
+60 KB with 150 answers and 40 notes; the whole room stays under 1.5 MB against
+5 GB.
+
 ## What 150 phones for 90 minutes consume
 
 Assumptions, each generous: every phone connects 3 times (reconnects after a

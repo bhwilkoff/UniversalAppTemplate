@@ -475,7 +475,7 @@
     function draw() {
       if (!room) return;
       var role = !room.on ? (inBreakout() ? 'breakout' : 'lobby') : isHost() ? 'host' : 'guest';
-      if (o.onMoment) o.onMoment(role === 'guest' && attendee() && room.show === 'draw' && !room.calm && !(room.neighbor && room.neighbor.endsAt > Date.now()) ? 'draw' : '');
+      if (o.onMoment) o.onMoment(role === 'guest' && attendee() && !room.calm && !(room.neighbor && room.neighbor.endsAt > Date.now()) ? room.show === 'draw' ? 'draw' : ownModel() ? 'model' : '' : '');
       if (role !== frameRole) build(role);
       if (role === 'lobby') return;
       if (role === 'breakout') return drawBreakout();
@@ -486,6 +486,8 @@
       watch();
     }
     // Only this person's own choices, and only when they change.
+    // A model each person moves for themselves, or one the room shares, fills a phone as Draw together does; one the leader drives stays on the projector.
+    function ownModel() { var pg = room && room.show === 'page' && room.page; return !!(pg && room.inperson && window.ModelPicker && window.ModelPicker.isModel(pg.url) && pg.use !== 'lead'); }
     function sendPlace(role) {
       if (role !== 'guest' || !room || !room.on) return;
       var on = !!(myWork && room.show === 'page' && room.page && room.page.url === myWork);
@@ -539,7 +541,9 @@
       var pnow = plan && plan.at != null ? plan.parts[plan.at] : null;
       if (host && K) {
         var list = stops(), at = R.stopAt(list, room.at, room.shown);
-        F.stage({ what: K.stageWords({ closed: !on, says: STAGE_SAYS[room.show] || 'Nothing yet', slide: room.show === 'slides' && list.length ? { at: room.at, count: SL.count(shown()) } : null }),
+        // In a room in person the projector is the stage: its line says whether one is connected, and never waits on one.
+        if (room.inperson) F.stage({ what: (room.projectors || 0) > 0 ? K.stageWords({ closed: false, says: STAGE_SAYS[room.show] || 'Nothing yet', slide: room.show === 'slides' && list.length ? { at: room.at, count: SL.count(shown()) } : null }).replace(/^Stage: /, 'Projector: ') : 'Projector: not connected', action: null });
+        else F.stage({ what: K.stageWords({ closed: !on, says: STAGE_SAYS[room.show] || 'Nothing yet', slide: room.show === 'slides' && list.length ? { at: room.at, count: SL.count(shown()) } : null }),
           action: on ? null : { label: 'Open', go: openStage } });
         if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); });
       }
@@ -552,11 +556,12 @@
         title: (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
         step: host && plan && K ? K.stepWords(plan.at == null ? -1 : plan.at, plan.parts.length) : '',
         next: step ? (K ? K.nextButton(step, { stops: stops(), at: R.stopAt(stops(), room.at, room.shown) }) : { label: step.label, disabled: !!step.disabled }) : null,
-        canBack: host && room.show === 'slides' && R.stopAt(stops(), room.at, room.shown) > 0
+        canBack: host && canBackNow()
       });
     }
     A.everySecond(function () {
       if (room && (room.clock || room.breakout)) drawTop();
+      tickMomentClock();
       if (frameRole === 'breakout' && bview) drawBreakout();
       breakoutBeat();
     });
@@ -565,15 +570,17 @@
     function planNext() {
       if (!plan) return null;
       var n = plan.at == null ? 0 : plan.at + 1;
-      return n < plan.parts.length ? { title: plan.parts[n].title, part: n } : null;
+      return n < plan.parts.length ? { title: plan.parts[n].title, part: n, kind: plan.parts[n].kind } : null;
     }
     // The host's one button. A session in hand follows its own parts.
     function stepNow(on) {
       var p = plan && plan.at != null ? plan.parts[plan.at] : null;
-      return R.nextStep(room, { stageOn: on, stops: stops(), planNext: planNext(), planned: !!plan, partKind: p ? p.kind : null });
+      return R.nextStep(room, { stageOn: on, inperson: !!room.inperson, stops: stops(), planNext: planNext(), planned: !!plan, partKind: p ? p.kind : null });
     }
     function next() {
       var step = stepNow(stageUp());
+      // A Live presentation's projector is its stage; nothing waits on opening one.
+      if (step.act === 'stage' && room.inperson) return;
       if (step.act === 'part') return runPart(step.part);
       if (step.act === 'stage') return openStage();
       if (step.act === 'close') return send({ t: 'close' });
@@ -589,7 +596,15 @@
     }
     function back() {
       var list = stops(), i = R.stopAt(list, room.at, room.shown);
-      if (i > 0) send({ t: 'go', at: list[i - 1].slide, shown: list[i - 1].shown });
+      if (i > 0 && room.show === 'slides') return send({ t: 'go', at: list[i - 1].slide, shown: list[i - 1].shown });
+      // In a room in person Back also leaves a part for the one before it.
+      if (room.inperson && plan && plan.at != null && plan.at > 0) runPart(plan.at - 1);
+      else if (i > 0) send({ t: 'go', at: list[i - 1].slide, shown: list[i - 1].shown });
+    }
+    function canBackNow() {
+      if (!room) return false;
+      if (room.show === 'slides' && R.stopAt(stops(), room.at, room.shown) > 0) return true;
+      return !!(room.inperson && plan && plan.at != null && plan.at > 0);
     }
 
     // --------------------------------------------------------------
@@ -1492,8 +1507,15 @@
       }
       else {
         var ms = P.messages(part, i, { inperson: !!(room && room.inperson) });
+        // In a room in person the phones hold one moment: a workbook left open follows no further than its own part.
+        if (room && room.inperson && room.workbook && room.workbook.open && part.kind !== 'workbook') send({ t: 'workbook', close: true });
         // In Zoom, a site Zoom's frame would show blank goes up as a link card, as Show a website does.
-        ms.forEach(function (m) { if (IN_ZOOM && m && m.t === 'site' && window.HSZoomLinks && window.HSZoomLinks.frames && !window.HSZoomLinks.frames(m.url)) m.tab = true; send(m); });
+        ms.forEach(function (m) {
+          if (IN_ZOOM && m && m.t === 'site' && window.HSZoomLinks && window.HSZoomLinks.frames && !window.HSZoomLinks.frames(m.url)) m.tab = true;
+          // In a room in person a page that refuses a frame goes up as a card each person opens on their own screen, never a blank projector.
+          if (room && room.inperson && m && m.t === 'site' && part.kind === 'site') return framed(m.url).then(function (ok) { if (!ok) m.tab = true; send(m); });
+          send(m);
+        });
       }
       // What this part asks people to open in their own tab; a part without
       // any takes the last part's away (ADDON-DESIGN.md, Open during this part).
@@ -1519,6 +1541,7 @@
       var rows = K.runOfShow(plan.parts.map(function (p, i) { return { key: String(i), name: p.title, kind: p.kind, minutes: p.minutes }; }), plan.at == null ? -1 : plan.at);
       C.runOfShow(rows, {
         window: IN_ZOOM,
+        shape: !!(room && room.inperson),
         onPick: function (key) { runPart(Number(key)); },
         ask: function (row) {
           var st = { open: asking(), here: here, answered: total, tabs: true };
@@ -2355,6 +2378,8 @@
           part.appendChild(out('Open it in a new tab', room.page.url));
           // A model: how it is used, and one press to change that (ModelModes).
           if (window.ModelPicker) window.ModelPicker.controls(part, room, send);
+          // A model the leader drives is moved in the projector's own window; the controls here cannot reach it.
+          if (room.inperson && room.page.use === 'lead' && window.ModelPicker && window.ModelPicker.isModel(room.page.url)) part.appendChild(el('p', 'small', 'Move it in the projector window.'));
         }
         if (newSha) part.appendChild(btn('Show the new version', 'outline', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
       } else if (room.show === 'draw') {
@@ -2420,11 +2445,11 @@
     // their panel and stage are drawn from (ADDON-DESIGN.md, "Learners see").
     function everyoneSees(pane) {
       if (!window.LearnerGlance) return;
-      var q = room.question, on = stageUp() || (room.stages || []).some(function (id) { return id !== room.host; });
+      var q = room.question, on = !!room.inperson || stageUp() || (room.stages || []).some(function (id) { return id !== room.host; });
       // Called back, nobody is sent to a room any more.
       var seen = room.breakout && R.roomsPhase(room.breakout, Date.now()).phase !== 'running' ? Object.assign({}, room, { groups: null }) : room;
       var g = A.guestSees(seen, { stageOn: on, view: R.toView(room, { addon: A, talk: shown(), you: null, mine: null }), labels: q && q.kind === 'scale' ? L.scaleLabels(q) : null });
-      var closed = on ? A.stagesNotOpen(room) : [];
+      var closed = on && !room.inperson ? A.stagesNotOpen(room) : [];
       var who = closed.length ? [{ label: 'Stage not open', names: closed }] : [];
       var box = el('section', 'p2-glance'); box.setAttribute('aria-label', 'What everyone else sees now');
       pane.appendChild(window.LearnerGlance.draw(box, g, who, 'Everyone else sees'));
@@ -2591,7 +2616,7 @@
       if (!isHost()) pairRow(pane);
       // What is on the stage opens in a tab of one's own, from every panel
       // (ADDON-DESIGN.md, "Showing a learner's app").
-      if (!attendee() && room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {
+      if ((!attendee() || room.page && room.page.tab === true) && room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {
         var openRow = el('div', 'actions');
         openRow.appendChild(room.page.tab ? out('Open ' + (A.hostName(room.page.url) || 'it'), room.page.url, 'tonal') : out('Open in a new tab', room.page.url));
         pane.appendChild(openRow);
@@ -2607,7 +2632,7 @@
         if (has('question')) { wbFold = el('details', 'open-tool-fold'); wbFold.appendChild(el('summary', null, 'Workbook, still open: ' + (room.workbook.title || 'A workbook'))); workbookGuest(wbFold); }
         else workbookGuest(pane);
       }
-      else if (room.workbook && wbMine && wbMine.id === room.workbook.id) closedWorkbook(pane, room.workbook, wbMine.a);
+      else if (!(attendee() && room.inperson) && room.workbook && wbMine && wbMine.id === room.workbook.id) closedWorkbook(pane, room.workbook, wbMine.a);
       if (has('works')) offerWork(pane);
       if (has('question')) { answer(pane); if (wbFold) pane.appendChild(wbFold); return; }
       if (has('board')) {
@@ -2620,7 +2645,29 @@
         return noteList(pane, false);
       }
       if (attendee() && room.inperson && window.QuizView && room.question && window.QuizView.phone(pane, { room: room, q: room.question, mine: mine && mine.id === room.question.id ? mine.answer : null, qmine: qmine, choices: room.question.choices || [] })) return;
+      if (attendee() && room.inperson && inPersonWords(pane)) return;
       pane.appendChild(el('p', 'small', window.PanelWords.followLine(room.show) || A.followLine(room)));
+    }
+    // What a phone holds for a moment that lives on the projector: instructions to read, and a timer's time, so the back of the room has them too.
+    var momentClock = null, momentClockLabel = null;
+    function inPersonWords(pane) {
+      momentClock = null; momentClockLabel = null;
+      var card = room.show === 'card' && room.card;
+      if (card) pane.appendChild(el('h2', 'moment-card', room.card));
+      if (room.clock) {
+        momentClockLabel = room.clock.label ? el('p', 'moment-clock-label', room.clock.label) : null;
+        if (momentClockLabel) pane.appendChild(momentClockLabel);
+        var c = el('p', 'moment-clock'); c.setAttribute('role', 'timer'); c.setAttribute('aria-live', 'off');
+        pane.appendChild(c); momentClock = c; tickMomentClock();
+      }
+      return !!card;
+    }
+    // A timer that ran out half a minute ago is not the moment any more.
+    function tickMomentClock() {
+      if (!momentClock || !room || !room.clock) return;
+      var left = A.timeLeft(room.clock.endsAt, Date.now()), gone = !left && Date.now() - room.clock.endsAt > 30000;
+      momentClock.hidden = gone; if (momentClockLabel) momentClockLabel.hidden = gone;
+      momentClock.textContent = left ? L.clock(left) : 'Time is up';
     }
     function answer(pane) {
       var q = room.question, a = mine && mine.id === q.id ? mine.answer : null;
@@ -3214,6 +3261,13 @@
           : c.why === 'refuses' ? 'That page does not allow itself to be shown inside another page. Share your screen to show it instead.'
           : 'That page did not answer. Check the link and try again.' };
       }, function () { return { ok: false, text: 'The check did not answer. Try again in a minute.' }; });
+    }
+    // Whether a page can be shown inside this one, for a room in person: unknown or slow counts as yes.
+    function framed(href) {
+      var ask = fetch(window.MEET_ADDON.rooms + '/frame?url=' + encodeURIComponent(href)).then(function (r) { return r.json(); }).then(function (c) {
+        return c.ok || c.why === 'address' || A.showRoute(href, A.checkWord(c)).route !== 'tab';
+      }, function () { return true; });
+      return Promise.race([ask, new Promise(function (y) { setTimeout(function () { y(true); }, 3000); })]);
     }
     function showUrl(href, name, line) {
       line.textContent = 'Checking that it can be shown…';

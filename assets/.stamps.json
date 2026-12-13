@@ -328,28 +328,28 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "d80a11e8dcaa",
-    "stamp": "202612131nxy"
+    "hash": "30248cbd7c64",
+    "stamp": "20261213dcvu"
   },
   "assets/panel-controls.js": {
     "hash": "d2b2844bf920",
     "stamp": "202612131mgl"
   },
   "assets/panel-frame.js": {
-    "hash": "af69c3191772",
-    "stamp": "20261209h3"
+    "hash": "956ceeae340c",
+    "stamp": "2026121315gk"
   },
   "assets/panel-words.js": {
     "hash": "2287bc473bf0",
     "stamp": "20261212z1"
   },
   "assets/part-card-lib.js": {
-    "hash": "844b99242143",
-    "stamp": "20261209h3"
+    "hash": "a651e56f88d5",
+    "stamp": "202612131a5b"
   },
   "assets/part-card.js": {
-    "hash": "689770739812",
-    "stamp": "20261211h4"
+    "hash": "e7746e39dacf",
+    "stamp": "202612131s7x"
   },
   "assets/path-marks.js": {
     "hash": "e03a8d426cf1",
@@ -460,16 +460,16 @@
     "stamp": "20261213a0fy"
   },
   "assets/room-lib.js": {
-    "hash": "8eee92e4b786",
-    "stamp": "2026121313np"
+    "hash": "a4babffc346d",
+    "stamp": "2026121319pf"
   },
   "assets/room-moves-lib.js": {
     "hash": "e43fdd306b8f",
     "stamp": "20261212m1"
   },
   "assets/room-page.js": {
-    "hash": "ebc3886be85c",
-    "stamp": "20261212tc"
+    "hash": "a22d24beb94d",
+    "stamp": "2026121318zx"
   },
   "assets/room-posts-lib.js": {
     "hash": "da4b23158d62",
@@ -596,8 +596,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "c4ef88b7795b",
-    "stamp": "202612131in4"
+    "hash": "e5e172970653",
+    "stamp": "202612131rs7"
   },
   "assets/site.js": {
     "hash": "82fed6a64ae4",

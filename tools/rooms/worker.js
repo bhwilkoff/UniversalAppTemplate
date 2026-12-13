@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { hostQuiz, boardPublic, quizMineOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
+import { hostQuiz, boardPublic, quizMineOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn, shardRoom, unshardRoom, gbRestore } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -197,7 +197,14 @@ export class Room extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       try {
         const kept = await ctx.storage.get('room');
-        if (kept) this.room = Object.assign(blank(), kept);
+        const parts = {};
+        for (const [k, v] of await ctx.storage.list({ prefix: 'rp:' })) parts[k] = v;
+        if (kept) this.room = Object.assign(blank(), unshardRoom(kept, parts));
+        this.saved = new Map(); this.shardKeys = new Set(Object.keys(parts));
+        if (kept) { this.saved.set('room', JSON.stringify(shardRoom(kept).main)); for (const [k, v] of Object.entries(parts)) this.saved.set(k, JSON.stringify(v)); }
+        // Group boards, one key a group (room.gb), so no value outgrows what storage takes.
+        const gbs = await ctx.storage.list({ prefix: 'gb:' });
+        if (gbs.size) { this.room.gb = { g: {} }; for (const [k, v] of gbs) { this.room.gb.g[k.slice(3)] = v; this.saved.set(k, JSON.stringify(v)); } gbRestore(this.room); }
         this.room.html = (await ctx.storage.get('html')) || '';
         this.room.drawing = (await ctx.storage.get('drawing')) || {};
         this.room.drawingBytes = Object.values(this.room.drawing).reduce((n, d) => n + (d.n || 0), 0);
@@ -211,12 +218,39 @@ export class Room extends DurableObject {
         // A room in a room: its host key's hash, its short code, and that it
         // is in person. Kept from its first ready session until it ends.
         this.seal = (await ctx.storage.get('seal')) || null;
+        this.resync();
       } catch (e) {
         console.log('[room] storage unreadable, starting from memory: ' + (e && e.message));
         this.room = blank();
       }
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  // Woken from storage: every note of what a device was last sent is gone, so a device that was
+  // sent a view before the sleep is marked as sent something else, and the next broadcast
+  // sends it its current view (or tells it the view ended). Only in a room in person; Meet and
+  // Zoom rooms keep nothing of this.
+  resync() {
+    if (!(this.seal && this.seal.inperson)) return;
+    const r = this.room, socks = this.sockets(), W = 'woke';
+    this.pulseSent = new WeakMap(); this.gbSent = new WeakMap(); this.quizSent = new WeakMap(); this.shownSent = new WeakMap();
+    socks.forEach((s) => {
+      if (r.pulse) this.pulseSent.set(s.ws, W);
+      if (r.gb) this.gbSent.set(s.ws, W);
+      if (r.quiz) this.quizSent.set(s.ws, W);
+      if (r.photos) this.shownSent.set(s.ws, W);
+    });
+    this.quizSeen = !!r.quiz;
+    this.hadTables = !!r.tables;
+    this.tableSent = new Map();
+    if (r.tables) socks.forEach((s) => { if (!['breakout', 'projector', 'watch'].includes(s.who.role)) this.tableSent.set(s.who.pid + '|' + (s.who.role || ''), W); });
+  }
+  // A save at most every five seconds, with no broadcast: for state that changes without one
+  // (a reaction, a stroke, a photo). A pending timer keeps the object awake until it has run.
+  saveSoon() {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => { this.saveTimer = null; this.save(); }, 5000);
   }
 
   async fetch(req) {
@@ -614,12 +648,28 @@ export class Room extends DurableObject {
     if (gone.length) await this.ctx.storage.delete(gone);
     for (const k of Object.keys(data)) if (!had.has('photo:' + k)) await this.ctx.storage.put('photo:' + k, data[k]);
   }
+  // What a sleeping room wakes with. Everything but the page, the drawings, the photos, the group
+  // boards, and Meet's video reports goes under 'room' (a field past 90 KB is split into 'rp:'
+  // keys); the photos and boards are a key each. Only what changed since the last save is written,
+  // so a burst of answers is one write. Not kept, on purpose: the floating emoji, the pointers,
+  // the notes of what each device was last sent (resync()), and Meet's watch counts.
   save() {
     // A breakout room's call keeps its drawing too, while the main call links it.
     if (!this.room.on && !this.liveLink()) return;
     const { html, drawing, drawn, vreports, watch, photoData, gb, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
-    try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
+    const { main, parts } = shardRoom(kept);
+    const out = {}, saved = this.saved || (this.saved = new Map());
+    const put = (k, v) => { const j = JSON.stringify(v); if (saved.get(k) !== j) { out[k] = v; saved.set(k, j); } };
+    put('room', main);
+    for (const [k, v] of Object.entries(parts)) put(k, v);
+    const gone = [...(this.shardKeys || [])].filter((k) => !(k in parts));
+    this.shardKeys = new Set(Object.keys(parts));
+    if (gb) for (const [i, g] of Object.entries(gb.g)) put('gb:' + i, g);
+    const goneGb = [...saved.keys()].filter((k) => k.startsWith('gb:') && !(gb && gb.g[k.slice(3)]));
+    gone.concat(goneGb).forEach((k) => saved.delete(k));
+    try { this.ctx.storage.put(out).catch(quiet); } catch (e) { quiet(e); }
+    if (gone.length || goneGb.length) { try { this.ctx.storage.delete(gone.concat(goneGb)).catch(quiet); } catch (e) { quiet(e); } }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
     if (this.drawnDirty) { this.drawnDirty = false; this.saveDrawn(drawn || {}).catch(quiet); }
     if (this.photosDirty) { this.photosDirty = false; this.savePhotoData(photoData || {}).catch(quiet); }
@@ -631,7 +681,7 @@ export class Room extends DurableObject {
     await this.relink(breakoutCodes(this.room), []);
     await this.unseal();
     for (const s of this.sockets()) this.send(s.ws, { t: 'ended' });
-    this.room = blank(); this.link = null;
+    this.room = blank(); this.link = null; this.saved = new Map(); this.shardKeys = new Set();
     try { await this.ctx.storage.deleteAll(); } catch (e) { /* storage refused; the room is blank in memory */ }
   }
 
@@ -749,7 +799,7 @@ export class Room extends DurableObject {
     if (m.t === 'react') {
       if (!REACTIONS.includes(m.r)) return;
       if (this.seal && this.seal.inperson && this.room.reactsOpen !== true) return;
-      if (pulseOn(this.room, { inperson: !!(this.seal && this.seal.inperson) })) { notePulse(this.room, 'e', m.r, Date.now()); this.pulseSoon(); }
+      if (pulseOn(this.room, { inperson: !!(this.seal && this.seal.inperson) })) { notePulse(this.room, 'e', m.r, Date.now()); this.pulseSoon(); this.saveSoon(); }
       this.floats.push({ r: m.r, n: me.name && !(this.seal && this.seal.inperson) ? me.name.split(' ')[0].slice(0, 24) : null });
       if (!this.floatTimer) this.floatTimer = setTimeout(() => {
         this.floatTimer = null;
@@ -770,7 +820,7 @@ export class Room extends DurableObject {
       for (const k of ['pulseTimer', 'gbTimer', 'floatTimer', 'watchTimer']) if (this[k]) { clearTimeout(this[k]); this[k] = null; }
       this.floats = [];
       this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.gbSent = new WeakMap(); this.pulseSent = new WeakMap(); this.quizSent = new WeakMap(); this.quizSeen = false; this.hadTables = false;
-      this.room = blank();
+      this.room = blank(); this.saved = new Map(); this.shardKeys = new Set();
       // Switching sessions (next) keeps a room in a room its key and digits;
       // ending it lets them go.
       const kept = m.next === true ? this.seal : null;
@@ -791,6 +841,7 @@ export class Room extends DurableObject {
     const room = me.role === 'breakout' ? roomOfCode(this.room, me.from) : null;
     const did = apply(this.room, { pid: me.pid, name: me.name, lead: me.lead === true, leaders: this.sockets().filter((x) => x.who.lead === true).map((x) => x.who.pid), hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean), linked: !!this.liveLink(), keyed: !!(this.seal && this.seal.keyHash), inperson: !!(this.seal && this.seal.inperson) });
     if (did.error) return this.send(ws, { t: 'error', text: did.error });
+    if (this.seal && this.seal.inperson) this.saveSoon();
     if (m.t === 'groups') await this.relink(codes, breakoutCodes(this.room));
     if (m.t === 'start') { try { await this.ctx.storage.delete('ready'); } catch (e) { /* storage refused */ } }
     if (did.talk) { const out = JSON.stringify({ t: 'talk', v: this.room.talkV, text: this.room.talk }); this.sockets().forEach((s) => { try { s.ws.send(out); } catch (e) { /* gone */ } }); }

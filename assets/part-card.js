@@ -196,7 +196,7 @@
       // rows: PartCardLib.runOfShow; o.onPick(key); o.ask(row) returns the
       // words to ask before going there, or '' to go at once.
       runOfShow: function (rows, o) {
-        var key = JSON.stringify(rows) + (o.window ? 'w' : '');
+        var key = JSON.stringify(rows) + (o.window ? 'w' : '') + (o.shape ? 's' : '');
         if (key === drawn.run) return;
         drawn.run = key;
         runList.replaceChildren();
@@ -209,7 +209,7 @@
           var b = el('button', 'pc-row-btn'); b.type = 'button';
           if (r.state === 'now') b.setAttribute('aria-current', 'step');
           var n = el('span', 'pc-row-n');
-          if (r.state === 'done') n.appendChild(C.icon('check')); else n.textContent = String(r.n);
+          if (r.state === 'done') n.appendChild(C.icon('check')); else if (r.state === 'now' && o.shape) n.appendChild(C.icon('play')); else n.textContent = String(r.n);
           b.appendChild(n);
           var text = el('span', 'pc-row-text');
           var top = el('span', 'pc-row-top');

@@ -238,7 +238,9 @@
     if (!step) return null;
     ctx = ctx || {};
     var label = String(step.label || ''), dis = !!step.disabled, sub = null, m;
-    if ((m = /^Next: (.+)$/.exec(label))) sub = m[1];
+    var head = null;
+    if ((m = /^Start: (.+)$/.exec(label))) { sub = m[1]; head = 'Start'; }
+    else if ((m = /^Next: (.+)$/.exec(label))) sub = m[1];
     else if ((m = /^Show: (.+)$/.exec(label))) sub = m[1];
     else if (label === 'Next slide' || label === 'Next point') {
       var list = ctx.stops || [], i = ctx.at, nx = list[i + 1];
@@ -256,7 +258,11 @@
     else if (label === 'Next part') sub = 'The next part';
     else if (['Open the main stage', 'Start the session', 'Start the slides', 'Back to the slides', 'Last part', 'Last slide'].indexOf(label) >= 0) sub = label;
     if (sub == null) return { label: label, sub: '', aria: label, disabled: dis };
-    return { label: 'Next', sub: sub, aria: 'Next: ' + sub, disabled: dis };
+    // A part named in the line carries its kind's icon (the run of show's words).
+    var icon = step.kind && /^(Start|Next): /.test(label) ? kindHead(cardKind({ kind: step.kind }), { kind: step.kind }).icon : null;
+    var out = { label: head || 'Next', sub: sub, aria: (head || 'Next') + ': ' + sub, disabled: dis };
+    if (icon) out.icon = icon;
+    return out;
   }
 
   // Everyone opens only when it has something to act on: answers coming,

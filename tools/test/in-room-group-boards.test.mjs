@@ -219,16 +219,19 @@ test('no name reaches a phone or the projector with a board, and the leader sees
   assert.deepEqual(Object.keys(r.proj.last('gboardShown').board.strokes[0]).sort(), ['id', 'k', 'p']);
 });
 
-test('boards live only in the room\'s memory and end with the groups or the room', async () => {
+test('boards are saved a key a group (so a sleeping room keeps them) and end with the groups or the room', async () => {
   const r = await boards();
   await W.say(r.code, r.phones[r.a[0]], { t: 'tableStroke', p: pts(77) });
   const o = W.object(r.code);
   o.room.save();
   const saved = JSON.stringify([...o.storage.map.entries()]);
-  assert.ok(!saved.includes('77,10') && !saved.includes('"gb"'), 'no stroke is written to storage');
+  assert.ok(saved.includes('77,10') && o.storage.map.has('gb:0') || [...o.storage.map.keys()].some((k) => k.startsWith('gb:')), 'the stroke is saved under its group key');
+  assert.ok(!JSON.stringify(o.storage.map.get('room')).includes('77,10'), 'and not inside the room value');
   // Turning boards off erases them and tells the phones nothing is left.
   await W.say(r.code, r.lead, { t: 'tableBoards', on: false });
   assert.equal(o.room.room.gb, null);
+  o.room.save(); await new Promise((res) => setTimeout(res, 5));
+  assert.equal([...o.storage.map.keys()].some((k) => k.startsWith('gb:')), false, 'turning boards off erases them from storage');
   W.flush(r.code);
   assert.equal(r.phones[r.a[0]].last('gboard').board, null);
   // On again: empty. Ending the groups erases them too.
