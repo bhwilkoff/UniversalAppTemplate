@@ -4,8 +4,8 @@
     "stamp": "20261211f3"
   },
   "assets/addon-stage.js": {
-    "hash": "6aa694f73255",
-    "stamp": "20261213tlay"
+    "hash": "67f9ba19cb75",
+    "stamp": "20261213suky"
   },
   "assets/addon.js": {
     "hash": "f765c435939b",
@@ -251,6 +251,10 @@
     "hash": "5dc6d756b7b2",
     "stamp": "20261106b"
   },
+  "assets/group-board-lib.js": {
+    "hash": "e37db0f7806b",
+    "stamp": "202612131r4c"
+  },
   "assets/guide.js": {
     "hash": "8d61706a4602",
     "stamp": "20261023b"
@@ -312,8 +316,8 @@
     "stamp": "20261204m2"
   },
   "assets/my-drive.js": {
-    "hash": "ee11df225d9e",
-    "stamp": "20261212p1"
+    "hash": "356a81fe360c",
+    "stamp": "20261213etk3"
   },
   "assets/my-page-lib.js": {
     "hash": "04895bd0aeee",
@@ -324,12 +328,12 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "67669a2a69d3",
-    "stamp": "20261213soua"
+    "hash": "0e1ea6ed9abd",
+    "stamp": "202612133x1d"
   },
   "assets/panel-controls.js": {
-    "hash": "462d95f9e951",
-    "stamp": "20261212u2"
+    "hash": "a0bf66d1be2f",
+    "stamp": "2026121318ln"
   },
   "assets/panel-frame.js": {
     "hash": "af69c3191772",
@@ -400,8 +404,8 @@
     "stamp": "20261212p1"
   },
   "assets/projector.css": {
-    "hash": "9f5d60725390",
-    "stamp": "20261212u2"
+    "hash": "d66bcb52239b",
+    "stamp": "202612131nhs"
   },
   "assets/pulse-lib.js": {
     "hash": "9e52b321a616",
@@ -440,8 +444,8 @@
     "stamp": "20261204mf"
   },
   "assets/room-client.js": {
-    "hash": "cee27441d01b",
-    "stamp": "202612131lei"
+    "hash": "3743a425ef9a",
+    "stamp": "20261213fc0o"
   },
   "assets/room-lib.js": {
     "hash": "ec253f244623",
@@ -468,8 +472,8 @@
     "stamp": "20261209zh"
   },
   "assets/room-tables-lib.js": {
-    "hash": "142b26926a5a",
-    "stamp": "20261212t1"
+    "hash": "85d07809336c",
+    "stamp": "20261213114m"
   },
   "assets/rooms-report-lib.js": {
     "hash": "ead579213f93",
@@ -580,8 +584,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "1ff9ed7b6104",
-    "stamp": "202612138veh"
+    "hash": "72b5522f9f9a",
+    "stamp": "20261213vtse"
   },
   "assets/site.js": {
     "hash": "82fed6a64ae4",

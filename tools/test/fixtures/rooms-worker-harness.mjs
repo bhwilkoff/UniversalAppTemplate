@@ -91,7 +91,7 @@ export async function roomsWorker() {
   function flush(code) { const r = object(code).room; if (r.timer) { clearTimeout(r.timer); r.timer = null; } r.flush(); }
   // The room's own timers, stopped so nothing holds the test open.
   function stop() {
-    for (const o of objects.values()) ['timer', 'saveTimer', 'watchTimer', 'floatTimer', 'pulseTimer'].forEach((k) => { if (o.room[k]) { clearTimeout(o.room[k]); o.room[k] = null; } });
+    for (const o of objects.values()) ['timer', 'saveTimer', 'watchTimer', 'floatTimer', 'pulseTimer', 'gbTimer'].forEach((k) => { if (o.room[k]) { clearTimeout(o.room[k]); o.room[k] = null; } });
   }
   async function fetchWorker(path, init) {
     const req = new Request('https://rooms.test' + path, init);

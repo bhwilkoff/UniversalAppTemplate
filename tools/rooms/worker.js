@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -454,6 +454,7 @@ export class Room extends DurableObject {
     const tablesHost = hostTables(this.room), tablesGone = !tablesHost && this.hadTables === true;
     this.hadTables = !!tablesHost;
     this.sendTables();
+    this.sendGboards();
     this.sendPhotos();
     this.sendPulse();
     this.sockets().forEach((s) => {
@@ -496,6 +497,33 @@ export class Room extends DurableObject {
       try { s.ws.send(body); } catch (e) { /* it has gone */ }
     });
     for (const k of [...this.tableSent.keys()]) if (!live.has(k) || !on) this.tableSent.delete(k);
+  }
+  // Group boards (room in person): a phone is sent its own group's drawing and
+  // no other; the leader's devices are sent every group's with its mark; the
+  // projector is sent only the group the leader chose. Each is sent only when
+  // its board changed, and once as nothing when the boards end.
+  sendGboards() {
+    if (!(this.seal && this.seal.inperson)) return;
+    const boards = hostGboards(this.room), shown = gboardShown(this.room);
+    if (!boards && !this.gbSent) return;
+    if (!this.gbSent) this.gbSent = new WeakMap();
+    const hostKey = boards ? boards.map((b) => b.index + ':' + b.v).join(',') + '|' + (this.room.tables.board == null ? '' : this.room.tables.board) : 'none';
+    this.sockets().forEach((s) => {
+      const w = s.who;
+      if (w.role === 'breakout' || w.role === 'watch' || w.role === 'stage') return;
+      let key, out;
+      if (w.role === 'projector') { key = shown ? shown.mark + ':' + shown.v : 'none'; out = { t: 'gboardShown', board: shown ? { mark: shown.mark, strokes: shown.strokes } : null }; }
+      else if (this.isHostSocket(w)) { key = hostKey; out = { t: 'gboardsHost', boards: boards ? boards.map((b) => ({ index: b.index, mark: b.mark, strokes: b.strokes })) : null }; }
+      else if (w.lead === true) return;
+      else { const mine = gboardOf(this.room, w.pid); key = mine ? mine.mark + ':' + mine.v + ':' + mine.you : 'none'; out = { t: 'gboard', board: mine ? { mark: mine.mark, you: mine.you, strokes: mine.strokes } : null }; }
+      if (this.gbSent.get(s.ws) === key || (key === 'none' && !this.gbSent.has(s.ws))) return;
+      this.gbSent.set(s.ws, key);
+      try { s.ws.send(JSON.stringify(out)); } catch (e) { /* it has gone */ }
+    });
+  }
+  gboardsSoon() {
+    if (this.gbTimer) return;
+    this.gbTimer = setTimeout(() => { this.gbTimer = null; this.sendGboards(); }, 200);
   }
   // The pulse (room in person): counts only, to the leader's devices and, when the
   // leader has turned it on, to the projector. Sent when it changes; a projector
@@ -555,7 +583,7 @@ export class Room extends DurableObject {
   save() {
     // A breakout room's call keeps its drawing too, while the main call links it.
     if (!this.room.on && !this.liveLink()) return;
-    const { html, drawing, drawn, vreports, watch, photoData, ...kept } = this.room;
+    const { html, drawing, drawn, vreports, watch, photoData, gb, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
@@ -637,6 +665,8 @@ export class Room extends DurableObject {
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
       { const body = JSON.stringify({ t: 'room', room: this.pubFor(me) }); this.roomSent.delete(ws); if (this.isAttendeePhone(me)) this.roomSent.set(ws, body); try { ws.send(body); } catch (e) { /* it has gone */ } }
       this.photoSent.delete(ws); this.shownSent.delete(ws); this.sendPhotos();
+      if (this.gbSent) this.gbSent.delete(ws);
+      this.sendGboards();
       const isHost = this.isHostSocket(me);
       const words = hostAnswers(this.room);
       if (words && isHost) this.send(ws, Object.assign({ t: 'words' }, words));
@@ -661,7 +691,7 @@ export class Room extends DurableObject {
     // before) asks for a one-time token; the second device presents it.
     if (m.t === 'pairmint') return this.pairMint(ws, me);
     if (m.t === 'pair') return this.pairRedeem(ws, me, m.token);
-    if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer')) return;
+    if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer' || m.t === 'tableStroke')) return;
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.
     if (m.t === 'pointer') {
@@ -739,6 +769,7 @@ export class Room extends DurableObject {
     }
     if (did.watch) this.watchSoon();
     if (did.photos) this.photosDirty = true;
+    if (did.gboards) this.gboardsSoon();
     if (did.room) this.soon();
   }
 

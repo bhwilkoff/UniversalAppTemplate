@@ -143,6 +143,11 @@ body[data-projector] .stage-tables-mark .pj-shape { width: calc(var(--u) * 9); h
 body[data-projector] .stage-tables-notes { font-size: calc(var(--u) * 2); font-weight: 600; max-width: none; gap: calc(var(--u) * 0.8); }
 body[data-projector] .stage-tables-notes li { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 body[data-projector] .stage-tables-notes li.stage-more { display: block; }
+body[data-projector] .stage-tables.is-board:not([hidden]) { position: fixed; inset: 3vh 3vw; z-index: 3; background: var(--paper); grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: center; column-gap: calc(var(--u) * 3); padding: 0; }
+body[data-projector] .stage-board-side { display: grid; justify-items: center; gap: calc(var(--u) * 1.5); }
+body[data-projector] .stage-board-key { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, auto); gap: calc(var(--u) * 0.8); }
+body[data-projector] .stage-board-key svg { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); }
+body[data-projector] .stage-board-canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; max-width: calc(94vh * 1.3333); background: var(--paper); border: calc(var(--u) * 0.2) solid var(--ink); }
 
 /* Look up and the neighbor clock: the one flat ground, very large. */
 body[data-projector] .stage-calm-word { font-size: calc(var(--u) * 16); font-weight: 680; }

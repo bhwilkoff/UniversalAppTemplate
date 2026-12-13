@@ -65,6 +65,7 @@
     var calmEl = null, calmTick = null, leftNeighbor = null, pageRec = null, wasInPerson = false;
     // Photo to the board: the leader's own photos (sent to the leader alone), the ones chosen to put up, and how many this phone has sent.
     var leaderPhotos = [], photoPick = [], photoNote = '', photoBusy = false, myPhotos = 0;
+    var myBoard = null, boardsLead = null, gbDrawing = true, gbPaint = null, gbNote = '', gbLeadPaint = [];
     var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
@@ -119,6 +120,9 @@
       // Table groups (room in person): this phone's own group, and, for the leader alone, every group with its names.
       table: function (t) { myTable = t; drawNow(); },
       tablesHost: function (t) { tablesLead = t; drawNow(); },
+      // Group boards: this phone's own group's drawing; for the leader alone, every group's.
+      gboard: function (b) { myBoard = b; if (gbPaint) gbPaint(); },
+      gboardsHost: function (b) { boardsLead = b; gbLeadPaint.forEach(function (f) { f(); }); },
       // The room's reactions as counts, for the leader alone (the pulse).
       pulse: function (p) { pulseData = p; paintPulse(); if (rk) observe(); },
       photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) leaderPhotos.push(it); drawNow(); },
@@ -159,11 +163,11 @@
       ended: function () {
         endRun();
         drawCalm(true);
-        ended = true; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
+        ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
       },
-      error: function (t) { say(t); },
+      error: function (t) { if (myBoard) { myBoard.strokes = myBoard.strokes.filter(function (x) { return !x.local; }); if (gbPaint) gbPaint(); } say(t); },
       status: function (s) {
         online = s === 'on'; drawTop();
         if (!room) wait.textContent = online ? 'Opening the room…' : 'The room cannot be reached right now. Still trying.';
@@ -898,7 +902,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere, gbDrawing, gbNote]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1021,18 +1025,33 @@
         return;
       }
       var list = RT.leader(tablesLead, room.tables), ul = el('ul', 'open-tables-groups'), debriefing = room.tables.debrief != null;
+      var boardsOn = room.tables.boards === true, GB = window.GroupBoard, shownMark = boardsOn ? room.tables.board : null;
+      gbLeadPaint = [];
       list.forEach(function (g) {
         var li = el('li');
         li.appendChild(el('span', 'open-tables-mark', g.mark));
         li.appendChild(el('span', 'small', (g.names.length ? g.names.join(', ') : L.counted(g.count, 'person', 'people')) + (g.notes.length ? ' · ' + L.counted(g.notes.length, 'note', 'notes') : '')));
-        var b = btn('Debrief ' + g.mark, 'outline', function () { send({ t: 'tableDebrief', group: g.index }); });
-        if (debriefing && room.tables.debrief.mark === g.mark) b.setAttribute('aria-pressed', 'true');
+        var b = btn('Debrief ' + g.mark, 'outline', function () { send(boardsOn ? { t: 'tableBoards', show: g.index } : { t: 'tableDebrief', group: g.index }); });
+        if ((boardsOn ? shownMark === g.mark : debriefing && room.tables.debrief.mark === g.mark)) b.setAttribute('aria-pressed', 'true');
         li.appendChild(b);
         ul.appendChild(li);
         if (g.notes.length) {
           var nl = el('ul', 'small');
           g.notes.forEach(function (n) { nl.appendChild(el('li', null, (n.name || 'Someone') + ': ' + n.text)); });
           li.appendChild(nl);
+        }
+        if (boardsOn && GB) {
+          var cv = el('canvas', 'open-board-thumb'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Board of group ' + g.mark);
+          li.appendChild(cv);
+          var paint = function () {
+            var mine = boardsLead && boardsLead.filter(function (x) { return x.index === g.index; })[0];
+            var w = 320, h = Math.round(w * GB.H / GB.W);
+            if (cv.width !== w) { cv.width = w; cv.height = h; }
+            GB.draw(cv.getContext('2d'), w, h, mine ? mine.strokes : [], { line: 5 });
+          };
+          gbLeadPaint.push(paint); paint();
+          li.appendChild(btn('Save ' + g.mark + ' to my Drive', 'text small', function () { saveBoard(g); }, { icon: 'cloud-arrow-up' }));
+          li.appendChild(btn('Download ' + g.mark, 'text small', function () { downloadBoard(g); }, { icon: 'arrow-down' }));
         }
       });
       sec.appendChild(ul);
@@ -1041,9 +1060,43 @@
       var ps = btn('Send to groups', 'outline', function () { pf.requestSubmit(); }); ps.type = 'submit'; pf.appendChild(ps);
       pf.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'tablesPrompt', text: pi.value }); });
       sec.appendChild(pf);
-      if (debriefing) sec.appendChild(btn('Back to groups', 'outline', function () { send({ t: 'tableDebrief', group: null }); }));
+      if (debriefing && !boardsOn) sec.appendChild(btn('Back to groups', 'outline', function () { send({ t: 'tableDebrief', group: null }); }));
+      if (GB) {
+        sec.appendChild(btn(boardsOn ? 'Stop group boards' : 'Group boards', 'outline', function () { send({ t: 'tableBoards', on: !boardsOn }); }, { icon: boardsOn ? 'stop' : 'pencil-simple' }));
+        if (boardsOn) {
+          var at = shownMark == null ? -1 : list.map(function (g) { return g.mark; }).indexOf(shownMark);
+          var prev = btn('Previous group', 'outline', function () { send({ t: 'tableBoards', show: at - 1 }); }, { icon: 'caret-left' });
+          var next = btn('Next group', 'outline', function () { send({ t: 'tableBoards', show: at + 1 }); }, { icon: 'caret-right' });
+          prev.disabled = at <= 0; next.disabled = at >= list.length - 1;
+          sec.appendChild(prev); sec.appendChild(next);
+          if (shownMark != null) sec.appendChild(btn('Back to groups', 'outline', function () { send({ t: 'tableBoards', show: null }); }));
+          if (gbNote) { var gn = el('p', 'small', gbNote); gn.setAttribute('role', 'status'); sec.appendChild(gn); }
+        }
+      }
       sec.appendChild(btn('End table groups', 'outline', function () { send({ t: 'tables', open: false }); }));
       box.appendChild(sec);
+    }
+    // A group's board as a PNG, kept only by the leader pressing Save or Download.
+    function boardPicture(g) {
+      var GB = window.GroupBoard, mine = boardsLead && boardsLead.filter(function (x) { return x.index === g.index; })[0];
+      return GB && mine ? GB.toBlob(document, mine.strokes) : Promise.reject(new Error('That board is not here yet.'));
+    }
+    function saveBoard(g) {
+      var D = window.MyDrive, GB = window.GroupBoard;
+      if (!D || !D.photos || !GB) return;
+      gbNote = 'Saving'; nowKey = null; drawNow();
+      Promise.all([D.connect(), boardPicture(g)]).then(function (r) {
+        return D.photos(r[0], [{ name: GB.fileName(g.mark), blob: r[1], type: 'image/png' }], 'Group boards ' + new Date().toISOString().slice(0, 10));
+      }).then(function () { gbNote = 'Saved group ' + g.mark + ' in your Drive.'; nowKey = null; drawNow(); }, function (e) { gbNote = e.message; nowKey = null; drawNow(); });
+    }
+    function downloadBoard(g) {
+      var GB = window.GroupBoard;
+      boardPicture(g).then(function (blob) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = GB.fileName(g.mark);
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      }, function (e) { gbNote = e.message; nowKey = null; drawNow(); });
     }
     // Photo to the board (research/inroom): the leader asks, each phone may send a
     // few photos to the leader alone, the leader chooses what goes on the
@@ -2174,6 +2227,94 @@
     }
     // This phone's own group, as one large mark, with its notes. The notes are
     // shared with this group and read by the leader with names; the room sees none.
+    // This group's board in place of its notes: pen, Undo, Clear mine, and a
+    // Draw and Done toggle like Mark it up (T8), so a finger on the canvas
+    // draws and never scrolls the page while Draw is on. Each member's strokes
+    // have a color and a shape; the board is sent only to this group.
+    function groupBoard(card, t) {
+      var GB = window.GroupBoard, ui = el('div', 'room-board'), cv = el('canvas', 'room-board-canvas'), you = el('span', 'room-board-you');
+      card.classList.add('is-board');
+      var head = el('div', 'room-board-head');
+      var shape = card.querySelector('.room-table-shape');
+      if (shape) head.appendChild(shape);
+      head.appendChild(el('p', 'room-table-mark', t.mark));
+      you.setAttribute('aria-label', 'Your pen'); head.appendChild(you);
+      card.appendChild(head);
+      if (t.prompt) card.appendChild(el('p', 'room-table-prompt', t.prompt));
+      cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Your group’s board');
+      ui.classList.toggle('is-drawing-on', gbDrawing);
+      var live = null, pointer = null, undo, clear, mineSlot = -1, localN = 0;
+      function slot() { return myBoard && myBoard.you >= 0 ? myBoard.you : 0; }
+      function own() { return myBoard ? myBoard.strokes.filter(function (x) { return x.k === slot(); }) : []; }
+      function flat(pts) { var f = []; pts.forEach(function (p) { f.push(p[0], p[1]); }); return f; }
+      function paint() {
+        var w = Math.max(240, Math.round(cv.clientWidth * (window.devicePixelRatio || 1))), h = Math.round(w * GB.H / GB.W);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        var strokes = myBoard ? myBoard.strokes.slice() : [];
+        if (live) strokes.push({ k: slot(), p: flat(live) });
+        GB.draw(cv.getContext('2d'), w, h, strokes, { line: 5 });
+        if (mineSlot !== slot()) { mineSlot = slot(); you.replaceChildren(GB.swatch(document, mineSlot, 32)); }
+        if (undo) undo.disabled = clear.disabled = !own().length;
+      }
+      gbPaint = paint;
+      function at(ev) {
+        var r = cv.getBoundingClientRect();
+        if (!r.width || !r.height) return null;
+        return [Math.min(GB.W, Math.max(0, (ev.clientX - r.left) / r.width * GB.W)), Math.min(GB.H, Math.max(0, (ev.clientY - r.top) / r.height * GB.H))];
+      }
+      cv.addEventListener('pointerdown', function (ev) {
+        if (!gbDrawing || live || ev.isPrimary === false || ev.button > 0) return;
+        var p = at(ev); if (!p) return;
+        ev.preventDefault(); pointer = ev.pointerId;
+        try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+        live = [p]; paint();
+      });
+      cv.addEventListener('pointermove', function (ev) {
+        if (!live || ev.pointerId !== pointer) return;
+        var p = at(ev); if (!p) return;
+        var q = live[live.length - 1];
+        if (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) < 2) return;
+        live.push(p); paint();
+      });
+      cv.addEventListener('pointerup', function (ev) {
+        if (!live || ev.pointerId !== pointer) return;
+        var pts = live; live = null;
+        var f = GB.simplify(pts);
+        if (f.length >= 2 && myBoard) {
+          localN += 1;
+          myBoard.strokes.push({ id: 'l' + localN, k: slot(), p: f, local: true });
+          send({ t: 'tableStroke', p: f });
+        }
+        paint();
+      });
+      // A touch the browser took for a scroll or a system gesture saves nothing.
+      cv.addEventListener('pointercancel', function (ev) { if (ev.pointerId !== pointer || !live) return; live = null; paint(); });
+      var bar = el('div', 'room-board-tools'), toggle;
+      toggle = btn(gbDrawing ? 'Done' : 'Draw', 'tonal', function () {
+        gbDrawing = !gbDrawing; live = null;
+        ui.classList.toggle('is-drawing-on', gbDrawing);
+        PC.relabel(toggle, gbDrawing ? 'Done' : 'Draw', { icon: gbDrawing ? 'check' : 'pencil-simple' });
+        toggle.setAttribute('aria-pressed', String(gbDrawing));
+      }, { icon: gbDrawing ? 'check' : 'pencil-simple' });
+      toggle.setAttribute('aria-pressed', String(gbDrawing));
+      undo = btn('Undo', 'outline', function () {
+        if (!myBoard) return;
+        var mine = own(); if (!mine.length) return;
+        var last = mine[mine.length - 1];
+        myBoard.strokes = myBoard.strokes.filter(function (x) { return x !== last; });
+        send({ t: 'tableStroke', undo: true }); paint();
+      }, { icon: 'arrow-counter-clockwise' });
+      clear = btn('Clear mine', 'text', function () {
+        if (!myBoard) return;
+        myBoard.strokes = myBoard.strokes.filter(function (x) { return x.k !== slot(); });
+        send({ t: 'tableStroke', clear: true }); paint();
+      }, { icon: 'eraser' });
+      bar.appendChild(toggle); bar.appendChild(undo); bar.appendChild(clear);
+      ui.appendChild(bar); ui.appendChild(cv);
+      card.appendChild(ui);
+      setTimeout(paint, 0);
+      if (typeof ResizeObserver === 'function') new ResizeObserver(function () { if (gbPaint === paint) paint(); }).observe(cv);
+    }
     function tableCard(pane) {
       var t = RT && RT.phone(room, myTable);
       if (!t) return false;
@@ -2186,6 +2327,7 @@
         gs.setAttribute('class', 'room-table-shape'); gs.setAttribute('viewBox', '0 0 100 100'); gs.setAttribute('aria-hidden', 'true'); gs.setAttribute('focusable', 'false');
         gp.setAttribute('d', PL.SHAPES[gi]); gs.appendChild(gp); card.appendChild(gs);
       }
+      if (RT.boards(room) && window.GroupBoard) { groupBoard(card, t); pane.appendChild(card); return true; }
       card.appendChild(el('p', 'room-table-mark', t.mark));
       card.appendChild(el('p', 'room-table-size', String(t.size)));
       if (t.prompt) card.appendChild(el('p', 'room-table-prompt', t.prompt));

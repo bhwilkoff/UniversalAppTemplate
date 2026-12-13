@@ -3,7 +3,7 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
@@ -124,7 +124,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function int(v, lo, hi) { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; }
 
 export function blank() {
-  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0, photos: null, photoData: {} };
+  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0, photos: null, photoData: {}, gb: null };
 }
 
 // A website a host shows by its address: https only, and never this site or the
@@ -455,13 +455,60 @@ export function tableOf(room, pid) {
 export function hostTables(room) {
   const t = room.tables;
   if (!t) return null;
-  return { size: t.size, prompt: t.prompt || '', debrief: t.debrief == null ? null : t.debrief, groups: t.groups.map((g) => ({ mark: g.mark, names: g.names.slice(), notes: g.notes.map((n) => ({ id: n.id, name: n.name, text: n.text })) })) };
+  return { size: t.size, prompt: t.prompt || '', debrief: t.debrief == null ? null : t.debrief, ...(t.boards === true ? { boards: true, board: t.board == null ? null : t.board } : {}), groups: t.groups.map((g) => ({ mark: g.mark, names: g.names.slice(), notes: g.notes.map((n) => ({ id: n.id, name: n.name, text: n.text })) })) };
 }
 function tablesPublic(room) {
   const t = room.tables;
   if (!t) return null;
   const d = t.debrief != null && t.groups[t.debrief] ? t.groups[t.debrief] : null;
-  return { size: t.size, prompt: t.prompt || '', marks: t.groups.map((g) => ({ mark: g.mark, size: g.members.length })), debrief: d ? { mark: d.mark, notes: d.notes.map((n) => n.text) } : null };
+  const b = t.boards === true && t.board != null && t.groups[t.board] ? t.groups[t.board].mark : null;
+  return { size: t.size, prompt: t.prompt || '', marks: t.groups.map((g) => ({ mark: g.mark, size: g.members.length })), debrief: d ? { mark: d.mark, notes: d.notes.map((n) => n.text) } : null, ...(t.boards === true ? { boards: true, board: b } : {}) };
+}
+// A board for each table group in a room in person (research/inroom, "Table
+// groups"): a drawing only its own members are sent, kept in the room's memory
+// (room.gb, never saved to storage and never inside what is published). A
+// stroke is a member's slot (0 to 5, which sets a color and a shape), a flat
+// list of points in a 1000 by 750 board, and nothing that names a person.
+export const GBOARD = { w: 1000, h: 750 };
+let GBCLOCK = 0;
+function gbGroup(room, i, make) {
+  if (!room.gb) { if (!make) return null; room.gb = { g: {} }; }
+  if (!room.gb.g[i]) { if (!make) return null; room.gb.g[i] = { v: 0, bytes: 0, seq: 0, strokes: [] }; }
+  return room.gb.g[i];
+}
+function gbTotal(room) { return room.gb ? Object.values(room.gb.g).reduce((n, g) => n + g.bytes, 0) : 0; }
+function gbPoints(pts) {
+  if (!Array.isArray(pts) || pts.length < 2 || pts.length > LIMITS.gPoints * 2 || pts.length % 2) return null;
+  const out = [];
+  for (let k = 0; k < pts.length; k++) {
+    const n = Number(pts[k]);
+    if (!Number.isFinite(n)) return null;
+    out.push(Math.max(0, Math.min(k % 2 ? GBOARD.h : GBOARD.w, Math.round(n))));
+  }
+  return out;
+}
+function gbView(g) { return g.strokes.map((x) => ({ id: x.id, k: x.k, p: x.p.slice() })); }
+// What one phone is sent: its own group's board and its own slot, no one else's.
+export function gboardOf(room, pid) {
+  const t = room.tables;
+  if (!t || t.boards !== true) return null;
+  const i = tableGroupOf(room, pid);
+  if (i < 0) return null;
+  const g = gbGroup(room, i, false);
+  return { mark: t.groups[i].mark, you: t.groups[i].members.indexOf(pid), v: g ? g.v : 0, strokes: g ? gbView(g) : [] };
+}
+// What the leader alone is sent: every group's board with its mark.
+export function hostGboards(room) {
+  const t = room.tables;
+  if (!t || t.boards !== true) return null;
+  return t.groups.map((gr, i) => { const g = gbGroup(room, i, false); return { index: i, mark: gr.mark, v: g ? g.v : 0, strokes: g ? gbView(g) : [] }; });
+}
+// What the projector is sent: the one board the leader chose, nothing else.
+export function gboardShown(room) {
+  const t = room.tables;
+  if (!t || t.boards !== true || t.board == null || !t.groups[t.board]) return null;
+  const g = gbGroup(room, t.board, false);
+  return { mark: t.groups[t.board].mark, v: g ? g.v : 0, strokes: g ? gbView(g) : [] };
 }
 // Photo to the board (research/inroom): a photo goes to the leader alone. The
 // room is told only that the moment is open and how many have come; the
@@ -745,7 +792,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'photos', 'photoShow', 'photoRemove', 'photosClear']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -863,7 +910,7 @@ export function apply(room, who, m, now, opts) {
     // leader, or a projector, into small groups, one mark each.
     case 'tables': {
       if (opts.inperson !== true) return { error: IN_PERSON };
-      if (m.open === false) { room.tables = null; return { room: true }; }
+      if (m.open === false) { room.tables = null; room.gb = null; return { room: true, gboards: true }; }
       const size = m.size == null ? 4 : int(m.size, TABLE_SIZES[0], TABLE_SIZES[1]);
       const skip = new Set([room.host].concat(who.leaders || []));
       const present = (who.present || []).map((p) => (typeof p === 'string' ? { id: p, name: '' } : p)).filter((p) => p && p.id && !skip.has(p.id));
@@ -875,7 +922,8 @@ export function apply(room, who, m, now, opts) {
       for (let i = 0; i < count; i++) groups.push({ mark: tableMark(i, count), members: [], names: [], notes: [] });
       order.forEach((id, i) => { const g = groups[i % count]; g.members.push(id); g.names.push(named[id] || ''); });
       room.tables = { size, prompt: '', debrief: null, seq: 0, groups };
-      return { room: true };
+      room.gb = null;
+      return { room: true, gboards: true };
     }
     case 'tablesPrompt': {
       if (opts.inperson !== true) return { error: IN_PERSON };
@@ -891,6 +939,42 @@ export function apply(room, who, m, now, opts) {
       if (i != null && !room.tables.groups[i]) return { error: 'There is no such group.' };
       room.tables.debrief = i;
       return { room: true };
+    }
+    // Group boards: the leader turns one shared drawing per group on or off and
+    // picks the group the projector shows. Ending them erases every drawing.
+    case 'tableBoards': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const t = room.tables;
+      if (!t) return { error: 'Make table groups first.' };
+      if (m.on === false) { t.boards = false; t.board = null; room.gb = null; return { room: true, gboards: true }; }
+      if (m.on === true) { t.boards = true; if (t.board === undefined) t.board = null; }
+      if (t.boards !== true) return { error: 'Turn on group boards first.' };
+      if ('show' in m) {
+        const i = m.show == null ? null : Math.floor(Number(m.show));
+        if (i != null && !t.groups[i]) return { error: 'There is no such group.' };
+        t.board = i;
+      }
+      return { room: true, gboards: true };
+    }
+    // A stroke on one's own group's board, or taking back one's last or all of one's strokes.
+    case 'tableStroke': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const t = room.tables;
+      if (!t || t.boards !== true) return { error: 'The leader has not turned on group boards.' };
+      const i = tableGroupOf(room, who.pid);
+      if (i < 0) return { error: 'You are not in a group.' };
+      const g = gbGroup(room, i, true), slot = t.groups[i].members.indexOf(who.pid);
+      const drop = (list) => { g.strokes = g.strokes.filter((x) => !list.includes(x)); g.bytes = g.strokes.reduce((n, x) => n + x.n, 0); g.v = ++GBCLOCK; };
+      if (m.clear === true) { drop(g.strokes.filter((x) => x.pid === who.pid)); return { gboards: true }; }
+      if (m.undo === true) { const mine = g.strokes.filter((x) => x.pid === who.pid); if (mine.length) drop([mine[mine.length - 1]]); return { gboards: true }; }
+      const p = gbPoints(m.p);
+      if (!p) return { error: 'That drawing could not be used.' };
+      const n = p.length * 5;
+      if (g.strokes.length >= LIMITS.gStrokes || g.bytes + n > LIMITS.gBytes || gbTotal(room) + n > LIMITS.gTotalBytes) return { error: 'This board is full.' };
+      g.seq += 1;
+      g.strokes.push({ id: 's' + g.seq, k: slot, pid: who.pid, p, n });
+      g.bytes += n; g.v = ++GBCLOCK;
+      return { gboards: true };
     }
     // A note on one's own group's list: shared with the group, with no name to the room.
     case 'tableNote': {

@@ -759,7 +759,7 @@
         done = done.then(function () {
           var b = 'hs' + Math.random().toString(36).slice(2);
           var meta = { name: String(f.name).slice(0, 120), parents: [dir.id], appProperties: { humanshaped: 'session-photo' } };
-          var body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: image/jpeg\r\n\r\n', f.blob, '\r\n--' + b + '--']);
+          var body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: ' + (f.type === 'image/png' ? 'image/png' : 'image/jpeg') + '\r\n\r\n', f.blob, '\r\n--' + b + '--']);
           return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id', body, 'multipart/related; boundary=' + b);
         });
       });

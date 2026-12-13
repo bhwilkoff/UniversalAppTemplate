@@ -173,6 +173,23 @@
       li.appendChild(img); ul.appendChild(li);
     });
   }
+  // One group's board, large: its mark and shape, a key of the shapes in it, and the drawing.
+  var gShown = null;
+  function drawGroupBoard(v) {
+    var GB = window.GroupBoard, cv = $('[data-gboard-canvas]');
+    if (!GB || !cv) return;
+    cv.hidden = !projector;
+    var dm = $('[data-gboard-mark]'); dm.replaceChildren(); dm.appendChild(pjShape(v.mark)); dm.appendChild(document.createTextNode(v.mark));
+    var size = 0; ((roomState && roomState.tables && roomState.tables.marks) || []).forEach(function (m) { if (m.mark === v.mark) size = m.size; });
+    var key = $('[data-gboard-key]'); key.replaceChildren();
+    for (var k = 0; k < Math.min(size, GB.COLORS.length); k++) { var li = el('li'); li.appendChild(GB.swatch(document, k, 40)); key.appendChild(li); }
+    if (!projector) return;
+    var strokes = gShown && gShown.mark === v.mark ? gShown.strokes : [];
+    var w = Math.max(240, Math.round(cv.clientWidth * (window.devicePixelRatio || 1))), h = Math.round(w * GB.H / GB.W);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    GB.draw(cv.getContext('2d'), w, h, strokes, { line: 5 });
+  }
+  window.addEventListener('resize', function () { if (view && view.mode === 'tablesboard') drawGroupBoard(view); });
   function drawDebrief(v) {
     var dm = $('[data-debrief-mark]'); dm.replaceChildren(); dm.appendChild(pjShape(v.mark)); dm.appendChild(document.createTextNode(v.mark));
     var ul = $('[data-debrief-notes]'); ul.replaceChildren();
@@ -206,7 +223,7 @@
     // live app or website covers the part line (found after Week 2).
     var leaderClock = !!(part && part.key === 'clock' && part.endsAt) && view.mode !== 'studio' && view.mode !== 'part';
     $('[data-leader-clock]').hidden = !leaderClock;
-    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || view.mode === 'rounds' || view.mode === 'tables' || view.mode === 'tablesdebrief' || view.mode === 'calm' || view.mode === 'neighbor' || !part);
+    $('[data-part]').hidden = leaderClock || (view.mode === 'part' || view.mode === 'welcome' || view.mode === 'scene' || view.mode === 'app' || view.mode === 'apps' || view.mode === 'doc' || view.mode === 'studio' || view.mode === 'slides' || view.mode === 'blank' || view.mode === 'roomwelcome' || view.mode === 'roomboard' || view.mode === 'roomend' || view.mode === 'video' || view.mode === 'rounds' || view.mode === 'tables' || view.mode === 'tablesdebrief' || view.mode === 'tablesboard' || view.mode === 'calm' || view.mode === 'neighbor' || !part);
     if (view.mode === 'slides') drawSlide(view.slides);
     drawLinks(view.mode === 'slides' ? view.slides.links : null);
     drawAsk();
@@ -337,6 +354,7 @@
     if (view.mode === 'rounds') drawRounds(view.rounds);
     if (view.mode === 'tables') drawTables(view);
     if (view.mode === 'tablesdebrief') drawDebrief(view);
+    if (view.mode === 'tablesboard') drawGroupBoard(view);
     if (view.mode === 'photos') drawPhotos();
     // Look up and Turn to your neighbor: the clock redraws itself each half second, saying nothing to the room.
     clearTimeout(moveTick);
@@ -1193,6 +1211,7 @@
     room = window.RoomClient.connect({ code: roomCode, role: projector ? 'projector' : 'stage', on: {
       room: function (r) { if (r.on) roomEnded = false; roomState = r; roomDraw(); },
       talk: function (t) { roomTalk = t; roomDraw(); },
+      gboardShown: function (b) { gShown = b; if (roomState) roomDraw(); },
       photoShown: function (list) { photoShown = Array.isArray(list) ? list : []; roomDraw(); },
       // The room's reactions as counts, sent to a projector only while the leader has it on.
       pulse: function (p) { pulseData = p; drawPulse(); },

@@ -60,6 +60,9 @@
         else if (m.t === 'pulse' && on.pulse) on.pulse(m.pulse);
         else if (m.t === 'table' && on.table) on.table(m.table);
         else if (m.t === 'tablesHost' && on.tablesHost) on.tablesHost(m.tables);
+        else if (m.t === 'gboard' && on.gboard) on.gboard(m.board);
+        else if (m.t === 'gboardsHost' && on.gboardsHost) on.gboardsHost(m.boards);
+        else if (m.t === 'gboardShown' && on.gboardShown) on.gboardShown(m.board);
         else if (m.t === 'photo' && on.photo) on.photo(m.item);
         else if (m.t === 'photoGone' && on.photoGone) on.photoGone(m.id);
         else if (m.t === 'photoShown' && on.photoShown) on.photoShown(m.photos);

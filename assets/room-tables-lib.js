@@ -18,9 +18,13 @@
   function projector(room) {
     if (!inPerson(room)) return null;
     var t = room.tables;
+    if (t.boards === true && t.board) return { mode: 'tablesboard', mark: t.board, prompt: t.prompt || '' };
     if (t.debrief && Array.isArray(t.debrief.notes)) return { mode: 'tablesdebrief', mark: t.debrief.mark, notes: t.debrief.notes.slice(), prompt: t.prompt || '' };
     return { mode: 'tables', prompt: t.prompt || '', marks: (t.marks || []).map(function (m) { return { mark: m.mark, size: m.size }; }) };
   }
+
+  // Whether a group's phones draw a board in place of the notes list.
+  function boards(room) { return inPerson(room) && room.tables.boards === true; }
 
   // What a phone draws from its own table message; null when it has none, or
   // when the room is not in person.
@@ -36,7 +40,7 @@
     return host.groups.map(function (g, i) { return { index: i, mark: g.mark, names: g.names.filter(Boolean), count: g.names.length, notes: g.notes.slice() }; });
   }
 
-  var lib = { MIN: MIN, MAX: MAX, FIRST: FIRST, sizeOf: sizeOf, inPerson: inPerson, projector: projector, phone: phone, leader: leader };
+  var lib = { MIN: MIN, MAX: MAX, FIRST: FIRST, sizeOf: sizeOf, inPerson: inPerson, boards: boards, projector: projector, phone: phone, leader: leader };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomTables = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

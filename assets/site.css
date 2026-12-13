@@ -5102,6 +5102,18 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .pulse-end.is-top { top: 0; }
 .in-room .pulse-end.is-bottom { bottom: 0; }
 .in-room .open-pulse-emoji { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 18px; }
+/* A table group's board: the phone draws with a finger only while Draw is on (touch-action), and the leader sees every group's. */
+.in-room .room-table.is-board { padding: var(--space-3); justify-items: stretch; }
+.in-room .room-board-head { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
+.in-room .room-board-head .room-table-mark { font-size: 3.5rem; }
+.in-room .room-board-head .room-table-shape { width: 3rem; }
+.in-room .room-board-you { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 50%; background: var(--paper); }
+.in-room .room-board { display: grid; gap: var(--space-2); }
+.in-room .room-board-canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radius-md); background: var(--paper); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.in-room .room-board.is-drawing-on .room-board-canvas { touch-action: none; outline: 3px solid var(--paper); outline-offset: 2px; }
+.in-room .room-board-tools { display: flex; flex-wrap: wrap; gap: var(--tap-gap); }
+.in-room .room-board-tools .ctl { color: var(--accent); background: var(--paper); border-color: var(--paper); }
+.in-room .open-board-thumb { display: block; width: min(100%, 14rem); height: auto; aspect-ratio: 4 / 3; border: 1px solid var(--edge); border-radius: var(--radius-sm); background: var(--paper); }
 /* END touch-first in-person audience */
 
 /* The moves only a room in person allows (research/inroom). Look up and Turn
