@@ -175,8 +175,9 @@
           down.setAttribute('aria-label', 'Move ' + check.choices[c - 1] + ' down');
         }
         up.disabled = i === 0; down.disabled = i === order.length - 1;
-        var acts = el('span', 'question-rank-moves'); acts.appendChild(up); acts.appendChild(down);
-        li.appendChild(acts);
+        // On the audience's own device the whole item is one row: number, words, handle, up, down.
+        if (touch) { li.appendChild(up); li.appendChild(down); }
+        else { var acts = el('span', 'question-rank-moves'); acts.appendChild(up); acts.appendChild(down); li.appendChild(acts); }
         ol.appendChild(li);
         if (focusAt === i) (focusDir < 0 && !up.disabled ? up : !down.disabled ? down : up).focus();
       });

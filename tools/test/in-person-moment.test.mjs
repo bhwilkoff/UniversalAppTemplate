@@ -166,7 +166,7 @@ test('the persistence check flags a header, so it is not vacuous', () => {
 test('Meet and Zoom stay as they were: the frame, the markup, and no in-person word in their pages', () => {
   const src = read('assets/open-room.js');
   assert.match(src, /F = mine_ \? momentFrame\(\) : window\.PanelFrame\.mount\(/, 'every other role mounts the same frame');
-  assert.match(src, /function attendee\(\) \{ return inPerson\(\) && !leadHere && !isHost\(\); \}/);
+  assert.match(src, /function attendee\(\) \{ return inPerson\(\) && !isHost\(\); \}/);
   assert.match(src, /function inPerson\(\) \{ return !IN_ZOOM &&/, 'never in Zoom');
   for (const page of ['addon/index.html', 'zoom/index.html']) {
     const html = read(page);
@@ -181,4 +181,44 @@ test('Meet and Zoom stay as they were: the frame, the markup, and no in-person w
   const sels = [...block.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)].map((m) => m[1].trim()).filter((s) => !/^\d|^from|^to/.test(s));
   const loose = sels.filter((s) => s.split(',').some((x) => !/(^|\s)(html:has\(body\.in-room\)|\.in-room)(\s|$|\.)/.test(x.trim()) && !/^\.in-room/.test(x.trim()) && !/^html:has\(body\.in-room\)/.test(x.trim())));
   assert.deepEqual(loose.filter((s) => !/^(0%|40%|80%)/.test(s)), []);
+});
+
+test('in person, reactions and stances are off until the leader turns them on, on a paired phone too, and the leader’s move says so', async () => {
+  for (const key of [undefined, 'a'.repeat(32)]) {
+    const h = openRoomHost({ guest: true, inRoom: true, storage: NAMED, key });
+    await h.advance(100);
+    h.relay.lead({ t: 'start', title: 'Demo', inperson: true });
+    h.relay.lead({ t: 'ask', kind: 'choice', prompt: 'Which?', choices: ['One', 'Two'] });
+    await h.advance(100);
+    assert.equal(h.root.querySelectorAll('.open-reacts, .open-stances, .moment-react, .react-btn').length, 0, 'nothing to react with, key ' + key);
+    assert.doesNotMatch(h.text(), /Agree|Disagree|Not sure|React/);
+  }
+  const lead = openRoomHost({});
+  await lead.advance(100);
+  lead.relay.lead({ t: 'start', title: 'Demo', inperson: true });
+  await lead.advance(100);
+  const src = read('assets/open-room.js');
+  assert.match(src, /'Turn on Agree and Disagree'/);
+  assert.equal(lead.relay.room.stancesOpen, undefined, 'off by default in the room itself');
+  assert.equal(lead.RL.publicRoom(lead.relay.room, { people: [], count: 0, hostHere: true, stages: [] }, 0).stancesOpen, false);
+});
+
+test('Put in order is one row for each item and its Send waits in the flow above the foot', async () => {
+  const h = await running();
+  h.relay.lead({ t: 'ask', kind: 'rank', prompt: 'Order these', choices: ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'] });
+  await h.advance(100);
+  const items = h.root.querySelectorAll('.question-rank > li');
+  assert.equal(items.length, 5);
+  items.forEach((li) => {
+    const kids = li.childNodes.filter((n) => n.nodeType === 1).map((n) => String(n.className).split(' ')[0] + '|' + n.localName);
+    assert.equal(h.root.querySelectorAll('.question-rank-moves').length, 0, 'no second row of arrows');
+    assert.equal(kids.length, 5, 'number, words, handle, up, down: ' + kids.join(' '));
+    assert.match(kids[2], /rank-grip/);
+  });
+  const send = h.root.querySelector('.moment-send');
+  assert.ok(send, 'Send sits in a bar of its own in the flow');
+  assert.match(send.textContent, /Send my order/);
+  assert.ok(send.closest('.moment-body'), 'in the content, not in the foot');
+  assert.equal(send.closest('.p2-low'), null);
+  assert.equal(h.root.querySelector('.p2-low').querySelectorAll('.moment-send').length, 0);
 });

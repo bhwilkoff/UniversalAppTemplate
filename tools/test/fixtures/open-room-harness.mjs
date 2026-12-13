@@ -130,7 +130,7 @@ export function openRoomHost(o) {
   // o.inRoom: the in-person page (/room/?<code>&in=room), whose body room-page.js marks.
   if (o.inRoom) w.document.body.classList.add('in-room');
   const moments = [];
-  if (o.guest) w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: null, stageHere: true, inRoom: !!o.inRoom, onMoment: (k) => moments.push(k), name: '', toStage() {} });
+  if (o.guest) w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: null, stageHere: true, inRoom: !!o.inRoom, key: o.key || undefined, onMoment: (k) => moments.push(k), name: '', toStage() {} });
   else w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: { startActivity: () => Promise.resolve() }, name: 'Host', member: false });
 
   const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };

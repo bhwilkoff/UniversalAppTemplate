@@ -567,7 +567,9 @@
     var BRAND = '<span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span>';
     var NAMESKIP = 'hs-room-nameskip';
     function inPerson() { return !IN_ZOOM && (!!o.inRoom || !!(room && room.inperson)); }
-    function attendee() { return inPerson() && !leadHere && !isHost(); }
+    function attendee() { return inPerson() && !isHost(); }
+    // The main action of a question stays above the foot, in the flow, never under it.
+    function sendBar(node) { if (!attendee()) return node; var w = el('div', 'moment-send'); w.appendChild(node); return w; }
     function nameSettled() { return !!client.name() || get(NAMESKIP) === '1'; }
     // The one first moment: a name for the leader alone, or none.
     function nameMoment(parent, done) {
@@ -655,7 +657,7 @@
       F.low.appendChild(d);
     }
     function buildLobby() {
-      if (inPerson() && !leadHere) return buildJoined();
+      if (inPerson() && !leadHere && !isHost()) return buildJoined();
       var s = el('div', 'open-lobby');
       s.innerHTML = '<p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>';
       // On the room's own page, most people came to join a session, not run one.
@@ -2129,12 +2131,12 @@
         held = function () { return { sorted: sortDraft.sorted }; };
         pane.appendChild(window.QuestionView.sortField({ piles: L.sortPiles(q), cards: L.sortCards(q), mine: sortDraft.sorted, layout: 'rows', onChange: function (s) { sortDraft.sorted = s; if (afterOnly) changed(); } }).el);
         var sortLine = el('p', 'small'); sortLine.setAttribute('role', 'status');
-        pane.appendChild(btn(a ? 'Change my answer' : 'Send my answer', 'outline', function () {
+        pane.appendChild(sendBar(btn(a ? 'Change my answer' : 'Send my answer', 'outline', function () {
           var s = L.cleanSort(sortDraft.sorted, L.sortSize(q), cardsN);
           if (!s) { sortLine.textContent = 'Put every card in a pile.'; return; }
           sortLine.textContent = '';
           send({ t: 'answer', id: q.id, sorted: s });
-        }));
+        })));
         pane.appendChild(sortLine);
       } else if (kind === 'rank' && window.QuestionView && window.QuestionView.rankList) {
         // The order being made survives the room redrawing as others answer.
@@ -2143,14 +2145,14 @@
         var order = rankDraft.order;
         held = function () { return { order: rankDraft.order }; };
         pane.appendChild(window.QuestionView.rankList(q, order.slice(), function (o) { order = o; rankDraft.order = o; if (afterOnly) changed(); }));
-        pane.appendChild(btn(a ? 'Change my order' : 'Send my order', 'outline', function () { send({ t: 'answer', id: q.id, order: order }); }));
+        pane.appendChild(sendBar(btn(a ? 'Change my order' : 'Send my order', 'outline', function () { send({ t: 'answer', id: q.id, order: order }); })));
       } else if (kind === 'short' || kind === 'words') {
         var f = el('form', 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
         i.maxLength = kind === 'words' ? 60 : 1000;
         f.appendChild(i);
         // Outlined until there is a new answer to send, then filled (Controls in the panel, rule 12).
         var sendLabel = a ? 'Change my answer' : 'Send my answer';
-        var s = PC.submit(sendLabel, 'outline', { rank: 2 }); f.appendChild(s);
+        var s = PC.submit(sendLabel, 'outline', { rank: 2 }); f.appendChild(sendBar(s));
         held = function () { return { body: i.value }; };
         i.addEventListener('input', function () {
           if (afterOnly) changed();

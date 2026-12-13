@@ -136,3 +136,16 @@ test('the touch behavior is in the sheet: safe areas on four sides, dvh, no stic
   mine.forEach((r) => r.sel.split(',').forEach((x) => assert.match(x.trim(), /^(html:has\(body\.in-room\)|\.in-room)\b|^html:has\(body\.in-room\)/, 'scoped: ' + x.trim())));
   assert.ok(rulesOf(css).length > 1000, 'the parser reads the whole sheet');
 });
+
+test('Put in order is one 56 px row of five columns, and Send is sticky with room under the content', () => {
+  const rules = rulesOf(css).filter((r) => /\.in-room/.test(r.sel));
+  const li = rules.find((r) => /question-rank\.is-touch li$/.test(r.sel));
+  assert.ok(li, 'the row rule');
+  assert.equal(li.decls['grid-template-columns'].split(' ').filter((x) => x.startsWith('var(') || x.startsWith('minmax(')).length, 5, 'number, words, handle, up, down');
+  assert.ok(px(li.decls['min-height'], {}) === 56);
+  const send = rules.find((r) => /\.moment-send$/.test(r.sel));
+  assert.equal(send.decls.position, 'sticky');
+  assert.equal(send.decls.bottom, '0');
+  const body = rules.find((r) => /\.moment-body$/.test(r.sel) && r.decls['padding-bottom']);
+  assert.match(body.decls['padding-bottom'], /--inset-b/, 'the safe area under the last of it');
+});
