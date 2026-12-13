@@ -52,6 +52,15 @@
       return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     });
   }
+  // A new room's code, in the shape every room takes (three, four, three
+  // letters), and the body that makes it ready in a room with no call: the
+  // key's hash and the in-person mark, never the key itself.
+  function newRoomCode(c) {
+    var b = new Uint8Array(10); (c || root.crypto).getRandomValues(b);
+    var l = Array.prototype.map.call(b, function (x) { return String.fromCharCode(97 + (x % 26)); }).join('');
+    return l.slice(0, 3) + '-' + l.slice(3, 7) + '-' + l.slice(7);
+  }
+  function inRoomBody(session, file, hash) { return JSON.stringify({ session: session, file: file, keyHash: hash, inperson: true }); }
   function socket(base, c) { return String(base).replace(/^http/, 'ws').replace(/\/$/, '') + '/room/' + c; }
 
   // owner/name from what a person pasted: the pair, or any GitHub address.
@@ -486,7 +495,7 @@
   }
 
   var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
-    shortOf: shortOf, shortOfSearch: shortOfSearch, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash,
+    shortOf: shortOf, shortOfSearch: shortOfSearch, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

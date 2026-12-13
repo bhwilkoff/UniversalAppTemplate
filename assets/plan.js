@@ -366,6 +366,7 @@
     $('[data-plan-work]').hidden = !on;
     $('[data-plan-run]').hidden = !(on && fileId);
     $('[data-plan-run-zoom]').hidden = !(on && fileId && zoomLaunch());
+    $('[data-plan-run-room]').hidden = !(on && fileId);
     $('[data-plan-share]').hidden = !(on && fileId);
     $('[data-plan-tour]').hidden = !on;
     $('[data-plan-title]').hidden = !on;
@@ -1652,6 +1653,37 @@
       });
     });
   });
+  // Run in the room (research/inroom): a code and a host key made here, the
+  // session posted with the key's hash only, the projector in a window to
+  // drag to the screen, and the leader's controls in another. The key stays in
+  // this closure and the controls' address after the # (no browser sends that
+  // to a server); it is never posted, logged, or put in a query.
+  function runInRoom() {
+    var R = window.RoomLib;
+    if (!R || !window.crypto || !crypto.subtle) return said('This browser cannot run a room. Try a current Chrome, Safari, or Firefox.', 'problem');
+    clearTimeout(timer); saveNow();
+    var code = R.newRoomCode(), key = R.hostKey(), bx = screenBox();
+    var proj = window.open('', 'hs-room-projector', 'popup,width=' + Math.min(bx.w, 960) + ',height=' + Math.min(bx.h, 600) + ',left=' + bx.x + ',top=' + bx.y);
+    var ctl = window.open('', 'hs-room-controls');
+    if (!proj) { if (ctl) ctl.close(); return said('Your browser blocked the projector window. Allow pop-ups for humanshaped.org and press Run in the room again.', 'problem'); }
+    said('Getting your room ready…');
+    R.keyHash(key).then(function (h) {
+      return fetch(ROOMS + '/room/' + code + '/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: R.inRoomBody(Merge.planOf(whole()), { id: fileId || '', name: sessionTitle() }, h) })
+        .then(function (r) { if (!r.ok) throw new Error('The room could not be made ready. Try again.'); });
+    }).then(function () {
+      proj.location.href = R.projectorUrl(location.origin, code);
+      var controls = R.roomLink(location.origin, code) + '#lead=' + key;
+      if (ctl) ctl.location.href = controls;
+      else {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-secondary small'; b.textContent = 'Open the leader controls';
+        b.addEventListener('click', function () { window.open(controls, 'hs-room-controls'); b.remove(); });
+        $('[data-plan-status]').insertAdjacentElement('afterend', b);
+      }
+      said('Your room is open. Drag the projector window to the screen.');
+      token().then(function (t) { return D.markRun(t, fileId); }).then(null, function () {});
+    }, function (e) { try { proj.close(); if (ctl) ctl.close(); } catch (x) {} said((e && e.message) || 'The room could not be made ready. Try again.', 'problem'); });
+  }
+  $('[data-plan-run-room]').addEventListener('click', runInRoom);
   $('[data-plan-run-have]').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var code = codeOf(($('[data-plan-run-code]').value || '').toLowerCase());
