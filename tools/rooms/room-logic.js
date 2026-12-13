@@ -3,8 +3,9 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-import { cleanKey, keyOf, newQuiz, lockSnapshot, score, quizPublic } from './quiz-logic.js';
-export { hostQuiz, boardPublic, quizMineOf, standings, QUIZ } from './quiz-logic.js';
+import { cleanKey, keyOf, newQuiz, lockSnapshot, score, quizPublic, noteSure, sureLevel, sureOf } from './quiz-logic.js';
+import { nickOk, pickNick, NICK, REFUSED } from './nickname-logic.js';
+export { hostQuiz, boardPublic, quizMineOf, standings, QUIZ, sureOf, nickMineOf, nickBoard } from './quiz-logic.js';
 export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
@@ -836,7 +837,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard', 'nickHide']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -923,6 +924,7 @@ export function apply(room, who, m, now, opts) {
       room.seq += 1;
       room.question = { id: 'q' + room.seq, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: m.reveal === true, open: true };
       if (key) { room.quiz = room.quiz || newQuiz(); room.quiz.keys['q' + room.seq] = key; }
+      if (room.quiz) room.quiz.sureAt = null;
       // See the answers after answering: each person's page shows the results once they have answered.
       if (q.seeAfter) room.question.seeAfter = true;
       room.answers = {}; room.round1 = null; room.show = 'question'; clearPicks(room);
@@ -1114,20 +1116,68 @@ export function apply(room, who, m, now, opts) {
     case 'quizBoard': {
       if (opts.inperson !== true) return { error: IN_PERSON };
       const qz = room.quiz;
-      if (m.show == null || m.show === false) { if (qz) qz.board = null; return { room: true }; }
-      if (m.show !== 'teams') return { error: 'That list is not here yet.' };
+      if (m.show == null || m.show === false) { if (qz) qz.board = null; return { room: true, nicks: true }; }
+      if (m.show !== 'teams' && m.show !== 'nicks') return { error: 'That list is not here yet.' };
+      if (m.show === 'nicks') {
+        if (!qz || !qz.nicks) return { error: 'Turn on nicknames first.' };
+        qz.board = 'nicks';
+        return { room: true, nicks: true };
+      }
       if (!qz || !qz.done.length) return { error: 'Show an answer first.' };
       if (!room.tables) return { error: 'Make table groups first.' };
       qz.board = 'teams';
-      return { room: true };
+      return { room: true, nicks: true };
     }
     // Quiz settings: whether tables score, or taking the quiz down.
     case 'quiz': {
       if (opts.inperson !== true) return { error: IN_PERSON };
       if (m.off === true) { room.quiz = null; return { room: true }; }
+      if (!room.quiz && (typeof m.nicknames === 'boolean' || typeof m.sure === 'boolean')) room.quiz = newQuiz();
       if (!room.quiz) return { error: 'Ask a question with a correct answer first.' };
-      if (typeof m.teams === 'boolean') room.quiz.teams = m.teams;
-      return { room: true };
+      const qz = room.quiz;
+      if (typeof m.teams === 'boolean') qz.teams = m.teams;
+      if (typeof m.nicknames === 'boolean') { qz.nicks = m.nicknames; if (!m.nicknames && qz.board === 'nicks') qz.board = null; }
+      if (typeof m.sure === 'boolean') qz.sureOn = m.sure;
+      return { room: true, nicks: true };
+    }
+    // A nickname, for a person who has none (the leader switched Nicknames on). One skippable
+    // moment: a nickname typed, a friendly one drawn, or a skip. The reply goes to that phone alone.
+    case 'nick': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const qz = room.quiz;
+      if (isHost || !qz || !qz.nicks) return { error: 'That is not on.' };
+      const cur = qz.nick[who.pid];
+      if (cur && !cur.hidden) return { nicks: true };
+      if (m.pick === true) {
+        const s = pickNick(room, who);
+        return { reply: s ? { t: 'nickResult', ok: true, suggest: s } : { t: 'nickResult', ok: false, text: REFUSED } };
+      }
+      if (m.skip === true) { qz.nick[who.pid] = { skip: true }; return { room: true, nicks: true }; }
+      const r = nickOk(room, who, m.name);
+      if (r.refused || (!cur && Object.keys(qz.nick).length >= NICK.people)) return { reply: { t: 'nickResult', ok: false, text: REFUSED } };
+      qz.nick[who.pid] = { n: r.nick };
+      return { room: true, nicks: true, reply: { t: 'nickResult', ok: true, nick: r.nick } };
+    }
+    // The leader hides a nickname: it reads "A guest" everywhere, and that phone is asked for another.
+    case 'nickHide': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const qz = room.quiz, r = qz && qz.nick[m.pid];
+      if (!r || !r.n) return { error: 'That nickname is not here.' };
+      r.hidden = true;
+      return { room: true, nicks: true };
+    }
+    // How sure a person is of the answer they chose, before the lock: private, never scored, and sent
+    // to no one else; the leader is told only how many were sure and wrong.
+    case 'sure': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const qz = room.quiz, q = room.question;
+      if (!qz || !qz.sureOn || !q || !keyOf(room)) return { error: 'That is not on.' };
+      if (!q.open || q.id !== m.id) return { error: 'That question has closed.' };
+      const level = sureLevel(m.level);
+      if (!level) return { error: 'That could not be read.' };
+      if (!room.answers[who.pid]) return { error: 'Choose an answer first.' };
+      noteSure(room, q, who.pid, level);
+      return { room: true, sureMine: { id: q.id, level } };
     }
     case 'answer': {
       const q = room.question;

@@ -156,7 +156,10 @@
     if (s.pulse) { var pr = pulse(s.pulse); if (pr) rec.pulse = pr; }
     board(rec, room, m);
     // Quiz questions scored, as counts and table letters, from the leader's own view of the quiz (QuizLib).
-    if (s.quiz && s.quiz.done) rec.quiz = { done: s.quiz.done.slice(0, 60) };
+    if (s.quiz && s.quiz.done) {
+      rec.quiz = { done: s.quiz.done.slice(0, 60) };
+      if (s.quiz.nicks && s.quiz.nicks.length) rec.quiz.nicks = s.quiz.nicks.length;
+    }
     // A room in person: how many phones joined, how many table notes, and how many
     // photos were taken, as counts at their highest. Never who.
     if (s.extra) {
@@ -261,6 +264,7 @@
     if (w) out.feel = w;
     var tb = rec && rec.quiz && root.QuizLib ? root.QuizLib.recapTables(rec.quiz.done) : [];
     if (tb.length) out.tables = tb;
+    if (rec && rec.quiz && rec.quiz.nicks) out.nicknames = n0(rec.quiz.nicks);
     return out;
   }
   function signed(n) { return (n > 0 ? '+' : '') + n; }
@@ -271,6 +275,7 @@
     if (r.title) out.push(r.title, '');
     if (date) out.push(date, '');
     out.push('- Phones joined: ' + r.joined, '- Table notes: ' + r.tableNotes, '- Photos taken: ' + r.photos, '- Ideas proposed: ' + r.ideas, '');
+    if (r.nicknames) out.splice(out.length - 1, 0, '- Nicknames chosen: ' + r.nicknames);
     function lean(f) { return 'net lean ' + signed(f.net) + (f.top ? ', most used ' + say(f.top) : ''); }
     if (r.questions.length) {
       out.push('## Questions', '');

@@ -69,7 +69,7 @@
     // ends it, and what this screen is holding while the room is not yet on its first moment.
     var recapOpen = false, lastRecap = null, endedAsLeader = false, recapRec = null, confirmLive = false, confirmLiveT = null, photosSaved = false, checklistEl = null, checklistList = null, awakeAsked = false;
     var myBoard = null, boardsLead = null, gbDrawing = true, gbPaint = null, gbNote = '', gbLeadPaint = [];
-    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, qmine = null, quizLead = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
+    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, qmine = null, quizLead = null, nickMine = null, sureMine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
     // file has only its own (Open rooms, rule 17; real call, December 4, 2026).
@@ -126,6 +126,10 @@
       // Quiz mode (room in person): the leader's key, live count, and table points; a phone's own result.
       quizHost: function (qz) { quizLead = qz; observe(); drawNow(); },
       quizMine: function (m) { qmine = m; keepPage(); drawNow(); },
+      // Nicknames and How sure? (room in person): this phone's own, and nothing about anyone else.
+      nickMine: function (m) { nickMine = m; drawNow(); },
+      nickResult: function (m) { if (window.QuizView) window.QuizView.nickResult(m); nowKey = null; drawNow(); },
+      sureMine: function (m) { sureMine = m; drawNow(); },
       // Group boards: this phone's own group's drawing; for the leader alone, every group's.
       gboard: function (b) { myBoard = b; if (gbPaint) gbPaint(); },
       gboardsHost: function (b) { boardsLead = b; gbLeadPaint.forEach(function (f) { f(); }); },
@@ -176,7 +180,7 @@
         recapRec = null; put(RECAP, ''); pairing = null; confirmLive = false; clearTimeout(confirmLiveT);
         endRun();
         drawCalm(true);
-        ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; qmine = null; quizLead = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
+        ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; qmine = null; quizLead = null; nickMine = null; sureMine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
       },
@@ -977,7 +981,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1069,6 +1073,7 @@
         box.appendChild(pulseCard); paintPulse();
       } else pulseCard = null;
       box.appendChild(btn(looking ? 'Phones back' : 'Look up', looking ? 'primary' : 'outline', function () { send({ t: 'lookup', on: !looking }); }));
+      if (window.QuizView && window.QuizView.settings) window.QuizView.settings(box, { quiz: quizLead, send: send, btn: btn });
       var running = room.neighbor && room.neighbor.endsAt > Date.now();
       if (running) {
         box.appendChild(el('p', 'small', room.neighbor.prompt));
@@ -2605,6 +2610,7 @@
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
       if (attendee() && !nameSettled()) { nameMoment(pane, function () { nowKey = null; drawNow(); }); return; }
+      if (attendee() && room.inperson && nickMine && nickMine.ask && window.QuizView && window.QuizView.nickPause(room)) { window.QuizView.nickMoment(pane, { send: send, btn: btn, submit: PC.submit }); return; }
       if (attendee() && room.photos && room.photos.open) { photoCard(pane); return; }
       if (yoursName) {
         yoursName.hidden = !!(o.stageHere && !client.name());
@@ -2764,6 +2770,7 @@
           wrap.appendChild(b);
         });
         pane.appendChild(wrap);
+        if (a && q.open && room.inperson && attendee() && window.QuizView && room.quiz && room.quiz.current && room.quiz.sure && (kind === 'choice' || kind === 'multi')) window.QuizView.sureRow(pane, { id: q.id, level: sureMine && sureMine.id === q.id ? sureMine.level : 0, send: send, btn: btn });
         if (onScale && q.choices && (q.choices[0] || q.choices[1])) {
           var ends = el('p', 'open-scale-ends');
           ends.appendChild(el('span', null, q.choices[0] || '')); ends.appendChild(el('span', null, q.choices[1] || ''));

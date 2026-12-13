@@ -69,6 +69,8 @@
       var lp = el('p', 'quiz-live', live.text), bar = el('span', 'quiz-bar'); bar.style.setProperty('--share', live.share + '%');
       lp.appendChild(bar); card.appendChild(lp);
     }
+    var sw = QL.sureWrongLine(qz.sureWrong);
+    if (sw) { var sp = el('p', 'quiz-sure-wrong'); sp.appendChild(icon('question')); sp.appendChild(document.createTextNode(' ' + sw)); card.appendChild(sp); }
     var steps = QL.steps({ open: q.open, shown: qz.shown, round: q.round, live: qz.live, hasTables: !!ctx.room.tables, board: qz.board, done: (qz.done || []).length > 0 });
     var row = el('div', 'actions quiz-steps');
     steps.forEach(function (s) {
@@ -154,12 +156,34 @@
   }
   // Table standings over the stage, only while the leader has them up.
   var boardEl = null;
+  // The nickname board: the top places only, nickname and points, never a name or a count of who is below.
+  function nickBoard(b) {
+    if (!boardEl) { boardEl = el('section', 'quiz-board'); boardEl.setAttribute('aria-live', 'polite'); document.body.appendChild(boardEl); }
+    boardEl.hidden = false;
+    boardEl.replaceChildren();
+    boardEl.classList.add('is-nicks');
+    boardEl.appendChild(el('h2', 'quiz-board-head', 'Top points'));
+    var ol = el('ol', 'quiz-board-list');
+    b.lines.forEach(function (r) {
+      var li = el('li', 'quiz-board-row quiz-nick-row');
+      li.appendChild(el('span', 'quiz-place', String(r.place)));
+      li.appendChild(el('span', 'quiz-nick-label', r.nick));
+      li.appendChild(el('span', 'quiz-pts', String(r.pts)));
+      ol.appendChild(li);
+    });
+    boardEl.appendChild(ol);
+    if (b.more) boardEl.appendChild(el('p', 'quiz-board-more', 'and ' + b.more + ' more tied'));
+    boardEl.appendChild(el('p', 'quiz-board-note', QL.NICK.board));
+  }
   function stageBoard(data) {
+    var nickRows = data && data.nicks && data.nicks.length ? QL.boardLines(data) : null;
     var rows = data && data.teams;
+    if (nickRows) return nickBoard(nickRows);
     if (!rows || !rows.length) { if (boardEl) boardEl.hidden = true; return; }
     if (!boardEl) { boardEl = el('section', 'quiz-board'); boardEl.setAttribute('aria-live', 'polite'); document.body.appendChild(boardEl); }
     boardEl.hidden = false;
     boardEl.replaceChildren();
+    boardEl.classList.remove('is-nicks');
     boardEl.appendChild(el('h2', 'quiz-board-head', 'Table points'));
     var ol = el('ol', 'quiz-board-list' + (rows.length > 8 ? ' is-two' : ''));
     var PL = root.ProjectorLib;
@@ -178,7 +202,96 @@
     boardEl.appendChild(ol);
   }
 
-  var lib = { askFields: askFields, leaderCard: leaderCard, scoring: scoring, phone: phone, stageMarks: stageMarks, stageBoard: stageBoard };
+  // ---- nicknames: the one skippable moment on a phone ---------------------------
+  // Only when the leader has Nicknames on and this phone has none (the room's nickMine says ask).
+  // The field's draft lives here, so the room redrawing as others answer never empties it.
+  var nickDraft = { value: '', tries: 0, note: '' };
+  function nickPause(room) { return !(room && room.question && room.question.open && room.show === 'question'); }
+  // The field and line now on screen, so a reply can change them while the person's own words stay (the
+  // room does not redraw over a field with words in it).
+  var nickLive = null;
+  function nickResult(m) {
+    if (!m) return;
+    if (m.suggest) { nickDraft.value = m.suggest; nickDraft.note = ''; }
+    else if (m.ok === false) nickDraft.note = QL.NICK.refused;
+    else if (m.ok) nickDraft.note = '';
+    if (nickLive) {
+      if (m.suggest) nickLive.input.value = m.suggest;
+      nickLive.note.textContent = nickDraft.note;
+      if (m.ok === true && !m.suggest) nickLive.input.blur();
+    }
+  }
+  // ctx: { send, btn, submit (a form's button), done (redraw) }
+  function nickMoment(parent, ctx) {
+    var f = el('form', 'moment-nick'), lab = el('label'), input = el('input'), note = el('p', 'small moment-nick-note', nickDraft.note);
+    lab.appendChild(el('span', null, QL.NICK.ask));
+    input.maxLength = QL.NICK.max; input.value = nickDraft.value; input.autocomplete = 'off'; input.setAttribute('autocapitalize', 'words'); input.setAttribute('enterkeyhint', 'done'); input.setAttribute('aria-label', QL.NICK.ask);
+    input.addEventListener('input', function () { nickDraft.value = input.value; nickDraft.note = ''; note.textContent = ''; });
+    lab.appendChild(input); f.appendChild(lab);
+    note.setAttribute('role', 'status'); f.appendChild(note);
+    var acts = el('div', 'actions'), go = ctx.submit('Continue', 'primary');
+    acts.appendChild(go);
+    if (nickDraft.tries < QL.NICK.tries) acts.appendChild(ctx.btn('Pick one for me', 'outline', function () { nickDraft.tries += 1; ctx.send({ t: 'nick', pick: true }); }, { icon: 'shuffle' }));
+    acts.appendChild(ctx.btn('Skip', 'text', function () { ctx.send({ t: 'nick', skip: true }); }));
+    f.appendChild(acts);
+    f.addEventListener('submit', function (e) { e.preventDefault(); if (input.value.trim()) ctx.send({ t: 'nick', name: input.value }); });
+    parent.appendChild(f);
+    nickLive = { input: input, note: note };
+    return input;
+  }
+
+  // ---- How sure?: three choices under the answer, private and never scored -------
+  // ctx: { level (this person's own, or 0), send, btn, id (the question) }
+  function sureRow(pane, ctx) {
+    var box = el('div', 'quiz-sure');
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'How sure?');
+    box.appendChild(el('p', 'quiz-sure-label', 'How sure?'));
+    var row = el('div', 'quiz-sure-row');
+    QL.SURE.forEach(function (s) {
+      var b = ctx.btn(s.label, 'outline', function () { ctx.send({ t: 'sure', id: ctx.id, level: s.id }); });
+      b.classList.add('quiz-sure-choice'); b.setAttribute('aria-pressed', String(ctx.level === s.level));
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    pane.appendChild(box);
+    return box;
+  }
+
+  // ---- the leader's quiz switches and nickname list -----------------------------
+  // A switch is an icon, its name, and its state in a word, so it reads without color.
+  function switchBtn(ctx, label, ic, on, fn) {
+    var b = ctx.btn(label, 'outline', fn, { icon: ic, pressed: on });
+    b.classList.add('quiz-switch');
+    var st = el('span', 'quiz-state', on ? 'On' : 'Off'); st.setAttribute('aria-hidden', 'true');
+    b.setAttribute('aria-label', label);
+    b.appendChild(st);
+    return b;
+  }
+  // ctx: { quiz (the room's quizHost, or null), send, btn }
+  function settings(box, ctx) {
+    var qz = ctx.quiz, st = (qz && qz.settings) || {}, sec = el('section', 'quiz-settings');
+    sec.setAttribute('aria-label', 'Quiz');
+    var row = el('div', 'actions quiz-switches');
+    row.appendChild(switchBtn(ctx, 'Nicknames', 'user', st.nicknames === true, function () { ctx.send({ t: 'quiz', nicknames: st.nicknames !== true }); }));
+    if (st.nicknames) row.appendChild(switchBtn(ctx, 'Show the board', 'list-numbers', !!qz && qz.board === 'nicks', function () { ctx.send({ t: 'quizBoard', show: qz.board === 'nicks' ? null : 'nicks' }); }));
+    row.appendChild(switchBtn(ctx, 'How sure?', 'question', st.sure === true, function () { ctx.send({ t: 'quiz', sure: st.sure !== true }); }));
+    sec.appendChild(row);
+    if (st.nicknames && qz.nicks && qz.nicks.length) {
+      var ul = el('ul', 'quiz-nicks');
+      qz.nicks.forEach(function (n) {
+        var li = el('li', 'quiz-nick');
+        li.appendChild(el('span', 'quiz-nick-name', (n.hidden ? QL.NICK.guest : n.nick) + (n.name ? ' (' + n.name + ')' : '')));
+        li.appendChild(el('span', 'quiz-nick-pts', n.pts + (n.pts === 1 ? ' point' : ' points')));
+        if (!n.hidden) li.appendChild(ctx.btn('Hide', 'text', function () { ctx.send({ t: 'nickHide', pid: n.pid }); }, { icon: 'eye-slash' }));
+        ul.appendChild(li);
+      });
+      sec.appendChild(ul);
+    }
+    box.appendChild(sec);
+    return true;
+  }
+
+  var lib = { nickMoment: nickMoment, nickPause: nickPause, nickResult: nickResult, sureRow: sureRow, settings: settings, askFields: askFields, leaderCard: leaderCard, scoring: scoring, phone: phone, stageMarks: stageMarks, stageBoard: stageBoard };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.QuizView = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

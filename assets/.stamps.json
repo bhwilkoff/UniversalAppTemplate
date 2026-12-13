@@ -328,8 +328,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "57523e0abaa2",
-    "stamp": "20261213o887"
+    "hash": "8f2ca66ffd36",
+    "stamp": "2026121313q4"
   },
   "assets/panel-controls.js": {
     "hash": "d2b2844bf920",
@@ -420,16 +420,16 @@
     "stamp": "20261212u2"
   },
   "assets/quiz-lib.js": {
-    "hash": "c2fdc64db4b2",
-    "stamp": "202612131i3p"
+    "hash": "7d2cb0683e0a",
+    "stamp": "20261213yqc0"
   },
   "assets/quiz-view.js": {
-    "hash": "af0d32afcfd3",
-    "stamp": "202612131ckj"
+    "hash": "85227c59711b",
+    "stamp": "2026121310xu"
   },
   "assets/quiz.css": {
-    "hash": "14037555062b",
-    "stamp": "20261213q1"
+    "hash": "ef2f1f078ca4",
+    "stamp": "202612131ud5"
   },
   "assets/react-lib.js": {
     "hash": "c7b4168d2947",
@@ -456,8 +456,8 @@
     "stamp": "20261204mf"
   },
   "assets/room-client.js": {
-    "hash": "2415c5baa459",
-    "stamp": "20261213a0fy"
+    "hash": "511249571c2c",
+    "stamp": "20261213mhss"
   },
   "assets/room-lib.js": {
     "hash": "88dddeb97d12",
@@ -508,8 +508,8 @@
     "stamp": "20261111y"
   },
   "assets/run-record.js": {
-    "hash": "f40cab427cd6",
-    "stamp": "202612131vpq"
+    "hash": "c2a399eaeeb3",
+    "stamp": "202612131i07"
   },
   "assets/screen-share.js": {
     "hash": "297ba17d6e7b",

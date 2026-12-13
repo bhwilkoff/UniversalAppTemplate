@@ -6,12 +6,14 @@
 // room ends), never sent to a Meet or Zoom
 // room. Nothing here reads the time: a point never depends on when an answer
 // arrived (Q2), and only the final answer is scored (Q3).
+import { nickBoardPublic, hostNicks } from './nickname-logic.js';
+export { nickBoard, nickBoardPublic, nickMineOf, hostNicks, nickOk, pickNick, NICK, REFUSED } from './nickname-logic.js';
 export const QUIZ = { why: 280, quizzes: 60, tablePoints: 10, kinds: ['choice', 'multi'] };
 
 function line(v, n) { return String(v == null ? '' : v).replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, n); }
 
 export function newQuiz() {
-  return { keys: {}, shown: {}, lock: {}, scored: {}, pts: {}, tbl: {}, done: [], board: null, teams: true };
+  return { keys: {}, shown: {}, lock: {}, scored: {}, pts: {}, tbl: {}, done: [], board: null, teams: true, nicks: false, nick: {}, sureOn: false, sureAt: null };
 }
 
 // The question a round belongs to: the first round's id.
@@ -60,6 +62,26 @@ function finalOf(rd, pid) {
   if (rd.r1[pid]) return { a: rd.r1[pid], round: 1 };
   return null;
 }
+// How sure each person was of the answer they gave in a round (1 guessing, 2 fairly sure,
+// 3 sure), for the question on now alone; never scored, never sent to another phone.
+export const SURE = { guess: 1, fair: 2, sure: 3 };
+export function sureLevel(word) { return SURE[word] || 0; }
+export function noteSure(room, q, pid, level) {
+  const qz = room.quiz, f = firstId(q), r = q.round === 2 ? '2' : '1';
+  if (!qz.sureAt || qz.sureAt.f !== f) qz.sureAt = { f, 1: {}, 2: {} };
+  qz.sureAt[r][pid] = level;
+}
+function sureIn(qz, q, round, pid) {
+  const at = qz && qz.sureAt;
+  return at && at.f === firstId(q) && at[String(round)] ? at[String(round)][pid] || 0 : 0;
+}
+// This person's own sureness for the question on now, to send to their own phone.
+export function sureOf(room, pid) {
+  const q = room.question, qz = room.quiz;
+  if (!q || !qz || !qz.sureOn) return null;
+  const level = sureIn(qz, q, q.round === 2 ? 2 : 1, pid);
+  return level ? { id: q.id, level } : null;
+}
 function tallies(kind, key, answers) {
   const list = Object.values(answers || {});
   return { right: list.filter((a) => isRight(kind, key, a)).length, total: list.length };
@@ -88,6 +110,14 @@ export function score(room, q, key) {
   });
   const entry = { id, correct: key.key.slice(), why: key.why, r1: tallies(q.kind, key.key, rd.r1) };
   if (q.round === 2) entry.r2 = tallies(q.kind, key.key, rd.r2);
+  if (qz.sureOn) {
+    const c = { guess: 0, fair: 0, sure: 0, sureWrong: 0 };
+    pids.forEach((pid) => {
+      const f = finalOf(rd, pid), lv = f ? sureIn(qz, q, f.round, pid) : 0;
+      if (lv === 1) c.guess += 1; else if (lv === 2) c.fair += 1; else if (lv === 3) { c.sure += 1; if (!rightBy[pid]) c.sureWrong += 1; }
+    });
+    entry.sure = c;
+  }
   const snap = qz.teams !== false ? qz.lock[q.id] || lockSnapshot(room, null) : null;
   if (snap) {
     entry.tables = snap.map((g) => {
@@ -116,7 +146,7 @@ export function quizPublic(room) {
   const qz = room.quiz, q = room.question;
   if (!qz) return null;
   const key = keyOf(room, q);
-  const out = { quiz: { on: true, current: !!key, board: qz.board === 'teams' && room.tables ? 'teams' : null } };
+  const out = { quiz: Object.assign({ on: true, current: !!key, board: qz.board === 'teams' && room.tables ? 'teams' : null }, qz.sureOn ? { sure: true } : {}) };
   if (key && qz.shown[q.id]) out.answer = { id: q.id, correct: key.key.slice(), why: key.why };
   return out;
 }
@@ -124,6 +154,7 @@ export function quizPublic(room) {
 // The projector's table standings, only while the leader has them up.
 export function boardPublic(room) {
   const qz = room.quiz;
+  if (qz && qz.board === 'nicks') return nickBoardPublic(room);
   if (!qz || qz.board !== 'teams') return null;
   const rows = standings(room);
   return rows ? { teams: rows } : null;
@@ -132,14 +163,21 @@ export function boardPublic(room) {
 // What the leader's own devices are sent: the key, how many have answered and
 // how many of those are right, every table's points, and the questions scored
 // (counts and table letters, no names).
-export function hostQuiz(room) {
+export function hostQuiz(room, names) {
   const qz = room.quiz;
   if (!qz) return null;
   const q = room.question, key = keyOf(room, q);
   const out = { id: q ? q.id : null, key: key ? key.key.slice() : null, why: key ? key.why : '', shown: !!(q && qz.shown[q.id]), board: qz.board || null, teams: qz.teams !== false, done: qz.done.map((d) => JSON.parse(JSON.stringify(d))) };
+  out.settings = { nicknames: qz.nicks === true, sure: qz.sureOn === true };
+  const nicks = hostNicks(room, names);
+  if (nicks) out.nicks = nicks;
   if (key) {
     const list = Object.values(room.answers || {});
     out.live = { answered: list.length, right: list.filter((a) => isRight(q.kind, key.key, a)).length };
+    if (qz.sureOn) {
+      const round = q.round === 2 ? 2 : 1;
+      out.sureWrong = Object.keys(room.answers || {}).filter((pid) => sureIn(qz, q, round, pid) === 3 && !isRight(q.kind, key.key, room.answers[pid])).length;
+    }
   }
   const st = standings(room);
   if (st) out.tables = st;
@@ -158,6 +196,7 @@ export function quizMineOf(room, pid) {
     const w1 = isRight(q.kind, key.key, a1), w2 = isRight(q.kind, key.key, a2);
     if (w2 && !w1) out.changed = 'right'; else if (w1 && w2) out.changed = 'both';
   }
+  if (qz.sureOn && f) { const lv = sureIn(qz, q, f.round, pid); if (lv) out.sure = lv; }
   const g = room.tables && room.tables.groups.find((x) => x.members.includes(pid));
   if (g) out.table = { mark: g.mark, pts: qz.tbl[g.mark] || 0 };
   return out;

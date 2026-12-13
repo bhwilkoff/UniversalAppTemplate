@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { hostQuiz, boardPublic, quizMineOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn, shardRoom, unshardRoom, gbRestore } from './room-logic.js';
+import { hostQuiz, boardPublic, quizMineOf, nickMineOf, sureOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn, shardRoom, unshardRoom, gbRestore } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -234,14 +234,16 @@ export class Room extends DurableObject {
   resync() {
     if (!(this.seal && this.seal.inperson)) return;
     const r = this.room, socks = this.sockets(), W = 'woke';
-    this.pulseSent = new WeakMap(); this.gbSent = new WeakMap(); this.quizSent = new WeakMap(); this.shownSent = new WeakMap();
+    this.pulseSent = new WeakMap(); this.gbSent = new WeakMap(); this.quizSent = new WeakMap(); this.nickSent = new WeakMap(); this.shownSent = new WeakMap();
     socks.forEach((s) => {
       if (r.pulse) this.pulseSent.set(s.ws, W);
       if (r.gb) this.gbSent.set(s.ws, W);
       if (r.quiz) this.quizSent.set(s.ws, W);
+      if (r.quiz && r.quiz.nicks) this.nickSent.set(s.ws, W);
       if (r.photos) this.shownSent.set(s.ws, W);
     });
     this.quizSeen = !!r.quiz;
+    this.nickSeen = !!(r.quiz && r.quiz.nicks);
     this.hadTables = !!r.tables;
     this.tableSent = new Map();
     if (r.tables) socks.forEach((s) => { if (!['breakout', 'projector', 'watch'].includes(s.who.role)) this.tableSent.set(s.who.pid + '|' + (s.who.role || ''), W); });
@@ -498,6 +500,7 @@ export class Room extends DurableObject {
     this.sendPhotos();
     this.sendPulse();
     this.sendQuiz();
+    this.sendNicks();
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
@@ -589,7 +592,9 @@ export class Room extends DurableObject {
   sendQuiz() {
     if (!(this.seal && this.seal.inperson)) return;
     if (!this.quizSent) this.quizSent = new WeakMap();
-    const host = hostQuiz(this.room), board = boardPublic(this.room);
+    const names = {};
+    this.here().people.forEach((p) => { if (p.name) names[p.id] = p.name; });
+    const host = hostQuiz(this.room, names), board = boardPublic(this.room);
     if (!host && !this.quizSeen) return;
     this.quizSeen = !!host;
     const hostBody = JSON.stringify({ t: 'quizHost', quiz: host }), boardBody = JSON.stringify({ t: 'quizBoard', board });
@@ -602,6 +607,27 @@ export class Room extends DurableObject {
       this.quizSent.set(s.ws, body);
       try { s.ws.send(body); } catch (e) { /* it has gone */ }
     });
+  }
+  // Nicknames (room in person, only while the leader has them on): each attendee phone is sent
+  // whether to ask it for a nickname, its own nickname, and whether it is on the board that is up.
+  // Never another person's nickname or points; the projector gets the board in sendQuiz.
+  sendNicks(only) {
+    if (!(this.seal && this.seal.inperson)) return;
+    if (!this.nickSent) this.nickSent = new WeakMap();
+    const on = !!(this.room.quiz && this.room.quiz.nicks);
+    if (!on && !this.nickSeen) return;
+    this.nickSeen = on;
+    this.sockets().forEach((s) => {
+      if (!this.isAttendeePhone(s.who) || (only && s.ws !== only)) return;
+      const body = JSON.stringify({ t: 'nickMine', mine: nickMineOf(this.room, s.who.pid) });
+      if (this.nickSent.get(s.ws) === body || (!this.nickSent.has(s.ws) && !on)) return;
+      this.nickSent.set(s.ws, body);
+      try { s.ws.send(body); } catch (e) { /* it has gone */ }
+    });
+  }
+  sendMySure(pid) {
+    const mine = sureOf(this.room, pid);
+    this.sockets().forEach((s) => { if (s.who.pid === pid && this.isAttendeePhone(s.who)) this.send(s.ws, { t: 'sureMine', mine }); });
   }
   sendMyQuiz(only) {
     if (!(this.seal && this.seal.inperson)) return;
@@ -751,6 +777,9 @@ export class Room extends DurableObject {
       this.photoSent.delete(ws); this.shownSent.delete(ws); this.sendPhotos();
       if (this.quizSent) this.quizSent.delete(ws);
       this.sendMyQuiz(ws);
+      if (this.nickSent) this.nickSent.delete(ws);
+      this.sendNicks(ws);
+      if (this.isAttendeePhone(me)) { const sm = sureOf(this.room, me.pid); if (sm) this.send(ws, { t: 'sureMine', mine: sm }); }
       if (this.gbSent) this.gbSent.delete(ws);
       this.sendGboards();
       const isHost = this.isHostSocket(me);
@@ -819,7 +848,7 @@ export class Room extends DurableObject {
       const closing = !!(this.seal && this.seal.inperson) && m.next !== true ? { t: 'ended', done: true, title: String(this.room.title || '').slice(0, LIMITS.title) } : { t: 'ended' };
       for (const k of ['pulseTimer', 'gbTimer', 'floatTimer', 'watchTimer']) if (this[k]) { clearTimeout(this[k]); this[k] = null; }
       this.floats = [];
-      this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.gbSent = new WeakMap(); this.pulseSent = new WeakMap(); this.quizSent = new WeakMap(); this.quizSeen = false; this.hadTables = false;
+      this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.gbSent = new WeakMap(); this.pulseSent = new WeakMap(); this.quizSent = new WeakMap(); this.quizSeen = false; this.nickSent = new WeakMap(); this.nickSeen = false; this.hadTables = false;
       this.room = blank(); this.saved = new Map(); this.shardKeys = new Set();
       // Switching sessions (next) keeps a room in a room its key and digits;
       // ending it lets them go.
@@ -856,6 +885,7 @@ export class Room extends DurableObject {
     if (did.drawing) { this.toStages({ t: 'drawing', key: this.room.drawKey || '', elements: Object.values(this.room.drawing || {}).map((d) => d.e) }); this.drawnDirty = true; this.drawingSoon(); }
     if (did.myWork !== undefined) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'myWork', url: did.myWork }); });
     if (did.quizMine) this.sendMyQuiz();
+    if (did.sureMine) this.sendMySure(me.pid);
     if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'mine', mine: did.mine }); });
     if (did.places) {
       const places = hostPlaces(this.room, this.presence());

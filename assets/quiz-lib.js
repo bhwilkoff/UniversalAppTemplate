@@ -8,6 +8,20 @@
   function n0(v) { v = Math.floor(Number(v)); return isFinite(v) && v > 0 ? v : 0; }
   var WHY_MAX = 280;
 
+  // ---- nicknames (phase 3) and How sure? (phase 4) -----------------------------
+  // Every refusal of a nickname reads the same, so it never says why.
+  var NICK = { ask: 'What should we show for you?', refused: 'Try another', min: 2, max: 20, tries: 3, board: 'Points for answers right after talking.', guest: 'A guest' };
+  var SURE = [{ id: 'guess', level: 1, label: 'Guessing' }, { id: 'fair', level: 2, label: 'Fairly sure' }, { id: 'sure', level: 3, label: 'Sure' }];
+  function sureWord(level) { var s = SURE.filter(function (x) { return x.level === level; })[0]; return s ? s.label : ''; }
+  // The leader's count of people who were sure and wrong, when there are any.
+  function sureWrongLine(n) { n = n0(n); return n ? n + ' sure and wrong' : ''; }
+  // The nickname board's lines for the projector: each as a place, nickname, and points.
+  function boardLines(data) {
+    var rows = ((data && data.nicks) || []).slice(0, 8);
+    var lines = rows.map(function (r) { return { place: n0(r.place), nick: line(r.nick, 20), pts: n0(r.pts) }; });
+    return { lines: lines, more: n0(data && data.more) };
+  }
+
   // The choices as the leader typed them, the way an ask reads them.
   function choiceList(text) {
     return String(text == null ? '' : text).split('\n').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 8);
@@ -96,6 +110,7 @@
       var t = i ? entry.r2 : entry.r1;
       if (t) rd.right = n0(t.right);
     });
+    if (entry.sure) q.sure = { guess: n0(entry.sure.guess), fair: n0(entry.sure.fair), sure: n0(entry.sure.sure), sureWrong: n0(entry.sure.sureWrong) };
     return q;
   }
   // Final table points by letter, from what was scored.
@@ -115,6 +130,7 @@
     if (q.why) out.push('- Why: ' + q.why);
     var rights = (q.rounds || []).filter(function (r) { return r.right != null; });
     if (rights.length) out.push('- ' + (q.rounds.length > 1 ? q.rounds.map(function (r, i) { return r.right != null ? 'Round ' + (i + 1) + ': ' + r.right + ' of ' + r.total + ' right' : ''; }).filter(Boolean).join('; ') : r0(q.rounds[0])));
+    if (q.sure) out.push('- How sure: ' + q.sure.sure + ' sure, ' + q.sure.fair + ' fairly sure, ' + q.sure.guess + ' guessing; ' + q.sure.sureWrong + ' sure and wrong');
     return out;
   }
   function r0(r) { return r.right + ' of ' + r.total + ' right'; }
@@ -133,6 +149,7 @@
     var e = (rec.questions || []).filter(function (x) { return x.key === key; })[0];
     if (!e) return false;
     var next = { correct: (mine.correct || []).map(n0).filter(Boolean), why: line(mine.why, WHY_MAX), right: mine.right === true ? true : mine.right === false ? false : null, round: mine.round || null, changed: mine.changed || '' };
+    if (mine.sure >= 1 && mine.sure <= 3) next.sure = mine.sure | 0;
     if (JSON.stringify(e.quiz) === JSON.stringify(next)) return false;
     e.quiz = next;
     rec.quizTotal = { right: n0(mine.pts), of: n0(mine.of) };
@@ -151,6 +168,7 @@
     if (!q) return [];
     var out = [], right = words(e.choices, q.correct);
     out.push('- ' + (q.right === true ? 'Right. ' : '') + 'The answer: ' + right + '.');
+    if (q.sure) out.push('- Your sureness: ' + sureWord(q.sure) + '.');
     if (q.changed === 'right') out.push('- Changed to right.');
     else if (q.changed === 'both') out.push('- Right both times.');
     if (q.why) out.push('- Why: ' + q.why);
@@ -163,7 +181,7 @@
     return s;
   }
 
-  var lib = { WHY_MAX: WHY_MAX, choiceList: choiceList, askExtra: askExtra, keepMarks: keepMarks, words: words, picksOf: picksOf, result: result, locked: locked, liveLine: liveLine, steps: steps, tableLines: tableLines, recapQuestion: recapQuestion, recapTables: recapTables, recapLines: recapLines, tablesMarkdown: tablesMarkdown, noteQuiz: noteQuiz, noteTable: noteTable, pageLines: pageLines, pageTop: pageTop };
+  var lib = { NICK: NICK, SURE: SURE, sureWord: sureWord, sureWrongLine: sureWrongLine, boardLines: boardLines, WHY_MAX: WHY_MAX, choiceList: choiceList, askExtra: askExtra, keepMarks: keepMarks, words: words, picksOf: picksOf, result: result, locked: locked, liveLine: liveLine, steps: steps, tableLines: tableLines, recapQuestion: recapQuestion, recapTables: recapTables, recapLines: recapLines, tablesMarkdown: tablesMarkdown, noteQuiz: noteQuiz, noteTable: noteTable, pageLines: pageLines, pageTop: pageTop };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.QuizLib = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

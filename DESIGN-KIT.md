@@ -321,7 +321,18 @@ this page: a title bar, tabs, See the stage here, Larger stage, a name form on
 the live screen, a way to start a session or open Drive, a link away from the
 presentation, or the words "in the call". The name is one skippable first
 moment (one field, Continue, Skip), never shown again, kept for the leader
-alone. Reactions and Agree / Not sure / Disagree appear only when the leader
+alone. **Amended December 13, 2026:** when, and only when, the leader turns
+Nicknames on (off by default, per presentation), a phone that has not chosen
+one gets a second skippable first moment, "What should we show for you?", one
+field with Continue, Skip, and Pick one for me, asked once and never again
+(a nickname the leader hides asks once more). *Reason:* Ben asked for a way for
+people to "compete" in a quiz (December 12), a nickname is the only way to do
+that without showing a real name, and it is still the person's choice and still
+one moment, never a persistent field. It is never drawn while Nicknames is off,
+and a nickname reaches the room only on a board the leader turns on.
+*Check:* `tools/test/in-room-nicknames.test.mjs` (no moment and no stored
+nickname while off; the moment, once, with Skip) and the first-moment test in
+`in-person-moment.test.mjs`. Reactions and Agree / Not sure / Disagree appear only when the leader
 turns them on (both off in person by default, `reactions` and `stances`,
 host-only) and then as one control, React, never two stacked rows. Your page
 from today appears only in the end moment. Draw together is its own moment:

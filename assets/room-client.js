@@ -64,6 +64,9 @@
         else if (m.t === 'quizHost' && on.quizHost) on.quizHost(m.quiz);
         else if (m.t === 'quizMine' && on.quizMine) on.quizMine(m.mine);
         else if (m.t === 'quizBoard' && on.quizBoard) on.quizBoard(m.board);
+        else if (m.t === 'nickMine' && on.nickMine) on.nickMine(m.mine);
+        else if (m.t === 'nickResult' && on.nickResult) on.nickResult(m);
+        else if (m.t === 'sureMine' && on.sureMine) on.sureMine(m.mine);
         else if (m.t === 'gboard' && on.gboard) on.gboard(m.board);
         else if (m.t === 'gboardsHost' && on.gboardsHost) on.gboardsHost(m.boards);
         else if (m.t === 'gboardShown' && on.gboardShown) on.gboardShown(m.board);

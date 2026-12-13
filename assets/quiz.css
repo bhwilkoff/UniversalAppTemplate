@@ -48,3 +48,36 @@ body[data-projector] .quiz-place { font-size: calc(var(--u) * 2.2); font-weight:
 body[data-projector] .quiz-board-row .pj-shape { width: calc(var(--u) * 3); height: calc(var(--u) * 3); }
 body[data-projector] .quiz-mark-letter { font-size: calc(var(--u) * 3); font-weight: 680; }
 body[data-projector] .quiz-pts { font-size: calc(var(--u) * 4); font-weight: 680; line-height: 1; }
+
+/* Nicknames (phase 3): one skippable moment on a phone, the leader's switches and list, and the projector's board. */
+.in-room .moment-nick { display: grid; gap: var(--space-3); }
+.in-room .moment-nick label { display: grid; gap: var(--space-2); font-weight: 600; }
+.in-room .moment-nick input { width: 100%; box-sizing: border-box; min-height: var(--tap, 48px); font-size: 16px; }
+.in-room .moment-nick-note { margin: 0; min-height: 1.5em; color: var(--muted); }
+.in-room .quiz-settings { display: grid; gap: var(--space-3); grid-column: 1 / -1; min-width: 0; }
+.in-room .quiz-switches { display: flex; flex-wrap: wrap; gap: var(--tap-gap, 8px); }
+.in-room .quiz-switch .quiz-state { margin-left: var(--space-2); font-weight: 600; }
+.in-room .quiz-switch[aria-pressed="true"] { border-width: 2px; }
+.in-room .quiz-nicks { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.in-room .quiz-nick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: var(--tap, 48px); }
+.in-room .quiz-nick-name { flex: 1 1 10rem; font-weight: 600; overflow-wrap: anywhere; }
+.in-room .quiz-nick-pts { color: var(--muted); }
+.in-room .quiz-sure-wrong { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; }
+.in-room .quiz-sure-wrong .icon { width: 22px; height: 22px; margin: 0; }
+
+/* How sure? (phase 4): three choices under the answer, private. */
+.in-room .quiz-sure { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.in-room .quiz-sure-label { margin: 0; font-weight: 600; }
+.in-room .quiz-sure-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tap-gap, 8px); }
+.in-room .quiz-sure-choice { min-height: var(--tap, 48px); justify-content: center; white-space: normal; padding-inline: 6px; touch-action: manipulation; }
+.in-room .quiz-sure-choice[aria-pressed="true"] { border-width: 2px; background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+
+body[data-projector] .quiz-board.is-nicks { gap: calc(var(--u) * 1); align-content: start; padding-top: 4vh; padding-bottom: 3vh; }
+body[data-projector] .quiz-board.is-nicks .quiz-board-head { font-size: calc(var(--u) * 2.8); }
+body[data-projector] .quiz-board.is-nicks .quiz-board-list { gap: calc(var(--u) * 0.45); }
+body[data-projector] .quiz-board.is-nicks .quiz-board-row { grid-template-columns: calc(var(--u) * 2.6) 1fr auto; padding: calc(var(--u) * 0.3) calc(var(--u) * 1.2); }
+body[data-projector] .quiz-nick-label { font-size: calc(var(--u) * 2.4); font-weight: 680; line-height: 1.1; overflow-wrap: anywhere; }
+body[data-projector] .quiz-board.is-nicks .quiz-place { font-size: calc(var(--u) * 1.8); }
+body[data-projector] .quiz-board.is-nicks .quiz-pts { font-size: calc(var(--u) * 3); }
+body[data-projector] .quiz-board-more { margin: 0; font-size: calc(var(--u) * 1.8); font-weight: 600; }
+body[data-projector] .quiz-board-note { margin: 0; font-size: calc(var(--u) * 1.6); color: var(--muted); }
