@@ -488,7 +488,7 @@ export function publicRoom(room, here, now) {
     ...(room.tables ? { tables: tablesPublic(room) } : {}),
     ...(neighborPublic(room, now == null ? Date.now() : now) ? { neighbor: neighborPublic(room, now == null ? Date.now() : now) } : {}),
     pin: publicPin(room),
-    notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead' || !room.on) && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true,
+    notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead' || !room.on) && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true, reactsOpen: room.reactsOpen === true,
     people: here.people.slice(0, LIMITS.people), here: here.count, hostHere: here.hostHere, stages: here.stages,
     canTakeOver: room.on && !here.hostHere && room.hostLeft != null, worksOpen: room.worksOpen === true,
     workbook: room.workbook ? { id: room.workbook.id, title: room.workbook.title, blocks: room.workbook.blocks, open: room.workbook.open } : null,
@@ -655,7 +655,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -978,6 +978,10 @@ export function apply(room, who, m, now, opts) {
     // A cohort's leader opens and closes stances, and each opening starts at zero.
     case 'stances':
       room.stances = {}; room.stancesOpen = m.open === true;
+      return { room: true };
+    // The emoji row is the leader's to turn on; it starts off (Ben, December 12, 2026).
+    case 'reactions':
+      room.reactsOpen = m.open === true;
       return { room: true };
     // Show your work: the host asks, each person offers one address (again
     // to change it, empty to take it back), and the host puts one on the stage.

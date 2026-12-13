@@ -246,7 +246,22 @@
     notifyMainStage: function () { return Promise.resolve(); },
     endActivity: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.endCollaborate(); }).then(function () { collaborating = false; window.dispatchEvent(new Event('hs-zoom-stage')); }); }
   } : null;
-  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, inRoom: inRoom, key: lead || undefined, pair: pair || undefined, name: '', toStage: function (k, data) {
+  // In person, the attendee's page is one moment at a time (research/inroom
+  // TOUCH-DESIGN.md; Ben, December 12, 2026): the stage takes the whole screen
+  // for Draw together and is never a corner button, so the buttons that
+  // moved it are not on this page at all.
+  var momentNow = '';
+  function moment(kind) {
+    if (kind === momentNow) return;
+    momentNow = kind;
+    if (!stageMoment) return;
+    stageMoment(kind === 'draw');
+  }
+  var stageMoment = null;
+  if (inRoom) {
+    ['[data-room-see]', '[data-room-size]'].forEach(function (q) { var n = document.querySelector(q); if (n) n.remove(); });
+  }
+  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, inRoom: inRoom, onMoment: inRoom ? moment : null, key: lead || undefined, pair: pair || undefined, name: '', toStage: function (k, data) {
     var m = R.toRoomPage(k, data);
     if (m) { lastRoom = m; toFrame(); }
   } });
@@ -264,14 +279,17 @@
   f.allow = 'fullscreen; clipboard-write';
   // In a room the stage is the projector's, so a phone holds none (one
   // connection each) until its person asks to see it here.
-  var see = document.querySelector('[data-room-see]');
+  var see = inRoom ? null : document.querySelector('[data-room-see]');
   function seeHere(on) {
     if (on) box.insertBefore(f, box.firstChild); else if (f.parentNode) f.parentNode.removeChild(f);
     page.classList.toggle('has-stage', on);
     if (see) { see.setAttribute('aria-pressed', String(on)); see.textContent = on ? 'Hide the stage' : 'See the stage here'; }
   }
   if (!inRoom) box.insertBefore(f, box.firstChild);
-  else if (see) {
+  else if (!see) {
+    stageMoment = function (on) { page.classList.toggle('is-moment-stage', on); seeHere(on); };
+    stageMoment(momentNow === 'draw');
+  } else if (see) {
     see.hidden = false;
     seeHere(false);
     see.addEventListener('click', function () { seeHere(!f.parentNode); });
@@ -283,7 +301,7 @@
   // it most of the screen at its own size.
   var W = 640, H = 360;
   function scale() {
-    var w = box.clientWidth, small = w < W && !page.classList.contains('is-big');
+    var w = box.clientWidth, small = w < W && !page.classList.contains('is-big') && !page.classList.contains('is-moment-stage');
     f.style.width = small ? W + 'px' : '';
     f.style.height = small ? H + 'px' : '';
     f.style.transform = small ? 'scale(' + (w / W) + ')' : '';
@@ -293,8 +311,7 @@
   var size = document.querySelector('[data-room-size]');
   function setBig(big) {
     page.classList.toggle('is-big', big);
-    size.setAttribute('aria-pressed', String(big));
-    size.textContent = big ? 'Smaller stage' : 'Larger stage';
+    if (size) { size.setAttribute('aria-pressed', String(big)); size.textContent = big ? 'Smaller stage' : 'Larger stage'; }
     scale();
   }
   // Drawing together or a website on the stage is used with one's hands, and a
@@ -302,11 +319,12 @@
   // the stage grows for it on its own; a person's own choice wins until the
   // stage shows something else.
   var HANDS = ['roomdraw', 'page', 'video'], mode = '', grew = false, chose = false;
-  size.addEventListener('click', function () { chose = true; grew = false; setBig(!page.classList.contains('is-big')); });
+  if (size) size.addEventListener('click', function () { chose = true; grew = false; setBig(!page.classList.contains('is-big')); });
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (e.source !== f.contentWindow || e.origin !== location.origin || !d || d.hsRoomPage !== 'mode') return;
     toFrame();
+    if (inRoom) return;
     if (d.mode === mode) return;
     mode = d.mode;
     if (box.clientWidth >= W && !page.classList.contains('is-big')) return;

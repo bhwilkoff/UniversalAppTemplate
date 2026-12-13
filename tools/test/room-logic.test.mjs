@@ -207,6 +207,17 @@ test('showing the same site again reloads it, and a page in a repository is a fi
   ['../x.html', 'game/../../x.html', 'a//b.html', 'x.js', '/abs.html'].forEach((path) => assert.match(apply(r, A, { t: 'page', owner: 'ana', repo: 'app', sha, path }, 6).error, /could not be read/, path));
 });
 
+test('the emoji row is off until the leader turns it on, and only the leader does', () => {
+  const r = started();
+  assert.equal(publicRoom(r).reactsOpen, false);
+  assert.match(apply(r, B, { t: 'reactions', open: true }, 2).error, /Only the host/);
+  assert.equal(publicRoom(r).reactsOpen, false);
+  apply(r, A, { t: 'reactions', open: true }, 3);
+  assert.equal(publicRoom(r).reactsOpen, true);
+  apply(r, A, { t: 'reactions', open: false }, 4);
+  assert.equal(publicRoom(r).reactsOpen, false);
+});
+
 test('a leader opens and closes stances, and each opening starts at zero', () => {
   const r = started();
   assert.equal(publicRoom(r).stancesOpen, false);

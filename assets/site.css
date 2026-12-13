@@ -4953,6 +4953,106 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .sort-results-pile { overflow-wrap: normal; word-break: normal; font-size: 0.8em; }
 .stage-sort .sort-results-row { grid-template-columns: minmax(8em, 1.6fr) repeat(var(--piles), minmax(3em, 1fr)); }
 
+/* BEGIN touch-first in-person audience (research/inroom/TOUCH-DESIGN.md; Ben,
+   December 12, 2026). Every rule below starts with .in-room, the class
+   room-page.js puts on the body of the in-person page only, so Meet's and
+   Zoom's panels and the call's own room page keep their sizes. Checked by
+   tools/test/touch-targets.test.mjs. */
+.in-room {
+  --tap: 48px; --tap-min: 44px; --tap-gap: 8px; --field-font: max(16px, 1rem);
+  --inset-l: max(var(--space-4), env(safe-area-inset-left)); --inset-r: max(var(--space-4), env(safe-area-inset-right));
+  --inset-b: max(var(--space-2), env(safe-area-inset-bottom)); --inset-t: max(var(--space-2), env(safe-area-inset-top));
+}
+html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
+.in-room .room-page { height: 100vh; height: 100dvh; max-width: 40rem; }
+.in-room .p2-panel { font-size: 16px; line-height: 24px; }
+.in-room .room-panel { border-top: 0; padding-bottom: 0; }
+.in-room .p2-panel .ctl.btn-primary, .in-room .p2-panel .ctl.btn-secondary, .in-room .p2-panel .ctl.btn-danger,
+.in-room .p2-panel .ctl-text, .in-room .p2-panel .ctl.small, .in-room .sort-chip, .in-room .open-vote, .in-room .react-btn, .in-room .open-picks .ctl {
+  min-height: var(--tap); min-width: var(--tap-min); font-size: 16px; line-height: 24px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.in-room .p2-panel .ctl-icon { width: var(--tap); height: var(--tap); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.in-room .p2-panel .ctl-icon > svg { width: 24px; height: 24px; }
+.in-room .p2-panel .p2-pane input:not([type="checkbox"]):not([type="radio"]), .in-room .p2-panel .p2-pane textarea, .in-room .p2-panel .p2-pane select,
+.in-room .open-lobby input { font-size: var(--field-font); min-height: var(--tap); padding: var(--space-2) var(--space-3); }
+.in-room .p2-panel .p2-pane textarea { min-height: calc(var(--tap) * 2); }
+.in-room .p2-panel .p2-pane .actions, .in-room .open-add, .in-room .open-picks, .in-room .sort-row-piles, .in-room .question-rank-moves { gap: var(--tap-gap); }
+.in-room .open-add { grid-template-columns: minmax(0, 1fr); }
+.in-room .open-add > .ctl { width: 100%; }
+.in-room .p2-panel .actions > .ctl { flex: 1 1 auto; }
+.in-room .open-picks .ctl { justify-content: flex-start; text-align: left; white-space: normal; padding-block: var(--space-2-5); }
+.in-room .open-picks.is-single .ctl::before, .in-room .open-picks.is-multi .ctl::before { content: ""; flex: none; width: 20px; height: 20px; border: 2px solid currentColor; box-sizing: border-box; background: transparent; }
+.in-room .open-picks.is-single .ctl::before { border-radius: 50%; }
+.in-room .open-picks.is-multi .ctl::before { border-radius: 5px; }
+.in-room .open-picks .ctl[aria-pressed="true"]::before { background: currentColor; box-shadow: inset 0 0 0 3px var(--accent); }
+.in-room .open-picks.is-scale { grid-template-columns: repeat(auto-fit, minmax(var(--tap-min), 1fr)); }
+.in-room .open-picks.is-scale .ctl { justify-content: center; text-align: center; min-height: 56px; padding: 0; }
+.in-room .open-scale-ends { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--muted); font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
+.in-room .open-notes li { grid-template-columns: minmax(0, 1fr); }
+.in-room .open-notes li > .ctl, .in-room .open-notes li > .open-vote { justify-self: start; }
+.in-room .sort-rows li { padding: var(--space-2-5); }
+.in-room .sort-chip { padding: var(--space-2) var(--space-3-5, 14px); font-size: 16px; }
+.in-room .sort-row-card { font-size: 16px; }
+/* Put in order: a number to tap, a handle to drag, and the two small moves. */
+.in-room .question-rank.is-touch li { grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); gap: var(--tap-gap); padding: var(--space-2); min-height: 56px; }
+.in-room .question-rank.is-touch li::before { content: none; }
+.in-room .question-rank.is-touch .rank-num { padding: 0; font-variant-numeric: tabular-nums; color: var(--accent); }
+.in-room .question-rank.is-touch .rank-grip { display: grid; place-items: center; width: var(--tap); height: var(--tap); touch-action: none; color: var(--muted); cursor: grab; }
+.in-room .question-rank.is-touch .rank-grip svg { width: 24px; height: 24px; fill: currentColor; }
+.in-room .question-rank.is-touch li.is-lifted { box-shadow: var(--shadow-menu); border-color: var(--accent); }
+.in-room .question-rank.is-touch .question-rank-moves, .in-room .question-rank.is-touch .question-rank-place { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--tap-gap); justify-content: flex-end; }
+.in-room .question-rank.is-touch .question-rank-place { justify-content: flex-start; }
+/* Put a dot on it, Mark it up: seeing where it lands, and a step to draw. */
+.in-room .dot-ring { position: absolute; width: 28px; height: 28px; transform: translate(-50%, -50%); border: 3px solid var(--accent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.in-room .dot-tools, .in-room .mark-tools { display: flex; flex-wrap: wrap; gap: var(--tap-gap); margin-bottom: var(--space-2); }
+.in-room .dot-tools { margin: var(--space-2) 0 0; }
+.in-room .mark-field.is-placing .dot-pic { touch-action: manipulation; }
+.in-room .mark-field.is-drawing-on .dot-pic { touch-action: none; outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 39.99rem) { .in-room .mark-field.is-drawing-on .dot-pic { max-height: 70svh; } }
+/* The moment: the brand, one thing at a time, and nothing else. */
+.in-room .moment { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.in-room .moment-brand { flex: none; padding: var(--inset-t) var(--inset-r) var(--space-1) var(--inset-l); font-size: 14px; line-height: 20px; color: var(--muted); }
+.in-room .moment-brand .w, .in-room .moment-brand .arch { color: inherit; }
+.in-room .moment-brand .arch { color: var(--accent); }
+.in-room .moment-offline { flex: none; margin: 0 var(--inset-r) var(--space-1) var(--inset-l); color: var(--muted); font-size: 14px; line-height: 20px; }
+.in-room .moment-body { padding-left: var(--inset-l); padding-right: var(--inset-r); overscroll-behavior: contain; scroll-padding-bottom: 96px; }
+.in-room .moment-pane { align-content: start; gap: var(--space-3); }
+.in-room .moment .p2-low { padding: var(--space-2) var(--inset-r) var(--inset-b) var(--inset-l); }
+.in-room .moment .p2-low:empty { display: none; }
+.in-room .moment-react > summary { display: flex; align-items: center; justify-content: center; min-height: var(--tap); border: 1px solid var(--edge); border-radius: 24px; color: var(--accent); font-weight: 600; cursor: pointer; list-style: none; touch-action: manipulation; }
+.in-room .moment-react > summary::-webkit-details-marker { display: none; }
+.in-room .moment-react-sheet { display: grid; gap: var(--tap-gap); margin-top: var(--tap-gap); }
+.in-room .moment-emoji { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--tap-gap); }
+.in-room .moment-emoji .react-btn { min-height: var(--tap); font-size: 22px; }
+.in-room .moment-stances { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: var(--tap-gap); }
+.in-room .moment-name { display: grid; gap: var(--space-3); }
+.in-room .moment-name label { display: grid; gap: var(--space-2); font-weight: 600; }
+.in-room .open-lobby.is-joined { align-content: center; justify-items: start; height: 100vh; height: 100dvh; min-height: 0; padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l); box-sizing: border-box; max-width: 28rem; }
+.in-room .open-lobby.is-joined .moment-brand { padding: 0; align-self: start; }
+.in-room .open-waiting { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--muted); }
+.in-room .open-pulse { display: inline-flex; gap: 6px; }
+.in-room .open-pulse i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: open-pulse 1.4s ease-in-out infinite; }
+.in-room .open-pulse i:nth-child(2) { animation-delay: 0.2s; }
+.in-room .open-pulse i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes open-pulse { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+/* Draw together is a moment of its own: the stage takes the whole screen. */
+.in-room .room-page.is-moment-stage { max-width: none; }
+.in-room .room-page.is-moment-stage .room-stage { position: fixed; inset: 0; z-index: 30; width: auto; max-height: none; aspect-ratio: auto; padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l); box-sizing: border-box; }
+/* Touch: a press looks pressed, and hover never sticks. */
+.in-room .ctl:active, .in-room .sort-chip:active, .in-room .react-btn:active { transform: scale(0.98); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+@media (hover: none) {
+  .in-room .p2-panel .ctl-outline:hover:not([aria-pressed="true"]), .in-room .react-btn:hover, .in-room .btn-secondary:hover:not([aria-pressed="true"]) { background: transparent; border-color: var(--edge); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .in-room .ctl:active, .in-room .sort-chip:active, .in-room .react-btn:active { transform: none; }
+  .in-room .open-pulse i { animation: none; opacity: 0.6; }
+}
+/* A short screen (a phone turned sideways): the brand is quieter, the question keeps the room. */
+@media (max-height: 30rem) { .in-room .moment-brand { padding-top: var(--space-1); } .in-room .open-lobby.is-joined { align-content: start; } }
+/* A tablet or a laptop gets a wider column and larger type, not more margin. */
+@media (min-width: 48rem) { .in-room .room-page { max-width: 46rem; } .in-room .p2-panel { font-size: 18px; line-height: 28px; } }
+/* END touch-first in-person audience */
+
 /* The moves only a room in person allows (research/inroom). Look up and Turn
    to your neighbor are one flat ground in which nothing moves or flashes. */
 .room-calm, .stage-calm { display: grid; place-content: center; justify-items: center; gap: 4vmin; padding: 6vmin; text-align: center; background: var(--night); color: var(--night-ink); }
@@ -4992,3 +5092,4 @@ html.in-zoom [data-open-panels] { display: none !important; }
 .stage-tables-size { font-size: clamp(1rem, 3.6vmin, 2.2rem); color: var(--muted); font-variant-numeric: tabular-nums; }
 .stage-tables-mark { margin: 0; font-size: clamp(4rem, 20vmin, 12rem); font-weight: 680; line-height: 1; }
 .stage-tables-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.6vmin; max-width: 90%; font-size: clamp(1.2rem, 4vmin, 2.6rem); font-weight: 600; text-align: left; }
+

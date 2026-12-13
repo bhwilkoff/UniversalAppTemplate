@@ -33,6 +33,10 @@
   // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
   var PC = window.PanelControls;
   function btn(label, v, fn, extra) { return PC.b(label, v, fn, extra); }
+  // The audience's own device in a room in person is the only place the touch
+  // behavior below runs (research/inroom/TOUCH-DESIGN.md); Meet's and Zoom's
+  // panels, /live/, and the class page keep what they had.
+  function touchy() { return !!(typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('in-room')); }
   function labelled(text, input, hint) {
     var l = el('label', null, text);
     if (hint) l.appendChild(el('span', 'hint', hint));
@@ -145,15 +149,31 @@
   // is not needed). order: choice numbers, first to last.
   function rankList(check, order, onMove) {
     var ol = el('ol', 'question-rank');
+    var touch = touchy();
+    if (touch) ol.className += ' is-touch';
     function draw(focusAt, focusDir) {
       ol.replaceChildren();
       order.forEach(function (c, i) {
         var li = el('li');
-        li.appendChild(el('span', 'label', check.choices[c - 1]));
-        var up = btn('Move up', 'outline', function () { swap(i, -1); });
-        var down = btn('Move down', 'outline', function () { swap(i, 1); });
-        up.setAttribute('aria-label', 'Move ' + check.choices[c - 1] + ' up');
-        down.setAttribute('aria-label', 'Move ' + check.choices[c - 1] + ' down');
+        if (touch) li.setAttribute('data-c', String(c));
+        var up, down;
+        if (touch) {
+          var num = btn(String(i + 1), 'text', function () { place(i, li); }, { icon: false });
+          num.className += ' rank-num';
+          num.setAttribute('aria-label', 'Put ' + check.choices[c - 1] + ' at a place in the order. Now ' + (i + 1) + '.');
+          num.setAttribute('aria-expanded', 'false');
+          li.appendChild(num);
+          li.appendChild(el('span', 'label', check.choices[c - 1]));
+          li.appendChild(grip(li, c));
+          up = btn('Move up', 'icon', function () { swap(i, -1); }, { icon: 'arrow-up', aria: 'Move ' + check.choices[c - 1] + ' up' });
+          down = btn('Move down', 'icon', function () { swap(i, 1); }, { icon: 'arrow-down', aria: 'Move ' + check.choices[c - 1] + ' down' });
+        } else {
+          li.appendChild(el('span', 'label', check.choices[c - 1]));
+          up = btn('Move up', 'outline', function () { swap(i, -1); });
+          down = btn('Move down', 'outline', function () { swap(i, 1); });
+          up.setAttribute('aria-label', 'Move ' + check.choices[c - 1] + ' up');
+          down.setAttribute('aria-label', 'Move ' + check.choices[c - 1] + ' down');
+        }
         up.disabled = i === 0; down.disabled = i === order.length - 1;
         var acts = el('span', 'question-rank-moves'); acts.appendChild(up); acts.appendChild(down);
         li.appendChild(acts);
@@ -167,6 +187,61 @@
       var x = order[i]; order[i] = order[j]; order[j] = x;
       onMove(order.slice());
       draw(j, d);
+    }
+    // A tap on a row's number opens the places, so the fourth item reaches
+    // first in one tap.
+    function place(i, li) {
+      var open = li.querySelector('.question-rank-place');
+      if (open) { open.remove(); return; }
+      Array.prototype.forEach.call(ol.querySelectorAll('.question-rank-place'), function (n) { n.remove(); });
+      var row = el('span', 'question-rank-place'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Place in the order');
+      order.forEach(function (_, k) {
+        var b = btn(String(k + 1), k === i ? 'tonal' : 'outline', function () {
+          if (k === i) return row.remove();
+          var item = order.splice(i, 1)[0]; order.splice(k, 0, item);
+          onMove(order.slice());
+          draw(k, k < i ? -1 : 1);
+        }, { icon: false });
+        b.setAttribute('aria-label', 'Place number ' + (k + 1));
+        if (k === i) b.setAttribute('aria-current', 'true');
+        row.appendChild(b);
+      });
+      li.appendChild(row);
+      li.querySelector('.rank-num').setAttribute('aria-expanded', 'true');
+    }
+    // The handle alone takes the finger, so the rest of the row scrolls the page.
+    function grip(li, c) {
+      var g = el('span', 'rank-grip'); g.setAttribute('aria-hidden', 'true');
+      g.appendChild(PC.icon('dots-six-vertical'));
+      var from = null, before = null;
+      g.addEventListener('pointerdown', function (ev) {
+        if (ev.isPrimary === false || ev.button > 0) return;
+        ev.preventDefault();
+        try { g.setPointerCapture(ev.pointerId); } catch (e) {}
+        from = order.indexOf(c); before = order.slice(); li.classList.add('is-lifted');
+      });
+      g.addEventListener('pointermove', function (ev) {
+        if (from == null) return;
+        var items = Array.prototype.slice.call(ol.children).filter(function (n) { return n !== li; }), t = items.length;
+        for (var k = 0; k < items.length; k++) { var r = items[k].getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { t = k; break; } }
+        if (t === from) return;
+        order.splice(t, 0, order.splice(from, 1)[0]); from = t;
+        ol.insertBefore(li, ol.children[t < Array.prototype.indexOf.call(ol.children, li) ? t : t + 1] || null);
+        Array.prototype.forEach.call(ol.children, function (n, k) { var nb = n.querySelector('.rank-num'); if (nb) { var lab = nb.querySelector('.ctl-label'); if (lab) lab.textContent = String(k + 1); } });
+      });
+      g.addEventListener('pointerup', function () {
+        if (from == null) return;
+        from = null; li.classList.remove('is-lifted');
+        if (before.join() !== order.join()) onMove(order.slice());
+        draw();
+      });
+      g.addEventListener('pointercancel', function () {
+        if (from == null) return;
+        from = null; li.classList.remove('is-lifted');
+        order.splice(0, order.length); before.forEach(function (x) { order.push(x); });
+        draw();
+      });
+      return g;
     }
     draw();
     return ol;
@@ -276,7 +351,7 @@
     form.addEventListener('click', function (e) { if (e.target !== send && !send.contains(e.target)) setTimeout(function () { changed = true; weigh(); }, 0); });
     var status = el('span', 'small'); status.setAttribute('role', 'status');
     acts.appendChild(send);
-    if (kind === 'mark') acts.appendChild(btn('Clear my marks', 'text-button', function () { drawn = []; keep({ marks: [] }); mfield.set([], othersNow()); status.textContent = ''; }));
+    if (kind === 'mark' && !touchy()) acts.appendChild(btn('Clear my marks', 'text-button', function () { drawn = []; keep({ marks: [] }); mfield.set([], othersNow()); status.textContent = ''; }));
     acts.appendChild(status);
     form.appendChild(acts);
     form.addEventListener('submit', function (ev) {
@@ -542,29 +617,60 @@
       s.style.left = (d.x * 100) + '%'; s.style.top = (d.y * 100) + '%';
       return s;
     }
-    function draw() {
+    var draw = function () {
       layer.replaceChildren();
       all.forEach(function (d) { layer.appendChild(dot(d, 'dot')); });
       mine.forEach(function (d) { layer.appendChild(dot(d, 'dot is-mine')); });
       var said = mine.length ? (mine.length === 1 ? 'Your dot is placed.' : 'Your ' + mine.length + ' dots are placed.') : '';
       pic.setAttribute('aria-label', [all.length ? L.counted(all.length, 'dot', 'dots') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ') || 'The picture to put a dot on');
-    }
+    };
     pic.setAttribute('role', 'img');
-    if (o.onChange) {
+    function put(d, r) {
+      if (mine.length < max) mine = mine.concat([d]);
+      else {
+        var near = 0, best = Infinity;
+        mine.forEach(function (m, i) { var far = Math.pow((m.x - d.x) * r.width, 2) + Math.pow((m.y - d.y) * r.height, 2); if (far < best) { best = far; near = i; } });
+        mine = mine.slice(); mine[near] = d;
+      }
+      mine = clean(mine);
+      draw();
+      o.onChange(mine.slice());
+    }
+    var touch = !!o.onChange && touchy();
+    if (o.onChange && !touch) {
       pic.addEventListener('click', function (ev) {
         var r = pic.getBoundingClientRect();
         if (!r.width || !r.height) return;
-        var d = { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) };
-        if (mine.length < max) mine = mine.concat([d]);
-        else {
-          var near = 0, best = Infinity;
-          mine.forEach(function (m, i) { var far = Math.pow((m.x - d.x) * r.width, 2) + Math.pow((m.y - d.y) * r.height, 2); if (far < best) { best = far; near = i; } });
-          mine = mine.slice(); mine[near] = d;
-        }
-        mine = clean(mine);
-        draw();
-        o.onChange(mine.slice());
+        put({ x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) }, r);
       });
+    }
+    if (touch) {
+      // A ring shows where the dot will land while the finger is down, and the
+      // dot is placed when it lifts; a swipe that becomes a scroll places nothing.
+      var ring = null, down = null;
+      var spot = function (ev) { var r = pic.getBoundingClientRect(); return r.width && r.height ? { r: r, d: { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) } } : null; };
+      var show = function (p) { if (!ring) { ring = el('span', 'dot-ring'); layer.appendChild(ring); } ring.style.left = (p.d.x * 100) + '%'; ring.style.top = (p.d.y * 100) + '%'; };
+      var drop = function () { if (ring) { ring.remove(); ring = null; } down = null; };
+      pic.addEventListener('pointerdown', function (ev) {
+        if (ev.isPrimary === false || ev.button > 0) return;
+        var p = spot(ev); if (!p) return;
+        down = { x: ev.clientX, y: ev.clientY, p: p }; show(p);
+      });
+      pic.addEventListener('pointermove', function (ev) {
+        if (!down) return;
+        if (Math.abs(ev.clientX - down.x) > 10 || Math.abs(ev.clientY - down.y) > 10) { var p = spot(ev); if (p) { down.p = p; show(p); } }
+      });
+      pic.addEventListener('pointerup', function (ev) {
+        if (!down) return;
+        var p = spot(ev) || down.p; drop(); put(p.d, p.r);
+      });
+      pic.addEventListener('pointercancel', drop);
+      var bar = el('div', 'dot-tools');
+      var back = function () { if (!mine.length) return; mine = mine.slice(0, -1); draw(); o.onChange(mine.slice()); };
+      var undo = btn('Undo', 'outline', back, { icon: 'arrow-counter-clockwise' });
+      undo.disabled = !mine.length;
+      bar.appendChild(undo); box.appendChild(bar);
+      var base = draw; draw = function () { base(); undo.disabled = !mine.length; };
     }
     draw();
     return { el: box, set: function (m, a) { mine = clean(m).slice(0, max); all = clean(a); draw(); } };
@@ -619,14 +725,14 @@
       layer.appendChild(line(pts, own ? 'mark-edge is-mine' : 'mark-edge'));
       layer.appendChild(line(pts, own ? 'mark is-mine' : 'mark'));
     }
-    function draw() {
+    var draw = function () {
       layer.replaceChildren();
       all.forEach(function (m) { stroke(m.pts, false); });
       mine.forEach(function (m) { stroke(m.pts, true); });
       if (live && live.length) stroke(live.length > 1 ? live : [live[0], [live[0][0] + 0.002, live[0][1]]], true);
       var said = mine.length ? (mine.length === 1 ? 'Your mark is drawn.' : 'Your ' + mine.length + ' marks are drawn.') : '';
       pic.setAttribute('aria-label', [all.length ? L.counted(all.length, 'mark', 'marks') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ') || 'The picture to draw on');
-    }
+    };
     pic.setAttribute('role', 'img');
     if (o.onChange) {
       var at = function (ev) {
@@ -634,17 +740,21 @@
         if (!r.width || !r.height) return null;
         return [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
       };
+      var touch = touchy(), drawing = !touch, pointer = null;
       pic.addEventListener('pointerdown', function (ev) {
         if (ev.button > 0) return;
+        // On the audience's own device: only while Draw is on, and only the first finger.
+        if (touch && (!drawing || live || ev.isPrimary === false)) return;
         var p = at(ev);
         if (!p) return;
         ev.preventDefault();
+        pointer = ev.pointerId;
         try { pic.setPointerCapture(ev.pointerId); } catch (e) {}
         live = L.markPoint([], p); box.classList.add('is-drawing');
         draw();
       });
       pic.addEventListener('pointermove', function (ev) {
-        if (!live) return;
+        if (!live || (touch && ev.pointerId !== pointer)) return;
         var p = at(ev);
         if (!p) return;
         var next = L.markPoint(live, p);
@@ -660,8 +770,28 @@
         draw();
         o.onChange(mine.map(function (m) { return { pts: m.pts.slice() }; }));
       };
-      pic.addEventListener('pointerup', finish);
-      pic.addEventListener('pointercancel', finish);
+      pic.addEventListener('pointerup', function (ev) { if (touch && ev.pointerId !== pointer) return; finish(); });
+      // A touch the browser took for a scroll or a system gesture saves nothing.
+      pic.addEventListener('pointercancel', touch ? function (ev) { if (ev.pointerId !== pointer || !live) return; live = null; box.classList.remove('is-drawing'); draw(); } : finish);
+      if (touch) {
+        var bar = el('div', 'mark-tools'), toggle, undo, clear;
+        var sync = function () { undo.disabled = clear.disabled = !mine.length; };
+        var changed = function () { o.onChange(mine.map(function (m) { return { pts: m.pts.slice() }; })); };
+        toggle = btn('Draw', 'tonal', function () {
+          drawing = !drawing;
+          box.classList.toggle('is-drawing-on', drawing);
+          PC.relabel(toggle, drawing ? 'Done' : 'Draw', { icon: drawing ? 'check' : 'pencil-simple' });
+          toggle.setAttribute('aria-pressed', String(drawing));
+        }, { icon: 'pencil-simple' });
+        toggle.setAttribute('aria-pressed', 'false');
+        var back = function () { if (!mine.length) return; mine = mine.slice(0, -1); draw(); changed(); };
+        undo = btn('Undo', 'outline', back, { icon: 'arrow-counter-clockwise' });
+        clear = btn('Clear my marks', 'text', function () { mine = []; draw(); changed(); }, { icon: 'eraser' });
+        bar.appendChild(toggle); bar.appendChild(undo); bar.appendChild(clear);
+        box.insertBefore(bar, pic);
+        var inner = draw; draw = function () { inner(); sync(); };
+        sync();
+      }
     }
     draw();
     // While a stroke is being drawn, an update from elsewhere waits for the next one.
@@ -700,5 +830,5 @@
     return out;
   }
 
-  window.QuestionView = { rankList: rankList, fields: fields, noEnterSend: noEnterSend, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, sortField: sortField, sortResults: sortResults, slideSvg: slideSvg };
+  window.QuestionView = { touchy: touchy, rankList: rankList, fields: fields, noEnterSend: noEnterSend, answer: answer, results: results, ready: ready, readResults: readResults, askRow: askRow, dotField: dotField, markField: markField, sortField: sortField, sortResults: sortResults, slideSvg: slideSvg };
 })();

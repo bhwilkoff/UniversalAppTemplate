@@ -306,6 +306,74 @@ Items that do not fit fold into "More". Never stacked under another row.
 ### Panel controls — `PanelControls` (ADDON-DESIGN.md, Controls in the panel)
 Every control in a panel in Meet, made in `assets/panel-controls.js` and nowhere else: `PanelControls.b(words, weight, onPress)` for a button, `.link` for a link that acts like one, `.submit` for a form's button, `.menu` for a ⋮ menu of rarer actions, `.row` for a list row (a leading icon, a title with a line under it, actions at its end), `.segmented` for modes, and `.stepper` for time (minus one, plus one, plus five). The weight is one of six: primary (filled, one per view), tonal, outline, text, icon, and danger. A button's words choose its icon from one table (`PanelControls.ICONS`), so a verb looks the same in every card, and an icon alone always carries its words as a tooltip and an aria-label. Outside Meet the same controls keep the site's button shapes and gain only their icons. Never a hand-made `btn-` class in a panel's code. *Check: `tools/test/panel-controls.test.mjs`.*
 
+### The attendee screen shows only the current moment
+The in-person audience page (`/room/?<code>&in=room`, marked `body.in-room` by
+`room-page.js`; Ben, December 12, 2026: "There is no reason to add additional
+things that are outside of the presentation you are attending right now"; and
+"I don't mind having the human shaped branding at the top") shows one thing at
+a time, full screen: the wait (joined, the leader has not opened the room), a
+question or activity, Look up, the neighbor clock, a table group's mark and
+notes, a workbook, Draw together with its canvas, the end. The only things
+that stay: a slim, small Human Shaped mark at the top (the logo, not a link),
+and a quiet Reconnecting word only while the room cannot be reached. Never on
+this page: a title bar, tabs, See the stage here, Larger stage, a name form on
+the live screen, a way to start a session or open Drive, a link away from the
+presentation, or the words "in the call". The name is one skippable first
+moment (one field, Continue, Skip), never shown again, kept for the leader
+alone. Reactions and Agree / Not sure / Disagree appear only when the leader
+turns them on (both off in person by default, `reactions` and `stances`,
+host-only) and then as one control, React, never two stacked rows. Your page
+from today appears only in the end moment. Draw together is its own moment:
+the stage fills the screen when the leader starts it, never a corner button.
+Meet and Zoom keep their frame. *Check:* `tools/test/in-person-moment.test.mjs`
+runs the real panel as an attendee in the waiting, name, running, question,
+reactions, Draw, and end states and fails on a persistent header, a name field
+outside the first moment, the reaction rows while off, Your page before the
+end, a start or Drive control, or "in the call"; it has a negative control, and
+checks that every added rule is scoped to `.in-room` and that the Meet and Zoom
+frame, pages, and add-on script are untouched.
+
+### Touch and any screen (the audience's own device)
+Binding on the in-person audience page (`.in-room`; Meet's and Zoom's panels
+keep their sizes). The audit is `research/inroom/TOUCH-DESIGN.md`; the measuring
+script, `research/inroom/touch-measure.js`, stays as the second look on a device.
+- **T1. A tap target is at least 44 CSS px, and 48 for a control used during the
+  session.** Every button, chip, summary, and field. Inline links in a sentence are
+  exempt. *Check:* `tools/test/touch-targets.test.mjs` reads the real `.in-room`
+  rules and fails on a control under 44 (48 tall for session controls); negative
+  control: a 36 px button.
+- **T2. Targets are at least 8 px apart.** Rows of small things get bigger or fold
+  into one control. *Check:* the same test, on `gap`.
+- **T3. A field's text is at least 16 px, on every device**, so iOS does not zoom
+  the page. Never `maximum-scale` or `user-scalable=no`. *Check:* the same test.
+- **T4. No control lives in a corner.** The stage is never a corner button here;
+  Draw together is a moment (the rule above). *Check:* `in-person-moment.test.mjs`.
+- **T5. All four safe-area insets apply**, combined with the page's padding by
+  `max()`; the height is `100dvh`. *Check:* `touch-targets.test.mjs` reads `env(safe-area-inset-*)`
+  on four sides and `100dvh` in the block.
+- **T6. Nothing important sits under the keyboard.** Send sits in the flow under
+  its field, never in a bar fixed over the keyboard, and the reactions are a
+  control in the flow. *Check:* a device (TOUCH-DESIGN.md, section 7).
+- **T7. Hover is extra and never sticks.** Hover resets under `(hover: none)`; each
+  pressable control has an `:active` look. *Check:* `touch-targets.test.mjs`.
+- **T8. A drag surface takes the page's scroll only while a stroke is drawn, and
+  only for the first finger.** Mark it up has a Draw toggle, Undo, and Clear; a
+  cancelled touch saves no stroke; a second finger starts none. Put in order drags
+  by a handle alone, with a tap on the number to place and two icon buttons. Put a
+  dot on it shows a ring where the dot will land and places it when the finger lifts,
+  with Undo. *Check:* the device list in TOUCH-DESIGN.md, section 7.
+- **T9. A field names itself** (`autocomplete`, `autocapitalize`, `enterkeyhint`).
+- **T10. The page scrolls inside itself without reloading** (`overscroll-behavior`).
+- **T11. Wider screens get a wider column and larger type, not more margin.**
+- **T13. Several choices says so in the interface**: a square mark for several, a
+  round one for one, never a sentence. A scale is one row of numbers with its two end
+  words under it.
+- **T15. No vibration, ever**, in any part of the audience's page.
+- **T17. An icon alone carries an `aria-label`, and for touch, never stands alone in
+  the audience's view** where words fit.
+- Reduced motion turns off the waiting pulse and the pressed shrink. Text at 200 percent
+  wraps (`min-height`, never `height`, on text controls).
+
 ### Segmented control (R§6.16)
 Filters one list in place: two to five noun choices, buttons with
 `aria-pressed`, a status line naming the result ("5 apps").

@@ -598,6 +598,7 @@ export class Room extends DurableObject {
     }
     if (m.t === 'react') {
       if (!REACTIONS.includes(m.r)) return;
+      if (this.seal && this.seal.inperson && this.room.reactsOpen !== true) return;
       this.floats.push({ r: m.r, n: me.name && !(this.seal && this.seal.inperson) ? me.name.split(' ')[0].slice(0, 24) : null });
       if (!this.floatTimer) this.floatTimer = setTimeout(() => {
         this.floatTimer = null;

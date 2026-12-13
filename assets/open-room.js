@@ -435,10 +435,11 @@
     function draw() {
       if (!room) return;
       var role = !room.on ? (inBreakout() ? 'breakout' : 'lobby') : isHost() ? 'host' : 'guest';
+      if (o.onMoment) o.onMoment(role === 'guest' && attendee() && room.show === 'draw' && !room.calm && !(room.neighbor && room.neighbor.endsAt > Date.now()) ? 'draw' : '');
       if (role !== frameRole) build(role);
       if (role === 'lobby') return;
       if (role === 'breakout') return drawBreakout();
-      drawTop(); drawNow();
+      drawTop(); drawNow(); drawReact();
       if (role === 'host') drawSlides();
       if (F.current() === 'people') drawPeople();
       sendPlace(role);
@@ -464,11 +465,14 @@
       // 2026: "Why does this look so much different than when I'm running a
       // cohort session?"): a host's Session (this part, then the plan, then the
       // slides), Tools, and People; everyone else one view with no tabs.
-      F = window.PanelFrame.mount({ root: o.root, into: box, teaching: role === 'host' });
+      reactKey = null;
+      var mine_ = role === 'guest' && attendee();
+      F = mine_ ? momentFrame() : window.PanelFrame.mount({ root: o.root, into: box, teaching: role === 'host' });
       if (role !== 'host') { var one = F.pane('now'); guestBox = el('div', 'open-class'); moreBox = el('div', 'open-more'); one.appendChild(guestBox); one.appendChild(moreBox); }
       F.on(next, back);
       if (role === 'breakout') return;
       if (role === 'host') { drawSlides(); drawTools(); peopleTab(); }
+      else if (mine_) { yoursName = null; drawReact(); }
       else { buildYours(); buildReactions(); }
     }
     function peopleTab() {
@@ -484,6 +488,7 @@
     }
     function drawTop() {
       if (!F || !room || !room.on) return;
+      if (frameRole === 'guest' && attendee()) return F.draw();
       var bk = room.breakout, bEnds = bk && R.roomsPhase(bk, Date.now()).phase === 'running' ? bk.endsAt : null;
       var host = isHost(), left = room.clock ? A.timeLeft(room.clock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
       var on = stageUp(), step = host ? stepNow(on) : null, K = window.PartCardLib;
@@ -551,7 +556,106 @@
     // Before anyone has started
     // --------------------------------------------------------------
 
+    // An attendee who arrived by a code or a QR has joined a room; it is not
+    // theirs to start (Ben, December 12, 2026: "Why does the interface for the
+    // audience say start my own session rather than joining a session?"), and
+    // nothing here is outside the presentation they came to: the brand, one
+    // moment, and nothing else ("There is no reason to add additional things
+    // that are outside of the presentation you are attending right now").
+    // A leader's controller (the host key) and the call's own room page keep
+    // the lobby below.
+    var BRAND = '<span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span>';
+    var NAMESKIP = 'hs-room-nameskip';
+    function inPerson() { return !IN_ZOOM && (!!o.inRoom || !!(room && room.inperson)); }
+    function attendee() { return inPerson() && !leadHere && !isHost(); }
+    function nameSettled() { return !!client.name() || get(NAMESKIP) === '1'; }
+    // The one first moment: a name for the leader alone, or none.
+    function nameMoment(parent, done) {
+      var f = el('form', 'moment-name');
+      var lab = el('label'); lab.appendChild(el('span', null, 'What should we call you?'));
+      var input = el('input');
+      input.maxLength = 60; input.autocomplete = 'name'; input.setAttribute('autocapitalize', 'words'); input.setAttribute('enterkeyhint', 'done');
+      lab.appendChild(input); f.appendChild(lab);
+      f.appendChild(el('p', 'small', 'Only the leader sees it.'));
+      var go = PC.submit('Continue', 'primary');
+      var skip = btn('Skip', 'text', function () { put(NAMESKIP, '1'); done(); });
+      var acts = el('div', 'actions'); acts.appendChild(go); acts.appendChild(skip); f.appendChild(acts);
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (input.value.trim()) client.setName(input.value); else put(NAMESKIP, '1');
+        done();
+      });
+      parent.appendChild(f);
+      return input;
+    }
+    function hasPage() { var MP = window.MyPage; return !!(MP && MP.isEmpty && !MP.isEmpty(keepRec())); }
+    function buildJoined() {
+      var s = el('div', 'open-lobby is-joined');
+      var mark = el('p', 'addon-mark moment-brand'); mark.innerHTML = BRAND; s.appendChild(mark);
+      if (!nameSettled() && !ended) {
+        nameMoment(s, function () { build('lobby'); });
+        box.appendChild(s);
+        lobby = null;
+        return;
+      }
+      s.appendChild(el('h1', null, ended ? 'The session has ended.' : 'You have joined the room.'));
+      if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
+      if (ended || hasPage()) s.appendChild(pageRow());
+      if (!ended) {
+        var wait = el('p', 'open-waiting');
+        wait.setAttribute('role', 'status');
+        wait.innerHTML = '<span class="open-pulse" aria-hidden="true"><i></i><i></i><i></i></span>';
+        wait.appendChild(el('span', null, 'Waiting for the leader to open the room.'));
+        s.appendChild(wait);
+      }
+      box.appendChild(s);
+      lobby = null;
+    }
+    // The audience's frame in a room in person: the brand, then one moment
+    // at a time, and a quiet word only while the room cannot be reached.
+    function momentFrame() {
+      var shell = el('div', 'p2 moment');
+      var mark = el('p', 'addon-mark moment-brand'); mark.innerHTML = BRAND; shell.appendChild(mark);
+      var off = el('p', 'moment-offline', 'Reconnecting'); off.setAttribute('role', 'status'); off.hidden = true; shell.appendChild(off);
+      var body = el('div', 'p2-body moment-body'), pane = el('section', 'p2-pane moment-pane');
+      body.appendChild(pane); shell.appendChild(body);
+      var low = el('div', 'p2-low'); shell.appendChild(low);
+      box.appendChild(shell);
+      o.root.classList.add('p2-panel');
+      if (PC.watch) PC.watch(shell);
+      var none = function () {};
+      return { el: shell, low: low, pane: function () { return pane; }, draw: function () { off.hidden = online; }, current: function () { return 'now'; }, on: none, show: none, stage: none, onSee: none, tab: function () { return null; } };
+    }
+    var reactKey = null;
+    // One compact control, and only what the leader has turned on.
+    function drawReact() {
+      if (!F || frameRole !== 'guest' || !attendee()) return;
+      var r = !!(room && room.reactsOpen), st = !!(room && room.stancesOpen), k = (r ? 1 : 0) + '' + (st ? 1 : 0);
+      if (k === reactKey) return;
+      reactKey = k;
+      F.low.replaceChildren();
+      if (!r && !st) return;
+      var d = el('details', 'moment-react'), sum = el('summary', null, 'React');
+      d.appendChild(sum);
+      var sheet = el('div', 'moment-react-sheet');
+      if (r) {
+        var bar = el('div', 'moment-emoji');
+        RX.REACTIONS.forEach(function (x) {
+          var b = btn(x.emoji, 'react-btn', function () { send({ t: 'react', r: x.id }); });
+          b.setAttribute('aria-label', x.label); bar.appendChild(b);
+        });
+        sheet.appendChild(bar);
+      }
+      if (st) {
+        var row = el('div', 'moment-stances');
+        RX.STANCES.forEach(function (x) { row.appendChild(btn(x.label, 'outline', function () { send({ t: 'stance', stance: x.id }); })); });
+        sheet.appendChild(row);
+      }
+      d.appendChild(sheet);
+      F.low.appendChild(d);
+    }
     function buildLobby() {
+      if (inPerson() && !leadHere) return buildJoined();
       var s = el('div', 'open-lobby');
       s.innerHTML = '<p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>';
       // On the room's own page, most people came to join a session, not run one.
@@ -573,7 +677,7 @@
       if (returning) s.appendChild(sessionsBox);
       s.appendChild(input);
       s.appendChild(btn(joining ? 'Start one myself' : 'Start a session', joining ? 'outline' : 'primary', startRoom));
-      var freeLine = el('p', 'small', W.lobbyFree); freeLine.hidden = returning;
+      var freeLine = el('p', 'small', (o.inRoom || wasInPerson) ? W.lobbyFree.replace('after the call', 'after the session') : W.lobbyFree); freeLine.hidden = returning;
       s.appendChild(freeLine);
       s.appendChild(status);
       if (!returning) s.appendChild(sessionsBox);
@@ -766,7 +870,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.inperson, room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -782,7 +886,6 @@
       if (newPart) { var scroller = pane.closest && pane.closest('.p2-body'); if (scroller) scroller.scrollTop = 0; }
       if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else { guestNow(pane); openDuring(pane, room.open, 'h2'); }
-      if (!host && room.inperson) pane.appendChild(pageRow());
       pane.appendChild(status);
       if (keepFocus) { var kf = pane.querySelector('[data-keep-focus="' + keepFocus + '"]'); if (kf && !kf.hidden) kf.focus(); }
     }
@@ -829,6 +932,9 @@
       var box = el('section', 'p2-group open-moves');
       box.setAttribute('aria-label', 'In the room');
       var looking = room.calm === true;
+      var rOn = room.reactsOpen === true, sOn = room.stancesOpen === true;
+      box.appendChild(btn(rOn ? 'Turn off reactions' : 'Turn on reactions', 'outline', function () { send({ t: 'reactions', open: !rOn }); }));
+      box.appendChild(btn(sOn ? 'Turn off Agree and Disagree' : 'Turn on Agree and Disagree', 'outline', function () { send({ t: 'stances', open: !sOn }); }));
       box.appendChild(btn(looking ? 'Phones back' : 'Look up', looking ? 'primary' : 'outline', function () { send({ t: 'lookup', on: !looking }); }));
       var running = room.neighbor && room.neighbor.endsAt > Date.now();
       if (running) {
@@ -1933,11 +2039,12 @@
       // On the room's own page nobody's name comes from Meet, so a person
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
+      if (attendee() && !nameSettled()) { nameMoment(pane, function () { nowKey = null; drawNow(); }); return; }
       if (yoursName) {
         yoursName.hidden = !!(o.stageHere && !client.name());
         drawYoursName();
       }
-      if (o.stageHere && !client.name()) {
+      if (!attendee() && o.stageHere && !client.name()) {
         var who = el('div', 'p2-group');
         who.appendChild(el('h2', null, 'Your name'));
         nameField(who);
@@ -1949,7 +2056,7 @@
       if (!isHost()) pairRow(pane);
       // What is on the stage opens in a tab of one's own, from every panel
       // (ADDON-DESIGN.md, "Showing a learner's app").
-      if (room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {
+      if (!attendee() && room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {
         var openRow = el('div', 'actions');
         openRow.appendChild(room.page.tab ? out('Open ' + (A.hostName(room.page.url) || 'it'), room.page.url, 'tonal') : out('Open in a new tab', room.page.url));
         pane.appendChild(openRow);
@@ -2011,7 +2118,7 @@
         var mf = window.QuestionView.markField({ svg: roomSlide(), mine: markDraft.marks, all: shownMarks ? shownMarks.marks : [], max: allowed, onChange: function (m) { markDraft = { id: q.id, marks: m }; send({ t: 'answer', id: q.id, marks: m }); } });
         pane.appendChild(mf.el);
         var clear = btn('Clear my marks', 'text-button', function () { markDraft = { id: q.id, marks: [] }; mf.set([], shownMarks ? shownMarks.marks : []); });
-        pane.appendChild(clear);
+        if (!(window.QuestionView.touchy && window.QuestionView.touchy())) pane.appendChild(clear);
         if (shownMarks) pane.appendChild(el('p', 'small', L.counted(shownMarks.total, 'person', 'people') + ' marked, with no names.'));
         return;
       } else if (kind === 'sort' && window.QuestionView && window.QuestionView.sortField) {
@@ -2054,17 +2161,25 @@
         pane.appendChild(f);
       } else {
         var labels = kind === 'scale' ? L.scaleLabels(q) : q.choices, picks = a ? (a.picks || [a.choice]) : [];
-        var wrap = el('div', 'open-picks');
+        var wrap = el('div', 'open-picks' + (kind === 'multi' ? ' is-multi' : kind === 'scale' ? ' is-scale' : ' is-single'));
+        // A scale on the audience's own device is one row of numbers, with its two end words under it.
+        var onScale = kind === 'scale' && attendee();
         labels.forEach(function (label, n) {
-          var b = btn(label, 'outline', function () {
+          var b = btn(onScale ? String(n + 1) : label, 'outline', function () {
             if (kind !== 'multi') return send({ t: 'answer', id: q.id, choice: n + 1 });
             var on = picks.indexOf(n + 1) >= 0;
             send({ t: 'answer', id: q.id, picks: on ? picks.filter(function (x) { return x !== n + 1; }) : picks.concat([n + 1]) });
           });
           b.setAttribute('aria-pressed', String(picks.indexOf(n + 1) >= 0));
+          if (onScale) { b.setAttribute('aria-label', label); wrap.style.setProperty('--points', String(labels.length)); }
           wrap.appendChild(b);
         });
         pane.appendChild(wrap);
+        if (onScale && q.choices && (q.choices[0] || q.choices[1])) {
+          var ends = el('p', 'open-scale-ends');
+          ends.appendChild(el('span', null, q.choices[0] || '')); ends.appendChild(el('span', null, q.choices[1] || ''));
+          pane.appendChild(ends);
+        }
       }
       if (sees) {
         var before = pane.childNodes.length;
@@ -2779,6 +2894,7 @@
     document.addEventListener('keydown', function (e) {
       if (frameRole !== 'guest') return;
       var k = RX.keyFor(e);
+      if (attendee() && !(room && room.reactsOpen)) return;
       if (k && k.reaction) send({ t: 'react', r: k.reaction });
       if (k && k.stance) send({ t: 'stance', stance: k.stance });
     });

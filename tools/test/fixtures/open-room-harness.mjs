@@ -127,7 +127,10 @@ export function openRoomHost(o) {
   root.appendChild(box); w.document.body.appendChild(root);
   // The leader's panel in Meet, or (o.guest) a learner on the room's own
   // page, /room/?<code> (room-page.js), where there is no call.
-  if (o.guest) w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: null, stageHere: true, name: '', toStage() {} });
+  // o.inRoom: the in-person page (/room/?<code>&in=room), whose body room-page.js marks.
+  if (o.inRoom) w.document.body.classList.add('in-room');
+  const moments = [];
+  if (o.guest) w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: null, stageHere: true, inRoom: !!o.inRoom, onMoment: (k) => moments.push(k), name: '', toStage() {} });
   else w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: { startActivity: () => Promise.resolve() }, name: 'Host', member: false });
 
   const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
@@ -159,5 +162,5 @@ export function openRoomHost(o) {
   // on a button drawn within its settle time).
   async function press(text) { await advance(1000); const b = button(text); b.focus(); b.click(); await advance(0); return b; }
   const text = () => root.textContent.replace(/\s+/g, ' ');
-  return { w, root, relay, clock, google, advance, press, button, buttons, text, visible, store, RL };
+  return { moments, w, root, relay, clock, google, advance, press, button, buttons, text, visible, store, RL };
 }
