@@ -3,6 +3,9 @@
 // runs only add-ons built as Android apps, iOS none), so a person on a phone
 // opens this beside the call: the main stage in a frame and the side panel
 // under it, one person in the room. With no code, it asks for the call's.
+// In a room with no call (research/inroom), /room/?<six digits> opens the
+// room they stand for with the panel alone (&in=room): one connection per
+// phone, the stage on the projector, and See the stage here as a choice.
 (function () {
   var R = window.RoomLib;
   var code = R.codeOfSearch(location.search);
@@ -10,13 +13,23 @@
   var page = document.querySelector('[data-room-page]');
 
   if (!code) {
-    ask.hidden = false;
-    var form = document.querySelector('[data-room-ask-form]'), err = document.querySelector('[data-room-ask-error]');
+    var form = document.querySelector('[data-room-ask-form]'), err = document.querySelector('[data-room-ask-error]'), gone = document.querySelector('[data-room-ask-gone]');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var c = R.typed(form.code.value);
-      err.hidden = !!c;
-      if (c) location.assign('/room/?' + c);
+      var d = R.shortOf(form.code.value), c = d ? null : R.typed(form.code.value);
+      err.hidden = !!(c || d);
+      if (gone) gone.hidden = true;
+      if (d) location.assign('/room/?' + d);
+      else if (c) location.assign('/room/?' + c);
+    });
+    var short = R.shortOfSearch(location.search);
+    if (!short) { ask.hidden = false; return; }
+    R.resolveShort(function (u) { return fetch(u); }, window.MEET_ADDON.rooms, short).then(function (c) {
+      if (c) return location.replace(R.roomLink('', c) + location.hash);
+      ask.hidden = false;
+      if (gone) gone.hidden = false;
+      var call = document.querySelector('[data-room-ask-call]');
+      if (call) call.hidden = true;
     });
     return;
   }
@@ -35,11 +48,20 @@
   }
 
   page.hidden = false;
+  // The room's host key, from the controller's link (#lead=<key>), kept in
+  // this browser for this room and taken out of the address bar.
+  var LEAD = 'hs-room-lead:' + code, lead = R.leadOf(location.hash);
+  try {
+    if (lead) { localStorage.setItem(LEAD, lead); history.replaceState(null, '', location.pathname + location.search); }
+    else lead = R.leadOf('#lead=' + (localStorage.getItem(LEAD) || ''));
+  } catch (e) {}
   // In a Zoom meeting's app (ADDON-DESIGN.md, "In Zoom"): the side panel is
   // the panel alone, as in Meet; the stage goes on the meeting's main screen
   // (rule 14), and what only Zoom needs lives where Meet keeps the same verb
   // (People: Invite everyone, Copy link for browser guests; rule 5, rule 9).
   var inZoom = /[?&]in=zoom(&|$)/.test(location.search), zoomHost = false, zoomReady = null, zoomOff = [], collaborating = false;
+  var inRoom = !inZoom && R.inRoom(location.search);
+  if (inRoom) document.body.classList.add('in-room');
   if (inZoom) {
     document.body.classList.add('in-zoom');
     // Diagnostics for this meeting's room, when switched on (tools/diag.sh),
@@ -220,7 +242,7 @@
     notifyMainStage: function () { return Promise.resolve(); },
     endActivity: function () { return zoomReady.then(function (w) { var Z = w.sdk; return Z.endCollaborate(); }).then(function () { collaborating = false; window.dispatchEvent(new Event('hs-zoom-stage')); }); }
   } : null;
-  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, name: '', toStage: function (k, data) {
+  window.OpenRoom.mount({ root: root, code: code, side: zoomSide, stageHere: !inZoom, inRoom: inRoom, key: lead || undefined, name: '', toStage: function (k, data) {
     var m = R.toRoomPage(k, data);
     if (m) { lastRoom = m; toFrame(); }
   } });
@@ -236,7 +258,20 @@
   // kept an older stage page (Pages lets it for ten minutes) loads this one.
   f.src = '/addon/stage/?room=' + code + '&v=20261204so';
   f.allow = 'fullscreen; clipboard-write';
-  box.insertBefore(f, box.firstChild);
+  // In a room the stage is the projector's, so a phone holds none (one
+  // connection each) until its person asks to see it here.
+  var see = document.querySelector('[data-room-see]');
+  function seeHere(on) {
+    if (on) box.insertBefore(f, box.firstChild); else if (f.parentNode) f.parentNode.removeChild(f);
+    page.classList.toggle('has-stage', on);
+    if (see) { see.setAttribute('aria-pressed', String(on)); see.textContent = on ? 'Hide the stage' : 'See the stage here'; }
+  }
+  if (!inRoom) box.insertBefore(f, box.firstChild);
+  else if (see) {
+    see.hidden = false;
+    seeHere(false);
+    see.addEventListener('click', function () { seeHere(!f.parentNode); });
+  }
 
   // A stage narrower than a laptop's is drawn at a small laptop's size and
   // scaled down whole, so a question and its choices keep their layout (at

@@ -26,6 +26,32 @@
     return letters.length === 10 ? code(letters.slice(0, 3) + '-' + letters.slice(3, 7) + '-' + letters.slice(7)) : null;
   }
   function link(origin, c) { return origin + '/room/?' + c; }
+
+  // A room in a room, with no call (research/inroom): six digits to join by,
+  // typed with spaces or a dash, or carried as the whole query, /room/?123456.
+  function shortOf(s) { var d = String(s == null ? '' : s).trim().replace(/[\s-]/g, ''); return /^\d{6}$/.test(d) ? d : null; }
+  function shortOfSearch(search) { var m = /^\??(\d{6})(?:&|$)/.exec(String(search || '')); return m ? m[1] : null; }
+  // The room's page in a room: the panel alone, one connection per phone.
+  function inRoom(search) { return /(?:^\?|&)in=room(?:&|$)/.test(String(search || '')); }
+  function roomLink(origin, c) { return origin + '/room/?' + c + '&in=room'; }
+  // The projector's stage (/stage/?<code>): the open room's stage, unframed.
+  function projectorUrl(origin, c) { return origin + '/stage/?' + c; }
+  // Which room six digits open, from the rooms Worker; null when they open
+  // none (never made, or their room has ended).
+  function resolveShort(fetcher, base, digits) {
+    return Promise.resolve(fetcher(String(base).replace(/\/$/, '') + '/join/' + digits)).then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function (j) { return j && j.ok ? code(j.code) : null; }, function () { return null; });
+  }
+  // The host key: made in the leader's browser, carried to a controller only
+  // after the # (#lead=<key>), which no browser sends to a server; the room
+  // holds only its SHA-256 (keyHash, sent with the ready session).
+  function leadOf(hash) { var m = /(?:^#|&)lead=([0-9a-f]{32})(?:&|$)/.exec(String(hash || '')); return m ? m[1] : null; }
+  function hostKey(c) { var b = new Uint8Array(16); (c || root.crypto).getRandomValues(b); return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function keyHash(key, c) {
+    return (c || root.crypto).subtle.digest('SHA-256', new TextEncoder().encode(String(key))).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  }
   function socket(base, c) { return String(base).replace(/^http/, 'ws').replace(/\/$/, '') + '/room/' + c; }
 
   // owner/name from what a person pasted: the pair, or any GitHub address.
@@ -348,10 +374,11 @@
     // A closed question stays up with its answers until the host moves on.
     if ((room.show === 'question' || pinned) && room.question && (room.question.open || room.show === 'question') && A) {
       var q = room.question, isHost = room.host === c.you;
-      var hide = !isHost && !c.mine;
+      // A projector shows what the host reveals, and is never answered on.
+      var hide = !isHost && !c.mine && !c.projector;
       var results = {}; results[q.id] = room.summary || { total: 0 };
       var v = A.stageView({
-        part: part, onStage: { kind: 'check', id: q.id, results: !q.open }, answerable: !isHost && q.open, results: results,
+        part: part, onStage: { kind: 'check', id: q.id, results: !q.open }, answerable: !isHost && !c.projector && q.open, results: results,
         mineOf: function () { return c.mine || null; },
         // A dot or mark question is answered on the slide the room is on.
         besideSlides: (q.kind === 'dot' || q.kind === 'mark') && c.talk ? { text: c.talk, at: room.at, shown: room.shown } : null,
@@ -459,6 +486,7 @@
   }
 
   var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
+    shortOf: shortOf, shortOfSearch: shortOfSearch, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

@@ -44,6 +44,14 @@
   // An open room (ADDON-DESIGN.md): this stage takes what it shows from the
   // room itself, inside Meet or on the room's own page.
   var RL = window.RoomLib, roomCode = RL ? RL.codeOfSearch(location.search) : null;
+  // The projector (/stage/?<code>, or ?projector=1): everyone's view of an
+  // open room, never a person in it (research/inroom). Six digits stand for
+  // the room, so they are traded for its code before anything connects.
+  var projector = !!document.body.hasAttribute('data-projector') || /[?&]projector=1\b/.test(location.search);
+  if (projector && RL && !roomCode) {
+    var digits = RL.shortOfSearch(location.search);
+    if (digits) RL.resolveShort(function (u) { return fetch(u); }, (window.MEET_ADDON || {}).rooms, digits).then(function (c) { if (c) location.replace(location.pathname + '?' + c + location.hash); else show('outside'); });
+  }
   // Framed by this site itself: the room's own page (room-page.js), which
   // holds this stage beside its panel.
   var embedded = false;
@@ -1046,7 +1054,7 @@
   function roomDraw() {
     if (!roomState) return;
     var mine = roomMine && roomState.question && roomMine.id === roomState.question.id ? roomMine.answer : null;
-    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.blank(roomState && roomState.title) } } : RL.toView(roomState, { addon: A, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost, breakout: roomBrk });
+    view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.blank(roomState && roomState.title) } } : RL.toView(roomState, { addon: A, projector: projector, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost, breakout: roomBrk });
     show('ready'); draw();
     // The rooms become the debrief when their clock reaches zero, with no message.
     clearTimeout(roomsTimer);
@@ -1082,6 +1090,7 @@
   }
   function useRoom() {
     root.classList.add('is-room');
+    if (projector) root.classList.add('is-projector');
     window.addEventListener('storage', function (e) { if (e.key === EDIT) roomDraw(); });
     drawReactBar();
     var bar = $('[data-stage-reacts]');
@@ -1090,7 +1099,7 @@
       b.addEventListener('click', function () { room.send({ t: 'stance', stance: s.id }); });
       bar.appendChild(b);
     });
-    room = window.RoomClient.connect({ code: roomCode, role: 'stage', on: {
+    room = window.RoomClient.connect({ code: roomCode, role: projector ? 'projector' : 'stage', on: {
       room: function (r) { if (r.on) roomEnded = false; roomState = r; roomDraw(); },
       talk: function (t) { roomTalk = t; roomDraw(); },
       html: function (h) { roomHtml = h; roomDraw(); },
@@ -1113,12 +1122,12 @@
     } });
     document.addEventListener('keydown', function (e) {
       var k = R.keyFor(e);
-      if (!k) return;
+      if (!k || projector) return;
       if (k.reaction) room.send({ t: 'react', r: k.reaction });
       if (k.stance) room.send({ t: 'stance', stance: k.stance });
     });
     var name = $('[data-rw-name]');
-    name.hidden = !roomPage || embedded || !!window.RoomClient.savedName();
+    name.hidden = !roomPage || embedded || projector || !!window.RoomClient.savedName();
     if (embedded) $('[data-answer-panel]').textContent = 'Put these in order in the panel.';
     name.addEventListener('submit', function (e) { e.preventDefault(); room.setName(name.querySelector('input').value); name.hidden = true; });
     $('[data-rb-form]').addEventListener('submit', function (e) {
@@ -1173,15 +1182,19 @@
   }
   // Inside Meet, the welcome shows the way in for anyone whose Meet cannot
   // run the add-on (a phone): the room's address and a code to scan.
-  var phoneDrawn = false;
+  var phoneDrawn = '';
   function drawPhoneWay() {
     var box = $('[data-rw-phone]');
-    if (!box || roomPage || !window.qrcode) return;
+    if (!box || (roomPage && !projector) || !window.qrcode) return;
     box.hidden = false;
-    if (phoneDrawn) return;
-    phoneDrawn = true;
-    var url = RL.link(location.origin, roomCode);
+    // A projector shows the room's six digits when it has them, large.
+    var short = projector && roomState && roomState.short ? roomState.short : null, via = short || roomCode;
+    if (phoneDrawn === via) return;
+    phoneDrawn = via;
+    var url = RL.link(location.origin, via);
     $('[data-rw-link]').textContent = url.replace(/^https?:\/\//, '');
+    var dg = $('[data-rw-digits]'); if (dg) { dg.textContent = short || ''; dg.hidden = !short; }
+    if (projector) { var lead = box.querySelector('[data-w="withoutAddonOpen"]'); if (lead) lead.textContent = ''; }
     drawQr($('[data-rw-qr]'), url);
   }
   // A code to scan for an address, drawn as an SVG of its own squares.

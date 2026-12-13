@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261211m8">
+  <link rel="stylesheet" href="/assets/site.css?v=20261212r1">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
 </head>
 <body class="addon-body room-page-body" data-no-app-nav>
@@ -24,20 +24,22 @@
        Ben's review. -->
   <section class="room-ask" data-room-ask hidden>
     <p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>
-    <h1>Join the session in your call</h1>
+    <h1>Join the session</h1>
     <form method="post" class="room-ask-form" data-room-ask-form novalidate>
-      <label for="room-code">The call’s code</label>
+      <label for="room-code">The call’s code or the room’s six digits</label>
       <input id="room-code" name="code" placeholder="abc-defg-hij" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
       <button class="btn-primary" type="submit">Join</button>
       <p class="small room-ask-error" data-room-ask-error role="alert" hidden>That is not a Meet code. It has three letters, four, and three, like abc-defg-hij.</p>
+      <p class="small room-ask-error" data-room-ask-gone role="alert" hidden>That room is not open.</p>
     </form>
-    <p class="small">Keep Meet open for the call’s sound and video.</p>
+    <p class="small" data-room-ask-call>Keep Meet open for the call’s sound and video.</p>
     <p class="small"><a href="/meet/">Use it in your own call</a></p>
   </section>
 
   <div class="room-page" data-room-page hidden>
     <div class="room-stage" data-room-stage></div>
     <button class="room-stage-size" type="button" data-room-size aria-pressed="false">Larger stage</button>
+    <button class="room-stage-see" type="button" data-room-see aria-pressed="false" hidden>See the stage here</button>
     <main class="addon-panel live-page p2-panel room-panel" data-addon aria-live="polite">
       <section class="account-state" data-state="open" hidden></section>
     </main>

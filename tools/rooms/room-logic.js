@@ -11,6 +11,54 @@ const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank'
 const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort'];
 export const TAKE_OVER_MS = 60000;
 
+// Who a connection is (worker.js, hello). A projector (/stage/?<code>, in a
+// room with no call) shows the stage to everyone, and like a cohort stage's
+// video link ('watch') and a breakout room's panel it is never a person: not
+// in people, the open tabs, an answer count, or a group.
+export const ROLES = ['panel', 'stage', 'watch', 'breakout', 'projector'];
+export function roleOf(r) { return ROLES.includes(r) ? r : 'panel'; }
+const NOT_PEOPLE = ['watch', 'breakout', 'projector'];
+// What a projector may send: how its video is following, and the clock.
+export const PROJECTOR_MAY = ['vreport', 'time'];
+// Who is here, from the room's connections ({ pid, name, role } each): one
+// person per room key, named by their panel, and whether the host is here.
+export function hereOf(list, host) {
+  const all = (list || []).filter((w) => w && w.pid), people = {};
+  all.forEach((w) => {
+    if (NOT_PEOPLE.includes(w.role)) return;
+    if (w.role !== 'stage' || !people[w.pid]) people[w.pid] = { id: w.pid, name: w.name || (people[w.pid] || {}).name || '' };
+  });
+  return {
+    people: Object.values(people), count: Object.keys(people).length,
+    hostHere: !!host && all.some((w) => w.pid === host && !NOT_PEOPLE.includes(w.role)),
+    stages: [...new Set(all.filter((w) => w.role === 'stage').map((w) => w.pid))],
+    projectors: all.filter((w) => w.role === 'projector').length
+  };
+}
+
+// A room in a room (no call): its six digits to join by, mapped to the room
+// by the rooms Worker, and its host key. The key is made in the leader's
+// browser and only its SHA-256 reaches the room; in a keyed room, starting,
+// taking over, and handing the host need the key (apply, opts.keyed).
+export const SHORT = /^\d{6}$/;
+export function shortOk(s) { return typeof s === 'string' && SHORT.test(s) ? s : null; }
+export function newShort(rand) { return String(Math.floor((rand || Math.random)() * 900000) + 100000); }
+export const KEY_HASH = /^[0-9a-f]{64}$/;
+export function keyHashOk(h) { return typeof h === 'string' && KEY_HASH.test(h) ? h : null; }
+export const KEPT = 'Only this room’s leader can do that.';
+
+// What everyone but the host reads in a room in a room: no one's name (Ben,
+// December 12, 2026: names are anonymous to the room and seen by the leader
+// only). The leader's own name stays on the welcome.
+export function anonymous(pub) {
+  const out = Object.assign({}, pub);
+  out.people = (pub.people || []).map((p) => ({ id: p.id, name: '' }));
+  out.notes = (pub.notes || []).map((n) => Object.assign({}, n, { name: '' }));
+  if (pub.groups) out.groups = pub.groups.map((g) => Object.assign({}, g, { names: (g.names || []).map(() => '') }));
+  if (pub.breakout && pub.breakout.rooms) out.breakout = Object.assign({}, pub.breakout, { rooms: pub.breakout.rooms.map((r) => Object.assign({}, r, { names: (r.names || []).map(() => '') })) });
+  return out;
+}
+
 function text(v, n) { return String(v == null ? '' : v).replace(/\u0000/g, '').slice(0, n); }
 // The session's call time (ADDON-DESIGN.md, E5): an ISO time, or nothing.
 function whenOf(v) { const t = Date.parse(typeof v === 'string' ? v.slice(0, 40) : ''); return isFinite(t) ? new Date(t).toISOString() : ''; }
@@ -515,6 +563,7 @@ export function apply(room, who, m, now, opts) {
   switch (t) {
     case 'start': {
       if (room.on) return isHost ? {} : { error: 'Someone has already started this room.' };
+      if (opts.keyed === true && who.lead !== true) return { error: KEPT };
       room.on = true; room.host = who.pid; room.hostName = who.name || ''; room.hostLeft = null;
       room.title = line(m.title, LIMITS.title);
       room.goals = goalsOf(m.goals);
@@ -525,11 +574,20 @@ export function apply(room, who, m, now, opts) {
     }
     case 'claim': {
       if (!room.on) return {};
+      // A keyed room's leader takes it back from any device with the key,
+      // at once; nobody else ever does.
+      if (opts.keyed === true) {
+        if (who.lead !== true) return { error: KEPT };
+        if (room.host === who.pid) return {};
+        room.host = who.pid; room.hostName = who.name || ''; room.hostLeft = null;
+        return { room: true };
+      }
       if (who.hostHere || room.hostLeft == null || now - room.hostLeft < TAKE_OVER_MS) return { error: 'The host is still here.' };
       room.host = who.pid; room.hostName = who.name || ''; room.hostLeft = null;
       return { room: true };
     }
     case 'hand': {
+      if (opts.keyed === true && who.lead !== true) return { error: KEPT };
       const to = line(m.to, 40);
       if (!to || !who.isHere(to)) return { error: 'That person has left.' };
       room.host = to; room.hostName = line(m.name, LIMITS.name);

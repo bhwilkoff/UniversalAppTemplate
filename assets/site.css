@@ -4148,6 +4148,24 @@ html:not(.stage-in-zoom) .addon-stage.is-embedded .stage-reacts, html:not(.stage
 .room-phone-qr svg { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
 .room-phone p { margin: 0; font-size: clamp(0.9rem, 2.2vmin, 1.4rem); color: var(--muted); text-align: left; max-width: 22ch; }
 .room-phone strong { display: block; color: var(--ink); overflow-wrap: anywhere; }
+/* In a room with no call (research/inroom): the room's page is the panel
+   alone, phone-first; See the stage here brings the stage above it. */
+.room-stage-see { display: none; }
+.in-room .room-page { display: flex; flex-direction: column; max-width: 40rem; margin: 0 auto; }
+.in-room .room-page:not(.has-stage) .room-stage, .in-room .room-page:not(.has-stage) .room-stage-size { display: none; }
+.in-room .room-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; max-height: 45dvh; }
+.in-room .room-panel { flex: 1 1 auto; border-left: 0; }
+.in-room .room-page.has-stage .room-panel { border-top: 1px solid var(--rule); }
+.in-room .room-stage-see:not([hidden]) { display: block; flex: none; align-self: flex-end; order: -1; margin: var(--space-1-5) var(--space-2); font: 500 12px/1 "Google Sans", Roboto, system-ui, sans-serif; padding: var(--space-1-5) var(--space-2-5); border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; }
+/* The projector (/stage/?<code>): everyone's view, with nothing to press. */
+.is-projector .stage-reacts, .is-projector .stage-name, .is-projector .room-add, .is-projector .stage-write, .is-projector .stage-ask { display: none !important; }
+.is-projector { --strip: 0px; --lane: 1.75rem; --foot: var(--lane); }
+.is-projector .stage-choices, .is-projector .stage-dots, .is-projector .stage-sort { pointer-events: none; }
+.is-projector .room-phone { gap: 4vmin; }
+.is-projector .room-phone-qr { width: clamp(140px, 26vmin, 360px); }
+.is-projector .room-phone p { max-width: none; font-size: clamp(1.1rem, 3.2vmin, 2.2rem); }
+.room-phone-digits { display: block; color: var(--ink); font-weight: 680; font-size: clamp(2.5rem, 11vmin, 8rem); line-height: 1; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.room-phone-digits[hidden] { display: none; }
 .is-room.is-embedded { --strip: 0px; --lane: 1.75rem; --foot: var(--lane); }
 /* A model's credit is a strip under it, not over it: over it, it covered the
    model's own Previous and Next on a phone (found rehearsing the demo). */

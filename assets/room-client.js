@@ -1,7 +1,8 @@
 // One connection to an open room, shared in shape by the panel and the stage.
-// RoomClient.connect({ code, role, name, from, on: { room, talk, html, mine, words,
+// RoomClient.connect({ code, role, name, from, key, on: { room, talk, html, mine, words,
 // floats, ended, error, status, time, breakout, rooms } }). role 'breakout' with
-// from (this call's code) joins the main call's room from a breakout room's call. It reconnects by itself, with a pause that
+// from (this call's code) joins the main call's room from a breakout room's call; key is
+// a room's host key (RoomLib.leadOf), checked by the room once per connection. It reconnects by itself, with a pause that
 // grows, because the first connections to a sleeping room can fail (measured
 // November 7, 2026: 41 of the first 100).
 (function () {
@@ -28,7 +29,7 @@
     }
     function open() {
       ws = new WebSocket(window.RoomLib.socket(window.MEET_ADDON.rooms, o.code));
-      ws.onopen = function () { openedAt = Date.now(); ws.send(JSON.stringify({ t: 'hello', secret: mySecret, name: name, role: o.role, from: o.from || undefined })); };
+      ws.onopen = function () { openedAt = Date.now(); ws.send(JSON.stringify({ t: 'hello', secret: mySecret, name: name, role: o.role, from: o.from || undefined, key: o.key || undefined })); };
       ws.onmessage = function (e) {
         if (e.data === 'pong') return;
         var m;

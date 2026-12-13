@@ -99,7 +99,7 @@
         return Z.open();
       }).catch(function (e) { console.log('[open-room] Zoom rooms not opened: ' + (e && e.message)); return Z.open().catch(function () {}); });
     }
-    var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, on: {
+    var client = window.RoomClient.connect({ code: o.code, role: 'panel', name: name, key: o.key || undefined, on: {
       welcome: function (m) { you = m.you; mine = m.mine; placeSent = null; },
       room: function (r) {
         room = r; if (r.on) ended = false; linkUp(r.link); zoomAssign(); draw();
@@ -221,7 +221,7 @@
     // the session running ends first, so everyone moves to the new one.
     function begin() {
       picking = false;
-      if (room && room.on && isHost()) { switching = true; send({ t: 'end' }); return; }
+      if (room && room.on && isHost()) { switching = true; send({ t: 'end', next: true }); return; }
       startRoom();
     }
 
@@ -1733,7 +1733,8 @@
         pane.appendChild(who);
       }
       if (room.keeps) pane.appendChild(IN_ZOOM ? keepsFold(W.keepsLine) : el('p', 'small open-keeps', W.keepsLine));
-      if (room.canTakeOver) pane.appendChild(btn(W.takeOver, 'outline', function () { send({ t: 'claim' }); }));
+      // A keyed room's leader, on any device with the key, takes it back at once.
+      if (room.canTakeOver || (room.keyed && o.key && room.on && !isHost())) pane.appendChild(btn(W.takeOver, 'outline', function () { send({ t: 'claim' }); }));
       // What is on the stage opens in a tab of one's own, from every panel
       // (ADDON-DESIGN.md, "Showing a learner's app").
       if (room.show === 'page' && room.page && /^https:\/\//.test(room.page.url || '')) {
