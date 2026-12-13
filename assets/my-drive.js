@@ -747,6 +747,25 @@
       return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id', data, 'multipart/related; boundary=' + b).then(function (f) { return f.id; });
     });
   }
+  // Photo to the board: the photos a leader chose to keep, in a folder of their
+  // own inside the sessions folder. drive.file creates them; each stays private
+  // to its owner, and no permission is ever added. list is [{ name, blob }].
+  function photos(token, list, title) {
+    return folder(token).then(function (parent) {
+      return call(token, 'POST', API + '/files?fields=id', JSON.stringify({ name: String(title || 'Photo to the board').slice(0, 120), mimeType: 'application/vnd.google-apps.folder', parents: [parent], appProperties: { humanshaped: 'session-photos' } }));
+    }).then(function (dir) {
+      var done = Promise.resolve();
+      list.forEach(function (f) {
+        done = done.then(function () {
+          var b = 'hs' + Math.random().toString(36).slice(2);
+          var meta = { name: String(f.name).slice(0, 120), parents: [dir.id], appProperties: { humanshaped: 'session-photo' } };
+          var body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + b + '\r\nContent-Type: image/jpeg\r\n\r\n', f.blob, '\r\n--' + b + '--']);
+          return call(token, 'POST', UPLOAD + '?uploadType=multipart&fields=id', body, 'multipart/related; boundary=' + b);
+        });
+      });
+      return done.then(function () { return { id: dir.id, count: list.length }; });
+    });
+  }
   function pictureUrl(id) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w2000'; }
 
   function session(title, talk) {
@@ -755,5 +774,5 @@
   // A session's slides, from its first part that has them.
   function talkOf(s) { var p = (s && s.parts || []).filter(function (x) { return typeof x.slides === 'string'; })[0]; return p ? p.slides : ''; }
 
-  root.MyDrive = { held: heldToken, current: current, accept: accept, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, nextStart: nextStart, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
+  root.MyDrive = { photos: photos, held: heldToken, current: current, accept: accept, borrow: borrow, adopt: adopt, shareable: shareable, borrowable: borrowable, space: space, meetGet: meetGet, endCall: endCall, callOf: callOf, nextStart: nextStart, callWhere: callWhere, callFirst: callFirst, prepare: loadGoogle, thumbnail: thumbnail, redirect: redirect, landed: landed, TYPE: TYPE, title: title, meta: meta, pick: pick, newCall: newCall, pickDeck: pickDeck, pickItems: pickItems, deckFile: deckFile, idFromLink: idFromLink, markRun: markRun, where: where, ranked: ranked, connected: connected, check: check, connect: connect, list: list, put: put, save: save, revisions: revisionsOf, kept: kept, copy: copy, open: open, picture: picture, file: file, session: session, talkOf: talkOf, KIND: KIND };
 })(typeof window !== 'undefined' ? window : this);

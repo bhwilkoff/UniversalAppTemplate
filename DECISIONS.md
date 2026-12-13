@@ -1999,3 +1999,19 @@ pdf.js, qrcode-generator, Excalidraw's fonts, Pyodide's core, and supabase-js sh
 **Why:** Zoom's Production domain policy flags public CDNs and raw GitHub as serving user-generated content (anyone can publish a file there), with no reason box to argue it. Static assets cost nothing on the free plan (dynamic Worker requests are capped at 100,000 a day, account-wide).
 
 **How to apply:** a new CDN library a Zoom page needs goes into `tools/zoom-host/public/vendor`, `SELF_HOSTED`, and (if a script names it) `REWRITTEN_JS`; `zoom-self-hosted.test.mjs` fails otherwise. Strangers' code (a repository with no Pages site) is never proxied through our origin; Zoom refuses it with a plain message.
+
+## Photo to the board: the leader's own Drive, or a zip, never another place (December 12, 2026)
+
+In a room in person, a phone's photo (shrunk on the phone to 1280 px and about 150 KB) goes to the leader alone; the projector gets only what the leader puts up, with no name. Photos live in the room, each under its own storage key, and go when the room ends. They are kept only when the leader presses Save to my Drive (a private folder inside the sessions folder, made with `drive.file`, no permission ever added) or Download a zip.
+
+**Why:** Ben chose the leader's own Drive (December 12, 2026), names stay with the leader, and the Worker's free limits cap a photo at 150 KB and a room at 40.
+
+**How to apply:** the limits live in `LIMITS` (`room-logic.js`) and `PhotoLib.LIMITS`; `photo-board.test.mjs` fails if a phone or the projector is ever sent another person's photo, or a Meet or Zoom room accepts one. No wider Drive permission, no third-party upload, no face recognition.
+
+## The projector page has its own sheet (December 12, 2026)
+
+`assets/projector.css` is linked only by `/stage/`, and every rule is gated by `body[data-projector]`, so `/addon/stage/` (Meet and Zoom) is untouched.
+
+**Why:** the projector is read from the back row; Meet's stage is read on a laptop. One sheet for both would let one change break the other.
+
+**How to apply:** change projector sizes there; `projector-reading.test.mjs` fails on text under 28px at 1920 by 1080, a thin weight, low contrast, a missing margin, a repeated group color, or an ungated rule.

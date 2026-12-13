@@ -3,7 +3,7 @@
 // messages. A room is one Meet call's slides, question, board, and page, and
 // it is erased when it ends.
 
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
@@ -107,7 +107,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function int(v, lo, hi) { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; }
 
 export function blank() {
-  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0 };
+  return { on: false, host: null, hostName: '', hostLeft: null, title: '', goals: [], keeps: false, talk: '', talkV: 0, at: 0, shown: 0, show: 'welcome', question: null, answers: {}, notes: [], board: '', page: null, html: '', htmlV: 0, card: '', clock: null, stances: {}, works: {}, worksOpen: false, groups: null, drawing: {}, drawingBytes: 0, drawKey: '', drawn: {}, drawOrder: [], workbook: null, wbAnswers: {}, video: null, vreports: {}, watch: null, seq: 0, photos: null, photoData: {} };
 }
 
 // A website a host shows by its address: https only, and never this site or the
@@ -446,6 +446,36 @@ function tablesPublic(room) {
   const d = t.debrief != null && t.groups[t.debrief] ? t.groups[t.debrief] : null;
   return { size: t.size, prompt: t.prompt || '', marks: t.groups.map((g) => ({ mark: g.mark, size: g.members.length })), debrief: d ? { mark: d.mark, notes: d.notes.map((n) => n.text) } : null };
 }
+// Photo to the board (research/inroom): a photo goes to the leader alone. The
+// room is told only that the moment is open and how many have come; the
+// projector is sent a photo only once the leader puts it up; no one but the
+// leader ever has a name beside a photo. The pictures live in room.photoData,
+// beside the room and never inside what is published.
+export function photosPublic(room) {
+  const p = room.photos;
+  if (!p) return null;
+  return { open: p.open === true, prompt: p.prompt || '', count: p.items.length, shown: p.shown ? p.shown.length : 0 };
+}
+// What the leader is sent for one photo: the picture, who sent it, and when.
+export function photoItem(room, id) {
+  const it = room.photos && room.photos.items.find((x) => x.id === id);
+  return it && room.photoData[id] ? { id, name: it.name, at: it.at, data: room.photoData[id] } : null;
+}
+// What the projector is sent: only the pictures the leader put up, with no names.
+export function photosShown(room) {
+  const p = room.photos;
+  if (!p || !p.shown) return null;
+  const out = p.shown.filter((id) => room.photoData[id]).map((id) => ({ id, data: room.photoData[id] }));
+  return out.length ? out : null;
+}
+// A JPEG a phone made: a data address of base64 that begins as a JPEG does, and fits.
+export function photoOk(data) {
+  if (typeof data !== 'string' || !data.startsWith('data:image/jpeg;base64,')) return false;
+  const b = data.slice(23);
+  if (!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(b)) return false;
+  const bytes = Math.floor(b.length * 3 / 4) - (b.endsWith('==') ? 2 : b.endsWith('=') ? 1 : 0);
+  return bytes > 0 && bytes <= LIMITS.photoBytes;
+}
 // What a person is sent about their own two answers; null when they have none.
 export function mineOf(room, pid) {
   const q = room.question, a = room.answers[pid];
@@ -486,6 +516,7 @@ export function publicRoom(room, here, now) {
     ...(firstPublic(room) ? { first: firstPublic(room) } : {}),
     ...(room.calm === true ? { calm: true } : {}),
     ...(room.tables ? { tables: tablesPublic(room) } : {}),
+    ...(room.photos ? { photos: photosPublic(room) } : {}),
     ...(neighborPublic(room, now == null ? Date.now() : now) ? { neighbor: neighborPublic(room, now == null ? Date.now() : now) } : {}),
     pin: publicPin(room),
     notes: room.notes, board: room.board, page, mstate: (use === 'together' || use === 'lead' || !room.on) && room.mstate ? room.mstate : null, mcopies: use === 'own' ? Object.keys(room.mcopies || {}).length : null, card: room.card, clock: room.clock, stance: stanceCounts(room), stancesOpen: room.stancesOpen === true, reactsOpen: room.reactsOpen === true,
@@ -655,7 +686,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'photos', 'photoShow', 'photoRemove', 'photosClear']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -813,6 +844,52 @@ export function apply(room, who, m, now, opts) {
       room.tables.seq += 1;
       g.notes.push({ id: 'n' + room.tables.seq, pid: who.pid, name: line(who.name, LIMITS.name), text: body });
       return { room: true };
+    }
+    // Photo to the board: the leader opens it, each phone may send a few
+    // pictures to the leader alone, the leader puts some up, and ending clears them.
+    case 'photos': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (m.open === false) { if (room.photos) room.photos.open = false; return { room: true }; }
+      if (!room.photos) room.photos = { open: true, prompt: '', seq: 0, items: [], shown: null };
+      room.photos.open = true;
+      room.photos.prompt = line(m.prompt, LIMITS.photoPrompt);
+      return { room: true };
+    }
+    case 'photo': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const p = room.photos;
+      if (!room.on || !p || !p.open) return { error: 'The leader has not asked for photos.' };
+      if (who.pid === room.host) return { error: 'The leader sees photos; they do not send them.' };
+      if (!photoOk(m.data)) return { error: 'That photo could not be used.' };
+      if (p.items.length >= LIMITS.photos) return { error: 'The board has as many photos as fit.' };
+      if (p.items.filter((x) => x.pid === who.pid).length >= LIMITS.photosEach) return { error: 'You have sent as many photos as fit.' };
+      p.seq += 1;
+      const id = 'p' + p.seq;
+      p.items.push({ id, pid: who.pid, name: line(who.name, LIMITS.name), at: now });
+      room.photoData[id] = m.data;
+      return { room: true, photos: true, reply: { t: 'photoOk', n: p.items.filter((x) => x.pid === who.pid).length } };
+    }
+    case 'photoShow': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const p = room.photos;
+      if (!p) return { error: 'No photos have been asked for.' };
+      const ids = (Array.isArray(m.ids) ? m.ids : []).filter((id) => typeof id === 'string' && p.items.some((x) => x.id === id));
+      p.shown = ids.length ? Array.from(new Set(ids)).slice(0, LIMITS.photoGrid) : null;
+      return { room: true };
+    }
+    case 'photoRemove': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      const p = room.photos;
+      if (!p) return {};
+      p.items = p.items.filter((x) => x.id !== m.id);
+      delete room.photoData[m.id];
+      if (p.shown) { p.shown = p.shown.filter((id) => id !== m.id); if (!p.shown.length) p.shown = null; }
+      return { room: true, photos: true };
+    }
+    case 'photosClear': {
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      room.photos = null; room.photoData = {};
+      return { room: true, photos: true };
     }
     case 'reveal':
       if (!room.question) return {};

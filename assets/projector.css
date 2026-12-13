@@ -1,0 +1,174 @@
+/* The projector page (/stage/), read from the back row of a room
+   (research/inroom, the projector reading pass). Loaded by that page alone,
+   and every rule starts with body[data-projector], so the main stage in Meet
+   and in Zoom (/addon/stage/) is never touched by it.
+
+   One unit, --u, is one percent of the width, held down on a screen that is
+   wider than 16 by 9, so a size is the same share of the screen on a
+   1280 by 720 projector, a 1920 by 1080 display, and a thumbnail. At 1920
+   by 1080, 1u is 19.2px: body text is 1.4584u (28px), and nothing is under
+   it. Weights are 600 and 680, never thin. The ground is light with near
+   black ink (a projector in a lit room loses its blacks, not its whites);
+   ?dark asks for the reverse. Nothing moves except by fading. */
+
+body[data-projector] {
+  --u: min(1vw, 1.7778vh);
+  --pj-body: calc(var(--u) * 1.4584);
+  --paper: #FFFFFF;
+  --surface: #F2F5F3;
+  --card: #F2F5F3;
+  --ink: #0B100D;
+  --muted: #26302B;
+  --rule: #26302B;
+  --edge: #26302B;
+  --accent: #0F3A2A;
+  --on-ink: #FFFFFF;
+  --pj-track: #E6EBE8;
+  --pj-first: #0072B2;
+  --pj-second: #D55E00;
+  --pj-g0: #0072B2;
+  --pj-g1: #D55E00;
+  --pj-g2: #009E73;
+  --pj-g3: #CC79A7;
+  --pj-g4: #E69F00;
+  --pj-g5: #56B4E9;
+  font-size: var(--pj-body);
+  font-weight: 600;
+  line-height: 1.3;
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+}
+html:root:has(body[data-projector]):not([data-theme="dark"]) { color-scheme: light; }
+html:root[data-theme="dark"] body[data-projector] {
+  --paper: #0B0F0D;
+  --surface: #17201B;
+  --card: #17201B;
+  --ink: #F4F7F5;
+  --muted: #D5DDD8;
+  --rule: #D5DDD8;
+  --edge: #D5DDD8;
+  --accent: #DCC4F0;
+  --on-ink: #0B0F0D;
+  --pj-track: #3A4640;
+  color-scheme: dark;
+}
+
+/* Only a fade: nothing slides, grows, or floats up. */
+body[data-projector] *, body[data-projector] *::before, body[data-projector] *::after { transition-property: opacity; scroll-behavior: auto; }
+body[data-projector] .react-layer { display: none; }
+
+/* The edge of a projected picture is cut off by some screens; 5 percent is left bare. */
+body[data-projector] .stage-ready:not([hidden]), body[data-projector] .is-room .stage-ready:not([hidden]) { padding: 5vh 5vw; gap: calc(var(--u) * 1.2); }
+body[data-projector] .open-board:not([hidden]) { padding: 5vh 5vw; gap: calc(var(--u) * 1.2); }
+body[data-projector] .stage-calm { padding: 5vh 5vw; }
+body[data-projector] .stage-slide:not([hidden]) { inset: 5vh 5vw; }
+body[data-projector] .stage-slide-frame svg { width: 100%; height: 100%; }
+body[data-projector] .room-off, body[data-projector] .stage-rec { font-size: var(--pj-body); font-weight: 600; }
+
+/* The top line: the mark, and the clock large. */
+body[data-projector] .addon-stage .stage-head .addon-mark { font-size: calc(var(--u) * 1.5); }
+body[data-projector] .stage-part { font-size: var(--pj-body); font-weight: 600; color: var(--muted); }
+body[data-projector] .stage-clock { font-size: calc(var(--u) * 3.6); font-weight: 680; color: var(--ink); }
+body[data-projector] .stage-clock-big { font-size: calc(var(--u) * 14); font-weight: 680; color: var(--accent); }
+
+/* Words. Body 28px; headings large; the heavy weights stay heavy. */
+body[data-projector] .stage-body:not([hidden]) { max-width: none; gap: calc(var(--u) * 1.4); }
+body[data-projector] .stage-body .kicker { font-size: var(--pj-body); font-weight: 680; color: var(--accent); }
+body[data-projector] .stage-title { font-size: calc(var(--u) * 4.6); font-weight: 680; line-height: 1.08; max-width: 26ch; }
+body[data-projector] [data-view="check"] .stage-title { font-size: calc(var(--u) * 3.4); max-width: 34ch; }
+body[data-projector] [data-view="check"].has-long .stage-title { font-size: calc(var(--u) * 2.9); max-width: 42ch; }
+body[data-projector] .stage-what { font-size: calc(var(--u) * 2.2); font-weight: 680; }
+body[data-projector] .stage-purpose { font-size: calc(var(--u) * 2.2); font-weight: 600; max-width: 40ch; }
+body[data-projector] .stage-note, body[data-projector] .stage-quiet, body[data-projector] .stage-audience { font-size: var(--pj-body); font-weight: 600; color: var(--muted); max-width: 60ch; }
+body[data-projector] .stage-welcome .stage-note { color: var(--ink); }
+body[data-projector] .stage-answer { font-size: calc(var(--u) * 3); font-weight: 600; max-width: 50ch; }
+body[data-projector] .stage-more { font-size: var(--pj-body); font-weight: 680; color: var(--muted); list-style: none; grid-column: 1 / -1; width: 100%; }
+body[data-projector] .room-links, body[data-projector] .stage-tab-open, body[data-projector] [data-stage-ask], body[data-projector] .stage-name { display: none; }
+
+/* The welcome: what this is on the left, the way in on the right, large. */
+body[data-projector] .stage-welcome:not([hidden]) { grid-template-columns: minmax(0, 1fr) auto; column-gap: calc(var(--u) * 4); align-content: center; align-items: center; }
+body[data-projector] .stage-welcome > * { grid-column: 1; }
+body[data-projector] .stage-welcome > .room-phone { grid-column: 2; grid-row: 1 / span 8; }
+body[data-projector] .rw-goals { margin-top: 0; max-width: 40ch; }
+body[data-projector] .rw-goals-head { font-size: var(--pj-body); font-weight: 680; color: var(--muted); }
+body[data-projector] .rw-goals ul { font-size: var(--pj-body); font-weight: 600; line-height: 1.3; }
+body[data-projector] .room-phone { display: grid; justify-items: center; gap: calc(var(--u) * 1.2); margin: 0; }
+body[data-projector] .room-phone-qr { width: calc(var(--u) * 17); }
+body[data-projector] .room-phone p { max-width: none; font-size: calc(var(--u) * 1.8); font-weight: 680; color: var(--ink); text-align: center; }
+body[data-projector] .room-phone-digits { font-size: calc(var(--u) * 8); font-weight: 680; letter-spacing: 0.04em; line-height: 1; }
+body[data-projector] .room-phone strong { font-weight: 680; }
+
+/* A question and its results: thick bars, the number beside each. */
+body[data-projector] .stage-choices { font-size: calc(var(--u) * 2.2); font-weight: 600; gap: calc(var(--u) * 0.8); }
+body[data-projector] .stage-choices li { padding: calc(var(--u) * 0.7) calc(var(--u) * 1.2); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--card); }
+body[data-projector] .stage-choices .label { font-weight: 680; }
+body[data-projector] .stage-choices.many, body[data-projector] .stage-choices.long, body[data-projector] .stage-choices.long.many { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: calc(var(--u) * 1.8); gap: calc(var(--u) * 0.7); }
+body[data-projector] .stage-choices .count { font-size: calc(var(--u) * 2.2); font-weight: 680; }
+body[data-projector] .stage-choices .bar { height: calc(var(--u) * 1.3); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--pj-track); }
+body[data-projector] .stage-choices .bar::after { background: var(--accent); }
+body[data-projector] .stage-words { font-size: calc(var(--u) * 2.2); font-weight: 680; max-width: none; }
+body[data-projector] .stage-words .size-1 { color: var(--muted); }
+body[data-projector] .stage-words .size-4, body[data-projector] .stage-words .size-5 { color: var(--accent); }
+body[data-projector] .stage-sort, body[data-projector] .stage-sort.many, body[data-projector] .stage-sort.is-compare { font-size: var(--pj-body); font-weight: 600; }
+
+/* Two rounds: the first is blue and hatched, the second is orange-red and solid, and each is named. */
+body[data-projector] .stage-rounds-key { font-size: calc(var(--u) * 1.8); font-weight: 680; gap: calc(var(--u) * 3); }
+body[data-projector] .stage-rounds-key span::before { width: calc(var(--u) * 3); height: calc(var(--u) * 1.3); border: calc(var(--u) * 0.15) solid var(--ink); border-radius: 0; }
+body[data-projector] .stage-rounds-key .is-first::before, body[data-projector] .stage-rounds-list .bar.is-one::after, body[data-projector] .stage-rounds-list .bar.is-one + .count::before { background: repeating-linear-gradient(135deg, var(--pj-first) 0 0.5em, var(--paper) 0.5em 0.75em); }
+body[data-projector] .stage-rounds-key .is-second::before, body[data-projector] .stage-rounds-list .bar.is-two::after, body[data-projector] .stage-rounds-list .bar.is-two + .count::before { background: var(--pj-second); }
+body[data-projector] [data-view="rounds"] .stage-title { font-size: calc(var(--u) * 3.4); }
+body[data-projector] .stage-rounds-list { font-size: calc(var(--u) * 1.8); gap: calc(var(--u) * 0.6); }
+body[data-projector] .stage-rounds-list li { padding: calc(var(--u) * 0.5) calc(var(--u) * 1); }
+body[data-projector] .stage-rounds-list .bar { height: calc(var(--u) * 1.1); }
+body[data-projector] .stage-rounds-list li { grid-template-columns: minmax(0, 0.7fr) minmax(0, 2fr) auto; column-gap: calc(var(--u) * 1.2); row-gap: calc(var(--u) * 0.5); }
+body[data-projector] .stage-rounds-list .label { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+body[data-projector] .stage-rounds-list .bar { grid-column: 2; }
+body[data-projector] .stage-rounds-list .count { grid-column: 3; }
+body[data-projector] .stage-rounds-list .bar.is-one::after { background-size: auto; }
+body[data-projector] .stage-rounds-list .count { display: inline-flex; align-items: center; gap: 0.4em; font-size: calc(var(--u) * 1.8); }
+body[data-projector] .stage-rounds-list .bar.is-one + .count::before, body[data-projector] .stage-rounds-list .bar.is-two + .count::before { content: ""; width: 1.1em; height: 0.6em; border: calc(var(--u) * 0.1) solid var(--ink); }
+
+/* Table groups: a shape, a letter, and a color, so none depends on color alone. */
+body[data-projector] .stage-tables { gap: calc(var(--u) * 2); padding: 0; }
+body[data-projector] .stage-tables-list { gap: calc(var(--u) * 1.4); }
+body[data-projector] .stage-tables-list li { min-width: calc(var(--u) * 12); padding: calc(var(--u) * 1); border: calc(var(--u) * 0.2) solid var(--ink); border-radius: calc(var(--u) * 1); background: var(--card); gap: calc(var(--u) * 0.2); }
+body[data-projector] .stage-tables-letter { font-size: calc(var(--u) * 7); font-weight: 680; color: var(--ink); }
+body[data-projector] .stage-tables-size { font-size: calc(var(--u) * 2.2); font-weight: 680; color: var(--ink); }
+body[data-projector] .pj-shape { display: block; width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
+body[data-projector] .pj-shape path { stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; }
+body[data-projector] .stage-tables.is-debrief:not([hidden]) { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; column-gap: calc(var(--u) * 4); }
+body[data-projector] .stage-tables-mark { display: grid; justify-items: center; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 14); font-weight: 680; }
+body[data-projector] .stage-tables-mark .pj-shape { width: calc(var(--u) * 9); height: calc(var(--u) * 9); }
+body[data-projector] .stage-tables-notes { font-size: calc(var(--u) * 2); font-weight: 600; max-width: none; gap: calc(var(--u) * 0.8); }
+body[data-projector] .stage-tables-notes li { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+body[data-projector] .stage-tables-notes li.stage-more { display: block; }
+
+/* Look up and the neighbor clock: the one flat ground, very large. */
+body[data-projector] .stage-calm-word { font-size: calc(var(--u) * 16); font-weight: 680; }
+body[data-projector] .stage-calm-prompt { font-size: calc(var(--u) * 4.6); font-weight: 680; max-width: 24ch; }
+body[data-projector] .stage-calm-clock { font-size: calc(var(--u) * 22); font-weight: 680; }
+
+/* Propose and vote: the newest ideas, three columns, with the count of votes. */
+body[data-projector] .open-board:not([hidden]) { grid-template-rows: auto minmax(0, 1fr); }
+body[data-projector] .open-board .stage-title { font-size: calc(var(--u) * 3.4); }
+body[data-projector] .room-notes { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: calc(var(--u) * 0.8); overflow: hidden; align-content: stretch; }
+body[data-projector] .room-notes.is-empty { display: block; }
+body[data-projector] .room-note { padding: calc(var(--u) * 0.9); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--card); color: var(--ink); min-height: 0; overflow: hidden; align-content: start; }
+body[data-projector] .room-note-text { font-size: var(--pj-body); font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+body[data-projector] .room-note-foot { font-size: var(--pj-body); font-weight: 680; color: var(--ink); justify-content: flex-end; margin: 0; }
+body[data-projector] .room-note-who, body[data-projector] .room-unnote { display: none; }
+body[data-projector] .room-vote { min-width: 0; padding: 0 calc(var(--u) * 0.8); border: calc(var(--u) * 0.15) solid var(--ink); background: var(--paper); color: var(--ink); font-size: var(--pj-body); font-weight: 680; }
+body[data-projector] .room-notes .stage-more { align-self: center; }
+
+/* The strength of a stance, thick. */
+body[data-projector] .stance-part { height: calc(var(--u) * 1); min-height: 10px; }
+body[data-projector] .stance-key { font-size: var(--pj-body); font-weight: 680; color: var(--ink); }
+
+/* Photo to the board: what the leader put up, one large or a grid, never with a name. */
+body[data-projector] .stage-photos:not([hidden]) { position: fixed; inset: 5vh 5vw; z-index: 3; display: grid; background: var(--paper); }
+body[data-projector] .stage-photos-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--u) * 1); grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+body[data-projector] .stage-photos-grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+body[data-projector] .stage-photos-grid[data-count="2"], body[data-projector] .stage-photos-grid[data-count="3"], body[data-projector] .stage-photos-grid[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-projector] .stage-photos-grid li { min-height: 0; min-width: 0; display: grid; }
+body[data-projector] .stage-photos-grid img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: var(--card); border: calc(var(--u) * 0.15) solid var(--ink); }

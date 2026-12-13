@@ -59,6 +59,10 @@
         else if (m.t === 'rooms' && on.rooms) on.rooms(m.rooms);
         else if (m.t === 'table' && on.table) on.table(m.table);
         else if (m.t === 'tablesHost' && on.tablesHost) on.tablesHost(m.tables);
+        else if (m.t === 'photo' && on.photo) on.photo(m.item);
+        else if (m.t === 'photoGone' && on.photoGone) on.photoGone(m.id);
+        else if (m.t === 'photoShown' && on.photoShown) on.photoShown(m.photos);
+        else if (m.t === 'photoOk' && on.photoOk) on.photoOk(m.n);
         else if (m.t === 'pairing' && on.pairing) on.pairing(m);
         else if (m.t === 'paired' && on.paired) on.paired();
         else if (m.t === 'ended' && on.ended) on.ended();

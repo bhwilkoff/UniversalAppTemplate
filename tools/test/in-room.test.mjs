@@ -213,8 +213,8 @@ test('two rooms never hold the same digits', async () => {
 
 test('the projector page is the stage page, and its welcome shows the way in', () => {
   const a = read('addon/stage/index.html'), p = read('stage/index.html');
-  const norm = (s) => s.replace(/<h1>(Open this in Google Meet&trade;|That room is not open)<\/h1>\s*<p>[^\n]*<\/p>/, '').replace(/<title>.*<\/title>/, '').replace(/<meta name="description"[^>]*>/, '').replace(' data-projector', '');
-  assert.equal(norm(p), norm(a), 'the two pages differ only in what names the projector');
+  const norm = (s) => s.replace(/<h1>(Open this in Google Meet&trade;|That room is not open)<\/h1>\s*<p>[^\n]*<\/p>/, '').replace(/<title>.*<\/title>/, '').replace(/<meta name="description"[^>]*>/, '').replace(' data-projector', '').replace(/\s*<link rel="stylesheet" href="\/assets\/projector\.css[^>]*>/, '').replace(/\s*<script src="\/assets\/projector-lib\.js[^>]*><\/script>/, '');
+  assert.equal(norm(p), norm(a), 'the two pages differ only in what names the projector, and its sheet and library');
   assert.match(p, /<body[^>]*data-projector/);
   assert.doesNotMatch(a, /data-projector/);
   assert.match(p, /data-rw-digits/);

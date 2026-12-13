@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, photoItem, photosShown } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -189,7 +189,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.room = blank();
     this.timer = null; this.saveTimer = null; this.floats = []; this.floatTimer = null; this.dirty = false; this.alarmAt = 0;
-    this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.drawnDirty = false; this.watchTimer = null; this.seal = null;
+    this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.photosDirty = false; this.rates = new WeakMap(); this.strokeRates = new WeakMap(); this.drawingDirty = false; this.drawnDirty = false; this.watchTimer = null; this.seal = null;
     // A room lasts one call, so storage only carries it across a restart. When
     // storage refuses (seen November 23, 2026: every room with saved state threw
     // 1101 on waking, and the whole call lost its room), the room goes on from
@@ -204,6 +204,8 @@ export class Room extends DurableObject {
         this.room.drawn = {};
         for (const [k, v] of await ctx.storage.list({ prefix: 'drawn:' })) this.room.drawn[k.slice(6)] = v;
         this.room.drawOrder = (this.room.drawOrder || []).filter((k) => this.room.drawn['k:' + k]);
+        this.room.photoData = {};
+        for (const [k, v] of await ctx.storage.list({ prefix: 'photo:' })) this.room.photoData[k.slice(6)] = v;
         this.alarmAt = (await ctx.storage.getAlarm()) || 0;
         this.link = (await ctx.storage.get('link')) || null;
         // A room in a room: its host key's hash, its short code, and that it
@@ -436,6 +438,7 @@ export class Room extends DurableObject {
     const tablesHost = hostTables(this.room), tablesGone = !tablesHost && this.hadTables === true;
     this.hadTables = !!tablesHost;
     this.sendTables();
+    this.sendPhotos();
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
@@ -472,14 +475,48 @@ export class Room extends DurableObject {
     });
     for (const k of [...this.tableSent.keys()]) if (!live.has(k) || !on) this.tableSent.delete(k);
   }
+  // Photo to the board (room in person): each new photo goes to the leader's
+  // devices alone, with the sender's name; the projector is sent only the
+  // pictures the leader put up, with no names; no one else is sent a picture.
+  sendPhotos() {
+    const p = this.room.photos, items = p ? p.items : [], shown = photosShown(this.room), key = shown ? shown.map((x) => x.id).join(',') : '';
+    this.sockets().forEach((s) => {
+      if (s.who.role === 'projector') {
+        if (this.shownSent.get(s.ws) === key || (!shown && !this.shownSent.has(s.ws))) return;
+        this.shownSent.set(s.ws, key);
+        try { s.ws.send(JSON.stringify({ t: 'photoShown', photos: shown || [] })); } catch (e) { /* it has gone */ }
+        return;
+      }
+      if (!(this.isHostSocket(s.who) || s.who.lead === true) || s.who.role === 'breakout' || s.who.role === 'watch') return;
+      const had = this.photoSent.get(s.ws) || new Set();
+      items.forEach((it) => {
+        if (had.has(it.id)) return;
+        const out = photoItem(this.room, it.id);
+        if (!out) return;
+        had.add(it.id);
+        try { s.ws.send(JSON.stringify({ t: 'photo', item: out })); } catch (e) { /* it has gone */ }
+      });
+      [...had].forEach((id) => { if (!items.some((it) => it.id === id)) { had.delete(id); try { s.ws.send(JSON.stringify({ t: 'photoGone', id })); } catch (e) { /* it has gone */ } } });
+      this.photoSent.set(s.ws, had);
+    });
+  }
+  // Each photo under its own key, so no one value outgrows what storage takes;
+  // all of them go when the room does (storage.deleteAll at its end).
+  async savePhotoData(data) {
+    const had = await this.ctx.storage.list({ prefix: 'photo:' });
+    const gone = [...had.keys()].filter((k) => !data[k.slice(6)]);
+    if (gone.length) await this.ctx.storage.delete(gone);
+    for (const k of Object.keys(data)) if (!had.has('photo:' + k)) await this.ctx.storage.put('photo:' + k, data[k]);
+  }
   save() {
     // A breakout room's call keeps its drawing too, while the main call links it.
     if (!this.room.on && !this.liveLink()) return;
-    const { html, drawing, drawn, vreports, watch, ...kept } = this.room;
+    const { html, drawing, drawn, vreports, watch, photoData, ...kept } = this.room;
     const quiet = (e) => console.log('[room] storage refused a save: ' + (e && e.message));
     try { this.ctx.storage.put('room', kept).catch(quiet); } catch (e) { quiet(e); }
     if (this.drawingDirty) { this.drawingDirty = false; try { this.ctx.storage.put('drawing', drawing || {}).catch(quiet); } catch (e) { quiet(e); } }
     if (this.drawnDirty) { this.drawnDirty = false; this.saveDrawn(drawn || {}).catch(quiet); }
+    if (this.photosDirty) { this.photosDirty = false; this.savePhotoData(photoData || {}).catch(quiet); }
     const now = Date.now();
     if (this.alarmAt < now + DAY - 3600000) { this.alarmAt = now + DAY; try { this.ctx.storage.setAlarm(this.alarmAt).catch(quiet); } catch (e) { quiet(e); } }
   }
@@ -518,7 +555,9 @@ export class Room extends DurableObject {
   }
 
   async webSocketMessage(ws, data) {
-    if (typeof data !== 'string' || data.length > LIMITS.html + LIMITS.talk) return;
+    // A photo from a phone is a few hundred kilobytes of text, more than any other message.
+    const photoMax = Math.ceil(LIMITS.photoBytes * 4 / 3) + 100;
+    if (typeof data !== 'string' || data.length > (data.startsWith('{"t":"photo"') ? photoMax : LIMITS.html + LIMITS.talk)) return;
     let m;
     try { m = JSON.parse(data); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
@@ -553,6 +592,7 @@ export class Room extends DurableObject {
       if (this.room.talk) this.send(ws, { t: 'talk', v: this.room.talkV, text: this.room.talk });
       if (this.room.html) this.send(ws, { t: 'html', v: this.room.htmlV, html: this.room.html });
       this.send(ws, { t: 'room', room: this.pubFor(me) });
+      this.photoSent.delete(ws); this.shownSent.delete(ws); this.sendPhotos();
       const isHost = this.isHostSocket(me);
       const words = hostAnswers(this.room);
       if (words && isHost) this.send(ws, Object.assign({ t: 'words' }, words));
@@ -653,6 +693,7 @@ export class Room extends DurableObject {
       this.sockets().forEach((s) => { if (places && s.who.pid === this.room.host && s.who.role !== 'breakout') this.send(s.ws, Object.assign({ t: 'places' }, places)); });
     }
     if (did.watch) this.watchSoon();
+    if (did.photos) this.photosDirty = true;
     if (did.room) this.soon();
   }
 

@@ -374,6 +374,14 @@ script, `research/inroom/touch-measure.js`, stays as the second look on a device
 - Reduced motion turns off the waiting pulse and the pressed shrink. Text at 200 percent
   wraps (`min-height`, never `height`, on text controls).
 
+### The projector (`/stage/`, read from the back row)
+Binding on `assets/projector.css`, loaded by the projector page alone; every rule starts with `body[data-projector]`, so the Meet and Zoom stage never changes. `tools/test/projector-reading.test.mjs` checks the sheet.
+- **P1. One unit, `--u`**: a share of the width, held down on a screen wider than 16 by 9. Body text is 28px at 1920 by 1080 (`--pj-body`), nothing is smaller, headings are at least twice that, and every size scales with the screen.
+- **P2. Weights are 600 and 680.** No thin type. Light ground, near-black ink, text pairs at 7 to 1 or better (`?dark` is the reverse, as readable).
+- **P3. A 5 percent margin stays bare**, and nothing moves except by fading.
+- **P4. Long lists are capped** (`ProjectorLib.CAPS`): the newest 12 ideas, 6 group notes, 24 words, and a line saying how many more.
+- **P5. Color is never alone.** The first round is blue and hatched, the second orange-red and solid, and each is named; each table group has a shape, a letter, and an Okabe and Ito color.
+
 ### Segmented control (R§6.16)
 Filters one list in place: two to five noun choices, buttons with
 `aria-pressed`, a status line naming the result ("5 apps").

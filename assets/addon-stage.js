@@ -101,11 +101,11 @@
     var room = Math.min(box.bottom, window.innerHeight) - (parseFloat(cs.paddingBottom) || 0) - top;
     var need = extent(body);
     if (room <= 0 || need <= room) return;
-    var z = Math.max(0.4, room / need);
+    var floor = projector ? 0.86 : 0.4, z = Math.max(floor, room / need);
     for (var i = 0; i < 8; i++) {
       body.style.zoom = String(z);
-      if (extent(body) <= room + 1 || z <= 0.4) break;
-      z = Math.max(0.4, z * 0.94);
+      if (extent(body) <= room + 1 || z <= floor) break;
+      z = Math.max(floor, z * 0.94);
     }
   }
   window.addEventListener('resize', fitSoon);
@@ -137,15 +137,41 @@
     var p = $('[data-tables-prompt]'); p.textContent = v.prompt || ''; p.hidden = !v.prompt;
     var ul = $('[data-tables-list]'); ul.replaceChildren();
     v.marks.forEach(function (m) {
-      var li = el('li'); li.appendChild(el('span', 'stage-tables-letter', m.mark)); li.appendChild(el('span', 'stage-tables-size', String(m.size)));
+      var li = el('li'); li.appendChild(pjShape(m.mark)); li.appendChild(el('span', 'stage-tables-letter', m.mark)); li.appendChild(el('span', 'stage-tables-size', String(m.size)));
       li.setAttribute('aria-label', 'Group ' + m.mark + ', ' + m.size + (m.size === 1 ? ' person' : ' people'));
       ul.appendChild(li);
     });
   }
+  // Photo to the board: the pictures the leader put up, one large or a grid, with no names.
+  var photoShown = [];
+  function drawPhotos() {
+    var PL = window.PhotoLib, ul = $('[data-photos-grid]');
+    ul.replaceChildren();
+    var list = photoShown.slice(0, PL ? PL.LIMITS.grid : 9);
+    ul.setAttribute('data-count', String(list.length));
+    list.forEach(function (p) {
+      var li = el('li'), img = document.createElement('img');
+      img.src = p.data; img.alt = 'A photo from the room';
+      li.appendChild(img); ul.appendChild(li);
+    });
+  }
   function drawDebrief(v) {
-    $('[data-debrief-mark]').textContent = v.mark;
+    var dm = $('[data-debrief-mark]'); dm.replaceChildren(); dm.appendChild(pjShape(v.mark)); dm.appendChild(document.createTextNode(v.mark));
     var ul = $('[data-debrief-notes]'); ul.replaceChildren();
-    v.notes.forEach(function (n) { ul.appendChild(el('li', null, n)); });
+    var cut = projector && window.ProjectorLib ? window.ProjectorLib.recent(v.notes, window.ProjectorLib.CAPS.debrief) : { shown: v.notes, more: 0 };
+    cut.shown.forEach(function (n) { ul.appendChild(el('li', null, n)); });
+    if (cut.more) ul.appendChild(el('li', 'stage-more', window.ProjectorLib.moreText(cut.more)));
+  }
+  // On the projector, a table group's mark has a shape as well as a letter and
+  // a color, so a room that cannot tell two colors apart still can tell them.
+  function pjShape(mark) {
+    var PL = window.ProjectorLib, NS = 'http://www.w3.org/2000/svg';
+    if (!projector || !PL) return document.createDocumentFragment();
+    var i = PL.groupIndex(mark), svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('class', 'pj-shape'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    path.setAttribute('d', PL.SHAPES[i]); path.style.fill = 'var(--pj-g' + i + ')';
+    svg.appendChild(path);
+    return svg;
   }
   function draw() {
     fitSoon();
@@ -277,7 +303,9 @@
       ap.hidden = !((view.answerable && saved) || inPanel);
       var words = $('[data-words]'); words.replaceChildren();
       words.hidden = !(count && count.words.length);
-      if (count) count.words.forEach(function (w) { words.appendChild(el('li', 'size-' + w.size, w.word)); });
+      var wcut = count && projector && window.ProjectorLib ? window.ProjectorLib.top(count.words, window.ProjectorLib.CAPS.words) : { shown: count ? count.words : [], more: 0 };
+      wcut.shown.forEach(function (w) { words.appendChild(el('li', 'size-' + w.size, w.word)); });
+      if (wcut.more) words.appendChild(el('li', 'stage-more', window.ProjectorLib.moreText(wcut.more)));
       $('[data-count-note]').hidden = !(count && count.note);
       $('[data-count-note]').textContent = count && count.note ? count.note : '';
       $('[data-count-total]').hidden = !count;
@@ -291,6 +319,7 @@
     if (view.mode === 'rounds') drawRounds(view.rounds);
     if (view.mode === 'tables') drawTables(view);
     if (view.mode === 'tablesdebrief') drawDebrief(view);
+    if (view.mode === 'photos') drawPhotos();
     // Look up and Turn to your neighbor: the clock redraws itself each half second, saying nothing to the room.
     clearTimeout(moveTick);
     if (view.mode === 'calm') $('[data-calm-word]').textContent = view.word;
@@ -1145,6 +1174,7 @@
     room = window.RoomClient.connect({ code: roomCode, role: projector ? 'projector' : 'stage', on: {
       room: function (r) { if (r.on) roomEnded = false; roomState = r; roomDraw(); },
       talk: function (t) { roomTalk = t; roomDraw(); },
+      photoShown: function (list) { photoShown = Array.isArray(list) ? list : []; roomDraw(); },
       html: function (h) { roomHtml = h; roomDraw(); },
       welcome: function (m) { roomMine = m.mine; if (videoApi) videoApi.reconnected(); },
       time: function (m) { if (videoApi) videoApi.time(m); },
@@ -1284,10 +1314,14 @@
     // (CohortRoom), which already counts each person once.
     var viaPanel = !!view.cohort;
     function say(m) { if (viaPanel) act({ a: 'room', m: m }); else room.send(m); }
-    view.notes.forEach(function (n) {
+    // The projector shows the newest few and says how many more there are; its notes
+    // carry a count of votes, never a button.
+    var cut = projector && window.ProjectorLib ? window.ProjectorLib.recent(view.notes, window.ProjectorLib.CAPS.notes) : { shown: view.notes, more: 0 };
+    cut.shown.forEach(function (n) {
       var count = viaPanel ? n.votes : n.votes.length, mine = viaPanel ? n.mine : n.votes.indexOf(view.you) >= 0;
       var li = el('li', 'room-note');
       li.appendChild(el('p', 'room-note-text', n.text));
+      if (projector) { var pf = el('p', 'room-note-foot'); if (count) pf.appendChild(el('span', 'room-vote', String(count))); li.appendChild(pf); list.appendChild(li); return; }
       var foot = el('p', 'room-note-foot');
       foot.appendChild(el('span', 'room-note-who', n.name || ''));
       var v = el('button', 'room-vote', count ? String(count) : 'Vote'); v.type = 'button';
@@ -1303,6 +1337,7 @@
       li.appendChild(foot);
       list.appendChild(li);
     });
+    if (cut.more) list.appendChild(el('li', 'stage-more', window.ProjectorLib.moreText(cut.more)));
   }
   // A page runs sealed off: scripts and forms, nothing else. Everyone gets
   // their own working copy, and it stays put until the page itself changes.

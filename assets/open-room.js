@@ -62,6 +62,8 @@
     // the leader turns on, a step put away by this person alone, and the page
     // this device keeps from what its person did (MyPage).
     var calmEl = null, calmTick = null, leftNeighbor = null, pageRec = null, wasInPerson = false;
+    // Photo to the board: the leader's own photos (sent to the leader alone), the ones chosen to put up, and how many this phone has sent.
+    var leaderPhotos = [], photoPick = [], photoNote = '', photoBusy = false, myPhotos = 0;
     var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, myTable = null, tablesLead = null, pairedHere = false, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
@@ -116,7 +118,11 @@
       // Table groups (room in person): this phone's own group, and, for the leader alone, every group with its names.
       table: function (t) { myTable = t; drawNow(); },
       tablesHost: function (t) { tablesLead = t; drawNow(); },
+      photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) leaderPhotos.push(it); drawNow(); },
+      photoGone: function (id) { leaderPhotos = leaderPhotos.filter(function (x) { return x.id !== id; }); photoPick = photoPick.filter(function (x) { return x !== id; }); drawNow(); },
+      photoOk: function (n) { myPhotos = n; photoBusy = false; photoNote = ''; drawNow(); },
       room: function (r) {
+        if (!r.photos && (leaderPhotos.length || myPhotos)) { leaderPhotos = []; photoPick = []; myPhotos = 0; photoNote = ''; photoBusy = false; }
         room = r; if (r.host === you) pairedHere = false; if (r.on) ended = false; if (r.inperson) wasInPerson = true; linkUp(r.link); zoomAssign(); draw(); keepPage(); drawCalm();
         if (r.on && r.host === you && !rk) startRun();
         observe();
@@ -150,7 +156,7 @@
       ended: function () {
         endRun();
         drawCalm(true);
-        ended = true; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
+        ended = true; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
       },
@@ -872,7 +878,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -951,6 +957,7 @@
         box.appendChild(f);
       }
       tablesControls(box);
+      photoControls(box);
       pairRow(box);
       pane.appendChild(box);
     }
@@ -993,6 +1000,119 @@
       if (debriefing) sec.appendChild(btn('Back to groups', 'outline', function () { send({ t: 'tableDebrief', group: null }); }));
       sec.appendChild(btn('End table groups', 'outline', function () { send({ t: 'tables', open: false }); }));
       box.appendChild(sec);
+    }
+    // Photo to the board (research/inroom): the leader asks, each phone may send a
+    // few photos to the leader alone, the leader chooses what goes on the
+    // projector, and keeps the photos only by pressing Save or Download.
+    function photoControls(box) {
+      var PL = window.PhotoLib;
+      if (!PL) return;
+      var p = room.photos, sec = el('div', 'open-photos');
+      if (!p) {
+        var f = el('form', 'open-add'), i = field('input', 'What to photograph'); i.maxLength = 200;
+        f.appendChild(i);
+        var go = btn('Photo to the board', 'outline', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
+        f.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'photos', prompt: i.value }); });
+        sec.appendChild(f);
+        box.appendChild(sec);
+        return;
+      }
+      sec.appendChild(el('p', 'small', L.counted(p.count, 'photo', 'photos') + ' of ' + PL.LIMITS.photos));
+      sec.appendChild(btn(p.open ? 'Stop taking photos' : 'Take photos again', 'outline', function () { send(p.open ? { t: 'photos', open: false } : { t: 'photos', prompt: p.prompt }); }));
+      var ul = el('ul', 'open-photos-grid');
+      leaderPhotos.forEach(function (it, n) {
+        var li = el('li'), img = document.createElement('img');
+        img.src = it.data; img.alt = 'Photo ' + (n + 1) + (it.name ? ' from ' + it.name : '');
+        li.appendChild(img);
+        if (it.name) li.appendChild(el('span', 'small', it.name));
+        var on = photoPick.indexOf(it.id) >= 0;
+        var pick = btn(on ? 'Chosen' : 'Choose', 'outline small', function () {
+          photoPick = on ? photoPick.filter(function (x) { return x !== it.id; }) : photoPick.concat([it.id]).slice(-PL.LIMITS.grid);
+          nowKey = null; drawNow();
+        });
+        pick.setAttribute('aria-pressed', String(on));
+        li.appendChild(pick);
+        li.appendChild(btn('Show', 'outline small', function () { send({ t: 'photoShow', ids: [it.id] }); }));
+        li.appendChild(btn('Remove', 'text small', function () { send({ t: 'photoRemove', id: it.id }); }));
+        ul.appendChild(li);
+      });
+      if (leaderPhotos.length) sec.appendChild(ul);
+      if (photoPick.length > 1) sec.appendChild(btn('Show ' + photoPick.length + ' together', 'outline', function () { send({ t: 'photoShow', ids: photoPick }); }, { icon: 'projector-screen' }));
+      if (p.shown) sec.appendChild(btn('Take down', 'outline', function () { send({ t: 'photoShow', ids: [] }); }));
+      if (leaderPhotos.length) {
+        sec.appendChild(btn('Save to my Drive', 'outline', savePhotos));
+        sec.appendChild(btn('Download a zip', 'outline', downloadPhotos));
+      }
+      var note = el('p', 'small', photoNote); note.setAttribute('role', 'status'); sec.appendChild(note);
+      sec.appendChild(btn('Clear the photos', 'text', function () { send({ t: 'photosClear' }); }));
+      box.appendChild(sec);
+    }
+    function savePhotos() {
+      var D = window.MyDrive, PL = window.PhotoLib;
+      if (!D || !D.photos || !PL || !leaderPhotos.length) return;
+      photoNote = 'Saving'; nowKey = null; drawNow();
+      D.connect().then(function (token) {
+        var list = PL.files(leaderPhotos).map(function (f) { return { name: f.name, blob: new Blob([f.bytes], { type: 'image/jpeg' }) }; });
+        return D.photos(token, list, 'Photo to the board ' + new Date().toISOString().slice(0, 10));
+      }).then(function (r) { photoNote = 'Saved ' + L.counted(r.count, 'photo', 'photos') + ' in your Drive.'; nowKey = null; drawNow(); }, function (e) { photoNote = e.message; nowKey = null; drawNow(); });
+    }
+    function downloadPhotos() {
+      var PL = window.PhotoLib;
+      if (!PL || !leaderPhotos.length) return;
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([PL.zip(PL.files(leaderPhotos))], { type: 'application/zip' }));
+      a.download = 'photo-to-the-board.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    }
+    // A photo a phone took, shrunk on the phone before anything is sent.
+    function decodePhoto(file) {
+      function viaImage() {
+        return new Promise(function (resolve, reject) {
+          var url = URL.createObjectURL(file), img = new Image();
+          img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
+          img.src = url;
+        });
+      }
+      return window.createImageBitmap ? createImageBitmap(file, { imageOrientation: 'from-image' }).catch(viaImage) : viaImage();
+    }
+    function sendPhoto(file) {
+      var PL = window.PhotoLib;
+      if (!PL) return;
+      photoBusy = true; photoNote = ''; nowKey = null; drawNow();
+      var src = null;
+      function failed() { photoBusy = false; photoNote = 'That photo could not be used.'; nowKey = null; drawNow(); }
+      PL.fit(function (edge, q) {
+        return (src || (src = decodePhoto(file))).then(function (img) {
+          var d = PL.scale(img.width, img.height, edge), c = document.createElement('canvas');
+          c.width = d.w; c.height = d.h;
+          c.getContext('2d').drawImage(img, 0, 0, d.w, d.h);
+          return c.toDataURL('image/jpeg', q);
+        });
+      }).then(function (data) { if (!data) return failed(); send({ t: 'photo', data: data }); }, failed);
+    }
+    // One big button, and one fact: only the leader sees the photo.
+    function photoCard(pane) {
+      var PL = window.PhotoLib, p = room.photos;
+      var card = el('section', 'room-photo');
+      card.setAttribute('aria-label', 'Photo to the board');
+      if (p.prompt) card.appendChild(el('h2', null, p.prompt));
+      if (PL && myPhotos < PL.LIMITS.each) {
+        var word = myPhotos ? 'Take another photo' : 'Take a photo';
+        var pick = el('label', PC.spec({ label: word, variant: 'primary', icon: 'image' }).cls + ' file-pick room-photo-pick');
+        pick.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="' + PC.SPRITE + 'image"/></svg>';
+        pick.appendChild(el('span', 'ctl-label', word));
+        var input = el('input'); input.type = 'file'; input.accept = 'image/*'; input.setAttribute('capture', 'environment');
+        input.addEventListener('change', function () { var f = input.files && input.files[0]; input.value = ''; if (f) sendPhoto(f); });
+        pick.appendChild(input);
+        card.appendChild(pick);
+      }
+      var line = el('p', 'small', photoBusy ? 'Sending' : photoNote || (myPhotos ? 'Sent to the leader.' : ''));
+      line.setAttribute('role', 'status');
+      card.appendChild(line);
+      card.appendChild(el('p', 'small', 'Only the leader sees your photo.'));
+      pane.appendChild(card);
     }
     // A calm full screen on a phone: one word for Look up, or the prompt and
     // a quiet count for Turn to your neighbor. It draws itself again from a
@@ -2042,6 +2162,7 @@
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
       if (attendee() && !nameSettled()) { nameMoment(pane, function () { nowKey = null; drawNow(); }); return; }
+      if (attendee() && room.photos && room.photos.open) { photoCard(pane); return; }
       if (yoursName) {
         yoursName.hidden = !!(o.stageHere && !client.name());
         drawYoursName();
