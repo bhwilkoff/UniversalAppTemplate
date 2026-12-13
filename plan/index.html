@@ -128,13 +128,17 @@
     <span class="plan-run-sub plan-run-note">Or in Zoom, open Human Shaped and press the button with this session&rsquo;s name.</span>
   </div>
 
-  <!-- Live presentation: pressing the button makes the room and opens the
-       projector; this menu holds the leader controls, and the projector again,
-       so no message at the page's corner is ever the way to reach them. -->
+  <!-- Live presentation: the button only opens this menu, like Meet's and
+       Zoom's. Open the projector makes the room; the controls and pairing
+       wait for it. -->
   <div class="plan-run-menu" id="plan-live-menu" popover>
-    <button class="plan-run-new" type="button" data-plan-live-controls disabled>
+    <button class="plan-run-new" type="button" data-plan-live-projector>
+      <span class="plan-run-title">Open the projector</span>
+      <span class="plan-run-sub">Starts the room. Drag the window to the screen the room sees.</span>
+    </button>
+      <button class="plan-run-new" type="button" data-plan-live-controls disabled>
       <span class="plan-run-title">Open the leader controls</span>
-      <span class="plan-run-sub" data-plan-live-said>Press the audience icon to get the room ready.</span>
+      <span class="plan-run-sub" data-plan-live-said>Open the projector first.</span>
     </button>
     <button class="plan-run-new" type="button" data-plan-live-pair disabled>
       <span class="plan-run-title">Pair a phone</span>
@@ -145,11 +149,7 @@
       <p class="plan-run-sub" data-plan-live-link></p>
       <button class="btn-secondary small" type="button" data-plan-live-pair-done>Done</button>
     </div>
-    <button class="plan-run-new" type="button" data-plan-live-projector disabled>
-      <span class="plan-run-title">Open the projector again</span>
-      <span class="plan-run-sub">Drag it to the screen the room sees.</span>
-    </button>
-  </div>
+</div>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
   <script src="/assets/panel-controls.js?v=202612131mgl" defer></script>
@@ -175,6 +175,6 @@
   <script src="/assets/run-record.js?v=202612131i07" defer></script>
   <script src="/assets/prework-lib.js?v=20261209e4" defer></script>
   <script src="/assets/plan-calendar.js?v=20261209e1g" defer></script>
-  <script src="/assets/plan.js?v=202612131jcu" defer></script>
+  <script src="/assets/plan.js?v=202612131tw1" defer></script>
 </body>
 </html>

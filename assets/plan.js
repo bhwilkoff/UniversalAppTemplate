@@ -1695,9 +1695,9 @@
   // drag to the screen, and the leader's controls in another. The key stays in
   // this closure and the controls' address after the # (no browser sends that
   // to a server); it is never posted, logged, or put in a query.
-  var liveRoom = null, liveMenu = $('#plan-live-menu');
+  var liveRoom = null, liveBusy = false, liveMenu = $('#plan-live-menu');
   function liveSay(t) { var l = liveMenu && liveMenu.querySelector('[data-plan-live-said]'); if (l) l.textContent = t; }
-  function liveEnable(on) { if (liveMenu) liveMenu.querySelectorAll('button').forEach(function (b) { b.disabled = !on; }); }
+  function liveEnable(on) { if (liveMenu) liveMenu.querySelectorAll('[data-plan-live-controls], [data-plan-live-pair]').forEach(function (b) { b.disabled = !on; }); }
   if (liveMenu) {
     liveMenu.addEventListener('toggle', function (ev) {
       if (ev.newState !== 'open') return;
@@ -1706,7 +1706,7 @@
       liveMenu.style.right = Math.max(16, Math.round(window.innerWidth - r.right)) + 'px';
     });
     liveMenu.querySelector('[data-plan-live-controls]').addEventListener('click', function () { if (liveRoom) window.open(liveRoom.controls, 'hs-room-controls'); });
-    liveMenu.querySelector('[data-plan-live-projector]').addEventListener('click', function () { if (liveRoom) window.open(liveRoom.projector, 'hs-room-projector'); });
+    liveMenu.querySelector('[data-plan-live-projector]').addEventListener('click', function () { if (liveRoom) window.open(liveRoom.projector, 'hs-room-projector'); else runLive(); });
     liveMenu.querySelector('[data-plan-live-pair]').addEventListener('click', livePair);
     liveMenu.querySelector('[data-plan-live-pair-done]').addEventListener('click', function () { livePairEnd(); });
   }
@@ -1753,28 +1753,25 @@
     ws.onerror = function () { said.textContent = 'It did not work. Try again.'; livePairEnd(); };
   }
   function runLive() {
-    if (liveRoom || (liveMenu && liveMenu.querySelector('[data-plan-live-controls]').dataset.busy)) return;
+    if (liveRoom || liveBusy) return;
     var R = window.RoomLib;
     if (!R || !window.crypto || !crypto.subtle) return liveSay('This browser cannot run a live presentation. Try a current Chrome, Safari, or Firefox.');
     clearTimeout(timer); saveNow();
-    var code = R.newRoomCode(), key = R.hostKey(), bx = screenBox(), busy = liveMenu.querySelector('[data-plan-live-controls]');
-    busy.dataset.busy = '1'; liveSay('Getting your live presentation ready…');
+    var code = R.newRoomCode(), key = R.hostKey(), bx = screenBox();
+    liveBusy = true; liveSay('Getting your live presentation ready…');
     var proj = window.open('', 'hs-room-projector', 'popup,width=' + Math.min(bx.w, 960) + ',height=' + Math.min(bx.h, 600) + ',left=' + bx.x + ',top=' + bx.y);
-    var ctl = window.open('', 'hs-room-controls');
-    if (!proj) { if (ctl) ctl.close(); delete busy.dataset.busy; return liveSay('Your browser blocked the projector window. Allow pop-ups for humanshaped.org and press the audience icon again.'); }
+    if (!proj) { liveBusy = false; return liveSay('Your browser blocked the projector window. Allow pop-ups for humanshaped.org and press the audience icon again.'); }
     R.keyHash(key).then(function (h) {
       return fetch(ROOMS + '/room/' + code + '/ready', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: R.inRoomBody(Merge.planOf(whole()), { id: fileId || '', name: sessionTitle() }, h) })
         .then(function (r) { if (!r.ok) throw new Error('The room could not be made ready. Try again.'); });
     }).then(function () {
       liveRoom = { code: code, key: key, projector: R.projectorUrl(location.origin, code), controls: R.roomLink(location.origin, code) + '#lead=' + key };
       proj.location.href = liveRoom.projector;
-      if (ctl) ctl.location.href = liveRoom.controls;
-      delete busy.dataset.busy; liveEnable(true);
-      liveSay(ctl ? 'Open in its own window. Pair your phone from there to run it from your hand.' : 'Your own page to run it, or to pair your phone.');
+      liveBusy = false; liveEnable(true);
+      liveSay('Your own page to run it from this screen.');
       token().then(function (t) { return D.markRun(t, fileId); }).then(null, function () {});
-    }, function (e) { try { proj.close(); if (ctl) ctl.close(); } catch (x) {} delete busy.dataset.busy; liveSay((e && e.message) || 'The room could not be made ready. Try again.'); });
+    }, function (e) { try { proj.close(); } catch (x) {} liveBusy = false; liveSay((e && e.message) || 'The room could not be made ready. Try again.'); });
   }
-  $('[data-plan-live]').addEventListener('click', runLive);
   $('[data-plan-run-have]').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var code = codeOf(($('[data-plan-run-code]').value || '').toLowerCase());

@@ -72,7 +72,8 @@ test('plan.js and the page: the button, the library, and Meet and Zoom as they w
     assert.match(html, /data-plan-run-zoom popovertarget="plan-zoom-menu"/);
   assert.match(plan, /function prepare\(code\) \{[^}]*JSON\.stringify\(\{ session: Merge\.planOf\(whole\(\)\), file: \{ id: fileId \|\| '', name: sessionTitle\(\) \} \}\)/, 'Meet\'s ready body has no key, hash, or in-person mark');
   assert.ok(!/keyHash|inperson/.test(plan.slice(plan.indexOf('function prepare(code)'), plan.indexOf('function codeOf'))));
-  assert.match(plan, /\$\('\[data-plan-live\]'\)\.addEventListener\('click', runLive\)/);
+  assert.ok(!/\$\('\[data-plan-live\]'\)\.addEventListener/.test(plan), 'the audience icon only opens its menu, like Meet\'s');
+  assert.match(plan, /data-plan-live-projector\]'\)\.addEventListener\('click', function \(\) \{ if \(liveRoom\) window\.open\(liveRoom\.projector, 'hs-room-projector'\); else runLive\(\); \}\)/);
 });
 
 test('the Meet button shows the official mark, unmodified and no larger than the Zoom icon', async () => {
