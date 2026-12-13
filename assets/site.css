@@ -5064,6 +5064,37 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .in-room .open-photos-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--space-2); }
 .in-room .open-photos-grid li { display: grid; gap: var(--space-1); align-content: start; }
 .in-room .open-photos-grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface); }
+/* A table group: its mark, its shape, and one wide field with a button that says what it does. */
+.in-room .room-table { justify-items: stretch; }
+.in-room .room-table > p, .in-room .room-table > svg { justify-self: center; }
+.in-room .room-table-shape { width: clamp(3.5rem, 22vw, 6rem); height: auto; fill: currentColor; }
+.in-room .room-table .open-add { width: 100%; grid-template-columns: minmax(0, 1fr); }
+.in-room .room-table .open-add input { width: 100%; box-sizing: border-box; min-height: var(--tap); font-size: var(--field-font); color: var(--ink); background: var(--paper); }
+.in-room .room-table .open-add .ctl { width: 100%; min-height: var(--tap); color: var(--accent); background: var(--paper); border-color: var(--paper); }
+/* The reaction control: one quiet icon until it is opened. */
+.in-room .moment-react > summary.moment-react-icon { display: grid; place-items: center; width: var(--tap); height: var(--tap); min-height: var(--tap); margin-left: auto; padding: 0; border-radius: 50%; color: var(--muted); background: transparent; }
+.in-room .moment-react-icon svg { width: 28px; height: 28px; fill: currentColor; }
+.in-room .moment-react-icon svg + svg { display: none; }
+.in-room .moment-react[open] > .moment-react-icon { color: var(--on-ink); background: var(--accent); border-color: var(--accent); }
+.in-room .moment-react[open] > .moment-react-icon svg:first-child { display: none; }
+.in-room .moment-react[open] > .moment-react-icon svg + svg { display: block; }
+/* The leader's trace of the room's reactions over time. */
+.in-room .open-pulse-card { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--edge); border-radius: var(--radius-md); }
+.in-room .open-pulse-moment { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.in-room .open-pulse-trace, .in-room .pulse-trace { position: relative; }
+.in-room .open-pulse-trace .pulse-svg { display: block; width: 100%; height: auto; }
+.in-room .pulse-svg * { vector-effect: non-scaling-stroke; }
+.in-room .pulse-cur { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: none; }
+.in-room .pulse-zero { stroke: var(--edge); stroke-width: 2; stroke-dasharray: 10 8; }
+.in-room .pulse-line { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.in-room .pulse-bar { stroke: var(--edge); stroke-width: 3; }
+.in-room .pulse-mark { stroke: var(--edge); stroke-width: 1; stroke-dasharray: 3 6; }
+.in-room .pulse-now { stroke: var(--accent); stroke-width: 2; }
+.in-room .room-table-notes .ctl { color: inherit; }
+.in-room .pulse-end { position: absolute; left: 2%; padding: 0 var(--space-1); font-size: 14px; line-height: 20px; color: var(--muted); background: var(--paper); }
+.in-room .pulse-end.is-top { top: 0; }
+.in-room .pulse-end.is-bottom { bottom: 0; }
+.in-room .open-pulse-emoji { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 18px; }
 /* END touch-first in-person audience */
 
 /* The moves only a room in person allows (research/inroom). Look up and Turn

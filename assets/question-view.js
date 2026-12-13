@@ -301,7 +301,7 @@
     } else if (kind === 'dot') {
       var placed = draft && draft.dots ? draft.dots : given && Array.isArray(given.value) ? given.value : [];
       var max = L.dotCount(check.points);
-      form.appendChild(el('p', 'small', max > 1 ? 'Press the picture to place up to ' + max + ' dots. Press again to move the nearest.' : 'Press the picture to place your dot. Press again to move it.'));
+      form.appendChild(el('p', 'small', (touchy() ? 'Tap' : 'Press') + (max > 1 ? ' the picture to place up to ' + max + ' dots. ' + (touchy() ? 'Tap' : 'Press') + ' again to move the nearest.' : ' the picture to place your dot. ' + (touchy() ? 'Tap' : 'Press') + ' again to move it.')));
       var pic = opts.field || {};
       var field = dotField({ svg: pic.svg, url: pic.url, alt: pic.alt, mine: placed, all: othersNow(), max: max, onChange: function (d) { placed = d; keep({ dots: d }); } });
       form.appendChild(field.el);
@@ -741,7 +741,7 @@
         if (!r.width || !r.height) return null;
         return [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
       };
-      var touch = touchy(), drawing = !touch, pointer = null;
+      var touch = touchy(), drawing = true, pointer = null;
       pic.addEventListener('pointerdown', function (ev) {
         if (ev.button > 0) return;
         // On the audience's own device: only while Draw is on, and only the first finger.
@@ -778,13 +778,15 @@
         var bar = el('div', 'mark-tools'), toggle, undo, clear;
         var sync = function () { undo.disabled = clear.disabled = !mine.length; };
         var changed = function () { o.onChange(mine.map(function (m) { return { pts: m.pts.slice() }; })); };
-        toggle = btn('Draw', 'tonal', function () {
+        // Drawing starts on, so the first stroke is a stroke; Done puts the finger back to scrolling.
+        toggle = btn('Done', 'tonal', function () {
           drawing = !drawing;
           box.classList.toggle('is-drawing-on', drawing);
           PC.relabel(toggle, drawing ? 'Done' : 'Draw', { icon: drawing ? 'check' : 'pencil-simple' });
           toggle.setAttribute('aria-pressed', String(drawing));
-        }, { icon: 'pencil-simple' });
-        toggle.setAttribute('aria-pressed', 'false');
+        }, { icon: 'check' });
+        box.classList.add('is-drawing-on');
+        toggle.setAttribute('aria-pressed', 'true');
         var back = function () { if (!mine.length) return; mine = mine.slice(0, -1); draw(); changed(); };
         undo = btn('Undo', 'outline', back, { icon: 'arrow-counter-clockwise' });
         clear = btn('Clear my marks', 'text', function () { mine = []; draw(); changed(); }, { icon: 'eraser' });

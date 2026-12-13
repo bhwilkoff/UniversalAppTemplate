@@ -4,11 +4,11 @@
 // this device's own storage and builds a file.
 (function (root) {
   var NAME = 'hs-page:';
-  function blank(code) { return { v: 1, code: String(code || ''), title: '', questions: [], ideas: [], workbooks: [] }; }
+  function blank(code) { return { v: 1, code: String(code || ''), title: '', questions: [], ideas: [], workbooks: [], reacts: [] }; }
   function line(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); }
 
   function load(store, code) {
-    try { var r = JSON.parse(store.getItem(NAME + code)); if (r && r.v === 1) return r; } catch (e) { /* none yet */ }
+    try { var r = JSON.parse(store.getItem(NAME + code)); if (r && r.v === 1) { if (!Array.isArray(r.reacts)) r.reacts = []; return r; } } catch (e) { /* none yet */ }
     return blank(code);
   }
   function save(store, rec) { try { store.setItem(NAME + rec.code, JSON.stringify(rec)); return true; } catch (e) { return false; } }
@@ -44,7 +44,20 @@
     rec.title = t;
     return true;
   }
-  function isEmpty(rec) { return !rec.questions.length && !rec.ideas.length && !rec.workbooks.length; }
+  // This person's own reactions to a moment (a slide, a question): which emoji and how many
+  // times, and where they last stood. Theirs alone; nothing about anyone else is kept.
+  // kind: 'e' an emoji (id its words), 's' Agree, Not sure, or Disagree (again to take it back).
+  function noteReact(rec, key, label, kind, id) {
+    key = line(key, 80);
+    if (!key || (kind !== 'e' && kind !== 's')) return false;
+    var e = rec.reacts.filter(function (x) { return x.key === key; })[0];
+    if (!e) { e = { key: key, label: line(label, 120), e: {}, stance: '' }; rec.reacts.push(e); if (rec.reacts.length > 200) rec.reacts.shift(); }
+    if (label && !e.label) e.label = line(label, 120);
+    if (kind === 'e') { id = line(id, 20); e.e[id] = (e.e[id] || 0) + 1; }
+    else e.stance = e.stance === id ? '' : line(id, 12);
+    return true;
+  }
+  function isEmpty(rec) { return !rec.questions.length && !rec.ideas.length && !rec.workbooks.length && !(rec.reacts || []).length; }
 
   function quote(s) { return String(s).split(/\r?\n/).map(function (l) { return '> ' + l; }).join('\n'); }
   function said(e, a) {
@@ -81,6 +94,16 @@
         } else if (one) out.push('- ' + one);
         out.push('');
       });
+    }
+    if ((rec.reacts || []).length) {
+      out.push('## Your reactions', '');
+      rec.reacts.forEach(function (r) {
+        var bits = [];
+        if (r.stance) bits.push({ agree: 'Agree', unsure: 'Not sure', disagree: 'Disagree' }[r.stance] || r.stance);
+        Object.keys(r.e || {}).forEach(function (k) { bits.push(k + (r.e[k] > 1 ? ' ' + r.e[k] + ' times' : '')); });
+        out.push('- ' + (r.label || r.key) + ': ' + (bits.join(', ') || 'none'));
+      });
+      out.push('');
     }
     if (rec.ideas.length) {
       out.push('## Ideas you proposed', '');
@@ -122,7 +145,7 @@
     } catch (e) { return { how: 'blocked' }; }
   }
 
-  var lib = { NAME: NAME, blank: blank, load: load, save: save, noteAnswer: noteAnswer, noteIdea: noteIdea, noteWorkbook: noteWorkbook, noteTitle: noteTitle, isEmpty: isEmpty, toMarkdown: toMarkdown, fileName: fileName, give: give };
+  var lib = { NAME: NAME, blank: blank, load: load, save: save, noteAnswer: noteAnswer, noteIdea: noteIdea, noteWorkbook: noteWorkbook, noteTitle: noteTitle, noteReact: noteReact, isEmpty: isEmpty, toMarkdown: toMarkdown, fileName: fileName, give: give };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.MyPage = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

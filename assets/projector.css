@@ -172,3 +172,23 @@ body[data-projector] .stage-photos-grid[data-count="1"] { grid-template-columns:
 body[data-projector] .stage-photos-grid[data-count="2"], body[data-projector] .stage-photos-grid[data-count="3"], body[data-projector] .stage-photos-grid[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 body[data-projector] .stage-photos-grid li { min-height: 0; min-width: 0; display: grid; }
 body[data-projector] .stage-photos-grid img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: var(--card); border: calc(var(--u) * 0.15) solid var(--ink); }
+
+/* The pulse: how the room is reacting, over the last minutes, only when the leader puts it up.
+   One thick line, Agree above the dashed middle and Disagree below it in words, the moment named. */
+body[data-projector] .stage-pulse:not([hidden]) { position: fixed; left: 5vw; right: 5vw; bottom: 4vh; height: 25vh; z-index: 6; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); column-gap: calc(var(--u) * 2); padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2); background: var(--card); border: calc(var(--u) * 0.2) solid var(--ink); }
+body[data-projector] .stage-pulse-moment { grid-column: 1 / -1; margin: 0; font-size: calc(var(--u) * 2); font-weight: 680; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body[data-projector] .stage-pulse-trace { position: relative; min-height: 0; }
+body[data-projector] .stage-pulse-trace .pulse-svg { display: block; width: 100%; height: 100%; }
+body[data-projector] .stage-pulse-emoji { list-style: none; margin: 0; padding: 0; display: grid; align-content: center; gap: calc(var(--u) * 0.4); font-size: calc(var(--u) * 2.4); font-weight: 680; color: var(--ink); }
+body[data-projector] .pulse-svg * { vector-effect: non-scaling-stroke; }
+body[data-projector] .pulse-cur { fill: var(--pj-track); stroke: none; }
+body[data-projector] .pulse-line { fill: none; stroke: var(--pj-first); stroke-width: calc(var(--u) * 0.55); stroke-linecap: round; stroke-linejoin: round; }
+body[data-projector] .pulse-zero { stroke: var(--ink); stroke-width: calc(var(--u) * 0.15); stroke-dasharray: 12 9; }
+body[data-projector] .pulse-bar { stroke: var(--pj-second); stroke-width: calc(var(--u) * 0.3); }
+body[data-projector] .pulse-mark { stroke: var(--ink); stroke-width: calc(var(--u) * 0.1); stroke-dasharray: 4 8; }
+body[data-projector] .pulse-now { stroke: var(--ink); stroke-width: calc(var(--u) * 0.2); }
+body[data-projector] .pulse-end { position: absolute; left: 0; padding: 0 calc(var(--u) * 0.5); font-size: var(--pj-body); font-weight: 680; line-height: 1.2; color: var(--ink); background: var(--card); }
+body[data-projector] .pulse-end.is-top { top: 0; }
+body[data-projector] .pulse-end.is-bottom { bottom: 0; }
+body[data-projector] .has-pulse .stage-ready:not([hidden]), body[data-projector] .has-pulse .open-board:not([hidden]) { padding: 5vh 5vw 32vh; }
+body[data-projector] .has-pulse .stage-slide:not([hidden]) { inset: 5vh 5vw 32vh; }

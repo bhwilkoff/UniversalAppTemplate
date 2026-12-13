@@ -129,6 +129,19 @@
     });
   }
 
+  // The room's reactions, counts only: Agree, Disagree, Not sure, and each emoji, for the
+  // whole session and for each moment. Nothing here names or identifies a person.
+  function n0(v) { v = Math.floor(Number(v)); return v > 0 && v < 1e6 ? v : 0; }
+  function counts(c) {
+    var o = { a: n0(c.a), d: n0(c.d), u: n0(c.u), e: {} };
+    Object.keys(c.e || {}).slice(0, 12).forEach(function (k) { var n = n0(c.e[k]); if (n) o.e[String(k).slice(0, 20)] = n; });
+    return o;
+  }
+  function pulse(p) {
+    if (!p || !Array.isArray(p.moments) || !p.moments.length) return null;
+    return { whole: counts(p.whole || {}), moments: p.moments.slice(0, 80).map(function (m) { return Object.assign({ label: clip(m.label, 80) }, counts(m)); }) };
+  }
+
   function observe(rec, s, now) {
     var room = s && s.room;
     if (!rec || !room || !room.on) return rec;
@@ -138,6 +151,8 @@
     var part = s.part, last = rec.parts[rec.parts.length - 1];
     if (part && part.i != null && (!last || last.i !== part.i)) rec.parts.push({ m: m, i: part.i, title: clip(part.title, 120), kind: part.kind || '' });
     if (room.question) ask(rec, room.question, room, s.words, m);
+    // The room's reactions as counts, per moment and for the whole session, with no names.
+    if (s.pulse) { var pr = pulse(s.pulse); if (pr) rec.pulse = pr; }
     board(rec, room, m);
     breakout(rec, room, s.rooms, now, m);
     ((s.works && s.works.works) || []).forEach(function (w) {

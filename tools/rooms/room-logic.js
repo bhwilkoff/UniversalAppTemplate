@@ -490,6 +490,46 @@ function neighborPublic(room, now) {
   return n && n.endsAt > now ? { prompt: n.prompt, endsAt: n.endsAt, seconds: n.seconds } : null;
 }
 
+// The pulse (research/inroom, PLAN.md 0c): what a room in person feels about
+// each moment, as counts only. A reaction or a stance is added to the moment
+// on now and to a five-second bucket, and no person is named or counted twice
+// by anything kept here. It is kept only while the leader has reactions or
+// Agree and Disagree on, only in a room in person, and within these caps.
+export const PULSE = { bucketMs: 5000, buckets: 400, moments: 80 };
+// The moment a room is on: a question, a slide, or whatever else the stage shows.
+export function momentOf(room) {
+  const q = room.question;
+  if (room.show === 'question' && q) return { k: 'q:' + (q.of || q.id), label: line(q.prompt, 80) || 'Question' };
+  if (room.show === 'slides') return { k: 's:' + room.shown, label: 'Slide ' + (Number(room.shown) + 1) };
+  return { k: 'm:' + room.show, label: String(room.show || 'welcome').replace(/^./, (c) => c.toUpperCase()) };
+}
+export function pulseOn(room, opts) { return !!(opts && opts.inperson === true && (room.reactsOpen === true || room.stancesOpen === true)); }
+// kind: 'a' agree, 'd' disagree, 'u' not sure, 'e' an emoji (id in what).
+export function notePulse(room, kind, what, now) {
+  if (!(kind === 'a' || kind === 'd' || kind === 'u' || (kind === 'e' && REACTIONS.includes(what)))) return;
+  const p = room.pulse = room.pulse || { v: 0, moments: [], buckets: [] };
+  const mo = momentOf(room);
+  let i = p.moments.findIndex((x) => x.k === mo.k);
+  if (i < 0) {
+    p.moments.push({ k: mo.k, label: mo.label, a: 0, d: 0, u: 0, e: {} });
+    if (p.moments.length > PULSE.moments) { p.moments.shift(); p.buckets = p.buckets.filter((b) => b.m > 0).map((b) => Object.assign({}, b, { m: b.m - 1 })); }
+    i = p.moments.length - 1;
+  }
+  const m = p.moments[i], bi = Math.floor(now / PULSE.bucketMs);
+  let b = p.buckets[p.buckets.length - 1];
+  if (!b || b.b !== bi || b.m !== i) { b = { b: bi, m: i, a: 0, d: 0, e: {} }; p.buckets.push(b); if (p.buckets.length > PULSE.buckets) p.buckets.shift(); }
+  if (kind === 'e') { if (!REACTIONS.includes(what)) return; m.e[what] = (m.e[what] || 0) + 1; b.e[what] = (b.e[what] || 0) + 1; }
+  else if (kind === 'a' || kind === 'd') { m[kind] += 1; b[kind] += 1; }
+  else if (kind === 'u') m.u += 1;
+  p.v += 1;
+}
+// What the leader (and, when asked, the projector) is sent: counts and the moment on now.
+export function pulsePublic(room, now) {
+  const p = room.pulse;
+  if (!p || !p.moments.length) return null;
+  return { v: p.v, now: Math.floor(now / PULSE.bucketMs), cur: momentOf(room).k, bucketMs: PULSE.bucketMs, moments: p.moments.map((x) => ({ k: x.k, label: x.label, a: x.a, d: x.d, u: x.u, e: Object.assign({}, x.e) })), buckets: p.buckets.map((x) => ({ b: x.b, m: x.m, a: x.a, d: x.d, e: Object.assign({}, x.e) })) };
+}
+
 export function stanceCounts(room) {
   const out = { agree: 0, unsure: 0, disagree: 0, total: 0 };
   Object.values(room.stances).forEach((s) => { if (STANCES.includes(s)) { out[s] += 1; out.total += 1; } });
@@ -515,6 +555,8 @@ export function publicRoom(room, here, now) {
     summary: summary(room),
     ...(firstPublic(room) ? { first: firstPublic(room) } : {}),
     ...(room.calm === true ? { calm: true } : {}),
+    ...(room.pulseShow === true ? { pulseShow: true } : {}),
+    ...(room.reactsOpen === true || room.stancesOpen === true ? { moment: momentOf(room) } : {}),
     ...(room.tables ? { tables: tablesPublic(room) } : {}),
     ...(room.photos ? { photos: photosPublic(room) } : {}),
     ...(neighborPublic(room, now == null ? Date.now() : now) ? { neighbor: neighborPublic(room, now == null ? Date.now() : now) } : {}),
@@ -686,7 +728,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'photos', 'photoShow', 'photoRemove', 'photosClear']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'photos', 'photoShow', 'photoRemove', 'photosClear']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -711,6 +753,8 @@ export function apply(room, who, m, now, opts) {
       room.purpose = line(m.purpose, 300);
       room.when = whenOf(m.when);
       room.keeps = m.keeps === true;
+      // The session file's own choice: attendees react only when it says so.
+      if (opts.inperson === true) room.reactsOpen = m.reactions === true;
       return { room: true };
     }
     case 'claim': {
@@ -1049,8 +1093,12 @@ export function apply(room, who, m, now, opts) {
       return { room: true };
     }
     case 'stance':
+      if (opts.inperson === true && room.stancesOpen !== true) return {};
       if (m.stance == null) delete room.stances[who.pid];
-      else if (STANCES.includes(m.stance)) { if (room.stances[who.pid] === m.stance) delete room.stances[who.pid]; else room.stances[who.pid] = m.stance; }
+      else if (STANCES.includes(m.stance)) {
+        if (room.stances[who.pid] === m.stance) delete room.stances[who.pid];
+        else { room.stances[who.pid] = m.stance; if (pulseOn(room, opts)) { notePulse(room, m.stance === 'agree' ? 'a' : m.stance === 'disagree' ? 'd' : 'u', null, now); return { room: true, pulse: true }; } }
+      }
       return { room: true };
     // A cohort's leader opens and closes stances, and each opening starts at zero.
     case 'stances':
@@ -1059,6 +1107,10 @@ export function apply(room, who, m, now, opts) {
     // The emoji row is the leader's to turn on; it starts off (Ben, December 12, 2026).
     case 'reactions':
       room.reactsOpen = m.open === true;
+      return { room: true };
+    // The leader chooses whether the projector shows the pulse; the leader always sees it.
+    case 'pulseShow':
+      room.pulseShow = m.on === true;
       return { room: true };
     // Show your work: the host asks, each person offers one address (again
     // to change it, empty to take it back), and the host puts one on the stage.

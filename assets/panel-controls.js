@@ -24,7 +24,7 @@
 // A verb keeps one icon everywhere (ICONS below), so "Take it down" looks the
 // same in every card. Tested in tools/test/panel-controls.test.mjs.
 (function (root) {
-  var SPRITE = '/assets/icons.svg?v=20261204iv#';
+  var SPRITE = '/assets/icons.svg?v=20261212sm#';
 
   // One icon per verb, by the button's words.
   var ICONS = {

@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, photoItem, photosShown } from './room-logic.js';
+import { apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, photoItem, photosShown, notePulse, pulsePublic, pulseOn } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -439,6 +439,7 @@ export class Room extends DurableObject {
     this.hadTables = !!tablesHost;
     this.sendTables();
     this.sendPhotos();
+    this.sendPulse();
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
@@ -474,6 +475,28 @@ export class Room extends DurableObject {
       try { s.ws.send(body); } catch (e) { /* it has gone */ }
     });
     for (const k of [...this.tableSent.keys()]) if (!live.has(k) || !on) this.tableSent.delete(k);
+  }
+  // The pulse (room in person): counts only, to the leader's devices and, when the
+  // leader has turned it on, to the projector. Sent when it changes; a projector
+  // told to hide it is sent nothing once.
+  sendPulse() {
+    if (!(this.seal && this.seal.inperson)) return;
+    if (!this.pulseSent) this.pulseSent = new WeakMap();
+    const pub = pulsePublic(this.room, Date.now());
+    const body = pub ? JSON.stringify({ t: 'pulse', pulse: pub }) : null, none = JSON.stringify({ t: 'pulse', pulse: null });
+    this.sockets().forEach((s) => {
+      const proj = s.who.role === 'projector';
+      if (!proj && !this.isHostSocket(s.who)) return;
+      const out = proj && this.room.pulseShow !== true ? null : body;
+      const key = out ? String(pub.v) + '|' + pub.cur : 'none';
+      if (this.pulseSent.get(s.ws) === key || (!out && !this.pulseSent.has(s.ws))) return;
+      this.pulseSent.set(s.ws, key);
+      try { s.ws.send(out || none); } catch (e) { /* it has gone */ }
+    });
+  }
+  pulseSoon() {
+    if (this.pulseTimer) return;
+    this.pulseTimer = setTimeout(() => { this.pulseTimer = null; this.sendPulse(); }, 1000);
   }
   // Photo to the board (room in person): each new photo goes to the leader's
   // devices alone, with the sender's name; the projector is sent only the
@@ -639,6 +662,7 @@ export class Room extends DurableObject {
     if (m.t === 'react') {
       if (!REACTIONS.includes(m.r)) return;
       if (this.seal && this.seal.inperson && this.room.reactsOpen !== true) return;
+      if (pulseOn(this.room, { inperson: !!(this.seal && this.seal.inperson) })) { notePulse(this.room, 'e', m.r, Date.now()); this.pulseSoon(); }
       this.floats.push({ r: m.r, n: me.name && !(this.seal && this.seal.inperson) ? me.name.split(' ')[0].slice(0, 24) : null });
       if (!this.floatTimer) this.floatTimer = setTimeout(() => {
         this.floatTimer = null;

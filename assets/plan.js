@@ -101,6 +101,8 @@
     var items = window.PreworkLib ? window.PreworkLib.clean(a.items) : [];
     // Kept only when there are some, so a file from before them reads as unchanged.
     if (items.length) out.items = items;
+    // Kept only when on, so a file from before it reads as unchanged.
+    if (a.reactions === true) out.reactions = true;
     ['purpose', 'who', 'good'].forEach(function (k) { var t = String(a[k] || ''); if (t.trim()) out[k] = t.slice(0, k === 'who' ? 200 : 600); });
     return out;
   }
@@ -1184,6 +1186,11 @@
     bf.appendChild(el('span', 'plan-label', 'Before you come')); bf.appendChild(bt); bf.appendChild(preworkItems(a));
     box.appendChild(bf);
     box.appendChild(optional(field('Good to know', text(a.good || '', 600, function (val) { a.good = val; paintInvite(); }, { long: true, rows: 2, placeholder: 'Cameras are welcome, not required. A laptop works best.' }))));
+    // Whether people in the room can react while this runs; the leader can still change it in the room.
+    var rl = el('label', 'check plan-field plan-reactions'), rc = el('input'); rc.type = 'checkbox'; rc.checked = a.reactions === true;
+    rl.appendChild(rc); rl.appendChild(document.createTextNode(' People in the room can react'));
+    rc.addEventListener('change', function () { if (rc.checked) a.reactions = true; else delete a.reactions; keep(); });
+    box.appendChild(rl);
     var whenF = el('div', 'plan-field plan-invite-when');
     whenF.appendChild(el('span', 'plan-label', 'When'));
     var whenRow = el('div', 'plan-when-row');

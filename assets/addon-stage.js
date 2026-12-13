@@ -143,7 +143,22 @@
     });
   }
   // Photo to the board: the pictures the leader put up, one large or a grid, with no names.
-  var photoShown = [];
+  var photoShown = [], pulseData = null;
+  // The trace over whatever the projector shows: only when the leader turned it on, drawn from counts.
+  function drawPulse() {
+    var box = root.querySelector('[data-pulse]'), PU = window.PulseLib;
+    if (!box) return;
+    var on = !!(projector && PU && roomState && roomState.pulseShow === true && pulseData);
+    box.hidden = !on;
+    root.classList.toggle('has-pulse', on);
+    if (!on) return;
+    var v = PU.view(pulseData, Date.now(), { emoji: 4 });
+    root.querySelector('[data-pulse-moment]').textContent = v.label;
+    PU.draw(document, root.querySelector('[data-pulse-trace]'), v);
+    var ul = root.querySelector('[data-pulse-emoji]'); ul.replaceChildren();
+    v.emoji.forEach(function (x) { var r = R.reaction(x.id); ul.appendChild(el('li', null, (r ? r.emoji : '') + ' ' + x.n)); });
+  }
+  setInterval(function () { if (pulseData) drawPulse(); }, 5000);
   function drawPhotos() {
     var PL = window.PhotoLib, ul = $('[data-photos-grid]');
     ul.replaceChildren();
@@ -1144,6 +1159,7 @@
     $('[data-answer-panel]').hidden = true;
     var st = roomState.stance;
     drawReactions({ floats: [], stance: st && st.total ? st : null });
+    drawPulse();
   }
   function roomAct(a) {
     if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted });
@@ -1175,6 +1191,8 @@
       room: function (r) { if (r.on) roomEnded = false; roomState = r; roomDraw(); },
       talk: function (t) { roomTalk = t; roomDraw(); },
       photoShown: function (list) { photoShown = Array.isArray(list) ? list : []; roomDraw(); },
+      // The room's reactions as counts, sent to a projector only while the leader has it on.
+      pulse: function (p) { pulseData = p; drawPulse(); },
       html: function (h) { roomHtml = h; roomDraw(); },
       welcome: function (m) { roomMine = m.mine; if (videoApi) videoApi.reconnected(); },
       time: function (m) { if (videoApi) videoApi.time(m); },

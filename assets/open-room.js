@@ -49,7 +49,8 @@
     put(DRIVE, JSON.stringify({ id: file.id, name: sess.title || file.name }));
     put(RUNF, file.id || '');
     var call = window.MyDrive ? window.MyDrive.callOf(sess) : null;
-    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), when: (call && window.MyDrive.nextStart(call, Date.now())) || '', parts: parts, at: null } : null;
+    var reacts = !!(sess && sess.about && sess.about.reactions === true);
+    var plan = parts.length > 1 || (parts[0] && parts[0].kind !== 'talk') || reacts ? { title: sess.title || '', purpose: purposeOf(sess), goals: goalsOf(sess), when: (call && window.MyDrive.nextStart(call, Date.now())) || '', parts: parts, at: null, reactions: reacts } : null;
     put(PLAN, plan ? JSON.stringify(plan) : '');
     if (start) put(AUTO, JSON.stringify({ t: Date.now() }));
     return { plan: plan, talk: talk };
@@ -64,7 +65,7 @@
     var calmEl = null, calmTick = null, leftNeighbor = null, pageRec = null, wasInPerson = false;
     // Photo to the board: the leader's own photos (sent to the leader alone), the ones chosen to put up, and how many this phone has sent.
     var leaderPhotos = [], photoPick = [], photoNote = '', photoBusy = false, myPhotos = 0;
-    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, myTable = null, tablesLead = null, pairedHere = false, tool = null, newSha = null, confirmEnd = false, watching = false;
+    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
     // file has only its own (Open rooms, rule 17; real call, December 4, 2026).
@@ -118,6 +119,8 @@
       // Table groups (room in person): this phone's own group, and, for the leader alone, every group with its names.
       table: function (t) { myTable = t; drawNow(); },
       tablesHost: function (t) { tablesLead = t; drawNow(); },
+      // The room's reactions as counts, for the leader alone (the pulse).
+      pulse: function (p) { pulseData = p; paintPulse(); if (rk) observe(); },
       photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) leaderPhotos.push(it); drawNow(); },
       photoGone: function (id) { leaderPhotos = leaderPhotos.filter(function (x) { return x.id !== id; }); photoPick = photoPick.filter(function (x) { return x !== id; }); drawNow(); },
       photoOk: function (n) { myPhotos = n; photoBusy = false; photoNote = ''; drawNow(); },
@@ -156,7 +159,7 @@
       ended: function () {
         endRun();
         drawCalm(true);
-        ended = true; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
+        ended = true; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
       },
@@ -267,7 +270,7 @@
       }
       var chosen = (function () { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } })();
       var startTitle = (plan && plan.title) || (chosen && chosen.name) || R.titleOf(talk);
-      send({ t: 'start', title: startTitle, goals: (plan && plan.goals) || [], purpose: (plan && plan.purpose) || '', when: (plan && plan.when) || '', keeps: !!runFile() && canKeep() });
+      send({ t: 'start', title: startTitle, goals: (plan && plan.goals) || [], purpose: (plan && plan.purpose) || '', when: (plan && plan.when) || '', keeps: !!runFile() && canKeep(), reactions: !!(plan && plan.reactions) });
       sendTalk(false);
       if (!stageUp() && !handed) openStage();
     }
@@ -308,7 +311,7 @@
     function partNow() { var p = plan && plan.at != null && plan.parts[plan.at]; return p ? { i: plan.at, title: p.title, kind: p.kind } : null; }
     function observe() {
       if (!rk || !room || !room.on) return;
-      RR.observe(rk.rec, { room: room, words: words, works: works, rooms: hostR, part: partNow() }, Date.now());
+      RR.observe(rk.rec, { room: room, words: words, works: works, rooms: hostR, part: partNow(), pulse: window.PulseLib ? window.PulseLib.record(pulseData) : null }, Date.now());
     }
     function keepTick() {
       if (!rk) return;
@@ -635,7 +638,7 @@
       return { el: shell, low: low, pane: function () { return pane; }, draw: function () { off.hidden = online; }, current: function () { return 'now'; }, on: none, show: none, stage: none, onSee: none, tab: function () { return null; } };
     }
     var reactKey = null;
-    // One compact control, and only what the leader has turned on.
+    // One icon, quiet while closed; it opens the reaction control the leader turned on.
     function drawReact() {
       if (!F || frameRole !== 'guest' || !attendee()) return;
       var r = !!(room && room.reactsOpen), st = !!(room && room.stancesOpen), k = (r ? 1 : 0) + '' + (st ? 1 : 0);
@@ -643,24 +646,41 @@
       reactKey = k;
       F.low.replaceChildren();
       if (!r && !st) return;
-      var d = el('details', 'moment-react'), sum = el('summary', null, 'React');
+      var d = el('details', 'moment-react'), sum = el('summary', 'moment-react-icon');
+      sum.setAttribute('aria-label', 'React'); sum.setAttribute('role', 'button');
+      sum.appendChild(PC.icon('smiley')); sum.appendChild(PC.icon('x'));
       d.appendChild(sum);
       var sheet = el('div', 'moment-react-sheet');
       if (r) {
         var bar = el('div', 'moment-emoji');
         RX.REACTIONS.forEach(function (x) {
-          var b = btn(x.emoji, 'react-btn', function () { send({ t: 'react', r: x.id }); });
+          var b = btn(x.emoji, 'react-btn', function () { react(x.id); });
           b.setAttribute('aria-label', x.label); bar.appendChild(b);
         });
         sheet.appendChild(bar);
       }
       if (st) {
         var row = el('div', 'moment-stances');
-        RX.STANCES.forEach(function (x) { row.appendChild(btn(x.label, 'outline', function () { send({ t: 'stance', stance: x.id }); })); });
+        RX.STANCES.forEach(function (x) { row.appendChild(btn(x.label, 'outline', function () { send({ t: 'stance', stance: x.id }); keepReact('s', x.id); })); });
         sheet.appendChild(row);
       }
       d.appendChild(sheet);
       F.low.appendChild(d);
+    }
+    function react(id) { send({ t: 'react', r: id }); keepReact('e', id); }
+    // This person's own reactions per moment, on their device alone (Your page from today).
+    function momentLabel(mo) {
+      if (mo && /^s:\d+$/.test(mo.k)) {
+        var t = R.titleOf(SL.split(shown())[Number(mo.k.slice(2))]);
+        if (t) return t;
+      }
+      return mo ? mo.label : '';
+    }
+    function keepReact(kind, id) {
+      var MP = window.MyPage;
+      if (!MP || !MP.noteReact || !room || !inPerson() || isHost() || !room.moment) return;
+      var rec = keepRec();
+      if (MP.noteReact(rec, room.moment.k, momentLabel(room.moment), kind, id)) MP.save(store(), rec);
     }
     function buildLobby() {
       if (inPerson() && !leadHere && !isHost()) return buildJoined();
@@ -943,6 +963,13 @@
       var rOn = room.reactsOpen === true, sOn = room.stancesOpen === true;
       box.appendChild(btn(rOn ? 'Turn off reactions' : 'Turn on reactions', 'outline', function () { send({ t: 'reactions', open: !rOn }); }));
       box.appendChild(btn(sOn ? 'Turn off Agree and Disagree' : 'Turn on Agree and Disagree', 'outline', function () { send({ t: 'stances', open: !sOn }); }));
+      if (rOn || sOn) {
+        var pOn = room.pulseShow === true;
+        if (pOn) box.appendChild(btn('Hide the trace from the projector', 'outline', function () { send({ t: 'pulseShow', on: false }); }, { icon: 'eye-slash' }));
+        else box.appendChild(btn('Show the trace on the projector', 'outline', function () { send({ t: 'pulseShow', on: true }); }, { icon: 'projector-screen' }));
+        pulseCard = el('section', 'open-pulse-card'); pulseCard.setAttribute('aria-label', 'Reactions over time');
+        box.appendChild(pulseCard); paintPulse();
+      } else pulseCard = null;
       box.appendChild(btn(looking ? 'Phones back' : 'Look up', looking ? 'primary' : 'outline', function () { send({ t: 'lookup', on: !looking }); }));
       var running = room.neighbor && room.neighbor.endsAt > Date.now();
       if (running) {
@@ -964,6 +991,23 @@
     // Table groups for the leader: make them, send a prompt to every group,
     // debrief one group at a time on the projector, and end them. Names show
     // here and nowhere else.
+    // The room's reactions over time, for the leader: a smoothed trace of Agree and Disagree,
+    // how much was said, and the emoji of the moment on now. Counts only.
+    function paintPulse() {
+      var PU = window.PulseLib;
+      if (!PU || !pulseCard || !pulseCard.getClientRects().length) return;
+      pulseCard.replaceChildren();
+      var v = PU.view(pulseData, Date.now(), { emoji: 4 });
+      pulseCard.appendChild(el('p', 'open-pulse-moment', v.label));
+      var host = el('div', 'open-pulse-trace'); pulseCard.appendChild(host);
+      PU.draw(document, host, v);
+      if (v.emoji.length) {
+        var ul = el('ul', 'open-pulse-emoji');
+        v.emoji.forEach(function (x) { var r = RX.reaction(x.id); var li = el('li', null, (r ? r.emoji : '') + ' ' + x.n); li.setAttribute('aria-label', (r ? r.label : x.id) + ' ' + x.n); ul.appendChild(li); });
+        pulseCard.appendChild(ul);
+      }
+    }
+    setInterval(function () { if (pulseCard && room && (room.reactsOpen || room.stancesOpen)) paintPulse(); }, 5000);
     function tablesControls(box) {
       if (!RT) return;
       var sec = el('div', 'open-tables');
@@ -2132,9 +2176,16 @@
     // shared with this group and read by the leader with names; the room sees none.
     function tableCard(pane) {
       var t = RT && RT.phone(room, myTable);
-      if (!t) return;
+      if (!t) return false;
       var card = el('section', 'room-table');
       card.setAttribute('aria-label', 'Your group');
+      // The projector's own shape for this group, so the mark is never only a color.
+      var PL = window.ProjectorLib;
+      if (PL && PL.SHAPES) {
+        var gi = PL.groupIndex(t.mark), NS = 'http://www.w3.org/2000/svg', gs = document.createElementNS(NS, 'svg'), gp = document.createElementNS(NS, 'path');
+        gs.setAttribute('class', 'room-table-shape'); gs.setAttribute('viewBox', '0 0 100 100'); gs.setAttribute('aria-hidden', 'true'); gs.setAttribute('focusable', 'false');
+        gp.setAttribute('d', PL.SHAPES[gi]); gs.appendChild(gp); card.appendChild(gs);
+      }
       card.appendChild(el('p', 'room-table-mark', t.mark));
       card.appendChild(el('p', 'room-table-size', String(t.size)));
       if (t.prompt) card.appendChild(el('p', 'room-table-prompt', t.prompt));
@@ -2149,15 +2200,17 @@
       }
       var f = el('form', 'open-add'), i = field('input', 'Add a note for your group'); i.maxLength = 160;
       f.appendChild(i);
-      var go = btn('Add', 'outline', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
+      var go = btn('Add', 'outline', function () { f.requestSubmit(); }, { icon: 'plus' }); go.type = 'submit'; f.appendChild(go);
       f.addEventListener('submit', function (e) { e.preventDefault(); if (i.value.trim()) send({ t: 'tableNote', text: i.value }); i.value = ''; });
       card.appendChild(f);
       pane.appendChild(card);
+      return true;
     }
     function guestNow(pane) {
       // A phone just paired with the leader's offers the whole controls, as one tap (Ben, December 12, 2026).
       if (pairedHere && room.keyed && room.on && !isHost()) pane.appendChild(btn('Use this phone for the controls', 'primary', function () { send({ t: 'claim' }); }));
-      tableCard(pane);
+      // A group is the moment: on a phone it replaces the question, never stacks above it.
+      if (tableCard(pane) && attendee()) return;
       // On the room's own page nobody's name comes from Meet, so a person
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
@@ -2230,7 +2283,7 @@
       }
       if (kind === 'dot' && window.QuestionView) {
         var most = L.dotCount(q.points);
-        pane.appendChild(el('p', 'small', most > 1 ? 'Press the slide to place up to ' + most + ' dots. Press again to move the nearest.' : 'Press the slide to place your dot. Press again to move it.'));
+        pane.appendChild(el('p', 'small', (inPerson() ? 'Tap' : 'Press') + (most > 1 ? ' the slide to place up to ' + most + ' dots. ' + (inPerson() ? 'Tap' : 'Press') + ' again to move the nearest.' : ' the slide to place your dot. ' + (inPerson() ? 'Tap' : 'Press') + ' again to move it.')));
         pane.appendChild(window.QuestionView.dotField({ svg: roomSlide(), mine: a && a.dots, all: sees ? L.results(q, room.summary || {}).dots : [], max: most, onChange: function (d) { send({ t: 'answer', id: q.id, dots: d }); } }).el);
         if (sees) pane.appendChild(el('p', 'small', L.counted(L.results(q, room.summary || {}).total, 'person', 'people') + ' placed dots, with no names.'));
         return;
@@ -2998,7 +3051,7 @@
     function buildReactions() {
       var bar = el('div', 'open-reacts');
       RX.REACTIONS.forEach(function (r) {
-        var b = btn(r.emoji, 'react-btn', function () { send({ t: 'react', r: r.id }); });
+        var b = btn(r.emoji, 'react-btn', function () { react(r.id); });
         b.setAttribute('aria-label', r.label); b.title = r.label;
         bar.appendChild(b);
       });
@@ -3018,7 +3071,7 @@
       if (frameRole !== 'guest') return;
       var k = RX.keyFor(e);
       if (attendee() && !(room && room.reactsOpen)) return;
-      if (k && k.reaction) send({ t: 'react', r: k.reaction });
+      if (k && k.reaction) react(k.reaction);
       if (k && k.stance) send({ t: 'stance', stance: k.stance });
     });
 
