@@ -399,6 +399,9 @@ export class Room extends DurableObject {
     const out = Object.assign(publicRoom(this.room, h), { link: this.liveLink(), short: s.short || null, keyed: !!s.keyHash, inperson: !!s.inperson, projectors: h.projectors || 0 });
     // In a keyed room only the key takes the host back (claim).
     if (s.keyHash) out.canTakeOver = false;
+    // A room in person tells its leader how many phones are in it: a count of panels
+    // that are neither the leader's own nor a leader's second device.
+    if (s.inperson) out.phones = new Set(this.sockets().filter((x) => x.who.role === 'panel' && x.who.lead !== true && !this.isHostSocket(x.who)).map((x) => x.who.pid)).size;
     return out;
   }
   // The host's own panel and stage hear everything; a projector, even on the
@@ -728,6 +731,12 @@ export class Room extends DurableObject {
       await this.relink(breakoutCodes(this.room), []);
       const out = this.sockets();
       if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+      // A Live presentation that ends for good tells every screen so, with its title for
+      // the projector's closing view; Meet, Zoom, and Next session send the plain message.
+      const closing = !!(this.seal && this.seal.inperson) && m.next !== true ? { t: 'ended', done: true, title: String(this.room.title || '').slice(0, LIMITS.title) } : { t: 'ended' };
+      for (const k of ['pulseTimer', 'gbTimer', 'floatTimer', 'watchTimer']) if (this[k]) { clearTimeout(this[k]); this[k] = null; }
+      this.floats = [];
+      this.photoSent = new WeakMap(); this.shownSent = new WeakMap(); this.gbSent = new WeakMap(); this.pulseSent = new WeakMap(); this.hadTables = false;
       this.room = blank();
       // Switching sessions (next) keeps a room in a room its key and digits;
       // ending it lets them go.
@@ -738,7 +747,7 @@ export class Room extends DurableObject {
       if (kept) {
         try { await this.ctx.storage.put('seal', kept); this.alarmAt = Date.now() + READY_MS; await this.ctx.storage.setAlarm(this.alarmAt); } catch (e) { /* storage refused; the seal lives in memory */ }
       }
-      out.forEach((s) => this.send(s.ws, { t: 'ended' }));
+      out.forEach((s) => this.send(s.ws, closing));
       this.soonQuiet();
       return;
     }

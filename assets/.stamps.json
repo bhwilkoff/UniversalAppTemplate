@@ -4,8 +4,8 @@
     "stamp": "20261211f3"
   },
   "assets/addon-stage.js": {
-    "hash": "67f9ba19cb75",
-    "stamp": "20261213suky"
+    "hash": "bcf8ca7c0345",
+    "stamp": "202612131gfl"
   },
   "assets/addon.js": {
     "hash": "f765c435939b",
@@ -320,20 +320,20 @@
     "stamp": "20261213etk3"
   },
   "assets/my-page-lib.js": {
-    "hash": "04895bd0aeee",
-    "stamp": "20261212u2"
+    "hash": "afdc5858edaa",
+    "stamp": "202612131csm"
   },
   "assets/og.png": {
     "hash": "7fe3499a4ebd",
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "0e1ea6ed9abd",
-    "stamp": "202612133x1d"
+    "hash": "965e8b761993",
+    "stamp": "2026121315pz"
   },
   "assets/panel-controls.js": {
-    "hash": "a0bf66d1be2f",
-    "stamp": "2026121318ln"
+    "hash": "2e13f83c67e1",
+    "stamp": "20261213cs9d"
   },
   "assets/panel-frame.js": {
     "hash": "af69c3191772",
@@ -404,12 +404,12 @@
     "stamp": "20261212p1"
   },
   "assets/projector.css": {
-    "hash": "d66bcb52239b",
-    "stamp": "202612131nhs"
+    "hash": "8d582ace3b2f",
+    "stamp": "20261213137u"
   },
   "assets/pulse-lib.js": {
-    "hash": "9e52b321a616",
-    "stamp": "20261212u1"
+    "hash": "49178df51c06",
+    "stamp": "20261213ka3g"
   },
   "assets/question-bank.js": {
     "hash": "4bad570a90a9",
@@ -444,8 +444,8 @@
     "stamp": "20261204mf"
   },
   "assets/room-client.js": {
-    "hash": "3743a425ef9a",
-    "stamp": "20261213fc0o"
+    "hash": "0841c82fc5f8",
+    "stamp": "202612132ah5"
   },
   "assets/room-lib.js": {
     "hash": "ec253f244623",
@@ -496,8 +496,8 @@
     "stamp": "20261111y"
   },
   "assets/run-record.js": {
-    "hash": "dbe07452db36",
-    "stamp": "20261212u2"
+    "hash": "d5d9918fe89d",
+    "stamp": "202612131nc3"
   },
   "assets/screen-share.js": {
     "hash": "297ba17d6e7b",
@@ -584,8 +584,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "72b5522f9f9a",
-    "stamp": "20261213vtse"
+    "hash": "e43df3b8d889",
+    "stamp": "202612131rbu"
   },
   "assets/site.js": {
     "hash": "82fed6a64ae4",

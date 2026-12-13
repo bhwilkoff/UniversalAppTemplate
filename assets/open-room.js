@@ -12,7 +12,7 @@
   var TALK = 'hs-room-talk', REPO = 'hs-room-repo', EDIT = 'hs-room-edit', GH = 'hs-room-github', DRIVE = 'hs-room-drive', PLAN = 'hs-room-plan', AUTO = 'hs-room-start';
   // A Drive session's run record (Open rooms, rule 16): the file the session
   // was opened from, the run in progress, and a run whose keeping was turned off.
-  var RUNF = 'hs-room-runfile', RUN = 'hs-room-run', KEEPOFF = 'hs-room-keepoff';
+  var RUNF = 'hs-room-runfile', RUN = 'hs-room-run', KEEPOFF = 'hs-room-keepoff', RECAP = 'hs-room-recap';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   // Controls come from PanelControls (ADDON-DESIGN.md, "Controls in the panel").
   var PC = window.PanelControls, RM = window.RoomMoves, RT = window.RoomTables;
@@ -65,6 +65,9 @@
     var calmEl = null, calmTick = null, leftNeighbor = null, pageRec = null, wasInPerson = false;
     // Photo to the board: the leader's own photos (sent to the leader alone), the ones chosen to put up, and how many this phone has sent.
     var leaderPhotos = [], photoPick = [], photoNote = '', photoBusy = false, myPhotos = 0;
+    // A Live presentation's first run and its end: the recap the leader reads, the one press that
+    // ends it, and what this screen is holding while the room is not yet on its first moment.
+    var recapOpen = false, lastRecap = null, endedAsLeader = false, recapRec = null, confirmLive = false, confirmLiveT = null, photosSaved = false, checklistEl = null, checklistList = null, awakeAsked = false;
     var myBoard = null, boardsLead = null, gbDrawing = true, gbPaint = null, gbNote = '', gbLeadPaint = [];
     var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
@@ -118,19 +121,19 @@
       pairing: function (p) { pairing = p; drawPairing(); },
       paired: function () { pairing = null; pairedHere = true; becameLeader(); },
       // Table groups (room in person): this phone's own group, and, for the leader alone, every group with its names.
-      table: function (t) { myTable = t; drawNow(); },
+      table: function (t) { myTable = t; keepGroupNotes(); drawNow(); },
       tablesHost: function (t) { tablesLead = t; drawNow(); },
       // Group boards: this phone's own group's drawing; for the leader alone, every group's.
       gboard: function (b) { myBoard = b; if (gbPaint) gbPaint(); },
       gboardsHost: function (b) { boardsLead = b; gbLeadPaint.forEach(function (f) { f(); }); },
       // The room's reactions as counts, for the leader alone (the pulse).
-      pulse: function (p) { pulseData = p; paintPulse(); if (rk) observe(); },
-      photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) leaderPhotos.push(it); drawNow(); },
+      pulse: function (p) { pulseData = p; paintPulse(); observe(); },
+      photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) { leaderPhotos.push(it); photosSaved = false; } drawNow(); },
       photoGone: function (id) { leaderPhotos = leaderPhotos.filter(function (x) { return x.id !== id; }); photoPick = photoPick.filter(function (x) { return x !== id; }); drawNow(); },
       photoOk: function (n) { myPhotos = n; photoBusy = false; photoNote = ''; drawNow(); },
       room: function (r) {
         if (!r.photos && (leaderPhotos.length || myPhotos)) { leaderPhotos = []; photoPick = []; myPhotos = 0; photoNote = ''; photoBusy = false; }
-        room = r; if (r.host === you) pairedHere = false; if (r.on) ended = false; if (r.inperson) wasInPerson = true; linkUp(r.link); zoomAssign(); draw(); keepPage(); drawCalm();
+        room = r; if (r.host === you) pairedHere = false; if (r.on) { ended = false; endedAsLeader = false; } if (r.inperson) wasInPerson = true; linkUp(r.link); zoomAssign(); draw(); keepPage(); drawCalm();
         if (r.on && r.host === you && !rk) startRun();
         observe();
         // A session handed over from a cohort's run: Meet's activity is
@@ -161,6 +164,13 @@
       talk: function (t) { roomDeck = t; drawNow(); drawTop(); drawSlides(); },
       mine: function (m) { mine = m; keepPage(); drawNow(); },
       ended: function () {
+        // The last counts are folded in before the record is finished, and the recap is kept
+        // for the leader to read after the room has gone from memory.
+        observe();
+        var fin = liveRec();
+        endedAsLeader = !!(fin && room && room.inperson);
+        if (endedAsLeader) lastRecap = RR.recap(fin);
+        recapRec = null; put(RECAP, ''); pairing = null; confirmLive = false; clearTimeout(confirmLiveT);
         endRun();
         drawCalm(true);
         ended = true; myBoard = null; boardsLead = null; pulseData = null; leaderPhotos = []; photoPick = []; myPhotos = 0; roomDeck = null; mine = null; myTable = null; tablesLead = null; words = null; works = null; myWork = null; wbMine = null; tool = null;
@@ -304,7 +314,8 @@
       // A panel opened again mid-run carries on with the same run.
       var was = (function () { try { return JSON.parse(get(RUN) || 'null'); } catch (e) { return null; } })();
       var same = was && was.code === o.code && was.file === f && was.rec && !was.rec.endedAt && Date.now() - Date.parse(was.rec.startedAt) < 12 * 3600 * 1000;
-      var rec = same ? was.rec : RR.start({ title: room.title, at: Date.now() });
+      var rec = same ? was.rec : recapRec || RR.start({ title: room.title, at: Date.now() });
+      recapRec = null;
       var on = get(KEEPOFF) !== rec.id;
       var t = RR.target({ drive: window.MyDrive, runs: window.SessionRuns, file: f, token: function () { return window.MyDrive.held(); }, onChange: function () { nowKey = null; drawNow(); } });
       rk = { rec: rec, target: t, keeper: RR.keeper({ on: on, write: t.write }) };
@@ -313,12 +324,25 @@
       watchRunMeet();
     }
     function partNow() { var p = plan && plan.at != null && plan.parts[plan.at]; return p ? { i: plan.at, title: p.title, kind: p.kind } : null; }
+    // A room in person keeps its counts for the recap even when no Drive file keeps the record.
+    function liveRec() {
+      if (rk) return rk.rec;
+      if (!recapRec && RR && room && room.on && room.inperson && isHost() && !IN_ZOOM) {
+        var was = (function () { try { return JSON.parse(get(RECAP) || 'null'); } catch (e) { return null; } })();
+        recapRec = was && was.code === o.code && was.rec && !was.rec.endedAt && Date.now() - Date.parse(was.rec.startedAt) < 12 * 3600 * 1000 ? was.rec : RR.start({ title: room.title, at: Date.now() });
+      }
+      return recapRec;
+    }
+    function tableNotes() { var n = 0; ((tablesLead && tablesLead.groups) || []).forEach(function (g) { n += (g.notes || []).length; }); return n; }
+    function liveExtras() { return room && room.inperson && isHost() ? { phones: room.phones || 0, notes: tableNotes(), photos: room.photos ? room.photos.count || 0 : 0 } : null; }
+    function currentRecap() { var r = liveRec(); return r && RR ? RR.recap(r) : lastRecap; }
     function observe() {
-      if (!rk || !room || !room.on) return;
-      RR.observe(rk.rec, { room: room, words: words, works: works, rooms: hostR, part: partNow(), pulse: window.PulseLib ? window.PulseLib.record(pulseData) : null }, Date.now());
+      var rec = liveRec();
+      if (!rec || !room || !room.on) return;
+      RR.observe(rec, { room: room, words: words, works: works, rooms: hostR, part: partNow(), pulse: window.PulseLib ? window.PulseLib.record(pulseData) : null, extra: liveExtras() }, Date.now());
     }
     function keepTick() {
-      if (!rk) return;
+      if (!rk) { if (recapRec) { observe(); put(RECAP, JSON.stringify({ code: o.code, rec: recapRec })); } return; }
       observe();
       // A workbook's answers go into the run's record as they come in, and
       // once more after it closes, so the one file holds them (Ben, December
@@ -614,7 +638,6 @@
         return;
       }
       s.appendChild(el('h1', null, ended ? 'The session has ended.' : 'You have joined the room.'));
-      if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
       if (ended || hasPage()) s.appendChild(pageRow());
       if (!ended) {
         var wait = el('p', 'open-waiting');
@@ -686,8 +709,20 @@
       var rec = keepRec();
       if (MP.noteReact(rec, room.moment.k, momentLabel(room.moment), kind, id)) MP.save(store(), rec);
     }
+    // The leader's end of a Live presentation: the recap, then their sessions.
+    function buildLeaderEnd() {
+      var s = el('div', 'open-lobby open-ended');
+      var mark = el('p', 'addon-mark moment-brand'); mark.innerHTML = BRAND; s.appendChild(mark);
+      s.appendChild(el('h1', null, 'The session has ended.'));
+      if (lastRecap) recapCard(s, lastRecap);
+      s.appendChild(sessionsPick());
+      box.appendChild(s);
+      lobby = null;
+    }
     function buildLobby() {
+      if (ended && endedAsLeader && lastRecap) return buildLeaderEnd();
       if (inPerson() && !leadHere && !isHost()) return buildJoined();
+
       var s = el('div', 'open-lobby');
       s.innerHTML = '<p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>';
       // On the room's own page, most people came to join a session, not run one.
@@ -902,7 +937,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere, gbDrawing, gbNote]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, nameSettled(), room.keyed, leadHere, pairing && pairing.token, room.tables, myTable, tablesLead, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -939,6 +974,20 @@
       if (mine && q && q.round === 2 && mine.id === q.id && mine.first && MP.noteAnswer(rec, q, mine.first, 1)) ch = true;
       if (wbMine && room.workbook && wbMine.id === room.workbook.id && MP.noteWorkbook(rec, room.workbook, wbMine.a)) ch = true;
       if (ch) MP.save(store(), rec);
+    }
+    // The notes this person wrote for their own table group, from what the room sent this phone.
+    function keepGroupNotes() {
+      var MP = window.MyPage;
+      if (!MP || !MP.noteGroup || !room || !room.inperson || isHost() || !myTable) return;
+      var rec = keepRec(), ch = false;
+      (myTable.notes || []).forEach(function (n) { if (n.mine && MP.noteGroup(rec, n.id, n.text)) ch = true; });
+      if (ch) MP.save(store(), rec);
+    }
+    function forgetGroupNote(id) {
+      var MP = window.MyPage;
+      if (!MP || !MP.forgetGroup) return;
+      var rec = keepRec();
+      if (MP.forgetGroup(rec, id)) MP.save(store(), rec);
     }
     function keepIdea(board, text) {
       var MP = window.MyPage;
@@ -989,8 +1038,110 @@
       }
       tablesControls(box);
       photoControls(box);
-      pairRow(box);
+      if (!checklistEl) pairRow(box);
+      box.appendChild(btn(recapOpen ? 'Hide the recap' : 'Recap', 'outline', function () { observe(); recapOpen = !recapOpen; nowKey = null; drawNow(); }, { icon: 'chart-bar' }));
+      if (recapOpen) { var rc = currentRecap(); if (rc) recapCard(box, rc); }
+      endLive(box);
       pane.appendChild(box);
+    }
+    // One press arms the end, a second ends it for everyone, and it disarms on its own.
+    function endLive(box) {
+      if (!isHost()) return;
+      var risk = (leaderPhotos.length && !photosSaved) || (room.workbook && room.wbCount && !(rk && rk.keeper.on()) && !(wbSaved && wbSaved.id === room.workbook.id));
+      var b = btn(confirmLive ? (risk ? 'End and erase' : 'End now') : 'End Live presentation', confirmLive ? 'danger' : 'outline', function () {
+        clearTimeout(confirmLiveT);
+        if (!confirmLive) { confirmLive = true; confirmLiveT = setTimeout(function () { confirmLive = false; nowKey = null; drawNow(); }, 6000); nowKey = null; return drawNow(); }
+        confirmLive = false; send({ t: 'end' });
+      }, { icon: 'stop-circle' });
+      b.setAttribute('aria-pressed', String(confirmLive));
+      box.appendChild(b);
+    }
+    // Before the first moment: what a leader needs in place, each a live state. Nothing here
+    // blocks starting, and it is gone once the room is on its first moment.
+    function checklist(pane) {
+      checklistEl = null; checklistList = null;
+      if (!room || !room.inperson || !isHost() || IN_ZOOM || room.show !== 'welcome' || room.question) return;
+      if (awake && !awakeAsked) { awakeAsked = true; awake.start(); }
+      var sec = el('section', 'open-before'); sec.setAttribute('aria-label', 'Before you start');
+      checklistEl = sec;
+      checklistList = el('ul', 'open-before-list'); sec.appendChild(checklistList);
+      paintChecklist();
+      pairRow(sec);
+      pane.appendChild(sec);
+    }
+    function paintChecklist() {
+      var ul = checklistList;
+      if (!ul || !room) return;
+      var phones = room.phones || 0;
+      var steps = [['projector-screen', 'Projector', (room.projectors || 0) > 0], ['users', phones ? 'Phones ' + phones : 'Phones', phones > 0], ['eye', 'Screen awake', !!(awake && awake.held())]];
+      ul.replaceChildren();
+      steps.forEach(function (st) {
+        var li = el('li', st[2] ? 'is-done' : 'is-todo');
+        li.setAttribute('aria-label', st[1] + (st[2] ? ', ready' : ', not yet'));
+        li.appendChild(PC.icon(st[0]));
+        li.appendChild(el('span', 'open-before-name', st[1]));
+        var mark = PC.icon(st[2] ? 'check-circle' : 'circle-dashed'); mark.setAttribute('class', 'open-before-state');
+        li.appendChild(mark);
+        ul.appendChild(li);
+      });
+    }
+    setInterval(function () { if (checklistList && checklistList.isConnected !== false && room && room.show === 'welcome') paintChecklist(); }, 2000);
+    // What the room came to, as counts: per question and moment, and nothing about anyone.
+    function recapCard(parent, r) {
+      var sec = el('section', 'open-recap'); sec.setAttribute('aria-label', 'Recap');
+      var stats = el('ul', 'open-recap-stats');
+      [['device-mobile', r.joined, 'Phones'], ['table', r.tableNotes, 'Notes'], ['image', r.photos, 'Photos'], ['lightbulb', r.ideas, 'Ideas']].forEach(function (x) {
+        var li = el('li'); li.appendChild(PC.icon(x[0])); li.appendChild(el('strong', null, String(x[1]))); li.appendChild(el('span', null, x[2]));
+        li.setAttribute('aria-label', x[2] + ' ' + x[1]);
+        stats.appendChild(li);
+      });
+      sec.appendChild(stats);
+      function feel(f, label) {
+        var p = el('p', 'open-recap-feel');
+        p.appendChild(PC.icon('smiley'));
+        var top = f.top ? RX.reaction(f.top) : null;
+        p.appendChild(el('span', 'open-recap-lean', (f.net > 0 ? '+' : '') + f.net));
+        if (top) p.appendChild(el('span', 'open-recap-top', top.emoji));
+        p.setAttribute('aria-label', (label ? label + ': ' : '') + 'net lean ' + (f.net > 0 ? '+' : '') + f.net + (top ? ', most used ' + top.label : ''));
+        return p;
+      }
+      r.questions.forEach(function (q) {
+        var card = el('div', 'open-recap-q');
+        card.appendChild(el('h3', null, q.prompt));
+        if (q.choices && q.rounds[0].counts) {
+          var ul = el('ul', 'open-recap-rows');
+          q.choices.forEach(function (c, i) {
+            var li = el('li'); li.appendChild(el('span', 'open-recap-label', c));
+            var rounds = el('span', 'open-recap-rounds');
+            q.rounds.forEach(function (rd, k) {
+              var n = (rd.counts && rd.counts[i]) || 0, line = el('span', 'open-recap-round'), bar = el('span', 'open-recap-bar is-r' + (k + 1)), fill = el('i');
+              fill.style.width = (rd.total ? Math.round(n * 100 / rd.total) : 0) + '%'; bar.appendChild(fill);
+              if (q.rounds.length > 1) line.appendChild(el('span', 'open-recap-r', String(k + 1)));
+              line.appendChild(bar); line.appendChild(el('span', 'open-recap-n', String(n)));
+              line.setAttribute('aria-label', (q.rounds.length > 1 ? 'Round ' + (k + 1) + ': ' : '') + n);
+              rounds.appendChild(line);
+            });
+            li.appendChild(rounds);
+            ul.appendChild(li);
+          });
+          card.appendChild(ul);
+        } else card.appendChild(el('p', 'open-recap-total', q.rounds.map(function (rd) { return rd.total; }).join(' then ') + ' answers'));
+        if (q.feel) card.appendChild(feel(q.feel, 'Reactions'));
+        sec.appendChild(card);
+      });
+      r.moments.forEach(function (m) {
+        var card = el('div', 'open-recap-q is-moment');
+        card.appendChild(el('h3', null, m.label)); card.appendChild(feel(m.feel, 'Reactions'));
+        sec.appendChild(card);
+      });
+      if (r.feel) { var all = el('div', 'open-recap-q is-whole'); all.appendChild(el('h3', null, 'The whole session')); all.appendChild(feel(r.feel, 'Reactions')); sec.appendChild(all); }
+      sec.appendChild(btn('Download the recap', 'outline', function () { exportRecap(r); }, { icon: 'floppy-disk' }));
+      parent.appendChild(sec);
+    }
+    function exportRecap(r) {
+      var MP = window.MyPage, date = today();
+      var text = RR.recapMarkdown(r, date, function (id) { var x = RX.reaction(id); return x ? x.label : id; });
+      MP.give({ document: document, URL: window.URL, Blob: window.Blob, open: function (u, t) { return window.open(u, t); }, later: function (f) { setTimeout(f, 4000); } }, text, 'recap-' + date + '.md');
     }
     // Table groups for the leader: make them, send a prompt to every group,
     // debrief one group at a time on the projector, and end them. Names show
@@ -1151,7 +1302,7 @@
       D.connect().then(function (token) {
         var list = PL.files(leaderPhotos).map(function (f) { return { name: f.name, blob: new Blob([f.bytes], { type: 'image/jpeg' }) }; });
         return D.photos(token, list, 'Photo to the board ' + new Date().toISOString().slice(0, 10));
-      }).then(function (r) { photoNote = 'Saved ' + L.counted(r.count, 'photo', 'photos') + ' in your Drive.'; nowKey = null; drawNow(); }, function (e) { photoNote = e.message; nowKey = null; drawNow(); });
+      }).then(function (r) { photosSaved = true; photoNote = 'Saved ' + L.counted(r.count, 'photo', 'photos') + ' in your Drive.'; nowKey = null; drawNow(); }, function (e) { photoNote = e.message; nowKey = null; drawNow(); });
     }
     function downloadPhotos() {
       var PL = window.PhotoLib;
@@ -1160,6 +1311,7 @@
       a.href = URL.createObjectURL(new Blob([PL.zip(PL.files(leaderPhotos))], { type: 'application/zip' }));
       a.download = 'photo-to-the-board.zip';
       document.body.appendChild(a); a.click(); a.remove();
+      photosSaved = true;
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
     }
     // A photo a phone took, shrunk on the phone before anything is sent.
@@ -2071,6 +2223,7 @@
       box.appendChild(rd);
     }
     function hostNow(pane) {
+      checklist(pane);
       sessionBar(pane);
       keepBox(pane);
       if (picking) return;
@@ -2335,7 +2488,7 @@
         var ul = el('ul', 'room-table-notes');
         t.notes.forEach(function (n) {
           var li = el('li'); li.appendChild(el('span', null, n.text));
-          if (n.mine) li.appendChild(btn('Remove', 'text small', function () { send({ t: 'tableNote', remove: n.id }); }));
+          if (n.mine) li.appendChild(btn('Remove', 'text small', function () { forgetGroupNote(n.id); send({ t: 'tableNote', remove: n.id }); }));
           ul.appendChild(li);
         });
         card.appendChild(ul);

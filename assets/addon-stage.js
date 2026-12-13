@@ -1104,7 +1104,7 @@
   // An open room
   // ------------------------------------------------------------------
 
-  var roomsTimer = null, room = null, roomState = null, roomEnded = false, roomTalk = '', roomHtml = '', roomMine = null, pageKey = null, roomHost = null;
+  var roomsTimer = null, room = null, roomState = null, roomEnded = false, roomEndTitle = null, roomTalk = '', roomHtml = '', roomMine = null, pageKey = null, roomHost = null;
   // The host edits their slides on their own stage. Inside Meet the stage and
   // the panel do not share storage, so the panel says when through Meet's
   // frame messages and the stage sends each change back. Outside Meet (a test
@@ -1164,6 +1164,7 @@
     var mine = roomMine && roomState.question && roomMine.id === roomState.question.id ? roomMine.answer : null;
     view = roomEnded ? { mode: 'roomend', part: null } : roomEditing() ? { mode: 'studio', part: null, studio: { key: 'room', text: (editOn && editText) || store(TALK) || RL.blank(roomState && roomState.title) } } : RL.toView(roomState, { addon: A, projector: projector, you: room.you(), talk: roomTalk, html: roomHtml, mine: mine, here: embedded, rooms: roomHost, breakout: roomBrk });
     show('ready'); draw();
+    if (view.mode === 'roomend') drawProjectorEnd(); else root.classList.remove('is-closing-view');
     // The rooms become the debrief when their clock reaches zero, with no message.
     clearTimeout(roomsTimer);
     var bk = roomState.breakout, now = Date.now(), left = bk && roomState.show === 'rooms' && !bk.ended && !bk.called && bk.endsAt ? bk.endsAt - now : -1;
@@ -1181,6 +1182,17 @@
     var st = roomState.stance;
     drawReactions({ floats: [], stance: st && st.total ? st : null });
     drawPulse();
+  }
+  // A Live presentation's closing view on the projector: the brand and the title, nothing else.
+  function drawProjectorEnd() {
+    var t = $('[data-end-name]'), mk = $('[data-end-mark]');
+    if (!t || !mk) return;
+    var on = projector && roomEndTitle != null;
+    t.textContent = on ? roomEndTitle : '';
+    t.hidden = !on || !roomEndTitle;
+    var host = t.closest('[data-view="roomend"]');
+    if (host) host.classList.toggle('is-closing', on);
+    root.classList.toggle('is-closing-view', on && view.mode === 'roomend');
   }
   function roomAct(a) {
     if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted });
@@ -1230,7 +1242,7 @@
         if (replace) drawn = {};
         keepDrawn(list); toDraw({ t: 'drawing', elements: list, replace: replace });
       },
-      ended: function () { roomEnded = true; roomMine = null; roomTalk = ''; roomHtml = ''; drawn = {}; drawnKey = null; roomDraw(); },
+      ended: function (m) { roomEnded = true; roomEndTitle = m && m.done === true ? String(m.title || '') : null; if (roomEndTitle != null) { pulseData = null; gShown = null; photoShown = []; } roomMine = null; roomTalk = ''; roomHtml = ''; drawn = {}; drawnKey = null; roomDraw(); },
       status: function (s) { $('[data-room-off]').hidden = s !== 'off'; }
     } });
     document.addEventListener('keydown', function (e) {

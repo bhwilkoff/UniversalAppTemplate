@@ -4,11 +4,11 @@
 // this device's own storage and builds a file.
 (function (root) {
   var NAME = 'hs-page:';
-  function blank(code) { return { v: 1, code: String(code || ''), title: '', questions: [], ideas: [], workbooks: [], reacts: [] }; }
+  function blank(code) { return { v: 1, code: String(code || ''), title: '', questions: [], ideas: [], workbooks: [], reacts: [], notes: [] }; }
   function line(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); }
 
   function load(store, code) {
-    try { var r = JSON.parse(store.getItem(NAME + code)); if (r && r.v === 1) { if (!Array.isArray(r.reacts)) r.reacts = []; return r; } } catch (e) { /* none yet */ }
+    try { var r = JSON.parse(store.getItem(NAME + code)); if (r && r.v === 1) { if (!Array.isArray(r.reacts)) r.reacts = []; if (!Array.isArray(r.notes)) r.notes = []; return r; } } catch (e) { /* none yet */ }
     return blank(code);
   }
   function save(store, rec) { try { store.setItem(NAME + rec.code, JSON.stringify(rec)); return true; } catch (e) { return false; } }
@@ -57,7 +57,22 @@
     else e.stance = e.stance === id ? '' : line(id, 12);
     return true;
   }
-  function isEmpty(rec) { return !rec.questions.length && !rec.ideas.length && !rec.workbooks.length && !(rec.reacts || []).length; }
+  // A note this person wrote for their own table group, kept by its id so a note
+  // taken back is taken off the page too. Only notes this person wrote come here.
+  function noteGroup(rec, id, text) {
+    var t = line(text, 160), k = line(id, 40);
+    if (!t || !k) return false;
+    if (rec.notes.some(function (x) { return x.id === k; })) return false;
+    rec.notes.push({ id: k, text: t });
+    if (rec.notes.length > 100) rec.notes.shift();
+    return true;
+  }
+  function forgetGroup(rec, id) {
+    var n = rec.notes.length;
+    rec.notes = rec.notes.filter(function (x) { return x.id !== id; });
+    return rec.notes.length !== n;
+  }
+  function isEmpty(rec) { return !rec.questions.length && !rec.ideas.length && !rec.workbooks.length && !(rec.reacts || []).length && !(rec.notes || []).length; }
 
   function quote(s) { return String(s).split(/\r?\n/).map(function (l) { return '> ' + l; }).join('\n'); }
   function said(e, a) {
@@ -105,6 +120,11 @@
       });
       out.push('');
     }
+    if ((rec.notes || []).length) {
+      out.push('## Notes you wrote for your group', '');
+      rec.notes.forEach(function (n) { out.push('- ' + n.text); });
+      out.push('');
+    }
     if (rec.ideas.length) {
       out.push('## Ideas you proposed', '');
       rec.ideas.forEach(function (i) { out.push('- ' + i.text); });
@@ -118,6 +138,12 @@
         out.push('**' + b.text + '**', '', ans ? quote(ans) : '(no answer)', '');
       });
     });
+    // Each question this person answered, by its prompt, to come back to.
+    if (rec.questions.length) {
+      out.push('## Revisit', '');
+      rec.questions.forEach(function (e) { out.push('- [ ] ' + e.prompt); });
+      out.push('');
+    }
     return out.join('\n');
   }
   function fileName(date) { return 'my-page-' + (date || 'today') + '.md'; }
@@ -145,7 +171,7 @@
     } catch (e) { return { how: 'blocked' }; }
   }
 
-  var lib = { NAME: NAME, blank: blank, load: load, save: save, noteAnswer: noteAnswer, noteIdea: noteIdea, noteWorkbook: noteWorkbook, noteTitle: noteTitle, noteReact: noteReact, isEmpty: isEmpty, toMarkdown: toMarkdown, fileName: fileName, give: give };
+  var lib = { NAME: NAME, blank: blank, load: load, save: save, noteAnswer: noteAnswer, noteIdea: noteIdea, noteWorkbook: noteWorkbook, noteTitle: noteTitle, noteReact: noteReact, noteGroup: noteGroup, forgetGroup: forgetGroup, isEmpty: isEmpty, toMarkdown: toMarkdown, fileName: fileName, give: give };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.MyPage = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

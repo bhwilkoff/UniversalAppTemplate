@@ -57,6 +57,7 @@
     var a = rec.asks.filter(function (x) { return x.id === q.id; })[0];
     if (!a) {
       a = { id: q.id, m: m, kind: q.kind, prompt: clip(q.prompt, 500) };
+      if (q.round === 2 && q.of) { a.round = 2; a.of = q.of; }
       if (Array.isArray(q.choices)) a.choices = q.choices.map(function (c) { return clip(c, 120); });
       if (q.points) a.points = q.points;
       rec.asks.push(a);
@@ -139,7 +140,7 @@
   }
   function pulse(p) {
     if (!p || !Array.isArray(p.moments) || !p.moments.length) return null;
-    return { whole: counts(p.whole || {}), moments: p.moments.slice(0, 80).map(function (m) { return Object.assign({ label: clip(m.label, 80) }, counts(m)); }) };
+    return { whole: counts(p.whole || {}), moments: p.moments.slice(0, 80).map(function (m) { return Object.assign(m.k ? { k: clip(m.k, 40) } : {}, { label: clip(m.label, 80) }, counts(m)); }) };
   }
 
   function observe(rec, s, now) {
@@ -154,6 +155,13 @@
     // The room's reactions as counts, per moment and for the whole session, with no names.
     if (s.pulse) { var pr = pulse(s.pulse); if (pr) rec.pulse = pr; }
     board(rec, room, m);
+    // A room in person: how many phones joined, how many table notes, and how many
+    // photos were taken, as counts at their highest. Never who.
+    if (s.extra) {
+      rec.joined = Math.max(rec.joined || 0, n0(s.extra.phones));
+      rec.tableNotes = Math.max(rec.tableNotes || 0, n0(s.extra.notes));
+      rec.photos = Math.max(rec.photos || 0, n0(s.extra.photos));
+    }
     breakout(rec, room, s.rooms, now, m);
     ((s.works && s.works.works) || []).forEach(function (w) {
       var by = who(rec, w.name);
@@ -207,6 +215,80 @@
     return rec;
   }
 
+
+  // ---- the recap ---------------------------------------------------------------
+  // What a Live presentation (a room in person) came to, as counts: per question
+  // the answers per choice (round one, and round two when it was asked again), the
+  // room's reactions per moment (net lean and the emoji most used), the table
+  // notes, the photos taken, and how many phones joined. No name is ever in it.
+  function topOf(e) {
+    var best = null;
+    Object.keys(e || {}).forEach(function (k) { if (!best || e[k] > e[best]) best = k; });
+    return best;
+  }
+  function feel(c) {
+    var a = n0(c.a), d = n0(c.d), u = n0(c.u), e = c.e || {}, n = a + d + u;
+    Object.keys(e).forEach(function (k) { n += n0(e[k]); });
+    return n ? { net: a - d, agree: a, disagree: d, unsure: u, top: topOf(e), n: n } : null;
+  }
+  function roundOf(a) {
+    var r = { total: n0(a.total) };
+    if (Array.isArray(a.counts)) r.counts = a.counts.map(n0);
+    return r;
+  }
+  function recap(rec) {
+    var asks = (rec && rec.asks) || [], p = rec && rec.pulse, used = {};
+    var out = { v: 1, title: clip(rec && rec.title, 120), joined: n0(rec && rec.joined), tableNotes: n0(rec && rec.tableNotes), photos: n0(rec && rec.photos), ideas: 0, questions: [], moments: [] };
+    ((rec && rec.boards) || []).forEach(function (b) { out.ideas += ((b && b.ideas) || []).length; });
+    asks.filter(function (a) { return !a.of; }).forEach(function (a) {
+      var q = { kind: a.kind, prompt: clip(a.prompt, 500), rounds: [roundOf(a)] };
+      if (Array.isArray(a.choices)) q.choices = a.choices.slice(0, 12).map(function (c) { return clip(c, 120); });
+      var two = asks.filter(function (x) { return x.of === a.id; })[0];
+      if (two) q.rounds.push(roundOf(two));
+      var mo = p && p.moments && p.moments.filter(function (x) { return x.k === 'q:' + a.id; })[0];
+      if (mo) { used[mo.k] = 1; var f = feel(mo); if (f) q.feel = f; }
+      out.questions.push(q);
+    });
+    if (p && p.moments) p.moments.forEach(function (mo) {
+      if (used[mo.k]) return;
+      var f = feel(mo);
+      if (f) out.moments.push({ label: clip(mo.label, 80), feel: f });
+    });
+    var w = p && p.whole ? feel(p.whole) : null;
+    if (w) out.feel = w;
+    return out;
+  }
+  function signed(n) { return (n > 0 ? '+' : '') + n; }
+  // The recap as a markdown file the leader keeps. say(id) names an emoji in words.
+  function recapMarkdown(r, date, say) {
+    say = say || function (id) { return id; };
+    var out = ['# Recap', ''];
+    if (r.title) out.push(r.title, '');
+    if (date) out.push(date, '');
+    out.push('- Phones joined: ' + r.joined, '- Table notes: ' + r.tableNotes, '- Photos taken: ' + r.photos, '- Ideas proposed: ' + r.ideas, '');
+    function lean(f) { return 'net lean ' + signed(f.net) + (f.top ? ', most used ' + say(f.top) : ''); }
+    if (r.questions.length) {
+      out.push('## Questions', '');
+      r.questions.forEach(function (q) {
+        out.push('### ' + q.prompt, '');
+        q.rounds.forEach(function (rd, i) {
+          var tag = q.rounds.length > 1 ? 'Round ' + (i + 1) + ': ' : '';
+          out.push('- ' + tag + rd.total + (rd.total === 1 ? ' answer' : ' answers'));
+          if (rd.counts && q.choices) q.choices.forEach(function (c, k) { out.push('  - ' + c + ': ' + (rd.counts[k] || 0)); });
+        });
+        if (q.feel) out.push('- Reactions: ' + lean(q.feel));
+        out.push('');
+      });
+    }
+    if (r.moments.length) {
+      out.push('## Moments', '');
+      r.moments.forEach(function (m) { out.push('- ' + m.label + ': ' + lean(m.feel)); });
+      out.push('');
+    }
+    if (r.feel) out.push('## The whole session', '', '- Reactions: ' + lean(r.feel), '');
+    return out.join('\n');
+  }
+
   function finish(rec, now) { if (rec && !rec.endedAt) rec.endedAt = iso(now || Date.now()); return rec; }
 
   // The record as written: a copy without the panel's own keys, cut down in
@@ -214,7 +296,8 @@
   function size(x) { return JSON.stringify(x).length; }
   function out(rec) {
     var o = JSON.parse(JSON.stringify(rec));
-    o.asks.forEach(function (a) { delete a.id; });
+    if (rec.joined != null || (rec.pulse && rec.pulse.moments)) o.recap = recap(rec);
+    o.asks.forEach(function (a) { delete a.id; delete a.of; });
     o.rooms.forEach(function (r) { delete r.at; r.help.forEach(function (h) { delete h.t; }); });
     if (size(o) <= LIMIT) return o;
     o.asks.forEach(function (a) { if (a.marks) { a.marksLeft = a.marks.length; delete a.marks; } });
@@ -355,7 +438,7 @@
       .slice().sort(function (a, b) { return when(b.startedAt) - when(a.startedAt); }).map(function (r) { return summary(r, now); });
   }
 
-  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, workbook: workbook, meet: meet, came: came, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, summary: summary, pastRuns: pastRuns };
+  var lib = { LIMIT: LIMIT, EVERY: EVERY, KEEP_MAX: KEEP_MAX, NEAR: NEAR, start: start, observe: observe, workbook: workbook, meet: meet, came: came, finish: finish, out: out, keeper: keeper, target: target, nearLimit: nearLimit, recap: recap, recapMarkdown: recapMarkdown, summary: summary, pastRuns: pastRuns };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RunRecord = lib;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

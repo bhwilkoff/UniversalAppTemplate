@@ -334,6 +334,9 @@ end, a start or Drive control, or "in the call"; it has a negative control, and
 checks that every added rule is scoped to `.in-room` and that the Meet and Zoom
 frame, pages, and add-on script are untouched.
 
+### The leader's first run and the end of a Live presentation
+Binding on the leader's controls and the projector in a room in person (`room.inperson`; Meet and Zoom rooms never draw any of it). Before the room's first moment the top of the Session tab is a row of live states, each an icon, a short name, and a done or not-yet mark: Projector, Phones with a count, Screen awake (the Wake Lock), and Pair a phone as an optional button. It never disables anything and is gone once the leader moves to the first moment. End Live presentation is host-only, armed by one press (it turns red and reads End now, or End and erase while photos or workbook answers are unsaved) and ended by a second; it disarms by itself after six seconds, and there is no dialog. The end shows each phone the brand, "The session has ended.", and Your page from today, nothing else; the projector the brand and the title; the leader a Recap of counts (phones, table notes, photos, ideas, answers per choice and per round, net lean and top emoji per moment) with a download that holds no name. Pulse, photos, boards, and answers leave the room's memory, and the codes go. *Check:* `tools/test/in-room-leader-first-run.test.mjs`, `in-room-end-and-return.test.mjs`, `in-room-your-page.test.mjs`.
+
 ### Touch and any screen (the audience's own device)
 Binding on the in-person audience page (`.in-room`; Meet's and Zoom's panels
 keep their sizes). The audit is `research/inroom/TOUCH-DESIGN.md`; the measuring

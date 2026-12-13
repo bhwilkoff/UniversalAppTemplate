@@ -197,3 +197,14 @@ body[data-projector] .pulse-end.is-top { top: 0; }
 body[data-projector] .pulse-end.is-bottom { bottom: 0; }
 body[data-projector] .has-pulse .stage-ready:not([hidden]), body[data-projector] .has-pulse .open-board:not([hidden]) { padding: 5vh 5vw 32vh; }
 body[data-projector] .has-pulse .stage-slide:not([hidden]) { inset: 5vh 5vw 32vh; }
+
+/* The close of a Live presentation: the brand and the title, calm, and nothing else. */
+body[data-projector] [data-view="roomend"] .stage-end-mark, body[data-projector] [data-view="roomend"] .stage-end-name { display: none; }
+body[data-projector] [data-view="roomend"].is-closing:not([hidden]) { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; text-align: center; row-gap: calc(var(--u) * 3); }
+body[data-projector] [data-view="roomend"].is-closing > * { grid-column: 1; }
+body[data-projector] [data-view="roomend"].is-closing > :not(.stage-end-mark):not(.stage-end-name) { display: none; }
+body[data-projector] [data-view="roomend"].is-closing .stage-end-mark { display: block; font-size: calc(var(--u) * 5); line-height: 1.1; color: var(--ink); }
+body[data-projector] [data-view="roomend"].is-closing .stage-end-mark .w, body[data-projector] [data-view="roomend"].is-closing .stage-end-mark .arch { color: inherit; }
+body[data-projector] [data-view="roomend"].is-closing .stage-end-mark .arch { color: var(--accent); }
+body[data-projector] [data-view="roomend"].is-closing .stage-end-name:not([hidden]) { display: block; max-width: 24ch; font-size: calc(var(--u) * 4.6); font-weight: 680; line-height: 1.1; color: var(--ink); overflow-wrap: anywhere; }
+body[data-projector] .is-closing-view .stage-head { display: none; }

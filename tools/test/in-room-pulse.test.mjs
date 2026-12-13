@@ -180,7 +180,7 @@ test('the run record gets counts per moment and for the whole session, with no n
   assert.deepEqual(pulse.whole, { a: 4, d: 1, u: 2, e: { clap: 3, smile: 1 } });
   RR.observe(rec, { room: { on: true, title: 'T', people: [{ id: 'x', name: 'Ana' }] }, pulse }, Date.UTC(2026, 11, 12, 20, 5));
   assert.equal(rec.pulse.moments.length, 2);
-  assert.deepEqual(rec.pulse.moments[1], { label: 'Which one?', a: 1, d: 0, u: 0, e: { clap: 1 } });
+  assert.deepEqual(rec.pulse.moments[1], { k: 'q:q1', label: 'Which one?', a: 1, d: 0, u: 0, e: { clap: 1 } });
   assert.deepEqual(rec.pulse.whole.e, { clap: 3, smile: 1 });
   const written = JSON.stringify(RR.out(rec));
   assert.ok(written.includes('"pulse"'), 'written into the run’s record');

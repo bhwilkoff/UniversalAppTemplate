@@ -75,7 +75,7 @@
     if (!p || !(p.moments || []).length) return null;
     return {
       whole: whole(p),
-      moments: p.moments.slice(0, 80).map(function (m) { return { label: String(m.label || '').slice(0, 80), a: m.a || 0, d: m.d || 0, u: m.u || 0, e: Object.assign({}, m.e) }; })
+      moments: p.moments.slice(0, 80).map(function (m) { return Object.assign(m.k ? { k: String(m.k).slice(0, 40) } : {}, { label: String(m.label || '').slice(0, 80), a: m.a || 0, d: m.d || 0, u: m.u || 0, e: Object.assign({}, m.e) }); })
     };
   }
   // The room's current moment, drawn for the leader and the projector.

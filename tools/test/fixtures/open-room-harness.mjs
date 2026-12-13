@@ -9,7 +9,7 @@ import * as RL from '../../rooms/room-logic.js';
 const at = (p) => new URL('../../../' + p, import.meta.url).pathname;
 // The room page's own scripts (room/index.html), less the page itself.
 const SCRIPTS = ['assets/ui.js', 'assets/panel-controls.js', 'assets/live-lib.js', 'assets/question-view.js', 'assets/panel-words.js', 'assets/addon-lib.js',
-  'assets/react-lib.js', 'assets/slides-lib.js', 'assets/panel-frame.js', 'assets/room-screen-lib.js', 'assets/projector-lib.js', 'assets/pulse-lib.js', 'assets/room-tables-lib.js', 'assets/room-moves-lib.js', 'assets/my-page-lib.js', 'assets/room-lib.js', 'assets/room-client.js',
+  'assets/react-lib.js', 'assets/slides-lib.js', 'assets/panel-frame.js', 'assets/room-screen-lib.js', 'assets/projector-lib.js', 'assets/pulse-lib.js', 'assets/room-tables-lib.js', 'assets/room-moves-lib.js', 'assets/my-page-lib.js', 'assets/room-lib.js', 'assets/room-client.js', 'assets/run-record.js',
   'assets/video-sync-lib.js', 'assets/video-part.js', 'assets/model-modes.js', 'assets/model-picker.js', 'assets/board-templates-lib.js', 'assets/prework-lib.js', 'assets/session-plan.js',
   'assets/learner-glance.js', 'assets/part-card-lib.js', 'assets/part-card.js', 'assets/signals-lib.js', 'assets/signals.js', 'assets/rooms-view-lib.js', 'assets/pick-list.js',
   'assets/breakouts-lib.js', 'assets/room-posts-lib.js', 'assets/open-room.js', 'assets/breakouts.js'];
@@ -50,7 +50,7 @@ export function openRoomHost(o) {
     // Every stage is open, so the host's panel never waits on Meet.
     return { people, count: people.length, hostHere: relay.sockets.some((s) => s.pid === relay.room.host), stages: people.map((p) => p.id) };
   }
-  const pub = () => Object.assign(RL.publicRoom(relay.room, here(), clock.t), { link: null }, o.inperson ? { inperson: true } : {});
+  const pub = () => Object.assign(RL.publicRoom(relay.room, here(), clock.t), { link: null }, o.inperson ? { inperson: true, phones: relay.phones || 0, projectors: relay.projectors || 0 } : {});
   function deliver(s, m) { w.setTimeout(() => { if (s.onmessage) s.onmessage({ data: JSON.stringify(m) }); }, 0); }
   function flush() {
     const rooms = relay.room.breakout ? RL.hostRooms(relay.room, { rooms: {}, main: relay.sockets.map((s) => s.pid) }) : null;
@@ -89,7 +89,7 @@ export function openRoomHost(o) {
       deliver(s, { t: 'room', room: pub() });
       return;
     }
-    if (m.t === 'end') { relay.room = RL.blank(); relay.sockets.forEach((x) => deliver(x, { t: 'ended' })); flush(); return; }
+    if (m.t === 'end') { const title = relay.room.title; relay.room = RL.blank(); relay.sockets.forEach((x) => deliver(x, o.inperson && m.next !== true ? { t: 'ended', done: true, title } : { t: 'ended' })); flush(); return; }
     if (m.t === 'name' || m.t === 'react') return;
     const h = here();
     const did = RL.apply(relay.room, { pid: s.pid, name: s.name, hostHere: h.hostHere, isHere: (id) => h.people.some((p) => p.id === id), present: h.people }, m, clock.t, { shuffle: (x) => x, inperson: !!o.inperson });

@@ -6,7 +6,7 @@
 // grows, because the first connections to a sleeping room can fail (measured
 // November 7, 2026: 41 of the first 100).
 (function () {
-  var KEY = 'hs-room-secret', NAME = 'hs-room-name';
+  var KEY = 'hs-room-secret', NAME = 'hs-room-name', QUIET = 70000;
   function secret() {
     var s = null;
     try { s = localStorage.getItem(KEY); } catch (e) {}
@@ -20,7 +20,7 @@
   function saveName(n) { try { localStorage.setItem(NAME, n); } catch (e) {} }
 
   function connect(o) {
-    var on = o.on || {}, ws = null, closed = false, swapping = false, tries = 0, openedAt = 0, ping = null, queue = [], you = null, name = o.name || savedName();
+    var on = o.on || {}, ws = null, closed = false, swapping = false, tries = 0, openedAt = 0, ping = null, queue = [], you = null, name = o.name || savedName(), retry = null, heard = 0;
     var mySecret = secret();
     function status(s) { if (on.status) on.status(s); }
     function send(m) {
@@ -31,6 +31,7 @@
       ws = new WebSocket(window.RoomLib.socket(window.MEET_ADDON.rooms, o.code));
       ws.onopen = function () { openedAt = Date.now(); ws.send(JSON.stringify({ t: 'hello', secret: mySecret, name: name, role: o.role, from: o.from || undefined, key: o.key || undefined })); };
       ws.onmessage = function (e) {
+        heard = Date.now();
         if (e.data === 'pong') return;
         var m;
         try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -69,7 +70,7 @@
         else if (m.t === 'photoOk' && on.photoOk) on.photoOk(m.n);
         else if (m.t === 'pairing' && on.pairing) on.pairing(m);
         else if (m.t === 'paired' && on.paired) on.paired();
-        else if (m.t === 'ended' && on.ended) on.ended();
+        else if (m.t === 'ended' && on.ended) on.ended(m);
         else if (m.t === 'error' && on.error) on.error(m.text);
       };
       ws.onclose = function () {
@@ -80,13 +81,14 @@
         if (openedAt && window.RoomLib.steady(Date.now() - openedAt)) tries = 0;
         openedAt = 0;
         if (window.RoomLib.refusedHere && window.RoomLib.refusedHere(tries, location.hostname, window.MEET_ADDON.rooms)) return;
-        setTimeout(again, window.RoomLib.retryDelay(tries));
+        retry = setTimeout(again, window.RoomLib.retryDelay(tries));
         tries += 1;
       };
       ws.onerror = function () { try { ws.close(); } catch (e) {} };
     }
     // A tab nobody is looking at waits to reconnect until it is seen again.
     function again() {
+      retry = null;
       if (closed) return;
       if (typeof document === 'undefined' || !document.hidden) return open();
       document.addEventListener('visibilitychange', function seen() {
@@ -95,6 +97,20 @@
         if (!closed) open();
       });
     }
+    // A phone that was locked or lost its signal comes back to the room as soon as it
+    // is seen again: a connection that has gone quiet is replaced at once, and one
+    // waiting out a pause does not wait any longer. What it was in (its answers, its
+    // table, the moment) is sent to it by the room when it says hello.
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', function () {
+      if (document.hidden || closed) return;
+      if (retry) { clearTimeout(retry); retry = null; tries = 0; return open(); }
+      if (ws && ws.readyState === 1 && you && heard && Date.now() - heard > QUIET) {
+        var old = ws; swapping = true;
+        try { old.close(); } catch (e) { /* already gone */ }
+        // A dead connection may not report its close for a long time: do not wait for it.
+        setTimeout(function () { if (swapping && ws === old && !closed) { swapping = false; old.onclose = old.onmessage = old.onerror = null; you = null; open(); } }, 3000);
+      }
+    });
     open();
     ping = setInterval(function () { if (ws && ws.readyState === 1) ws.send('ping'); }, 50000);
     return {
