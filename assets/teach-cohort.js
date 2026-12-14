@@ -811,6 +811,7 @@
       var more = [];
       if (current.github_repo) more.push(repoRole(p, people, msg));
       if (window.MentorLib && (p.role === 'student' || p.role === 'mentor')) more.push(roleSwitch(p, people, msg));
+      card.appendChild(removeButton(p, people));
       if (more.length) {
         var d = el('details', 'ui-disclosure person-more');
         d.appendChild(el('summary', null, 'Roles'));
@@ -821,6 +822,41 @@
       grid.appendChild(card);
     });
     box.appendChild(grid);
+  }
+
+  // Taking a learner out of the cohort does what their own Leave does: what
+  // they shared here goes, their answers stay, and they can join again with
+  // the invitation link (migration 20261222010000).
+  function removeButton(p, people) {
+    var name = personName(p);
+    var holder = el('div', 'person-actions');
+    var msg = el('span', 'ui-inline-status'); msg.setAttribute('role', 'status');
+    var rm = U.button('Remove', 'btn-danger small person-remove');
+    rm.setAttribute('aria-label', 'Remove ' + name + ' from the cohort');
+    U.confirmStep(rm, {
+      title: 'Remove ' + name + ' from ' + current.title + '?',
+      body: name + ' leaves the cohort and can no longer open it. What they shared here goes. ' +
+        'Their answers stay. They can join again with the invitation link.',
+      action: 'Remove ' + name,
+      run: function () {
+        rm.disabled = true;
+        db.rpc('remove_member', { c: current.id, u: p.user_id }).then(function (r) {
+          if (r.error) { rm.disabled = false; U.say(msg, name + ' could not be removed just now: ' + r.error.message, 'problem'); return; }
+          p.status = 'left';
+          drawRoster(people);
+          if (current.github_repo) {
+            db.functions.invoke('cohort-access', { body: { action: 'remove', cohort_id: current.id, user_id: p.user_id } }).then(function (a) {
+              if (a.error) say('[data-detail-message]', name + ' is out of the cohort, but GitHub was not updated for them.');
+            }).catch(function () {
+              say('[data-detail-message]', name + ' is out of the cohort, but GitHub was not updated for them.');
+            });
+          }
+        });
+      }
+    });
+    holder.appendChild(rm);
+    holder.appendChild(msg);
+    return holder;
   }
 
   // A row's role tags sit on the line of its title.

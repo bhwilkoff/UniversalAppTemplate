@@ -144,6 +144,14 @@ role you hold and the role named on the page, never a switcher.
   - People: everyone in their groups of three, each with their app; for
     leaders, each learner's role on GitHub (Read, Triage, Write, or
     Maintain), adding leaders, making groups, and recording credentials.
+    A leader can remove a learner from a row's Remove, after a confirm that
+    names the person: they leave the cohort, what they shared there goes,
+    their answers stay, and they can join again with the invitation link
+    (Ben, December 14, 2026: "I don't see the ability for a leader to
+    remove a learner from a cohort nor the ability for a learner to remove
+    themselves from a cohort."). A learner's own row, marked You, carries
+    Leave this cohort, with the same kind of confirm; the account page's
+    Leave does the same thing.
   - Your work: for a learner, Feedback first, one list of everything
     said to them wherever it lives (a leader's note, feedback on what
     they shared or on one of their moments in a session, issues in the cohort's repository that mention them,

@@ -4684,6 +4684,49 @@ def main():
     as_system()
     msx("select count(*) from public.calendar_contacts where cohort_id = %s and user_id = %s", (c_link, ivo))
     check("with their calendar address again", su.fetchone()[0] == 1)
+
+    # Removing a member (migration 20261222010000).
+    rex = google_account("rex", "g-rex")
+    msx("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s)", (c_link2, rex))
+    msx("insert into public.surveys (cohort_id, title, questions, created_by, sent_at, closes_at) values (%s, 'Out', %s, %s, now() - interval '1 day', now() + interval '6 days') returning id",
+        (c_link, json.dumps([{"id": "q", "kind": "open", "prompt": "Anything?"}]), people["ben"]))
+    sv_out = su.fetchone()[0]
+    msx("insert into public.survey_answers (survey_id, user_id, answers) values (%s, %s, %s)", (sv_out, ivo, json.dumps({"q": {"text": "ivo says"}})))
+    msx("insert into public.shares (cohort_id, user_id, kind, url, note) values (%s, %s, 'bring-back', 'https://example.org/ivo', 'ivo shared')", (c_link, ivo))
+    msx("insert into public.groups (cohort_id, name) values (%s, 'Trio') returning id", (c_link,))
+    g_out = su.fetchone()[0]
+    msx("insert into public.group_members (group_id, user_id) values (%s, %s)", (g_out, ivo))
+    msx("update public.enrollments set app_name = 'Ivo app' where cohort_id = %s and user_id = %s", (c_link, ivo))
+    rm = "select public.remove_member(%s, %s)"
+    check("a learner cannot remove another learner", not attempt(as_user("ina"), rm, (c_link, ivo)) and enrolled(ivo, c_link) == "enrolled")
+    check("a learner cannot remove a leader", not attempt(as_user("ina"), rm, (c_link, people["ben"])))
+    check("a leader of another cohort cannot remove them", not attempt(as_user("rex"), rm, (c_link, ivo)) and enrolled(ivo, c_link) == "enrolled")
+    check("a leader's agent cannot remove them", not attempt(as_agent("ben"), rm, (c_link, ivo)) and enrolled(ivo, c_link) == "enrolled")
+    check("signed out, no one is removed", not attempt(as_user(None), rm, (c_link, ivo)))
+    check("a leader cannot remove themselves this way", not attempt(as_user("ben"), rm, (c_link, people["ben"])))
+    msx("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s)", (c_link, rex))
+    check("a leader cannot remove a co-leader this way", not attempt(as_user("ben"), rm, (c_link, rex)) and "removed as a leader first" in last_reason[0])
+    check("nor someone who is not in the cohort", not attempt(as_user("ben"), rm, (c_link, people["cal"])))
+    check("the leader removes a learner and reads what was cleared",
+          attempt(as_user("ben"), rm, (c_link, ivo)) and last_rows[0][0]["shares"] == 1 and last_rows[0][0]["groups"] == 1
+          and enrolled(ivo, c_link) == "left")
+    msx("select count(*) from public.shares where cohort_id = %s and user_id = %s", (c_link, ivo))
+    gone_shares = su.fetchone()[0]
+    msx("select count(*) from public.group_members where group_id = %s", (g_out,))
+    gone_groups = su.fetchone()[0]
+    msx("select app_name from public.enrollments where cohort_id = %s and user_id = %s", (c_link, ivo))
+    check("what they shared, their group place, and their app fields are gone", gone_shares == 0 and gone_groups == 0 and su.fetchone() == (None,))
+    check("they can no longer read the cohort",
+          attempt(as_user("ivo"), "select count(*) from public.cohorts where id = %s", (c_link,)) and last_rows == [(0,)]
+          and attempt(as_user("ivo"), "select private.in_cohort(%s)", (c_link,)) and last_rows == [(False,)])
+    msx("select count(*) from public.survey_answers where survey_id = %s and user_id = %s", (sv_out, ivo))
+    check("their survey answer stays", su.fetchone()[0] == 1)
+    check("removing the same person twice is refused", not attempt(as_user("ben"), rm, (c_link, ivo)))
+    check("they join again with the link, and answering never makes a second row",
+          attempt(as_user("ivo"), "select public.join_cohort(%s)", (t_link,)) and enrolled(ivo, c_link) == "enrolled"
+          and not attempt(as_user("ivo"), "insert into public.survey_answers (survey_id, user_id, answers) values (%s, %s, '{}')", (sv_out, ivo)))
+    msx("select count(*) from public.survey_answers where survey_id = %s and user_id = %s", (sv_out, ivo))
+    check("still one answer", su.fetchone()[0] == 1)
     check("a leader following the link is not made a learner",
           attempt(as_user("ben"), "select public.join_cohort(%s)", (t_link,)) and enrolled(people["ben"], c_link) is None)
     check("the join card reads only public facts, with the right token, signed out",

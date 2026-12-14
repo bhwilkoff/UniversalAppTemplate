@@ -88,6 +88,32 @@
     if (kind) Array.prototype.slice.call(kind.options).forEach(function (o) { if (o.value === 'bring-back' || o.value === 'ai-review') o.remove(); });
   }
 
+  // A learner's own way out sits on their own row (PAGES.md rule 6); the
+  // account page's button does the same thing.
+  function leaveButton() {
+    var holder = el('div', 'person-actions');
+    var msg = el('span', 'ui-inline-status'); msg.setAttribute('role', 'status');
+    var b = window.UI.button('Leave this cohort', 'btn-danger small person-remove');
+    window.UI.confirmStep(b, {
+      title: 'Leave ' + cohort.title + '?',
+      body: 'You can no longer open this cohort, and what you shared here is removed. ' +
+        'Your answers stay. You can join again with the invitation link.',
+      action: 'Leave the cohort',
+      run: function () {
+        b.disabled = true;
+        db.rpc('leave_cohort', { c: cohort.id }).then(function (r) {
+          if (r.error) { b.disabled = false; window.UI.say(msg, 'You could not leave just now: ' + r.error.message, 'problem'); return; }
+          db.functions.invoke('cohort-access', { body: { action: 'leave', cohort_id: cohort.id } }).catch(function () {});
+          if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
+          location.assign('/');
+        });
+      }
+    });
+    holder.appendChild(b);
+    holder.appendChild(msg);
+    return holder;
+  }
+
   function personCard(e) {
     var card = el('article', 'app');
     var appName = lib.course(cohort) ? e.app_name : null;
@@ -100,6 +126,10 @@
     by.appendChild(el('span', 'role-tag', 'Learner'));
     if (role) by.appendChild(el('span', 'role-tag', role));
     card.appendChild(by);
+    if (me && e.user_id === me.id) {
+      by.appendChild(el('span', 'role-tag', 'You'));
+      card.appendChild(leaveButton());
+    }
     if ((e.role === 'mentor' && !e.app_repo) || !lib.course(cohort)) {
       return card;
     }

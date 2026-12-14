@@ -3418,6 +3418,8 @@ a.person-name:hover { text-decoration: underline; }
 .person-follow .cohort-card.followup { margin: 0; padding: 0; border: 0; background: none; }
 .person-follow .followup > summary { padding: var(--space-1) 0; }
 .person-more { font-size: var(--text-sm); }
+.person-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.person-remove { min-height: 44px; }
 @media (max-width: 39.99rem) { .week-hero-head { grid-template-columns: minmax(0, 1fr); } .week-hero .actions { justify-content: flex-start; } .week-due-row { flex-wrap: wrap; } }
 .person-follow .followup-gist { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .person-follow .followup[open] .followup-gist { display: none; }

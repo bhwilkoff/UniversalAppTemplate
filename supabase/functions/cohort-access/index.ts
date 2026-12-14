@@ -60,12 +60,13 @@ Deno.serve(async (req) => {
   // A person's AI agent reads the hub and never changes GitHub for them.
   if (isAgentToken(jwt)) return reply(403, { message: 'An AI agent cannot change who is in a cohort\u2019s conversation.' });
 
-  let input: { action?: string; cohort_id?: string };
+  let input: { action?: string; cohort_id?: string; user_id?: string };
   try { input = await req.json(); } catch { return reply(400, { message: 'Send JSON.' }); }
   if (!input.cohort_id) return reply(400, { message: 'Which cohort?' });
   if (input.action === 'provision') return provision(db, uid, input.cohort_id, reply);
   if (input.action === 'sync') return sync(db, uid, input.cohort_id, reply);
   if (input.action === 'archive') return archive(db, uid, input.cohort_id, reply);
+  if (input.action === 'remove') return removeMember(db, uid, input.cohort_id, input.user_id, reply);
 
   const [profile, cohort, enrollment, teacher, chosen] = await Promise.all([
     db.from('profiles').select('github_login').eq('id', uid).maybeSingle(),
@@ -129,6 +130,49 @@ Deno.serve(async (req) => {
 
   return reply(result.state === 'failed' ? 502 : 200, result);
 });
+
+// A leader removed someone from the cohort (public.remove_member has already
+// run): take that person off the team and the repository. It only acts on
+// someone the database says has left, and does nothing for a Google-only
+// member, who has no GitHub.
+// deno-lint-ignore no-explicit-any
+async function removeMember(db: any, uid: string, cohortId: string, target: string | undefined, reply: (s: number, b: unknown) => Response) {
+  if (!target) return reply(400, { message: 'Who is being removed?' });
+  const [leader, profile, cohort, enrollment, theirLeader] = await Promise.all([
+    db.from('cohort_teachers').select('user_id').eq('cohort_id', cohortId).eq('user_id', uid).maybeSingle(),
+    db.from('profiles').select('github_login').eq('id', target).maybeSingle(),
+    db.from('cohorts').select('id, github_team, github_repo').eq('id', cohortId).maybeSingle(),
+    db.from('enrollments').select('status').eq('cohort_id', cohortId).eq('user_id', target).maybeSingle(),
+    db.from('cohort_teachers').select('user_id').eq('cohort_id', cohortId).eq('user_id', target).maybeSingle(),
+  ]);
+  const failed = [leader, profile, cohort, enrollment, theirLeader].find((r) => r.error);
+  if (failed) return reply(500, { message: 'The hub could not be read: ' + failed.error.message });
+  if (!leader.data) return reply(403, { message: 'Only a leader of this cohort can do this.' });
+  const p = plan({
+    action: 'leave', login: profile.data?.github_login, cohort: cohort.data,
+    enrollment: enrollment.data, teaches: !!theirLeader.data,
+  });
+  if (!p.ok) return reply(p.status, { message: p.message });
+  if (p.skip) return reply(200, { state: 'no_github', detail: null });
+
+  const token = await appToken();
+  if (!token) return reply(503, { message: 'Human Shaped cannot reach GitHub just now. Try again later.' });
+  const gh = await github(token, p.method, p.path, p.body);
+  const result: { state: string; detail: string | null } = outcome(p.method, gh.status, gh.body);
+  const repo = repoName(cohort.data);
+  if (repo && result.state === 'removed') {
+    const q = collaboratorRequest(repo, profile.data.github_login, null);
+    const r = await github(token, q.method, q.path);
+    const o = roleOutcome(q.method, r.status, r.body);
+    if (!o.ok) result.detail = o.detail;
+  }
+  const saved = await db.from('github_access').upsert({
+    cohort_id: cohortId, user_id: target, state: result.state, detail: result.detail, repo_role: null,
+    updated_at: new Date().toISOString(),
+  });
+  if (saved.error) return reply(500, { message: 'GitHub answered, but the hub could not record it: ' + saved.error.message, ...result });
+  return reply(result.state === 'failed' ? 502 : 200, result);
+}
 
 // A short-lived token for the humanshaped installation of the GitHub App,
 // or null when the App is not set up.
