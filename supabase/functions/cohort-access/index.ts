@@ -85,6 +85,16 @@ Deno.serve(async (req) => {
     teaches: !!teacher.data,
   });
   if (!p.ok) return reply(p.status, { message: p.message });
+  if (p.skip) {
+    if (p.skip === 'no_github' && input.action === 'join' && (enrollment.data || teacher.data)) {
+      const noted = await db.from('github_access').upsert({
+        cohort_id: input.cohort_id, user_id: uid, state: 'no_github', detail: null, repo_role: null,
+        updated_at: new Date().toISOString(),
+      });
+      if (noted.error) return reply(500, { message: 'The hub could not record it: ' + noted.error.message });
+    }
+    return reply(200, { state: 'no_github', detail: null });
+  }
 
   const token = await appToken();
   if (!token) return reply(503, { message: 'The cohort\u2019s conversation is not connected to GitHub yet. Try again later, or tell your teacher.' });

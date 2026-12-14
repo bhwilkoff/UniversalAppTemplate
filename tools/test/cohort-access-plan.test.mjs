@@ -27,6 +27,12 @@ test('a cohort without a team, a missing cohort, and an unknown action are refus
   assert.equal(plan({ action: 'join', login: 'bea', cohort: null }).status, 404);
   assert.equal(plan({ action: 'promote', login: 'bea', cohort, enrollment: { status: 'enrolled' } }).status, 400);
 });
+test('a member with only Google has no team to join, and nothing fails (Ben, December 14, 2026)', () => {
+  assert.deepEqual(plan({ action: 'join', login: null, cohort, enrollment: { status: 'enrolled' }, teaches: false }), { ok: true, skip: 'no_github' });
+  assert.deepEqual(plan({ action: 'join', login: undefined, cohort: {}, enrollment: { status: 'enrolled' } }), { ok: true, skip: 'no_github' });
+  assert.deepEqual(plan({ action: 'leave', login: '', cohort, enrollment: { status: 'left' } }), { ok: true, skip: 'no_github' });
+  assert.equal(plan({ action: 'join', login: null, cohort: null }).status, 404);
+});
 test('names are escaped into the GitHub path', () => {
   assert.equal(plan({ action: 'leave', login: 'a/b', cohort, enrollment: null, teaches: false }).path,
     '/orgs/humanshaped/teams/cohort-fall-2026/memberships/a%2Fb');

@@ -8,6 +8,7 @@ then acts as different people and checks what each can see and do.
     python3.12 -m venv .venv && .venv/bin/pip install pgserver psycopg2-binary
     .venv/bin/python supabase/tests/test_policies.py
 """
+import re
 import sys
 import tempfile
 import json
@@ -35,7 +36,9 @@ create table auth.identities (
   user_id uuid not null references auth.users (id) on delete cascade,
   provider text not null,
   provider_id text,
-  identity_data jsonb not null default '{}'::jsonb
+  identity_data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  last_sign_in_at timestamptz
 );
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
@@ -2250,15 +2253,20 @@ def main():
     su.execute("insert into public.cohorts (id, slug, title, status, created_by, time_zone) values (%s, 'google-open', 'Open for Google', 'open', %s, 'America/Denver')",
                (gopen, people["ben"]))
     join = "insert into public.enrollments (cohort_id, user_id) values (%s, %s) returning user_id"
-    check("someone without a linked GitHub cannot join a cohort",
-          not attempt(as_user("gail"), join, (gopen, gail)))
+    su.execute("insert into auth.identities (user_id, provider, provider_id, identity_data) values (%s, 'google', '107691503500061507151130823', %s)",
+               (gail, json.dumps({"email": "gail@example.org", "name": "Gail Example"})))
+    check("someone with only Google, and no GitHub, joins a cohort (migration 20261216010000)",
+          attempt(as_user("gail"), join, (gopen, gail)))
     as_system()
+    su.execute("select email from public.calendar_contacts where cohort_id = %s and user_id = %s", (gopen, gail))
+    check("and their calendar address is the Google address they joined with", su.fetchall() == [("gail@example.org",)])
+    check("their profile still has no GitHub name", profile("gail")[0] is None)
     su.execute("insert into auth.identities (user_id, provider, provider_id, identity_data) values (%s, 'github', '777', %s)",
                (gail, json.dumps({"user_name": "gail-gh", "provider_id": "777", "avatar_url": "https://example.org/gh.png"})))
     g = profile("gail")
     check("linking GitHub fills in the GitHub name and number", g[0] == "gail-gh" and g[1] == 777)
     check("and keeps the picture the account already had", g[3] == "https://example.org/gail.png")
-    check("then they can join a cohort", attempt(as_user("gail"), join, (gopen, gail)))
+    check("adding GitHub later keeps them in the cohort", attempt(as_user("gail"), "select 1 from public.enrollments where cohort_id = %s and user_id = %s", (gopen, gail)) and len(last_rows) == 1)
     as_system()
     su.execute("insert into auth.identities (user_id, provider, provider_id, identity_data) values (%s, 'google', '1076915035000615', %s)",
                (people["bea"], json.dumps({"name": "Bea G", "email": "bea@example.org"})))
@@ -4521,7 +4529,7 @@ def main():
     check("an agent cannot offer an account", not attempt(as_agent("gwen"), "select public.offer_account_merge()"))
     code = offer("gwen")
     check("a new Google-only account offers a code", code is not None)
-    check("a Google-only account cannot take it", not attempt(as_user("gwen"), "select public.accept_account_merge(%s)", (code,)) and "Sign in with GitHub" in last_reason[0])
+    check("an account cannot take its own code", not attempt(as_user("gwen"), "select public.accept_account_merge(%s)", (code,)) and "other account" in last_reason[0])
     check("an agent cannot take it either", not attempt(as_agent("ben"), "select public.accept_account_merge(%s)", (code,)))
     before = users_google(people["ben"])
     check("the person's GitHub account takes it", attempt(as_user("ben"), "select public.accept_account_merge(%s)", (code,)) and "gwen@example.edu" in (last_rows[0][0] or []))
@@ -4537,10 +4545,10 @@ def main():
 
     code = offer("gus")
     su.execute("reset role")
-    su.execute("insert into public.call_guests (cohort_id, user_id, name) values (%s, %s, 'gus')", (cc, gus))
+    su.execute("insert into public.role_changes (subject, \"right\", before, after) values (%s, 'teacher', false, false)", (gus,))
     check("an account with something in it gives up its Google sign-in",
           attempt(as_user("bea"), "select public.accept_account_merge(%s)", (code,)) and users_google(people["bea"])[-1:] == ["g-gus"])
-    check("and stays, with what it holds", exists_user(gus) and attempt(as_user("ben"), "select 1 from public.call_guests where user_id = %s", (gus,)))
+    check("and stays, with what it holds", exists_user(gus) and attempt(as_user("ben"), "select 1 from public.role_changes where subject = %s", (gus,)))
 
     gia = google_account("gia", "g-gia")
     code = offer("gia")
@@ -4549,6 +4557,289 @@ def main():
                (gia, json.dumps({"user_name": "gia-gh", "provider_id": "991"})))
     check("an account that gained GitHub of its own is never merged away",
           not attempt(as_user("ben"), "select public.accept_account_merge(%s)", (code,)) and exists_user(gia) and users_google(gia) == ["g-gia"])
+
+    # ------------------------------------------------------------------
+    # Google members, invitation-link cohorts, and merging any two accounts
+    # (migrations 20261216010000, 20261216020000, 20261217010000;
+    # research/cohorts/GOOGLE-COHORT-DESIGN.md steps 3 to 5).
+    # ------------------------------------------------------------------
+    as_system()
+    def msx(sql, a=()):
+        as_system()
+        su.execute(sql, a)
+    def mkcohort(slug, status="open", listed=True, details=None):
+        msx("insert into public.cohorts (slug, title, status, listed, details, created_by, time_zone, schedule) values (%s, %s, %s, %s, %s, %s, 'America/Denver', 'custom') returning id",
+                   (slug, slug.upper(), status, listed, json.dumps(details or {}), people["ben"]))
+        return su.fetchone()[0]
+    def invite_of(cohort):
+        msx("select token::text from public.cohort_invites where cohort_id = %s", (cohort,))
+        return su.fetchone()[0]
+    def enrolled(uid, cohort):
+        msx("reset role")
+        msx("select status::text from public.enrollments where cohort_id = %s and user_id = %s", (cohort, uid))
+        r = su.fetchone()
+        return r[0] if r else None
+
+    ina = google_account("ina", "g-ina")
+    ivo = google_account("ivo", "g-ivo")
+    as_system()
+    msx("update auth.identities set identity_data = %s where user_id = %s", (json.dumps({"email": "ivo@gmail.com"}), ivo))
+    c_listed = mkcohort("inv-listed")
+    c_minerva = mkcohort("inv-minerva", details={"suggest_domain": "minerva.edu"})
+    c_link = mkcohort("inv-link", listed=False)
+    c_link2 = mkcohort("inv-link-two", listed=False)
+    c_draft = mkcohort("inv-draft", status="draft", listed=False)
+    c_done = mkcohort("inv-done", status="finished", listed=False)
+    t_link, t_link2, t_draft, t_done = invite_of(c_link), invite_of(c_link2), invite_of(c_draft), invite_of(c_done)
+
+    # Step 3: Google alone is enough.
+    check("a Google-only account joins an open, listed cohort",
+          attempt(as_user("ina"), join, (c_listed, ina)))
+    check("a personal Google account joins a cohort that suggests minerva.edu: the suggestion blocks nothing",
+          attempt(as_user("ivo"), join, (c_minerva, ivo)))
+    as_system()
+    as_system()
+    msx("select email from public.calendar_contacts where cohort_id = %s and user_id = %s", (c_minerva, ivo))
+    check("and its calendar address is the personal Google address they joined with", su.fetchall() == [("ivo@gmail.com",)])
+    check("a suggested account is a plain domain",
+          not attempt(as_user("ben"), "update public.cohorts set details = '{\"suggest_domain\": \"minerva edu\"}' where id = %s", (c_minerva,))
+          and not attempt(as_user("ben"), "update public.cohorts set details = '{\"suggest_domain\": \"a@b.edu\"}' where id = %s", (c_minerva,)))
+    check("and a leader can change or clear it",
+          attempt(as_user("ben"), "update public.cohorts set details = '{\"suggest_domain\": \"uni.edu\"}' where id = %s returning 1", (c_minerva,)) and len(last_rows) == 1
+          and attempt(as_user("ben"), "update public.cohorts set details = '{}' where id = %s returning 1", (c_minerva,)) and len(last_rows) == 1)
+    as_system()
+    msx("select count(*) from public.cohorts where id not in (select cohort_id from public.cohort_invites)")
+    check("every cohort has an invitation link", su.fetchone()[0] == 0)
+
+    # Step 4: an invitation-link cohort.
+    check("an unlisted cohort cannot be joined by a plain enrollment, even by one who knows its id",
+          not attempt(as_user("ina"), join, (c_link, ina)))
+    check("the public never sees an unlisted cohort",
+          attempt(as_user(None), "select count(*) from public.cohorts where id in (%s, %s, %s)", (c_link, c_link2, c_listed)) and last_rows == [(1,)])
+    check("nor does someone signed in who is not in it",
+          attempt(as_user("ina"), "select count(*) from public.cohorts where id in (%s, %s)", (c_link, c_link2)) and last_rows == [(0,)])
+    check("and the cohorts page's own list leaves it out",
+          attempt(as_user("ina"), "select slug from public.cohorts where slug in ('inv-listed', 'inv-minerva', 'inv-link', 'inv-link-two') order by slug") and last_rows == [("inv-listed",), ("inv-minerva",)])
+    check("its leader sees it", attempt(as_user("ben"), "select count(*) from public.cohorts where id = %s", (c_link,)) and last_rows == [(1,)])
+    check("only a leader reads the invitation link",
+          attempt(as_user("ben"), "select token::text from public.cohort_invites where cohort_id = %s", (c_link,)) and last_rows == [(t_link,)])
+    check("not an agent", attempt(as_agent("ben"), "select count(*) from public.cohort_invites") and last_rows == [(0,)])
+    check("not a learner", attempt(as_user("ina"), "select count(*) from public.cohort_invites") and last_rows == [(0,)])
+    check("not the public", not attempt(as_user(None), "select count(*) from public.cohort_invites") or last_rows == [(0,)])
+    check("nobody writes a link by hand",
+          attempt(as_user("ben"), "update public.cohort_invites set token = gen_random_uuid() where cohort_id = %s returning 1", (c_link,)) and last_rows == []
+          and invite_of(c_link) == t_link)
+    wrong = str(uuid.uuid4())
+    check("a wrong token never joins", not attempt(as_user("ina"), "select public.join_cohort(%s)", (wrong,)) and "does not work" in last_reason[0])
+    check("a missing token never joins", not attempt(as_user("ina"), "select public.join_cohort(null)") and "does not work" in last_reason[0])
+    check("another cohort's token does not join this one",
+          attempt(as_user("ina"), "select public.join_cohort(%s) ->> 'slug'", (t_link2,)) and last_rows == [("inv-link-two",)] and enrolled(ina, c_link) is None)
+    check("signed out, a token joins nothing", not attempt(as_user(None), "select public.join_cohort(%s)", (t_link,)))
+    check("an agent cannot join for someone", not attempt(as_agent("ivo"), "select public.join_cohort(%s)", (t_link,)) and enrolled(ivo, c_link) is None)
+    check("a draft cohort's link does not join", not attempt(as_user("ina"), "select public.join_cohort(%s)", (t_draft,)) and enrolled(ina, c_draft) is None)
+    check("nor a finished cohort's", not attempt(as_user("ina"), "select public.join_cohort(%s)", (t_done,)) and enrolled(ina, c_done) is None)
+    check("the right token joins any Google account, personal or school",
+          attempt(as_user("ina"), "select public.join_cohort(%s) ->> 'slug'", (t_link,)) and last_rows == [("inv-link",)]
+          and attempt(as_user("ivo"), "select public.join_cohort(%s)", (t_link,))
+          and enrolled(ina, c_link) == "enrolled" and enrolled(ivo, c_link) == "enrolled")
+    as_system()
+    as_system()
+    msx("select user_id::text, email from public.calendar_contacts where cohort_id = %s order by email", (c_link,))
+    check("each is on the calendar at the Google address they joined with", su.fetchall() == sorted([(ina, "ina@example.edu"), (ivo, "ivo@gmail.com")], key=lambda r: r[1]))
+    check("joining twice is the same membership", attempt(as_user("ina"), "select public.join_cohort(%s)", (t_link,)) and enrolled(ina, c_link) == "enrolled")
+    as_system()
+    msx("select count(*) from public.enrollments where cohort_id = %s and user_id = %s", (c_link, ina))
+    check("and one row", su.fetchone()[0] == 1)
+    check("once in, they see the cohort", attempt(as_user("ina"), "select count(*) from public.cohorts where id = %s", (c_link,)) and last_rows == [(1,)])
+    check("someone who left comes back with the link",
+          attempt(as_user("ivo"), "select public.leave_cohort(%s)", (c_link,)) and enrolled(ivo, c_link) == "left"
+          and attempt(as_user("ivo"), "select public.join_cohort(%s)", (t_link,)) and enrolled(ivo, c_link) == "enrolled")
+    as_system()
+    msx("select count(*) from public.calendar_contacts where cohort_id = %s and user_id = %s", (c_link, ivo))
+    check("with their calendar address again", su.fetchone()[0] == 1)
+    check("a leader following the link is not made a learner",
+          attempt(as_user("ben"), "select public.join_cohort(%s)", (t_link,)) and enrolled(people["ben"], c_link) is None)
+    check("the join card reads only public facts, with the right token, signed out",
+          attempt(as_user(None), "select public.cohort_by_invite(%s)", (t_link,)) and last_rows[0][0]["title"] == "INV-LINK"
+          and "id" not in last_rows[0][0] and "created_by" not in last_rows[0][0] and "github_repo" not in last_rows[0][0])
+    check("a wrong token reads nothing", attempt(as_user(None), "select public.cohort_by_invite(%s)", (wrong,)) and last_rows == [(None,)])
+    check("neither does a draft's", attempt(as_user(None), "select public.cohort_by_invite(%s)", (t_draft,)) and last_rows == [(None,)])
+    check("the card carries the suggested account for the page to mark",
+          attempt(as_user("ben"), "update public.cohorts set details = '{\"suggest_domain\": \"minerva.edu\"}' where id = %s", (c_link,))
+          and attempt(as_user(None), "select public.cohort_by_invite(%s) ->> 'suggest_domain'", (t_link,)) and last_rows == [("minerva.edu",)])
+    check("a learner cannot make a new link", not attempt(as_user("ina"), "select public.new_invitation_link(%s)", (c_link,)))
+    check("nor a leader's agent", not attempt(as_agent("ben"), "select public.new_invitation_link(%s)", (c_link,)))
+    check("a leader makes a new link", attempt(as_user("ben"), "select public.new_invitation_link(%s)::text", (c_link,)) and last_rows[0][0] != t_link)
+    new_t = invite_of(c_link)
+    check("the old link joins no one and shows nothing",
+          not attempt(as_user("dee"), "select public.join_cohort(%s)", (t_link,)) and enrolled(people["dee"], c_link) is None
+          and attempt(as_user(None), "select public.cohort_by_invite(%s)", (t_link,)) and last_rows == [(None,)])
+    check("the new one joins and shows",
+          attempt(as_user(None), "select public.cohort_by_invite(%s) ->> 'slug'", (new_t,)) and last_rows == [("inv-link",)]
+          and attempt(as_user("dee"), "select public.join_cohort(%s)", (new_t,)) and enrolled(people["dee"], c_link) == "enrolled")
+    check("a listed cohort still joins with no link",
+          attempt(as_user("dee"), "insert into public.enrollments (cohort_id, user_id) values (%s, %s) returning 1", (c_listed, people["dee"])))
+    check("making a listed cohort unlisted hides it from the public",
+          attempt(as_user("ben"), "update public.cohorts set listed = false where id = %s returning 1", (c_listed,)) and len(last_rows) == 1
+          and attempt(as_user(None), "select count(*) from public.cohorts where id = %s", (c_listed,)) and last_rows == [(0,)]
+          and attempt(as_user("dee"), "select count(*) from public.cohorts where id = %s", (c_listed,)) and last_rows == [(1,)])
+
+    # Step 5: any two accounts merge.
+    mia, moe = google_account("mia", "g-mia"), google_account("moe", "g-moe")
+    nell, ned = google_account("nell", "g-nell"), google_account("ned", "g-ned")
+    zed, ivy = google_account("zed", "g-zed"), google_account("ivy", "g-ivy")
+    gh1 = new_account("gh1", {"provider": "github"}, {"user_name": "gh1", "provider_id": "88101"})
+    as_system()
+    for who, when in ((mia, "2026-01-01"), (moe, "2026-02-01"), (nell, "2026-01-02"), (ned, "2026-02-02"), (zed, "2026-02-03"), (ivy, "2026-02-04")):
+        msx("update public.profiles set created_at = %s where id = %s", (when, who))
+    cx = mkcohort("merge-x")
+    msx("insert into public.sessions (cohort_id, number, title) values (%s, 1, 'One') returning id", (cx,))
+    sx = su.fetchone()[0]
+    msq = json.dumps([{"id": "can-do", "kind": "open", "prompt": "What can you do now?"}])
+    msx("insert into public.surveys (cohort_id, title, questions, created_by, sent_at, closes_at) values (%s, 'Merge', %s, %s, now() - interval '1 day', now() + interval '6 days') returning id", (cx, msq, people["ben"]))
+    sv_m = su.fetchone()[0]
+    def put(uid, when, text, survey=None):
+        msx("insert into public.enrollments (cohort_id, user_id, joined_at) values (%s, %s, %s)", (cx, uid, when))
+        msx("insert into public.survey_answers (survey_id, user_id, answers) values (%s, %s, %s)", (survey or sv_m, uid, json.dumps({"can-do": {"text": text}})))
+    put(mia, "2026-03-01", "mia early"); put(moe, "2026-03-05", "moe later")
+    msx("set session_replication_role = replica")
+    msx("update public.survey_answers set updated_at = '2026-04-01' where user_id = %s", (mia,))
+    msx("update public.survey_answers set updated_at = '2026-04-09' where user_id = %s", (moe,))
+    msx("reset session_replication_role")
+    msx("insert into public.shares (cohort_id, user_id, kind, url, note) values (%s, %s, 'bring-back', 'https://example.org/moe', 'moe''s')", (cx, moe))
+    msx("insert into public.prep_answers (session_id, cohort_id, user_id, question_id, body) values (%s, %s, %s, 'q1', 'moe prep')", (sx, cx, moe))
+    msx("insert into public.role_changes (subject, \"right\", before, after) values (%s, 'teacher', false, false)", (moe,))
+    def survey_count():
+        msx("reset role")
+        msx("select count(*) from public.survey_answers where survey_id = %s", (sv_m,))
+        return su.fetchone()[0]
+    before = survey_count()
+    code = offer("moe")
+    check("a Google account that has already joined and answered can offer itself", code is not None)
+    check("the account that joined first takes the later one in, with its Google sign-in",
+          attempt(as_user("mia"), "select public.accept_account_merge(%s)", (code,)) and "moe@example.edu" in last_rows[0][0] and users_google(mia) == ["g-mia", "g-moe"])
+    msx("reset role")
+    msx("select count(*), bool_and(joined_at = '2026-03-01'::timestamptz) from public.enrollments where cohort_id = %s and user_id = %s", (cx, mia))
+    check("both were enrolled: one enrollment remains, with the earlier join", su.fetchone() == (1, True))
+    check("both had answered one survey: the count never goes up", survey_count() == before - 1 == 1)
+    msx("select answers -> 'can-do' ->> 'text' from public.survey_answers where survey_id = %s", (sv_m,))
+    check("and the later answer is the one kept", su.fetchall() == [("moe later",)])
+    msx("select count(*) from public.shares where user_id = %s and cohort_id = %s", (mia, cx))
+    check("what the other account made is now the person's", su.fetchone()[0] == 1)
+    msx("select count(*) from public.prep_answers where user_id = %s", (mia,))
+    check("their words before a session too", su.fetchone()[0] == 1)
+    check("a log that only says who stays on an account that is left", exists_user(moe) and users_google(moe) == [])
+    check("a leader reads the survey's count with no answers under three, and no list of who answered",
+          attempt(as_user("ben"), "select public.survey_results(%s)", (sv_m,)) and last_rows[0][0]["answered"] == 1 and last_rows[0][0]["answers"] == []
+          and mia not in json.dumps(last_rows[0][0]) and moe not in json.dumps(last_rows[0][0]))
+
+    as_system()
+    put(nell, "2026-03-02", "nell"); put(ned, "2026-03-06", "ned")
+    code = offer("nell")
+    check("the account that joined later cannot take the earlier one: it is told which side to use",
+          code is not None and not attempt(as_user("ned"), "select public.accept_account_merge(%s)", (code,)) and "joined first" in last_reason[0] and users_google(nell) == ["g-nell"])
+    as_system()
+    msx("select count(*) from public.survey_answers where survey_id = %s and user_id in (%s, %s)", (sv_m, nell, ned))
+    check("nothing moved", su.fetchone()[0] == 2 and exists_user(nell))
+    code = offer("ned")
+    check("from the other side it works", code is not None and attempt(as_user("nell"), "select public.accept_account_merge(%s)", (code,)) and users_google(nell) == ["g-ned", "g-nell"] and not exists_user(ned))
+
+    as_system()
+    put(zed, "2026-03-07", "zed")
+    cal_before = survey_count()
+    code = offer("zed")
+    check("a Google account with work in a cohort gives it to a GitHub account that is not in it yet",
+          attempt(as_user("gh1"), "select public.accept_account_merge(%s)", (code,)) and enrolled(gh1, cx) == "enrolled" and not exists_user(zed))
+    msx("select count(*) from public.survey_answers where survey_id = %s", (sv_m,))
+    check("with its one survey answer, never two", su.fetchone()[0] == cal_before)
+    check("their GitHub account now holds the Google sign-in", "g-zed" in users_google(gh1))
+
+    as_system()
+    put(ivy, "2026-03-08", "ivy late")
+    msx("insert into public.enrollments (cohort_id, user_id) values (%s, %s) on conflict do nothing", (cx, people["dee"]))
+    msx("insert into public.survey_answers (survey_id, user_id, answers) values (%s, %s, %s)", (sv_m, people["dee"], json.dumps({"can-do": {"text": "dee"}})))
+    msx("set session_replication_role = replica")
+    msx("update public.survey_answers set updated_at = '2099-01-01' where user_id = %s and survey_id = %s", (people["dee"], sv_m))
+    msx("reset session_replication_role")
+    n_before = survey_count()
+    code = offer("ivy")
+    check("both enrolled and both answered, Google into GitHub: the survey keeps one answer for the person",
+          attempt(as_user("dee"), "select public.accept_account_merge(%s)", (code,)) and survey_count() == n_before - 1)
+    msx("select answers -> 'can-do' ->> 'text' from public.survey_answers where survey_id = %s and user_id = %s", (sv_m, people["dee"]))
+    check("the GitHub account's later answer wins", su.fetchall() == [("dee",)])
+
+    # The tables whose own rules keep a row with its person still move.
+    pat, pip = google_account("pat", "g-pat"), google_account("pip", "g-pip")
+    msx("update public.profiles set created_at = '2026-01-20' where id = %s", (pat,))
+    msx("insert into public.live_checks (cohort_id, session_id, created_by, prompt) values (%s, %s, %s, 'Q?') returning id", (cx, sx, people["ben"]))
+    lc = su.fetchone()[0]
+    msx("insert into public.live_answers (check_id, cohort_id, user_id, body) values (%s, %s, %s, 'pip says')", (lc, cx, pip))
+    msx("insert into public.live_queue (cohort_id, session_id, user_id, kind, url, note) values (%s, %s, %s, 'app', 'https://pip.example/', 'n')", (cx, sx, pip))
+    msx("insert into public.teacher_notes (cohort_id, student_id, author_id, session_id, body) values (%s, %s, %s, %s, 'note')", (cx, pip, people["ben"], sx))
+    msx("insert into public.shares (cohort_id, user_id, kind, url, note) values (%s, %s, 'bring-back', 'https://example.org/pip', 'p') returning id", (cx, pip))
+    pshare = su.fetchone()[0]
+    msx("insert into public.feedback (share_id, author_id, body) values (%s, %s, 'pip wrote')", (pshare, pip))
+    msx("insert into public.builder_apps (user_id, app_repo) values (%s, 'pip/app')", (pip,))
+    msx("insert into public.model_copies (cohort_id, user_id, slug, v, session_id, value) values (%s, %s, 'm-one', 4, %s, %s::jsonb)", (cx, pip, sx, json.dumps({"slug": "m-one", "v": 4})))
+    msx("insert into public.moment_feedback (cohort_id, session_id, learner_id, author_id, at_s, body) values (%s, %s, %s, %s, 30, 'about pip')", (cx, sx, pip, people["ben"]))
+    msx("insert into public.panel_places (cohort_id, user_id, at, showing) values (%s, %s, 'session', '{\"route\": \"tab\", \"name\": \"x\", \"asking\": false}'::jsonb)", (cx, pip))
+    msx("insert into public.workbooks (cohort_id, session_id, kind, title, blocks) values (%s, %s, 'individual', 'Mine', '[{\"key\":\"b1\",\"type\":\"free\",\"text\":\"Why?\"}]') returning id", (cx, sx))
+    wbk = su.fetchone()[0]
+    msx("insert into public.workbook_answers (workbook_id, cohort_id, user_id, block, value) values (%s, %s, %s, 'b1', '{\"text\": \"pip\"}')", (wbk, cx, pip))
+    code = offer("pip")
+    check("a person with rows in tables that guard them is taken in by the older account",
+          code is not None and attempt(as_user("pat"), "select public.accept_account_merge(%s)", (code,)))
+    for tbl, col in [("live_answers", "user_id"), ("live_queue", "user_id"), ("teacher_notes", "student_id"), ("feedback", "author_id"),
+                     ("builder_apps", "user_id"), ("model_copies", "user_id"), ("moment_feedback", "learner_id"),
+                     ("panel_places", "user_id"), ("workbook_answers", "user_id")]:
+        msx("select count(*) filter (where %s = %%s), count(*) filter (where %s = %%s) from public.%s" % (col, col, tbl), (pat, pip))
+        check("and its %s row is the person's now, in the table's own words" % tbl, su.fetchone() == (1, 0))
+    check("the account was emptied and is gone", not exists_user(pip))
+    check("and the guard is back on afterwards: a person still cannot hand their survey answer to someone else",
+          not attempt(as_user("mia"), "update public.survey_answers set user_id = %s where user_id = %s", (people["gh1"], mia)) and "stay with" in last_reason[0])
+
+    # Refusals.
+    kay, kim, lou = google_account("kay", "g-kay"), google_account("kim", "g-kim"), google_account("lou", "g-lou")
+    as_system()
+    msx("update public.profiles set created_at = '2026-01-10' where id = %s", (kay,))
+    code = offer("kim")
+    as_system()
+    check("an agent cannot take in an account", not attempt(as_agent("kay"), "select public.accept_account_merge(%s)", (code,)))
+    check("nor offer one", not attempt(as_agent("kim"), "select public.offer_account_merge()"))
+    check("signed out, a code does nothing", not attempt(as_user(None), "select public.accept_account_merge(%s)", (code,)))
+    check("a code made up is refused", not attempt(as_user("kay"), "select public.accept_account_merge(%s)", (wrong,)) and "expired" in last_reason[0])
+    anon_user = str(uuid.uuid4())
+    msx("insert into auth.users (id, raw_app_meta_data) values (%s, '{\"provider\": \"anonymous\"}')", (anon_user,))
+    people["anonguest"] = anon_user
+    check("a guest with no sign-in cannot take one in", not attempt(as_user("anonguest"), "select public.accept_account_merge(%s)", (code,)))
+    as_system()
+    msx("update private.account_merges set created_at = now() - interval '16 minutes' where code = %s", (code,))
+    check("a stale code is refused between two Google accounts", not attempt(as_user("kay"), "select public.accept_account_merge(%s)", (code,)) and "expired" in last_reason[0] and users_google(kim) == ["g-kim"])
+    code = offer("kim")
+    check("a code works once", attempt(as_user("kay"), "select public.accept_account_merge(%s)", (code,))
+          and not attempt(as_user("kay"), "select public.accept_account_merge(%s)", (code,)) and "expired" in last_reason[0])
+    check("it moved the sign-in", users_google(kay) == ["g-kay", "g-kim"])
+    c1 = offer("lou"); c2 = offer("lou")
+    check("a second offer replaces the first",
+          c1 is not None and c2 is not None and c1 != c2
+          and not attempt(as_user("kay"), "select public.accept_account_merge(%s)", (c1,)) and "expired" in last_reason[0]
+          and attempt(as_user("kay"), "select public.accept_account_merge(%s)", (c2,)) and "g-lou" in users_google(kay))
+
+    # The list: every table that points at a person is moved or left behind on purpose.
+    MOVED = sorted(f"{t}.{c}" for t, c in re.findall(r"\['(\w+)', '(\w+)'\]", (ROOT / "migrations" / "20261217010000_merge_any_two_accounts.sql").read_text()))
+    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
+    as_system()
+    msx("""select cl.relname || '.' || a.attname
+                    from pg_constraint con join pg_class cl on cl.oid = con.conrelid join pg_namespace n on n.oid = cl.relnamespace
+                    join pg_attribute a on a.attrelid = cl.oid and a.attnum = con.conkey[1]
+                   where con.contype = 'f' and array_length(con.conkey, 1) = 1 and n.nspname = 'public'
+                     and con.confrelid in ('public.profiles'::regclass, 'auth.users'::regclass) and cl.relname <> 'profiles'""")
+    now_fk = sorted(r[0] for r in su.fetchall())
+    expected = sorted(set(MOVED) | set(LEFT))
+    if now_fk != expected:
+        print("     new:", sorted(set(now_fk) - set(expected)), "gone:", sorted(set(expected) - set(now_fk)))
+    check("every table that points at a person is moved in a merge or left behind on purpose", now_fk == expected)
+
 
     # A person's shelf of shapes (migration 20261124010000).
     check("someone keeps a shelf of shapes for the board",
@@ -4658,6 +4949,7 @@ def main():
         "cohorts<-call_guests.cohort_id cascade",
         "cohorts<-call_runs.cohort_id cascade",
         "cohorts<-cohort_announcements.cohort_id cascade",
+        "cohorts<-cohort_invites.cohort_id cascade",
         "cohorts<-cohort_teachers.cohort_id cascade",
         "cohorts<-course_imports.cohort_id set null",
         "cohorts<-course_imports.refresh_of cascade",

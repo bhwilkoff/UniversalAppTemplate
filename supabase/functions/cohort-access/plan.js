@@ -10,8 +10,11 @@
 export const ORG = 'humanshaped';
 
 export function plan({ action, login, cohort, enrollment, teaches }) {
-  if (!login) return refuse(400, 'Your GitHub name is missing from your profile. Sign out and in again.');
+  // A Google account is enough to be in a cohort (migration 20261216010000):
+  // someone with no GitHub has nothing to add to or remove from the team, so
+  // it is recorded as no_github, and nothing fails or is retried.
   if (!cohort) return refuse(404, 'That cohort does not exist.');
+  if (!login) return { ok: true, skip: 'no_github' };
   if (!cohort.github_team) return refuse(409, 'This cohort does not have a GitHub team yet. Its teacher sets one up on /teach/.');
   const path = `/orgs/${ORG}/teams/${encodeURIComponent(cohort.github_team)}/memberships/${encodeURIComponent(login)}`;
   const enrolled = enrollment && enrollment.status !== 'left';

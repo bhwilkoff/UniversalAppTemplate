@@ -163,7 +163,7 @@ role you hold and the role named on the page, never a switcher.
 |---|---|---|
 | `/` (signed out) | What Human Shaped is | Read, go to cohorts, apps, events |
 | `/about/`, `/principles/`, `/path/…`, `/stuck/…` | Reading | Read |
-| `/cohorts/` | Open cohorts, and what a week asks | Choose one to join |
+| `/cohorts/` | Open cohorts that are listed, and what a week asks; a cohort joined by its leader's invitation link is never here | Choose one to join |
 | `/meet/` | Sessions in Google Meet: the add-on and building a session, for anyone who meets it (a guest pressing Use it in your own call at the end of someone's session, a Marketplace visitor, a cohort's learner): what happens in a call, building a session, running it, breakout rooms, what it costs, what it never does, in a cohort (#cohort), and the first session (#add) | Build a session (`/plan/`), Get the add-on (the Marketplace); a learner goes on to `/meet/before/` |
 | `/meet/before/` | Trying the add-on in a call of your own before a first session, and the move that brings the stage back | Start a call of your own |
 | `/meet/built/` | How the add-on was built with an agent, a Course Builder course running in Meet, and the template and skills to take away (shared after demos) | Open the template |
@@ -184,8 +184,8 @@ role you hold and the role named on the page, never a switcher.
 | Page | What it is | What you can do there |
 |---|---|---|
 | `/` | Your home | Follow a row to the thing |
-| `/account/` | Your account | How you sign in, linked accounts, how leaders reach you, your data, sign out, delete; confirm joining one cohort (`?join=`) |
-| `/cohort/?c=` | One cohort: This week, Sessions, Conversation, Try my app, Files, Exchanges, People, and Your work (learners) or Settings (leaders) | Read the week, join a session, bring something back, keep your app; a leader sets it up and runs it from the same sections; its maker (or an admin) deletes it at the foot of Settings |
+| `/account/` | Your account, shown by the account chip (picture, name, address, Switch account); the same chip heads the join card, a cohort's pages, and the Meet panel | How you sign in (Google first, GitHub when you want it), add a Google account or GitHub, merge another account into this one (Use my other Google account, Use GitHub), how leaders reach you, your data, sign out, delete; confirm joining one cohort (`?join=`, with `&k=` for an invitation link) |
+| `/cohort/?c=` | One cohort: This week, Sessions, Conversation, Try my app, Files, Exchanges, People, and Your work (learners) or Settings (leaders) | Read the week, join a session, bring something back, keep your app; a leader sets it up and runs it from the same sections; its maker (or an admin) deletes it at the foot of Settings; in Settings a leader sets who can join (People with the link, or Anyone, from the cohorts page), copies the invitation link (Copy the invitation link), and may suggest an account (a mark only, nothing blocks) |
 | `/session/?c=&s=` | One session: its time, its call, what to bring, its workbooks, readings, words before it, and what it practices, the plan, what comes after, each learner's moments with the feedback on them (SESSION-DESIGN.md), and afterward the recording (JOURNEYS.md, S1); `/live/` forwards here | Join the call and read the plan; a leader changes the plan, runs it in the add-on inside Meet, and writes feedback on a learner's moment, and deletes a session of a cohort of their own shape; a learner replies to it once |
 | `/board/save/` | The window the board opens in Meet to save or copy | Save it, copy it |
 | `/board/?c=`, `/card/?c=` | A session's board; its card | Draw; show the card |

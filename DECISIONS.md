@@ -2015,3 +2015,29 @@ In a room in person, a phone's photo (shrunk on the phone to 1280 px and about 1
 **Why:** the projector is read from the back row; Meet's stage is read on a laptop. One sheet for both would let one change break the other.
 
 **How to apply:** change projector sizes there; `projector-reading.test.mjs` fails on text under 28px at 1920 by 1080, a thin weight, low contrast, a missing margin, a repeated group color, or an ungated rule.
+
+## Google is enough to be in a cohort; any two accounts merge (December 14, 2026)
+
+Ben, December 14, 2026: "This cohort should login to their Minerva Google accounts and that should serve as their entry point and identity for the cohort. However, I don't want to make that exclusive if someone wanted to use a personal google account or is signed into multiple google accounts at once. I don't want to create any barriers for them joining a meeting or the cohort in general."
+
+Joining a cohort no longer needs GitHub: the `enrollments_need_github` trigger is gone (migration 20261216010000), `cohort-access` skips a member with no GitHub and records `github_access.state = 'no_github'`, and the calendar address is the Google address the person joined with. One shared component, the account chip (picture, name, address, Switch account, and `Not <domain>` when a cohort suggests one), answers "which account am I in" on the join card, /account/, the cohort's pages, and the Meet panel.
+
+**Why:** 51 of 58 profiles had no GitHub, and the cohort for the committee should reach people through the Google account their own university gave them. Never pass Google's `hd`, never turn on One Tap auto sign-in on a join page: both narrow the chooser, which is a barrier.
+
+**How to apply:** nothing may refuse a Google-only member for lacking GitHub; a feature that needs GitHub checks for it itself and shows a Google-only member the read-only or Add GitHub row (GOOGLE-COHORT-DESIGN.md A6). Switch account signs out of this site only (`scope: 'local'`).
+
+## A cohort joined by its link is never listed (December 14, 2026)
+
+Ben's decision, December 14, 2026: joining is by the leader's invitation link only; the cohort is never on the public cohorts page; any Google account can use the link. Migration 20261216020000: `cohorts.listed`, a `cohort_invites` table (one random token per cohort, readable only by its leaders, so a member never holds it), `join_cohort(token)`, `cohort_by_invite(token)` for the join card before sign-in. A wrong or missing token never joins; the join policy accepts an open cohort only when listed. "Suggested account" is `details.suggest_domain`, read by pages only: no policy or function reads it.
+
+**Why:** the token cannot sit on `cohorts`, whose rows every member reads and whose column grants are all-or-nothing per role; a table of its own gives leaders alone a read rule.
+
+**How to apply:** a new reader of cohorts that lists them for people outside the cohort must filter on `listed`; the policy already does.
+
+## Merging works between any two accounts (December 14, 2026)
+
+The one-time code stays the proof (holding both sign-ins at once). `offer_account_merge` may be called by any account with no GitHub; `accept_account_merge` by any account, and the receiver is the account with GitHub, else the account that joined a cohort first (the database refuses the wrong side). `private.move_member_rows(src, dst)` moves a named list of what a member owns; on a clash the receiver keeps the row with the later `updated_at`, enrollments keep the earlier join, and a merge never adds a survey answer. Migration 20261217010000.
+
+**Why:** the Google account a person meets in Meet and the one they use on the site are often two accounts; the old rule only let an empty Google account give itself to GitHub, and never a Google account that had already joined or answered.
+
+**How to apply:** a new table that holds a member's own rows is added to the list in `private.move_member_rows`; the policy suite's list test fails otherwise (session polls will add `time_poll_answers.user_id`).
