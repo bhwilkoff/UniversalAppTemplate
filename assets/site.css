@@ -5424,3 +5424,8 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .merge-choice { border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
 .merge-choice h3 { margin: 0 0 var(--space-2); font-size: var(--text-base); }
 .merge-choice .actions { margin-top: var(--space-2); }
+/* An invitation page shows the cohort and one Join, and none of the rest of the account. */
+.account-state.is-joining > *:not([data-open-section]) { display: none; }
+.account-state.is-joining [data-open-section] { margin-top: var(--space-4); }
+.join-already { margin-top: var(--space-3); }
+.join-already > summary { cursor: pointer; font-size: var(--text-sm); color: var(--muted); min-height: 44px; display: flex; align-items: center; }

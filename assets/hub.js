@@ -478,11 +478,14 @@
       card.appendChild(actions);
       card.appendChild(status);
       if (ACL && window.MergeAccounts && ACL.offersMerge({ github: !!profile.github_login, leads: leads, enrollments: enrolledCount })) {
+        var more = el('details', 'join-already');
+        more.appendChild(el('summary', null, 'Already in this cohort with another account?'));
         var row = window.MergeAccounts.choice({
           db: db, theme: theme(), redirect: location.origin + '/account/' + joinQuery(),
-          onDone: function () { load(); }, onNotNow: function () { row.remove(); }
+          onDone: function () { load(); }, onNotNow: function () { more.open = false; }
         });
-        card.appendChild(row);
+        more.appendChild(row);
+        card.appendChild(more);
       }
       box.appendChild(card);
     });
@@ -612,8 +615,11 @@
         if (viaLink && mine.some(function (c) { return c.slug === joining; })) { location.assign('/cohort/?c=' + encodeURIComponent(joining)); return; }
         if (viaLink) {
           open = [];
+          // Someone who came to join a cohort sees that, and nothing else of the account.
+          var signedIn = root.querySelector('[data-state="signed-in"]');
+          if (signedIn) signedIn.classList.add('is-joining');
           var openHead = root.querySelector('[data-open-heading]');
-          if (openHead) openHead.textContent = 'Your invitation';
+          if (openHead) openHead.hidden = true;
           inviteCard(openBox, session.user, p, mine.length, !!(res[3] && res[3].data));
         } else if (!open.length) openBox.appendChild(el('p', 'small', 'No cohort is open for sign-up right now. When one opens, it will be here, and on the cohorts page.'));
         var chosen = !viaLink && joining && open.filter(function (c) { return c.slug === joining; })[0];

@@ -90,3 +90,12 @@ test('an invitation page speaks only about its cohort', () => {
   const hub = readFileSync(new URL('../../assets/hub.js', import.meta.url), 'utf8');
   assert.ok(!/Join this cohort[\s\S]{0,40}GitHub/.test(hub), 'negative control: the join button names no GitHub');
 });
+
+test('a signed-in invitation page shows only the join card, and the merge choice is tucked away', () => {
+  const hub = readFileSync(new URL('../../assets/hub.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
+  assert.match(hub, /classList\.add\('is-joining'\)/);
+  assert.match(css, /\.account-state\.is-joining > \*:not\(\[data-open-section\]\) \{ display: none; \}/);
+  assert.match(hub, /el\('details', 'join-already'\)/);
+  assert.ok(!/Your invitation/.test(hub), 'negative control: no extra heading above the card');
+});
