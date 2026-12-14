@@ -9,15 +9,29 @@
 (function (root) {
   // The kinds of scene, in the design's own words. `keys` is what each
   // kind may carry in its configuration; anything else is dropped.
+  // The kinds of scene, named as Build a session names them (/plan/), one
+  // list for the picker, the rows, and the checks. `fam` is the color family
+  // (what a part asks of people), `icon` is from the site's sprite, and `what`
+  // is the one sentence the picker shows. `keys` is what a kind may carry in
+  // its configuration; anything else is dropped. Six kinds (vote to workbook)
+  // are the ones a cohort session gained so it offers every kind a Drive
+  // session does (migration 20261221010000); assets/scene-part.js maps a
+  // Drive part to a scene and back.
   var KINDS = [
-    { key: 'talk', name: 'Talk', what: 'You explain. The main stage shows a title and a few lines.', keys: [] },
-    { key: 'presenter', name: 'Showing work', what: 'Each person in turn shows their work, as the prompt asks.', keys: ['prompt'] },
-    { key: 'question', name: 'Question', what: 'Everyone answers, and the answers go on the main stage when you show them.', keys: ['prompt', 'options', 'kind', 'points', 'question_id'] },
-    { key: 'design', name: 'On the board', what: 'The shared board on the main stage, where everyone draws together, blank or from a template.', keys: ['template', 'board'] },
-    { key: 'rooms', name: 'In groups', what: 'Everyone goes to their group’s room for a set time, and the room runs its own parts.', keys: ['prompt', 'room_scenes', 'board'] },
-    { key: 'break', name: 'Break', what: 'A pause, with the clock on the main stage.', keys: [] },
-    { key: 'reflection', name: 'Writing', what: 'One closing question, often what is still unclear.', keys: ['prompt'] },
-    { key: 'video', name: 'Video', what: 'Everyone watches one video together, and you play and pause it for everyone.', keys: ['video'] }
+    { key: 'talk', name: 'Slides', icon: 'squares-four', fam: 'say', what: 'You present, and everyone sees your slides.', keys: [] },
+    { key: 'question', name: 'Question', icon: 'chats-circle', fam: 'ask', what: 'Everyone answers on their own screen, and you choose when to show the answers.', keys: ['prompt', 'options', 'kind', 'points', 'question_id'] },
+    { key: 'vote', name: 'Propose and vote', icon: 'check-circle', fam: 'ask', what: 'Everyone suggests ideas, then votes on them.', keys: ['prompt'], drive: true },
+    { key: 'design', name: 'Draw together', icon: 'pencil-simple-line', fam: 'do', what: 'A shared whiteboard on the main stage that anyone can draw on.', keys: ['template', 'board'] },
+    { key: 'site', name: 'Website', icon: 'globe-simple', fam: 'do', what: 'A website fills the main stage for everyone.', keys: [], drive: true },
+    { key: 'model', name: 'Interactive model', icon: 'cube', fam: 'do', what: 'An Ideas at Play model that you show, everyone shares, or each person keeps as their own.', keys: ['use'], drive: true },
+    { key: 'card', name: 'Instructions', icon: 'megaphone-simple', fam: 'say', what: 'A few words stay on everyone’s screen while they work.', keys: [], drive: true },
+    { key: 'clock', name: 'Timer', icon: 'clock', fam: 'rest', what: 'A countdown on the main stage while people work.', keys: [], drive: true },
+    { key: 'workbook', name: 'Workbook', icon: 'book-open-text', fam: 'do', what: 'Questions and tables each person fills in, and you can read everyone’s.', keys: ['workbooks'], drive: true },
+    { key: 'video', name: 'Video', icon: 'play', fam: 'say', what: 'Everyone watches one video together, and you play and pause it for everyone.', keys: ['video'] },
+    { key: 'rooms', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own room for a set time, then comes back.', keys: ['prompt', 'room_scenes', 'board'] },
+    { key: 'presenter', name: 'Showing work', icon: 'presentation', fam: 'do', what: 'Each person in turn shows their work.', keys: ['prompt'] },
+    { key: 'reflection', name: 'Writing', icon: 'pencil-simple', fam: 'do', what: 'One closing question each person writes to.', keys: ['prompt'] },
+    { key: 'break', name: 'Break', icon: 'clock', fam: 'rest', what: 'A pause, with the clock on the main stage.', keys: [] }
   ];
   var BY_KEY = {};
   KINDS.forEach(function (k) { BY_KEY[k.key] = k; });
@@ -294,6 +308,17 @@
       else if (c.prompt) p.lines = [c.prompt];
     } else if (k.key === 'break') {
       p.note = 'Back in ' + p.minutes + ' minutes.';
+    } else if (k.key === 'clock') {
+      p.note = p.minutes + ' minutes on the main stage.';
+    } else if (k.key === 'vote') {
+      if (c.prompt) p.lines = [c.prompt];
+      p.note = 'Everyone proposes ideas, then votes.';
+    } else if (k.key === 'site' || k.key === 'model') {
+      var shown = c.show && c.show.url ? c.show : null;
+      if (shown) { try { p.lines = [new URL(shown.url).hostname.replace(/^www\./, '')]; } catch (e) {} }
+      p.note = shown ? 'On the main stage for everyone.' : 'Choose what goes on the stage.';
+    } else if (k.key === 'workbook') {
+      p.note = 'Each person answers on their own screen.';
     }
     return p;
   }

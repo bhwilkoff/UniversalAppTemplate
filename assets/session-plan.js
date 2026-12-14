@@ -278,13 +278,19 @@
         if (q.ask === 'dot') q.dots = dotsOf(c.points);
         if (q.ask === 'mark') q.marks = dotsOf(c.points);
         if (q.ask === 'sort') { var n = Number(c.points) || 0; q.piles = (c.options || []).slice(0, n); q.choices = (c.options || []).slice(n); }
+        if (q.ask === 'scale') { q.points = Number(c.points) || 5; if ((c.options || []).length) q.ends = c.options.slice(0, 2); }
         if (c.see_after === true && q.ask !== 'short') q.seeAfter = true;
         out.push(q);
       }
+      else if (s.kind === 'vote') out.push({ kind: 'vote', title: s.title, prompt: c.prompt });
+      else if (s.kind === 'card') out.push({ kind: 'card', title: s.title, body: s.body });
+      else if (s.kind === 'clock') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
+      else if (s.kind === 'model' && c.show && c.show.url) out.push({ kind: 'model', title: c.show.name || s.title, url: c.show.url, use: c.use });
+      else if (s.kind === 'site' && c.show && c.show.url) out.push({ kind: 'site', title: c.show.name || s.title, url: c.show.url });
       else if (c.show && c.show.url) out.push(MODEL.test(c.show.url) ? { kind: 'model', title: c.show.name || s.title, url: c.show.url } : { kind: 'site', title: c.show.name || s.title, url: c.show.url });
       else if (s.kind === 'rooms') out.push({ kind: 'groups', title: s.title, minutes: Math.min(120, Number(s.minutes) || 10), prompt: c.prompt || '', rooms: c.groups, board: c.board });
-      else if (s.kind === 'design' && c.board) out.push({ kind: 'draw', title: s.title, board: c.board });
-      else if (['design', 'presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
+      else if (s.kind === 'design') out.push(c.board ? { kind: 'draw', title: s.title, board: c.board } : { kind: 'draw', title: s.title });
+      else if (['presenter', 'reflection'].indexOf(s.kind) >= 0 && c.prompt) out.push({ kind: 'card', title: s.title, body: c.prompt });
       else if (s.kind === 'break') out.push({ kind: 'clock', title: s.title, minutes: s.minutes });
       else if (s.kind === 'video' && c.video) out.push({ kind: 'video', title: s.title, url: c.video });
       (Array.isArray(c.workbooks) ? c.workbooks : []).forEach(function (id) { if (byId[id] && !used[id]) { used[id] = true; out.push(wbPart(byId[id])); } });

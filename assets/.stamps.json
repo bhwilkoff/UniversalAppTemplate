@@ -527,6 +527,10 @@
     "hash": "c2a399eaeeb3",
     "stamp": "202612131i07"
   },
+  "assets/scene-part.js": {
+    "hash": "c9b3ebe93d24",
+    "stamp": "1"
+  },
   "assets/screen-share.js": {
     "hash": "297ba17d6e7b",
     "stamp": "20261123a"
@@ -540,8 +544,8 @@
     "stamp": "20261209i"
   },
   "assets/session-plan.js": {
-    "hash": "21659fc392ba",
-    "stamp": "2026121399lc"
+    "hash": "a50b64fea046",
+    "stamp": "2026121419sl"
   },
   "assets/session-replay.js": {
     "hash": "ec03af6a1c15",
@@ -580,16 +584,16 @@
     "stamp": "20261208b"
   },
   "assets/show-lib.js": {
-    "hash": "7334301f3ea9",
-    "stamp": "20261208b"
+    "hash": "f8b38e4d67af",
+    "stamp": "202612141x07"
   },
   "assets/show-run.js": {
     "hash": "9bd9a6e29a15",
     "stamp": "20261208b"
   },
   "assets/show-view-lib.js": {
-    "hash": "9fc55f924381",
-    "stamp": "20261209e"
+    "hash": "9fa07d4f127a",
+    "stamp": "2026121418ag"
   },
   "assets/show-view.js": {
     "hash": "6000f2359a62",

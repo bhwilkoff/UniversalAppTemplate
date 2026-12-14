@@ -4218,6 +4218,33 @@ def main():
           attempt(as_user("ben"), "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, 56, 'rooms', 'With workbooks', 10, jsonb_build_object('workbooks', jsonb_build_array(%s::text)))", (cc, ss, wbg)))
     check("refused: workbooks on a part that is not a breakout",
           not attempt(as_user("ben"), "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, 57, 'talk', 'No', 3, jsonb_build_object('workbooks', jsonb_build_array(%s::text)))", (cc, ss, wbg)))
+    # Every kind of part, in a cohort session (migration 20261221010000).
+    ins = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, body, config) values (%s, %s, %s, %s, 'New', 5, %s, %s::jsonb) returning id"
+    new_parts = [("vote", None, {"prompt": "What should we try next?"}), ("site", None, {"show": {"url": "https://example.org/a", "name": "A site"}}),
+                 ("model", None, {"show": {"url": "https://ideasatplay.org/play/the-balance-point?v=2", "name": "A model"}, "use": "together"}),
+                 ("card", "Pair up and compare your first drafts", {}), ("clock", None, {}), ("workbook", None, {"workbooks": [wbg]})]
+    for i, (k, body, conf) in enumerate(new_parts):
+        check("a leader adds a %s part to a cohort session" % k, attempt(as_user("ben"), ins, (cc, ss, 70 + i, k, body, json.dumps(conf))))
+    for kind, conf, why in [("bogus", {}, "a kind it does not know"), ("vote", {"options": ["a", "b"]}, "choices on Propose and vote"),
+                            ("site", {"prompt": "x"}, "a prompt on a website"), ("clock", {"video": "https://example.org/v"}, "a video on a timer"),
+                            ("model", {"use": "nobody"}, "a model used some other way"), ("talk", {"use": "own"}, "how a model is used, on a talk"),
+                            ("workbook", {"workbooks": [wbg, wbg]}, "two workbooks on one part"), ("workbook", {"workbooks": ["not-an-id"]}, "a workbook that is not an id"),
+                            ("site", {"show": {"url": "http://example.org"}}, "a website that is not https"), ("card", {"workbooks": [wbg]}, "workbooks on instructions")]:
+        check("refused: " + why, not attempt(as_user("ben"), ins, (cc, ss, 80, kind, None, json.dumps(conf))))
+    check("a plain session of the old kinds is unchanged: a talk, a question, rooms, a break, a video, writing, and showing work",
+          all(attempt(as_user("ben"), ins, (cc, ss, 90 + i, k, None, json.dumps(c))) for i, (k, c) in enumerate([
+              ("talk", {}), ("question", {"prompt": "Why?", "kind": "short"}), ("rooms", {"prompt": "Compare", "groups": 3}), ("break", {}),
+              ("video", {"video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}), ("reflection", {"prompt": "What next?"}), ("presenter", {"prompt": "Show it"})])))
+    check("refused still: a talk with a breakout's workbooks", not attempt(as_user("ben"), ins, (cc, ss, 99, "talk", None, json.dumps({"workbooks": [wbg]}))))
+    check("a deck of 42,000 characters is kept", attempt(as_user("ben"), "update public.scenes set slides = repeat('a', 42000) where id = %s returning id", (pres,)))
+    check("a deck of 42,001 is refused", not attempt(as_user("ben"), "update public.scenes set slides = repeat('a', 42001) where id = %s", (pres,)))
+    check("a learner reads the new parts, and the old", (lambda c: (c.execute("select count(*) from public.scenes where session_id = %s and kind in ('vote', 'site', 'model', 'card', 'clock', 'workbook')", (ss,)), c.fetchone()[0] == 6)[1])(as_user("bea")))
+    check("a learner cannot add one", not attempt(as_user("bea"), ins, (cc, ss, 100, "card", "Hi", "{}")))
+    check("a learner cannot change one", (lambda c: (attempt(c, "update public.scenes set title = 'Mine' where session_id = %s and kind = 'card' returning id", (ss,)) and last_rows == []))(as_user("bea")))
+    check("someone outside the cohort reads none of them", (lambda c: (c.execute("select count(*) from public.scenes where session_id = %s and kind in ('vote', 'site', 'model', 'card', 'clock', 'workbook')", (ss,)), c.fetchone()[0] == 0)[1])(as_user("dee")))
+    check("and a learner still reads no leader's notes on any part", (lambda c: (c.execute("select count(*) from public.scene_notes where cohort_id = %s", (cc,)), c.fetchone()[0] == 0)[1])(as_user("bea")))
+    su.execute("reset role")
+    su.execute("delete from public.scenes where session_id = %s and position >= 70", (ss,))
     # Featuring several, a room, and one answer on the stage (migration 20261111070000).
     # Running the session in a call (run_in_call, above) clears its stage row on purpose; these checks need one.
     su.execute("reset role")

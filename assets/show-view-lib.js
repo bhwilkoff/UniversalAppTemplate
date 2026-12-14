@@ -31,7 +31,16 @@
     design: { name: 'On the board', line: 'Everyone works on the same prompt together, drawing and writing in one shared space.' },
     reflection: { name: 'Writing', line: 'Everyone starts this week’s work before leaving, with help close by.' },
     question: { name: 'Question', line: 'Everyone answers privately, and the leader may show the count.' },
-    video: { name: 'Video', line: 'Everyone watches one video together, and the leader plays and pauses it for everyone.' }
+    video: { name: 'Video', line: 'Everyone watches one video together, and the leader plays and pauses it for everyone.' },
+    // The six kinds a cohort session gained (migration 20261221010000): the
+    // leader's panel puts each on the main stage as the part begins, as a
+    // Live presentation does (SessionPlan.messages).
+    vote: { name: 'Propose and vote', line: 'Everyone suggests ideas, then votes on them.' },
+    site: { name: 'Website', line: 'A website fills the main stage for everyone.' },
+    model: { name: 'Interactive model', line: 'An Ideas at Play model that the leader shows, everyone shares, or each person keeps as their own.' },
+    card: { name: 'Instructions', line: 'A few words stay on everyone’s screen while they work.' },
+    clock: { name: 'Timer', line: 'A countdown on the main stage while people work.' },
+    workbook: { name: 'Workbook', line: 'Questions and tables each person fills in on their own screen.' }
   };
 
   // The five-part hour's parts, as scenes (the same as ShowLib.PART_KIND).
@@ -116,7 +125,7 @@
     if (!scene) return null;
     if (!scene.own) return scene.key;
     if (index === 0 && scene.kind === 'talk') return 'arrive';
-    return { rooms: 'show', presenter: 'show', question: 'check', reflection: 'start', 'break': 'break', design: 'move', talk: 'move', video: 'move' }[scene.kind] || null;
+    return { rooms: 'show', presenter: 'show', question: 'check', reflection: 'start', 'break': 'break', design: 'move', talk: 'move', video: 'move', vote: 'move', site: 'move', model: 'move', card: 'move', clock: 'move', workbook: 'move' }[scene.kind] || null;
   }
 
   // The scene happening now, from the show everyone follows: its key, or
