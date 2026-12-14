@@ -24,6 +24,12 @@
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
   dt { font-weight: 600; } dd { margin: 0; word-break: break-all; }
   pre { white-space: pre-wrap; font-size: 12px; background: rgba(128,128,128,.15); padding: 8px; }
+  .added { display: none; text-align: center; max-width: 30em; padding: 24px; }
+  .added p { margin: 10px 0 0; }
+  .added a.open-zoom { display: inline-block; margin-top: 18px; padding: 10px 18px; border-radius: 999px; background: #1F4D3A; color: #fff; text-decoration: none; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .added a.open-zoom { background: #DCC4F0; color: #131916; } }
+  .added .small { font-size: 13px; opacity: .7; }
+  .is-added .added { display: block; } .is-added .boot { display: none; }
   .diag { display: none; padding: 16px; }
   .is-diag .diag { display: block; } .is-diag .boot { display: none; } .is-diag body { display: block; }
 </style>
@@ -31,6 +37,13 @@
 <body>
 <script>if (/[?&]diag\b/.test(location.search)) document.documentElement.className = 'is-diag';</script>
 <div class="boot" role="status"><b>human shaped</b><p><i></i>Opening your session&hellip;</p></div>
+<div class="added" role="status">
+<b>human shaped</b>
+<p id="added-line">Human Shaped is added to your Zoom account.</p>
+<p>To use it, start or join a meeting in the Zoom app and choose <strong>Apps</strong>, then <strong>Human Shaped Sessions</strong>.</p>
+<a class="open-zoom" href="zoommtg://zoom.us/">Open Zoom</a>
+<p class="small"><a href="/zoom/docs/">How to use it</a></p>
+</div>
 <div class="diag">
 <h1>Human Shaped in Zoom</h1>
 <dl id="facts"><dt>Status</dt><dd id="status">Starting</dd></dl>
@@ -45,9 +58,30 @@
   const log = document.getElementById('log');
   const put = (k, v) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = typeof v === 'string' ? v : JSON.stringify(v); facts.append(dt, dd); };
   const say = (t) => { document.getElementById('status').textContent = t; };
-  if (!window.zoomSdk) { say('Open this inside Zoom'); return; }
+  // Outside Zoom's app frame (December 14, 2026): Zoom sends the browser here
+  // with ?code= after someone adds the app, and the SDK's config never answers
+  // in a browser, so the page waited forever. Adding is done once Zoom
+  // redirects; this page says so and offers to open Zoom. The code is never
+  // used (the app exchanges no token) and leaves the address bar.
+  const added = (line) => {
+    if (line) document.getElementById('added-line').textContent = line;
+    document.documentElement.classList.add('is-added');
+    say(line || 'Added; open it in a meeting');
+  };
+  if (/[?&]code=/.test(location.search)) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    added();
+    return;
+  }
+  if (!window.zoomSdk) { added('Human Shaped opens inside a Zoom meeting.'); return; }
   try {
+    // Zoom answers config at once in its app frame; a page still waiting after
+    // 8 s is in a browser, so it says where the app opens, and goes on if
+    // Zoom answers late after all.
+    const slow = setTimeout(function () { if (!/[?&]diag\b/.test(location.search)) added('Human Shaped opens inside a Zoom meeting.'); }, 8000);
     const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants', 'getSupportedJsApis', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView'] });
+    clearTimeout(slow);
+    document.documentElement.classList.remove('is-added');
     say('Connected');
     // Each person's Zoom App is the room page: the stage over the panel, in
     // one frame (ADDON-DESIGN.md, "In Zoom"). ?diag keeps this page to read.

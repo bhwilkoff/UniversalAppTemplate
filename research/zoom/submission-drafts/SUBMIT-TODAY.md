@@ -192,7 +192,7 @@ What it is: a Zoom App a host opens in a meeting to run a teaching session. Slid
 Accounts: none needed. The app needs no Human Shaped account for anything below. Its only scope is zoomapp:inmeeting; it holds no Zoom token and never calls Zoom's REST API. Use two of your own Zoom accounts (a free Basic account is enough for the host).
 
 1. Add the app
-- Signed in as the host, add Human Shaped Sessions with the Production client ID and allow it.
+- Signed in as the host, add Human Shaped Sessions with the Production client ID and allow it. The browser then shows "Human Shaped is added to your Zoom account" with an Open Zoom button.
 
 2. Run a session as the host
 - Start a meeting. Choose Apps, then Human Shaped Sessions. The panel opens beside the video.
