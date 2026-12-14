@@ -27,8 +27,9 @@ field, is in `SUBMIT-TODAY.md`.
 1. Sign in to Zoom as the host test account.
 2. Add Human Shaped Sessions with the Production client ID (Zoom's reviewers
    do this from the review build).
-3. Zoom asks for no permission to your Zoom account, because the app requests
-   no OAuth scopes. Add the app when asked.
+3. Zoom asks to allow the app in meetings: its only scope is
+   zoomapp:inmeeting, and it asks for no access to your Zoom account's data.
+   Allow it.
 
 ## Run a session as the host
 
@@ -75,7 +76,7 @@ field, is in `SUBMIT-TODAY.md`.
 
 - From Zoom the app reads the meeting UUID, the person's role, screen name,
   and the participant list, inside the person's own app frame. It holds no Zoom
-  token and requests no scopes.
+  token and asks only for the zoomapp:inmeeting scope.
 - The room code, answers, votes, board strokes, and typed names go to our
   rooms service on Cloudflare and stay in that room. An open room is erased
   when the host ends it, or a day after anything in it last changed.

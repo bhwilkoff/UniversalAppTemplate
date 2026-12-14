@@ -10,7 +10,7 @@
 <text x="42" y="117" font-size="12.5" fill="#333">Apps SDK script: appssdk.zoom.us</text>
 <text x="42" y="134" font-size="12.5" fill="#333">Meeting video and chat stay in Zoom.</text>
 <text x="42" y="151" font-size="12.5" fill="#333">Human Shaped holds no Zoom token and</text>
-<text x="42" y="168" font-size="12.5" fill="#333">requests no OAuth scopes.</text>
+<text x="42" y="168" font-size="12.5" fill="#333">asks only for the zoomapp:inmeeting scope.</text>
 <rect x="30" y="225" width="350" height="420" rx="10" fill="#FAFAFA" stroke="#777" stroke-width="1.8" stroke-dasharray="6 4"/>
 <text x="42" y="247" font-size="15" font-weight="700" fill="#111">The person&#x27;s device</text>
 <rect x="45" y="255" width="320" height="170" rx="10" fill="#E6EEFB" stroke="#2D5BB9" stroke-width="1.8"/>

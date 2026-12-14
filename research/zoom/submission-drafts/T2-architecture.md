@@ -14,7 +14,8 @@ they help.
 Zoom and the person. The Zoom client loads Human Shaped's pages in its app
 frame. Through the Zoom Apps SDK (script from appssdk.zoom.us) the page reads
 the meeting UUID, the person's role, their screen name, and the participant
-list. Human Shaped holds no Zoom token, requests no OAuth scopes, never calls
+list. Human Shaped holds no Zoom token, asks only for the `zoomapp:inmeeting`
+scope every Zoom App needs to open in a meeting, never calls
 Zoom's REST API, and never joins the meeting as a participant.
 
 Ours, on Cloudflare and GitHub Pages:

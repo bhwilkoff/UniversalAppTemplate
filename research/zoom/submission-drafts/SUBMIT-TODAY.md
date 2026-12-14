@@ -1,128 +1,175 @@
-# Submitting Human Shaped Sessions for Production review: December 14, 2026
+# Submitting Human Shaped Sessions for Production review
 
-Draft by Claude, awaiting Ben's review; nothing filed. Everything below is
-pasted or pressed by Ben in Zoom's Marketplace dashboard (Manage, Human Shaped
-Sessions, Production). Reading Zoom's developer agreement, confirming that the
-information is true, and pressing Submit are Ben's.
+Draft by Claude, awaiting Ben's review; nothing filed. Rewritten December 14,
+2026 after reading every page of the Production dashboard in Ben's Chrome
+(read only: nothing was typed, uploaded, ticked, or saved). Reading Zoom's
+developer agreement, confirming the information is true, and pressing Submit
+are Ben's.
 
-Checked against Zoom's published pages on December 14, 2026:
-[descriptions and images](https://developers.zoom.us/docs/build-flow/app-listing/descriptions-and-images/),
-[app icon and name](https://developers.zoom.us/docs/build-flow/app-listing/app-icon-and-app-name/),
-[common rejection reasons](https://developers.zoom.us/docs/distribute/app-submission/common-rejection-issues/),
-[submit apps for review](https://developers.zoom.us/docs/distribute/app-submission/submit-apps-review/).
+Each field is marked:
 
-## Where things stand
+- **Done**: already filled in the dashboard; leave it.
+- **Change**: filled, but it needs the new text given here.
+- **Add**: empty, and Zoom requires it (the Publish page lists it).
+- **Decide**: yours to choose.
 
-- Request to Share: approved. Zoom's mail of December 14, 2026 (to
-  benwilkoff@gmail.com) says the publishable URL allows 100 installs and
-  expires January 11, 2027.
-- Technical Design (SSDLC, SAST, DAST, privacy policy, A2, A3, A4) was filed
-  on December 12 for that request. Zoom says those documents are not a
-  prerequisite for Production, so nothing new is needed there unless the
-  dashboard shows a new question.
+Zoom's Publish page currently says two things block Submit: App Information (App
+icon, Industry category) and EU & discoverability (five fields). Everything
+else is done or a correction.
 
-## Before you open the dashboard: one command
+## Before the dashboard: two commands on your Mac
 
-The Zoom Worker has two changes that are in git but not live yet: the
-documentation page now says the room code comes from the meeting's ID (as the
-app does), and the security header no longer names jsDelivr, unpkg, or cdnjs
-(nothing the Zoom pages load comes from them any more; Zoom's allow list
-already blocks them in the app). From the repository on your Mac:
+1. Deploy the Zoom Worker (the docs wording, the security header, and the
+   student-page fix are in git but not live):
 
-```
-git checkout site && git pull && cd tools/zoom-host && npx wrangler deploy
-```
+   ```
+   cd ~/Documents/GitHub/humanshaped-site && git pull && cd tools/zoom-host && npx wrangler deploy
+   ```
 
-Then open Human Shaped from Apps in any meeting once and press Start a
-session. If the panel and stage come up, it is fine. If anything fails to
-load, `git revert` the commit and deploy again, and tell me what it said.
+   Then open Human Shaped from Apps in a meeting and press Start a session
+   once. If anything fails to load, tell me what it said and I will undo the
+   change for you to deploy again.
 
-The privacy page change is pushed to the `site` branch and publishes with the
-site. I could not open humanshaped.org from here to read it back, so glance at
-the Zoom section of https://humanshaped.org/privacy/ before you submit.
+2. Make a fresh privacy-policy PDF (the one uploaded in Technical Design says
+   "meeting number"; the page now says "meeting's ID"), once the site shows
+   the change:
 
-## The checklist, page by page
+   ```
+   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --print-to-pdf="$HOME/Desktop/Privacy-policy.pdf" https://humanshaped.org/privacy/
+   ```
 
-### App listing, App information
+Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 
-1. App icon: upload `icons/human-shaped-160.png` (Zoom asks for 160 by 160).
-2. App name: `Human Shaped Sessions` (21 characters; the limit is 50).
-3. Short description (92 characters; the limit is 150):
+## Build your app
 
-   Run a teaching session in a Zoom meeting with questions, a shared board, and breakout groups.
+### Basic information
+| Field | State | Value |
+|---|---|---|
+| Developer contact | Done | Ben Wilkoff, meet@humanshaped.org, Developer |
+| How the app is managed | Done | User-managed |
+| App credentials | Done | Production client ID 77F_xCB6STGnOGkrPENngA, client secret |
+| OAuth redirect URL | Done | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/ |
+| Deauthorization URL | Done (empty, optional) | The app stores no Zoom data, so there is nothing to remove on uninstall |
+| Strict mode, subdomain check | Done (off) | Leave |
+| OAuth allow list | Done | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/ |
 
-4. Long description: paste the "Long description" section of `LISTING.md`.
-   It now ends with the short feature list Zoom asks for.
-5. App gallery: 2 or 3 images at exactly 1200 by 780 (JPG or PNG). Use three
-   of the six frames made on December 12 from "How Do We Learn What Makes Us
-   Happy?" (they are already 1200 by 780, on your Mac, not in git). The demo
-   video is optional; skip it for today.
-6. Company name: `Learning is Change, Inc.` (matches the privacy and terms
-   pages).
-7. Developer contact email: an address you read. `meet@humanshaped.org` gets
-   Zoom's copies already.
-8. Category: Education, if offered.
-
-### App listing, Links and support
-
-| Field | Value |
-|---|---|
-| Support URL | https://humanshaped.org/support/ |
-| Documentation URL | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/ |
-| Privacy policy URL | https://humanshaped.org/privacy/ |
-| Terms of use URL | https://humanshaped.org/terms/ |
-
-All four are on our own domains, as Zoom requires. The support page states
-hours and a first-reply time, which Zoom checks.
+### Access
+| Field | State | Value |
+|---|---|---|
+| Event subscription, RTMS auto-start, Plugin SDK | Done (all off) | The app subscribes to no events |
 
 ### Surface
+| Field | State | Value |
+|---|---|---|
+| Home URL | Done | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/ |
+| Domain allow list (24 domains) | Change one reason | For `humanshaped-video.benwilkoff.workers.dev`, replace "Our Worker that keeps a video playing in step for everyone in the meeting." with: `Our Worker that plays a video a member shared from their own Google Drive, because Drive refuses another site's player.` The other 23 match SUBMISSION-CHECKLIST.md section 3. |
+| Products | Done | Meetings only |
+| Waiting rooms | Done (off) | Leave |
+| Zoom App SDK: APIs (33 ticked) | Change | Untick `shareApp`, `changeBreakoutRoom`, and `broadcastVoiceToBreakoutRooms`. The code never calls them, and Zoom asks for only what the app uses. That leaves 30, which match the code exactly. |
+| Zoom App SDK: Events (5 ticked) | Done | onConnect, onMessage, onBreakoutRoomChange, onCollaborateChange, onRenderedAppOpened. (I removed onMyUserContextChange from the code, which never used it, so code and dashboard now agree.) |
+| Guest mode, and Ability to test guest mode | Done (on) | Leave |
+| In-client OAuth | Done (off) | Leave |
+| Collaborate mode | Done (on): screen sharing fallback on, Play together off, start and join immediately on | Leave |
+| Chat subscription, App shortcuts | Done (off; not available for Meetings) | Leave |
+| Mobile | Done (on) | Leave |
+| Zoom Rooms, PWA client | Done (off) | Leave |
 
-9. Guest Mode on, so a person who has not added the app can open it from the
-   host's invitation.
-10. Zoom App SDK APIs: tick exactly these 36, the union of what the code asks
-    for in `zoom/index.html`, `assets/zoom-side.js`, `assets/room-page.js`,
-    and `assets/zoom-immersive.js`:
+### Embed, Connect, Custom Form, Actions and triggers
+| Field | State | Value |
+|---|---|---|
+| Meeting SDK, Contact center SDK | Done (off) | Leave |
+| Connect (API spec, endpoints, webhooks, MCP) | Done (empty, optional) | Leave |
+| Custom form | Done (no fields) | Leave |
+| Actions and triggers | Done (none) | Leave |
 
-    assignParticipantToBreakoutRoom, clearParticipant, clearWebView,
-    closeBreakoutRooms, closeRenderingContext, configureBreakoutRooms,
-    connect, createBreakoutRooms, drawParticipant, drawWebView,
-    endCollaborate, endCollaborateSidecar, expandApp, getBreakoutRoomList,
-    getCollaborateContext, getMeetingContext, getMeetingParticipants,
-    getMeetingUUID, getRunningContext, getSupportedJsApis, getUserContext,
-    joinCollaborate, leaveCollaborate, onBreakoutRoomChange,
-    onCollaborateChange, onConnect, onMessage, onMyUserContextChange,
-    onRenderedAppOpened, openBreakoutRooms, openUrl, postMessage,
-    runRenderingContext, sendAppInvitationToAllParticipants,
-    startCollaborate, startCollaborateSidecar
+### Scopes
+| Field | State | Value |
+|---|---|---|
+| zoomapp:inmeeting | Done | The one scope every Zoom App needs to open in a meeting |
+| Its scope description | Change | Paste the text below. The current one says "meeting number"; the app uses the meeting's ID, and it leaves out the participant list. |
 
-11. Domain allow list: the 24 rows in `SUBMISSION-CHECKLIST.md` section 3.
-    The video Worker's reason there is now: "Our Worker that plays a video a
-    member shared from their own Google Drive, because Drive refuses another
-    site's player."
+```
+Lets Human Shaped open inside a Zoom meeting. People own their data: a person's work stays in their own accounts, and Human Shaped keeps only what a session needs to run. From the Apps SDK it reads the meeting's ID (turned into a room code that goes only to our rooms service), the participant list (used in the host's app to place people in Zoom breakout rooms), and each person's meeting name and role (host, co-host, or participant). Names stay on the person's own device and in the room only while the session runs; roles are not stored. We hold no Zoom token and read no contacts, chat, recordings, or transcripts. A room is erased when its host ends it, or a day after anything in it last changed. Nothing is sold or used to train AI.
+```
 
-### App credentials and scopes
+### App listing: App Information
+| Field | State | Value |
+|---|---|---|
+| App icon, light mode | **Add** | `icons/human-shaped-160.png` (160 by 160, dark green tile, PNG) |
+| App icon, dark mode | **Add** | `icons/human-shaped-dark-160.png` (made today from the same mark with the two brand colors swapped, so it stands out on a dark page) |
+| App name | Done | Human Shaped Sessions |
+| Company name | Done | Learning is Change, Inc. |
+| Short description | Done | Your 135-character version is in place; keep it |
+| Long description | Change one sentence | In the third paragraph, replace "It holds no Zoom account access and reads only the meeting number and each person's meeting name and role." with: `It holds no Zoom account access and reads only the meeting's ID, the participant list (which the host's app uses to place people in breakout rooms), and each person's meeting name and role.` |
+| Cover image (1824 by 176) | Done | Uploaded |
+| App gallery (1200 by 780, up to 6) | Done | Six images uploaded; no video (optional) |
+| Adding your app | Done | From Marketplace |
+| Listed on other marketplaces | Done | Yes, the Google Workspace Marketplace link |
+| Marketplace category | Done | Learning & Development |
+| Industry vertical | **Add** | Education (the choices are Education, Financial Services, Government, Healthcare, Other) |
+| Market segment, Line of business | Optional, empty | Leave |
 
-12. Production Home URL and redirect URL: the Zoom Worker,
-    `https://humanshaped-zoom.benwilkoff.workers.dev/zoom/`.
-13. Scopes: none.
+### App listing: Link & support
+| Field | State | Value |
+|---|---|---|
+| Privacy policy URL | Done | https://humanshaped.org/privacy/ (data-subject-rights box ticked) |
+| Terms of use URL | Done | https://humanshaped.org/terms/ |
+| Support URL | Done | https://humanshaped.org/support/ |
+| Documentation URL | **Decide** | Now https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/. Zoom says documentation must be "hosted on your domain", and workers.dev is Cloudflare's, so a reviewer may reject it. See "The one question" below. |
+| Configure URL | Optional, empty | Leave |
 
-### Submit page
+### App listing: EU & discoverability
+| Field | State | Value |
+|---|---|---|
+| Available in the EU | **Decide** | Ticked now. With it ticked, Zoom requires the five fields below. Untick it and those five go away; the app is then offered outside the EU only. |
+| Business name, address, email, telephone | Done | Filled |
+| Last 4 digits of the business bank account | **Add** if EU stays on | Yours |
+| Trade register number (DUNS or similar) | **Add** if EU stays on | Yours |
+| Bank name | **Add** if EU stays on | Yours |
+| Identification document of the trader | **Add** if EU stays on | Articles of incorporation or similar, yours to upload |
+| Compliance declaration (EU law) | **Add** if EU stays on | Yours to tick; it is a declaration |
+| App discoverability | Done / Decide | "Publish my app to the Zoom App Marketplace" is selected. "Unlisted" would keep it to people with the link. |
 
-14. Release notes for the reviewer: paste the plain text below. Zoom's own
-    guidance is to put the test plan here.
-15. Test account and credentials: none needed. If the field is required,
-    paste: `Not needed. Human Shaped needs no account of its own for anything
-    in the test plan; use your own Zoom accounts.` Zoom says to skip
-    credentials when no account is needed.
-16. App activation: choose "I will manually activate my app". Then nothing
-    goes public until you press Activate, and the site can announce it the
-    same day.
-17. Marketplace developer agreement: yours to read and confirm.
-18. Submit: yours.
+### Monetization
+| Field | State | Value |
+|---|---|---|
+| Payment account, pricing plans | Done (optional, empty) | Leave: the app is free |
 
-If the dashboard asks for "Free account compliance" (developer and entity
-information, or a card on file), that is yours too; Zoom requires one of the
-two from developers on a free account.
+### Technical Design
+| Field | State | Value |
+|---|---|---|
+| Overview: technology stack | Done | Leave |
+| Architecture diagram | Change | Replace with the new `architecture.png`. The uploaded one says "requests no OAuth scopes"; the new one says it asks only for zoomapp:inmeeting. Nothing else changed. |
+| SSDLC: Yes, with SSDLC.pdf | Done | Leave |
+| SAST and DAST: Yes, with the CodeQL screenshot, ZAP-report.pdf, DAST-triage.pdf | Done | Leave (a fresh scan can follow the deploy if Zoom asks) |
+| Third-party penetration testing | Done (No) | Leave |
+| Additional documents | Change one | A2, A3, A4 stay. Replace Privacy-policy.pdf with the new one from command 2. |
+| Security: TLS 1.2 or above | Done (Yes) | Leave |
+| Security: webhook verification tokens | Done (No) | Leave: the app receives no webhooks |
+| Security: collects or retains Zoom user data | Done (Yes) | Leave |
+| Security: how it is protected at rest | Change two words | In the current answer, replace "the meeting number turned into a room code" with `the meeting's ID turned into a room code`. |
+
+### Beta Test
+| Field | State | Value |
+|---|---|---|
+| Share within and outside your account | Done (both active) | 0 of 100 installs used; the link expires January 11, 2027 |
+
+## Publish and submit
+
+Once the Publish page shows nothing missing, press Submit for review there. The
+submit screen asks for:
+
+1. **Release notes for the reviewer**: paste the plain text below.
+2. **Test account and credentials**: none needed. If the field is required,
+   paste: `Not needed. Human Shaped needs no account of its own for anything
+   in the test plan; use your own Zoom accounts.`
+3. **App activation**: I suggest "I will manually activate my app", so
+   nothing goes public until you press Activate.
+4. **Marketplace developer agreement**: yours to read and confirm.
+5. **Submit**: yours.
+
+If Zoom asks for free-account compliance (developer and company details, or a
+card on file), that is yours too.
 
 ## Release notes for the reviewer (paste as plain text)
 
@@ -131,10 +178,10 @@ Human Shaped Sessions: test plan
 
 What it is: a Zoom App a host opens in a meeting to run a teaching session. Slides and models on the host's main stage, questions and a workbook in each person's panel, a shared board, and breakout groups.
 
-Accounts: none needed. The app needs no Human Shaped account for anything below, requests no OAuth scopes, holds no Zoom token, and never calls Zoom's REST API. Use two of your own Zoom accounts (a free Basic account is enough for the host).
+Accounts: none needed. The app needs no Human Shaped account for anything below. Its only scope is zoomapp:inmeeting; it holds no Zoom token and never calls Zoom's REST API. Use two of your own Zoom accounts (a free Basic account is enough for the host).
 
 1. Add the app
-- Signed in as the host, add Human Shaped Sessions with the Production client ID. Zoom asks for no permissions.
+- Signed in as the host, add Human Shaped Sessions with the Production client ID and allow it.
 
 2. Run a session as the host
 - Start a meeting. Choose Apps, then Human Shaped Sessions. The panel opens beside the video.
@@ -155,12 +202,28 @@ Accounts: none needed. The app needs no Human Shaped account for anything below,
 - End the meeting for everyone. The room is erased when its host ends it, or a day after anything in it last changed.
 - To remove the app: Zoom App Marketplace, Manage, Added Apps, Remove. Nothing of the user's Zoom account is stored, so nothing remains to delete.
 
-What the app reads from Zoom: the meeting's ID, the person's role and screen name, and the participant list, inside the person's own app frame.
+What the app reads from Zoom: the meeting's ID, the participant list (for breakout rooms), and each person's role and screen name, inside the person's own app frame.
 
 Documentation: https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/
 Privacy: https://humanshaped.org/privacy/
 Support: meet@humanshaped.org (first reply within 2 business days)
 ```
+
+If the Documentation URL moves (see below), change it in the last lines too.
+
+## The one question
+
+Zoom's rejection list says documentation must be on the company's own domain.
+Choices, with what each costs:
+
+1. **Put the same page at humanshaped.org/zoom/docs/, unlisted (noindex, no
+   links to it).** Quickest: I copy the page back to the site. It reverses the
+   December 12 choice to keep it off humanshaped.org while the app is shared.
+2. **Give the Zoom Worker its own name on humanshaped.org, like
+   zoom.humanshaped.org.** Everything stays off the main site, but the Home
+   URL, redirect, allow list and OAuth allow list change too, and it needs a
+   DNS record and a real-meeting check, so probably not today.
+3. **Submit as it is**, and move it only if Zoom asks.
 
 ## After you press Submit
 
