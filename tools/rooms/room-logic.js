@@ -115,7 +115,7 @@ export function slim(pub) {
   if (show !== 'board') { out.notes = []; out.board = ''; }
   if (show !== 'page') out.mstate = null;
   out.stages = (pub.stages || []).slice(0, 1);
-  delete out.link; delete out.short; delete out.projectors;
+  delete out.link; delete out.short; delete out.projectors; delete out.codeUp;
   return out;
 }
 
@@ -663,6 +663,7 @@ export function publicRoom(room, here, now) {
     summary: summary(room),
     ...(firstPublic(room) ? { first: firstPublic(room) } : {}),
     ...(room.calm === true ? { calm: true } : {}),
+    ...(room.codeUp === true ? { codeUp: true } : {}),
     ...(room.pulseShow === true ? { pulseShow: true } : {}),
     ...(room.reactsOpen === true || room.stancesOpen === true ? { moment: momentOf(room) } : {}),
     ...(room.tables ? { tables: tablesPublic(room) } : {}),
@@ -837,7 +838,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard', 'nickHide']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'code', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard', 'nickHide']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -947,6 +948,11 @@ export function apply(room, who, m, now, opts) {
     case 'lookup':
       if (opts.inperson !== true) return { error: IN_PERSON };
       if (m.on === true) room.calm = true; else delete room.calm;
+      return { room: true };
+    // Show the code: the projector puts the join code and QR over whatever is up.
+    case 'code':
+      if (opts.inperson !== true) return { error: IN_PERSON };
+      if (m.on === true) room.codeUp = true; else delete room.codeUp;
       return { room: true };
     // Turn to your neighbor: a prompt and a quiet clock on every phone.
     case 'neighbor': {

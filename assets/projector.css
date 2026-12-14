@@ -240,3 +240,14 @@ body[data-projector] .addon-stage.is-inperson.has-lclock .stage-ready:not([hidde
 /* The brand mark stays on the propose and vote board and the drawing, in the bare top margin. */
 body[data-projector] .stage-ready:has([data-view="roomdraw"]:not([hidden]), [data-view="roomboard"]:not([hidden])) .stage-head .addon-mark { visibility: visible; position: fixed; top: 1vh; left: 2.5vw; z-index: 4; font-size: 2.6vh; }
 body[data-projector] [data-view="roomdraw"]:not([hidden]) { top: 6vh; }
+
+/* Show the code: the join code and its QR large over whatever is up (LEADER-DESIGN.md, section 4). */
+body[data-projector] .stage-code { position: fixed; inset: 0; z-index: 30; background: var(--paper); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: calc(var(--u) * 6); padding: 5vh 5vw; }
+body[data-projector] .stage-code[hidden] { display: none; }
+body[data-projector] .stage-code-qr { width: min(52vh, 40vw); background: #fff; border-radius: calc(var(--u) * 1); }
+body[data-projector] .stage-code-qr svg { display: block; width: 100%; height: auto; }
+body[data-projector] .stage-code-words { display: grid; gap: calc(var(--u) * 1.6); min-width: 0; }
+body[data-projector] .stage-code-words p { margin: 0; max-width: none; }
+body[data-projector] .stage-code-address { font-size: calc(var(--u) * 3.6); font-weight: 680; color: var(--ink); }
+body[data-projector] .stage-code-digits { font-size: min(22vh, calc(var(--u) * 15)); font-weight: 680; letter-spacing: 0.04em; line-height: 1; color: var(--ink); white-space: nowrap; }
+body[data-projector] .stage-code-count { font-size: calc(var(--u) * 2.2); font-weight: 600; color: var(--muted); }

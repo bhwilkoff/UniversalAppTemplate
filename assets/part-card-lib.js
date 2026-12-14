@@ -265,6 +265,117 @@
     return out;
   }
 
+  // ------------------------------------------------------------------
+  // A Live presentation's leader controls (research/inroom/LEADER-DESIGN.md).
+  // Only a room in person asks for these; a Meet or Zoom panel never does.
+  // ------------------------------------------------------------------
+
+  // The header's second line: where the session is, in plain words (L1).
+  function liveStepWords(at, count, kind, o) {
+    o = o || {};
+    var n = Number(count) || 0;
+    if (o.wrapping) return 'After part ' + n + ' of ' + n;
+    if (at == null || at < 0) return n + (n === 1 ? ' part' : ' parts') + ' · Not started';
+    return 'Part ' + (at + 1) + ' of ' + n + (kind ? ' · ' + kind : '');
+  }
+  // "Slides: Plain slides"; a title that is its kind word is said once.
+  function kindTitle(kindWord, title) {
+    var a = String(kindWord || '').replace(/\s+/g, '').toLowerCase(), b = String(title || '').replace(/\s+/g, '').toLowerCase();
+    return !kindWord || a === b ? String(title || '') : kindWord + ': ' + title;
+  }
+
+  // The two facts the Now card draws, and the meter (section 6). One home for the words.
+  // c: { slide: { at, count }, clock (a clock is running), neighbor (its clock's words), tablesUp, model, answered, quizLive: { right, answered } }
+  function liveFacts(room, c) {
+    room = room || {}; c = c || {};
+    var q = room.question, show = room.show, n = room.phones || 0, now = c.now == null ? Date.now() : c.now;
+    var neighbor = !!(room.neighbor && room.neighbor.endsAt > now);
+    var proj, pw;
+    if (room.codeUp === true) proj = 'The code';
+    else if (room.calm === true) proj = 'Look up';
+    else if (neighbor) proj = 'Turn to your neighbor' + (c.neighbor ? ', ' + c.neighbor : '');
+    else if (room.photos && room.photos.shown > 0) proj = 'Photos';
+    else if (c.tablesUp) proj = 'Table groups';
+    else if (show === 'welcome') proj = 'The welcome and the code';
+    else if (show === 'slides') proj = c.slide && c.slide.count ? 'Slide ' + (c.slide.at + 1) + ' of ' + c.slide.count : 'Slides';
+    else if (show === 'card') proj = c.clock ? 'Instructions and the clock' : 'Instructions';
+    else if (show === 'question') proj = q && q.reveal ? 'The question and answers' : 'The question';
+    else if (show === 'answer') proj = 'One answer';
+    else if (show === 'board') proj = 'Propose and vote';
+    else if (show === 'draw') proj = 'Drawing together';
+    else if (show === 'page') proj = c.model ? 'A model' : 'A website';
+    else if (show === 'workbook') proj = 'Answer on your own screen';
+    else if (show === 'video') proj = 'A video';
+    else if (show === 'rooms') proj = 'The rooms';
+    else proj = 'Nothing';
+    var none = !(room.projectors > 0);
+    if (room.calm === true) pw = 'calm';
+    else if (neighbor) pw = 'talking';
+    else if (room.tables) pw = 'their table';
+    else if (show === 'question' || show === 'answer') pw = q && q.open ? 'answering' : 'answered';
+    else if (show === 'card') pw = 'the instructions';
+    else if (show === 'workbook') pw = 'the workbook';
+    else if (show === 'board') pw = 'proposing';
+    else if (show === 'draw') pw = 'drawing';
+    else if (show === 'page') pw = c.model ? 'a model' : 'a website';
+    else if (show === 'video') pw = 'a video';
+    else pw = 'waiting';
+    var meter = null;
+    if (n > 0 && c.quizLive && c.quizLive.answered) meter = { n: c.quizLive.right, of: c.quizLive.answered, text: c.quizLive.right + ' of ' + c.quizLive.answered + ' right' };
+    else if (n > 0 && (show === 'question' || show === 'answer') && q) meter = { n: c.answered || 0, of: n, text: (c.answered || 0) + ' of ' + n + ' answered' };
+    else if (n > 0 && show === 'workbook' && room.workbook) meter = { n: room.wbCount || 0, of: n, text: (room.wbCount || 0) + ' of ' + n + ' answered' };
+    return {
+      projector: { label: 'Projector', value: none ? 'Not connected' : proj, warn: none, shows: proj },
+      phones: { label: 'Phones', value: n ? n + ' joined, ' + pw : 'None joined yet' },
+      meter: meter
+    };
+  }
+
+  // The Now card's actions: the first tonal, the rest outline, three at most (L5, section 6).
+  // st: { kind, calm, clock (a clock is running), open, revealed, short, again (round one of a kind that can go round),
+  // quizSteps (the non-primary quiz moves), standings, kept (a Drive record is kept), shown (the answer is up) }
+  function liveActions(kind, st) {
+    st = st || {};
+    var out = [], look = st.calm ? null : { id: 'look', label: 'Look up' };
+    var reveal = st.short ? null : { id: 'reveal', label: st.revealed ? 'Hide answers' : 'Reveal answers' };
+    if (kind === 'card') {
+      if (st.clock) out.push({ id: 'stop-clock', label: 'Stop the clock' });
+      out.push({ id: 'take-down', label: 'Take it down' });
+    } else if (kind === 'question') {
+      if (st.quizSteps) (st.quizSteps || []).forEach(function (x) { out.push({ id: 'quiz-' + x.id, label: x.label }); });
+      else {
+        if (!st.open && st.again) out.push({ id: 'ask-again', label: 'Ask again' });
+        if (reveal) out.push(reveal);
+      }
+    } else if (kind === 'workbook') {
+      if (!st.kept) out.push({ id: 'save-answers', label: 'Save answers to my Drive' });
+    }
+    if (look) out.push(look);
+    return out.slice(0, 3);
+  }
+
+  // The bar's words in a Live presentation: the exact move, then what it leads to or the count (L2).
+  // step: RoomLib.nextStep; c: { answered, phones, quizText }
+  function liveBar(step, c) {
+    if (!step) return null;
+    c = c || {};
+    var label = String(step.label || ''), m, out;
+    if ((m = /^(Start|Next): (.+)$/.exec(label))) {
+      out = { label: m[1], sub: kindTitle(step.kindWord, m[2]), disabled: false };
+      out.aria = out.label + ': ' + out.sub;
+      if (step.kind) out.icon = kindHead(cardKind({ kind: step.kind }), { kind: step.kind }).icon;
+      return out;
+    }
+    if (step.act === 'close' || step.act === 'quiz') {
+      var sub = step.sub != null ? step.sub : (c.quizText || (c.phones > 0 ? (c.answered || 0) + ' of ' + c.phones + ' answered' : ''));
+      return { label: label, sub: sub, aria: label + (sub ? ': ' + sub : ''), disabled: false };
+    }
+    if (step.act === 'wrap') return { label: 'Wrap up', sub: 'Recap and end', aria: 'Wrap up: Recap and end', disabled: false };
+    if (step.act === 'arm') return { label: label, sub: 'Ends it for everyone', aria: label + ': Ends it for everyone', disabled: false };
+    if (step.act === 'end') return { label: label, sub: 'Press again to end for everyone', aria: label + ': Press again to end for everyone', disabled: false, danger: true };
+    return nextButton(step, c);
+  }
+
   // Everyone opens only when it has something to act on: answers coming,
   // someone ready to show, or someone asking for help (or o.more, rows of
   // its own below). Otherwise it is one line: who is here.
@@ -288,7 +399,7 @@
   }
 
   var lib = {
-    stepWords: stepWords, stageWords: stageWords, nextButton: nextButton, everyone: everyone, boardOn: boardOn,
+    stepWords: stepWords, stageWords: stageWords, liveStepWords: liveStepWords, kindTitle: kindTitle, liveFacts: liveFacts, liveActions: liveActions, liveBar: liveBar, nextButton: nextButton, everyone: everyone, boardOn: boardOn,
     cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, nowKind: nowKind, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
     openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, recordChip: recordChip, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
     sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS

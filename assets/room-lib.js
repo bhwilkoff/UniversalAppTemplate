@@ -38,6 +38,13 @@
   function shortOfSearch(search) { var m = /^\??([A-Za-z0-9]{4}|\d{6})(?:&|$)/.exec(String(search || '')); return m ? shortOf(m[1]) : null; }
   // Shown as two pairs, large: K7 M2. Six old digits stay as they were.
   function shortShown(s) { var d = shortOf(s); return d && d.length === 4 ? d.slice(0, 2) + ' ' + d.slice(2) : d; }
+  // Show the code (LEADER-DESIGN.md, section 4): what the projector lays over whatever is up
+  // while the leader holds the code open. Phones never read it.
+  function codeCover(room, origin) {
+    if (!room || room.on !== true || room.inperson !== true || room.codeUp !== true) return null;
+    var via = room.short || room.code || '', shown = room.short ? shortShown(room.short) : via;
+    return { short: room.short || '', shown: shown, url: link(origin || '', via), address: String(origin || '').replace(/^https?:\/\//, '') + '/room', phones: room.phones > 0 ? room.phones : 0 };
+  }
   // The second device (research/inroom/PLAN.md, Queue 1): the link a phone
   // opens to become a leader's controller, and the token read back out of it.
   function pairOf(hash) { var m = /(?:^#|&)pair=([0-9a-f]{32})(?:&|$)/.exec(String(hash || '')); return m ? m[1] : null; }
@@ -186,6 +193,7 @@
   }
   function nextStep(room, s) {
     s = s || {};
+    if (s.inperson && s.live) return liveStep(room, s);
     // A Live presentation's projector is its stage and joins by itself, so the
     // button never waits on a stage; before the first part it starts the first one.
     if (!s.stageOn && !s.inperson) return { label: 'Open the main stage', act: 'stage' };
@@ -196,6 +204,27 @@
     var step = slideStep(room, s);
     if (nx && step.act !== 'next') return nx;
     return step;
+  }
+  // A Live presentation's one button (research/inroom/LEADER-DESIGN.md, section 3). s.live: the session is the path
+  // of its parts, so the button is Start, Next, the question's own move, Wrap up, then End.
+  // s.wrapping, s.armed, s.risk: the last step and its two presses; s.quizStep: the quiz's primary move { id, label }.
+  function liveStep(room, s) {
+    if (s.wrapping) {
+      return s.armed ? { label: s.risk ? 'End and erase' : 'End now', act: 'end' } : { label: 'End Live presentation', act: 'arm' };
+    }
+    if (s.quizStep) return { label: s.quizStep.label, act: 'quiz', id: s.quizStep.id };
+    if (room.show === 'question' && !(room.question && room.question.open === false)) return { label: 'Close the question', act: 'close' };
+    var pn = s.planNext;
+    var nx = pn ? { label: (s.partKind == null && s.planned ? 'Start: ' : 'Next: ') + pn.title, act: 'part', part: pn.part, kind: pn.kind, kindWord: pn.kindWord } : null;
+    if (!s.planned) {
+      var plain = slideStep(room, s);
+      return plain;
+    }
+    if (s.partKind == null) return nx || { label: 'Wrap up', act: 'wrap' };
+    if (s.partKind !== 'talk') return nx || { label: 'Wrap up', act: 'wrap' };
+    var step = slideStep(room, s);
+    if (step.act === 'next') return step;
+    return nx || { label: 'Wrap up', act: 'wrap' };
   }
   function slideStep(room, s) {
     var list = s.stops || [];
@@ -543,7 +572,7 @@
   }
 
   var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, clockLive: clockLive, CLOCK_GRACE: CLOCK_GRACE, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
-    shortOf: shortOf, shortOfSearch: shortOfSearch, shortShown: shortShown, pairOf: pairOf, pairLink: pairLink, keepAwake: keepAwake, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
+    shortOf: shortOf, shortOfSearch: shortOfSearch, shortShown: shortShown, codeCover: codeCover, pairOf: pairOf, pairLink: pairLink, keepAwake: keepAwake, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.RoomLib = lib;

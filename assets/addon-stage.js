@@ -1191,6 +1191,24 @@
     var st = roomState.stance;
     drawReactions({ floats: [], stance: st && st.total ? st : null });
     drawPulse();
+    drawCodeUp();
+  }
+  // Show the code: the join code and its QR over whatever is up, on the projector alone.
+  var codeKey = '';
+  function drawCodeUp() {
+    var box = $('[data-code-up]');
+    if (!box) return;
+    var c = projector && roomState && !roomEnded ? RL.codeCover(roomState, location.origin) : null;
+    box.hidden = !c;
+    if (!c) { codeKey = ''; return; }
+    var key = c.url + '|' + c.phones + '|' + !!window.qrcode;
+    if (key === codeKey) return;
+    codeKey = key;
+    $('[data-code-address]').textContent = c.address;
+    $('[data-code-digits]').textContent = c.shown;
+    var n = $('[data-code-count]'); n.textContent = c.phones + ' ' + (c.phones === 1 ? 'phone' : 'phones') + ' joined'; n.hidden = !c.phones;
+    drawQr($('[data-code-qr]'), c.url);
+    if (!window.qrcode) setTimeout(function () { codeKey = ''; drawCodeUp(); }, 1000);
   }
   // A Live presentation's closing view on the projector: the brand and the title, nothing else.
   function drawProjectorEnd() {

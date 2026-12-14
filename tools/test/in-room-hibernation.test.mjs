@@ -360,3 +360,20 @@ test('a view that ends right after a wake is still taken down on every device', 
   assert.equal(last(r.phones.Ana, 'table').table, null, 'the phone is told its group ended');
   assert.equal(last(r.phones.Ana, 'gboard').board, null, 'the phone is told its board ended');
 });
+
+test('Show the code survives a sleep, is not told to a phone, and ends with the room', async () => {
+  const r = await room(['Ana']);
+  await r.say(r.lead, { t: 'code', on: true });
+  r.flush();
+  assert.equal(r.R().codeUp, true);
+  assert.equal(r.proj.last('room').room.codeUp, true, 'the projector is told');
+  assert.equal(r.lead.last('room').room.codeUp, true, 'the leader is told');
+  assert.equal(r.phones.Ana.last('room').room.codeUp, undefined, 'a phone is never told');
+  await r.sleep();
+  assert.equal(r.R().codeUp, true, 'the room wakes with the code still up');
+  await r.say(r.lead, { t: 'code', on: false });
+  assert.equal(r.R().codeUp, undefined);
+  await r.say(r.lead, { t: 'code', on: true });
+  await r.say(r.lead, { t: 'end' });
+  assert.equal(r.R().codeUp, undefined, 'the end clears it');
+});
