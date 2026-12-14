@@ -4643,6 +4643,321 @@ def main():
     check("a leader cannot take their own name off a question while they are here",
           not attempt(as_user("ben"), "update public.live_checks set created_by = null where created_by = %s", (people["ben"],)) and "stays in the session" in last_reason[0])
 
+    # Delete anything you lead (migration 20261215010000). Ben, December 14,
+    # 2026: "there are still A LOT of 'delete me' components throughout my
+    # account with almost no way to actually delete them through the
+    # interface." A cohort's maker (or an admin) deletes it with everything in
+    # it; a leader deletes a session, survey, or poll of theirs; an exchange's
+    # maker deletes it. Nobody else, and nothing outside the thing goes.
+    as_system()
+    FK_EXPECTED = sorted([
+        "cohorts<-boards.cohort_id cascade",
+        "cohorts<-breakout_rooms.cohort_id set null",
+        "cohorts<-breakout_setups.cohort_id cascade",
+        "cohorts<-calendar_contacts.cohort_id cascade",
+        "cohorts<-call_guests.cohort_id cascade",
+        "cohorts<-call_runs.cohort_id cascade",
+        "cohorts<-cohort_announcements.cohort_id cascade",
+        "cohorts<-cohort_teachers.cohort_id cascade",
+        "cohorts<-course_imports.cohort_id set null",
+        "cohorts<-course_imports.refresh_of cascade",
+        "cohorts<-course_sources.cohort_id cascade",
+        "cohorts<-credentials.cohort_id set null",
+        "cohorts<-enrollments.cohort_id cascade",
+        "cohorts<-exchanges.cohort_id cascade",
+        "cohorts<-github_access.cohort_id cascade",
+        "cohorts<-groups.cohort_id cascade",
+        "cohorts<-live_answers.cohort_id cascade",
+        "cohorts<-live_checks.cohort_id cascade",
+        "cohorts<-live_queue.cohort_id cascade",
+        "cohorts<-live_requests.cohort_id cascade",
+        "cohorts<-live_room_state.cohort_id cascade",
+        "cohorts<-live_signals.cohort_id cascade",
+        "cohorts<-model_copies.cohort_id cascade",
+        "cohorts<-moment_feedback.cohort_id cascade",
+        "cohorts<-panel_places.cohort_id cascade",
+        "cohorts<-prep_answers.cohort_id cascade",
+        "cohorts<-questions.cohort_id cascade",
+        "cohorts<-recognitions.cohort_id cascade",
+        "cohorts<-reminder_threads.cohort_id cascade",
+        "cohorts<-repo_roles.cohort_id cascade",
+        "cohorts<-room_posts.cohort_id cascade",
+        "cohorts<-room_recording_declines.cohort_id cascade",
+        "cohorts<-room_recordings.cohort_id cascade",
+        "cohorts<-room_sends.cohort_id cascade",
+        "cohorts<-scene_decks.cohort_id cascade",
+        "cohorts<-scene_notes.cohort_id cascade",
+        "cohorts<-scenes.cohort_id cascade",
+        "cohorts<-session_caption_reads.cohort_id cascade",
+        "cohorts<-session_captions.cohort_id cascade",
+        "cohorts<-session_events.cohort_id cascade",
+        "cohorts<-session_marks.cohort_id cascade",
+        "cohorts<-session_notes.cohort_id cascade",
+        "cohorts<-session_reads.cohort_id cascade",
+        "cohorts<-session_talk.cohort_id cascade",
+        "cohorts<-session_words.cohort_id cascade",
+        "cohorts<-sessions.cohort_id cascade",
+        "cohorts<-setup_requests.cohort_id cascade",
+        "cohorts<-share_confirmations.cohort_id cascade",
+        "cohorts<-shares.cohort_id cascade",
+        "cohorts<-show_state.cohort_id cascade",
+        "cohorts<-surveys.cohort_id cascade",
+        "cohorts<-talk_names.cohort_id cascade",
+        "cohorts<-teacher_notes.cohort_id cascade",
+        "cohorts<-time_polls.cohort_id set null",
+        "cohorts<-workbook_answers.cohort_id cascade",
+        "cohorts<-workbooks.cohort_id cascade",
+        "exchanges<-exchange_posts.exchange_id cascade",
+        "groups<-boards.group_id cascade",
+        "groups<-group_members.group_id cascade",
+        "groups<-live_room_state.group_id cascade",
+        "groups<-live_signals.group_id cascade",
+        "groups<-room_posts.group_id cascade",
+        "groups<-room_recording_declines.group_id cascade",
+        "groups<-room_recordings.group_id cascade",
+        "groups<-room_sends.group_id cascade",
+        "groups<-workbook_answers.group_id cascade",
+        "live_checks<-groups.room_check set null",
+        "live_checks<-live_answers.check_id cascade",
+        "live_checks<-live_checks.rerun_of set null",
+        "live_checks<-room_posts.check_id cascade",
+        "scenes<-scene_decks.scene_id cascade",
+        "scenes<-scene_notes.scene_id cascade",
+        "sessions<-boards.session_id cascade",
+        "sessions<-breakout_setups.session_id cascade",
+        "sessions<-call_runs.session_id cascade",
+        "sessions<-groups.session_id set null",
+        "sessions<-live_checks.session_id cascade",
+        "sessions<-live_queue.session_id cascade",
+        "sessions<-live_requests.session_id cascade",
+        "sessions<-live_room_state.session_id cascade",
+        "sessions<-live_signals.session_id cascade",
+        "sessions<-model_copies.session_id set null",
+        "sessions<-moment_feedback.session_id cascade",
+        "sessions<-prep_answers.session_id cascade",
+        "sessions<-recognitions.session_id set null",
+        "sessions<-room_posts.session_id cascade",
+        "sessions<-room_recording_declines.session_id cascade",
+        "sessions<-room_recordings.session_id cascade",
+        "sessions<-room_sends.session_id cascade",
+        "sessions<-scenes.session_id cascade",
+        "sessions<-session_caption_reads.session_id cascade",
+        "sessions<-session_captions.session_id cascade",
+        "sessions<-session_events.session_id cascade",
+        "sessions<-session_marks.session_id cascade",
+        "sessions<-session_notes.session_id cascade",
+        "sessions<-session_reads.session_id cascade",
+        "sessions<-session_talk.session_id cascade",
+        "sessions<-session_words.session_id cascade",
+        "sessions<-shares.session_id set null",
+        "sessions<-show_state.session_id cascade",
+        "sessions<-teacher_notes.session_id set null",
+        "sessions<-workbooks.session_id cascade",
+        "surveys<-survey_answers.survey_id cascade",
+        "surveys<-survey_notices.survey_id cascade",
+        "time_polls<-time_poll_answers.poll_id cascade",
+        "workbooks<-workbook_answers.workbook_id cascade",
+    ])
+    su.execute("""select rf.relname || '<-' || cl.relname || '.' || a.attname || ' ' ||
+                         case con.confdeltype when 'c' then 'cascade' when 'n' then 'set null' else 'REFUSES' end
+                    from pg_constraint con join pg_class cl on cl.oid = con.conrelid join pg_class rf on rf.oid = con.confrelid
+                    join pg_namespace n on n.oid = cl.relnamespace join pg_attribute a on a.attrelid = cl.oid and a.attnum = con.conkey[1]
+                   where con.contype = 'f' and n.nspname = 'public'
+                     and rf.relname in ('cohorts', 'sessions', 'surveys', 'time_polls', 'exchanges', 'scenes', 'live_checks', 'workbooks', 'groups')""")
+    fk_now = sorted(r[0] for r in su.fetchall())
+    if fk_now != FK_EXPECTED:
+        print("     new:", sorted(set(fk_now) - set(FK_EXPECTED)), "gone:", sorted(set(FK_EXPECTED) - set(fk_now)))
+    check("every foreign key to a cohort, session, survey, poll, or exchange is listed here, each chosen on purpose", fk_now == FK_EXPECTED)
+    check("none of them refuses a delete", not any(r.endswith("REFUSES") for r in fk_now))
+
+    dl = new_account("dlead", {"provider": "github"}, {"user_name": "dlead", "provider_id": "9301"})
+    dc = new_account("dco", {"provider": "github"}, {"user_name": "dco", "provider_id": "9302"})
+    do = new_account("dother", {"provider": "github"}, {"user_name": "dother", "provider_id": "9303"})
+    da = new_account("dadmin", {"provider": "github"}, {"user_name": "dadmin", "provider_id": "9304"})
+    dm = [new_account("dm%d" % i, {"provider": "github"}, {"user_name": "dm%d" % i, "provider_id": "931%d" % i}) for i in range(2)]
+    dg = new_account("dguest", {"provider": "github"}, {"user_name": "dguest", "provider_id": "9320"})
+    su.execute("insert into public.teachers (user_id) values (%s), (%s), (%s)", (dl, dc, do))
+    su.execute("insert into public.teachers (user_id, can_admin) values (%s, true)", (da,))
+    su.execute("insert into public.cohorts (slug, title, created_by, status, schedule) values ('dd-main', '(delete me) Survey test', %s, 'running', 'custom') returning id", (dl,))
+    dcoh = su.fetchone()[0]
+    su.execute("insert into public.cohorts (slug, title, created_by, status, schedule) values ('dd-other', 'Someone else''s cohort', %s, 'running', 'custom') returning id", (do,))
+    docoh = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (dcoh, dc))
+    for m in dm:
+        su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (dcoh, m))
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (docoh, dm[0]))
+    su.execute("insert into public.call_guests (cohort_id, user_id, name) values (%s, %s, 'guest')", (dcoh, dg))
+    su.execute("insert into public.sessions (cohort_id, number, title) values (%s, 1, '(delete me) one') returning id", (dcoh,))
+    ds1 = su.fetchone()[0]
+    su.execute("insert into public.sessions (cohort_id, number, title) values (%s, 2, 'Two') returning id", (dcoh,))
+    ds2 = su.fetchone()[0]
+    su.execute("insert into public.sessions (cohort_id, number, title) values (%s, 1, 'Theirs') returning id", (docoh,))
+    dos1 = su.fetchone()[0]
+    su.execute("insert into public.live_checks (cohort_id, session_id, created_by, prompt) values (%s, %s, %s, 'Which?') returning id", (dcoh, ds1, dl))
+    dq = su.fetchone()[0]
+    su.execute("insert into public.live_answers (check_id, cohort_id, user_id, body) values (%s, %s, %s, 'An answer')", (dq, dcoh, dm[1]))
+    su.execute("insert into public.prep_answers (session_id, cohort_id, user_id, question_id, body) values (%s, %s, %s, 'q1', 'Before class')", (ds2, dcoh, dm[0]))
+    su.execute("insert into public.shares (cohort_id, user_id, session_id, kind, url, note) values (%s, %s, %s, 'bring-back', 'https://example.org/a', 'Mine')", (dcoh, dm[0], ds2))
+    su.execute("insert into public.prep_answers (session_id, cohort_id, user_id, question_id, body) values (%s, %s, %s, 'q1', 'Elsewhere')", (dos1, docoh, dm[0]))
+    dsq = json.dumps([{"id": "can-do", "kind": "open", "prompt": "What can you do now?"}])
+    su.execute("insert into public.surveys (cohort_id, title, questions, created_by, sent_at, closes_at) values (%s, '(delete me) sent', %s, %s, now() - interval '9 days', now() - interval '2 days') returning id", (dcoh, dsq, dl))
+    dsv = su.fetchone()[0]
+    su.execute("insert into public.survey_answers (survey_id, user_id, answers) values (%s, %s, %s)", (dsv, dm[1], json.dumps({"can-do": {"text": "Ship it"}})))
+    su.execute("insert into public.surveys (cohort_id, title, questions, created_by) values (%s, 'A draft', %s, %s) returning id", (dcoh, dsq, dl))
+    dsv2 = su.fetchone()[0]
+    su.execute("insert into public.surveys (cohort_id, title, questions, created_by) values (%s, 'Theirs', %s, %s) returning id", (docoh, dsq, do))
+    dosv = su.fetchone()[0]
+    su.execute("insert into public.exchanges (created_by, cohort_id, title) values (%s, %s, 'Inside (delete me)') returning id", (dl, dcoh))
+    dex = su.fetchone()[0]
+    su.execute("insert into public.exchange_posts (exchange_id, author_id, drive_file_id) values (%s, %s, 'dd-video-one-01'), (%s, %s, 'dd-video-two-02')", (dex, dm[0], dex, dm[1]))
+    su.execute("insert into public.exchanges (created_by, cohort_id, title) values (%s, null, 'Mine, no cohort') returning id", (dl,))
+    dex2 = su.fetchone()[0]
+    su.execute("insert into public.exchange_posts (exchange_id, author_id, drive_file_id) values (%s, %s, 'dd-video-six-06')", (dex2, dm[0]))
+    polld = "insert into public.time_polls (title, time_zone, days, first_minute, last_minute, step_minutes, cohort_id, created_by) values ('When', 'America/Denver', '{1}', 1020, 1200, 60, %s, %s) returning id"
+    su.execute(polld, (dcoh, dl)); dpoll = su.fetchone()[0]
+    su.execute(polld, (None, dl)); dpoll2 = su.fetchone()[0]
+    su.execute(polld, (None, dc)); dpoll3 = su.fetchone()[0]
+    su.execute("insert into public.time_poll_answers (poll_id, name) values (%s, 'Nia'), (%s, 'Sam')", (dpoll, dpoll))
+
+    def rows_in(table, col, val):
+        as_system()
+        su.execute("select count(*) from public.%s where %s = %%s" % (table, col), (val,))
+        return su.fetchone()[0]
+    def exists(table, val):
+        as_system()
+        su.execute("select count(*) from public.%s where id = %%s" % table, (val,))
+        return su.fetchone()[0] == 1
+
+    want = {"kind": "cohort", "sessions": 2, "members": 2, "guests": 1, "answers": 2, "shares": 1, "surveys": 2,
+            "survey_answers": 1, "exchanges": 1, "videos": 2, "boards": 0, "polls_kept": 1, "people": 2}
+    prev = "select public.deletion_preview(%s, %s)"
+    check("the maker sees what a cohort holds, as numbers",
+          attempt(as_user("dlead"), prev, ("cohort", dcoh)) and last_rows[0][0] == want)
+    check("the preview holds no names and no ids", all(isinstance(v, (int, bool)) or k == "kind" for k, v in last_rows[0][0].items()))
+    check("a co-leader who did not make it cannot see the preview", not attempt(as_user("dco"), prev, ("cohort", dcoh)))
+    check("a member cannot", not attempt(as_user("dm0"), prev, ("cohort", dcoh)))
+    check("another cohort's leader cannot", not attempt(as_user("dother"), prev, ("cohort", dcoh)))
+    check("signed out cannot", not attempt(as_user(None), prev, ("cohort", dcoh)))
+    check("an unknown kind is refused", not attempt(as_user("dlead"), prev, ("planet", dcoh)))
+    check("a session's preview counts its answers and the people", attempt(as_user("dlead"), prev, ("session", ds1))
+          and last_rows[0][0] == {"kind": "session", "parts": 0, "answers": 1, "talk": 0, "boards": 0, "shares_kept": 0, "people": 1})
+    check("a sent survey's preview counts its answers", attempt(as_user("dlead"), prev, ("survey", dsv))
+          and last_rows[0][0] == {"kind": "survey", "sent": True, "answers": 1, "people": 1})
+    check("a poll's preview counts its answers", attempt(as_user("dco"), prev, ("poll", dpoll)) and last_rows[0][0] == {"kind": "poll", "answers": 2})
+    check("an exchange's preview counts its videos", attempt(as_user("dlead"), prev, ("exchange", dex))
+          and last_rows[0][0] == {"kind": "exchange", "videos": 2, "people": 2})
+
+    check("the list a maker can clean up has the cohort, its sessions, surveys, polls, and exchanges",
+          attempt(as_user("dlead"), "select kind, count(*) from public.things_i_can_delete() where cohort_id = %s or cohort_id is null group by kind order by kind", (dcoh,))
+          and dict(last_rows) == {"cohort": 1, "exchange": 2, "poll": 2, "session": 2, "survey": 2})
+    check("a co-leader's list has no cohort of theirs to delete",
+          attempt(as_user("dco"), "select count(*) from public.things_i_can_delete() where kind = 'cohort'") and last_rows == [(0,)])
+    check("a member's list is empty", attempt(as_user("dm0"), "select count(*) from public.things_i_can_delete()") and last_rows == [(0,)])
+    check("signed out has no list", not attempt(as_user(None), "select count(*) from public.things_i_can_delete()"))
+    check("an agent's list is empty", attempt(as_agent("dlead"), "select count(*) from public.things_i_can_delete()") and last_rows == [(0,)])
+
+    # Nothing but the maker (or an admin) deletes a cohort.
+    dele = "select public.delete_cohort(%s)"
+    check("a co-leader who did not make the cohort cannot delete it", not attempt(as_user("dco"), dele, (dcoh,)) and exists("cohorts", dcoh))
+    check("a member cannot", not attempt(as_user("dm0"), dele, (dcoh,)) and exists("cohorts", dcoh))
+    check("another cohort's leader cannot", not attempt(as_user("dother"), dele, (dcoh,)) and exists("cohorts", dcoh))
+    check("signed out cannot", not attempt(as_user(None), dele, (dcoh,)) and exists("cohorts", dcoh))
+    check("the maker's agent cannot", not attempt(as_agent("dlead"), dele, (dcoh,)) and exists("cohorts", dcoh))
+    check("a plain delete of a running cohort still removes nothing",
+          attempt(as_user("dlead"), "delete from public.cohorts where id = %s returning 1", (dcoh,)) and last_rows == [] and exists("cohorts", dcoh))
+    check("a session with people's work still refuses a plain delete",
+          not attempt(as_user("dlead"), "delete from public.sessions where id = %s returning 1", (ds2,)) and "stays" in last_reason[0] and exists("sessions", ds2))
+
+    # A session: a leader of its cohort, with its work.
+    dsess = "select public.delete_session(%s)"
+    check("a member cannot delete a session", not attempt(as_user("dm0"), dsess, (ds1,)) and exists("sessions", ds1))
+    check("another cohort's leader cannot", not attempt(as_user("dother"), dsess, (ds1,)) and exists("sessions", ds1))
+    check("signed out cannot", not attempt(as_user(None), dsess, (ds1,)) and exists("sessions", ds1))
+    check("a co-leader deletes a session with an answer in it, and is told what went",
+          attempt(as_user("dco"), dsess, (ds1,)) and last_rows[0][0]["answers"] == 1 and not exists("sessions", ds1))
+    check("its question and the answer went with it", rows_in("live_checks", "id", dq) == 0 and rows_in("live_answers", "check_id", dq) == 0)
+    check("the next session's work is still protected after a delete",
+          not attempt(as_user("dlead"), "delete from public.sessions where id = %s returning 1", (ds2,)) and exists("sessions", ds2))
+    check("the setting that allows it is gone once it is done",
+          attempt(as_user("dlead"), "select coalesce(current_setting('hs.deleting', true), '')") and last_rows == [("",)])
+    check("the learner who answered still has an account and their other cohort",
+          rows_in("enrollments", "user_id", dm[1]) == 1 and rows_in("profiles", "id", dm[1]) == 1)
+
+    # A survey, sent or not.
+    dsvy = "select public.delete_survey(%s)"
+    check("a member cannot delete a survey", not attempt(as_user("dm1"), dsvy, (dsv,)) and exists("surveys", dsv))
+    check("another cohort's leader cannot delete it", not attempt(as_user("dother"), dsvy, (dsv,)) and exists("surveys", dsv))
+    check("signed out cannot", not attempt(as_user(None), dsvy, (dsv,)) and exists("surveys", dsv))
+    check("the table's own rule still keeps a sent survey from a plain delete",
+          attempt(as_user("dlead"), "delete from public.surveys where id = %s returning 1", (dsv,)) and last_rows == [] and exists("surveys", dsv))
+    check("a leader deletes a sent survey with its answer",
+          attempt(as_user("dlead"), dsvy, (dsv,)) and last_rows[0][0] == {"kind": "survey", "sent": True, "answers": 1, "people": 1}
+          and not exists("surveys", dsv) and rows_in("survey_answers", "survey_id", dsv) == 0)
+    check("the draft beside it is untouched", exists("surveys", dsv2))
+
+    # A poll: its maker or its cohort's leaders.
+    dpl = "select public.delete_time_poll(%s)"
+    check("a member cannot delete a cohort's poll", not attempt(as_user("dm0"), dpl, (dpoll,)) and exists("time_polls", dpoll))
+    check("another leader cannot", not attempt(as_user("dother"), dpl, (dpoll,)) and exists("time_polls", dpoll))
+    check("a co-leader cannot delete a poll the maker made without a cohort", not attempt(as_user("dco"), dpl, (dpoll2,)) and exists("time_polls", dpoll2))
+    check("a co-leader deletes the cohort's poll, with its two answers",
+          attempt(as_user("dco"), dpl, (dpoll,)) and last_rows[0][0] == {"kind": "poll", "answers": 2} and not exists("time_polls", dpoll))
+    check("a maker deletes their own poll", attempt(as_user("dco"), dpl, (dpoll3,)) and not exists("time_polls", dpoll3))
+    as_system()
+    su.execute(polld, (dcoh, dl)); dpoll = su.fetchone()[0]
+    su.execute("insert into public.time_poll_answers (poll_id, name) values (%s, 'Nia')", (dpoll,))
+
+    # An exchange: its maker.
+    dxd = "select public.delete_exchange(%s)"
+    check("a co-leader cannot delete an exchange they did not make", not attempt(as_user("dco"), dxd, (dex2,)) and exists("exchanges", dex2))
+    check("a member cannot", not attempt(as_user("dm0"), dxd, (dex2,)) and exists("exchanges", dex2))
+    check("its maker deletes it, with its video rows", attempt(as_user("dlead"), dxd, (dex2,)) and last_rows[0][0]["videos"] == 1
+          and not exists("exchanges", dex2) and rows_in("exchange_posts", "exchange_id", dex2) == 0)
+
+    # Now the cohort.
+    before_other = (rows_in("sessions", "cohort_id", docoh), rows_in("enrollments", "cohort_id", docoh), rows_in("prep_answers", "cohort_id", docoh), rows_in("surveys", "cohort_id", docoh))
+    as_system()
+    su.execute("select count(*) from public.profiles")
+    profiles_before = su.fetchone()[0]
+    su.execute("select count(*) from public.enrollments")
+    enrolled_before = su.fetchone()[0]
+    check("the maker's preview now reflects what is left",
+          attempt(as_user("dlead"), prev, ("cohort", dcoh)) and last_rows[0][0] == {**want, "sessions": 1, "answers": 1, "shares": 1, "surveys": 1, "survey_answers": 0, "polls_kept": 1})
+    check("the maker deletes the cohort and is told exactly what it held",
+          attempt(as_user("dlead"), dele, (dcoh,)) and last_rows[0][0] == {**want, "sessions": 1, "answers": 1, "shares": 1, "surveys": 1, "survey_answers": 0, "polls_kept": 1})
+    check("the cohort is gone", not exists("cohorts", dcoh))
+    check("with its sessions, shares, answers, guests, survey, exchange, and videos",
+          all(rows_in(t, "cohort_id", dcoh) == 0 for t in ("sessions", "enrollments", "prep_answers", "shares", "surveys", "call_guests", "exchanges", "cohort_teachers"))
+          and rows_in("exchange_posts", "exchange_id", dex) == 0)
+    check("the setting that allows it is gone", attempt(as_user("dlead"), "select coalesce(current_setting('hs.deleting', true), '')") and last_rows == [("",)])
+    check("the poll made for it stays, with no cohort", exists("time_polls", dpoll) and rows_in("time_polls", "cohort_id", dcoh) == 0)
+    check("the leader's other poll and exchange are untouched", exists("time_polls", dpoll2))
+    check("another cohort is untouched, with its learner's work",
+          (rows_in("sessions", "cohort_id", docoh), rows_in("enrollments", "cohort_id", docoh), rows_in("prep_answers", "cohort_id", docoh), rows_in("surveys", "cohort_id", docoh)) == before_other)
+    as_system()
+    su.execute("select count(*) from public.profiles")
+    check("no one's account went", su.fetchone()[0] == profiles_before)
+    su.execute("select count(*) from public.enrollments")
+    check("only this cohort's two members went from the rosters", su.fetchone()[0] == enrolled_before - 2)
+    check("another cohort's session still protects its own work",
+          not attempt(as_user("dother"), "delete from public.sessions where id = %s returning 1", (dos1,)) and "stays" in last_reason[0])
+    check("deleting a cohort that is gone is refused", not attempt(as_user("dlead"), dele, (dcoh,)))
+
+    # An admin may delete a cohort they did not make; their own agent may not.
+    as_system()
+    su.execute("insert into public.cohorts (slug, title, created_by, status) values ('dd-admin', 'Admin target', %s, 'open') returning id", (do,))
+    dacoh = su.fetchone()[0]
+    check("an ordinary leader of another cohort cannot delete it", not attempt(as_user("dlead"), dele, (dacoh,)) and exists("cohorts", dacoh))
+    check("an admin's agent cannot", not attempt(as_agent("dadmin"), dele, (dacoh,)) and exists("cohorts", dacoh))
+    check("an admin can", attempt(as_user("dadmin"), dele, (dacoh,)) and not exists("cohorts", dacoh))
+    check("deleting other cohorts leaves the one nobody asked about",
+          exists("cohorts", docoh) and exists("sessions", dos1))
+    check("a leader whose cohort was just deleted can still delete their account",
+          attempt(as_user("dlead"), "select public.delete_my_account()") and not exists_user(dl))
+    as_system()
+    su.execute("select count(*) from public.time_polls where id = %s", (dpoll,))
+    check("and the poll that outlived the cohort goes with them", su.fetchone()[0] == 0)
+
     # The end-of-cohort survey (migration 20261209070000): leaders make and
     # send it; each member reads it once sent and writes only their own
     # answers until it closes; leaders read answers without names, only once
