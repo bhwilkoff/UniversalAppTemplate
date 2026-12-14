@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 440" width="1640" height="440" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1F4D3A"/></marker></defs>
+<rect width="1640" height="440" fill="#fff"/>
+<text x="30" y="34" font-size="22" font-weight="700" fill="#1F4D3A">One meeting, start to finish</text>
+<rect x="30" y="70" width="250" height="300" rx="12" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<rect x="30" y="70" width="250" height="50" rx="12" fill="#1F4D3A"/>
+<text x="42" y="101" font-size="15" font-weight="700" fill="#fff">1. Leader opens the app</text>
+<text x="42" y="148" font-size="13.5" fill="#222">The host chooses Apps, then</text>
+<text x="42" y="166" font-size="13.5" fill="#222">Human Shaped Sessions. The page</text>
+<text x="42" y="184" font-size="13.5" fill="#222">loads from the Zoom Worker. The</text>
+<text x="42" y="202" font-size="13.5" fill="#222">app asks Zoom for the meeting</text>
+<text x="42" y="220" font-size="13.5" fill="#222">UUID, the host role, and the</text>
+<text x="42" y="238" font-size="13.5" fill="#222">screen name.</text>
+<text x="42" y="265" font-size="12.5" font-weight="600" fill="#1F4D3A">Crosses: Zoom to the app frame</text>
+<text x="42" y="281" font-size="12.5" font-weight="600" fill="#1F4D3A">(Apps SDK).</text>
+<path d="M281,200 L293,200" stroke="#1F4D3A" stroke-width="2" marker-end="url(#a)"/>
+<rect x="294" y="70" width="250" height="300" rx="12" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<rect x="294" y="70" width="250" height="50" rx="12" fill="#1F4D3A"/>
+<text x="306" y="101" font-size="15" font-weight="700" fill="#fff">2. A room is made</text>
+<text x="306" y="148" font-size="13.5" fill="#222">The meeting UUID becomes a room</text>
+<text x="306" y="166" font-size="13.5" fill="#222">code. The app frame joins that</text>
+<text x="306" y="184" font-size="13.5" fill="#222">room on the rooms Worker. The</text>
+<text x="306" y="202" font-size="13.5" fill="#222">host may sign in to open a</text>
+<text x="306" y="220" font-size="13.5" fill="#222">Drive session or a cohort.</text>
+<text x="306" y="265" font-size="12.5" font-weight="600" fill="#1F4D3A">Crosses: room code to Cloudflare.</text>
+<text x="306" y="281" font-size="12.5" font-weight="600" fill="#1F4D3A">Sign-in goes through the person&#x27;s</text>
+<text x="306" y="297" font-size="12.5" font-weight="600" fill="#1F4D3A">own browser.</text>
+<path d="M545,200 L557,200" stroke="#1F4D3A" stroke-width="2" marker-end="url(#a)"/>
+<rect x="558" y="70" width="250" height="300" rx="12" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<rect x="558" y="70" width="250" height="50" rx="12" fill="#1F4D3A"/>
+<text x="570" y="101" font-size="15" font-weight="700" fill="#fff">3. Guests come in by invitation</text>
+<text x="570" y="148" font-size="13.5" fill="#222">The host presses Invite</text>
+<text x="570" y="166" font-size="13.5" fill="#222">everyone in Zoom. Zoom sends</text>
+<text x="570" y="184" font-size="13.5" fill="#222">each person a request to open</text>
+<text x="570" y="202" font-size="13.5" fill="#222">the app as a guest. No Human</text>
+<text x="570" y="220" font-size="13.5" fill="#222">Shaped account is needed.</text>
+<text x="570" y="265" font-size="12.5" font-weight="600" fill="#1F4D3A">Crosses: Zoom invitation. No</text>
+<text x="570" y="281" font-size="12.5" font-weight="600" fill="#1F4D3A">Human Shaped account is made for</text>
+<text x="570" y="297" font-size="12.5" font-weight="600" fill="#1F4D3A">a guest.</text>
+<path d="M809,200 L821,200" stroke="#1F4D3A" stroke-width="2" marker-end="url(#a)"/>
+<rect x="822" y="70" width="250" height="300" rx="12" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<rect x="822" y="70" width="250" height="50" rx="12" fill="#1F4D3A"/>
+<text x="834" y="101" font-size="15" font-weight="700" fill="#fff">4. The session runs</text>
+<text x="834" y="148" font-size="13.5" fill="#222">Slides, questions, answers, the</text>
+<text x="834" y="166" font-size="13.5" fill="#222">board, and breakout groups live</text>
+<text x="834" y="184" font-size="13.5" fill="#222">in the room. The host&#x27;s stage</text>
+<text x="834" y="202" font-size="13.5" fill="#222">is shared by Zoom. Learners</text>
+<text x="834" y="220" font-size="13.5" fill="#222">answer in their own panel.</text>
+<text x="834" y="265" font-size="12.5" font-weight="600" fill="#1F4D3A">Crosses: WebSocket traffic with</text>
+<text x="834" y="281" font-size="12.5" font-weight="600" fill="#1F4D3A">the room. Media loads only if a</text>
+<text x="834" y="297" font-size="12.5" font-weight="600" fill="#1F4D3A">leader chose it.</text>
+<path d="M1073,200 L1085,200" stroke="#1F4D3A" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1086" y="70" width="250" height="300" rx="12" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<rect x="1086" y="70" width="250" height="50" rx="12" fill="#1F4D3A"/>
+<text x="1098" y="101" font-size="15" font-weight="700" fill="#fff">5. It ends</text>
+<text x="1098" y="148" font-size="13.5" fill="#222">The host ends the session in</text>
+<text x="1098" y="166" font-size="13.5" fill="#222">the panel, then ends the</text>
+<text x="1098" y="184" font-size="13.5" fill="#222">meeting. A leader may keep a</text>
+<text x="1098" y="202" font-size="13.5" fill="#222">copy of the record in their own</text>
+<text x="1098" y="220" font-size="13.5" fill="#222">Drive.</text>
+<text x="1098" y="265" font-size="12.5" font-weight="600" fill="#1F4D3A">Crosses: a Drive write, only by</text>
+<text x="1098" y="281" font-size="12.5" font-weight="600" fill="#1F4D3A">the leader, to their own file.</text>
+<path d="M1337,200 L1349,200" stroke="#1F4D3A" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1350" y="70" width="250" height="300" rx="12" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<rect x="1350" y="70" width="250" height="50" rx="12" fill="#1F4D3A"/>
+<text x="1362" y="101" font-size="15" font-weight="700" fill="#fff">6. The room is erased</text>
+<text x="1362" y="148" font-size="13.5" fill="#222">An open room is deleted when</text>
+<text x="1362" y="166" font-size="13.5" fill="#222">the host ends it, or a day</text>
+<text x="1362" y="184" font-size="13.5" fill="#222">after anything in it last</text>
+<text x="1362" y="202" font-size="13.5" fill="#222">changed. A cohort keeps only</text>
+<text x="1362" y="220" font-size="13.5" fill="#222">what its members chose.</text>
+<text x="1362" y="265" font-size="12.5" font-weight="600" fill="#1F4D3A">Nothing of Zoom&#x27;s is held, so</text>
+<text x="1362" y="281" font-size="12.5" font-weight="600" fill="#1F4D3A">removing the app leaves nothing</text>
+<text x="1362" y="297" font-size="12.5" font-weight="600" fill="#1F4D3A">to delete.</text>
+<text x="30" y="405" font-size="12.5" fill="#333">Zoom carries the meeting itself: video, audio, chat. Human Shaped holds no Zoom token and requests no Zoom account scopes.</text>
+</svg>

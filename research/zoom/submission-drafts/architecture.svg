@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 860" width="1640" height="860" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect width="1640" height="860" fill="#fff"/>
+<text x="30" y="32" font-size="22" font-weight="700" fill="#1F4D3A">Human Shaped Sessions in Zoom: every service that touches Zoom, and where data lives</text>
+<text x="30" y="62" font-size="13" font-weight="700" fill="#555">ZOOM AND THE PERSON</text>
+<text x="500" y="62" font-size="13" font-weight="700" fill="#555">OURS: LEARNING IS CHANGE, INC.</text>
+<text x="1000" y="62" font-size="13" font-weight="700" fill="#555">THE PERSON'S OWN ACCOUNTS AND PUBLIC MEDIA (ONLY WHEN USED)</text>
+<rect x="30" y="75" width="350" height="120" rx="10" fill="#E6EEFB" stroke="#2D5BB9" stroke-width="1.8"/>
+<text x="42" y="97" font-size="15" font-weight="700" fill="#111">Zoom (meeting servers, Marketplace)</text>
+<text x="42" y="117" font-size="12.5" fill="#333">Apps SDK script: appssdk.zoom.us</text>
+<text x="42" y="134" font-size="12.5" fill="#333">Meeting video and chat stay in Zoom.</text>
+<text x="42" y="151" font-size="12.5" fill="#333">Human Shaped holds no Zoom token and</text>
+<text x="42" y="168" font-size="12.5" fill="#333">requests no OAuth scopes.</text>
+<rect x="30" y="225" width="350" height="420" rx="10" fill="#FAFAFA" stroke="#777" stroke-width="1.8" stroke-dasharray="6 4"/>
+<text x="42" y="247" font-size="15" font-weight="700" fill="#111">The person&#x27;s device</text>
+<rect x="45" y="255" width="320" height="170" rx="10" fill="#E6EEFB" stroke="#2D5BB9" stroke-width="1.8"/>
+<text x="57" y="277" font-size="15" font-weight="700" fill="#111">Zoom client (host or participant)</text>
+<rect x="60" y="290" width="290" height="120" rx="10" fill="#fff" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="72" y="312" font-size="15" font-weight="700" fill="#111">Human Shaped app frame</text>
+<text x="72" y="332" font-size="12.5" fill="#333">Pages and scripts from the Zoom Worker.</text>
+<text x="72" y="349" font-size="12.5" fill="#333">Reads meeting UUID, my role, screen name,</text>
+<text x="72" y="366" font-size="12.5" fill="#333">participant list through the Apps SDK.</text>
+<text x="72" y="383" font-size="12.5" fill="#333">Keeps a typed name on this device only.</text>
+<rect x="45" y="450" width="320" height="180" rx="10" fill="#fff" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="57" y="472" font-size="15" font-weight="700" fill="#111">Person&#x27;s own browser (optional)</text>
+<text x="57" y="492" font-size="12.5" fill="#333">Used for: Google sign-in and Drive hand-off,</text>
+<text x="57" y="509" font-size="12.5" fill="#333">GitHub sign-in, or a guest with no app</text>
+<text x="57" y="526" font-size="12.5" fill="#333">(opens the room link in the browser).</text>
+<text x="57" y="543" font-size="12.5" fill="#333">A token passes once, gone in 10 minutes.</text>
+<rect x="500" y="75" width="440" height="150" rx="10" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="512" y="97" font-size="15" font-weight="700" fill="#111">Zoom Worker (Cloudflare): humanshaped-zoom</text>
+<text x="512" y="117" font-size="12.5" fill="#333">Serves the app pages; adds HSTS, nosniff, CSP,</text>
+<text x="512" y="134" font-size="12.5" fill="#333">Referrer-Policy. GET and HEAD only for pages.</text>
+<text x="512" y="151" font-size="12.5" fill="#333">Static copies of libraries (pdf.js, Excalidraw fonts,</text>
+<text x="512" y="168" font-size="12.5" fill="#333">Pyodide core, supabase-js, qrcode-generator).</text>
+<text x="512" y="185" font-size="12.5" fill="#333">KV hand-off: sign-in or Drive token, one use, gone in 10 min.</text>
+<rect x="500" y="245" width="440" height="80" rx="10" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="512" y="267" font-size="15" font-weight="700" fill="#111">humanshaped.org (GitHub Pages)</text>
+<text x="512" y="287" font-size="12.5" fill="#333">Static HTML, CSS, JavaScript. Stores nothing about people.</text>
+<rect x="500" y="345" width="440" height="130" rx="10" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="512" y="367" font-size="15" font-weight="700" fill="#111">Rooms Worker (Cloudflare): humanshaped-rooms</text>
+<text x="512" y="387" font-size="12.5" fill="#333">One Durable Object per meeting room, over WebSocket.</text>
+<text x="512" y="404" font-size="12.5" fill="#333">Holds: slides state, question, answers, board, typed names.</text>
+<text x="512" y="421" font-size="12.5" fill="#333">Open rooms: erased when the host ends it, or a day</text>
+<text x="512" y="438" font-size="12.5" fill="#333">after the last change.</text>
+<rect x="500" y="495" width="440" height="135" rx="10" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="512" y="517" font-size="15" font-weight="700" fill="#111">Small Cloudflare Workers</text>
+<text x="512" y="537" font-size="12.5" fill="#333">humanshaped-video: relays a video a member shared from</text>
+<text x="512" y="554" font-size="12.5" fill="#333">their own Drive; cached up to a day, until unshared.</text>
+<text x="512" y="571" font-size="12.5" fill="#333">humanshaped-ideas: lists models. Keeps nothing about people.</text>
+<rect x="1000" y="520" width="600" height="110" rx="10" fill="#EAF3EE" stroke="#1F4D3A" stroke-width="1.8"/>
+<text x="1012" y="542" font-size="15" font-weight="700" fill="#111">Supabase (Postgres, Auth, Edge Functions; United States)</text>
+<text x="1012" y="562" font-size="12.5" fill="#333">Cohort rows, accounts, what members choose to share, under row-level security.</text>
+<text x="1012" y="579" font-size="12.5" fill="#333">Open rooms are not stored here. The app asks only: is this room code a cohort&#x27;s?</text>
+<text x="1012" y="596" font-size="12.5" fill="#333">Holds data for signed-in cohort members only; deleting an account deletes it.</text>
+<rect x="1000" y="75" width="600" height="64" rx="10" fill="#F3F3F3" stroke="#777" stroke-width="1.8"/>
+<text x="1012" y="97" font-size="15" font-weight="700" fill="#111">Google: sign-in and Drive (drive.file only)</text>
+<text x="1012" y="117" font-size="12.5" fill="#333">A leader&#x27;s own session files, read and written with the leader&#x27;s consent.</text>
+<rect x="1000" y="149" width="600" height="64" rx="10" fill="#F3F3F3" stroke="#777" stroke-width="1.8"/>
+<text x="1012" y="171" font-size="15" font-weight="700" fill="#111">GitHub: sign-in and cohort repositories</text>
+<text x="1012" y="191" font-size="12.5" fill="#333">Cohort discussions and the member&#x27;s own repository, as that member.</text>
+<rect x="1000" y="223" width="600" height="64" rx="10" fill="#F3F3F3" stroke="#777" stroke-width="1.8"/>
+<text x="1012" y="245" font-size="15" font-weight="700" fill="#111">Internet Archive and YouTube</text>
+<text x="1012" y="265" font-size="12.5" fill="#333">Public audio and video a leader chooses to play. The viewer&#x27;s device fetches it.</text>
+<rect x="1000" y="297" width="600" height="78" rx="10" fill="#F3F3F3" stroke="#777" stroke-width="1.8"/>
+<text x="1012" y="319" font-size="15" font-weight="700" fill="#111">Ideas at Play model hosts</text>
+<text x="1012" y="339" font-size="12.5" fill="#333">ideasatplay.org, a sandboxed host for Python and R models, repo.r-wasm.org.</text>
+<text x="1012" y="356" font-size="12.5" fill="#333">Models run in a sandboxed frame on the viewer&#x27;s device.</text>
+<rect x="1000" y="385" width="600" height="64" rx="10" fill="#F3F3F3" stroke="#777" stroke-width="1.8"/>
+<text x="1012" y="407" font-size="15" font-weight="700" fill="#111">Google Fonts, and learners&#x27; own published apps (*.github.io)</text>
+<text x="1012" y="427" font-size="12.5" fill="#333">Typeface files; a learner&#x27;s public site a leader may show in a sandboxed frame.</text>
+<rect x="1000" y="459" width="600" height="46" rx="10" fill="#fff" stroke="#fff" stroke-width="1.8"/>
+<text x="1012" y="481" font-size="12.5" font-weight="700" fill="#111">Zoom does not call any of these. The viewer&#x27;s device does.</text>
+<path d="M205,225 L205,196" fill="none" stroke="#2D5BB9" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="215" y="214" font-size="12" fill="#2D5BB9" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">Apps SDK (read only)</text>
+<path d="M350,310 L500,150" fill="none" stroke="#1F4D3A" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="405" y="255" font-size="12" fill="#1F4D3A" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">GET pages</text>
+<text x="405" y="270" font-size="12" fill="#1F4D3A" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">and scripts</text>
+<path d="M350,365 L500,405" fill="none" stroke="#1F4D3A" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="395" y="395" font-size="12" fill="#1F4D3A" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">WebSocket,</text>
+<text x="395" y="410" font-size="12" fill="#1F4D3A" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">room code only</text>
+<path d="M720,225 L720,245" fill="none" stroke="#1F4D3A" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="730" y="239" font-size="12" fill="#1F4D3A" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">fetches page</text>
+<path d="M365,540 L470,540 L470,205 L500,205" fill="none" stroke="#B03A8C" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<path d="M205,645 L205,690 L1300,690 L1300,630" fill="none" stroke="#1F4D3A" stroke-width="1.8" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="420" y="683" font-size="12" fill="#1F4D3A" font-weight="600" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="4">Cohort lookup and sign-in, over HTTPS with the member&#x27;s own session token</text>
+<path d="M120,645 L120,730 L1625,730 L1625,100 L1600,100" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<path d="M1625,181 L1600,181" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<path d="M1625,255 L1600,255" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<path d="M1625,336 L1600,336" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<path d="M1625,417 L1600,417" fill="none" stroke="#555" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#a)"/>
+<text x="420" y="755" font-size="12" font-weight="600" fill="#555">Dashed: only when the person or a leader uses that feature, direct from the person's device or browser.</text>
+<rect x="30" y="790" width="1580" height="50" rx="8" fill="#F7F7F7" stroke="#ddd"/>
+<text x="45" y="812" font-size="12.5" fill="#333">Green: ours.  Blue: Zoom.  Gray: the person's own accounts and public media.  Solid arrows: always, inside a meeting.  Pink dashed: sign-in hand-off, once, 10 minutes.</text>
+<text x="45" y="830" font-size="12.5" fill="#333">Not shown because it does not exist: Zoom REST API calls, a Zoom token, access to Zoom chat, contacts, recordings, or transcripts, and any joining of the meeting as a participant. The separate Google Meet add-on shares no runtime with this app.</text>
+</svg>
