@@ -96,8 +96,8 @@
     var b = window.UI.button('Leave this cohort', 'btn-danger small person-remove');
     window.UI.confirmStep(b, {
       title: 'Leave ' + cohort.title + '?',
-      body: 'You can no longer open this cohort, and what you shared here is removed. ' +
-        'Your answers stay. You can join again with the invitation link.',
+      body: 'You can no longer open this cohort, and what you shared here and your workbook answers are removed. ' +
+        'Your poll and survey answers stay. You can join again with the invitation link.',
       action: 'Leave the cohort',
       run: function () {
         b.disabled = true;

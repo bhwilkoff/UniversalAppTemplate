@@ -10,7 +10,7 @@ test('a leader removes a learner through the database, then GitHub, naming the p
   const s = read('assets/teach-cohort.js');
   assert.match(s, /db\.rpc\('remove_member', \{ c: current\.id, u: p\.user_id \}\)/);
   assert.match(s, /action: 'remove', cohort_id: current\.id, user_id: p\.user_id/);
-  assert.match(s, /can no longer open it\. What they shared here goes\. ' \+\s+'Their answers stay\. They can join again with the invitation link/);
+  assert.match(s, /can no longer open it\. What they shared here and their workbook answers go\. ' \+\s+'Their poll and survey answers stay\. They can join again with the invitation link/);
   assert.ok(s.indexOf("rpc('remove_member'") < s.indexOf("action: 'remove'"), 'GitHub is asked only after the database says yes');
 });
 

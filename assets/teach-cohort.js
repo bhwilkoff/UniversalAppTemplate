@@ -835,8 +835,8 @@
     rm.setAttribute('aria-label', 'Remove ' + name + ' from the cohort');
     U.confirmStep(rm, {
       title: 'Remove ' + name + ' from ' + current.title + '?',
-      body: name + ' leaves the cohort and can no longer open it. What they shared here goes. ' +
-        'Their answers stay. They can join again with the invitation link.',
+      body: name + ' leaves the cohort and can no longer open it. What they shared here and their workbook answers go. ' +
+        'Their poll and survey answers stay. They can join again with the invitation link.',
       action: 'Remove ' + name,
       run: function () {
         rm.disabled = true;
