@@ -34,6 +34,9 @@ found 72 and 487 URLs. 14 alert types came back, none High.
    the Production allow list no longer carries them. A reviewer reading the
    header will see two public CDNs Zoom flags. Removing them is a small change
    to the Zoom host, and it needs one real-meeting check that nothing loads from
-   them. Not changed yet.
+   them. December 14, 2026: removed in git (with cdnjs), with a test that the
+   policy names none of the three; after rewriting, no page the Zoom app opens
+   names them. Live once the Zoom Worker is deployed; the real-meeting check
+   is to open the app once and press Start a session.
 2. Re-run this scan once after any change to the headers, and attach the new
    report instead of this one.

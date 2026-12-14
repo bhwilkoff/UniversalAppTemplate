@@ -16,22 +16,17 @@ see everything the app does without a Human Shaped account.
 
 ## Test accounts
 
-| Role | Account | Notes |
-|---|---|---|
-| Host | Zoom email: <<host test email>> ; password: <<host test password, entered in the dashboard only>> | A Zoom account made for review. Free Basic is enough. |
-| Participant, with the app | <<second Zoom test email>> ; <<password>> | Optional. Shows the invitation from the guest's side. |
-| Participant, no app and not signed in | None needed | Opens the host's invitation as a guest. |
-
-No Human Shaped account is needed for any step below. If you want to see a
-cohort session, ask us at meet@humanshaped.org and we will create a test
-cohort sign-in: <<optional cohort test sign-in, if Ben wants to offer one>>.
+None. Zoom asks for credentials only when an app needs an account of its own,
+and Human Shaped needs none for anything below. Reviewers use their own Zoom
+accounts: one host (free Basic is enough) and one participant who has not
+added the app. The paste-ready version of these steps, for the release notes
+field, is in `SUBMIT-TODAY.md`.
 
 ## Install
 
 1. Sign in to Zoom as the host test account.
-2. Use the authorization link Zoom gave you for this review (or, after
-   publication, add Human Shaped Sessions from the Zoom App Marketplace):
-   <<authorization URL from Zoom's Beta Test page>>.
+2. Add Human Shaped Sessions with the Production client ID (Zoom's reviewers
+   do this from the review build).
 3. Zoom asks for no permission to your Zoom account, because the app requests
    no OAuth scopes. Add the app when asked.
 
@@ -40,12 +35,11 @@ cohort sign-in: <<optional cohort test sign-in, if Ben wants to offer one>>.
 1. Start a meeting from the host test account.
 2. Choose Apps in the meeting toolbar, then Human Shaped Sessions. The panel
    opens beside the video. It reads the meeting, your role, and your name.
-3. The panel's first screen offers to run a session. For review without
-   signing in to anything, use the open room: <<exact label of the button that
-   starts an open room, to confirm in the app>>. To open a planned session,
-   choose Show my Drive sessions; this asks for a Google sign-in in your own
-   browser, and the sample file is <<link to a sample session file, shared with
-   the reviewer, if Ben makes one>>.
+3. The panel's first screen says "Slides, questions, votes, websites,
+   videos, and breakout rooms, for everyone here." Press Start a session.
+   This opens an open room for the meeting, with no sign-in. (Show my Drive
+   sessions opens planned session files from the leader's own Google Drive
+   and asks for a Google sign-in; it is not needed for review.)
 4. Choose the main stage (Main stage in the panel, which asks Zoom to put the
    stage in the host's meeting window and share it with everyone).
 5. Under People, choose Invite everyone in Zoom. Zoom asks the host to allow it.
@@ -56,7 +50,7 @@ cohort sign-in: <<optional cohort test sign-in, if Ben wants to offer one>>.
 
 1. On the second Zoom client or account, join the same meeting. Do not add the
    app.
-2. Zoom shows "<<host name>> is inviting you to use a Zoom App". Choose Open.
+2. Zoom shows the host's invitation to use the app. Choose Open.
    Guest Mode lets a person who has not added the app open it this way.
 3. The learner's panel opens beside the video. Your name starts as your Zoom
    name, and you can change it. Answer the question, write in the workbook, or
@@ -106,12 +100,8 @@ The privacy page says all of this in full: https://humanshaped.org/privacy/
 - Support: https://humanshaped.org/support/ and meet@humanshaped.org
 - Documentation: https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/
 
-## To fill or confirm before sending
+## Before sending
 
-- Everything in double angle brackets above.
-- The exact label of the open-room start button, and what a reviewer sees on
-  the panel's first screen. I could not verify it from the repository.
-- Do not use the Minerva account for any of this; it is a different, paid
-  account.
 - At the end of every test meeting, end it for everyone, so the open room is
   erased.
+- Do not use the Minerva Zoom account for any of this.

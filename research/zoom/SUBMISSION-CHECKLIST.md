@@ -58,7 +58,7 @@ measured only in part.
 | *.googlevideo.com | Where YouTube streams the video from (measured: playback failed without it). |
 | *.github.io | A learner's own published app, which a leader may show on the stage in a sandboxed frame. |
 | humanshaped-ideas.benwilkoff.workers.dev | Our Worker that lists the interactive models a leader can give everyone. |
-| humanshaped-video.benwilkoff.workers.dev | Our Worker that keeps a video playing in step for everyone in the meeting. |
+| humanshaped-video.benwilkoff.workers.dev | Our Worker that plays a video a member shared from their own Google Drive, because Drive refuses another site's player. |
 | ideasatplay.org | The Ideas at Play models (our sister project) shown on the stage. |
 | ideasatplay-sandbox.vercel.app | The sandboxed host that runs Python and R models and the runtimes they need. |
 | repo.r-wasm.org | R packages that those R models load. |

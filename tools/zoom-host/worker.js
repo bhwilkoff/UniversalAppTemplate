@@ -7,9 +7,9 @@ import DOCS from './docs-page.js';
 
 const CSP = [
   "default-src 'self' https://humanshaped.org",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://humanshaped.org https://appssdk.zoom.us https://accounts.google.com https://apis.google.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://www.youtube.com https://s.ytimg.com",
-  "style-src 'self' 'unsafe-inline' https://humanshaped.org https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com",
-  "font-src 'self' data: https://humanshaped.org https://fonts.gstatic.com https://cdn.jsdelivr.net https://unpkg.com",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://humanshaped.org https://appssdk.zoom.us https://accounts.google.com https://apis.google.com https://www.youtube.com https://s.ytimg.com",
+  "style-src 'self' 'unsafe-inline' https://humanshaped.org https://fonts.googleapis.com",
+  "font-src 'self' data: https://humanshaped.org https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "connect-src 'self' https: wss:",

@@ -1,5 +1,14 @@
 # Zoom Production submission: what is left, in order
 
+**December 14, 2026, later: the list to work from today is `SUBMIT-TODAY.md`.**
+Since this file was written: Zoom approved Request to Share (mail of December
+14: 100 installs, expires January 11, 2027); Zoom's published limits were read
+(icon 160 by 160, short description 150 characters, gallery 2 or 3 images at
+1200 by 780, video optional, no test credentials when no account is needed);
+items 5, 6, 7, 21 and the open-room label are done in git; item 17 needs no
+test account. Items 7 and the docs wording go live when the Zoom Worker is
+deployed. Item 8 (a DAST re-run) can follow the deploy if Zoom asks.
+
 Draft by Claude, awaiting Ben's review; nothing filed.
 
 Written December 14, 2026, from SUBMISSION-CHECKLIST.md, SUBMISSION-OPEN-QUESTIONS.md, D3-DAST-RESULTS.md, and the README tick log.

@@ -1015,8 +1015,9 @@ not Meet's side panel plus a main stage everyone shares.
    with no stage on it, so the panel keeps the design refined in Meet and
    all of Zoom's side panel for the session. One panel everywhere: no
    Zoom-only panel, and no bar of our own on top of it.
-2. **A Zoom meeting is a room** whose code is made from the meeting number
-   (`HSPlatform.zoomCode`, always starting with "z"), so everyone in the
+2. **A Zoom meeting is a room** whose code is made from the meeting's UUID
+   (`HSPlatform.zoomMeetingCode`; the meeting number, `HSPlatform.zoomCode`,
+   only when Zoom gives no UUID), so everyone in the
    meeting shares one room and the stage keeps them together through our own
    realtime, as on phones.
 3. **Zoom's page at `/zoom/`** only asks Zoom which meeting this is and opens

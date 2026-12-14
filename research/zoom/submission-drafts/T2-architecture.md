@@ -67,13 +67,9 @@ runs; it ends; the room is erased.
 
 ## What Ben should check before uploading
 
-- The privacy page's Zoom section still says the room code is made from the
-  meeting number. `ADDON-DESIGN.md` ("In Zoom") and the current app make it
-  from the meeting UUID. The diagram follows the code. Either the privacy
-  page or this diagram should change so they agree; Zoom reads both.
-- The checklist's reason for `humanshaped-video` says it keeps a video
-  "playing in step". Its README says it relays Drive-hosted exchange videos
-  and caches them for a day. The diagram follows the README. Please confirm
-  which is right, and fix the Marketplace domain reason if it is the README.
+- The privacy page and the documentation page now say the room code comes
+  from the meeting's ID, as the code and this diagram do (December 14, 2026).
+- The checklist's reason for `humanshaped-video` now follows its README
+  (December 14, 2026).
 - Zoom's Technical Design page may want the diagram as one image. If so,
   upload `architecture.png` and attach `meeting-flow.png` as the second.

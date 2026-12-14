@@ -27,9 +27,13 @@ test('every outside script a Zoom page loads is allowed by the Worker', () => {
   assert.deepEqual(missing, [], 'add these to script-src in tools/zoom-host/worker.js: ' + missing.join(' '));
 });
 
-test('the board\'s library fonts and styles are allowed', () => {
-  assert.ok(directive('font-src').includes('https://cdn.jsdelivr.net'));
-  assert.ok(directive('style-src').includes('https://cdn.jsdelivr.net'));
+// December 14, 2026: the board's library, fonts, and styles ship with the
+// Worker (SELF_HOSTED), so the policy names no public CDN that a reviewer
+// reading the header would flag (D3-DAST-RESULTS.md, "To decide").
+test('the policy names no public CDN Zoom flags', () => {
+  for (const d of ['script-src', 'style-src', 'font-src']) {
+    for (const h of ['https://cdn.jsdelivr.net', 'https://unpkg.com', 'https://cdnjs.cloudflare.com']) assert.ok(!directive(d).includes(h), d + ' still names ' + h);
+  }
 });
 
 test('models that run Python or R in the browser may compile WebAssembly (December 11, 2026: 23 of 78 models)', () => {

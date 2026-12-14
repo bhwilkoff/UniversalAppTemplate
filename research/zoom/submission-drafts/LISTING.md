@@ -2,10 +2,9 @@
 
 Draft by Claude, awaiting Ben's review; nothing filed.
 
-Zoom's character limits for these fields are not recorded anywhere in the
-repository, so I do not know them. The short description below is 118
-characters, which should fit any plausible limit; the dashboard will show the
-real one when you paste it.
+Zoom's limits (read December 14, 2026): app name 50 characters, short
+description 150 characters, and a long description with a short feature list.
+The name is 21 characters and the short description 92.
 
 ## App name
 
@@ -32,6 +31,15 @@ Nobody needs a Human Shaped account to take part. The host chooses Invite everyo
 Human Shaped asks Zoom for no access to your Zoom account. It holds no Zoom token, reads no chat, contacts, recordings, or transcripts, and does not join the meeting as a participant.
 
 Human Shaped is made by Learning is Change, Inc. and is free.
+
+What it does:
+
+- Slides and models on the host's main screen, shared with everyone
+- Questions answered in each person's panel, with results on the stage
+- A workbook each learner keeps
+- A shared board to propose ideas and vote on them
+- Breakout groups with instructions waiting in each room
+- Guests take part by Zoom's own invitation, with no account
 
 ## Category suggestion
 
@@ -63,9 +71,8 @@ nothing on humanshaped.org announces the app while it is shared.
 ## Notes for Ben
 
 - Every sentence above rests on the privacy page's Zoom section and the
-  documentation page. The privacy page says the room code is made from the
-  meeting number; the app now makes it from the meeting UUID. Fix whichever
-  you prefer before Zoom compares them.
+  documentation page. Both now say the room code comes from the meeting's ID
+  (December 14, 2026), as the app does.
 - "Teacher" and "leader" both appear in the product. The long description uses
   "teacher" once for a general reader and "leader" after, to match the panel.
-- Icons are in `icons/` (see SUBMISSION-STATUS.md for sizes).
+- Zoom's icon is 160 by 160: `icons/human-shaped-160.png`.
