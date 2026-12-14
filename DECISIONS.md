@@ -2049,3 +2049,11 @@ Ben, December 14, 2026: "SURVEYS ARE DIFFERENT THAN POLLS. Polls are asking for 
 **Why:** a committee cannot be asked for a first date before anyone has said when they are free, and a poll is how this site already finds a time. The page counts; the leader chooses (October 9).
 
 **How to apply:** a weekly poll still becomes a cohort (`time_poll_to_cohort` refuses a dates poll). A table that holds a member's own rows is on the list in `private.move_member_rows`; `time_poll_answers.user_id` now is. The policy suite checks the date across a daylight-saving change.
+
+## Your own course is five questions, and it starts with a link (December 14, 2026)
+
+Ben, December 14, 2026: "When I go to choose a cohort for 'Your own course' which is the correct way to do this kind of work, it requires that I enter in a first date of the cohort." And: "Can you make sure that the cohort creation pathway is fully optimized for this use case." The new-cohort form for Your own course asks five questions: its name, who it is for, how it meets, when the first session is (Not decided yet, a poll, unless a date is chosen), and who can join (People with the link, unless the cohorts page is chosen; Suggested account is optional and only a mark). It saves the cohort open, with Session 1 made, and opens its This week, whose steps are Invite people, Poll for the session, Choose the time, and Send calendar invitations (`cohortSetupSteps`, for a custom cohort that is not listed). Capacity, status, the repository, and outcomes stay in Settings. Write to everyone opens the leader's own mail with members in Bcc (`NoticeLib`); the addresses are read on the press, and a list too long for one link is copied. The privacy badge says Confidential on a survey and Named on a poll.
+
+**Why:** a committee cannot be asked for a date before it has said when it is free, and its members should not be asked for GitHub, a repository, or a long form. The link is the whole invitation, and the leader's own mail is the notice (Ben's decisions, December 14).
+
+**How to apply:** nothing is sent from the site. A new notice that needs an address list reads it on a press and uses `NoticeLib.message`. A form question that only some cohorts need goes in Settings, not on the new-cohort page.

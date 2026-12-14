@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=202612141ko0">
+  <link rel="stylesheet" href="/assets/site.css?v=20261214q8rs">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -94,33 +94,37 @@
               <div class="builder-steps">
                 <fieldset class="q">
                   <legend><span class="q-n">1</span>What will people call it?</legend>
-                  <p class="hint" id="q-title-hint">Its name on the cohorts page and at the top of its own page.</p>
+                  <p class="hint" id="q-title-hint">This is the name people see at the top of the cohort’s page.</p>
                   <input id="cohort-title" name="title" maxlength="120" placeholder="Fall 2026, Tuesday evenings" aria-describedby="q-title-hint" aria-label="The cohort's name" autocomplete="off">
                   <p class="addr" data-slug-line>Its address: <span class="url">humanshaped.org/cohort/?c=<b data-slug-show>&hellip;</b></span> <button class="text-button" type="button" data-slug-edit>Change it</button></p>
-                  <label class="sub" data-slug-field hidden>The short name in its address <input id="cohort-slug" name="slug" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="hint">Lowercase letters, numbers, and hyphens. It stays the same once the cohort is saved, so links to it keep working.</span></label>
+                  <label class="sub" data-slug-field hidden>The short name in its address <input id="cohort-slug" name="slug" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="hint">Use lowercase letters, numbers, and hyphens. It cannot change after you save, so links keep working.</span></label>
                 </fieldset>
 
                 <fieldset class="q">
                   <legend><span class="q-n">2</span>Who is it for?</legend>
-                  <p class="hint" id="q-desc-hint">Who it is for</p>
+                  <p class="hint" id="q-desc-hint">A sentence or two is plenty.</p>
                   <textarea id="cohort-description" name="description" rows="3" maxlength="2000" aria-describedby="q-desc-hint" aria-label="Who it is for" placeholder="Teachers who want a tool their students would actually use, built in the evenings after school."></textarea>
                 </fieldset>
 
                 <fieldset class="q">
                   <legend><span class="q-n">3</span>How does it meet?</legend>
                   <div class="choices">
-                    <label class="choice"><input type="radio" name="schedule" value="weekly"><span><b>The Human Shaped course</b> Every week: a prep session, then 5 weeks, each with the course's plan.</span></label>
-                    <label class="choice"><input type="radio" name="schedule" value="custom"><span><b>Your own course</b> Any subject, with as many sessions as it needs, each on its own date and with your own plan.</span></label>
+                    <label class="choice"><input type="radio" name="schedule" value="weekly"><span><b>The Human Shaped course</b> It meets every week, for a prep session and then 5 weeks, each with the course’s plan.</span></label>
+                    <label class="choice"><input type="radio" name="schedule" value="custom"><span><b>Your own course</b> Any subject, with as many sessions as you need, each with its own date and plan.</span></label>
                   </div>
-                  <p class="hint" id="q-start-hint" data-when="weekly">The day week 1 begins. Cohort Prep is the week before it.</p>
-                  <p class="hint" data-when="custom" hidden>Its first day. You add each session, with its own date and time, after saving.</p>
-                  <input id="cohort-starts" type="date" name="starts_on" aria-describedby="q-start-hint" aria-label="The first day">
+                  <p class="hint" id="q-start-hint" data-modes="weekly">Choose the day week 1 begins. Cohort Prep is the week before.</p>
+                  <p class="hint" data-modes="edit-custom" hidden>The day its first session happens. Leave it blank if a poll will decide.</p>
+                  <input id="cohort-starts" type="date" name="starts_on" data-modes="weekly edit-custom" aria-describedby="q-start-hint" aria-label="The first day">
                   <input type="hidden" name="weeks" value="5">
                 </fieldset>
 
                 <fieldset class="q">
-                  <legend><span class="q-n">4</span>When does the class meet?</legend>
-                  <p class="hint" data-when="weekly">The first session is on this day, on or after week 1 begins</p>
+                  <legend><span class="q-n">4</span><span data-modes="weekly">When does the class meet?</span><span data-modes="new-custom" hidden>When is the first session?</span><span data-modes="edit-custom" hidden>How long is a session?</span></legend>
+                  <p class="hint" data-when="weekly">The first session is on this day, on or after the day week 1 begins.</p>
+                  <div class="choices" data-modes="new-custom" hidden>
+                    <label class="choice"><input type="radio" name="first" value="poll" checked><span><b>Not decided yet</b> People choose a time in a poll.</span></label>
+                    <label class="choice"><input type="radio" name="first" value="date"><span><b>On this date</b> <input type="date" name="first_date" aria-label="The first session’s date"> at <input type="time" name="first_time" aria-label="The first session’s start time"></span></label>
+                  </div>
                   <div class="row">
                     <label data-when="weekly">Day <select id="cohort-day" name="session_weekday">
                       <option value="">Not decided yet</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option>
@@ -132,13 +136,22 @@
                   <datalist id="zones" data-zones></datalist>
                 </fieldset>
 
-                <fieldset class="q">
+                <fieldset class="q" data-modes="new-custom" hidden>
+                  <legend><span class="q-n">5</span>Who can join?</legend>
+                  <div class="choices">
+                    <label class="choice"><input type="radio" name="who" value="link" checked><span><b>People with the link</b> It is never listed on the cohorts page.</span></label>
+                    <label class="choice"><input type="radio" name="who" value="listed"><span><b>Anyone, from the cohorts page</b> Anyone who finds it can join.</span></label>
+                  </div>
+                  <label class="sub">Suggested account <input name="suggest" maxlength="100" placeholder="minerva.edu" autocomplete="off" spellcheck="false" autocapitalize="off"><span class="hint">People with other accounts can still join.</span></label>
+                </fieldset>
+
+                <fieldset class="q" data-modes="weekly edit-custom">
                   <legend><span class="q-n">5</span>How many people can join?</legend>
-                  <p class="hint" id="q-cap-hint">Groups are three, so a multiple of three fits. Empty for no limit</p>
+                  <p class="hint" id="q-cap-hint">The most people who can join. Leave it blank for no limit.</p>
                   <input id="cohort-capacity" type="number" name="capacity" min="1" max="500" inputmode="numeric" placeholder="No limit" aria-describedby="q-cap-hint" aria-label="How many people can join">
                 </fieldset>
 
-                <fieldset class="q">
+                <fieldset class="q" data-modes="weekly edit-custom">
                   <legend><span class="q-n">6</span>Where does it stand?</legend>
                   <div class="choices">
                     <label class="choice"><input type="radio" name="status" value="draft"><span><b>Draft</b> Only its leaders can see it or run its sessions. Start here.</span></label>
@@ -148,9 +161,9 @@
                   </div>
                 </fieldset>
 
-                <fieldset class="q">
+                <fieldset class="q" data-modes="weekly edit-custom">
                   <legend><span class="q-n">7</span>Who can read its conversation?</legend>
-                  <p class="hint">In its own private repository on GitHub</p>
+                  <p class="hint">The conversation happens in the cohort’s private repository on GitHub.</p>
                   <label class="check"><input type="checkbox" name="conversations_open"> People outside the cohort can read it too</label>
                   <details class="by-hand">
                     <summary>Using a repository and team you made by hand</summary>
@@ -161,13 +174,13 @@
                     </div>
                   </details>
                 </fieldset>
-                <fieldset class="q">
+                <fieldset class="q" data-modes="weekly edit-custom">
                   <legend><span class="q-n">8</span>What will people practice?</legend>
                   <p class="hint">Each session can name the outcomes it practices. They are never scored.</p>
                   <div data-outcomes-edit></div>
                 </fieldset>
               </div>
-              <aside class="builder-preview" aria-label="How it will look on the cohorts page">
+              <aside class="builder-preview" data-modes="weekly edit-custom" aria-label="How it will look on the cohorts page">
                 <p class="kicker">On the cohorts page</p>
                 <article class="open-cohort" data-preview>
                   <h3 data-preview-title>Your cohort's name</h3>
@@ -191,9 +204,10 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
-  <script src="/assets/teach-lib.js?v=20261208e" defer></script>
+  <script src="/assets/teach-lib.js?v=20261214x62y" defer></script>
   <script src="/assets/teach-page.js?v=20261208e" defer></script>
-  <script src="/assets/teach-cohort-form.js?v=20261128b" defer></script>
+  <script src="/assets/account-chip-lib.js" defer></script>
+  <script src="/assets/teach-cohort-form.js?v=202612144x0m" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">

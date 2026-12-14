@@ -350,7 +350,7 @@
           drawRecognized(res[5].data);
           drawSetup(mine, res[6].data, res[1].data);
           drawRole(mine, teaching);
-          drawSessionList(res[1].data);
+          drawSessionList(res[1].data, teaching);
           drawPublicChoice(mine, res[1].data);
           drawShowcase(res[1].data);
           drawCredentialNote();
@@ -762,9 +762,20 @@
 
   // Sessions, for everyone: each session on their own clock, opening its
   // own page (JOURNEYS.md, S1), with the call for the one on now or next.
-  function drawSessionList(sessions) {
+  function drawSessionList(sessions, leading) {
     var box = $('[data-session-list]');
     if (!box) return;
+    // A session with no date reads No date; its leaders poll for a time
+    // (GOOGLE-COHORT-DESIGN.md, B5), and see how the poll stands.
+    if (leading && cohort.schedule === 'custom' && sessions.some(function (x) { return !x.starts_at; }) && !drawSessionList.polls) {
+      db.from('time_polls').select('id, session_id, open, time_poll_answers(host)').eq('cohort_id', cohort.id).eq('kind', 'dates').eq('open', true).then(function (r) {
+        drawSessionList.polls = {};
+        (r.data || []).forEach(function (p) { drawSessionList.polls[p.session_id] = { id: p.id, answered: (p.time_poll_answers || []).filter(function (a) { return !a.host; }).length }; });
+        drawSessionList(sessions, leading);
+      }, function () { drawSessionList.polls = {}; });
+      return;
+    }
+    var polls = drawSessionList.polls || {};
     box.replaceChildren();
     if (!sessions.length) { box.appendChild(window.UI.empty('No sessions yet')); return; }
     var t = lib.currentAndNext(sessions, new Date(), cohort.session_minutes);
@@ -775,9 +786,14 @@
       var live = t.live && s.number === nextNo;
       if (s.number === nextNo && s.mode !== 'own' && safe(s.meet_url)) { var j = window.UI.link('Join the call', s.meet_url, live ? 'btn-primary small' : 'btn-secondary small'); j.target = '_blank'; j.rel = 'noopener'; acts.push(j); }
       var past = s.starts_at && new Date(s.starts_at) < new Date() && !live;
+      var undated = !s.starts_at && cohort.schedule === 'custom';
+      if (undated && leading) {
+        var p = polls[s.id];
+        acts.push(window.UI.link(p ? p.answered + ' answered' : 'Poll for a time', p ? '/teach/times/poll/?p=' + p.id : '/teach/times/new/?s=' + s.id, 'btn-secondary small'));
+      }
       list.appendChild(window.UI.row({
         title: lib.sessionTitle(s, cohort), href: lib.sessionUrl(cohort.slug, s.number),
-        meta: s.starts_at ? when(s.starts_at) : 'Not scheduled yet',
+        meta: s.starts_at ? when(s.starts_at) : undated ? 'No date' : 'Not scheduled yet',
         status: window.UI.status('session', s.mode === 'own' && !past ? 'own' : live ? 'live' : past ? 'finished' : s.meet_url ? 'ready' : 'planned'),
         actions: acts
       }));

@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=202612141ko0">
+  <link rel="stylesheet" href="/assets/site.css?v=20261214q8rs">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -88,12 +88,12 @@
               <h1 data-title></h1>
               <form method="post" class="session-rename" data-title-form hidden>
                 <label>Title <input type="text" name="title" maxlength="200"></label>
-                <div class="row" data-when-fields hidden>
-                  <label>Date <input type="date" name="date"></label>
-                  <label>Time <input type="time" name="time"></label>
+                <div class="choices" data-when-fields hidden>
+                  <label class="choice"><input type="radio" name="when" value="poll"><span><b>Not decided yet</b> People choose a time in a poll.</span></label>
+                  <label class="choice"><input type="radio" name="when" value="date"><span><b>On this date</b> <input type="date" name="date" aria-label="The date"> at <input type="time" name="time" aria-label="The start time"></span></label>
                 </div>
                 <label class="ui-switch-row"><input type="checkbox" name="own"> No call: everyone works on their own with this page</label>
-                <p class="hint">Saving a new title emails everyone invited to this session.</p>
+                <p class="hint">A new title is emailed to everyone invited to this session.</p>
                 <div class="actions"><button class="btn-primary small" type="submit">Save</button><button class="btn-secondary small" type="button" data-title-cancel>Cancel</button><span class="ui-inline-status" role="status" data-title-status></span></div>
                 <button class="link-button" type="button" data-remove-session hidden>Delete this session</button>
               </form>
@@ -237,7 +237,7 @@
   <script src="/assets/board-templates-lib.js?v=20261208b" defer></script>
   <script src="/assets/show-lib.js?v=20261208b" defer></script>
   <script src="/assets/curriculum-pages-lib.js" defer></script>
-  <script src="/assets/teach-lib.js?v=20261208e" defer></script>
+  <script src="/assets/teach-lib.js?v=20261214x62y" defer></script>
   <script src="/assets/curriculum-lib.js?v=20261209h1b" defer></script>
   <script src="/assets/curriculum-seed.js?v=20261107a" defer></script>
   <script src="/assets/show-builder.js?v=20261208b" defer></script>
@@ -258,7 +258,7 @@
   <script src="/assets/model-picker.js?v=20261209zb" defer></script>
   <script src="/assets/delete-lib.js?v=20261215a" defer></script>
   <script src="/assets/delete-flow.js?v=20261215a" defer></script>
-  <script src="/assets/session.js?v=20261214m8zy" defer></script>
+  <script src="/assets/session.js?v=202612141r1h" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">

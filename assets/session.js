@@ -103,6 +103,18 @@
       var time = function (d) { return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
       when.appendChild(document.createTextNode(' ' + start.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ', ' + time(start) + ' to ' + time(end) + ', your time'));
     }
+    // No date yet: its leaders poll for a time, or open the poll that exists
+    // (GOOGLE-COHORT-DESIGN.md, B5).
+    if (!session.starts_at && cohort.schedule === 'custom') {
+      when.appendChild(document.createTextNode(' No date'));
+      if (leading && db) {
+        db.from('time_polls').select('id, time_poll_answers(host)').eq('session_id', session.id).eq('open', true).maybeSingle().then(function (r) {
+          var answered = r.data ? (r.data.time_poll_answers || []).filter(function (a) { return !a.host; }).length : 0;
+          var a = link(r.data ? 'Open the poll, ' + answered + ' answered' : 'Poll for a time', r.data ? '/teach/times/poll/?p=' + r.data.id : '/teach/times/new/?s=' + session.id, 'btn-secondary small');
+          when.appendChild(document.createTextNode(' ')); when.appendChild(a);
+        });
+      }
+    }
     $('[data-scope]').textContent = session.scope || '';
     $('[data-scope]').hidden = !session.scope;
 
@@ -1179,6 +1191,7 @@
       if (custom) {
         var at = now.starts_at && TL ? TL.zonedParts(now.starts_at, cohort.time_zone) : { date: '', time: '' };
         title.elements.date.value = at.date; title.elements.time.value = at.time;
+        title.elements.when.value = at.date ? 'date' : 'poll';
       }
       open(true); title.elements.title.focus();
     });
@@ -1208,8 +1221,8 @@
       var patch = { title: title.elements.title.value.trim() || lib.sessionName(K.editing.number, cohort), mode: title.elements.own.checked ? 'own' : 'call' };
       var modeMoved = patch.mode !== (K.editing.mode || 'call');
       if (custom) {
-        var d = title.elements.date.value, t = title.elements.time.value;
-        if (d && !t) return U.say($('[data-title-status]'), 'Choose a time as well as a date.', 'problem');
+        var d = title.elements.when.value === 'date' ? title.elements.date.value : '', t = title.elements.time.value;
+        if (title.elements.when.value === 'date' && (!d || !t)) return U.say($('[data-title-status]'), 'Choose a date and a time, or choose Not decided yet.', 'problem');
         patch.starts_at = d && t && TL ? TL.zonedToUtc(d, t, cohort.time_zone).toISOString() : null;
       }
       save(patch, $('[data-title-status]'), function () {

@@ -200,3 +200,43 @@ test('readingsFrom keeps titles, https links, and notes only', () => {
   assert.equal(lib.readingProblem({ title: '', url: 'https://x.org' }), 'Give each link a title people will recognize.');
   assert.equal(lib.readingProblem({ title: 'A', url: '' }), null);
 });
+
+// A cohort of your own that people join by its link (build step 7).
+const mine = { id: 'c', slug: 'nosilos', schedule: 'custom', listed: false, status: 'open', calendar_by: 'leader' };
+test('a new invitation-only cohort asks to invite people, then to poll for its first session', () => {
+  const steps = lib.cohortSetupSteps(mine, [{ id: 's1', number: 1, starts_at: null }], null, null, { joined: 0, polls: [] });
+  assert.deepEqual(steps.map((s) => s.key), ['invite', 'poll', 'meet', 'plan']);
+  assert.equal(steps[0].action, 'invite');
+  assert.equal(steps[0].done, false);
+  assert.equal(steps[1].label, 'Poll for Session 1');
+  assert.equal(steps[1].href, '/teach/times/new/?s=s1');
+  assert.equal(steps[1].note, 'No poll');
+  assert.ok(!steps.some((s) => s.key === 'repo' || s.key === 'open'));
+});
+test('people joined, then a poll with answers, then choosing the time', () => {
+  const s = [{ id: 's1', number: 1, starts_at: null }];
+  const joined = lib.cohortSetupSteps(mine, s, null, null, { joined: 3, polls: [{ session_id: 's1', open: true, answered: 0 }] });
+  assert.equal(joined[0].done, true);
+  assert.equal(joined[0].note, '3 joined');
+  assert.equal(joined[1].done, true);
+  assert.equal(joined[1].note, 'No answers yet');
+  assert.ok(!joined.some((x) => x.key === 'choose'));
+  const answered = lib.cohortSetupSteps(mine, s, null, null, { joined: 3, polls: [{ session_id: 's1', open: true, answered: 5 }] });
+  assert.equal(answered[1].note, '5 answered');
+});
+test('the choose step opens the poll, and a dated session asks for its invitations', () => {
+  const s = [{ id: 's1', number: 1, starts_at: null }];
+  const steps = lib.cohortSetupSteps(mine, s, null, null, { joined: 3, polls: [{ id: 'p1', session_id: 's1', open: true, answered: 5 }] });
+  const choose = steps.find((x) => x.key === 'choose');
+  assert.equal(choose.href, '/teach/times/poll/?p=p1');
+  const dated = [{ id: 's1', number: 1, starts_at: '2099-01-05T00:00:00Z' }, { id: 's2', number: 2, starts_at: null }];
+  const after = lib.cohortSetupSteps(mine, dated, null, null, { joined: 3, polls: [] });
+  assert.equal(after.find((x) => x.key === 'poll').label, 'Poll for Session 2');
+  assert.equal(after.find((x) => x.key === 'calendar').done, false);
+  const sent = lib.cohortSetupSteps(mine, [{ id: 's1', number: 1, starts_at: '2099-01-05T00:00:00Z', calendar_event_id: 'e' }], null, null, { joined: 3, polls: [] });
+  assert.equal(sent.find((x) => x.key === 'calendar').done, true);
+  assert.equal(sent.find((x) => x.key === 'sessions').done, true);
+});
+test('a cohort listed on the cohorts page keeps its old steps', () => {
+  assert.equal(lib.cohortSetupSteps({ ...mine, listed: true }, [{ number: 1, starts_at: null }], null)[0].key, 'sessions');
+});

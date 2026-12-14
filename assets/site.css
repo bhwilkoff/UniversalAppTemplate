@@ -5358,6 +5358,7 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .privacy-badge svg { width: 14px; height: 14px; fill: currentColor; }
 .times-account { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
 .times-settled { margin-top: var(--space-4); }
+.invite-link { width: min(100%, 34rem); }
 
 /* The account chip: which account am I in (assets/account-chip.js) */
 .account-chip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-2) 0; }

@@ -167,7 +167,23 @@
   // checked off by what the hub can see (TeachLib.cohortSetupSteps). The
   // card goes away once every step is done.
   function drawCohortSetup(sessions, access, meetRequest) {
-    var steps = lib.cohortSetupSteps(current, sessions, access, meetRequest);
+    // A cohort of your own that people join by its link has its own path
+    // (GOOGLE-COHORT-DESIGN.md, B4), which needs who has joined and its polls.
+    if (!(current.schedule === 'custom' && current.listed === false)) return paintSetup(sessions, access, meetRequest, null);
+    var id = current.id;
+    Promise.all([
+      db.from('enrollments').select('user_id', { count: 'exact', head: true }).eq('cohort_id', id).neq('status', 'left'),
+      db.from('time_polls').select('id, token, session_id, open, time_poll_answers(host)').eq('cohort_id', id).eq('kind', 'dates')
+    ]).then(function (res) {
+      if (!current || current.id !== id) return;
+      var polls = (res[1].data || []).map(function (p) {
+        return { id: p.id, token: p.token, session_id: p.session_id, open: p.open, answered: (p.time_poll_answers || []).filter(function (a) { return !a.host; }).length };
+      });
+      paintSetup(sessions, access, meetRequest, { joined: res[0].count || 0, polls: polls });
+    });
+  }
+  function paintSetup(sessions, access, meetRequest, more) {
+    var steps = lib.cohortSetupSteps(current, sessions, access, meetRequest, more);
     var calBox = $('[data-leader-calendar]');
     if (calBox && window.LeaderCalendar) window.LeaderCalendar.mount(calBox, { db: db, cohort: current, me: me && me.id, after: function () { openCohort(current.id); } });
     var allDone = steps.every(function (x) { return x.done || x.optional; });
@@ -187,6 +203,7 @@
         target.addEventListener('click', function () {
           if (x.action === 'sessions') $('[data-make-sessions]').click();
           else if (x.action === 'provision') provision(target);
+          else if (x.action === 'invite') window.TeachInvite.copyLink(db, current, function (t) { say('[data-detail-message]', t); });
           else if (x.action === 'calendar') { var go = root.querySelector('[data-calendar-go]'); if (go) go.click(); }
           else if (x.action === 'groups') { if (tabsCtl) tabsCtl.go('people'); }
           else location.assign('/teach/cohort/edit/?c=' + current.id);
@@ -195,9 +212,46 @@
       li.appendChild(target);
       if (x.optional) { li.appendChild(document.createTextNode(' ')); li.appendChild(U.status('task', 'optional')); }
       if (x.note) li.appendChild(el('span', 'small', ' ' + x.note));
+      if (more && window.TeachInvite) setupExtras(li, x, more, sessions);
       if (x.done) li.appendChild(el('span', 'visually-hidden', ' (done)'));
       list.appendChild(li);
     });
+  }
+
+  // Beside the invitation step, Copy the invitation link and Write to everyone;
+  // beside a poll that exists, Write to everyone with its link.
+  function setupExtras(li, x, more, sessions) {
+    var T = window.TeachInvite, N = window.NoticeLib;
+    var say2 = function (t) { say('[data-detail-message]', t); };
+    function button(label, run) {
+      var b = el('button', 'btn-secondary small', label); b.type = 'button';
+      b.addEventListener('click', run);
+      li.appendChild(document.createTextNode(' ')); li.appendChild(b);
+    }
+    if (x.key === 'invite') {
+      if (!more.joined) {
+        var shown = document.createElement('input');
+        shown.readOnly = true; shown.className = 'invite-link'; shown.setAttribute('aria-label', 'The invitation link');
+        li.appendChild(document.createTextNode(' ')); li.appendChild(shown);
+        db.from('cohort_invites').select('token').eq('cohort_id', current.id).maybeSingle().then(function (r) {
+          if (r.data) shown.value = window.AccountChipLib.inviteUrl(location.origin, current.slug, r.data.token);
+        });
+      }
+      button('Copy the invitation link', function () { T.copyLink(db, current, say2); });
+      if (more.joined) button('Write to everyone', function () {
+        db.from('cohort_invites').select('token').eq('cohort_id', current.id).maybeSingle().then(function (r) {
+          var url = r.data ? window.AccountChipLib.inviteUrl(location.origin, current.slug, r.data.token) : location.origin + '/cohorts/';
+          T.writeToEveryone(db, current, { subject: current.title, body: N.inviteBody(current.title, url) }, say2);
+        });
+      });
+    }
+    if (x.key === 'poll' && x.done && more.joined) {
+      var target = sessions.filter(function (s) { return !s.starts_at; }).sort(function (a, b) { return a.number - b.number; })[0];
+      var poll = target ? more.polls.filter(function (p) { return p.session_id === target.id && p.open; })[0] : null;
+      if (poll) button('Write to everyone', function () {
+        T.writeToEveryone(db, current, { subject: 'Session ' + target.number + ': ' + current.title, body: N.pollBody('Session ' + target.number, location.origin + '/times/#' + poll.token) }, say2);
+      });
+    }
   }
 
   // Who is ready for the first session, from the same steps each learner

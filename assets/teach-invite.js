@@ -110,5 +110,34 @@
     });
   }
 
-  window.TeachInvite = { mount: mount };
+  // The invitation link, copied (or shown when the browser will not copy).
+  function copyLink(db, c, say) {
+    return db.from('cohort_invites').select('token').eq('cohort_id', c.id).maybeSingle().then(function (r) {
+      if (r.error || !r.data) { say('The link could not be read' + (r.error ? ': ' + said(r.error) : '') + '.'); return; }
+      var url = L.inviteUrl(location.origin, c.slug, r.data.token);
+      var done = function () { say('Copied'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { say(url); });
+      else say(url);
+    });
+  }
+
+  // Write to everyone: the members' calendar addresses are read only now,
+  // and the leader's own mail opens with them in Bcc. Nothing is sent from
+  // here. A list too long for one link is copied instead.
+  function writeToEveryone(db, c, o, say) {
+    var N = window.NoticeLib;
+    if (!N) return Promise.resolve();
+    return db.from('calendar_contacts').select('email').eq('cohort_id', c.id).then(function (r) {
+      if (r.error) { say('The addresses could not be read: ' + said(r.error) + '.'); return; }
+      var m = N.message({ addresses: (r.data || []).map(function (x) { return x.email; }), subject: o.subject, body: o.body });
+      if (!m.addresses.length) { say('No one has joined with an address yet.'); return; }
+      var open = function () { var a = document.createElement('a'); a.href = m.href; a.click(); };
+      if (m.fits) { open(); say('Your mail is open.'); return; }
+      var text = m.addresses.join(', ');
+      var copied = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject();
+      copied.then(function () { say('The addresses are copied. Paste them into Bcc.'); open(); }, function () { say(text); });
+    });
+  }
+
+  window.TeachInvite = { mount: mount, copyLink: copyLink, writeToEveryone: writeToEveryone };
 })();

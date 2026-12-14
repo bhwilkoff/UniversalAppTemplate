@@ -46,7 +46,7 @@
     try { new Intl.DateTimeFormat('en-US', { timeZone: c.time_zone }); when = TL.scheduleText(c, null); }
     catch (e) { when = 'The weekly session time is still to come.'; }
     $('[data-preview-time]').textContent = when;
-    $('[data-preview-desc]').textContent = c.description || 'Who it is for, in your words.';
+    $('[data-preview-desc]').textContent = c.description || 'Say who it is for.';
     $('[data-preview-desc]').classList.toggle('placeholder', !c.description);
     var st = f.status.value;
     $('[data-preview-note]').textContent = st === 'open' ? 'This is how it is listed on the cohorts page now.'
@@ -101,7 +101,14 @@
     // course it is before its dates are asked for.
     var how = form.elements.schedule.value;
     form.querySelectorAll('[data-when]').forEach(function (n) { n.hidden = n.getAttribute('data-when') !== how; });
+    // A new cohort of your own is five questions (GOOGLE-COHORT-DESIGN.md,
+    // B3); changing one, and the Human Shaped course, keep the whole form.
+    var mode = how === 'custom' ? (editing ? 'edit-custom' : 'new-custom') : 'weekly';
+    form.querySelectorAll('[data-modes]').forEach(function (n) { n.hidden = n.getAttribute('data-modes').split(' ').indexOf(mode) < 0; });
+    var go = form.querySelector('.builder-actions button[type="submit"]');
+    if (go) go.textContent = mode === 'new-custom' ? 'Make the cohort' : 'Save the cohort';
   }
+  function newCustom() { return !editing && form.elements.schedule.value === 'custom'; }
   form.addEventListener('input', drawPreview);
   form.addEventListener('change', function () { drawSchedule(); drawPreview(); });
 
@@ -116,8 +123,13 @@
     if (!f.time_zone.value.trim()) return { field: f.time_zone, text: 'Choose the time zone the class meets in, such as America/Denver.' };
     try { new Intl.DateTimeFormat('en-US', { timeZone: f.time_zone.value.trim() }); }
     catch (e) { return { field: f.time_zone, text: 'That time zone is not one the calendar knows. Choose one from the list, such as America/Denver.' }; }
+    if (newCustom() && f.first.value === 'date') {
+      if (!f.first_date.value) return { field: f.first_date, text: 'Choose the date of the first session, or choose Not decided yet.' };
+      if (!f.first_time.value) return { field: f.first_time, text: 'Choose the time of the first session.' };
+    }
+    if (newCustom() && f.suggest.value.trim() && !window.AccountChipLib.normalizeSuggest(f.suggest.value)) return { field: f.suggest, text: 'Use a domain such as minerva.edu, or leave it blank.' };
     if (f.schedule.value === 'custom' && !(Number(f.session_minutes.value) >= 15 && Number(f.session_minutes.value) <= 240)) return { field: f.session_minutes, text: 'A session runs between 15 and 240 minutes.' };
-    if (f.capacity.value && !(Number(f.capacity.value) >= 1)) return { field: f.capacity, text: 'The number of places should be 1 or more, or empty for no limit.' };
+    if (f.capacity.value && !(Number(f.capacity.value) >= 1)) return { field: f.capacity, text: 'Enter 1 or more, or leave it blank for no limit.' };
     var repo = f.github_repo.value.trim(), team = f.github_team.value.trim();
     if (repo && !/^humanshaped\/[A-Za-z0-9._-]+$/.test(repo)) return { field: f.github_repo, text: 'The repository should be written as humanshaped/its-name.' };
     if (team && !/^[a-z0-9-]+$/.test(team)) return { field: f.github_team, text: 'The team’s name can only use lowercase letters, numbers, and hyphens.' };
@@ -158,7 +170,24 @@
       github_repo: f.github_repo.value.trim() || null,
       github_team: f.github_team.value.trim() || null
     };
-    if (outcomesEdit) row.outcomes = TL.outcomesFrom(outcomesEdit.get(), oldOutcomes);
+    // A new cohort of your own: open at once, joined by its link unless the
+    // leader chose the cohorts page, with the first session made undated or
+    // dated as chosen.
+    var fresh = newCustom();
+    var firstAt = null;
+    if (fresh) {
+      var want = f.first.value === 'date';
+      if (want) firstAt = TL.zonedToUtc(f.first_date.value, f.first_time.value, row.time_zone).toISOString();
+      row.starts_on = want ? f.first_date.value : null;
+      row.status = 'open';
+      row.capacity = null;
+      row.conversations_open = false;
+      row.github_repo = null;
+      row.github_team = null;
+      row.listed = f.who.value === 'listed';
+      var suggest = window.AccountChipLib.normalizeSuggest(f.suggest.value);
+      row.details = suggest ? { suggest_domain: suggest } : {};
+    } else if (outcomesEdit) row.outcomes = TL.outcomesFrom(outcomesEdit.get(), oldOutcomes);
     // Finishing a cohort deletes its boards (migration 20261003150000), so
     // the pages placed on them go first (R13): a file in storage cannot be
     // removed from SQL.
@@ -182,6 +211,12 @@
         return say('[data-form-message]', dup ? 'Another cohort already uses that short name. Try another.' : 'It could not be saved: ' + r.error.message);
       }
       var go = function () { if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles(); location.assign('/cohort/?c=' + r.data.id); };
+      if (fresh) {
+        return db.from('sessions').insert({ cohort_id: r.data.id, number: 1, title: 'Session 1', starts_at: firstAt }).then(function (m) {
+          if (m.error) { say('[data-form-message]', 'The cohort is made, but its first session was not: ' + m.error.message + '. Add it from the cohort’s page.'); setTimeout(go, 3000); return; }
+          go();
+        });
+      }
       if (!archiveIt) return go();
       say('[data-form-message]', 'Archiving the repository…');
       // If GitHub says no, the leader hears why instead of the page moving on.

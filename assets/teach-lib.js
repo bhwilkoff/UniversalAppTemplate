@@ -168,8 +168,39 @@
   // nobody should have to ask for mechanical work. Groups wait until a
   // cohort has eight learners or more (Ben's decision 8), so they are not
   // a step. `meetRequest` and `more` are kept for older callers.
+  // A cohort of your own that people join by its link (research/cohorts/
+  // GOOGLE-COHORT-DESIGN.md, B4): invite, poll for the next session without
+  // a date, choose the time, send the invitations. `more` is
+  // { joined: people in it, polls: [{ session_id, open, answered }] }.
+  function invitationSteps(cohort, sessions, more) {
+    var slug = encodeURIComponent(cohort.slug || '');
+    var polls = (more && more.polls) || [];
+    var joined = (more && more.joined) || 0;
+    var ordered = sessions.slice().sort(function (a, b) { return a.number - b.number; });
+    var target = ordered.filter(function (s) { return !s.starts_at; })[0] || null;
+    var poll = target ? polls.filter(function (p) { return p.session_id === target.id && p.open; })[0] || null : null;
+    var steps = [{ key: 'invite', label: 'Invite people', action: 'invite', done: joined > 0,
+      note: joined ? joined + ' joined' : null }];
+    if (target) {
+      steps.push({ key: 'poll', label: 'Poll for Session ' + target.number, href: poll ? '/teach/times/poll/?p=' + poll.id : '/teach/times/new/?s=' + target.id,
+        done: !!poll, note: poll ? (poll.answered ? poll.answered + ' answered' : 'No answers yet') : 'No poll' });
+      if (poll && poll.answered) steps.push({ key: 'choose', label: 'Choose the time', href: '/teach/times/poll/?p=' + poll.id, done: false });
+    } else {
+      steps.push({ key: 'sessions', label: 'Add the sessions', action: 'sessions', done: ordered.length > 0 });
+    }
+    var dated = ordered.filter(function (s) { return !!s.starts_at; });
+    if (cohort.calendar_by === 'leader' && dated.length) {
+      steps.push({ key: 'calendar', label: 'Send calendar invitations', action: 'calendar',
+        done: dated.every(function (s) { return !!s.calendar_event_id || Date.parse(s.starts_at) < Date.now(); }) });
+    }
+    steps.push({ key: 'meet', label: 'Add Human Shaped to Google Meet', href: '/meet/#add', done: false, optional: true });
+    if (ordered[0]) steps.push({ key: 'plan', label: 'Read the first session’s plan', href: '/session/?c=' + slug + '&s=' + ordered[0].number, done: false, optional: true });
+    return steps;
+  }
+
   function cohortSetupSteps(cohort, sessions, myAccess, meetRequest, more) {
     sessions = sessions || [];
+    if (cohort.schedule === 'custom' && cohort.listed === false) return invitationSteps(cohort, sessions, more);
     var slug = encodeURIComponent(cohort.slug || '');
     // A custom cohort has no weekly time: its sessions are its schedule.
     var steps = cohort.schedule === 'custom' ? [

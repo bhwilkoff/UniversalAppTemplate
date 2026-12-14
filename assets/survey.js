@@ -42,7 +42,13 @@
         if (!r[0].data) return show('missing');
         survey = r[0].data;
         mine = r[1].data;
-        draw();
+        return db.from('profiles').select('display_name, github_login, avatar_url').eq('id', me.id).maybeSingle().then(function (p) {
+          if (window.AccountChip) {
+            window.AccountChip.mount($('[data-chip]'), { user: me, profile: p.data || {}, db: db });
+            window.AccountChip.privacy($('[data-privacy]'), 'confidential');
+          }
+          draw();
+        });
       });
     }).catch(function (e) { $('[data-error-text]').textContent = said(e); show('error'); });
   }
