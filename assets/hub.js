@@ -530,7 +530,7 @@
     if (t0) t0.textContent = 'Join';
     if (l0) l0.textContent = '';
     var gh0 = root.querySelector('[data-sign-in]');
-    if (gh0) { gh0.className = 'text-button'; gh0.lastChild.textContent = 'Use GitHub instead'; }
+    if (gh0) { gh0.className = 'text-button'; gh0.replaceChildren(document.createTextNode('Use GitHub instead')); }
   }
   drawInviteSignedOut();
 
