@@ -33,6 +33,9 @@
       { key: 'people', label: 'People' },
       { key: 'files', label: 'Files' }
     ];
+    // A cohort with no repository has no Conversation or Files for its learners:
+    // it talks in its Exchanges (research/cohorts/GOOGLE-COHORT-DESIGN.md, A6).
+    if (o.noRepo && !o.teaching) list = list.filter(function (p) { return p.key !== 'talk' && p.key !== 'files'; });
     if (o.member) list.push({ key: 'mine', label: 'Your work' });
     if (o.teaching) list.push({ key: 'settings', label: 'Settings' });
     return list;

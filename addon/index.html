@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=202612141gmt">
+  <link rel="stylesheet" href="/assets/site.css?v=20261214y63w">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
   <link rel="stylesheet" href="/assets/rooms-view.css?v=20261209mc">
   <!-- Diagnostics for building and testing, off unless switched on for a call (tools/diag.sh). First, so it hears everything. -->
@@ -61,22 +61,23 @@
       <p class="small" data-fallback hidden>If neither works here, <a data-fallback-link href="/account/" target="_blank" rel="noopener">open the session panel in a new tab</a> and keep it beside Meet.</p>
     </section>
 
-    <!-- A Google account the site has not seen yet: sign in with GitHub once,
-         and this Google account opens the person's cohorts from then on
-         (migration 20261112060000). Words by Claude, awaiting Ben's review. -->
+    <!-- A Google account with nothing in it, in a cohort's call (GOOGLE-COHORT-DESIGN.md, A5): it may
+         be in the cohort already with another account. Not now goes on as a guest. Words by Claude,
+         awaiting Ben's review. -->
     <section class="account-state" data-state="link-github" hidden>
       <p class="addon-mark"><span class="visually-hidden">Human Shaped</span><span class="w" aria-hidden="true">human</span><svg class="arch" aria-hidden="true" focusable="false"><use href="/assets/logo.svg#arch"/></svg><span class="w" aria-hidden="true">shaped</span></p>
-      <h1>Sign in with GitHub</h1>
-      <p class="addon-who" data-connect-who hidden></p>
+      <div data-account-chip></div>
+      <h1>Already in this cohort with another account?</h1>
       <div class="addon-signin">
-        <button class="btn-primary" type="button" data-link-github>
-          <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>Sign in with GitHub
+        <button class="btn-primary" type="button" data-other-google>Use my other Google account</button>
+        <button class="btn-secondary" type="button" data-link-github>
+          <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>Use GitHub
         </button>
         <button class="btn-secondary" type="button" data-github-later>Not now</button>
       </div>
-      <p class="small">Your cohorts are on your GitHub account. After this, this Google account opens them too.</p>
+      <div class="google-signin" data-other-chooser hidden></div>
       <p class="small" data-link-status role="status"></p>
-      <p><button class="link-button" type="button" data-sign-out>Use a different Google account</button></p>
+      <button class="link-button" type="button" data-sign-out hidden>Switch account</button>
     </section>
 
     <!-- An open room (ADDON-DESIGN.md), any call that is not a cohort's. Words by Claude, awaiting Ben's review. -->
@@ -201,6 +202,7 @@
 
       </details>
       <footer class="addon-foot">
+        <div data-account-chip-foot hidden></div>
         <div class="actions">
           <button class="btn-secondary" type="button" data-open-stage hidden>Open the main stage</button>
           <button class="btn-secondary" type="button" data-close-stage hidden>Close the main stage</button>
@@ -228,7 +230,7 @@
   <script src="/assets/panel-controls.js?v=202612141rvn" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
   <script src="/assets/addon-config.js" defer></script>
-  <script src="/assets/cohort-lib.js?v=20261209h1b" defer></script>
+  <script src="/assets/cohort-lib.js?v=20261214kwil" defer></script>
   <script src="/assets/live-lib.js?v=20261209f4" defer></script>
   <script src="/assets/question-view.js?v=20261212u2" defer></script>
   <script src="/assets/board-lib.js?v=20261209m" defer></script>
@@ -257,6 +259,9 @@
   <script src="/assets/show-view.js?v=20261209h3" defer></script>
   <script src="/assets/google-signin-lib.js" defer></script>
   <script src="/assets/google-signin.js" defer></script>
+  <script src="/assets/account-chip-lib.js" defer></script>
+  <script src="/assets/account-chip.js" defer></script>
+  <script src="/assets/merge-accounts.js" defer></script>
   <script src="/assets/show-run.js?v=20261208b" defer></script>
   <script src="/assets/react-lib.js?v=20261107a" defer></script>
   <script src="/assets/roster-lib.js?v=20261111y" defer></script>
@@ -308,6 +313,6 @@
   <script src="/assets/zoom-rooms.js?v=20261210i1" defer></script>
   <script src="/assets/zoom-side.js?v=20261210q1" defer></script>
   <script src="/assets/zoom-handoff.js?v=20261211d1" defer></script>
-  <script src="/assets/addon.js?v=20261211n1" defer></script>
+  <script src="/assets/addon.js?v=202612147cps" defer></script>
 </body>
 </html>

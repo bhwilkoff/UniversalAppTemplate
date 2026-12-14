@@ -8,8 +8,8 @@
     "stamp": "2026121410up"
   },
   "assets/addon.js": {
-    "hash": "f765c435939b",
-    "stamp": "20261211n1"
+    "hash": "1a8064746c24",
+    "stamp": "202612147cps"
   },
   "assets/admin-lib.js": {
     "hash": "1af109fac1e3",
@@ -140,12 +140,12 @@
     "stamp": "20261208e"
   },
   "assets/cohort-lib.js": {
-    "hash": "64195ef10a64",
-    "stamp": "20261209h1b"
+    "hash": "4b562b9880e5",
+    "stamp": "20261214kwil"
   },
   "assets/cohort-nav.js": {
-    "hash": "cde7310e1d8b",
-    "stamp": "20261107a"
+    "hash": "51d671763f28",
+    "stamp": "20261214mpgb"
   },
   "assets/cohort-room.js": {
     "hash": "c8004bcc18cd",
@@ -156,12 +156,12 @@
     "stamp": "20261022y"
   },
   "assets/cohort.js": {
-    "hash": "8d3f7b65fbea",
-    "stamp": "20261209f4"
+    "hash": "bc9f20215772",
+    "stamp": "202612141gc3"
   },
   "assets/cohorts.js": {
-    "hash": "20cbbf97e8eb",
-    "stamp": "20261128a"
+    "hash": "46971b0879c8",
+    "stamp": "20261214jl3t"
   },
   "assets/community.js": {
     "hash": "6217224a0f9e",
@@ -276,8 +276,8 @@
     "stamp": "20261211h1"
   },
   "assets/hub.js": {
-    "hash": "68bec531442f",
-    "stamp": "20261208e"
+    "hash": "e072db08be7d",
+    "stamp": "202612141q9y"
   },
   "assets/icons.svg": {
     "hash": "2a247874f4b5",
@@ -604,8 +604,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "85e8f6032bd8",
-    "stamp": "202612141gmt"
+    "hash": "7b265488f5f1",
+    "stamp": "20261214y63w"
   },
   "assets/site.js": {
     "hash": "3d0e1aebb47a",
@@ -652,8 +652,8 @@
     "stamp": "20261128b"
   },
   "assets/teach-cohort.js": {
-    "hash": "7d5053e236d0",
-    "stamp": "20261214yrq2"
+    "hash": "e75a4ef5a9cc",
+    "stamp": "202612141s6x"
   },
   "assets/teach-feedback.js": {
     "hash": "1eaeaf655f90",

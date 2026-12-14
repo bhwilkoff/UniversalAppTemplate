@@ -154,6 +154,9 @@
       // The person who made the cohort, or an admin (the database decides).
       var mayDelete = !!window.DeleteFlow && ((me && c.created_by === me.id) || !!(teacherRow && teacherRow.can_admin));
       $('[data-danger]').hidden = !mayDelete;
+      // Who can join, the invitation link, and a suggested account.
+      var joinBox = $('[data-join-body]');
+      if (joinBox && window.TeachInvite) window.TeachInvite.mount(joinBox, { db: db, cohort: current });
       var what = c.status === 'draft' ? 'Delete this draft' : 'Delete this cohort';
       $('[data-delete-cohort]').textContent = what;
       $('#danger-title').textContent = what;

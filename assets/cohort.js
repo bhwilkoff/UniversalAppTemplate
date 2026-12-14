@@ -10,6 +10,9 @@
   var lib = window.CohortLib;
   var slug = new URLSearchParams(location.search).get('c') || '';
   var me = null, cohort = null, token = null, session = null;
+  // Someone with only Google is a member like any other (migration
+  // 20261216010000); what lives on GitHub shows them an Add GitHub row instead.
+  var noGitHub = false;
   // The teaching tools (M12): whether the database has them yet, who
   // confirmed which bring-back, and who this person's partners are.
   var tools = false, confirmations = [], amTeaching = false, partnerIds = [], week = null;
@@ -91,7 +94,8 @@
     card.appendChild(el('h3', null, appName || nameOf(e.profiles)));
     var by = el('p', 'facts');
     by.appendChild(document.createTextNode((appName ? 'Built by ' + nameOf(e.profiles) + ', ' : '')));
-    if (e.profiles) by.appendChild(link('https://github.com/' + encodeURIComponent(e.profiles.github_login), '@' + e.profiles.github_login));
+    if (e.profiles && e.profiles.github_login) by.appendChild(link('https://github.com/' + encodeURIComponent(e.profiles.github_login), '@' + e.profiles.github_login));
+    else if (e.profiles) by.appendChild(el('span', 'person-fact', 'No GitHub'));
     var role = window.MentorLib ? window.MentorLib.roleLabel(e.role) : '';
     by.appendChild(el('span', 'role-tag', 'Learner'));
     if (role) by.appendChild(el('span', 'role-tag', role));
@@ -335,6 +339,8 @@
           confirmations = tools ? res[7].data : [];
           amTeaching = teaching;
           partnerIds = lib.partnersOf(me.id, res[2].data);
+          noGitHub = !!(mine && mine.profiles && !mine.profiles.github_login);
+          drawChip(mine);
           draw(people, mine, res[1].data, res[2].data, res[3].data, res[4].data, res[5].data);
           drawTalk(res[6].data);
           if (window.Announcements) window.Announcements.draw({ db: db, mount: $('[data-announcements]'), cohort: cohort, me: me, leading: teaching });
@@ -554,9 +560,23 @@
 
   // Where this person's access to the cohort's private conversation on
   // GitHub stands (github_access, written only by cohort-access).
+  function drawChip(mine) {
+    var host = $('[data-account-chip]');
+    if (!host || !window.AccountChip || !session) return;
+    window.AccountChip.mount(host, {
+      user: session.user, profile: mine && mine.profiles, db: db,
+      suggest: cohort && cohort.details ? cohort.details.suggest_domain : ''
+    });
+    host.hidden = false;
+  }
   function drawTalk(access) {
     var box = $('[data-talk]');
     box.replaceChildren();
+    if (noGitHub && !amTeaching && cohort.github_repo && cohort.github_team) {
+      var add = link('/account/', 'Add GitHub'); add.className = 'btn-secondary';
+      box.appendChild(window.UI.empty('The conversation is on GitHub', add));
+      return;
+    }
     var repo = cohort.github_repo;
     if (!repo || !cohort.github_team) {
       // A leader makes it from here; a learner waits for them.
@@ -775,7 +795,7 @@
     root.querySelectorAll('[data-leader-only]').forEach(function (s) { s.hidden = !teaching; });
     root.querySelectorAll('[data-learner-view]').forEach(function (s) { s.hidden = teaching; });
     if (only) $('[data-setup]').hidden = true;
-    if (window.CohortNav && !cohortTabs) cohortTabs = window.CohortNav.draw($('[data-cohort-nav]'), { cohort: cohort, teaching: teaching, member: !!mine, current: 'home', panels: $('[data-cohort-panels]') });
+    if (window.CohortNav && !cohortTabs) cohortTabs = window.CohortNav.draw($('[data-cohort-nav]'), { cohort: cohort, teaching: teaching, member: !!mine, noRepo: !cohort.github_repo && !lib.course(cohort), current: 'home', panels: $('[data-cohort-panels]') });
   }
 
   // The hour of the session that leads, as the session page draws it.

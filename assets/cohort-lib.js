@@ -186,10 +186,11 @@
   function setupSteps(mine, access, cohort, more) {
     var steps = [];
     more = more || {};
-    if (cohort && cohort.github_team && more.github !== undefined) {
-      steps.push({ key: 'github', label: 'Sign in with GitHub', href: '/account/', done: !!more.github, fact: 'No GitHub account' });
-    }
-    if (cohort && cohort.github_team) {
+    // GitHub is never a step: a Google account is enough to be in a cohort
+    // (December 14, 2026). Someone with only Google also has no invitation to
+    // accept, because the cohort's team is made of GitHub names.
+    var googleOnly = more.github === null;
+    if (cohort && cohort.github_team && !googleOnly) {
       steps.push({ key: 'talk', label: 'Accept the GitHub invitation', tab: 'talk', done: !!(access && access.state === 'member'), fact: access && access.state === 'invited' ? 'Invitation not accepted' : 'Not in the conversation' });
     }
     var hs = course(cohort);

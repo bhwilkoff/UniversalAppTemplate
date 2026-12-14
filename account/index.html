@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=202612141gmt">
+  <link rel="stylesheet" href="/assets/site.css?v=20261214y63w">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -74,8 +74,8 @@
     <div class="wrap">
       <header class="page-head">
         <h1 data-account-title>Sign in</h1>
-        <!-- Copy from the Dec 7 audit, checked against how the site signs people in: a cohort needs GitHub, and a session in Meet does not. -->
-        <p class="lead" data-account-lead>If you build here or join a cohort, you sign in with GitHub, because that is where your app lives and where your cohort talks. If you only join a session in Google Meet, your Google account is enough. This site keeps only what a cohort needs, and everything you build stays in your own account.</p>
+        <!-- December 14, 2026: Google is enough to be in a cohort (GOOGLE-COHORT-DESIGN.md). Words by Claude, awaiting Ben's review. -->
+        <p class="lead" data-account-lead>Your Google account is enough to join a cohort or a session in Google Meet. GitHub is where an app you build lives, and you can add it whenever you want. This site keeps only what a cohort needs, and everything you build stays in your own account.</p>
       </header>
 
       <div class="account" data-account>
@@ -84,14 +84,13 @@
         </section>
 
         <section class="account-state" data-state="signed-out" hidden>
-          <button class="btn-primary" type="button" data-sign-in>
+          <div data-invite-card hidden></div>
+          <!-- Google first (GOOGLE-COHORT-DESIGN.md, A2): its own button lists every Google account in this browser. -->
+          <div class="google-signin" data-google-signin hidden></div>
+          <p class="small" data-google-status role="status"></p>
+          <button class="btn-secondary" type="button" data-sign-in>
             <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>Sign in with GitHub
           </button>
-          <p class="small">GitHub shares your public profile only.</p>
-          <!-- Google sign-in beside GitHub (DECISIONS.md): words by Claude, awaiting Ben's review. -->
-          <div class="google-signin" data-google-signin hidden></div>
-          <p class="small" data-google-note hidden>You can also sign in with Google. Cohorts work through GitHub, so the first time, you will be asked to link your GitHub account too.</p>
-          <p class="small" data-google-status role="status"></p>
           <p class="small" data-handoff-note hidden>Once you are signed in, this window hands your sign-in back to the Human Shaped panel in Google Meet and closes.</p>
         </section>
 
@@ -120,10 +119,13 @@
 
         <section class="account-state" data-state="signed-in" hidden>
           <div class="who">
-            <img class="avatar" data-avatar alt="" width="56" height="56">
-            <div>
-              <p class="name" data-name></p>
-              <p class="small" data-signed-in-as>Signed in as <a data-github-link></a>.</p>
+            <div data-account-chip></div>
+            <div class="who" data-who-plain>
+              <img class="avatar" data-avatar alt="" width="56" height="56">
+              <div>
+                <p class="name" data-name></p>
+                <p class="small" data-signed-in-as>Signed in as <a data-github-link></a>.</p>
+              </div>
             </div>
           </div>
 
@@ -140,14 +142,14 @@
 
           <!-- Words by Claude, awaiting Ben's review (Google sign-in beside GitHub). -->
           <div class="notice" data-needs-github hidden>
-            <p><strong>Your cohorts are on your GitHub account.</strong></p>
+            <p><strong>Your cohort's conversation is on GitHub.</strong></p>
             <p><button class="btn-primary" type="button" data-link-github>
               <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>Sign in with GitHub
             </button></p>
           </div>
 
           <div data-open-section hidden>
-            <h2>Cohorts you can join</h2>
+            <h2 data-open-heading>Cohorts you can join</h2>
             <div data-open-cohorts></div>
           </div>
 
@@ -157,6 +159,7 @@
           <p class="small" data-google-add hidden>Add a Google account</p>
           <div class="google-signin" data-google-link hidden></div>
           <p class="small" data-linked-status role="status"></p>
+          <div data-merge-slot></div>
 
           <!-- Every session arrives as its own calendar invitation, here by
                default at the email you signed in with (JOURNEYS.md, Ben's
@@ -268,7 +271,10 @@
   <script src="/assets/credential-lib.js?v=20261022j" defer></script>
   <script src="/assets/google-signin-lib.js" defer></script>
   <script src="/assets/google-signin.js" defer></script>
-  <script src="/assets/hub.js?v=20261208e" defer></script>
+  <script src="/assets/account-chip-lib.js" defer></script>
+  <script src="/assets/account-chip.js" defer></script>
+  <script src="/assets/merge-accounts.js" defer></script>
+  <script src="/assets/hub.js?v=202612141q9y" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">

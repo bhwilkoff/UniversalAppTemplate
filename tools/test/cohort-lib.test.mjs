@@ -82,6 +82,13 @@ test('setup steps read their state from the hub, and the Meet and agent steps ar
   const most = lib.setupSteps({ app_repo: 'bea/garden', app_url: 'https://bea.github.io/garden/' }, { state: 'member' }, { github_team: 'cohort-x' });
   assert.ok(most.slice(0, 3).every((s) => s.done === true));
 });
+test('someone with only Google has no GitHub step and no invitation to accept (December 14, 2026)', () => {
+  const team = { github_team: 'cohort-x' };
+  const g = lib.setupSteps({}, null, team, { github: null, addon: null });
+  assert.ok(!g.some((s) => s.key === 'github' || s.key === 'talk'));
+  assert.ok(!lib.setupSteps({}, null, team, { github: 'bea', addon: null }).some((s) => s.key === 'github'));
+  assert.ok(lib.setupSteps({}, null, team, { github: 'bea', addon: null }).some((s) => s.key === 'talk'));
+});
 test('without a cohort team yet, there is no conversation step', () => {
   assert.ok(!lib.setupSteps({}, null, { github_team: null }).some((s) => s.key === 'talk'));
 });

@@ -27,8 +27,9 @@ test('what the site could not read stays unmarked and never blocks being ready',
   assert.equal(lib.isReady(steps), true);
 });
 
-test('GitHub sign-in is a step only in a cohort with a conversation on GitHub', () => {
-  assert.equal(lib.setupSteps(done, null, team, { github: null, addon: null })[0].key, 'github');
+test('GitHub sign-in is never a step: a Google account is enough to be in a cohort', () => {
+  assert.ok(!lib.setupSteps(done, null, team, { github: null, addon: null }).some((s) => s.key === 'github'));
+  assert.ok(!lib.setupSteps(done, null, team, { github: 'bea', addon: null }).some((s) => s.key === 'github'));
   assert.ok(!lib.setupSteps(done, null, { schedule: 'custom' }, { github: null, addon: null }).some((s) => s.key === 'github'));
 });
 
@@ -47,7 +48,7 @@ test('a leader reads facts the site recorded, once each, for learners only', () 
   assert.equal(r.ready, 1);
   assert.deepEqual(r.notReady.map((p) => p.name), ['Ann', 'Cy']);
   assert.deepEqual(r.notReady[0].facts, ['Invitation not accepted', 'No app address', 'Add-on not seen in Meet']);
-  assert.deepEqual(r.notReady[1].facts, ['No GitHub account', 'Not in the conversation', 'No app address', 'Add-on not seen in Meet']);
+  assert.deepEqual(r.notReady[1].facts, ['No app address', 'Add-on not seen in Meet']);
   const noRepo = lib.readinessFor([{ user_id: 'e', role: 'student', status: 'active', app_repo: null, app_url: 'https://e.example/', profiles: { github_login: 'e' } }], team, { e: { state: 'member' } }, { e: 'x' });
   assert.deepEqual(noRepo.notReady[0].facts, ['No app repository']);
 });

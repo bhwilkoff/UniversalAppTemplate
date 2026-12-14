@@ -42,7 +42,11 @@
   // once, and the address they gave on the poll goes with them.
   var joining = params.get('join');
   var invite = /^[0-9a-f-]{36}$/i.test(params.get('invite') || '') ? params.get('invite') : null;
-  function joinQuery() { return joining ? '?join=' + encodeURIComponent(joining) + (invite ? '&invite=' + invite : '') : ''; }
+  // A leader's invitation link adds &k=<token>: the cohort is joined by that
+  // link alone and is never on the cohorts page (migration 20261216020000).
+  var ACL = window.AccountChipLib;
+  var linkKey = ACL ? ACL.inviteKey(location.search + (location.hash ? '&' + location.hash.replace(/^#/, '') : '')) : null;
+  function joinQuery() { return joining ? '?join=' + encodeURIComponent(joining) + (invite ? '&invite=' + invite : '') + (linkKey ? '&k=' + linkKey : '') : ''; }
   var arrivalError = params.get('error_description')
     ? 'GitHub sign-in did not finish: ' + params.get('error_description') + '. Nothing was saved.'
     : null;
@@ -101,7 +105,7 @@
         load();
       },
       onError: function (e) { status.textContent = 'Google sign-in did not finish: ' + said(e) + '.'; }
-    }).then(function (ok) { root.querySelector('[data-google-note]').hidden = !ok; });
+    });
   }
   function linkGitHub(redirect) {
     return db.auth.linkIdentity({ provider: 'github', options: { redirectTo: redirect } }).then(function (r) {
@@ -366,8 +370,6 @@
     } else {
       var join = el('button', 'btn-primary', 'Join this cohort');
       join.type = 'button';
-      join.disabled = needsLink;
-      if (needsLink) join.title = 'Link your GitHub account first';
       join.addEventListener('click', function () {
         join.disabled = true;
         db.auth.getUser().then(function (u) {
@@ -435,6 +437,77 @@
     setTimeout(function () { window.close(); }, 1500);
   }
 
+  // The join card for an invitation link (migration 20261216020000): the
+  // cohort's own facts, the account chip, and one Join. A Google account
+  // with nothing in it also gets the choice row, in case the person is in
+  // this cohort already with another account.
+  function inviteCard(box, user, profile, enrolledCount, leads) {
+    db.rpc('cohort_by_invite', { t: linkKey }).then(function (r) {
+      if (r.error || !r.data) { box.appendChild(el('p', 'small error', 'This invitation link does not work. Ask the person who sent it for a new one.')); return; }
+      var c = r.data;
+      var card = el('article', 'cohort-card chosen');
+      card.appendChild(el('h3', null, c.title));
+      if (window.TeachLib) card.appendChild(el('p', 'small', window.TeachLib.scheduleText(c, Intl.DateTimeFormat().resolvedOptions().timeZone)));
+      if (c.description) card.appendChild(el('p', null, c.description));
+      var chipHost = el('div');
+      card.appendChild(chipHost);
+      if (window.AccountChip) window.AccountChip.mount(chipHost, { user: user, profile: profile, suggest: c.suggest_domain, db: db });
+      var line = ACL ? ACL.suggestLine(c.suggest_domain) : '';
+      if (line) card.appendChild(el('p', 'small', line));
+      var status = el('p', 'small');
+      status.setAttribute('role', 'status');
+      var actions = el('div', 'actions');
+      var join = el('button', 'btn-primary', 'Join this cohort');
+      join.type = 'button';
+      join.addEventListener('click', function () {
+        join.disabled = true;
+        db.rpc('join_cohort', { t: linkKey }).then(function (j) {
+          if (j.error) { join.disabled = false; status.textContent = 'You could not join just now: ' + j.error.message; return; }
+          var access = db.functions.invoke('cohort-access', { body: { action: 'join', cohort_id: j.data.id } }).then(function () {}, function () {});
+          if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
+          access.then(function () { location.assign('/cohort/?c=' + encodeURIComponent(j.data.slug)); });
+        });
+      });
+      actions.appendChild(join);
+      card.appendChild(actions);
+      card.appendChild(status);
+      if (ACL && window.MergeAccounts && ACL.offersMerge({ github: !!profile.github_login, leads: leads, enrollments: enrolledCount })) {
+        var row = window.MergeAccounts.choice({
+          db: db, theme: theme(), redirect: location.origin + '/account/' + joinQuery(),
+          onDone: function () { load(); }, onNotNow: function () { row.remove(); }
+        });
+        card.appendChild(row);
+      }
+      box.appendChild(card);
+    });
+  }
+  // Someone with no GitHub may combine this account with another: the one
+  // they are in gives itself to the one that joined first, or to GitHub.
+  function drawMergeSlot(user, profile) {
+    var slot = root.querySelector('[data-merge-slot]');
+    if (!slot) return;
+    slot.replaceChildren();
+    if (!window.MergeAccounts || (profile && profile.github_login)) return;
+    slot.appendChild(window.MergeAccounts.choice({
+      db: db, theme: theme(), heading: 'Combine this account with another', redirect: location.origin + '/account/',
+      onDone: function () { load(); }
+    }));
+  }
+  // An invitation link, seen before signing in: the cohort's name and, when
+  // its leader suggests one, the account most people use.
+  function drawInviteSignedOut() {
+    var box = root.querySelector('[data-invite-card]');
+    if (!box || !linkKey || !joining) return;
+    db.rpc('cohort_by_invite', { t: linkKey }).then(function (r) {
+      if (r.error || !r.data) { box.textContent = 'This invitation link does not work. Ask the person who sent it for a new one.'; box.hidden = false; return; }
+      box.replaceChildren(el('h2', null, r.data.title));
+      var line = ACL ? ACL.suggestLine(r.data.suggest_domain) : '';
+      if (line) box.appendChild(el('p', 'small', line));
+      box.hidden = false;
+    });
+  }
+  drawInviteSignedOut();
+
   function load() {
     show('loading');
     db.auth.getSession().then(function (s) {
@@ -456,16 +529,16 @@
       keepGitHubToken(session);
       var mergeCode = null;
       try { mergeCode = window.sessionStorage.getItem(MERGE); window.sessionStorage.removeItem(MERGE); } catch (e) {}
-      if (mergeCode && hasGitHub(session)) {
+      if (mergeCode) {
         return db.rpc('accept_account_merge', { merge_code: mergeCode }).then(function (m) {
-          if (m.error) mergeNote = 'GitHub is signed in, and the Google account was not added: ' + m.error.message;
+          if (m.error) mergeNote = 'The accounts were not combined: ' + m.error.message + '.';
           load();
         }, function () { load(); });
       }
       return Promise.all([
         db.from('profiles').select('github_login, display_name, avatar_url, say_like').eq('id', uid).single(),
         db.from('enrollments').select('status, role, cohorts(id, slug, title, starts_on, weeks, schedule, description, status, session_weekday, session_time, session_minutes, time_zone)').eq('user_id', uid).neq('status', 'left'),
-        db.from('cohorts').select('id, slug, title, starts_on, weeks, schedule, description, status, session_weekday, session_time, session_minutes, time_zone').eq('status', 'open').order('starts_on'),
+        db.from('cohorts').select('id, slug, title, starts_on, weeks, schedule, description, status, session_weekday, session_time, session_minutes, time_zone, details').eq('status', 'open').order('starts_on'),
         db.from('teachers').select('user_id').eq('user_id', uid).maybeSingle()
       ]).then(function (res) {
         var bad = res.filter(function (r) { return r.error; })[0];
@@ -487,6 +560,13 @@
         needsLink = !!(G && G.needsGitHub(p));
         root.querySelector('[data-needs-github]').hidden = !needsLink;
         drawLinked();
+        var chipHost = root.querySelector('[data-account-chip]');
+        if (chipHost && window.AccountChip) {
+          window.AccountChip.mount(chipHost, { user: session.user, profile: p, db: db });
+          var plain = root.querySelector('[data-who-plain]');
+          if (plain) plain.hidden = true;
+        }
+        drawMergeSlot(session.user, p);
         var img = root.querySelector('[data-avatar]');
         if (p.avatar_url && /^https:\/\//.test(p.avatar_url)) img.src = p.avatar_url; else img.hidden = true;
 
@@ -502,9 +582,18 @@
         var open = res[2].data.filter(function (c) { return mineIds.indexOf(c.id) === -1; });
         var openBox = root.querySelector('[data-open-cohorts]');
         openBox.replaceChildren();
-        if (!open.length) openBox.appendChild(el('p', 'small', 'No cohort is open for sign-up right now. When one opens, it will be here, and on the cohorts page.'));
-        var chosen = joining && open.filter(function (c) { return c.slug === joining; })[0];
-        if (chosen) {
+        var viaLink = !!(linkKey && joining);
+        if (viaLink && mine.some(function (c) { return c.slug === joining; })) { location.assign('/cohort/?c=' + encodeURIComponent(joining)); return; }
+        if (viaLink) {
+          open = [];
+          var openHead = root.querySelector('[data-open-heading]');
+          if (openHead) openHead.textContent = 'Your invitation';
+          inviteCard(openBox, session.user, p, mine.length, !!(res[3] && res[3].data));
+        } else if (!open.length) openBox.appendChild(el('p', 'small', 'No cohort is open for sign-up right now. When one opens, it will be here, and on the cohorts page.'));
+        var chosen = !viaLink && joining && open.filter(function (c) { return c.slug === joining; })[0];
+        if (viaLink) {
+          // The card above is the whole choice.
+        } else if (chosen) {
           open = [chosen].concat(open.filter(function (c) { return c !== chosen; }));
         } else if (joining && mine.some(function (c) { return c.slug === joining; })) {
           // Already in: an invitation they follow again still brings its
@@ -514,7 +603,7 @@
             return;
           }
           myBox.prepend(el('p', 'small', 'You are already in this cohort.'));
-        } else if (joining) {
+        } else if (joining && !viaLink) {
           openBox.appendChild(el('p', 'small', 'The cohort you chose is not open for sign-up any more.'));
         }
         open.forEach(function (c) {
@@ -522,6 +611,11 @@
           if (c === chosen) {
             card.classList.add('chosen');
             card.insertBefore(el('p', 'kicker', 'The cohort you chose'), card.firstChild);
+            var chosenChip = el('div');
+            card.insertBefore(chosenChip, card.querySelector('.actions'));
+            if (window.AccountChip) window.AccountChip.mount(chosenChip, { user: session.user, profile: p, db: db, suggest: c.details && c.details.suggest_domain });
+            var chosenLine = ACL ? ACL.suggestLine(c.details && c.details.suggest_domain) : '';
+            if (chosenLine) card.insertBefore(el('p', 'small', chosenLine), card.querySelector('.actions'));
             card.querySelector('button').className = 'btn-primary';
           }
           openBox.appendChild(card);

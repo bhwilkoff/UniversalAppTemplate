@@ -129,7 +129,7 @@
   // offers Google's One Tap and its button (what Meet asks of add-ons),
   // beside GitHub. Someone signed in without GitHub links it once in a
   // small window, because cohorts work through GitHub.
-  var GL = window.GoogleSignInLib;
+  var GL = window.GoogleSignInLib, ACL = window.AccountChipLib;
   var current = null;      // the session to lend the link window
   function signedOut() {
     show('signed-out');
@@ -156,23 +156,43 @@
     // Before it opens, the person may sign in with GitHub once, and that
     // Google account leads to their own cohorts from then on (migration
     // 20261112060000). "Not now" goes on, and is remembered for this account.
-    if (!GL || session.user.is_anonymous || laterFor(session.user.id)) return start(session);
-    return db.from('profiles').select('github_login').eq('id', session.user.id).maybeSingle().then(function (p) {
-      if (p.error || !GL.needsGitHub(p.data)) return start(session);
-      // Only a cohort's own call asks for GitHub: there it is how a member's
-      // Google account finds their cohorts. Any other call is an open room,
-      // which needs no account at all (BUILDER-LOOP A5).
-      return strangerCall().then(function (code) { return code ? start(session) : askForGitHub(session); });
+    if (!GL || !ACL || session.user.is_anonymous || laterFor(session.user.id)) return start(session);
+    var uid = session.user.id;
+    // GitHub is never asked for here (GOOGLE-COHORT-DESIGN.md, A5): a Google
+    // account that is a member is in. One with nothing in it may be a member
+    // under another account, so it gets one choice row; Not now goes on as a
+    // guest, which the call's link already makes it.
+    return Promise.all([
+      db.from('profiles').select('github_login, display_name, avatar_url').eq('id', uid).maybeSingle(),
+      db.from('enrollments').select('cohort_id', { count: 'exact', head: true }).eq('user_id', uid).neq('status', 'left'),
+      db.from('cohort_teachers').select('cohort_id', { count: 'exact', head: true }).eq('user_id', uid)
+    ]).then(function (r) {
+      if (r[0].error || r[1].error || r[2].error) return start(session);
+      var p = r[0].data;
+      if (!ACL.offersMerge({ github: !!(p && p.github_login), leads: r[2].count > 0, enrollments: r[1].count })) return start(session);
+      // Only a cohort's own call asks: any other call is an open room, which
+      // needs no account at all (BUILDER-LOOP A5).
+      return strangerCall().then(function (code) { return code ? start(session) : askAboutOtherAccount(session, p); });
     }, function () { start(session); });
   }
   function laterKey(uid) { return 'hs-github-later-' + uid; }
   function laterFor(uid) { try { return localStorage.getItem(laterKey(uid)) === '1'; } catch (e) { return false; } }
-  function askForGitHub(session) {
-    var email = (session.user && (session.user.email || (session.user.user_metadata || {}).email)) || '';
-    $('[data-connect-who]').textContent = email;
-    $('[data-connect-who]').hidden = !email;
+  function askAboutOtherAccount(session, profile) {
+    var host = $('[data-state="link-github"] [data-account-chip]');
+    if (host && window.AccountChip) {
+      window.AccountChip.mount(host, { user: session.user, profile: profile, db: db, onSwitch: function () { $('[data-sign-out]').click(); } });
+    }
     show('link-github');
   }
+  $('[data-other-google]').addEventListener('click', function () {
+    var button = this, status = $('[data-link-status]');
+    button.disabled = true;
+    window.MergeAccounts.otherGoogle({
+      db: db, theme: document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark',
+      chooser: $('[data-other-chooser]'), status: function (t) { status.textContent = t || ''; },
+      onDone: function (r) { button.disabled = false; if (r.session) proceed(r.session); }
+    }).then(function () { button.disabled = false; });
+  });
 
   // The page's own buttons in the session wear the panel's controls too.
   [['[data-open-stage]', 'tonal'], ['[data-close-stage]', 'outline'], ['[data-open-panels]', 'outline'], ['[data-welcome-toggle]', 'outline'],
@@ -296,6 +316,15 @@
   function start(session) {
     S.me = session.user;
     noteOpened(session);
+    // Which account the panel is in: the shared chip (GOOGLE-COHORT-DESIGN.md, A3).
+    if (!session.user.is_anonymous && window.AccountChip) {
+      db.from('profiles').select('github_login, display_name, avatar_url').eq('id', session.user.id).maybeSingle().then(function (r) {
+        var host = $('[data-account-chip-foot]');
+        if (!host || r.error || !r.data) return;
+        window.AccountChip.mount(host, { user: session.user, profile: r.data, db: db, onSwitch: function () { $('[data-state="ready"] [data-sign-out]').click(); } });
+        host.hidden = false;
+      }, function () {});
+    }
     show('loading');
     if (standalone) {
       return db.from('cohorts').select('id').eq('slug', standaloneSlug).maybeSingle().then(function (c) {
