@@ -197,7 +197,11 @@
     var url = !!(mine && mine.app_url), repo = !!(mine && mine.app_repo);
     if (hs) steps.push({ key: 'setup', label: 'Get set up', href: '/path/setup/', done: url, fact: 'No app address' });
     if (hs) steps.push({ key: 'app', label: 'Add your app', tab: 'mine', done: repo && url, fact: url && !repo ? 'No app repository' : null });
-    if (more.addon === undefined) {
+    if (!hs) {
+      // Your own course: nothing to set up before a time is chosen. The Meet
+      // steps stay offered, never required, so no checklist greets a new member.
+      steps.push({ key: 'meet', label: 'Add Human Shaped to Google Meet', href: '/meet/#add', done: null });
+    } else if (more.addon === undefined) {
       steps.push({ key: 'meet', label: 'Add Human Shaped to Google Meet', href: '/meet/#add', done: null });
     } else {
       // Installing cannot be seen from here, only opening it in a call, which

@@ -465,7 +465,14 @@
           if (j.error) { join.disabled = false; status.textContent = 'You could not join just now: ' + j.error.message; return; }
           var access = db.functions.invoke('cohort-access', { body: { action: 'join', cohort_id: j.data.id } }).then(function () {}, function () {});
           if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
-          access.then(function () { location.assign('/cohort/?c=' + encodeURIComponent(j.data.slug)); });
+          // A cohort whose first time is still being decided sends the new member
+          // straight to that poll: choosing a time is the one thing they came for.
+          access.then(function () {
+            return db.rpc('my_open_items').then(function (r) {
+              var poll = (r.data || []).filter(function (x) { return x.kind === 'poll' && x.slug === j.data.slug && /^[0-9a-f]{32}$/.test(x.token || ''); })[0];
+              location.assign(poll ? '/times/#' + poll.token : '/cohort/?c=' + encodeURIComponent(j.data.slug));
+            }, function () { location.assign('/cohort/?c=' + encodeURIComponent(j.data.slug)); });
+          });
         });
       });
       actions.appendChild(join);
