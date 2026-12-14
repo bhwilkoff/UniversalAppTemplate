@@ -115,7 +115,7 @@ Lets Human Shaped open inside a Zoom meeting. People own their data: a person's 
 | Privacy policy URL | Done | https://humanshaped.org/privacy/ (data-subject-rights box ticked) |
 | Terms of use URL | Done | https://humanshaped.org/terms/ |
 | Support URL | Done | https://humanshaped.org/support/ |
-| Documentation URL | **Decide** | Now https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/. Zoom says documentation must be "hosted on your domain", and workers.dev is Cloudflare's, so a reviewer may reject it. See "The one question" below. |
+| Documentation URL | Done (keep) | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/. Ben, December 14: leave it on workers.dev. On December 12 he moved it behind the Worker to follow Zoom's rule that a shared app's page must not be public before it is published. Zoom also says documentation should be on your own domain; if a reviewer asks, the answer is that the page moves to humanshaped.org the day the app is published. |
 | Configure URL | Optional, empty | Leave |
 
 ### App listing: EU & discoverability
@@ -208,22 +208,6 @@ Documentation: https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/
 Privacy: https://humanshaped.org/privacy/
 Support: meet@humanshaped.org (first reply within 2 business days)
 ```
-
-If the Documentation URL moves (see below), change it in the last lines too.
-
-## The one question
-
-Zoom's rejection list says documentation must be on the company's own domain.
-Choices, with what each costs:
-
-1. **Put the same page at humanshaped.org/zoom/docs/, unlisted (noindex, no
-   links to it).** Quickest: I copy the page back to the site. It reverses the
-   December 12 choice to keep it off humanshaped.org while the app is shared.
-2. **Give the Zoom Worker its own name on humanshaped.org, like
-   zoom.humanshaped.org.** Everything stays off the main site, but the Home
-   URL, redirect, allow list and OAuth allow list change too, and it needs a
-   DNS record and a real-meeting check, so probably not today.
-3. **Submit as it is**, and move it only if Zoom asks.
 
 ## After you press Submit
 
