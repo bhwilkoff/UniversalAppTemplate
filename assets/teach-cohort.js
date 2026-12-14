@@ -17,7 +17,7 @@
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
   function $(sel) { return root.querySelector(sel); }
-  function say(sel, text) { var n = $(sel); if (n) n.textContent = text || ''; }
+  function say(sel, text) { var n = $(sel); if (n) { n.textContent = text || ''; if (n.hasAttribute('data-leader-only')) n.hidden = !text; } }
   function whenText(iso, tz) {
     return new Date(iso).toLocaleString(undefined, { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   }

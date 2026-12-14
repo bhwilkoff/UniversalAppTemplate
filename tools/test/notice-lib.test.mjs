@@ -29,3 +29,11 @@ test('the words say what to do and carry the link', () => {
   assert.match(N.inviteBody('#NoSilos', 'https://h/x'), /#NoSilos[\s\S]*https:\/\/h\/x/);
   assert.match(N.pollBody('Session 2', 'https://h/times/#t'), /Session 2[\s\S]*times/);
 });
+
+test('a message from Write to everyone is shown, not put in a hidden line', async () => {
+  const { readFileSync } = await import('node:fs');
+  const js = readFileSync(new URL('../../assets/teach-cohort.js', import.meta.url), 'utf8');
+  assert.match(js, /function say\(sel, text\) \{[^}]*data-leader-only[^}]*n\.hidden = !text/);
+  const html = readFileSync(new URL('../../cohort/index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-detail-message data-leader-only hidden/, 'the line starts hidden, so say() must unhide it');
+});
