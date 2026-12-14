@@ -135,15 +135,16 @@
       }).then(function () { U.say(say, ''); return load(); }, function (x) { U.say(say, 'Not sent: ' + P.said(x), 'problem'); });
     });
   });
-  $('[data-delete]').addEventListener('click', function () {
-    U.confirm({ title: 'Delete this survey?', body: 'It has not been sent, so no one has seen it.', action: 'Delete survey' }).then(function (ok) {
-      if (!ok) return;
-      db.from('surveys').delete().eq('id', id).then(function (r) {
-        if (r.error) return U.say($('[data-edit-status]'), 'Not deleted: ' + r.error.message, 'problem');
-        location.assign('/teach/surveys/');
-      });
-    });
-  });
+  function deleteSurvey() {
+    var F = window.DeleteFlow, say = survey && survey.sent_at ? $('[data-delete-status]') : $('[data-edit-status]');
+    if (!F) return;
+    F.ask(db, 'survey', id, survey.title).then(function (yes) {
+      if (!yes) return;
+      U.say(say, 'Deleting');
+      return F.run(db, 'survey', id).then(function () { location.assign('/teach/surveys/'); });
+    }).catch(function (e) { U.say(say, 'Not deleted: ' + window.DeleteLib.refusal(e), 'problem'); });
+  }
+  root.querySelectorAll('[data-delete]').forEach(function (b) { b.addEventListener('click', deleteSurvey); });
 
   // ---- once it closes: what will change --------------------------------
   $('[data-change-form]').addEventListener('submit', function (e) {

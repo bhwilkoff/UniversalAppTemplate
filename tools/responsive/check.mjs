@@ -38,7 +38,7 @@ const WAIT = Number(opt('--wait', 3000));
 // Three open exchanges on the live site, one per shape the page draws.
 const PAGES = [
   '/', '/?public', '/about/', '/principles/', '/cohorts/', '/apps/', '/apps/app/?r=archive-watch',
-  '/events/', '/account/', '/teach/', '/teach/times/', '/teach/surveys/', '/teach/guide/', '/teach/guide/week-1/',
+  '/events/', '/account/', '/teach/', '/teach/times/', '/teach/surveys/', '/teach/clean-up/', '/teach/guide/', '/teach/guide/week-1/',
   '/connect/', '/meet/', '/path/', '/path/01/', '/path/setup/', '/stuck/', '/stuck/playing/same-bug/',
   '/start/', '/start/sheets/', '/start/brand/', '/showcase/', '/support/', '/privacy/', '/terms/',
   '/times/', '/survey/', '/cohort/', '/live/', '/board/', '/credential/', '/card/',

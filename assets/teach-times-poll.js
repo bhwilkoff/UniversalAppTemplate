@@ -323,10 +323,12 @@
       openPoll();
     });
   });
-  window.UI.confirmStep($('[data-delete]'), { title: 'Delete this poll?', body: 'Its answers go too, and its link stops working.', action: 'Delete poll', run: function () {
-    G.within(db.from('time_polls').delete().eq('id', id), db).catch(function (e) { return { error: { message: said(e) } }; }).then(function (r) {
-      if (r.error) { $('[data-detail-status]').textContent = 'Not deleted: ' + r.error.message; return; }
-      location.assign('/teach/times/');
-    });
-  } });
+  $('[data-delete]').addEventListener('click', function () {
+    var F = window.DeleteFlow, say = $('[data-detail-status]');
+    F.ask(db, 'poll', id, current.title).then(function (yes) {
+      if (!yes) return;
+      say.textContent = 'Deleting';
+      return F.run(db, 'poll', id).then(function () { location.assign('/teach/times/'); });
+    }).catch(function (e) { say.textContent = 'Not deleted: ' + window.DeleteLib.refusal(e); });
+  });
 })();

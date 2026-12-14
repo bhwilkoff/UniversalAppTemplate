@@ -37,7 +37,7 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261209h4c" defer></script>
+  <script src="/assets/site.js?v=20261214gxv1" defer></script>
   <script src="/assets/ui.js?v=20261209f4b" defer></script>
 </head>
 <body>
@@ -95,7 +95,7 @@
                 <label class="ui-switch-row"><input type="checkbox" name="own"> No call: everyone works on their own with this page</label>
                 <p class="hint">Saving a new title emails everyone invited to this session.</p>
                 <div class="actions"><button class="btn-primary small" type="submit">Save</button><button class="btn-secondary small" type="button" data-title-cancel>Cancel</button><span class="ui-inline-status" role="status" data-title-status></span></div>
-                <button class="link-button" type="button" data-remove-session hidden>Remove this session</button>
+                <button class="link-button" type="button" data-remove-session hidden>Delete this session</button>
               </form>
               <p class="session-meta" data-when></p>
               <p class="lead" data-scope></p>
@@ -256,7 +256,9 @@
   <script src="/assets/session-plan.js?v=2026121399lc" defer></script>
   <script src="/assets/model-modes.js?v=20261203cv" defer></script>
   <script src="/assets/model-picker.js?v=20261209zb" defer></script>
-  <script src="/assets/session.js?v=20261209f4d" defer></script>
+  <script src="/assets/delete-lib.js?v=20261215a" defer></script>
+  <script src="/assets/delete-flow.js?v=20261215a" defer></script>
+  <script src="/assets/session.js?v=20261214m8zy" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">

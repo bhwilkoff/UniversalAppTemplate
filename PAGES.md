@@ -185,8 +185,8 @@ role you hold and the role named on the page, never a switcher.
 |---|---|---|
 | `/` | Your home | Follow a row to the thing |
 | `/account/` | Your account | How you sign in, linked accounts, how leaders reach you, your data, sign out, delete; confirm joining one cohort (`?join=`) |
-| `/cohort/?c=` | One cohort: This week, Sessions, Conversation, Try my app, Files, Exchanges, People, and Your work (learners) or Settings (leaders) | Read the week, join a session, bring something back, keep your app; a leader sets it up and runs it from the same sections |
-| `/session/?c=&s=` | One session: its time, its call, what to bring, its workbooks, readings, words before it, and what it practices, the plan, what comes after, each learner's moments with the feedback on them (SESSION-DESIGN.md), and afterward the recording (JOURNEYS.md, S1); `/live/` forwards here | Join the call and read the plan; a leader changes the plan, runs it in the add-on inside Meet, and writes feedback on a learner's moment; a learner replies to it once |
+| `/cohort/?c=` | One cohort: This week, Sessions, Conversation, Try my app, Files, Exchanges, People, and Your work (learners) or Settings (leaders) | Read the week, join a session, bring something back, keep your app; a leader sets it up and runs it from the same sections; its maker (or an admin) deletes it at the foot of Settings |
+| `/session/?c=&s=` | One session: its time, its call, what to bring, its workbooks, readings, words before it, and what it practices, the plan, what comes after, each learner's moments with the feedback on them (SESSION-DESIGN.md), and afterward the recording (JOURNEYS.md, S1); `/live/` forwards here | Join the call and read the plan; a leader changes the plan, runs it in the add-on inside Meet, and writes feedback on a learner's moment, and deletes a session of a cohort of their own shape; a learner replies to it once |
 | `/board/save/` | The window the board opens in Meet to save or copy | Save it, copy it |
 | `/board/?c=`, `/card/?c=` | A session's board; its card | Draw; show the card |
 | `/exchange/#<link>` | One exchange | Watch, add a video |
@@ -211,10 +211,11 @@ role you hold and the role named on the page, never a switcher.
 | `/teach/signing/` | Credentials waiting to be signed (signers only) | Sign and attach |
 | `/teach/times/` | Your polls | Open one, make one |
 | `/teach/times/new/` | Making a poll | Fill it in; saving opens the poll |
-| `/teach/times/poll/?p=` | One poll | Share it, mark your times, read the answers, make it a cohort |
+| `/teach/times/poll/?p=` | One poll | Share it, mark your times, read the answers, make it a cohort, delete it |
 | `/teach/surveys/` | Your surveys; a closed survey without What will change is a row in `/teach/`'s Waiting for you | Open one, make one |
+| `/teach/clean-up/` | Everything you lead that you may delete, things marked (delete me) first; a queue, it holds none of them | Select (or Select all marked (delete me)), then Delete selected; one confirm counts what goes and says it cannot be undone; each row then says Deleted or why not |
 | `/teach/surveys/new/?c=` | Making a survey for a cohort | Start from the questions for any cohort, write this cohort's own; saving opens the survey |
-| `/teach/surveys/survey/?s=` | One survey | Change its questions until it is sent, send it, see how many have answered, read the answers once three have, write what will change |
+| `/teach/surveys/survey/?s=` | One survey | Change its questions until it is sent, send it, see how many have answered, read the answers once three have, write what will change, delete it |
 
 ## An admin
 

@@ -240,27 +240,28 @@ $$;
 
 -- Everything the caller may delete, for /teach/clean-up/. Sessions are
 -- listed for a custom cohort or when marked "(delete me)": a weekly
--- cohort's own sessions are its curriculum.
+-- cohort's own sessions are its curriculum. slug, number, and token are
+-- what each row's own page needs to open.
 create function public.things_i_can_delete()
-returns table (kind text, id uuid, title text, cohort_id uuid, cohort_title text, status text, at timestamptz, facts jsonb)
+returns table (kind text, id uuid, title text, cohort_id uuid, cohort_title text, slug text, number int, token text, status text, at timestamptz, facts jsonb)
 language sql stable security definer set search_path = '' as $$
-  select 'cohort'::text, c.id, c.title, c.id, c.title, c.status::text, c.created_at, private.deletion_counts('cohort', c.id)
+  select 'cohort'::text, c.id, c.title, c.id, c.title, c.slug, null::int, null::text, c.status::text, c.created_at, private.deletion_counts('cohort', c.id)
     from public.cohorts c where private.may_delete('cohort', c.id)
   union all
-  select 'session', s.id, coalesce(nullif(btrim(s.title), ''), 'Session ' || s.number), c.id, c.title, null, s.starts_at, private.deletion_counts('session', s.id)
+  select 'session', s.id, coalesce(nullif(btrim(s.title), ''), 'Session ' || s.number), c.id, c.title, c.slug, s.number::int, null, null, s.starts_at, private.deletion_counts('session', s.id)
     from public.sessions s join public.cohorts c on c.id = s.cohort_id
     where private.may_delete('session', s.id)
       and (c.schedule = 'custom' or s.title ilike '%(delete me)%')
   union all
-  select 'survey', v.id, v.title, c.id, c.title, case when v.sent_at is null then 'draft' when v.closes_at > now() then 'open' else 'closed' end, v.created_at, private.deletion_counts('survey', v.id)
+  select 'survey', v.id, v.title, c.id, c.title, c.slug, null, null, case when v.sent_at is null then 'draft' when v.closes_at > now() then 'open' else 'closed' end, v.created_at, private.deletion_counts('survey', v.id)
     from public.surveys v join public.cohorts c on c.id = v.cohort_id
     where private.may_delete('survey', v.id)
   union all
-  select 'poll', p.id, p.title, c.id, c.title, case when p.open then 'open' else 'closed' end, p.created_at, private.deletion_counts('poll', p.id)
+  select 'poll', p.id, p.title, c.id, c.title, c.slug, null, null, case when p.open then 'open' else 'closed' end, p.created_at, private.deletion_counts('poll', p.id)
     from public.time_polls p left join public.cohorts c on c.id = p.cohort_id
     where private.may_delete('poll', p.id)
   union all
-  select 'exchange', x.id, x.title, c.id, c.title, null, x.created_at, private.deletion_counts('exchange', x.id)
+  select 'exchange', x.id, x.title, c.id, c.title, c.slug, null, x.token, null, x.created_at, private.deletion_counts('exchange', x.id)
     from public.exchanges x left join public.cohorts c on c.id = x.cohort_id
     where private.may_delete('exchange', x.id)
 $$;

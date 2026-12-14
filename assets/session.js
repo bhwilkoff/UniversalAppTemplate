@@ -1162,12 +1162,12 @@
     next.elements.scope.value = s.scope || '';
     rec.elements.recording_url.value = s.recording_url || '';
     var head = $('[data-title]');
-    // A custom cohort's session also has its own date and time, and can go
-    // while nothing of anyone's is in it (the database refuses otherwise).
+    // A custom cohort's session also has its own date and time, and can be
+    // deleted with what is in it, after a confirm that counts it.
     var custom = cohort.schedule === 'custom', TL = window.TeachLib;
     var rename = el('button', 'btn-secondary small session-rename-open', 'Change');
     $('[data-when-fields]').hidden = !custom;
-    $('[data-remove-session]').hidden = !custom;
+    $('[data-remove-session]').hidden = !(custom || (window.DeleteLib && window.DeleteLib.marked(K.editing.title))) || !window.DeleteFlow;
     rename.type = 'button';
     var old = $('.session-rename-open'); if (old) old.remove();
     head.after(rename);
@@ -1184,14 +1184,14 @@
     });
     if (custom && /[?&]edit=1/.test(location.search)) { rename.click(); history.replaceState(null, '', lib.sessionUrl(cohort.slug, s.number)); }
     $('[data-remove-session]').onclick = function () {
-      var go = window.UI && window.UI.confirm ? window.UI.confirm({ title: 'Remove ' + lib.sessionTitle(K.editing, cohort) + '?', body: 'Its plan goes with it. A session with anyone’s answers, posts, or recording stays.', action: 'Remove it', cancel: 'Keep it', danger: true }) : Promise.resolve(true);
-      go.then(function (yes) {
+      var F = window.DeleteFlow, say = $('[data-title-status]');
+      F.ask(db, 'session', K.editing.id, lib.sessionTitle(K.editing, cohort)).then(function (yes) {
         if (!yes) return;
-        db.from('sessions').delete().eq('id', K.editing.id).select('id').then(function (r) {
-          if (r.error) return U.say($('[data-title-status]'), r.error.message, 'problem');
+        U.say(say, 'Deleting');
+        return F.run(db, 'session', K.editing.id).then(function () {
           location.assign('/cohort/?c=' + encodeURIComponent(cohort.slug) + '&t=sessions');
         });
-      });
+      }).catch(function (e) { U.say(say, 'Not deleted: ' + window.DeleteLib.refusal(e), 'problem'); });
     };
     $('[data-title-cancel]').onclick = function () { open(false); };
     function save(patch, said, done) {

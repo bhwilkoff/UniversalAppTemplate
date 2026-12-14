@@ -151,9 +151,12 @@
       });
       loadSince(res[1].data, res[2].data);
       drawCredentials(res[2].data, res[5]);
-      var del = $('[data-delete-draft]');
-      $('[data-danger]').hidden = c.status !== 'draft';
-      del.textContent = 'Delete this draft';
+      // The person who made the cohort, or an admin (the database decides).
+      var mayDelete = !!window.DeleteFlow && ((me && c.created_by === me.id) || !!(teacherRow && teacherRow.can_admin));
+      $('[data-danger]').hidden = !mayDelete;
+      var what = c.status === 'draft' ? 'Delete this draft' : 'Delete this cohort';
+      $('[data-delete-cohort]').textContent = what;
+      $('#danger-title').textContent = what;
     });
   }
 
@@ -274,21 +277,21 @@
     });
   }
 
-  // Only a draft can be deleted (the database allows nothing else), and
-  // the button asks once more on the page itself before it does.
-  $('[data-delete-draft]').addEventListener('click', function () {
-    var b = this;
-    U.confirm({ title: 'Delete ' + current.title + '?', body: 'Its sessions and groups go too.', action: 'Delete draft' }).then(function (ok) { if (ok) deleteDraft(b); });
-  });
-  function deleteDraft(b) {
+  // The maker (or an admin) deletes a cohort, drafts and running ones alike:
+  // the confirm counts what goes, and says it cannot be undone.
+  $('[data-delete-cohort]').addEventListener('click', function () {
+    var b = this, F = window.DeleteFlow, L = window.DeleteLib;
     b.disabled = true;
-    var pics = window.DeckPictures ? window.DeckPictures.forgetCohort(db, current.id) : Promise.resolve();
-    pics.then(function () { return db.from('cohorts').delete().eq('id', current.id).eq('status', 'draft').select('id'); }).then(function (r) {
-      b.disabled = false;
-      if (r.error || !r.data.length) return say('[data-detail-message]', 'It could not be deleted: ' + (r.error ? r.error.message : 'only drafts can be deleted') + '.');
-if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles(); location.assign('/teach/');
-    });
-  }
+    F.ask(db, 'cohort', current.id, current.title).then(function (yes) {
+      if (!yes) { b.disabled = false; return; }
+      say('[data-detail-message]', 'Deleting');
+      return F.run(db, 'cohort', current.id).then(function (r) {
+        if (!r.note) return location.assign('/teach/');
+        say('[data-detail-message]', 'Deleted. ' + r.note + ' You can archive it on GitHub.');
+        setTimeout(function () { location.assign('/teach/'); }, 5000);
+      });
+    }).catch(function (e) { b.disabled = false; say('[data-detail-message]', 'Not deleted: ' + L.refusal(e)); });
+  });
 
   // A custom cohort's sessions are added one at a time: the next number, and
   // its own page opens to set the title, date, and time.

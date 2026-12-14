@@ -683,12 +683,18 @@
       return load();
     }).catch(function (e) { $('[data-x-status]').textContent = 'Nothing changed: ' + said(e); });
   });
-  window.UI.confirmStep($('[data-delete]'), { title: 'Delete this exchange?', body: 'It is deleted for everyone. ' + 'The videos stay in each person\'s Google Drive.', action: 'Delete exchange', run: function () {
-    within(db.from('exchanges').delete().eq('token', token)).then(function (r) {
-      if (r.error) throw r.error;
-      location.href = '/exchanges/';
-    }).catch(function (e) { $('[data-x-status]').textContent = 'Not deleted: ' + said(e); });
-  } });
+  $('[data-delete]').addEventListener('click', function () {
+    var F = window.DeleteFlow, say = $('[data-x-status]'), exId = null;
+    within(db.from('exchanges').select('id').eq('token', token).maybeSingle()).then(function (r) {
+      if (r.error || !r.data) throw (r.error || new Error('Only its maker can delete it.'));
+      exId = r.data.id;
+      return F.ask(db, 'exchange', exId, ex.title);
+    }).then(function (yes) {
+      if (!yes) return;
+      say.textContent = 'Deleting';
+      return F.run(db, 'exchange', exId).then(function () { location.href = '/exchanges/'; });
+    }).catch(function (e) { say.textContent = 'Not deleted: ' + window.DeleteLib.refusal(e); });
+  });
   $('[data-retry]').addEventListener('click', function () { load(); });
   window.addEventListener('hashchange', function () { var t = tokenFromHash(); if (!t || t.token !== token) { current = null; load(); } });
   window.addEventListener('pagehide', function () { if (recorder) recorder.release(); });
