@@ -58,3 +58,22 @@ test('plan.js draws Draw together in the drawing frame', () => {
   assert.match(plan, /el\('div', 'plan-drawing'\)/);
   assert.doesNotMatch(plan, /'plan-board'\)/);
 });
+
+const page = readFileSync(join(ROOT, 'session/index.html'), 'utf8');
+const sessionJs = readFileSync(join(ROOT, 'assets/session.js'), 'utf8');
+
+test('the session page has no Save to my Drive, no separate next-session form, and one change dialog', () => {
+  assert.doesNotMatch(page, /Save to my Drive|data-next-form|Before the next session/);
+  assert.equal((page.match(/<dialog[^>]*data-change/g) || []).length, 1);
+  assert.match(page, /Run it/);
+});
+
+test('no label puts who sees it inside its hint', () => {
+  for (const m of page.matchAll(/<label[\s\S]*?<\/label>/g)) assert.doesNotMatch(m[0], /class="hint"[^>]*>\s*<span data-vis/);
+});
+
+test('session.js puts nothing after the title and adds a survey only on After', () => {
+  assert.doesNotMatch(sessionJs, /head\.after\(|\$\('\[data-title\]'\)\.after/);
+  assert.match(sessionJs, /function drawSurveyRow/);
+  assert.doesNotMatch(sessionJs.slice(sessionJs.indexOf('function draw('), sessionJs.indexOf('function drawWhen')), /Add a survey/);
+});

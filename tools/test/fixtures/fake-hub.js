@@ -41,6 +41,25 @@
     ['u-0', 'u-1', 'u-2', 'u-3'].forEach(function (u, i) { T.live_answers.push({ id: 'a-' + i, check_id: 'k-1', cohort_id: CID, user_id: u, choice: i % 2, body: null, created_at: NOW, updated_at: NOW }); });
   }
   if (scene === 'writing') T.live_checks.push({ id: 'k-2', cohort_id: CID, session_id: SID, state: 'open', show_tally: false, prompt: 'What is the first thing your app should do?', choices: null, created_at: NOW, created_by: ME.id });
+  // ?fake=session: a custom cohort's Session 1, for drawing /session/ offline
+  // (session-render.mjs). poll=none|0|3 (an open poll and how many answered),
+  // parts=0|5, dated=1.
+  var Q = new URLSearchParams(location.search), FS = Q.get('fake') === 'session', POLL = Q.get('poll') || 'none';
+  if (FS) {
+    T.cohorts = [{ id: CID, slug: 'nosilos-minerva-university', title: '#NoSilos', name: '#NoSilos', session_minutes: 60, schedule: 'custom', time_zone: 'America/Denver', status: 'open', details: {}, outcomes: [] }];
+    T.sessions = [{ id: SID, cohort_id: CID, number: 1, title: 'What does it mean to ensure #NoSilos?', scope: 'Why silos form, and what we can do about them this month.', starts_at: Q.get('dated') ? new Date(Date.now() + 2 * 864e5).toISOString() : null, meet_url: Q.get('dated') ? 'https://meet.google.com/abc-defg-hij' : null, mode: 'call', prep_questions: [], readings: [], before: null, after: null }];
+    var P5 = [
+      { kind: 'talk', title: 'Welcome and why we are here', minutes: 6, slides: '# Welcome\n\nWhy we are here', config: {} },
+      { kind: 'question', title: 'Where do silos show up for you?', minutes: 5, config: { prompt: 'Where do silos show up for you?', kind: 'short' } },
+      { kind: 'rooms', title: 'Map one handoff', minutes: 15, config: { prompt: 'Draw one handoff that goes wrong.' } },
+      { kind: 'vote', title: 'What should we try first?', minutes: 8, config: { prompt: 'What should we try first?' } },
+      { kind: 'reflection', title: 'What will you try?', minutes: 9, config: { prompt: 'What will you try this month?' } }
+    ];
+    T.scenes = Q.get('parts') === '5' ? P5.map(function (x, i) { return Object.assign({ id: 'sc-' + (i + 1), cohort_id: CID, session_id: SID, position: i, body: null }, x); }) : [];
+    T.cohort_teachers = learner ? [{ cohort_id: CID, user_id: 'u-ben', profiles: prof('Ben') }] : [{ cohort_id: CID, user_id: 'u-ben', profiles: prof('Ben') }];
+    T.show_state = [];
+    T.time_polls = POLL === 'none' ? [] : [{ id: 'p-1', session_id: SID, cohort_id: CID, open: true, kind: 'dates', token: 'tok', time_poll_answers: Array.from({ length: Number(POLL) || 0 }, function () { return { host: false }; }) }];
+  }
   window.FAKE_HUB = { tables: T, scene: scene };
 
   var watchers = [];
@@ -99,7 +118,10 @@
   var session = { user: ME, access_token: 'offline', refresh_token: 'offline', expires_at: Math.floor(Date.now() / 1000) + 3600 };
   var client = {
     from: function (t) { return Query(t); },
-    rpc: function (name) { return Promise.resolve({ data: name === 'is_cohort_call' ? true : null, error: null }); },
+    rpc: function (name) {
+      if (FS && name === 'my_open_items') return Promise.resolve({ data: POLL === 'none' ? [] : [{ kind: 'poll', slug: 'nosilos-minerva-university', session_number: 1, token: 'tok' }], error: null });
+      return Promise.resolve({ data: name === 'is_cohort_call' ? true : null, error: null });
+    },
     channel: channel, removeChannel: function () { return Promise.resolve('ok'); }, removeAllChannels: function () { return Promise.resolve('ok'); },
     auth: {
       storageKey: 'fake', getSession: function () { return Promise.resolve({ data: { session: session }, error: null }); },

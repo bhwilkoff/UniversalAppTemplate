@@ -94,35 +94,20 @@
     document.title = lib.sessionTitle(session, cohort) + ', ' + cohort.title + ' | Human Shaped';
     $('[data-title]').textContent = lib.sessionTitle(session, cohort);
 
-    // When, on the reader's own clock, and its state.
-    var when = $('[data-when]'); when.replaceChildren();
+    // When, on the reader's own clock, and its state: one status and at most
+    // one action (SESSION-DESIGN.md, The header).
     var own = session.mode === 'own';
-    when.appendChild(U.status('session', own && !finished ? 'own' : live ? 'live' : finished ? 'finished' : safe(session.meet_url) ? 'ready' : 'planned'));
-    if (session.starts_at) {
-      var start = new Date(session.starts_at), end = new Date(start.getTime() + cohort.session_minutes * 60000);
-      var time = function (d) { return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
-      when.appendChild(document.createTextNode(' ' + start.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ', ' + time(start) + ' to ' + time(end) + ', your time'));
-    }
-    // No date yet: its leaders poll for a time, or open the poll that exists
-    // (GOOGLE-COHORT-DESIGN.md, B5).
-    if (!session.starts_at && cohort.schedule === 'custom') {
-      when.appendChild(document.createTextNode(' No date'));
-      if (leading && db) {
-        db.from('time_polls').select('id, time_poll_answers(host)').eq('session_id', session.id).eq('open', true).maybeSingle().then(function (r) {
-          var answered = r.data ? (r.data.time_poll_answers || []).filter(function (a) { return !a.host; }).length : 0;
-          var a = link(r.data ? 'Open the poll, ' + answered + ' answered' : 'Poll for a time', r.data ? '/teach/times/poll/?p=' + r.data.id : '/teach/times/new/?s=' + session.id, 'btn-secondary small');
-          when.appendChild(document.createTextNode(' ')); when.appendChild(a);
-        });
-      }
-    }
+    drawWhen(cohort, session, leading, live, finished, null);
+    if (!session.starts_at && cohort.schedule === 'custom') findPoll(cohort, session, leading).then(function (poll) { if (poll) drawWhen(cohort, session, leading, live, finished, poll); });
     $('[data-scope]').textContent = session.scope || '';
     $('[data-scope]').hidden = !session.scope;
 
     // What a person does from here: join the call; afterward, the recording.
     var acts = $('[data-actions]'); acts.replaceChildren();
     // A session on your own has no call to join (Ben, November 11, 2026:
-    // "a session without a call should be possible").
-    if (!finished && !own && safe(session.meet_url)) acts.appendChild(link('Join the call', session.meet_url, 'btn-primary', true));
+    // "a session without a call should be possible"). Join the call is the
+    // filled button only from 15 minutes before it starts to its end.
+    if (!finished && !own && safe(session.meet_url)) acts.appendChild(link('Join the call', session.meet_url, lib.joinFilled(session, cohort, new Date(), live) ? 'btn-primary' : 'btn-secondary', true));
     // A recording the recorder put in Drive plays here, through the relay,
     // for anyone who can read this session (the cohort and its leaders).
     var play = window.RecordLib && safe(session.recording_url) ? window.RecordLib.playUrl(session.recording_url, window.HUB.videoRelay) : null;
@@ -131,15 +116,11 @@
     // The session before this one, one press away (SESSION-DESIGN.md, rule 12).
     var before = !finished && sessions.filter(function (x) { return x.number === session.number - 1; })[0];
     if (before) acts.appendChild(link(safe(before.recording_url) ? 'Last session\u2019s recording' : 'Last session', lib.sessionUrl(cohort.slug, before.number), 'btn-secondary'));
-    // A survey about this session is added here and nowhere else, and only
-    // when a leader wants one; the cohort's own survey comes at its end.
-    if (leading && db) {
-      db.from('surveys').select('id').eq('session_id', session.id).limit(1).then(function (r) {
-        if (r.error) return;
-        var made = (r.data || [])[0];
-        acts.appendChild(link(made ? 'Open its survey' : 'Add a survey', made ? '/teach/surveys/survey/?s=' + made.id : '/teach/surveys/new/?s=' + session.id, 'btn-secondary'));
-        acts.hidden = false;
-      });
+    if (leading) {
+      var change = U.button('', 'btn-secondary', function () {});
+      change.setAttribute('data-change-open', '');
+      change.appendChild(U.icon('pencil-simple')); change.appendChild(el('span', null, 'Change this session'));
+      acts.appendChild(change);
     }
     var roomsReady = drawRooms(session);
     acts.hidden = !acts.children.length;
@@ -160,7 +141,8 @@
     // What to bring, which the plan's build part asks for.
     K.leading = leading;
     drawPlan(cohort, sessions, session, leading, finished);
-    drawPlanDrive(cohort, session, leading);
+    drawRun(cohort, session, leading);
+    drawSurveyRow(cohort, session, leading);
     drawPrep(cohort, session, leading);
     drawBefore(session, leading);
     drawBeforeForm(cohort, session, leading);
@@ -189,6 +171,34 @@
     return Promise.all([bringReady, wbReady, roomsReady]).then(function (got) { drawViews(session, leading, finished, !!play || got[2] > 0, got[0]); show('ready'); });
   }
 
+  // The session's date line: its status, then its date on the reader's clock,
+  // or the poll that will choose it, and the one thing to do about it.
+  function drawWhen(cohort, session, leading, live, finished, poll) {
+    var when = $('[data-when]'); when.replaceChildren();
+    var w = lib.whenState(session, cohort, poll, new Date(), leading, false, { live: live, finished: finished });
+    when.appendChild(U.status(w.status[0], w.status[1]));
+    if (w.count) when.appendChild(el('span', null, w.count + ' answered'));
+    if (w.at) {
+      var end = new Date(w.at.getTime() + cohort.session_minutes * 60000);
+      var time = function (d) { return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+      when.appendChild(el('span', null, w.at.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ', ' + time(w.at) + ' to ' + time(end) + ', your time'));
+    }
+    if (w.action) when.appendChild(link(w.action.label, w.action.href, w.action.filled ? 'btn-primary small' : 'btn-secondary small'));
+  }
+  // A leader reads the session's open poll; a learner is told of it only
+  // while it waits on them (my_open_items), since a poll is not theirs to read.
+  function findPoll(cohort, session, leading) {
+    if (leading) {
+      return db.from('time_polls').select('id, time_poll_answers(host)').eq('session_id', session.id).eq('open', true).maybeSingle().then(function (r) {
+        return r.data ? { id: r.data.id, answers: (r.data.time_poll_answers || []).filter(function (a) { return !a.host; }).length } : null;
+      }, function () { return null; });
+    }
+    return db.rpc('my_open_items').then(function (r) {
+      var it = (r.data || []).filter(function (x) { return x.kind === 'poll' && x.slug === cohort.slug && Number(x.session_number) === session.number; })[0];
+      return it && it.token ? { token: it.token } : null;
+    }, function () { return null; });
+  }
+
   // One view at a time (SESSION-DESIGN.md), opening where this person is needed.
   function drawViews(session, leading, finished, played, bring) {
     var items = Array.isArray(session.prep_questions) ? session.prep_questions : [];
@@ -199,9 +209,11 @@
     if (played && finished) add('recording', 'Recording');
     if (leading) add('plan', 'Plan');
     if (before) add('before', 'Before');
-    if (!leading) add('plan', 'Plan');
+    // A learner never meets an empty planning surface.
+    if (!leading && K.partCount > 0) add('plan', 'Plan');
     if (played && !finished) add('recording', 'Recording');
     if (K.started || session.after || leading) add('after', 'After');
+    if (!list.length) { $('[data-views]').replaceChildren(); K.tabs = null; return; }
     // A part's address names the view too, and the row's links never carry a part.
     var url = new URL(location.href), opened = url.searchParams.get('part');
     if (opened) { url.searchParams.delete('part'); url.searchParams.set('t', 'plan'); history.replaceState(null, '', url.pathname + url.search); }
@@ -432,14 +444,31 @@
     return bar;
   }
 
-  // A leader keeps this session's plan as a file in their own Drive, to run
-  // in any Meet call with Human Shaped, cohort or not (SessionPlan, MyDrive).
-  function drawPlanDrive(cohort, session, leading) {
-    var sec = $('[data-plan-drive]'), b = $('[data-plan-drive-save]'), said = $('[data-plan-drive-status]');
-    sec.hidden = !leading || !window.MyDrive || !window.SessionPlan;
-    if (sec.hidden) return;
-    b.onclick = function () {
-      U.say(said, 'Saving to your Drive…');
+  // How a plan reaches a call (SESSION-DESIGN.md, Run it). The add-on opens a
+  // cohort's session by itself in that session's own call, and in any other
+  // call through Run another session. Zoom and a Live presentation read a Drive
+  // file, so a leader makes a copy once, then updates and opens it.
+  var COPY = 'hs-session-copy:';
+  function copyOf(session) { try { return JSON.parse(localStorage.getItem(COPY + session.id) || 'null'); } catch (e) { return null; } }
+  function keepCopy(session, id) { try { localStorage.setItem(COPY + session.id, JSON.stringify({ id: id, at: new Date().toISOString() })); } catch (e) {} }
+  function drawRun(cohort, session, leading) {
+    var sec = $('[data-run]'), rows = $('[data-run-rows]');
+    sec.hidden = !leading;
+    if (!leading) return;
+    rows.replaceChildren();
+    var meet = U.row({ title: 'Google Meet', meta: safe(session.meet_url) && session.mode !== 'own' ? 'Opens in the session’s call.' : 'No call until a time is chosen.',
+      actions: safe(session.meet_url) && session.mode !== 'own' ? [link('Join the call', session.meet_url, 'btn-secondary small', true)] : [] });
+    rows.appendChild(meet);
+    var said = el('span', 'ui-inline-status'); said.setAttribute('role', 'status');
+    var made = copyOf(session);
+    var drive = U.row({ title: 'Zoom, Live presentation', meta: 'From a copy in your Drive.',
+      status: made ? U.status('file', 'saved') : null,
+      detail: made ? el('span', 'ui-row-meta', 'Made ' + new Date(made.at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : null });
+    var side = drive.querySelector('.ui-row-side');
+    function saveCopy(again) {
+      var existing = again ? copyOf(session) : null;
+      if (!window.MyDrive || !window.SessionPlan) return U.say(said, 'Google Drive is not available here.', 'problem');
+      U.say(said, existing ? 'Updating the copy…' : 'Making the copy…');
       // The Google window opens from this click, before anything is read.
       var token = window.MyDrive.connect();
       Promise.all([token,
@@ -464,15 +493,50 @@
             }));
           });
         });
-        U.say(said, jobs.length ? 'Copying ' + jobs.length + (jobs.length === 1 ? ' picture' : ' pictures') + ' to your Drive…' : 'Saving to your Drive…');
+        U.say(said, jobs.length ? 'Copying ' + jobs.length + (jobs.length === 1 ? ' picture' : ' pictures') + ' to your Drive…' : existing ? 'Updating the copy…' : 'Making the copy…');
         return Promise.all(jobs).then(function () {
           var file = window.SessionPlan.session(lib.sessionTitle(session, cohort), window.SessionPlan.fromScenes(scenes, decks, r[3].data || []));
           if (!file.parts.length) throw new Error('This plan has nothing a call can run yet.');
-          return window.MyDrive.put(token2, file).then(function () { return file; });
+          return window.MyDrive.put(token2, file, existing ? existing.id : undefined).then(function (saved) { return { file: file, id: (saved && (saved.id || saved)) || (existing && existing.id) }; });
         });
-      }).then(function (file) { U.say(said, 'Saved in your Drive, ' + file.parts.length + (file.parts.length === 1 ? ' part.' : ' parts.') + ' Open it from Slides in any call.'); },
-        function (e) { U.say(said, e.message, 'problem'); });
-    };
+      }).then(function (done) {
+        if (typeof done.id === 'string') keepCopy(session, done.id);
+        drawRun(cohort, session, leading);
+      }, function (e) { U.say(said, e.message, 'problem'); });
+    }
+    if (made) {
+      side.appendChild(link('Open the copy', '/plan/?file=' + encodeURIComponent(made.id), 'btn-secondary small', true));
+      side.appendChild(U.button('Update the copy', 'btn-secondary small', function () { saveCopy(true); }));
+    } else side.appendChild(U.button('Make a Drive copy', 'btn-secondary small', function () { saveCopy(false); }));
+    side.appendChild(said);
+    rows.appendChild(drive);
+  }
+
+  // A survey about this session is added here and nowhere else, and only when
+  // a leader wants one; the cohort's own survey comes at its end. A learner
+  // finds one that is open to them as a row with its status.
+  function drawSurveyRow(cohort, session, leading) {
+    var sec = $('[data-survey-row]'), rows = $('[data-survey-rows]');
+    sec.hidden = true; rows.replaceChildren();
+    db.from('surveys').select('id, sent_at, closes_at, title').eq('session_id', session.id).order('created_at', { ascending: false }).limit(1).then(function (r) {
+      if (r.error) return;
+      var made = (r.data || [])[0], now = Date.now();
+      if (leading) {
+        var state = !made ? null : !made.sent_at ? 'draft' : Date.parse(made.closes_at) > now ? 'open' : 'closed';
+        rows.appendChild(U.row({ title: made ? (made.title || 'Survey about this session') : 'Survey about this session', status: state ? U.status('survey', state) : null,
+          actions: [made ? link(state === 'draft' ? 'Open the survey' : 'Read the answers', '/teach/surveys/survey/?s=' + made.id, 'btn-secondary small') : link('Add a survey', '/teach/surveys/new/?s=' + session.id, 'btn-secondary small')] }));
+        sec.hidden = false;
+        return;
+      }
+      if (made && made.sent_at && Date.parse(made.closes_at) > now) {
+        db.from('survey_answers').select('survey_id').eq('survey_id', made.id).eq('user_id', K.me.id).limit(1).then(function (a) {
+          var answered = !a.error && (a.data || []).length > 0;
+          rows.appendChild(U.row({ title: made.title || 'Survey about this session', status: U.status('survey', answered ? 'answered' : 'open'),
+            actions: [link(answered ? 'Change your answers' : 'Answer the survey', '/survey/?s=' + made.id, answered ? 'btn-secondary small' : 'btn-primary small')] }));
+          sec.hidden = false;
+        });
+      }
+    });
   }
 
   // The session's individual workbooks (workbooks, migration 20261111050000):
@@ -885,6 +949,7 @@
       // Bringing your build is the Human Shaped course's; a leader's own course
       // says what comes before a session in its own words (Before this session).
       var bring = lib.course(cohort) ? (r.data || []).filter(function (x) { return (x.kind === 'rooms' || x.kind === 'presenter') && x.config && x.config.prompt; })[0] : null;
+      K.partCount = (r.data || []).length;
       var sec = $('[data-bring-section]');
       // What to bring matters only before the session.
       sec.hidden = !bring || !!finished;
@@ -1179,33 +1244,35 @@
   // recording's link, which the recorder fills in, with what came of it.
   function drawEdits(s, cohort) {
     K.editing = s;
-    var title = $('[data-title-form]'), next = $('[data-next-form]'), rec = $('[data-recording-form]');
-    next.hidden = false;
-    next.elements.scope.value = s.scope || '';
+    var title = $('[data-title-form]'), dlg = $('[data-change]'), rec = $('[data-recording-form]');
     rec.elements.recording_url.value = s.recording_url || '';
     var head = $('[data-title]');
     // A custom cohort's session also has its own date and time, and can be
     // deleted with what is in it, after a confirm that counts it.
     var custom = cohort.schedule === 'custom', TL = window.TeachLib;
-    var rename = el('button', 'btn-secondary small session-rename-open', 'Change');
     $('[data-when-fields]').hidden = !custom;
     $('[data-remove-session]').hidden = !(custom || (window.DeleteLib && window.DeleteLib.marked(K.editing.title))) || !window.DeleteFlow;
-    rename.type = 'button';
-    var old = $('.session-rename-open'); if (old) old.remove();
-    head.after(rename);
-    function open(on) { title.hidden = !on; head.hidden = on; rename.hidden = on; }
-    rename.addEventListener('click', function () {
+    function open(on) {
+      if (on && !dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+      if (!on && dlg.open) { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+    }
+    function fill() {
       var now = K.editing;
       title.elements.title.value = now.title && now.title !== lib.sessionName(now.number, cohort) ? now.title : '';
+      title.elements.scope.value = now.scope || '';
       title.elements.own.checked = now.mode === 'own';
       if (custom) {
         var at = now.starts_at && TL ? TL.zonedParts(now.starts_at, cohort.time_zone) : { date: '', time: '' };
         title.elements.date.value = at.date; title.elements.time.value = at.time;
         title.elements.when.value = at.date ? 'date' : 'poll';
       }
-      open(true); title.elements.title.focus();
-    });
-    if (custom && /[?&]edit=1/.test(location.search)) { rename.click(); history.replaceState(null, '', lib.sessionUrl(cohort.slug, s.number)); }
+    }
+    var change = $('[data-change-open]');
+    function show() { fill(); open(true); title.elements.title.focus(); }
+    if (change) change.addEventListener('click', show);
+    // Closing the dialog any way (Escape, a click on the backdrop, Cancel) leaves the page as it was.
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg) open(false); });
+    if (/[?&]edit=1/.test(location.search)) { show(); history.replaceState(null, '', lib.sessionUrl(cohort.slug, s.number)); }
     $('[data-remove-session]').onclick = function () {
       var F = window.DeleteFlow, say = $('[data-title-status]');
       F.ask(db, 'session', K.editing.id, lib.sessionTitle(K.editing, cohort)).then(function (yes) {
@@ -1228,7 +1295,7 @@
     }
     title.onsubmit = function (ev) {
       ev.preventDefault();
-      var patch = { title: title.elements.title.value.trim() || lib.sessionName(K.editing.number, cohort), mode: title.elements.own.checked ? 'own' : 'call' };
+      var patch = { title: title.elements.title.value.trim() || lib.sessionName(K.editing.number, cohort), scope: title.elements.scope.value.trim() || null, mode: title.elements.own.checked ? 'own' : 'call' };
       var modeMoved = patch.mode !== (K.editing.mode || 'call');
       if (custom) {
         var d = title.elements.when.value === 'date' ? title.elements.date.value : '', t = title.elements.time.value;
@@ -1238,13 +1305,8 @@
       save(patch, $('[data-title-status]'), function () {
         if (custom || modeMoved) return location.reload();
         head.textContent = lib.sessionTitle(K.editing, cohort);
-        open(false);
-      });
-    };
-    next.onsubmit = function (ev) {
-      ev.preventDefault();
-      save({ scope: next.elements.scope.value.trim() || null }, $('[data-next-status]'), function () {
         $('[data-scope]').textContent = K.editing.scope || ''; $('[data-scope]').hidden = !K.editing.scope;
+        open(false);
       });
     };
     rec.onsubmit = function (ev) {

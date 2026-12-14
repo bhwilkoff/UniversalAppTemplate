@@ -24,10 +24,8 @@
     b.addEventListener('click', onClick);
     return b;
   }
-  // Each kind of part in plain words, for the plan people read (JOURNEYS.md,
-  // the walk-through audit: the builder's own names were jargon).
-  var PLAIN = { talk: 'Talk', presenter: 'Showing work', question: 'Question', design: 'On the board', rooms: 'In groups', 'break': 'Break', reflection: 'Writing' };
-  function plain(k) { return PLAIN[k] || ((S.kind(k) || {}).name) || k; }
+  // Each kind of part is named as Build a session names it (ShowLib.KINDS).
+  function plain(k) { return (S.kind(k) || {}).name || k; }
   function paragraphs(text) {
     return String(text || '').split(/\n{2,}/).map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) { return el('p', 'scene-body', x); });
   }
@@ -44,14 +42,17 @@
     var scenes = [], notes = {}, decks = {}, withScenes = [], busy = false, dragId = null, bank = [], kinds = false;
     var part = opts.part || null, studio = null;
     var status = el('p', 'small'); status.setAttribute('role', 'status');
-    var fit = el('p', 'plan-fit');
+    var fit = el('p', 'plan-fit run-fit');
+    var heading = el('div', 'run-head');
+    heading.appendChild(el('h2', null, 'Run of show'));
+    heading.appendChild(fit);
     var hour = el('div', 'plan-hour');
-    var list = el('ol', 'plan-board');
+    var list = el('ol', 'run-rows');
     list.classList.toggle('is-read-only', readOnly);
     list.setAttribute('aria-label', 'Plan for ' + (window.CohortLib ? window.CohortLib.sessionName(session.number, cohort) : 'Week ' + session.number));
     var start = el('div', 'actions');
     var page = el('div', 'part-page');
-    box.replaceChildren(fit, hour, list, start, page, status);
+    box.replaceChildren(heading, hour, list, start, page, status);
 
     function say(text) { status.textContent = text || ''; }
 
@@ -85,7 +86,7 @@
 
     function draw() {
       var here = part ? scenes.filter(function (x) { return x.id === part; })[0] : null;
-      [fit, hour, list, start].forEach(function (n) { n.hidden = !!here; });
+      [heading, hour, list, start].forEach(function (n) { n.hidden = !!here; });
       page.hidden = !here;
       if (here) return drawPart(here, scenes.indexOf(here));
       page.replaceChildren();
@@ -97,16 +98,10 @@
       list.replaceChildren();
       start.replaceChildren();
       hour.replaceChildren();
-      fit.textContent = scenes.length
-        ? (readOnly ? scenes.reduce(function (n, x) { return n + x.minutes; }, 0) + ' minutes' : S.fitText(scenes, cohort.session_minutes))
-        : (window.CohortLib ? window.CohortLib.sessionName(session.number, cohort) : 'Week ' + session.number) + ' has no plan yet.';
-      if (!scenes.length && !readOnly) {
-        var C = window.CurriculumLib, week = C && cohort.schedule !== 'custom' ? C.weekOf(session.number) : null;
-        if (week != null && window.CurriculumSeed) start.appendChild(button(C.startLabel(week), 'btn-primary', startPlan));
-        if (cohort.schedule !== 'custom') start.appendChild(button('Start from the five parts', 'btn-secondary', startDefault));
-        var from = S.copySource(opts.sessions, session, withScenes);
-        if (from) start.appendChild(button('Copy ' + (cohort.schedule === 'custom' ? 'session ' : 'week ') + from.number + '’s run of show', 'btn-secondary', function () { copyFrom(from); }));
-      }
+      var len = cohort.session_minutes, planned = S.total(scenes);
+      fit.textContent = scenes.length ? (len ? planned + ' of ' + len + ' min' : planned + ' min') : '';
+      fit.classList.toggle('is-over', !!(len && planned > len));
+      heading.hidden = !scenes.length;
       var at = S.startTimes(scenes);
       scenes.forEach(function (s, i) {
         var seg = el('a', 'plan-seg fam-' + family(s.kind));
@@ -116,34 +111,51 @@
         seg.setAttribute('aria-label', s.title + ', ' + s.minutes + ' minutes');
         seg.addEventListener('click', function (ev) { if (plainClick(ev)) { ev.preventDefault(); opts.go(s.id); } });
         hour.appendChild(seg);
-        list.appendChild(card(s, i, at[i]));
+        list.appendChild(runRow(s, i, at[i]));
       });
-      if (!readOnly) list.appendChild(adder());
+      if (readOnly) return;
+      if (!scenes.length) {
+        var first = button('Add the first part', 'btn-primary', function () { openPicker(first); });
+        first.setAttribute('aria-haspopup', 'true');
+        start.appendChild(window.UI.empty('No parts yet', first));
+        return;
+      }
+      var add = button('', 'btn-secondary run-add', function () { openPicker(add); });
+      add.appendChild(window.UI.icon('plus')); add.appendChild(el('span', null, 'Add a part'));
+      add.setAttribute('aria-haspopup', 'true');
+      start.appendChild(add);
     }
     function plainClick(ev) { return !(ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button); }
-    // Three families of what a part asks of people, so the hour reads at a glance.
-    function family(k) {
-      return { question: 'ask', presenter: 'do', design: 'do', rooms: 'do', 'break': 'rest' }[k] || 'say';
-    }
+    // Four families of what a part asks of people, so the hour reads at a glance.
+    function family(k) { return (S.kind(k) || {}).fam || 'say'; }
 
-    // One part, as a picture of its main stage. It opens on its own page.
-    function card(s, i, at) {
-      var li = el('li', 'part-card');
+    // One part, as a row: when it starts, what it is, and a picture of its
+    // main stage where there is room. It opens on its own page.
+    function runRow(s, i, at) {
+      var li = el('li', 'run-row fam-' + family(s.kind) + (readOnly ? ' is-read' : ''));
       li.dataset.id = s.id;
-      var a = el('a', 'part-link');
+      var k = S.kind(s.kind) || {};
+      var grip = null;
+      if (!readOnly) {
+        grip = el('span', 'run-grip'); grip.setAttribute('aria-hidden', 'true'); grip.appendChild(window.UI.icon('dots-six-vertical'));
+        li.appendChild(grip);
+      }
+      var a = el('a', 'run-link');
       a.href = opts.href(s.id);
       a.addEventListener('click', function (ev) { if (plainClick(ev)) { ev.preventDefault(); opts.go(s.id); } });
-      a.appendChild(preview(s));
-      var words = el('span', 'part-words');
-      var line = el('span', 'part-line fam-' + family(s.kind));
-      line.appendChild(el('span', 'part-at', clock(at)));
-      line.appendChild(el('span', 'part-kind', plain(s.kind)));
-      line.appendChild(el('span', 'part-min', s.minutes + ' min'));
-      words.appendChild(line);
-      words.appendChild(el('strong', 'part-name', s.title));
-      a.appendChild(words);
+      a.appendChild(el('span', 'run-time', clock(at)));
+      var ic = el('span', 'run-icon'); ic.appendChild(window.UI.icon(k.icon || 'squares-four')); a.appendChild(ic);
+      var pic = el('span', 'run-pic'); pic.appendChild(preview(s)); a.appendChild(pic);
+      var text = el('span', 'run-text');
+      text.appendChild(el('strong', 'run-name', s.title));
+      var meta = el('span', 'run-meta');
+      meta.appendChild(el('span', 'run-at', clock(at) + ' · '));
+      meta.appendChild(document.createTextNode(plain(s.kind) + ' · ' + s.minutes + ' min'));
+      text.appendChild(meta);
+      a.appendChild(text);
       li.appendChild(a);
       if (readOnly) return li;
+      li.appendChild(rowMenu(s, i));
       // Keyboard: Alt with an arrow moves the part you are on.
       li.addEventListener('keydown', function (ev) {
         if (!ev.altKey || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(ev.key) < 0) return;
@@ -151,7 +163,7 @@
         move(i, ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' ? -1 : 1, true);
       });
       li.draggable = true;
-      li.addEventListener('dragstart', function (ev) { dragId = s.id; li.classList.add('is-dragging'); if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'; });
+      li.addEventListener('dragstart', function (ev) { dragId = s.id; li.classList.add('is-dragging'); if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', s.id); } });
       li.addEventListener('dragend', function () { dragId = null; li.classList.remove('is-dragging'); });
       li.addEventListener('dragover', function (ev) { if (dragId && dragId !== s.id) ev.preventDefault(); });
       li.addEventListener('drop', function (ev) {
@@ -163,25 +175,97 @@
       return li;
     }
 
-    function adder() {
-      var li = el('li', 'part-card part-new');
-      var open = button('Add a part', 'part-new-open', function () { open.hidden = true; menu.hidden = false; menu.querySelector('button').focus(); });
-      var menu = el('div', 'part-new-menu');
-      menu.hidden = true;
-      S.KINDS.forEach(function (k) { menu.appendChild(button(plain(k.key), 'btn-secondary small', function () { addPart(k.key); })); });
-      li.appendChild(open); li.appendChild(menu);
-      return li;
+    // A part's menu: the only way to move or delete one on a touch screen.
+    function rowMenu(s, i) {
+      var wrap = el('span', 'run-menu-wrap');
+      var b = button('', 'plan-icon-button run-menu', function () {
+        var old = wrap.querySelector('.run-menu-list');
+        if (old) { old.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+        var m = el('div', 'plan-menu run-menu-list'); m.setAttribute('role', 'menu');
+        function item(label, icon, on, off) {
+          var x = button('', 'plan-menu-item', function () { m.remove(); b.setAttribute('aria-expanded', 'false'); on(); });
+          x.setAttribute('role', 'menuitem'); x.disabled = !!off;
+          var ic = el('span', 'plan-row-icon'); ic.appendChild(window.UI.icon(icon)); x.appendChild(ic);
+          var t = el('span', 'plan-row-text'); t.appendChild(el('span', 'plan-row-title', label)); x.appendChild(t);
+          m.appendChild(x);
+        }
+        item('Move up', 'arrow-up', function () { move(i, -1, true); }, i === 0);
+        item('Move down', 'arrow-down', function () { move(i, 1, true); }, i === scenes.length - 1);
+        item('Delete this part', 'trash', function () { confirmRemove(s); });
+        wrap.appendChild(m);
+        b.setAttribute('aria-expanded', 'true');
+        var first = m.querySelector('button:not(:disabled)'); if (first) first.focus();
+        function close(e) { if (e && e.type === 'click' && wrap.contains(e.target)) return; m.remove(); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', close, true); }
+        setTimeout(function () { document.addEventListener('click', close, true); });
+        m.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); b.focus(); } });
+      });
+      b.appendChild(window.UI.icon('dots-three'));
+      b.setAttribute('aria-label', 'Part ' + (i + 1) + ': ' + s.title);
+      b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false');
+      wrap.appendChild(b);
+      return wrap;
     }
+    function confirmRemove(s) {
+      window.UI.confirm({ title: 'Delete ' + s.title + '?', body: 'It comes out of this session’s plan.', action: 'Delete part' }).then(function (yes) { if (yes) remove(s); });
+    }
+
+    // Add a part: every kind with what happens in the room, then the ways to
+    // start from a plan that already exists.
+    function openPicker(anchor) {
+      var old = box.querySelector('.run-picker');
+      if (old) { old.remove(); return; }
+      var menu = el('div', 'plan-menu run-picker'); menu.setAttribute('role', 'menu');
+      function item(icon, fam, title, line, on) {
+        var b = el('button', 'plan-menu-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
+        b.style.setProperty('--fam', 'var(--fam-' + fam + ')');
+        var ic = el('span', 'plan-row-icon'); ic.appendChild(window.UI.icon(icon)); b.appendChild(ic);
+        var t = el('span', 'plan-row-text'); t.appendChild(el('span', 'plan-row-title', title)); if (line) t.appendChild(el('span', 'plan-row-sub', line)); b.appendChild(t);
+        b.addEventListener('click', function () { close(); on(); });
+        menu.appendChild(b);
+      }
+      S.KINDS.forEach(function (k) { item(k.icon, k.fam, k.name, k.what, function () { addPart(k.key); }); });
+      var starters = [];
+      var C = window.CurriculumLib, week = C && cohort.schedule !== 'custom' ? C.weekOf(session.number) : null;
+      if (!scenes.length) {
+        if (week != null && window.CurriculumSeed) starters.push(['Start from the course’s plan', C.startLabel(week), startPlan]);
+        if (cohort.schedule !== 'custom') starters.push(['Start from the five parts', 'Arrive, show, write, and check.', startDefault]);
+        var from = S.copySource(opts.sessions, session, withScenes);
+        if (from) starters.push(['Copy ' + (cohort.schedule === 'custom' ? 'session ' : 'week ') + from.number + '’s plan', 'Every part, with its slides and your notes.', function () { copyFrom(from); }]);
+      }
+      if (starters.length) {
+        menu.appendChild(el('hr', 'run-picker-rule'));
+        starters.forEach(function (x) { item('copy', 'say', x[0], x[1], x[2]); });
+      }
+      anchor.after(menu);
+      var firstItem = menu.querySelector('button'); if (firstItem) firstItem.focus();
+      anchor.setAttribute('aria-expanded', 'true');
+      function close(e) {
+        if (e && e.type === 'click' && (menu.contains(e.target) || anchor.contains(e.target))) return;
+        menu.remove(); anchor.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', close, true);
+      }
+      setTimeout(function () { document.addEventListener('click', close, true); });
+      menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); anchor.focus(); } });
+    }
+    var MINUTES = { talk: 5, question: 4, vote: 8, design: 10, site: 5, model: 10, card: 5, clock: 5, workbook: 10, video: 5, rooms: 10, presenter: 5, reflection: 5, 'break': 5 };
     function addPart(k) {
       // A new part starts empty: its words are the leader's, and the form's
       // hints say what each box is for (BUILDER-LOOP B8).
       var raw = k === 'rooms' ? { room_scenes: [{ title: 'Talk it over', minutes: 5 }] } : {};
-      var row = { cohort_id: cohort.id, session_id: session.id, position: nextPosition(), kind: k, title: plain(k), minutes: 5, body: null, config: S.cleanConfig(k, raw) };
+      var row = { cohort_id: cohort.id, session_id: session.id, position: nextPosition(), kind: k, title: plain(k), minutes: MINUTES[k] || 5, body: null, config: S.cleanConfig(k, raw) };
       say('Adding…');
-      db.from('scenes').insert(row).select('id').single().then(function (r) {
-        if (r.error) { say('Not added: ' + r.error.message); return; }
-        say('');
-        return load().then(function () { opts.go(r.data.id); });
+      // A workbook part is its own workbook, made with it, which the leader
+      // writes on the workbook's page (the same editor as any workbook).
+      var made = k === 'workbook'
+        ? db.from('workbooks').insert({ cohort_id: cohort.id, session_id: session.id, kind: 'individual', position: Math.min(scenes.filter(function (x) { return x.kind === 'workbook'; }).length, 99), title: row.title, blocks: [] }).select('id').single()
+        : Promise.resolve(null);
+      made.then(function (w) {
+        if (w && w.error) { say('Not added: ' + w.error.message); return; }
+        if (w) row.config = Object.assign({}, row.config, { workbooks: [w.data.id] });
+        return db.from('scenes').insert(row).select('id').single().then(function (r) {
+          if (r.error) { if (w) db.from('workbooks').delete().eq('id', w.data.id).then(function () {}); say('Not added: ' + r.error.message); return; }
+          say('');
+          return load().then(function () { opts.go(r.data.id); });
+        });
       });
     }
 
@@ -288,8 +372,10 @@
         return l;
       }
       var kindSel = el('select'); kindSel.name = 'kind';
-      S.KINDS.forEach(function (k) { var o = el('option', null, plain(k.key)); o.value = k.key; kindSel.appendChild(o); });
+      // A workbook is made with its part, so a part becomes one only by being added as one.
+      S.KINDS.forEach(function (k) { if (k.key === 'workbook' && (!s || s.kind !== 'workbook')) return; var o = el('option', null, plain(k.key)); o.value = k.key; kindSel.appendChild(o); });
       kindSel.value = s ? s.kind : 'talk';
+      kindSel.disabled = !!(s && s.kind === 'workbook');
       var kl = field('Activity', kindSel);
       var title = el('input'); title.name = 'title'; title.maxLength = 120; title.required = true; title.value = s ? s.title : '';
       var titleL = field('Title', title);
@@ -303,6 +389,34 @@
       var promptL = field('Prompt', prompt);
       var options = el('textarea'); options.name = 'options'; options.rows = 3; options.value = (c.options || []).join('\n');
       var optionsL = field('Choices', options, 'One per line, two to eight. Leave empty for an answer in their own words.');
+      // The kinds Build a session edits too use its own editors (PartFields),
+      // on a plain part that is read back into the scene when it saves.
+      var pp = { kind: s ? s.kind : 'talk', title: s ? s.title : '', prompt: c.prompt || '', url: (c.show && c.show.url) || '', use: c.use || 'own', together: c.use === 'together', body: (s && s.body) || '' };
+      var sharedBox = el('div', 'part-shared');
+      f.appendChild(sharedBox);
+      var sharedFor = null;
+      function fitShared() {
+        var k = kindSel.value;
+        if (sharedFor === k) return;
+        sharedFor = k; pp.kind = k;
+        sharedBox.replaceChildren();
+        if (window.PartFields && window.PartFields.has(k)) window.PartFields.mount(pp, sharedBox, soon, { keep: function () {}, redraw: function () { drawStage(); } });
+        if (k === 'workbook' && s) workbookBox(sharedBox, c);
+      }
+      // The workbook a Workbook part names is written on its own page, the
+      // site's one workbook editor, which holds everything a Drive session's
+      // workbook does and pictures besides.
+      function workbookBox(box, conf) {
+        var wrap = el('div', 'part-workbook'); box.appendChild(wrap);
+        var id = (conf.workbooks || [])[0];
+        if (!id) { wrap.appendChild(el('p', 'small', 'This part has no workbook.')); return; }
+        db.from('workbooks').select('id, blocks').eq('id', id).maybeSingle().then(function (r) {
+          if (!wrap.isConnected) return;
+          var n = r.data && Array.isArray(r.data.blocks) ? r.data.blocks.length : 0;
+          wrap.appendChild(el('p', 'small', n ? n + (n === 1 ? ' block' : ' blocks') + ' in this workbook.' : 'No questions yet.'));
+          wrap.appendChild(window.UI.link(n ? 'Change the workbook' : 'Write the workbook', '/teach/workbook/?w=' + id, 'btn-secondary'));
+        });
+      }
       var qf = QV && LL && kinds ? QV.fields({ bank: bank }) : null;
       if (qf) {
         qf.fill(LL.questionFields(s && s.kind === 'question' ? c : null));
@@ -425,6 +539,7 @@
         afterL.hidden = k !== 'question';
         rerunL.hidden = k !== 'question' || !earlier.length;
         roomBox.hidden = k !== 'rooms';
+        call.hidden = ['site', 'model', 'vote', 'card', 'clock', 'workbook'].indexOf(k) >= 0;
       }
       call.addEventListener('input', fitCall);
       call.addEventListener('change', fitCall);
@@ -434,7 +549,8 @@
         var k = S.kind(kindSel.value);
         var uses = k ? k.keys : [];
         var asQuestion = !!qf && kindSel.value === 'question';
-        promptL.hidden = uses.indexOf('prompt') === -1 || asQuestion;
+        var sharedKind = !!window.PartFields && window.PartFields.has(kindSel.value);
+        promptL.hidden = uses.indexOf('prompt') === -1 || asQuestion || sharedKind;
         optionsL.hidden = uses.indexOf('options') === -1 || asQuestion;
         if (qf) qf.el.hidden = !asQuestion;
         templateL.hidden = uses.indexOf('template') === -1 && uses.indexOf('board') === -1;
@@ -443,7 +559,8 @@
         videoL.hidden = uses.indexOf('video') === -1;
         promptLabel.textContent = { presenter: 'What each person shows', question: 'The question', rooms: 'What the rooms are for', reflection: 'The closing question' }[kindSel.value] || 'Prompt';
         prompt.placeholder = { presenter: 'Show the part you changed this week', rooms: 'Compare your answers and agree on one', reflection: 'What will you try before next time?' }[kindSel.value] || '';
-        bodyL.hidden = kindSel.value === 'question';
+        bodyL.hidden = kindSel.value === 'question' || kindSel.value === 'card' || kindSel.value === 'clock' || kindSel.value === 'workbook';
+        fitShared();
         fitCall();
       }
       kindSel.addEventListener('change', fitKind);
@@ -578,6 +695,9 @@
       function persist() {
         var k = kindSel.value;
         var raw = { prompt: prompt.value, options: S.optionsFromText(options.value), template: template.value, room_scenes: S.roomScenesFromText(rooms.value), video: videoIn.value, board: board ? board.read(k) : null };
+        if (k === 'vote') raw = { prompt: pp.prompt };
+        if (k === 'model') raw = { use: pp.use };
+        if (k === 'workbook') raw = { workbooks: c.workbooks || [] };
         if (k === 'question' && qf) {
           var qr = qf.read(), parsed = LL.parseQuestion(qr);
           if (parsed.error) { saved(parsed.error); return; }
@@ -585,11 +705,13 @@
         }
         var row = {
           kind: k, title: title.value.trim(), minutes: parseInt(minutes.value, 10),
-          body: k === 'question' ? null : (body.value.trim() || null), config: S.cleanConfig(k, raw)
+          body: k === 'question' || k === 'clock' || k === 'workbook' ? null : ((k === 'card' ? pp.body : body.value).trim() || null), config: S.cleanConfig(k, raw)
         };
         var p = S.problem(row);
         if (p) { saved(p); return; }
-        var cv = callValues(), cp = S.callProblem(cv);
+        var cv = callValues();
+        if (k === 'site' || k === 'model') { cv.show_url = pp.url; cv.show_name = title.value; }
+        var cp = S.callProblem(cv);
         if (cp) { saved(cp); return; }
         row.config = Object.assign(S.callConfig(k, cv), row.config);
         row.goal = goal.value.trim() || null;
@@ -645,6 +767,9 @@
         if (r.error || !r.data.length) { say('Not removed: ' + (r.error ? r.error.message : 'the database refused') + '.'); return; }
         say(s.title + ' is removed.');
         if (DP) DP.forget(db, cohort.id, s.id);
+        // The workbook made with a Workbook part goes with it, unless anyone has answered it.
+        var wid = s.kind === 'workbook' && s.config && (s.config.workbooks || [])[0];
+        if (wid) db.from('workbook_answers').select('block', { count: 'exact', head: true }).eq('workbook_id', wid).then(function (a) { if (!a.error && !a.count) db.from('workbooks').delete().eq('id', wid).then(function () {}); });
         studio = null;
         opts.go(null);
       });

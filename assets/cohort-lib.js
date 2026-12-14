@@ -286,6 +286,48 @@
   // The session's own page, before, during, and after it.
   function sessionUrl(slug, n) { return '/session/?c=' + encodeURIComponent(slug) + '&s=' + Number(n); }
 
+  // What a session's page says about when it is, as one status and at most one
+  // action (SESSION-DESIGN.md, The header). poll: a leader's { id, answers } for
+  // the session's open poll, or a learner's { token } when it waits on them;
+  // answered: the learner has answered it; st: { live, finished } as the page
+  // works them out. Returns { status: [thing, state], at: the start or null,
+  // count: answers so far (0 is left out), action: { label, href, filled } or null }.
+  function whenState(session, cohort, poll, now, leading, answered, st) {
+    st = st || {};
+    var out = { status: ['session', 'planned'], at: null, count: 0, action: null };
+    if (!session) return out;
+    if (session.starts_at) {
+      out.at = new Date(session.starts_at);
+      out.status = ['session', session.mode === 'own' && !st.finished ? 'own' : st.live ? 'live' : st.finished ? 'finished' : /^https:\/\//.test(session.meet_url || '') ? 'ready' : 'planned'];
+      return out;
+    }
+    if (!custom(cohort)) return out;
+    out.status = ['date', 'undecided'];
+    if (leading) {
+      if (!poll) out.action = { label: 'Poll for a time', href: '/teach/times/new/?s=' + session.id, filled: false };
+      else {
+        out.status = ['date', 'polling'];
+        out.count = Math.max(0, Number(poll.answers) || 0);
+        out.action = { label: out.count ? 'Choose a time' : 'Open the poll', href: '/teach/times/poll/?p=' + poll.id, filled: false };
+      }
+      return out;
+    }
+    if (poll && poll.token) {
+      out.status = ['date', 'polling'];
+      if (!answered) out.action = { label: 'Answer the poll', href: '/times/#' + poll.token, filled: true };
+    }
+    return out;
+  }
+  // Join the call is the page's one filled button only from 15 minutes before
+  // the start to the end of the session (SESSION-DESIGN.md, rule 13).
+  function joinFilled(session, cohort, now, live) {
+    if (!session || session.mode === 'own') return false;
+    if (live) return true;
+    if (!session.starts_at) return false;
+    var start = Date.parse(session.starts_at), end = start + (cohort.session_minutes || 60) * 60000, t = now instanceof Date ? now.getTime() : Number(now);
+    return t >= start - 15 * 60000 && t < end;
+  }
+
   // A session's own words before it (sessions.before, often brought from
   // Course Builder) as blocks the page builds with text nodes, never HTML:
   // paragraphs, lists, bold, italic, and https links.
@@ -347,7 +389,7 @@
     welcome: welcome, blocks: blocks, sessionName: sessionName, sessionTitle: sessionTitle, sessionUrl: sessionUrl,
     setupSteps: setupSteps, isReady: isReady, notReadyFacts: notReadyFacts, readinessWindow: readinessWindow, readinessFor: readinessFor, LISTING: LISTING, agenda: agenda, partNow: partNow, stagesForWeek: stagesForWeek, stagesShownAt: stagesShownAt, stageFile: stageFile,
     readyBar: readyBar, readinessText: readinessText, seenText: seenText, canConfirm: canConfirm, partnersOf: partnersOf,
-    currentAndNext: currentAndNext, commitLine: commitLine, ago: ago, repoPath: repoPath, PARTS: PARTS
+    whenState: whenState, joinFilled: joinFilled, currentAndNext: currentAndNext, commitLine: commitLine, ago: ago, repoPath: repoPath, PARTS: PARTS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.CohortLib = lib;

@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=202612141k8u">
+  <link rel="stylesheet" href="/assets/site.css?v=2026121489y4">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -38,7 +38,7 @@
     })();
   </script>
   <script src="/assets/site.js?v=20261214eg66" defer></script>
-  <script src="/assets/ui.js?v=202612141hkv" defer></script>
+  <script src="/assets/ui.js?v=202612141w8v" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -86,23 +86,30 @@
           <header class="page-head session-head">
             <div class="session-head-words">
               <h1 data-title></h1>
-              <form method="post" class="session-rename" data-title-form hidden>
-                <label>Title <input type="text" name="title" maxlength="200"></label>
-                <div class="choices" data-when-fields hidden>
-                  <label class="choice"><input type="radio" name="when" value="poll"><span><b>Not decided yet</b> People choose a time in a poll.</span></label>
-                  <label class="choice"><input type="radio" name="when" value="date"><span><b>On this date</b> <input type="date" name="date" aria-label="The date"> at <input type="time" name="time" aria-label="The start time"></span></label>
-                </div>
-                <label class="ui-switch-row"><input type="checkbox" name="own"> No call: everyone works on their own with this page</label>
-                <p class="hint">A new title is emailed to everyone invited to this session.</p>
-                <div class="actions"><button class="btn-primary small" type="submit">Save</button><button class="btn-secondary small" type="button" data-title-cancel>Cancel</button><span class="ui-inline-status" role="status" data-title-status></span></div>
-                <button class="link-button" type="button" data-remove-session hidden>Delete this session</button>
-              </form>
               <p class="session-meta" data-when></p>
               <p class="lead" data-scope></p>
             </div>
             <div class="actions" data-actions></div>
             <nav class="session-weeks" aria-label="Sessions" data-pager></nav>
           </header>
+          <dialog class="session-change" data-change aria-labelledby="change-head">
+            <form method="post" class="session-rename" data-title-form>
+              <h2 id="change-head">Change this session</h2>
+              <label>Title <input type="text" name="title" maxlength="200"></label>
+              <div class="session-change-field">
+                <div class="ui-field-head"><label for="change-scope">In a sentence</label><span data-vis="cohort"></span></div>
+                <textarea id="change-scope" name="scope" rows="2" maxlength="2000"></textarea>
+              </div>
+              <div class="choices" data-when-fields hidden>
+                <label class="choice"><input type="radio" name="when" value="poll"><span><b>Not decided yet</b> People choose a time in a poll.</span></label>
+                <label class="choice"><input type="radio" name="when" value="date"><span><b>On this date</b> <input type="date" name="date" aria-label="The date"> at <input type="time" name="time" aria-label="The start time"></span></label>
+              </div>
+              <label class="ui-switch-row"><input type="checkbox" name="own"> No call: everyone works on their own with this page</label>
+              <p class="hint">A new title is emailed to everyone invited to this session.</p>
+              <div class="actions"><button class="btn-primary small" type="submit">Save</button><button class="btn-secondary small" type="button" data-title-cancel>Cancel</button><span class="ui-inline-status" role="status" data-title-status></span></div>
+              <div class="actions"><button class="btn-danger small" type="button" data-remove-session hidden>Delete this session</button></div>
+            </form>
+          </dialog>
           <div class="session-views" data-views></div>
 
           <div data-tab="before" hidden>
@@ -116,16 +123,14 @@
               <ul class="session-outcomes-list" data-outcomes></ul>
             </section>
             <form method="post" class="cohort-form session-before-form" data-before-form hidden>
-              <label>Before this session
-                <span class="hint"><span data-vis="cohort"></span></span>
-                <textarea name="before" rows="5" maxlength="20000"></textarea>
-              </label>
+              <div class="ui-field-head"><label for="before-text">Before this session</label><span data-vis="cohort"></span></div>
+              <textarea id="before-text" name="before" rows="5" maxlength="20000"></textarea>
               <fieldset>
-                <legend>Readings and materials</legend>
+                <legend class="ui-field-head"><span>Readings and materials</span><span data-vis="cohort"></span></legend>
                 <div data-readings-edit></div>
               </fieldset>
               <fieldset>
-                <legend>What it practices</legend>
+                <legend class="ui-field-head"><span>What it practices</span><span data-vis="cohort"></span></legend>
                 <div class="choices" data-outcome-checks></div>
                 <p><a class="btn-secondary small" data-outcomes-link>Change the cohort&rsquo;s outcomes</a></p>
               </fieldset>
@@ -150,17 +155,10 @@
             <section class="session-plan" aria-label="The plan">
               <div class="show-box" data-plan></div>
             </section>
-            <section class="session-plan-drive" aria-labelledby="plan-drive-head" data-plan-drive hidden>
-              <h2 id="plan-drive-head">Run it in any call</h2>
-              <p class="actions"><button class="btn-secondary" type="button" data-plan-drive-save>Save to my Drive</button><span class="ui-inline-status" role="status" data-plan-drive-status></span></p>
+            <section class="session-run" aria-labelledby="run-head" data-run hidden>
+              <h2 id="run-head">Run it</h2>
+              <ul class="ui-rows" data-run-rows></ul>
             </section>
-            <form method="post" class="cohort-form session-before-next" data-next-form hidden>
-              <label>Before the next session
-                <span class="hint"><span data-vis="cohort"></span></span>
-                <textarea name="scope" rows="2" maxlength="2000"></textarea>
-              </label>
-              <div class="actions"><button class="btn-secondary" type="submit">Save</button><span class="ui-inline-status" role="status" data-next-status></span></div>
-            </form>
           </div>
 
           <div data-tab="after" hidden>
@@ -169,12 +167,14 @@
               <div class="session-before-text" data-afterwork-text></div>
             </section>
             <form method="post" class="cohort-form" data-afterwork-form hidden>
-              <label>After this session
-                <span class="hint"><span data-vis="cohort"></span></span>
-                <textarea name="after" rows="4" maxlength="20000"></textarea>
-              </label>
+              <div class="ui-field-head"><label for="after-text">After this session</label><span data-vis="cohort"></span></div>
+              <textarea id="after-text" name="after" rows="4" maxlength="20000"></textarea>
               <div class="actions"><button class="btn-secondary" type="submit">Save</button><span class="ui-inline-status" role="status" data-afterwork-status></span></div>
             </form>
+            <section class="session-survey" aria-labelledby="survey-head" data-survey-row hidden>
+              <div class="ui-field-head"><h2 id="survey-head">Survey</h2><span data-vis="unnamed"></span></div>
+              <ul class="ui-rows" data-survey-rows></ul>
+            </section>
             <section class="session-after" aria-label="What happened">
               <div data-story></div>
             </section>
@@ -185,13 +185,12 @@
             <section class="session-after session-rooms-report" aria-labelledby="rooms-report-head" data-rooms-report hidden></section>
             <section class="session-after session-moments" aria-labelledby="moments-head" data-moments hidden></section>
             <section class="session-after" aria-label="What came of it" data-after-leading>
-              <p class="ui-meta-line"><span data-vis="staff"></span></p>
+              <div class="ui-field-head"><h2>Answers and what I heard</h2><span data-vis="staff"></span></div>
               <div data-after-answers></div>
               <form method="post" class="cohort-form" data-heard-form>
-                <label>What I heard, and what changes
-                  <span class="hint"><span data-vis="cohort"></span> Shown as people arrive next session.</span>
-                  <textarea name="heard" rows="4" maxlength="2000"></textarea>
-                </label>
+                <div class="ui-field-head"><label for="heard-text">What I heard, and what changes</label><span data-vis="cohort"></span></div>
+                <p class="hint">Shown as people arrive next session.</p>
+                <textarea id="heard-text" name="heard" rows="4" maxlength="2000"></textarea>
                 <div class="actions"><button class="btn-secondary" type="submit">Save</button><span class="ui-inline-status" role="status" data-heard-message></span></div>
               </form>
               <details class="session-recording-link">
@@ -223,7 +222,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/panel-controls.js?v=202612141rvn" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
-  <script src="/assets/cohort-lib.js?v=20261214104h" defer></script>
+  <script src="/assets/cohort-lib.js?v=20261214i98d" defer></script>
   <script src="/assets/live-lib.js?v=20261209f4" defer></script>
   <script src="/assets/question-view.js?v=20261212u2" defer></script>
   <script src="/assets/board-lib.js?v=20261209m" defer></script>
@@ -240,7 +239,7 @@
   <script src="/assets/teach-lib.js?v=20261214x62y" defer></script>
   <script src="/assets/curriculum-lib.js?v=20261209h1b" defer></script>
   <script src="/assets/curriculum-seed.js?v=20261107a" defer></script>
-  <script src="/assets/show-builder.js?v=20261208b" defer></script>
+  <script src="/assets/show-builder.js?v=20261214qj0a" defer></script>
   <script src="/assets/cohort-nav.js?v=20261214mpgb" defer></script>
   <script src="/assets/record-lib.js?v=20261204rr" defer></script>
   <script src="/assets/react-lib.js?v=20261107a" defer></script>
@@ -259,7 +258,7 @@
   <script src="/assets/model-picker.js?v=20261209zb" defer></script>
   <script src="/assets/delete-lib.js?v=20261215a" defer></script>
   <script src="/assets/delete-flow.js?v=20261215a" defer></script>
-  <script src="/assets/session.js?v=202612145ax0" defer></script>
+  <script src="/assets/session.js?v=2026121428p2" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">

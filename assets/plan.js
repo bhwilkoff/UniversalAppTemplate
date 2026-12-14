@@ -777,6 +777,7 @@
   }
 
   function partFields(p, box, changed) {
+    if (window.PartFields && window.PartFields.has(p.kind)) return window.PartFields.mount(p, box, changed, { keep: keep, redraw: draw, kindName: K.model.name });
     function t(label, key, max, opt) { box.appendChild(field(label, text(p[key], max, function (v) { p[key] = v; changed(); }, opt))); }
     if (p.kind === 'question') {
       t('What everyone answers', 'prompt', 500, { long: true, rows: 2, placeholder: 'What surprised you most?' });
@@ -867,23 +868,10 @@
       }
       how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; if (p.ask === 'scale' && !p.points) p.points = 5; fit(); keep(); changed(); });
       fit();
-    } else if (p.kind === 'vote') {
-      t('What people propose', 'prompt', 300, { long: true, rows: 2, placeholder: 'What should we try next?' });
-    } else if (p.kind === 'site') {
-      t('Website', 'url', 2000, { type: 'url', placeholder: 'https://' });
-      var warn = el('p', 'plan-warn'); warn.setAttribute('data-plan-site-warn', ''); warn.setAttribute('role', 'status');
-      box.appendChild(warn);
-      box.addEventListener('input', function () { warn.textContent = ''; });
-    } else if (p.kind === 'card') {
-      t('What everyone sees', 'body', 400, { long: true, rows: 3, placeholder: 'Pair up and compare your first drafts' });
     } else if (p.kind === 'clock') {
       var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = p.minutes || 5;
       m.addEventListener('input', function () { p.minutes = Number(m.value); keep(); changed(); });
       box.appendChild(field('Minutes', m, 'plan-field-short'));
-    } else if (p.kind === 'model') {
-      // The picker holds its own choice of who moves the model (ModelModes).
-      var pick = el('div', 'plan-model-pick'); box.appendChild(pick);
-      if (window.ModelPicker) window.ModelPicker.mount(pick, { use: p.use, together: p.together === true, current: p.url, how: function (u) { modelUse(p, u); keep(); changed(); draw(); }, send: function (mm) { p.url = mm.url; if (!p.title || p.title === K.model.name) p.title = mm.name; modelUse(p, mm.use); keep(); changed(); draw(); } });
     } else if (p.kind === 'workbook') {
       workbookFields(p, box, changed);
     } else if (p.kind === 'groups') {

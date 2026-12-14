@@ -151,6 +151,16 @@
     li.appendChild(side);
     return li;
   }
+  // A field's label with who will see the answer, as a marker beside it
+  // (DESIGN-KIT.md, Field): the label at the start, the marker at the end.
+  function fieldHead(label, audience, forId) {
+    var head = el('div', 'ui-field-head');
+    var l = el('label', null, label);
+    if (forId) l.setAttribute('for', forId);
+    head.appendChild(l);
+    if (audience) head.appendChild(visibility(audience));
+    return head;
+  }
   function rows() { return el('ul', 'ui-rows'); }
   function empty(text, action) {
     var d = el('div', 'ui-empty');
@@ -415,7 +425,7 @@
 
   root.UI = {
     el: el, icon: icon, status: status, visibility: visibility, facts: facts, count: count, tag: tag,
-    row: row, rows: rows, editRows: editRows, empty: empty, disclosure: disclosure, button: button, link: link,
+    fieldHead: fieldHead, row: row, rows: rows, editRows: editRows, empty: empty, disclosure: disclosure, button: button, link: link,
     say: say, confirm: confirm, confirmStep: confirmStep, gate: gate, skeleton: skeleton, tabs: tabs, hydrate: hydrate,
     STATUS: STATUS, AUDIENCES: AUDIENCES, GATES: GATES
   };

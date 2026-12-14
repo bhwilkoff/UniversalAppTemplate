@@ -232,7 +232,24 @@
     function clockPart() { return room && room.on && room.clock ? { key: 'clock', name: room.clock.label || '', endsAt: room.clock.endsAt } : null; }
     function stance() { return stancesOpen() ? Object.assign({ open: true }, room.stance || {}) : null; }
 
-    return { state: function () { return room; }, you: function () { return you; }, send: send, showing: showing, takeDown: takeDown,
+    // A part of a kind a Live presentation also runs (a website, a model,
+    // instructions, a timer, Propose and vote) goes up on the stage when the
+    // leader arrives at it, through the same messages (SessionPlan.messages),
+    // so a cohort session and a Drive session run alike.
+    function runPart(scene) {
+      var SP = window.SessionPlan, SC = window.ScenePart;
+      if (!o.teaching || !SP || !SC || !scene || ['vote', 'site', 'model', 'card', 'clock'].indexOf(scene.kind) < 0) return;
+      var p = SC.partOf(scene, []), msgs = p ? SP.messages(p, scene.id) : [];
+      if (!msgs.length) return;
+      var m = msgs[0];
+      if (m.t !== 'site') return msgs.forEach(send);
+      fetch(window.MEET_ADDON.rooms + '/frame?url=' + encodeURIComponent(m.url)).then(function (r) { return r.json(); }).then(function (c) {
+        if (c.ok) send(Object.assign({}, m, { url: c.url || m.url }));
+        else if (c.why === 'refuses' && c.zoom) send(Object.assign({}, m, { tab: true }));
+      }, function () {});
+    }
+
+    return { runPart: runPart, state: function () { return room; }, you: function () { return you; }, send: send, showing: showing, takeDown: takeDown,
       siteTool: siteTool, modelTool: modelTool, clockTool: clockTool, voteTool: voteTool, learnerNow: learnerNow, stanceRow: stanceRow, stancesOpen: stancesOpen, setStances: setStances, mineStance: function () { return mineStance; },
       view: view, clockPart: clockPart, stance: stance, close: function () { client.close(); } };
   }

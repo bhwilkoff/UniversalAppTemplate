@@ -2509,7 +2509,9 @@
       // A website or Propose and vote from the part before comes down, so the
       // new part shows its own plan (seen in a test call after Week 2).
       if (S.teaching && S.shownKey && S.svc && S.svc.showing && S.svc.showing()) S.svc.takeDown();
+      var arrived = S.shownKey;
       S.shownKey = key;
+      if (arrived && S.teaching && S.svc && S.svc.runPart) (function (np) { if (np && np.own) S.svc.runPart({ id: np.key, kind: np.kind, title: np.name, minutes: np.minutes, body: np.what, config: np.config || {} }); })(partNow());
       setTimeout(showNow, 300);
       setTimeout(showNow, 1500);
     }
