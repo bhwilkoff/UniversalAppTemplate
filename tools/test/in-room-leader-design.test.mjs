@@ -127,3 +127,85 @@ test('Meet and Zoom keep today\'s bar: without live the old words stand', () => 
   const s = RL.nextStep({ on: true, show: 'card' }, { stageOn: true, planned: true, partKind: 'card', planNext: null });
   assert.equal(s.label, 'Last part');
 });
+
+// ---- the controls, drawn in node against the real panel ----
+import { readFileSync } from 'node:fs';
+import { openRoomHost } from './fixtures/open-room-harness.mjs';
+const Merge = createRequire(import.meta.url)('../../assets/session-merge.js');
+const PLAN = Merge.planOf(JSON.parse(readFileSync(new URL('./fixtures/all-parts-plan.json', import.meta.url), 'utf8')));
+async function lead(o) {
+  const h = openRoomHost(Object.assign({ inperson: true, noStages: true, guest: true, inRoom: true, key: 'k'.repeat(32), ready: PLAN }, o || {}));
+  await h.advance(500);
+  return h;
+}
+const bar = (h) => h.root.querySelector('.p2-next');
+const barLabel = (h) => bar(h).getAttribute('aria-label');
+const labelFor = (h, n) => { const id = n.getAttribute('id'); return !!(n.getAttribute('aria-label') || (id && h.root.querySelectorAll('label').some((l) => l.getAttribute('for') === id && l.textContent.trim()))); };
+const fields = (h) => h.root.querySelectorAll('input, textarea, select').filter((n) => n.getAttribute('type') !== 'hidden' && n.getClientRects().length);
+
+test('L1 and L2: the step line and the one filled button, from Start to Wrap up', async () => {
+  const h = await lead();
+  assert.equal(h.root.querySelector('.p2-step').textContent, '24 parts · Not started');
+  assert.equal(barLabel(h), 'Start: Instructions');
+  for (let i = 0; i < 400 && !/^Wrap up/.test(barLabel(h)); i++) {
+    assert.equal(h.root.querySelectorAll('.ctl-primary').length, 1, 'one filled button at ' + barLabel(h));
+    await h.press(barLabel(h));
+    await h.advance(200);
+  }
+  assert.equal(barLabel(h), 'Wrap up: Recap and end');
+  await h.press('Wrap up: Recap and end');
+  assert.equal(h.root.querySelector('.p2-step').textContent, 'After part 24 of 24');
+  assert.equal(h.root.querySelector('.p2-title').textContent, 'Wrap up');
+  assert.equal(barLabel(h), 'End Live presentation: Ends it for everyone');
+  await h.press('Back');
+  assert.match(h.root.querySelector('.p2-step').textContent, /^Part 24 of 24/);
+});
+
+test('L8: Show the code is on every tab, sends code, flips with no reload, and Next puts it away', async () => {
+  const h = await lead();
+  const btn = () => h.root.querySelector('.p2-code');
+  assert.ok(btn() && !btn().hidden, 'before the start');
+  await h.press('Show the code');
+  assert.deepEqual(h.relay.sent.filter((m) => m.t === 'code'), [{ t: 'code', on: true }]);
+  assert.equal(btn().getAttribute('aria-pressed'), 'true');
+  assert.match(btn().textContent, /Hide the code/);
+  for (const name of ['Tools', 'People']) { h.root.querySelectorAll('[role="tab"]').find((b) => b.textContent.trim() === name).click(); await h.advance(200); assert.ok(!btn().hidden, name); }
+  h.root.querySelectorAll('[role="tab"]').find((b) => b.textContent.trim() === 'Session').click(); await h.advance(200);
+  await h.press(barLabel(h));
+  assert.ok(h.relay.sent.some((m) => m.t === 'code' && m.on === false), 'Next sends the code away');
+  assert.equal(btn().getAttribute('aria-pressed'), 'false');
+});
+
+test('L4 and L6: a fresh Session tab draws none of the Tools moves, and every field has a visible label', async () => {
+  const h = await lead();
+  await h.press('Start: Instructions');
+  const text = h.root.querySelector('[data-pane="now"]').textContent;
+  for (const w of ['People per group', 'What to photograph', 'Agree and disagree', 'Minutes']) assert.ok(!text.includes(w), w + ' is not on Session');
+  assert.equal(h.root.querySelectorAll('.open-live-tools, .ctl-switch, .ctl-numfield').filter((n) => n.getClientRects().length).length, 0, 'no start form and no switch on Session');
+  assert.deepEqual(fields(h).filter((n) => !labelFor(h, n)), [], 'Session');
+  h.root.querySelectorAll('[role="tab"]').find((b) => b.textContent.trim() === 'Tools').click(); await h.advance(300);
+  assert.ok(fields(h).length >= 1, 'the neighbor prompt is drawn');
+  assert.deepEqual(fields(h).filter((n) => !labelFor(h, n)), [], 'Tools');
+  // Negative control: a field with a placeholder only has no name.
+  const bare = h.w.document.createElement('input'); bare.setAttribute('placeholder', 'Minutes');
+  assert.equal(labelFor(h, bare), false);
+});
+
+test('L4: Look up runs as a row on Session with Phones back, and goes when it is turned off', async () => {
+  const h = await lead();
+  await h.press('Start: Instructions');
+  await h.press('Look up');
+  assert.ok(h.root.querySelector('.pc-runrow'), 'the running row');
+  assert.match(h.text(), /Phones are calm/);
+  await h.press('Phones back');
+  assert.equal(h.root.querySelector('.pc-runrow'), null);
+});
+
+test('Meet and Zoom are unchanged: no Now card, no code button, no live class, and the old bar', async () => {
+  const h = openRoomHost({ guest: true, ready: PLAN, inperson: false, noStages: true });
+  await h.advance(500);
+  assert.equal(h.root.querySelector('.pc-now'), null);
+  assert.ok(!h.root.querySelector('.p2-code') || h.root.querySelector('.p2-code').hidden);
+  assert.ok(!h.root.classList.contains('is-live-lead'));
+  assert.match(barLabel(h), /Open the main stage/);
+});

@@ -198,7 +198,7 @@ test('in person, reactions and stances are off until the leader turns them on, o
   lead.relay.lead({ t: 'start', title: 'Demo', inperson: true });
   await lead.advance(100);
   const src = read('assets/open-room.js');
-  assert.match(src, /'Turn on Agree and Disagree'/);
+  assert.match(src, /label: 'Agree and disagree', on: sOn/);
   assert.equal(lead.relay.room.stancesOpen, undefined, 'off by default in the room itself');
   assert.equal(lead.RL.publicRoom(lead.relay.room, { people: [], count: 0, hostHere: true, stages: [] }, 0).stancesOpen, false);
 });

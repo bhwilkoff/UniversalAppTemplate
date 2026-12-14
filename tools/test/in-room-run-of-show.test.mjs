@@ -50,7 +50,15 @@ async function drive(h, max) {
   return steps;
 }
 // The part a step's label names: Start: and Next: followed by a part's own title.
-const partOf = (label) => { const m = /^(?:Start|Next): (.+)$/.exec(label); return m ? PARTS.findIndex((p) => p.title === m[1]) : -1; };
+// A Live presentation's second line says the kind first ("Slides: Plain slides") unless the title is the kind word.
+const partOf = (label) => {
+  const m = /^(?:Start|Next): (.+)$/.exec(label);
+  if (!m) return -1;
+  let i = PARTS.findIndex((p) => p.title === m[1]);
+  if (i < 0) i = PARTS.findIndex((p) => m[1] === K.kindWord(p) + ': ' + p.title);
+  return i;
+};
+const WRAP = /^(Wrap up|End Live presentation|End now|End and erase)/;
 
 test('the session is the 24 parts of the checked-in file, read as the plan page reads it', () => {
   assert.equal(PARTS.length, 24);
@@ -60,13 +68,17 @@ test('the session is the 24 parts of the checked-in file, read as the plan page 
 test('before the first part the bar says Start with the first part and its kind, and the stage line is the projector', async () => {
   const h = await leaderOn();
   assert.equal(labelOf(h), 'Start: Instructions');
+  assert.equal(h.root.querySelector('.p2-step').textContent, '24 parts \u00b7 Not started');
   const b = nextBtn(h);
   assert.equal(b.querySelector('.ctl-label').firstChild.textContent, 'Start');
   assert.ok(b.querySelector('.p2-next-sub svg'), 'the kind’s icon is beside the part’s name');
   assert.ok(!/Open the main stage|Stage: closed/.test(h.text()), 'no call-era words');
-  assert.match(h.root.querySelector('.p2-stage').textContent, /Projector: not connected/);
-  h.relay.projectors = 1; h.relay.flush(); await h.advance(300);
-  assert.match(h.root.querySelector('.p2-stage').textContent, /Projector: the welcome/);
+  assert.ok(h.root.querySelector('.p2-stage').hidden, 'the projector is a fact in the Now card, not a line in the header');
+  const fact = () => h.root.querySelector('.pc-before, .pc-now') && h.text();
+  assert.match(h.text(), /Projector/);
+  assert.match(h.text(), /Not connected/);
+  h.relay.projectors = 1; h.relay.flush(); await h.advance(2200);
+  assert.match(h.text(), /Connected/);
   assert.ok(!nextBtn(h).disabled, 'a missing projector never blocks stepping');
 });
 
@@ -75,10 +87,11 @@ test('Next steps through all 24 parts, then stops at the last; the label names e
   const steps = await drive(h, 400);
   const reached = steps.map((s) => partOf(s.label)).filter((i) => i >= 0);
   assert.deepEqual(reached, PARTS.map((_, i) => i), 'every part, once, in order');
-  assert.equal(steps.filter((s) => s.sent.length === 0).length, 0, 'no press is silent');
+  assert.deepEqual(steps.filter((s) => s.sent.length === 0).map((s) => s.label.split(':')[0]), ['Wrap up', 'End Live presentation'], 'only the last two presses are the controls alone');
   assert.ok(steps.every((s) => !/Open the main stage/.test(s.label)));
-  assert.equal(nextBtn(h).disabled, true, 'the last part ends the bar');
-  assert.match(labelOf(h), /Last part/);
+  const last = steps[steps.length - 1];
+  assert.match(last.label, /^End now/);
+  assert.ok(last.sent.some((m) => m.t === 'end'), 'the second press ends it for everyone');
 });
 
 test('negative control: the call-era button reaches no part', async () => {
@@ -126,6 +139,7 @@ test('replayed in the real Worker: the projector and two phones get each part, n
     if (at >= 0) part = at;
     const p = PARTS[part];
     // Every device is told something on every step, and the projector's view is the part's.
+    if (WRAP.test(s.label)) continue;
     [proj, ana, bo].forEach((ws, i) => assert.ok(ws.got.length > marks[i], 'a silent step: ' + s.label + ' for device ' + i));
     const view = (ws, i) => rooms(ws, marks[i]).pop();
     const pv = view(proj, 0), av = view(ana, 1), bv = view(bo, 2);
@@ -159,11 +173,11 @@ test('Back returns to the part before, and a row in the run of show goes to its 
   const h = await leaderOn();
   await h.press('Start: Instructions');
   await h.press('Next: Timer');
-  await h.press('Next: Plain slides');
+  await h.press('Next: Slides: Plain slides');
   assert.equal(h.root.querySelector('[aria-label="Back"]').hidden, false);
   await h.press('Back');
   assert.ok(h.relay.room.clock && h.relay.room.clock.label === 'Timer', 'Back from the first slide of a part runs the part before');
-  assert.equal(labelOf(h), 'Next: Plain slides');
+  assert.equal(labelOf(h), 'Next: Slides: Plain slides');
   // The run of show: one press on a row.
   const row = h.root.querySelectorAll('.pc-row-btn').find((b) => /Put in order/.test(b.getAttribute('aria-label')));
   assert.ok(row, 'the row for Put in order');
@@ -171,7 +185,7 @@ test('Back returns to the part before, and a row in the run of show goes to its 
   assert.equal(h.relay.room.question.kind, 'rank');
   const rows = h.root.querySelectorAll('.pc-row');
   const now = rows.filter((li) => li.classList.contains('is-now'));
-  assert.equal(now.length, 1);
+  assert.equal(new Set(now.map((li) => li.querySelector('.pc-row-btn').getAttribute('aria-label'))).size, 1, 'one part is on now (the fold of every part repeats its row)');
   assert.equal(now[0].querySelector('.pc-row-btn').getAttribute('aria-current'), 'step');
   assert.ok(now[0].querySelector('.pc-row-n svg'), 'the current part is marked with a shape, not color alone');
   assert.match(now[0].querySelector('.pc-row-btn').getAttribute('aria-label'), /on now/);

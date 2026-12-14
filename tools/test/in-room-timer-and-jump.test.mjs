@@ -9,6 +9,7 @@ import { roomsWorker, keyPair } from './fixtures/rooms-worker-harness.mjs';
 const require = createRequire(import.meta.url);
 const Merge = require('../../assets/session-merge.js');
 const R = require('../../assets/room-lib.js');
+const K = require('../../assets/part-card-lib.js');
 const A = require('../../assets/addon-lib.js');
 const FILE = JSON.parse(readFileSync(new URL('./fixtures/all-parts-plan.json', import.meta.url), 'utf8'));
 const SESSION = Merge.planOf(FILE);
@@ -25,7 +26,9 @@ async function leaderOn(opts) {
 }
 const rowFor = (h, title) => h.root.querySelectorAll('.pc-row-btn').find((b) => new RegExp(', ' + title + '(, done|, on now)?(\\. Go to it)?$').test(b.getAttribute('aria-label')));
 const tap = async (h, title) => { const b = rowFor(h, title); assert.ok(b, 'a row for ' + title); b.click(); await h.advance(300); };
-const nowRows = (h) => h.root.querySelectorAll('.pc-row').filter((li) => li.classList.contains('is-now'));
+// The run of show repeats its rows inside the fold of every part, so one part on now is one distinct row.
+const nowRows = (h) => { const seen = new Set(); return h.root.querySelectorAll('.pc-row').filter((li) => li.classList.contains('is-now')).filter((li) => { const k = li.querySelector('.pc-row-btn').getAttribute('aria-label'); if (seen.has(k)) return false; seen.add(k); return true; }); };
+const nextOf = (i) => 'Next: ' + K.kindTitle(K.kindWord(PARTS[i]), PARTS[i].title);
 const nextLabel = (h) => { const b = h.root.querySelector('.p2-next'); return b ? (b.getAttribute('aria-label') || b.textContent.trim()) : ''; };
 const idx = (title) => PARTS.findIndex((p) => p.title === title);
 
@@ -103,10 +106,10 @@ for (const [name, from, to] of STATES) {
     if (p.kind === 'talk') assert.equal(h.relay.room.show, 'slides');
     if (p.kind === 'vote') assert.equal(h.relay.room.show, 'board');
     if (p.kind === 'draw') assert.equal(h.relay.room.show, 'draw');
-    if (i + 1 < PARTS.length && p.kind !== 'question' && p.kind !== 'talk') assert.equal(nextLabel(h), 'Next: ' + PARTS[i + 1].title);
+    if (i + 1 < PARTS.length && p.kind !== 'question' && p.kind !== 'talk') assert.equal(nextLabel(h), nextOf(i + 1));
     if (/question/.test(name)) assert.ok(h.relay.sent.slice(mark).some((m) => m.t === 'close'), 'the open question was closed first');
     // Back and Next continue from there.
-    if (i + 1 < PARTS.length && p.kind !== 'question' && p.kind !== 'talk') { await h.press('Next: ' + PARTS[i + 1].title); assert.match(nowRows(h)[0].querySelector('.pc-row-btn').getAttribute('aria-label'), new RegExp(', ' + PARTS[i + 1].title + ', ')); }
+    if (i + 1 < PARTS.length && p.kind !== 'question' && p.kind !== 'talk') { await h.press(nextOf(i + 1)); assert.match(nowRows(h)[0].querySelector('.pc-row-btn').getAttribute('aria-label'), new RegExp(', ' + PARTS[i + 1].title + ', ')); }
   });
 }
 
@@ -138,5 +141,5 @@ test('a tap on a row while a question is open reaches the projector and both pho
 
 test('a room in a call keeps its question before leaving a part with answers coming', () => {
   const src = read('assets/open-room.js');
-  assert.match(src, /if \(room && room\.inperson\) return '';\n\s+var st = \{ open: asking\(\)/, 'only in person is the question skipped');
+  assert.match(src, /if \(room && room\.inperson && !live\) return '';\n\s+var st = \{ open: asking\(\)/, 'a Live presentation asks only while answers are still coming (LEADER-DESIGN.md)');
 });

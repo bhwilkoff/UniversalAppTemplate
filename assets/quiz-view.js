@@ -65,7 +65,7 @@
     key.appendChild(document.createTextNode(' Correct: ' + QL.words(ctx.choices, qz.key) + (qz.why ? '. ' + qz.why : '')));
     card.appendChild(key);
     var live = QL.liveLine(qz.live, ctx.phones);
-    if (live && !qz.shown) {
+    if (live && !qz.shown && !ctx.bare) {
       var lp = el('p', 'quiz-live', live.text), bar = el('span', 'quiz-bar'); bar.style.setProperty('--share', live.share + '%');
       lp.appendChild(bar); card.appendChild(lp);
     }
@@ -73,7 +73,7 @@
     if (sw) { var sp = el('p', 'quiz-sure-wrong'); sp.appendChild(icon('question')); sp.appendChild(document.createTextNode(' ' + sw)); card.appendChild(sp); }
     var steps = QL.steps({ open: q.open, shown: qz.shown, round: q.round, live: qz.live, hasTables: !!ctx.room.tables, board: qz.board, done: (qz.done || []).length > 0 });
     var row = el('div', 'actions quiz-steps');
-    steps.forEach(function (s) {
+    if (!ctx.bare) steps.forEach(function (s) {
       row.appendChild(ctx.btn(s.label, s.primary ? 'primary' : 'outline', function () {
         if (s.id === 'lock') ctx.send({ t: 'close' });
         else if (s.id === 'again') ctx.send({ t: 'again' });
@@ -81,7 +81,7 @@
         else if (s.id === 'board') ctx.send({ t: 'quizBoard', show: qz.board === 'teams' ? null : 'teams' });
       }));
     });
-    if (steps.length) card.appendChild(row);
+    if (steps.length && !ctx.bare) card.appendChild(row);
     var tl = QL.tableLines(qz.tables);
     if (tl.length && (qz.done || []).length) {
       var ul = el('ul', 'quiz-tables');
@@ -267,6 +267,21 @@
     b.appendChild(st);
     return b;
   }
+  // The nicknames in play, each with its points and a way to hide it, names visible to the leader alone.
+  function nickList(sec, ctx) {
+    var qz = ctx.quiz;
+    if (!qz || !qz.nicks || !qz.nicks.length) return false;
+    var ul = el('ul', 'quiz-nicks');
+    qz.nicks.forEach(function (n) {
+      var li = el('li', 'quiz-nick');
+      li.appendChild(el('span', 'quiz-nick-name', (n.hidden ? QL.NICK.guest : n.nick) + (n.name ? ' (' + n.name + ')' : '')));
+      li.appendChild(el('span', 'quiz-nick-pts', n.pts + (n.pts === 1 ? ' point' : ' points')));
+      if (!n.hidden) li.appendChild(ctx.btn('Hide', 'text', function () { ctx.send({ t: 'nickHide', pid: n.pid }); }, { icon: 'eye-slash' }));
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul);
+    return true;
+  }
   // ctx: { quiz (the room's quizHost, or null), send, btn }
   function settings(box, ctx) {
     var qz = ctx.quiz, st = (qz && qz.settings) || {}, sec = el('section', 'quiz-settings');
@@ -276,22 +291,12 @@
     if (st.nicknames) row.appendChild(switchBtn(ctx, 'Show the board', 'list-numbers', !!qz && qz.board === 'nicks', function () { ctx.send({ t: 'quizBoard', show: qz.board === 'nicks' ? null : 'nicks' }); }));
     row.appendChild(switchBtn(ctx, 'How sure?', 'question', st.sure === true, function () { ctx.send({ t: 'quiz', sure: st.sure !== true }); }));
     sec.appendChild(row);
-    if (st.nicknames && qz.nicks && qz.nicks.length) {
-      var ul = el('ul', 'quiz-nicks');
-      qz.nicks.forEach(function (n) {
-        var li = el('li', 'quiz-nick');
-        li.appendChild(el('span', 'quiz-nick-name', (n.hidden ? QL.NICK.guest : n.nick) + (n.name ? ' (' + n.name + ')' : '')));
-        li.appendChild(el('span', 'quiz-nick-pts', n.pts + (n.pts === 1 ? ' point' : ' points')));
-        if (!n.hidden) li.appendChild(ctx.btn('Hide', 'text', function () { ctx.send({ t: 'nickHide', pid: n.pid }); }, { icon: 'eye-slash' }));
-        ul.appendChild(li);
-      });
-      sec.appendChild(ul);
-    }
+    if (st.nicknames) nickList(sec, ctx);
     box.appendChild(sec);
     return true;
   }
 
-  var lib = { nickMoment: nickMoment, nickPause: nickPause, nickResult: nickResult, sureRow: sureRow, settings: settings, askFields: askFields, leaderCard: leaderCard, scoring: scoring, phone: phone, stageMarks: stageMarks, stageBoard: stageBoard };
+  var lib = { nickMoment: nickMoment, nickPause: nickPause, nickResult: nickResult, sureRow: sureRow, settings: settings, nickList: nickList, askFields: askFields, leaderCard: leaderCard, scoring: scoring, phone: phone, stageMarks: stageMarks, stageBoard: stageBoard };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.QuizView = lib;
 })(typeof window !== 'undefined' ? window : globalThis);

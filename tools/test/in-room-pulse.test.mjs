@@ -218,7 +218,7 @@ test('each person’s own reactions, per moment, on Your page from today', () =>
 
 test('the leader’s controls and the projector draw the trace, and the stage sheet follows the projector rules', () => {
   const open = read('assets/open-room.js');
-  assert.match(open, /Show the trace on the projector/); assert.match(open, /t: 'pulseShow', on: true/);
+  assert.match(open, /Show the trace on the projector/); assert.match(open, /t: 'pulseShow', on: v/);
   assert.match(open, /pulse: function \(p\) \{ pulseData = p; paintPulse\(\)/);
   const stage = read('assets/addon-stage.js');
   assert.match(stage, /pulse: function \(p\) \{ pulseData = p; drawPulse\(\); \}/);

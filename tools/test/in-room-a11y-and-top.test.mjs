@@ -146,6 +146,10 @@ function name(n) {
   if (n.tagName === 'INPUT' || n.tagName === 'TEXTAREA' || n.tagName === 'SELECT') {
     const l = n.closest && n.closest('label');
     if (l) return [...l.childNodes].filter((c) => c !== n).map(text).join('').trim();
+    // A label above the field, tied to it by for and id.
+    const doc = n.ownerDocument || (typeof document !== 'undefined' ? document : null), id = n.getAttribute('id');
+    const fl = id && doc && doc.querySelectorAll ? doc.querySelectorAll('label').find((x) => x.getAttribute('for') === id) : null;
+    if (fl) return fl.textContent.trim();
     return '';
   }
   return (n.getAttribute('title') || '').trim();
@@ -223,10 +227,11 @@ test('the leader’s Session screens and the toggles have names, and every icon-
   h.relay.sockets[0].send(JSON.stringify(ASKS[0]));
   await h.advance(300);
   assert.deepEqual(unnamed(h.root, h.visible), [], 'a question open');
-  for (const word of ['Look up', 'Make table groups', 'Recap', 'End Live presentation', 'Ask again']) assert.ok(h.button(word), word);
+  for (const word of ['Look up', 'Reveal answers']) assert.ok(h.button(word), word);
   const tab = h.root.querySelectorAll('[role="tab"], button').find((b) => b.textContent.trim() === 'Tools');
   tab.click();
   await h.advance(300);
+  for (const word of ['Make groups', 'Start']) assert.ok(h.button(word), word);
   assert.deepEqual(unnamed(h.root, h.visible), [], 'Tools');
 });
 
@@ -377,7 +382,7 @@ test('no state is color alone: every pressed control also gets a ring and heavie
   assert.ok(inRoom.some((r) => /open-picks\.is-single \.ctl::before/.test(r.sel)) && inRoom.some((r) => /open-picks\.is-multi \.ctl::before/.test(r.sel)));
   // The checklist is an icon and a word, never only a tint; a table group carries a letter and a shape; a pen has a shape.
   const src = read('assets/open-room.js');
-  assert.match(src, /aria-label', st\[1\] \+ \(st\[2\] \? ', ready' : ', not yet'\)/);
+  assert.match(src, /aria-label', st\[1\] \+ ', ' \+ st\[3\]/);
   assert.match(src, /room-table-shape/);
   assert.match(src, /roomBoardYou|room-board-you/);
   // Negative control: a sheet with only a color for the pressed state has no such rule.

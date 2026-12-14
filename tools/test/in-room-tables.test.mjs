@@ -46,13 +46,14 @@ async function room(names, plain) {
 test('Look up and Turn to your neighbor sit outside the part card, so they show before any question', () => {
   const src = read('assets/open-room.js');
   const host = body(src, 'hostNow');
-  assert.match(host, /if \(room\.inperson\) inRoomMoves\(pane\)/, 'drawn into the pane, not the card’s hidden part');
-  assert.doesNotMatch(host, /inRoomMoves\(part\)/, 'the part is hidden until a part has actions');
-  const moves = body(src, 'inRoomMoves');
-  for (const w of ['Look up', 'Turn to your neighbor', 'tablesControls(box)']) assert.ok(moves.includes(w), w);
+  assert.match(host, /if \(liveLead\(\)\) return hostLive\(pane\)/, 'a Live presentation’s leader has its own Session tab');
+  assert.match(read('assets/part-card-lib.js'), /label: 'Look up'/, 'Look up is on the Now card of every step');
+  const tools = body(src, 'liveTools');
+  for (const w of ['Turn to your neighbor', "tablesControls(c, 'start')"]) assert.ok(tools.includes(w), w);
+  assert.ok(body(src, 'liveRunning').includes("tablesControls(inner, 'running')"), 'groups that run are a row of the Now card');
   assert.ok(!src.includes('pairRow'), 'pairing is no longer drawn in the controls');
   // Negative control: the check does read where it is called.
-  assert.doesNotMatch('if (room.inperson) inRoomMoves(part);', /inRoomMoves\(pane\)/);
+  assert.doesNotMatch("if (room.inperson) inRoomMoves(part);", /liveLead\(\)/);
   // The card hides its part with no actions; so a control inside it would not show from the start.
   assert.match(read('assets/part-card.js'), /part\.hidden = phase === 'before' \|\| !\(acts\.children\.length/);
 });
@@ -60,9 +61,8 @@ test('Look up and Turn to your neighbor sit outside the part card, so they show 
 test('the part card holds no in-person control, so Meet and Zoom panels are as before', () => {
   assert.doesNotMatch(read('assets/part-card.js'), /Look up|neighbor|table groups/i);
   const src = read('assets/open-room.js');
-  const calls = src.match(/inRoomMoves\(/g).length;
-  assert.equal(calls, 2, 'one definition, one call');
-  assert.match(body(src, 'hostNow'), /if \(room\.inperson\)/, 'and the call is behind the in-person flag');
+  assert.ok(!/inRoomMoves/.test(src), 'the old stack of moves is gone');
+  assert.match(body(src, 'liveLead'), /room\.inperson/, 'and every Live control is behind the in-person flag');
 });
 
 // ---- job 2: a phone that pairs offers the controls
@@ -292,7 +292,7 @@ test('the pages draw it: the stage views, the phone card, the leader’s form, a
   const key = /var key = JSON\.stringify\(\[picking,([^\n]*)\]\);\n      if \(key === nowKey\) return;/.exec(src);
   for (const p of ['room.tables', 'myTable', 'tablesLead', 'pairedHere']) assert.ok(key[1].includes(p), 'the signature has ' + p);
   const lead = body(src, 'tablesControls');
-  for (const w of ['Make table groups', 'Send to groups', "'Debrief '", 'Back to groups', 'End table groups', 'RT.MIN', 'RT.sizeOf']) assert.ok(lead.includes(w), w);
+  for (const w of ['Make groups', 'Send to groups', "'Debrief '", 'Back to groups', 'End table groups', 'RT.MIN', 'RT.sizeOf']) assert.ok(lead.includes(w), w);
   assert.doesNotMatch(lead, /Meet|link/i, 'no call, so no links');
   const card = body(src, 'tableCard');
   assert.match(card, /room-table-mark/);

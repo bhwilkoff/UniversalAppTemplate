@@ -55,7 +55,7 @@ const FIELD = /input|textarea|select/;
 
 // Every violation in a style sheet's .in-room rules.
 export function violations(text) {
-  const rules = rulesOf(text).filter((r) => /\.in-room/.test(r.sel));
+  const rules = rulesOf(text).filter((r) => /\.in-room|\.is-live-lead/.test(r.sel));
   const vars = {};
   rules.forEach((r) => Object.entries(r.decls).forEach(([k, v]) => { if (k.startsWith('--')) vars[k] = v; }));
   Object.keys(vars).forEach((k) => { const n = px(vars[k], vars); if (n != null) vars[k] = n + 'px'; });

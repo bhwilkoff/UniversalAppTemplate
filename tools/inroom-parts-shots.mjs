@@ -7,6 +7,7 @@
 //
 //   node tools/inroom-parts-shots.mjs                (every part, two sheets)
 //   OUT=/some/folder node tools/inroom-parts-shots.mjs
+//   LEADER=1 node tools/inroom-parts-shots.mjs       (also the leader's own controls at 390 and 768 wide, and the projector's code view)
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,7 @@ import { keyPair } from './test/fixtures/rooms-worker-harness.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const Merge = require(join(ROOT, 'assets/session-merge.js'));
+const LEADER = process.env.LEADER === '1';
 const OUT = process.env.OUT || join(process.env.TMPDIR || '/tmp', 'inroom-parts');
 const ORIGIN = 'https://humanshaped.org';
 const SESSION = Merge.planOf(JSON.parse(readFileSync(join(ROOT, 'tools/test/fixtures/all-parts-plan.json'), 'utf8')));
@@ -57,21 +59,73 @@ async function snap(tag) {
 }
 log('leader bar before: ' + await label());
 await lead.screenshot({ path: join(OUT, 'leader-before.png') });
+// The leader's own controls (LEADER-DESIGN.md): 390 by 844 as a phone, and the same page at 768 by 1024 for a tablet.
+const leaderShots = [];
+async function lshot(tag, o) {
+  o = o || {};
+  const a = join(OUT, 'lead-' + tag + '.png');
+  await lead.screenshot({ path: a });
+  const shot = { tag, a };
+  if (o.wide) {
+    await lead.setViewportSize({ width: 768, height: 1024 }); await sleep(500);
+    shot.b = join(OUT, 'lead-' + tag + '-768.png'); await lead.screenshot({ path: shot.b });
+    await lead.setViewportSize({ width: 390, height: 844 }); await sleep(400);
+  }
+  leaderShots.push(shot);
+}
+const tabs = async (name) => { await lead.click('.p2-tab:has-text("' + name + '")'); await sleep(500); };
+const MARK = new Set(['card', 'clock', 'question', 'workbook', 'vote']);
+const seenKinds = new Set();
+if (LEADER) { await lshot('A-before', { wide: true }); }
 let part = -1;
 for (let i = 0; i < 500; i++) {
   const lab = await label();
   if (!lab || /\[disabled\]/.test(lab)) { log('end: ' + lab); break; }
+  if (LEADER && /^End Live presentation/.test(lab)) {
+    await lshot('J-wrap', { wide: true });
+    await lead.click('.p2-next'); await sleep(450);
+    await lshot('J-wrap-armed');
+    log('stopped before End now'); break;
+  }
   await lead.click('.p2-next');
   await sleep(450);
-  const m = /^(?:Start|Next): (.+)$/.exec(lab), at = m ? PARTS.findIndex((p) => p.title === m[1]) : -1;
+  const m = /^(?:Start|Next): (.+)$/.exec(lab), at = m ? PARTS.findIndex((p) => p.title === m[1] || m[1].endsWith(': ' + p.title)) : -1;
   if (at >= 0) {
     part = at;
+    if (LEADER) {
+      const k = PARTS[at].kind + (PARTS[at].ask || '');
+      if (!seenKinds.has(k) || at === 6) {
+        seenKinds.add(k);
+        await lshot(String(at + 1).padStart(2, '0') + '-' + PARTS[at].kind + (PARTS[at].ask ? '-' + PARTS[at].ask : ''), { wide: at === 1 || at === 6 });
+        if (at === 6) { await tabs('Tools'); await lshot('D-tools', { wide: true }); await tabs('People'); await lshot('E-people'); await tabs('Session'); }
+      }
+    }
     await snap(String(at + 1).padStart(2, '0') + '-' + PARTS[at].kind + (PARTS[at].ask ? '-' + PARTS[at].ask : ''));
     log((at + 1) + ' ' + PARTS[at].title + '  (bar was: ' + lab + ')');
     if (at === 8) { await lead.screenshot({ path: join(OUT, 'leader-mid.png') }); const run = lead.locator('.pc-run-list').first(); await run.scrollIntoViewIfNeeded(); await run.screenshot({ path: join(OUT, 'leader-run-of-show.png') }); }
   }
 }
 await lead.screenshot({ path: join(OUT, 'leader-end.png') });
+if (LEADER) {
+  // Show the code: the button in the header, and what the projector lays over the part.
+  await lead.click('.p2-code'); await sleep(500); h.W.flush(code); await sleep(700);
+  await lshot('code-on');
+  await proj.screenshot({ path: join(OUT, 'proj-code-1920.png') });
+  await proj.setViewportSize({ width: 1280, height: 720 }); await sleep(500);
+  await proj.screenshot({ path: join(OUT, 'proj-code-1280.png') });
+  await proj.setViewportSize({ width: 1920, height: 1080 });
+  await phone.screenshot({ path: join(OUT, 'phone-while-code-up.png') });
+  await lead.click('.p2-code'); await sleep(400);
+  async function leaderSheet(name, field, w, cols, scale) {
+    const list = leaderShots.filter((x) => x[field]);
+    const html = '<body style="margin:0;background:#888;display:grid;grid-template-columns:repeat(' + cols + ',' + Math.round(w * scale) + 'px);gap:4px">' +
+      list.map((x) => '<figure style="margin:0;position:relative"><img style="width:' + Math.round(w * scale) + 'px;display:block" src="data:image/png;base64,' + readFileSync(x[field]).toString('base64') + '"><figcaption style="position:absolute;left:0;top:0;background:#000c;color:#fff;font:11px sans-serif;padding:1px 3px">' + x.tag + '</figcaption></figure>').join('') + '</body>';
+    const p = await browser.newPage({ viewport: { width: Math.round((w * scale + 4) * cols), height: 400 } });
+    await p.setContent(html); await p.screenshot({ path: join(OUT, name + '.png'), fullPage: true }); await p.close();
+  }
+  await leaderSheet('sheet-leader-390', 'a', 390, 5, 0.8);
+  await leaderSheet('sheet-leader-768', 'b', 768, 3, 0.5);
+}
 
 // Contact sheets.
 async function sheet(name, field, w, hh, cols, scale) {

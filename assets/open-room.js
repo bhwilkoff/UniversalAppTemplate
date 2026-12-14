@@ -68,6 +68,15 @@
     // A Live presentation's first run and its end: the recap the leader reads, the one press that
     // ends it, and what this screen is holding while the room is not yet on its first moment.
     var recapOpen = false, lastRecap = null, endedAsLeader = false, recapRec = null, confirmLive = false, confirmLiveT = null, photosSaved = false, checklistEl = null, checklistList = null, awakeAsked = false;
+    // A Live presentation's last step is Wrap up: a step of the leader's controls alone, kept for this tab (LEADER-DESIGN.md).
+    var wrapping = (function () { try { return sessionStorage.getItem('hs-wrap:' + o.code) === '1'; } catch (e) { return false; } })();
+    function setWrap(on) {
+      wrapping = !!on; confirmLive = false; clearTimeout(confirmLiveT);
+      try { if (wrapping) sessionStorage.setItem('hs-wrap:' + o.code, '1'); else sessionStorage.removeItem('hs-wrap:' + o.code); } catch (e) {}
+      if (wrapping) observe();
+      nowKey = null; drawNow(); drawTop();
+    }
+    function codeAway() { if (room && room.codeUp) send({ t: 'code', on: false }); }
     var myBoard = null, boardsLead = null, gbDrawing = true, gbPaint = null, gbNote = '', gbLeadPaint = [];
     var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, lastWb = null, mine = null, qmine = null, quizLead = null, nickMine = null, sureMine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
@@ -400,16 +409,17 @@
     function keepKey() { return rk ? [rk.keeper.on(), rk.target.kept, rk.target.error, rk.target.file, !!window.MyDrive.held()] : null; }
     // Keep this session's record in the file: visible from the moment the
     // session starts, before its first save a minute in, and all through it.
-    function keepBox(pane) {
+    function keepBox(pane, live) {
       if (!rk) return;
       var t = rk.target, on = rk.keeper.on(), box = el('div', 'open-keep');
       var lab = el('label', 'check open-check'), cb = el('input');
       cb.type = 'checkbox'; cb.checked = on;
       cb.addEventListener('change', function () { setKeep(cb.checked); });
       lab.appendChild(cb); lab.appendChild(el('span', null, IN_ZOOM ? 'Record in Drive' : 'Keep this session’s record in its Drive file'));
+      if (live) lab = null;
       // In Zoom the record switch sits in the session's own bar, so the name, the switch and the menu are one row (audit L6).
       var zoomBar = IN_ZOOM ? pane.querySelector('.open-session-bar') : null;
-      if (zoomBar) zoomBar.insertBefore(lab, zoomBar.children[1] || null); else box.appendChild(lab);
+      if (lab) { if (zoomBar) zoomBar.insertBefore(lab, zoomBar.children[1] || null); else box.appendChild(lab); }
       // Drive keeps the record and Meet says who came (Ben, December 9, 2026:
       // ask for both at once, so every run can record who came).
       // In Zoom the record is Drive's alone (Zoom says who came, not Meet).
@@ -458,6 +468,7 @@
       drawTop(); drawNow(); drawReact();
       if (role === 'host') drawSlides();
       if (F.current() === 'people') drawPeople();
+      if (role === 'host') liveToolsRedraw();
       sendPlace(role);
       watch();
     }
@@ -510,12 +521,13 @@
       var bk = room.breakout, bEnds = bk && R.roomsPhase(bk, Date.now()).phase === 'running' ? bk.endsAt : null;
       var host = isHost(), lclock = R.clockLive(room), left = lclock ? A.timeLeft(lclock.endsAt, Date.now()) : bEnds ? A.timeLeft(bEnds, Date.now()) : null;
       var on = stageUp(), step = host ? stepNow(on) : null, K = window.PartCardLib;
-      var chips = [];
+      var chips = [], live = liveLead();
+      o.root.classList.toggle('is-live-lead', live);
       // The frame is two lines, as in a cohort's panel (One card, one
       // button): the part's title, then where the session is and what the
       // stage holds, which says whether it is open.
       var pnow = plan && plan.at != null ? plan.parts[plan.at] : null;
-      if (host && K) {
+      if (host && K && !live) {
         var list = stops(), at = R.stopAt(list, room.at, room.shown);
         // In a room in person the projector is the stage: its line says whether one is connected, and never waits on one.
         if (room.inperson) F.stage({ what: (room.projectors || 0) > 0 ? K.stageWords({ closed: false, says: STAGE_SAYS[room.show] || 'Nothing yet', slide: room.show === 'slides' && list.length ? { at: room.at, count: SL.count(shown()) } : null }).replace(/^Stage: /, 'Projector: ') : 'Projector: not connected', action: null });
@@ -523,16 +535,20 @@
           action: on ? null : { label: 'Open', go: openStage } });
         if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); });
       }
+      // A Live presentation's leader: the projector is a fact in the Now card, not a line here.
+      if (live) { F.stage(null); if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); }); liveMenu(); }
       // The count is the host's alone, and counts what the answer meter does.
       var tabs = host ? R.here(Math.max(0, (room.here || 1) - 1)) : '';
       // In Zoom the People tab lists who is here, so the count is not repeated under the title (it wrapped to a line of its own).
       if (tabs && !IN_ZOOM) chips.push({ text: tabs, on: false, tip: R.HERE_TIP });
+      if (live) chips = chips.filter(function (c) { return c.tip !== R.HERE_TIP; });
       if (!online) chips.push({ text: 'Reconnecting', on: false });
       F.draw({
-        title: (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
-        step: host && plan && K ? K.stepWords(plan.at == null ? -1 : plan.at, plan.parts.length) : '',
-        next: step ? (K ? K.nextButton(step, { stops: stops(), at: R.stopAt(stops(), room.at, room.shown) }) : { label: step.label, disabled: !!step.disabled }) : null,
-        canBack: host && canBackNow()
+        title: live ? (wrapping ? 'Wrap up' : (pnow && pnow.title) || (plan && plan.title) || room.title || 'Your session') : (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
+        step: live && plan && K ? K.liveStepWords(plan.at == null ? -1 : plan.at, plan.parts.length, pnow ? K.kindWord(pnow) : null, { wrapping: wrapping }) : host && plan && K ? K.stepWords(plan.at == null ? -1 : plan.at, plan.parts.length) : '',
+        next: step ? (K ? (live ? K.liveBar(step, liveCounts()) : K.nextButton(step, { stops: stops(), at: R.stopAt(stops(), room.at, room.shown) })) : { label: step.label, disabled: !!step.disabled }) : null,
+        canBack: host && canBackNow(),
+        code: live ? { on: room.codeUp === true, go: function () { send({ t: 'code', on: room.codeUp !== true }); } } : null
       });
     }
     A.everySecond(function () {
@@ -542,21 +558,58 @@
       breakoutBeat();
     });
 
+    // A presentation clicker sends PageDown and PageUp, and a keyboard the arrows: they press the bar and Back
+    // for the leader of a Live presentation, never while a field or a control has the keys.
+    document.addEventListener('keydown', function (e) {
+      if (!liveLead() || !F || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      var t = e.target, tag = t && t.tagName;
+      if (/^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(tag) || (t && t.isContentEditable) || (t && t.closest && t.closest('[role="tablist"]'))) return;
+      var go = e.key === 'PageDown' || e.key === 'ArrowRight' || e.key === ' ', goBack = e.key === 'PageUp' || e.key === 'ArrowLeft';
+      if (!go && !goBack) return;
+      var b = go ? F.nextButton() : o.root.querySelector('.p2-back');
+      if (!b || b.hidden || b.disabled) return;
+      e.preventDefault(); b.click();
+    });
     // A planned session's next part, for the button at the foot.
     function planNext() {
       if (!plan) return null;
       var n = plan.at == null ? 0 : plan.at + 1;
-      return n < plan.parts.length ? { title: plan.parts[n].title, part: n, kind: plan.parts[n].kind } : null;
+      return n < plan.parts.length ? { title: plan.parts[n].title, part: n, kind: plan.parts[n].kind, kindWord: window.PartCardLib ? window.PartCardLib.kindWord(plan.parts[n]) : '' } : null;
     }
+    // A Live presentation's leader: the controls that follow the session's path (LEADER-DESIGN.md).
+    function liveLead() { return !!(room && room.inperson && room.on && isHost() && !IN_ZOOM); }
+    function answeredNow() {
+      var q = room && room.question;
+      return asking() && q ? L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {}).total : 0;
+    }
+    function liveCounts() { return { answered: answeredNow(), phones: room.phones || 0 }; }
+    // The quiz's moves for the question on now, or null when it has no correct answer.
+    function quizSteps() {
+      var q = room && room.question, qz = quizLead, QL = window.QuizLib;
+      if (!QL || !q || !qz || qz.id !== q.id || !qz.key || (room.show !== 'question' && room.show !== 'answer')) return null;
+      return QL.steps({ open: q.open, shown: qz.shown, round: q.round, live: qz.live, hasTables: !!room.tables, board: qz.board, done: (qz.done || []).length > 0 });
+    }
+    function endRisk() { return !!((leaderPhotos.length && !photosSaved) || (room.workbook && room.wbCount && !(rk && rk.keeper.on()) && !(wbSaved && wbSaved.id === room.workbook.id))); }
     // The host's one button. A session in hand follows its own parts.
     function stepNow(on) {
-      var p = plan && plan.at != null ? plan.parts[plan.at] : null;
-      return R.nextStep(room, { stageOn: on, inperson: !!room.inperson, stops: stops(), planNext: planNext(), planned: !!plan, partKind: p ? p.kind : null });
+      var p = plan && plan.at != null ? plan.parts[plan.at] : null, live = liveLead(), qs = live ? quizSteps() : null;
+      return R.nextStep(room, { stageOn: on, inperson: !!room.inperson, live: live, wrapping: live && wrapping, armed: confirmLive, risk: live && endRisk(), quizStep: qs ? qs.filter(function (x) { return x.primary; })[0] || null : null, stops: stops(), planNext: planNext(), planned: !!plan, partKind: p ? p.kind : null });
+    }
+    function armEnd() {
+      clearTimeout(confirmLiveT);
+      confirmLive = true;
+      confirmLiveT = setTimeout(function () { confirmLive = false; nowKey = null; drawNow(); drawTop(); }, 6000);
+      nowKey = null; drawNow(); drawTop();
     }
     function next() {
       var step = stepNow(stageUp());
       // A Live presentation's projector is its stage; nothing waits on opening one.
       if (step.act === 'stage' && room.inperson) return;
+      if (liveLead()) codeAway();
+      if (step.act === 'wrap') return setWrap(true);
+      if (step.act === 'arm') return armEnd();
+      if (step.act === 'end') { confirmLive = false; clearTimeout(confirmLiveT); return send({ t: 'end' }); }
+      if (step.act === 'quiz') return send(step.id === 'lock' ? { t: 'close' } : step.id === 'again' ? { t: 'again' } : step.id === 'show' ? { t: 'quizShow' } : { t: 'quizBoard', show: quizLead && quizLead.board === 'teams' ? null : 'teams' });
       if (step.act === 'part') return runPart(step.part);
       if (step.act === 'stage') return openStage();
       if (step.act === 'close') return send({ t: 'close' });
@@ -571,6 +624,7 @@
       if (step.act === 'next') send({ t: 'go', at: step.to.slide, shown: step.to.shown });
     }
     function back() {
+      if (liveLead()) { codeAway(); if (wrapping) return setWrap(false); }
       var list = stops(), i = R.stopAt(list, room.at, room.shown);
       if (i > 0 && room.show === 'slides') return send({ t: 'go', at: list[i - 1].slide, shown: list[i - 1].shown });
       // In a room in person Back also leaves a part for the one before it.
@@ -579,8 +633,20 @@
     }
     function canBackNow() {
       if (!room) return false;
+      if (liveLead() && wrapping) return true;
       if (room.show === 'slides' && R.stopAt(stops(), room.at, room.shown) > 0) return true;
       return !!(room.inperson && plan && plan.at != null && plan.at > 0);
+    }
+    var menuKey = '';
+    function liveMenu() {
+      var key = JSON.stringify([recapOpen, heldFile(), !!window.MyDrive]);
+      if (key === menuKey) return;
+      menuKey = key;
+      var items = [{ label: 'What everyone sees', icon: 'eye', onClick: function () { if (F.seeOpen) F.seeOpen(true); } },
+        { label: recapOpen ? 'Hide the recap' : 'Recap so far', icon: 'chart-bar', onClick: function () { observe(); recapOpen = !recapOpen; nowKey = null; drawNow(); menuKey = ''; drawTop(); } }];
+      items = items.concat(fileItems());
+      items.push({ label: 'End early', icon: 'stop-circle', onClick: function () { setWrap(true); } });
+      F.menu({ items: items });
     }
 
     // --------------------------------------------------------------
@@ -950,10 +1016,11 @@
     }
     function drawNow() {
       if (!F || !room || !room.on) return;
+      liveToolsRedraw();
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, recapOpen && JSON.stringify(currentRecap())]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, room.codeUp, wrapping, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1029,85 +1096,8 @@
       row.appendChild(btn('Your page from today', 'outline', giveMyPage));
       return row;
     }
-    // The leader's two calm moves, and their way back.
-    function inRoomMoves(pane) {
-      var box = el('section', 'p2-group open-moves');
-      box.setAttribute('aria-label', 'In the room');
-      var looking = room.calm === true;
-      var rOn = room.reactsOpen === true, sOn = room.stancesOpen === true;
-      box.appendChild(btn(rOn ? 'Turn off reactions' : 'Turn on reactions', 'outline', function () { send({ t: 'reactions', open: !rOn }); }));
-      box.appendChild(btn(sOn ? 'Turn off Agree and Disagree' : 'Turn on Agree and Disagree', 'outline', function () { send({ t: 'stances', open: !sOn }); }));
-      if (rOn || sOn) {
-        var pOn = room.pulseShow === true;
-        if (pOn) box.appendChild(btn('Hide the trace from the projector', 'outline', function () { send({ t: 'pulseShow', on: false }); }, { icon: 'eye-slash' }));
-        else box.appendChild(btn('Show the trace on the projector', 'outline', function () { send({ t: 'pulseShow', on: true }); }, { icon: 'projector-screen' }));
-        pulseCard = el('section', 'open-pulse-card'); pulseCard.setAttribute('aria-label', 'Reactions over time');
-        box.appendChild(pulseCard); paintPulse();
-      } else pulseCard = null;
-      box.appendChild(btn(looking ? 'Phones back' : 'Look up', looking ? 'primary' : 'outline', function () { send({ t: 'lookup', on: !looking }); }));
-      if (window.QuizView && window.QuizView.settings) window.QuizView.settings(box, { quiz: quizLead, send: send, btn: btn });
-      var running = room.neighbor && room.neighbor.endsAt > Date.now();
-      if (running) {
-        box.appendChild(el('p', 'small', room.neighbor.prompt));
-        box.appendChild(btn('End Turn to your neighbor', 'outline', function () { send({ t: 'neighbor', clear: true }); }));
-      } else {
-        var f = el('form', 'open-add'), i = field('input', 'Turn to your neighbor and'); i.maxLength = 200;
-        var m = field('input', 'Minutes', '2'); m.type = 'number'; m.min = '1'; m.max = '30'; m.inputMode = 'numeric'; m.className = 'open-moves-min';
-        f.appendChild(i); f.appendChild(m);
-        var go = btn('Turn to your neighbor', 'outline', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
-        f.addEventListener('submit', function (e) { e.preventDefault(); if (!i.value.trim()) return; send({ t: 'neighbor', prompt: i.value, seconds: Math.max(1, Math.min(30, Number(m.value) || 2)) * 60 }); });
-        box.appendChild(f);
-      }
-      tablesControls(box);
-      photoControls(box);
-      box.appendChild(btn(recapOpen ? 'Hide the recap' : 'Recap', 'outline', function () { observe(); recapOpen = !recapOpen; nowKey = null; drawNow(); }, { icon: 'chart-bar' }));
-      if (recapOpen) { var rc = currentRecap(); if (rc) recapCard(box, rc); }
-      endLive(box);
-      pane.appendChild(box);
-    }
-    // One press arms the end, a second ends it for everyone, and it disarms on its own.
-    function endLive(box) {
-      if (!isHost()) return;
-      var risk = (leaderPhotos.length && !photosSaved) || (room.workbook && room.wbCount && !(rk && rk.keeper.on()) && !(wbSaved && wbSaved.id === room.workbook.id));
-      var b = btn(confirmLive ? (risk ? 'End and erase' : 'End now') : 'End Live presentation', confirmLive ? 'danger' : 'outline', function () {
-        clearTimeout(confirmLiveT);
-        if (!confirmLive) { confirmLive = true; confirmLiveT = setTimeout(function () { confirmLive = false; nowKey = null; drawNow(); }, 6000); nowKey = null; return drawNow(); }
-        confirmLive = false; send({ t: 'end' });
-      }, { icon: 'stop-circle' });
-      b.setAttribute('aria-pressed', String(confirmLive));
-      box.appendChild(b);
-    }
-    // Before the first moment: what a leader needs in place, each a live state. Nothing here
-    // blocks starting, and it is gone once the room is on its first moment.
-    function checklist(pane) {
-      checklistEl = null; checklistList = null;
-      if (!room || !room.inperson || !isHost() || IN_ZOOM || room.show !== 'welcome' || room.question) return;
-      if (awake && !awakeAsked) { awakeAsked = true; awake.start(); }
-      var sec = el('section', 'open-before'); sec.setAttribute('aria-label', 'Before you start');
-      checklistEl = sec;
-      checklistList = el('ul', 'open-before-list'); sec.appendChild(checklistList);
-      paintChecklist();
-      pane.appendChild(sec);
-    }
-    function paintChecklist() {
-      var ul = checklistList;
-      if (!ul || !room) return;
-      var phones = room.phones || 0;
-      var steps = [['projector-screen', 'Projector', (room.projectors || 0) > 0], ['users', phones ? 'Phones ' + phones : 'Phones', phones > 0], ['eye', 'Screen awake', !!(awake && awake.held())]];
-      ul.replaceChildren();
-      steps.forEach(function (st) {
-        var li = el('li', st[2] ? 'is-done' : 'is-todo');
-        li.setAttribute('aria-label', st[1] + (st[2] ? ', ready' : ', not yet'));
-        li.appendChild(PC.icon(st[0]));
-        li.appendChild(el('span', 'open-before-name', st[1]));
-        var mark = PC.icon(st[2] ? 'check-circle' : 'circle-dashed'); mark.setAttribute('class', 'open-before-state');
-        li.appendChild(mark);
-        ul.appendChild(li);
-      });
-    }
-    setInterval(function () { if (checklistList && checklistList.isConnected !== false && room && room.show === 'welcome') paintChecklist(); }, 2000);
     // What the room came to, as counts: per question and moment, and nothing about anyone.
-    function recapCard(parent, r) {
+    function recapCard(parent, r, bare) {
       var sec = el('section', 'open-recap'); sec.setAttribute('aria-label', 'Recap');
       var stats = el('ul', 'open-recap-stats');
       [['device-mobile', r.joined, 'Phones'], ['table', r.tableNotes, 'Notes'], ['image', r.photos, 'Photos'], ['lightbulb', r.ideas, 'Ideas']].forEach(function (x) {
@@ -1155,7 +1145,7 @@
         sec.appendChild(card);
       });
       if (r.feel) { var all = el('div', 'open-recap-q is-whole'); all.appendChild(el('h3', null, 'The whole session')); all.appendChild(feel(r.feel, 'Reactions')); sec.appendChild(all); }
-      sec.appendChild(btn('Download the recap', 'outline', function () { exportRecap(r); }, { icon: 'floppy-disk' }));
+      if (!bare) sec.appendChild(btn('Download the recap', 'outline', function () { exportRecap(r); }, { icon: 'floppy-disk' }));
       parent.appendChild(sec);
     }
     function exportRecap(r) {
@@ -1183,18 +1173,20 @@
       }
     }
     setInterval(function () { if (pulseCard && room && (room.reactsOpen || room.stancesOpen)) paintPulse(); }, 5000);
-    function tablesControls(box) {
+    function tablesControls(box, mode) {
       if (!RT) return;
       var sec = el('div', 'open-tables');
       if (!room.tables) {
-        var f = el('form', 'open-add'), n = field('input', 'Group size', String(RT.FIRST)); n.type = 'number'; n.min = String(RT.MIN); n.max = String(RT.MAX); n.inputMode = 'numeric'; n.className = 'open-moves-min';
-        f.appendChild(n);
-        var go = btn('Make table groups', 'outline', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
-        f.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'tables', size: RT.sizeOf(n.value) }); });
-        sec.appendChild(f);
+        if (mode === 'running') return;
+        var sf = el('div', 'open-move');
+        var n = PC.numStepper({ id: 'live-group-size', label: 'People per group', value: RT.FIRST, min: RT.MIN, max: RT.MAX });
+        var go = btn('Make groups', 'tonal', function () { send({ t: 'tables', size: RT.sizeOf(n.value()) }); });
+        var row = el('div', 'open-move-row'); row.appendChild(n); row.appendChild(go); sf.appendChild(row);
+        sec.appendChild(sf);
         box.appendChild(sec);
         return;
       }
+      if (mode === 'start') return;
       var list = RT.leader(tablesLead, room.tables), ul = el('ul', 'open-tables-groups'), debriefing = room.tables.debrief != null;
       var boardsOn = room.tables.boards === true, GB = window.GroupBoard, shownMark = boardsOn ? room.tables.board : null;
       gbLeadPaint = [];
@@ -1226,10 +1218,10 @@
         }
       });
       sec.appendChild(ul);
-      var pf = el('form', 'open-add'), pi = field('input', 'Send to all groups', room.tables.prompt || ''); pi.maxLength = 200;
-      pf.appendChild(pi);
+      var pf = el('form', 'open-add'), pi = labeled('input', 'live-group-prompt', 'Prompt for every table', room.tables.prompt || '', 'Say what each table does'); pi.input.maxLength = 200;
+      pf.appendChild(pi.box);
       var ps = btn('Send to groups', 'outline', function () { pf.requestSubmit(); }); ps.type = 'submit'; pf.appendChild(ps);
-      pf.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'tablesPrompt', text: pi.value }); });
+      pf.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'tablesPrompt', text: pi.input.value }); });
       sec.appendChild(pf);
       if (debriefing && !boardsOn) sec.appendChild(btn('Back to groups', 'outline', function () { send({ t: 'tableDebrief', group: null }); }));
       if (GB) {
@@ -1273,19 +1265,21 @@
     // Photo to the board (research/inroom): the leader asks, each phone may send a
     // few photos to the leader alone, the leader chooses what goes on the
     // projector, and keeps the photos only by pressing Save or Download.
-    function photoControls(box) {
+    function photoControls(box, mode) {
       var PL = window.PhotoLib;
       if (!PL) return;
       var p = room.photos, sec = el('div', 'open-photos');
       if (!p) {
-        var f = el('form', 'open-add'), i = field('input', 'What to photograph'); i.maxLength = 200;
-        f.appendChild(i);
-        var go = btn('Photo to the board', 'outline', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
-        f.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'photos', prompt: i.value }); });
+        if (mode === 'running') return;
+        var f = el('form', 'open-move'), lf = labeled('input', 'live-photo-prompt', 'What to photograph', '', 'Your table\u2019s poster'); lf.input.maxLength = 200;
+        f.appendChild(lf.box);
+        var go = btn('Ask for photos', 'tonal', function () { f.requestSubmit(); }); go.type = 'submit'; f.appendChild(go);
+        f.addEventListener('submit', function (e) { e.preventDefault(); send({ t: 'photos', prompt: lf.input.value }); });
         sec.appendChild(f);
         box.appendChild(sec);
         return;
       }
+      if (mode === 'start') return;
       sec.appendChild(el('p', 'small', L.counted(p.count, 'photo', 'photos') + ' of ' + PL.LIMITS.photos));
       sec.appendChild(btn(p.open ? 'Stop taking photos' : 'Take photos again', 'outline', function () { send(p.open ? { t: 'photos', open: false } : { t: 'photos', prompt: p.prompt }); }));
       var ul = el('ul', 'open-photos-grid');
@@ -1440,7 +1434,7 @@
       }
       document.body.appendChild(calmEl);
     }
-    function bars(pane) {
+    function bars(pane, live) {
       var q = room.question, r = L.results({ kind: q.kind, choices: q.choices, points: q.points }, room.summary || {});
       var list = el('ul', 'open-bars');
       r.rows.forEach(function (x) {
@@ -1463,6 +1457,7 @@
         pane.appendChild(window.QuestionView.markField({ svg: roomSlide(), all: marked.marks, max: L.MARKS }).el);
         if (marked.more) pane.appendChild(el('p', 'small', 'Showing ' + marked.marks.length + ' of ' + (marked.marks.length + marked.more) + ' marks.'));
       }
+      if (live) return;
       pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : q.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked, with no names.' : q.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
       if (q.kind === 'sort' && r.note) pane.appendChild(el('p', 'small', r.note));
     }
@@ -1473,6 +1468,7 @@
       var P = window.SessionPlan, part = plan && plan.parts[i];
       if (!P || !part) return;
       plan.at = i; put(PLAN, JSON.stringify(plan));
+      if (liveLead()) { codeAway(); wrapping = false; confirmLive = false; try { sessionStorage.removeItem('hs-wrap:' + o.code); } catch (e) {} }
       // In a room in person a part starts at once: an open question closes first (it stays for the leader to show), and a timer that ran out goes.
       if (room && room.inperson) {
         if (room.question && room.question.open !== false) send({ t: 'close' });
@@ -1517,15 +1513,22 @@
     // The session from the host's Drive, as the card's run of show: one line
     // a part, the current one marked; the bar's Next names the next part.
     function planNow(C, total, here) {
-      var K = window.PartCardLib;
+      var K = window.PartCardLib, live = liveLead();
       var rows = K.runOfShow(plan.parts.map(function (p, i) { return { key: String(i), name: p.title, kind: p.kind, minutes: p.minutes }; }), plan.at == null ? -1 : plan.at);
+      // The next row says what is in it, in a few words (a question's prompt, how many slides).
+      if (live) rows.forEach(function (r, i) {
+        var p = plan.parts[i];
+        if (r.state === 'next' || r.state === 'later') r.peek = p.kind === 'question' && p.prompt ? p.prompt : p.kind === 'talk' ? L.counted(SL.count(p.slides), 'slide', 'slides') : p.kind === 'card' || p.kind === 'clock' ? 'A card on the projector' : '';
+        if (r.state === 'later') r.peek = '';
+        r.kind = K.kindWord(p);
+      });
       C.runOfShow(rows, {
-        window: IN_ZOOM,
+        window: IN_ZOOM || live,
         shape: !!(room && room.inperson),
         onPick: function (key) { runPart(Number(key)); },
         ask: function (row) {
-          if (room && room.inperson) return '';
-          var st = { open: asking(), here: here, answered: total, tabs: true };
+          if (room && room.inperson && !live) return '';
+          var st = { open: asking() && !!(room.question && room.question.open), here: here, answered: total, tabs: true };
           return K.answersComing(st) ? K.leaveWords(st, row.title) : '';
         }
       });
@@ -2288,8 +2291,18 @@
       if (words.answersMore) rd.appendChild(el('p', 'small', L.counted(words.answersMore, 'more answer is', 'more answers are') + ' too long to list here.'));
       box.appendChild(rd);
     }
+
+    // A field with its name above it, in words, never a placeholder alone (L6). Returns { box, input }.
+    function labeled(tag, id, label, value, example) {
+      var box = el('div', 'open-labeled'), lab = el('label', 'ctl-field-label', label), i = el(tag);
+      i.id = id; lab.setAttribute('for', id);
+      if (value != null) i.value = value;
+      if (example) i.placeholder = example;
+      box.appendChild(lab); box.appendChild(i);
+      return { box: box, input: i };
+    }
     function hostNow(pane) {
-      checklist(pane);
+      if (liveLead()) return hostLive(pane);
       sessionBar(pane);
       keepBox(pane);
       if (picking) return;
@@ -2416,11 +2429,259 @@
       // from the frame's stage line (One card, one button).
       if (F.seeing && F.seeing()) { var sb = F.seeBox(); sb.replaceChildren(); everyoneSees(sb); }
       C.adjustBox.hidden = true;
-      // In the room's own place, from the start: the card hides its own part until a part has actions.
-      if (room.inperson) inRoomMoves(pane);
       if (plan) planNow(C, total, here);
       pane.appendChild(C.run);
       C.sync();
+    }
+    // --------------------------------------------------------------
+    // A Live presentation's leader (research/inroom/LEADER-DESIGN.md): the Session tab answers where am I,
+    // what is the room seeing, and what do I do now, with the one filled button in the bar.
+    // --------------------------------------------------------------
+    function neighborLeft() { var n = room.neighbor; return n && n.endsAt > Date.now() ? RM.clockText(Math.ceil((n.endsAt - Date.now()) / 1000)) : ''; }
+    function liveFactsNow(list, qs) {
+      var q = room.question, clockOn = !!(room.clock && A.timeLeft(room.clock.endsAt, Date.now()) != null);
+      var lock = quizLead && q && quizLead.id === q.id && !q.open && quizLead.live && quizLead.live.answered ? { right: quizLead.live.right, answered: quizLead.live.answered } : null;
+      return window.PartCardLib.liveFacts(room, {
+        slide: room.show === 'slides' && list.length ? { at: room.at, count: SL.count(shown()) } : null, clock: clockOn, neighbor: neighborLeft(),
+        tablesUp: !!(RT && !(RT.quizUp && RT.quizUp(room)) && RT.projector && RT.projector(room)), model: !!(room.page && window.ModelPicker && window.ModelPicker.isModel(room.page.url)),
+        answered: answeredNow(), quizLive: lock
+      });
+    }
+    // What is running, one row each with its one stop (L4).
+    function liveRunning() {
+      var rows = [], n = room.neighbor && room.neighbor.endsAt > Date.now();
+      if (room.calm === true) rows.push({ id: 'calm', icon: 'eye', name: 'Look up', state: 'Phones are calm', act: { label: 'Phones back', go: function () { send({ t: 'lookup', on: false }); } } });
+      if (n) rows.push({ id: 'neighbor', icon: 'users', name: 'Turn to your neighbor', state: neighborLeft() + ' left', stateKey: 'neighbor', act: { label: 'End', go: function () { send({ t: 'neighbor', clear: true }); } } });
+      if (room.tables && RT) {
+        var ex = el('div', 'pc-runrow-extra'), dis = PC.disclosure({ title: 'Debrief', icon: 'chats-circle', open: tablesOpen });
+        dis.addEventListener('toggle', function () { tablesOpen = dis.open; });
+        var inner = el('div', 'pc-runrow-body'); tablesControls(inner, 'running'); dis.appendChild(inner); ex.appendChild(dis);
+        rows.push({ id: 'tables', icon: 'squares-four', name: 'Table groups', state: L.counted(RT.leader(tablesLead, room.tables).length, 'group', 'groups'), act: { label: 'End', go: function () { send({ t: 'tables', open: false }); } }, extra: ex });
+      }
+      if (room.photos) {
+        var p = room.photos, px = el('div', 'pc-runrow-extra'), pd = PC.disclosure({ title: 'See photos', icon: 'image', open: photosOpen });
+        pd.addEventListener('toggle', function () { photosOpen = pd.open; });
+        var pin = el('div', 'pc-runrow-body'); photoControls(pin, 'running'); pd.appendChild(pin); px.appendChild(pd);
+        rows.push({ id: 'photos', icon: 'image', name: 'Photos', state: L.counted(p.count, 'photo in', 'photos in').replace(/ in$/, '') + (p.open ? '' : ', closed'), act: p.open ? { label: 'Stop', go: function () { send({ t: 'photos', open: false }); } } : { label: 'Clear', go: function () { send({ t: 'photosClear' }); } }, extra: px });
+      }
+      var rOn = room.reactsOpen === true, sOn = room.stancesOpen === true;
+      if (rOn || sOn) {
+        pulseCard = el('section', 'open-pulse-card'); pulseCard.setAttribute('aria-label', 'Reactions over time');
+        rows.push({ id: 'pulse', icon: 'hand-waving', name: rOn && sOn ? 'Reactions and Agree and disagree' : rOn ? 'Reactions' : 'Agree and disagree', state: 'On', act: { label: 'Turn off', go: function () { if (rOn) send({ t: 'reactions', open: false }); if (sOn) send({ t: 'stances', open: false }); } }, extra: pulseCard });
+        setTimeout(paintPulse, 0);
+      } else pulseCard = null;
+      return rows;
+    }
+    var tablesOpen = false, photosOpen = false, liveRunCount = -1, moreOpen = null;
+    setInterval(function () {
+      if (!room || !liveLead()) return;
+      var n = room.neighbor && room.neighbor.endsAt > Date.now() ? neighborLeft() + ' left' : null;
+      var st = n && F && document.querySelector('.pc-runrow-state[data-state="neighbor"]');
+      if (st && st.textContent !== n) st.textContent = n;
+      if (!n && room.neighbor && liveRunCount > 0) { nowKey = null; drawNow(); }
+    }, 1000);
+    function liveAct(id) {
+      var q = room.question;
+      if (id === 'ask-again') return send({ t: 'again' });
+      if (id === 'reveal') return send({ t: 'reveal', on: !(q && q.reveal) });
+      if (id === 'take-down') return send({ t: 'card', body: '' });
+      if (id === 'stop-clock') return send({ t: 'clock', seconds: 0 });
+      if (id === 'look') return send({ t: 'lookup', on: true });
+      if (id === 'save-answers') { say('Collecting the answers…'); return send({ t: 'wbCollect' }); }
+      if (/^quiz-/.test(id)) {
+        var k = id.slice(5);
+        return send(k === 'lock' ? { t: 'close' } : k === 'again' ? { t: 'again' } : k === 'show' ? { t: 'quizShow' } : { t: 'quizBoard', show: quizLead && quizLead.board === 'teams' ? null : 'teams' });
+      }
+    }
+    function hostLive(pane) {
+      if (picking) { sessionBar(pane); return; }
+      var C = window.PartCard.mount(el('div')), here = room.phones || 0;
+      var before = !wrapping && room.show === 'welcome' && !room.question && (!plan || plan.at == null);
+      if (before) liveBefore(pane); else if (wrapping) liveWrap(pane); else liveNow(pane);
+      if (plan) { C.phase('part'); planNow(C, answeredNow(), here); pane.appendChild(C.run); C.sync(); }
+    }
+    function liveNow(pane) {
+      var K = window.PartCardLib, q = room.question, pnow = plan && plan.at != null ? plan.parts[plan.at] : null, list = stops(), qs = quizSteps();
+      var qkind = room.show === 'card' ? 'card' : asking() && q ? 'question' : room.show === 'workbook' ? 'workbook' : 'other';
+      var clockOn = !!(room.clock && A.timeLeft(room.clock.endsAt, Date.now()) != null);
+      var acts = K.liveActions(qkind, {
+        clock: clockOn, calm: room.calm === true, open: !!(q && q.open), revealed: !!(q && q.reveal), short: !!(q && q.kind === 'short'),
+        again: !!(q && q.round !== 2 && ['choice', 'multi', 'scale'].indexOf(q.kind) >= 0), quizSteps: qs ? qs.filter(function (x) { return !x.primary; }) : null,
+        kept: !!((rk && rk.keeper.on()) || (wbSaved && room.workbook && wbSaved.id === room.workbook.id))
+      });
+      var running = liveRunning();
+      var card = window.PartCard.liveCard({ facts: liveFactsNow(list, qs), onProjector: function () { if (F.seeOpen) F.seeOpen(true); }, running: running, acts: acts, onAct: liveAct });
+      pane.appendChild(card.el);
+      if (liveRunCount >= 0 && running.length > liveRunCount && F.current() !== 'now') F.dot('now');
+      liveRunCount = running.length;
+      var content = card.content, more = el('div', 'pc-more-body');
+      // The part's words for the leader: speaker notes for slides, the card's words, the question and its bars.
+      if (room.show === 'slides') {
+        var notes = mineOnStage() ? SL.notes(talk) : [];
+        K.sayParagraphs(notes[room.at] || '').forEach(function (t) { content.appendChild(el('p', 'pc-notes', t)); });
+      } else if (asking() && q) {
+        content.appendChild(el('h3', 'open-q', q.prompt));
+        if (qkind === 'question' && room.inperson && window.QuizView) window.QuizView.leaderCard(content, { q: q, quiz: quizLead, choices: q.choices || [], phones: room.phones || 0, room: room, send: send, btn: btn, bare: true });
+        bars(content, true);
+        if (words && words.id === q.id && words.words.length) {
+          var ul = el('ul', 'open-words');
+          words.words.slice(-50).reverse().forEach(function (w) { ul.appendChild(el('li', null, w)); });
+          content.appendChild(ul);
+        }
+      } else if (room.show === 'board') {
+        content.appendChild(el('p', 'open-q', room.board));
+        content.appendChild(el('p', 'small', L.counted(room.notes.length, 'idea', 'ideas')));
+        noteList(content, true);
+        if (room.notes.length) more.appendChild(btn(R.isQuestions(room.board) ? 'Remove every question' : 'Remove every idea', 'outline', function () { send({ t: 'clear' }); }));
+        more.appendChild(btn('Take the board down', 'outline', function () { send({ t: 'show', show: 'blank' }); }, { icon: 'eye-slash' }));
+      } else if (room.show === 'page' && room.page) {
+        content.appendChild(el('p', 'open-q', room.page.name || 'A page you pasted'));
+        if (room.page.url) {
+          if (room.page.tab !== true) more.appendChild(btn('Reload it for everyone', 'outline', function () { send({ t: 'site', url: room.page.url, name: room.page.name, use: room.page.use, tab: room.page.tab === true }); }));
+          more.appendChild(out('Open it in a new tab', room.page.url));
+          if (window.ModelPicker) window.ModelPicker.controls(more, room, send);
+          if (room.page.use === 'lead' && window.ModelPicker && window.ModelPicker.isModel(room.page.url)) more.appendChild(el('p', 'small', 'Move it in the projector window.'));
+        }
+        if (newSha) more.appendChild(btn('Show the new version', 'outline', function () { var r = room.page; send({ t: 'page', owner: r.owner, repo: r.repo, sha: newSha, path: r.path }); newSha = null; }));
+      } else if (room.show === 'draw') {
+        more.appendChild(btn('Start a new drawing', 'outline', function () { send({ t: 'draw', clear: true }); }));
+      } else if (room.show === 'card') {
+        content.appendChild(el('div', 'p2-notes', room.card));
+        if (room.notes.some(function (n) { return n.text === room.card; })) noteList(content, true);
+      }
+      if (editing()) content.appendChild(editRow());
+      if (!asking() && q && !q.open) { var rdBox = el('div', 'pc-read'); readAnswers(rdBox, q); if (rdBox.children.length) card.el.appendChild(rdBox); }
+      if (asking() && q) { var rd2 = el('div', 'pc-read'); readAnswers(rd2, q); if (rd2.children.length) pane.appendChild(rd2); }
+      // Video together, groups, a workbook, and the rooms bring their own controls, and keep them in this card.
+      var vpart = pnow && pnow.kind === 'video' ? pnow : null;
+      if (window.VideoPart && (room.video || vpart)) {
+        var vb = el('div');
+        if (!vpart && room.video && pnow && pnow.kind !== 'video') {
+          var vFold = el('details', 'open-tool-fold');
+          vFold.appendChild(el('summary', null, 'Still open: the video'));
+          vFold.appendChild(vb); more.appendChild(vFold);
+        } else content.appendChild(vb);
+        if (room.breakout) videoFoldAt = plan ? plan.at : -1;
+        if (videoFoldOpen.at !== videoFoldAt) videoFoldOpen = { at: videoFoldAt, open: false };
+        vb.__vpOpen = videoFoldOpen.open;
+        vb.addEventListener('toggle', function () { var d = vb.querySelector('details.vp-fold'); if (d) videoFoldOpen.open = d.open; }, true);
+        window.VideoPart.panelActions(vb, { part: vpart || {}, leading: true, fold: videoFoldAt != null && videoFoldAt === (plan ? plan.at : -1), room: function () { return room; }, send: function (t, d) { send(Object.assign({ t: t }, d || {})); } });
+      }
+      var gpart = pnow && pnow.kind === 'groups' ? pnow : null;
+      if (gpart && !room.groups) content.appendChild(groupsLaunch(gpart));
+      if (room.workbook) {
+        var w = room.workbook, wbox = el('div', 'open-workbook-more');
+        if (wbSaved && wbSaved.file && wbSaved.id === w.id) wbox.appendChild(out('Open the answers in Drive', 'https://drive.google.com/file/d/' + wbSaved.file + '/view', 'text'));
+        wbox.appendChild(btn(w.open ? 'Close the workbook now' : 'Open it again', 'outline', function () { send(w.open ? { t: 'workbook', close: true } : { t: 'workbook', open: true }); }));
+        if (pnow && pnow.kind !== 'workbook') {
+          var stillOpen = el('details', 'open-tool-fold');
+          stillOpen.appendChild(el('summary', null, (w.open ? 'Still open: ' : 'Closed: ') + (w.title || 'A workbook')));
+          stillOpen.appendChild(wbox); more.appendChild(stillOpen);
+        } else more.appendChild(wbox);
+      }
+      if (room.breakout) breakoutHost(content);
+      else if (room.groups) groupsNow(content, true);
+      if (room.worksOpen) worksNow(content);
+      if (pnow) openDuring(content, pnow.open, 'h3');
+      if (more.children.length) {
+        var md = PC.disclosure({ title: 'More for this part', icon: 'dots-three', cls: 'pc-more', open: moreOpen === (plan ? plan.at : -1) });
+        md.addEventListener('toggle', function () { moreOpen = md.open ? (plan ? plan.at : -1) : null; });
+        md.appendChild(more); pane.appendChild(md);
+      }
+      if (recapOpen) { var rc = currentRecap(); if (rc) recapCard(pane, rc); }
+      if (F.seeing && F.seeing()) { var sb = F.seeBox(); sb.replaceChildren(); everyoneSees(sb); }
+    }
+    // Before the first part: what is in place, each a live state, and nothing here blocks Start.
+    function liveBefore(pane) {
+      if (awake && !awakeAsked) { awakeAsked = true; awake.start(); }
+      var sec = el('section', 'pc-sec pc-before open-before'); sec.setAttribute('aria-label', 'Before you start');
+      var h = el('h2', 'pc-head'); h.appendChild(PC.icon('check-circle')); h.appendChild(el('span', 'pc-head-text', 'Before you start')); sec.appendChild(h);
+      checklistEl = sec; checklistList = el('ul', 'open-before-list'); sec.appendChild(checklistList);
+      paintChecklist();
+      if (rk) {
+        var on = rk.keeper.on(), ul = el('ul', 'open-before-list');
+        ul.appendChild(PC.switchRow({ icon: 'cloud-arrow-up', label: 'Keep a record in Drive', on: on, onChange: function (v) { setKeep(v); } }));
+        sec.appendChild(ul);
+        var kb = el('div', 'open-keep-more'); keepBox(kb, true); if (kb.children.length) sec.appendChild(kb);
+      }
+      pane.appendChild(sec);
+    }
+    function paintChecklist() {
+      var ul = checklistList;
+      if (!ul || !room) return;
+      var phones = room.phones || 0, pr = (room.projectors || 0) > 0, aw = !!(awake && awake.held());
+      var steps = [['projector-screen', 'Projector', pr, pr ? 'Connected' : 'Not connected'], ['device-mobile', 'Phones', phones > 0, phones ? phones + ' joined' : 'None yet'], ['eye', 'Screen awake', aw, aw ? 'On' : 'Not yet']];
+      ul.replaceChildren();
+      steps.forEach(function (st) {
+        var mark = el('span', 'open-before-state ' + (st[2] ? 'is-done' : 'is-todo'));
+        mark.appendChild(PC.icon(st[2] ? 'check-circle' : 'circle-dashed')); mark.appendChild(el('span', null, st[3]));
+        var li = PC.row({ icon: st[0], title: st[1], actions: [mark], cls: 'open-before-row' });
+        li.setAttribute('aria-label', st[1] + ', ' + st[3]);
+        ul.appendChild(li);
+      });
+    }
+    setInterval(function () { if (checklistList && checklistList.isConnected !== false && room && room.show === 'welcome') paintChecklist(); }, 2000);
+    // The last step: what the room came to, and what would be lost, with its actions.
+    function liveWrap(pane) {
+      var K = window.PartCardLib, rec = currentRecap(), acts = [], PL = window.PhotoLib;
+      var unsaved = leaderPhotos.length && !photosSaved;
+      if (unsaved) acts.push({ id: 'save-photos', label: 'Save photos to my Drive' });
+      acts.push({ id: 'recap', label: 'Download the recap' });
+      if (leaderPhotos.length && PL) acts.push({ id: 'zip', label: 'Download a zip' });
+      var card = window.PartCard.liveCard({
+        facts: liveFactsNow(stops(), null), running: liveRunning(), acts: acts, onProjector: function () { if (F.seeOpen) F.seeOpen(true); },
+        onAct: function (id) { if (id === 'save-photos') savePhotos(); else if (id === 'zip') downloadPhotos(); else { var r = currentRecap(); if (r) exportRecap(r); } }
+      });
+      pane.appendChild(card.el);
+      var lost = [];
+      if (unsaved) lost.push(L.counted(leaderPhotos.length, 'photo', 'photos') + ' not saved');
+      if (room.workbook && room.wbCount && !(rk && rk.keeper.on()) && !(wbSaved && wbSaved.id === room.workbook.id)) lost.push('Workbook answers not saved');
+      lost.forEach(function (t) { var p = el('p', 'pc-warning'); var ic = PC.icon('warning-circle'); ic.setAttribute('class', 'pc-warning-icon'); p.appendChild(ic); p.appendChild(document.createTextNode(t)); card.content.appendChild(p); });
+      if (rec) recapCard(card.content, rec, true);
+      if (photoNote) { var pn = el('p', 'small', photoNote); pn.setAttribute('role', 'status'); card.content.appendChild(pn); }
+    }
+    // Tools: each move started on purpose, labeled, with one button; settings as switches (L4, L6).
+    function liveTools(pane) {
+      var moves = el('section', 'open-live-tools'); moves.setAttribute('aria-label', 'Room moves');
+      function card(icon, title, build) { var c = el('section', 'open-move-card'); var h = el('h3', 'open-move-head'); h.appendChild(PC.icon(icon)); h.appendChild(el('span', null, title)); c.appendChild(h); build(c); moves.appendChild(c); }
+      card('users', 'Turn to your neighbor', function (c) {
+        var running = room.neighbor && room.neighbor.endsAt > Date.now();
+        if (running) { c.appendChild(el('p', 'small', room.neighbor.prompt)); return; }
+        var pf = labeled('input', 'live-neighbor-prompt', 'Prompt', '', 'what you noticed'); pf.input.maxLength = 200;
+        var lead = el('div', 'open-lead-in'); lead.appendChild(el('span', 'open-lead-in-text', 'Turn to your neighbor and')); lead.appendChild(pf.input); pf.box.appendChild(lead);
+        c.appendChild(pf.box);
+        var mins = PC.numStepper({ id: 'live-neighbor-minutes', label: 'Minutes', value: 2, min: 1, max: 30 });
+        var go = btn('Start', 'tonal', function () { if (!pf.input.value.trim()) { pf.input.focus(); return; } send({ t: 'neighbor', prompt: pf.input.value, seconds: mins.value() * 60 }); });
+        var row = el('div', 'open-move-row'); row.appendChild(mins); row.appendChild(go); c.appendChild(row);
+      });
+      card('squares-four', 'Table groups', function (c) { if (room.tables) c.appendChild(el('p', 'small', 'Running. Send a prompt or end them under Session.')); else tablesControls(c, 'start'); });
+      card('image', 'Photo to the board', function (c) { if (room.photos) c.appendChild(el('p', 'small', 'Running. See the photos under Session.')); else photoControls(c, 'start'); });
+      pane.appendChild(moves);
+      var can = el('section', 'open-live-tools'); can.setAttribute('aria-label', 'Phones can');
+      can.appendChild(el('h3', 'p2-tools-head', 'Phones can'));
+      var rOn = room.reactsOpen === true, sOn = room.stancesOpen === true, ul = el('ul', 'open-switch-list');
+      ul.appendChild(PC.switchRow({ icon: 'hand-waving', label: 'React', on: rOn, onChange: function (v) { send({ t: 'reactions', open: v }); } }));
+      ul.appendChild(PC.switchRow({ icon: 'check', label: 'Agree and disagree', on: sOn, onChange: function (v) { send({ t: 'stances', open: v }); } }));
+      if (rOn || sOn) ul.appendChild(PC.switchRow({ icon: 'projector-screen', label: 'Show the trace on the projector', on: room.pulseShow === true, onChange: function (v) { send({ t: 'pulseShow', on: v }); } }));
+      can.appendChild(ul); pane.appendChild(can);
+      var qz = quizLead, st = (qz && qz.settings) || {}, quiz = el('section', 'open-live-tools'); quiz.setAttribute('aria-label', 'Quiz');
+      quiz.appendChild(el('h3', 'p2-tools-head', 'Quiz'));
+      var ql = el('ul', 'open-switch-list');
+      ql.appendChild(PC.switchRow({ icon: 'user', label: 'Nicknames', on: st.nicknames === true, onChange: function (v) { send({ t: 'quiz', nicknames: v }); } }));
+      if (st.nicknames) ql.appendChild(PC.switchRow({ icon: 'list-numbers', label: 'Show the nickname board', on: !!qz && qz.board === 'nicks', onChange: function () { send({ t: 'quizBoard', show: qz.board === 'nicks' ? null : 'nicks' }); } }));
+      ql.appendChild(PC.switchRow({ icon: 'question', label: 'How sure?', on: st.sure === true, onChange: function (v) { send({ t: 'quiz', sure: v }); } }));
+      if (qz) ql.appendChild(PC.switchRow({ icon: 'users-three', label: 'Score by table', on: qz.teams !== false, onChange: function (v) { send({ t: 'quiz', teams: v }); } }));
+      quiz.appendChild(ql); pane.appendChild(quiz);
+      pane.appendChild(el('h3', 'p2-tools-head', 'Put up something unplanned'));
+    }
+    var toolsKey = '';
+    function liveToolsRedraw() {
+      if (!liveLead() || !F || F.current() !== 'tools' || tool) return;
+      var key = JSON.stringify([room.reactsOpen, room.stancesOpen, room.pulseShow, room.tables && 1, room.photos && 1, room.neighbor && room.neighbor.endsAt > Date.now(), quizLead && [quizLead.settings, quizLead.board, quizLead.teams], room.inperson]);
+      if (key === toolsKey) return;
+      var pane = paneFor('kit'), a = document.activeElement;
+      if (pane && a && pane.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+      toolsKey = key; drawTools();
     }
     // What everyone else's panel and stage show now, from the same answers
     // their panel and stage are drawn from (ADDON-DESIGN.md, "Learners see").
@@ -2864,11 +3125,15 @@
     // No GitHub and no account here.
     function firstTalk() { var i = -1; (plan ? plan.parts : []).some(function (p, n) { if (p.kind === 'talk') { i = n; return true; } return false; }); return i; }
     function heldFile() { try { return JSON.parse(get(DRIVE) || 'null'); } catch (e) { return null; } }
-    function fileMenu() {
+    function fileItems() {
       var held = heldFile(), D = window.MyDrive;
       var items = [{ label: 'Run another session', icon: 'folder-open', onClick: function () { picking = true; nowKey = null; drawNow(); } }];
       items.push(held && held.id ? { label: 'Edit the plan', icon: 'pencil-simple', href: '/plan/?file=' + encodeURIComponent(held.id) } : { label: 'Plan a whole session', icon: 'pencil-simple', href: '/plan/' });
       if (D) items.push({ label: 'Save to my Drive', icon: 'cloud-arrow-up', onClick: saveToDrive });
+      return items;
+    }
+    function fileMenu() {
+      var held = heldFile(), items = fileItems();
       var m = PC.menu({ label: 'Session file', icon: 'folder-open', title: held && held.name ? 'In your Drive as ' + held.name : 'Kept in this browser only', items: items, cls: 'open-file-menu' });
       m.querySelectorAll('a').forEach(function (x) { x.target = '_blank'; x.rel = 'noopener'; });
       return m;
@@ -2894,6 +3159,7 @@
       // The shared frame shows an open tool only on a pane that names it.
       if (tool) pane.setAttribute('data-tool', tool); else pane.removeAttribute('data-tool');
       if (!tool) {
+        if (liveLead()) liveTools(pane);
         var grid = el('div', 'p2-tiles');
         // Grouped as a cohort's Tools are (PartCardLib.groupTools).
         var items = TOOLS.map(function (t) { return { name: t[1], t: t }; });
@@ -3339,9 +3605,9 @@
     // --------------------------------------------------------------
 
     function nameField(pane, saved) {
-      var f = el('form', 'open-add'), i = field('input', 'Your name', client.name()); i.maxLength = 60; i.autocomplete = 'name';
+      var f = el('form', 'open-add'), lf = liveLead() ? labeled('input', 'live-your-name', 'Your name', client.name()) : null, i = lf ? lf.input : field('input', 'Your name', client.name()); i.maxLength = 60; i.autocomplete = 'name';
       var s = PC.submit('Save', 'outline');
-      f.appendChild(i); f.appendChild(s);
+      f.appendChild(lf ? lf.box : i); f.appendChild(s);
       f.addEventListener('submit', function (e) { e.preventDefault(); client.setName(i.value); s.textContent = 'Saved'; i.blur(); if (saved) saved(); });
       // In Zoom nothing needs a Save button: the name keeps itself a moment after it is typed (audit L11).
       if (IN_ZOOM && !saved) {
@@ -3411,6 +3677,11 @@
       });
       inRoom.appendChild(ul);
       pane.appendChild(inRoom);
+      if (liveLead() && quizLead && quizLead.settings && quizLead.settings.nicknames && window.QuizView && window.QuizView.nickList) {
+        var nk = el('div', 'p2-group'); nk.appendChild(el('h2', null, 'Nicknames'));
+        window.QuizView.nickList(nk, { quiz: quizLead, send: send, btn: btn });
+        pane.appendChild(nk);
+      }
       var g = el('div', 'p2-group');
       g.appendChild(el('h2', null, W.withoutAddon));
       // In Zoom this page is served from the Zoom host's own address; a guest

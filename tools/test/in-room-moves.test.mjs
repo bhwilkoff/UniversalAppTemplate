@@ -209,9 +209,9 @@ test('the leader’s controls: Ask again only in a room in person', () => {
   const src = read('assets/open-room.js');
   assert.match(src, /kind === 'question' && q && room\.inperson && q\.round !== 2/);
   assert.match(src, /send\(\{ t: 'again' \}\)/);
-  assert.match(src, /if \(room\.inperson\) inRoomMoves\(pane\)/);
-  assert.match(body(src, 'inRoomMoves'), /Look up/);
-  assert.match(body(src, 'inRoomMoves'), /'2'/, 'two minutes to start with');
+  assert.match(src, /if \(liveLead\(\)\) return hostLive\(pane\)/);
+  assert.match(read('assets/part-card-lib.js'), /label: 'Look up'/, 'Look up is an action of the Now card');
+  assert.match(body(src, 'liveTools'), /label: 'Minutes', value: 2/, 'two minutes to start with');
 });
 
 test('Your page from today: both rounds, ideas, and a workbook, as markdown', () => {

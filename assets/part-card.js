@@ -250,6 +250,44 @@
     return api;
   }
 
+
+  // A Live presentation's Now card (research/inroom/LEADER-DESIGN.md, section 2): what the projector and the
+  // phones show, the count when there is one, what is running with its one stop, the part's words, and at
+  // most three actions. d: { facts (PartCardLib.liveFacts), onProjector, running: [{ icon, name, state, act: { label, go }, extra }], acts: [{ id, label }], onAct }.
+  function liveCard(d) {
+    var sec = el('section', 'pc-sec pc-now'); sec.setAttribute('aria-label', 'Now');
+    var facts = el('ul', 'pc-facts');
+    [['projector', d.facts.projector, 'projector-screen'], ['phones', d.facts.phones, 'device-mobile']].forEach(function (x) {
+      var f = x[1], li = el('li', 'pc-fact pc-fact-' + x[0] + (f.warn ? ' is-warn' : ''));
+      var ic = C.icon(x[2]); ic.setAttribute('class', 'pc-fact-icon'); li.appendChild(ic);
+      li.appendChild(el('span', 'pc-fact-label', f.label));
+      if (x[0] === 'projector' && d.onProjector) { var b = el('button', 'pc-fact-value pc-fact-btn', f.value); b.type = 'button'; b.addEventListener('click', d.onProjector); li.appendChild(b); }
+      else li.appendChild(el('span', 'pc-fact-value', f.value));
+      facts.appendChild(li);
+    });
+    sec.appendChild(facts);
+    if (d.facts.meter) { var m = d.facts.meter, ul = el('ul', 'pc-lines'); ul.appendChild(line({ key: 'answers', as: 'meter', icon: 'check-circle', n: m.n, of: m.of, text: m.text })); sec.appendChild(ul); }
+    var running = el('ul', 'pc-running');
+    (d.running || []).forEach(function (r) {
+      var li = el('li', 'pc-runrow'), head = el('div', 'pc-runrow-head');
+      var ic = C.icon(r.icon); ic.setAttribute('class', 'pc-runrow-icon'); head.appendChild(ic);
+      var t = el('span', 'pc-runrow-text'); t.appendChild(el('span', 'pc-runrow-name', r.name)); var st = el('span', 'pc-runrow-state', r.state); if (r.stateKey) st.setAttribute('data-state', r.stateKey); t.appendChild(st);
+      head.appendChild(t);
+      if (r.act) head.appendChild(C.b(r.act.label, 'text pc-runrow-act', r.act.go, { icon: false }));
+      li.appendChild(head);
+      if (r.extra) li.appendChild(r.extra);
+      running.appendChild(li);
+    });
+    running.hidden = !running.children.length;
+    sec.appendChild(running);
+    var content = el('div', 'pc-now-content'); sec.appendChild(content);
+    var acts = el('div', 'actions pc-now-acts');
+    (d.acts || []).forEach(function (a, i) { acts.appendChild(C.b(a.label, i === 0 ? 'tonal' : 'outline', function () { d.onAct(a.id); })); });
+    acts.hidden = !acts.children.length;
+    sec.appendChild(acts);
+    return { el: sec, content: content, acts: acts };
+  }
+
   // A video part brings its own controls when its module is here (another
   // part of the build; the card waits for it rather than guessing).
   function video(box, ctx) {
@@ -257,5 +295,5 @@
     return false;
   }
 
-  window.PartCard = { mount: mount, video: video };
+  window.PartCard = { mount: mount, video: video, liveCard: liveCard };
 })();

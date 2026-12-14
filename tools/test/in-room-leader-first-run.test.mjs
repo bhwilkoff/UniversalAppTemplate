@@ -18,25 +18,28 @@ async function leader(opts) {
   await h.advance(100);
   return { h, say };
 }
-const items = (h) => h.root.querySelectorAll('.open-before-list li');
-const states = (h) => items(h).map((li) => li.textContent.replace(/\s+/g, ' ').trim() + ':' + (li.classList.contains('is-done') ? 'done' : 'todo'));
+const items = (h) => h.root.querySelectorAll('.open-before-row');
+const states = (h) => items(h).map((li) => li.querySelector('.ctl-row-title').textContent + ' ' + li.querySelector('.open-before-state').textContent.trim() + ':' + (li.querySelector('.open-before-state').classList.contains('is-done') ? 'done' : 'todo'));
+// The last step is reached from the frame's menu (End early) when no session of parts is in hand.
+const menu = async (h, label) => { h.root.querySelector('.p2-more').open = true; await h.advance(0); await h.press(label); };
+const wrapUp = (h) => menu(h, 'End early');
 
 test('before the first moment the controls show a checklist of live states, and it never blocks starting', async () => {
   const { h, say } = await leader();
-  assert.deepEqual(states(h), ['Projector:todo', 'Phones:todo', 'Screen awake:todo']);
+  assert.deepEqual(states(h), ['Projector Not connected:todo', 'Phones None yet:todo', 'Screen awake Not yet:todo']);
   assert.ok(h.root.querySelector('.open-before'), 'the card is there');
   // No caption sentences: only three short names, each with an icon.
-  assert.ok(items(h).every((li) => li.querySelectorAll('svg').length === 2 && li.textContent.trim().split(/\s+/).length <= 3));
+  assert.ok(items(h).every((li) => li.querySelectorAll('svg').length === 2 && li.textContent.trim().split(/\s+/).length <= 4));
   // Starting is never held back: the controls to ask a question are all here and enabled.
   assert.equal(h.root.querySelectorAll('.open-before button').filter((b) => b.disabled).length, 0, 'nothing in the checklist is disabled');
-  assert.ok(!h.button('End Live presentation').disabled && !h.button('Look up').disabled, 'the controls beside it are all enabled');
+  assert.ok(h.root.querySelector('.p2-next') && !h.root.querySelector('.p2-next').disabled, 'the bar beside it is enabled');
   // A projector joins and a phone joins: each item turns done by itself, with the phone count.
   h.relay.projectors = 1; h.relay.phones = 3;
   say({ t: 'title', title: 'A live session' });
   await h.advance(2500);
-  assert.deepEqual(states(h), ['Projector:done', 'Phones 3:done', 'Screen awake:todo']);
-  assert.match(items(h)[1].getAttribute('aria-label'), /Phones 3, ready/);
-  assert.match(items(h)[2].getAttribute('aria-label'), /Screen awake, not yet/);
+  assert.deepEqual(states(h), ['Projector Connected:done', 'Phones 3 joined:done', 'Screen awake Not yet:todo']);
+  assert.match(items(h)[1].getAttribute('aria-label'), /Phones, 3 joined/);
+  assert.match(items(h)[2].getAttribute('aria-label'), /Screen awake, Not yet/);
   // The leader moves to the first moment: the checklist is gone.
   say({ t: 'ask', kind: 'choice', prompt: 'Which one?', choices: ['A', 'B'] });
   await h.advance(200);
@@ -52,25 +55,28 @@ test('the checklist is for a Live presentation alone: a Meet room never shows it
 
 test('the screen-awake item follows the Wake Lock', async () => {
   const { h } = await leader();
-  assert.match(states(h).join('|'), /Screen awake:todo/);
+  assert.match(states(h).join('|'), /Screen awake Not yet:todo/);
   // The lock is requested once by the controls, and the item turns done when it is held.
   assert.match(read('assets/open-room.js'), /if \(awake && !awakeAsked\) \{ awakeAsked = true; awake\.start\(\); \}/);
-  assert.match(read('assets/open-room.js'), /\['eye', 'Screen awake', !!\(awake && awake\.held\(\)\)\]/);
+  assert.match(read('assets/open-room.js'), /aw = !!\(awake && awake\.held\(\)\)/);
 });
 
 test('End Live presentation: the first press arms it, the second ends it, and it disarms by itself', async () => {
   const { h } = await leader();
   const sent = () => h.relay.sent.filter((m) => m.t === 'end').length;
-  const first = h.button('End Live presentation');
+  await wrapUp(h);
+  const first = h.button('End Live presentation: Ends it for everyone');
+  assert.equal(h.root.querySelectorAll('.ctl-primary, .p2-next').length, 1, 'one filled button');
   first.click(); await h.advance(0);
   assert.equal(sent(), 0, 'one press ends nothing');
-  assert.ok(h.buttons().some((b) => b.textContent.trim() === 'End now'), 'the second press is named');
+  assert.ok(h.buttons().some((b) => (b.getAttribute('aria-label') || '').startsWith('End now')), 'the second press is named');
+  assert.ok(h.root.querySelector('.p2-next').classList.contains('is-danger'), 'the bar takes the danger color');
   await h.advance(7000);
-  assert.ok(h.buttons().some((b) => b.textContent.trim() === 'End Live presentation'), 'it disarms after a few seconds');
+  assert.ok(h.buttons().some((b) => (b.getAttribute('aria-label') || '').startsWith('End Live presentation')), 'it disarms after a few seconds');
   assert.equal(sent(), 0);
-  h.button('End Live presentation').click(); await h.advance(1000);
+  h.button('End Live presentation: Ends it for everyone').click(); await h.advance(1000);
   assert.equal(sent(), 0);
-  h.button('End now').click(); await h.advance(0);
+  h.button('End now: Press again to end for everyone').click(); await h.advance(0);
   assert.equal(sent(), 1, 'the second press ends it');
   assert.ok(!h.buttons().some((b) => /dialog/i.test(b.textContent)));
 });
@@ -87,7 +93,7 @@ test('the end shows the leader a recap with counts and no names, and the file ha
   const q2 = h.relay.room.question;
   h.relay.answer('g1', { id: q2.id, choice: 2 }); h.relay.answer('g2', { id: q2.id, choice: 2 });
   await h.advance(200);
-  await h.press('Recap');
+  await menu(h, 'Recap so far');
   const card = h.root.querySelector('.open-recap');
   assert.ok(card, 'the recap opens from the controls');
   const t = card.textContent.replace(/\s+/g, ' ');
@@ -96,7 +102,8 @@ test('the end shows the leader a recap with counts and no names, and the file ha
   assert.equal(card.querySelectorAll('.open-recap-bar.is-r2').length, 2, 'round two sits beside round one');
   assert.ok(!/Ana|Bo\b/.test(t), 'negative control: no name in the recap');
   // The end.
-  await h.press('End Live presentation'); await h.press('End now');
+  await wrapUp(h);
+  await h.press('End Live presentation: Ends it for everyone'); await h.press('End now: Press again to end for everyone');
   await h.advance(500);
   assert.match(h.text(), /The session has ended\./);
   const after = h.root.querySelector('.open-recap');

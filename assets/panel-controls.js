@@ -29,6 +29,7 @@
   // One icon per verb, by the button's words.
   var ICONS = {
     // Moving through the session
+    'Show the code': 'qr-code', 'Close the workbook now': 'x', 'Hide the code': 'qr-code', 'Wrap up': 'chart-bar', 'Make groups': 'squares-four', 'Ask for photos': 'image', 'Save answers to my Drive': 'cloud-arrow-up', 'Save photos to my Drive': 'cloud-arrow-up', 'End early': 'stop-circle', 'Debrief': 'chats-circle', 'See photos': 'image', 'Stop the trace': 'eye-slash',
     'Next': 'arrow-right', 'Next part': 'arrow-right', 'Previous slide': 'caret-left', 'Next slide': 'caret-right', 'Back': 'caret-left', 'Forward': 'caret-right', 'Previous part': 'caret-left',
     'Start the session': 'play', 'Start a session': 'play', 'Start one myself': 'play', 'Go': 'arrow-right', 'Go to this part': 'arrow-right', 'Stay': 'x',
     'All tools': 'caret-left', 'Done': 'check', 'Close': 'x', 'Close it': 'x', 'Cancel': 'x', 'Not now': 'x', 'Not yet': 'x', 'Not this time': 'x', 'Turn off': 'x', 'Close it for everyone': 'x', 'Stop': 'stop', 'Start': 'play',
@@ -283,6 +284,31 @@
       if (!val.parentNode) g.insertBefore(val, g.firstChild);
       g.value = function (t) { val.textContent = t; };
       g.value(o.value || '');
+      return g;
+    };
+    // A switch as a row (a Live presentation's Tools): its icon, its name, and a switch that says on or off.
+    // o: { icon, label, on, onChange(next) }.
+    lib.switchRow = function (o) {
+      var sw = document.createElement('button'); sw.type = 'button'; sw.className = 'ctl-switch'; sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(!!o.on)); sw.setAttribute('aria-label', o.label);
+      sw.appendChild(document.createElement('span')).className = 'sw-knob';
+      sw.addEventListener('click', function () { if (o.onChange) o.onChange(!o.on); });
+      return lib.row({ icon: o.icon, title: o.label, actions: [sw], cls: 'ctl-switch-row' + (o.on ? ' is-on' : '') });
+    };
+    // A labeled number with minus and plus, never a bare number field: the label is above it and its unit in the words.
+    // o: { id, label, value, min, max, onChange(n) }. Returns the group; .value() reads the number.
+    lib.numStepper = function (o) {
+      var g = document.createElement('div'); g.className = 'ctl-numfield';
+      var lab = document.createElement('label'); lab.className = 'ctl-field-label'; lab.textContent = o.label; lab.id = o.id + '-label'; g.appendChild(lab);
+      var wrap = document.createElement('div'); wrap.className = 'ctl-numstep'; wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-labelledby', lab.id);
+      var n = o.value, val = document.createElement('output'); val.className = 'ctl-numstep-value'; val.id = o.id; lab.setAttribute('for', o.id);
+      function paint() { val.textContent = String(n); less.disabled = n <= o.min; more.disabled = n >= o.max; }
+      function move(d) { n = Math.max(o.min, Math.min(o.max, n + d)); paint(); if (o.onChange) o.onChange(n); }
+      var less = lib.button({ label: 'Fewer', icon: 'minus', variant: 'icon ctl-numstep-btn', aria: o.label + ', one less', title: 'One less', onClick: function () { move(-1); } });
+      var more = lib.button({ label: 'More', icon: 'plus', variant: 'icon ctl-numstep-btn', aria: o.label + ', one more', title: 'One more', onClick: function () { move(1); } });
+      wrap.appendChild(less); wrap.appendChild(val); wrap.appendChild(more); g.appendChild(wrap);
+      g.value = function () { return n; };
+      paint();
       return g;
     };
     // A list row: a leading icon, a title and a line under it, and trailing

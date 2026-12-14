@@ -130,10 +130,10 @@ test('the leader’s panel redraws when any switch it draws changes: pulseShow, 
   for (const p of ['room.pulseShow', 'room.reactsOpen', 'room.stancesOpen', 'room.calm', 'room.neighbor', 'room.tables', 'room.quiz', 'quizLead', 'tablesLead', 'room.photos']) assert.ok(has(key[1], p), 'the signature holds ' + p);
   // Every room field the switches read is in the signature (or is read elsewhere and named here).
   const reads = new Set();
-  for (const fn of ['inRoomMoves', 'tablesControls', 'photoControls', 'endLive']) (body(src, fn).match(/\broom\.(\w+)/g) || []).forEach((m) => reads.add(m));
+  for (const fn of ['liveRunning', 'liveTools', 'liveNow', 'liveWrap', 'tablesControls', 'photoControls']) (body(src, fn).match(/\broom\.(\w+)/g) || []).forEach((m) => reads.add(m));
   const quiz = read('assets/quiz-view.js');
   for (const fn of ['scoring', 'leaderCard']) (body(quiz, fn).match(/\bctx\.room\.(\w+)/g) || []).forEach((m) => reads.add(m.replace('ctx.', '')));
-  const outside = new Set(['room.on', 'room.inperson', 'room.show', 'room.photos', 'room.tables', 'room.quiz', 'room.wbCount', 'room.workbook', 'room.phones', 'room.projectors', 'room.keyed']);
+  const outside = new Set(['room.on', 'room.inperson', 'room.show', 'room.photos', 'room.tables', 'room.quiz', 'room.wbCount', 'room.workbook', 'room.phones', 'room.projectors', 'room.keyed', 'room.clock']);
   const missing = [...reads].filter((r) => !has(key[1], r) && !outside.has(r) && !has(key[1], r.replace('room.', 'room.') + ''));
   assert.deepEqual(missing, [], 'every room field a switch reads is in the signature');
   // Negative control: the signature as it was, without pulseShow, is seen.
@@ -151,8 +151,8 @@ test('the label flips the moment the switch is pressed: the room says pulseShow,
   W.flush(r.code);
   assert.equal(r.lead.last('room').room.pulseShow, true, 'the leader is told the switch changed');
   const src = read('assets/open-room.js');
-  const moves = body(src, 'inRoomMoves');
-  assert.match(moves, /room\.pulseShow === true;[\s\S]*Hide the trace from the projector[\s\S]*Show the trace on the projector/, 'the label follows room.pulseShow');
+  const moves = body(src, 'liveTools');
+  assert.match(moves, /label: 'Show the trace on the projector', on: room\.pulseShow === true/, 'the switch follows room.pulseShow');
 });
 
 // ---- 3. the neighbor prompt ---------------------------------------------------
@@ -160,7 +160,7 @@ test('the label flips the moment the switch is pressed: the room says pulseShow,
 test('the neighbor prompt is the lead-in and what the leader typed, stored once and shown the same on phones and the projector', async () => {
   const r = await room(['Ana', 'Bo']);
   assert.equal(NEIGHBOR_LEAD, 'Turn to your neighbor and ');
-  assert.match(read('assets/open-room.js'), /field\('input', 'Turn to your neighbor and'\)/, 'the box promises the lead-in');
+  assert.match(read('assets/open-room.js'), /open-lead-in-text', 'Turn to your neighbor and'/, 'the box promises the lead-in');
   await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'say what you would try first', seconds: 60 });
   W.flush(r.code);
   const want = 'Turn to your neighbor and say what you would try first';
@@ -191,7 +191,7 @@ test('a group may be as small as two: the leader’s box, the library, and the W
   assert.equal(RT.sizeOf(1), 2);
   assert.equal(RT.sizeOf(2), 2);
   assert.equal(RT.sizeOf(0), 2);
-  assert.match(body(read('assets/open-room.js'), 'tablesControls'), /n\.min = String\(RT\.MIN\)/);
+  assert.match(body(read('assets/open-room.js'), 'tablesControls'), /min: RT\.MIN, max: RT\.MAX/);
   const r = await room(['Ana', 'Bo', 'Cy', 'Dee']);
   await W.say(r.code, r.lead, { t: 'tables', size: 2 });
   assert.deepEqual(r.R().tables.groups.map((g) => g.members.length), [2, 2], 'four people in twos');

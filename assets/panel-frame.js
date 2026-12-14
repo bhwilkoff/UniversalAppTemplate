@@ -64,6 +64,10 @@
     if (menuEl) row.appendChild(menuEl);
     top.appendChild(row);
     sub.appendChild(meta);
+    // Show the code (a Live presentation's leader): one press from every tab, at the end of this line.
+    var codeBtn = C.b('Show the code', 'tonal p2-code', function () { if (onCode) onCode(); }, { icon: 'qr-code' });
+    codeBtn.hidden = true;
+    var onCode = null;
     top.appendChild(sub);
     var chips = el('ul', 'p2-chips');
     // What everyone's main stage shows, in words, with the one way to change
@@ -84,6 +88,7 @@
     stage.appendChild(stageLabel); stage.appendChild(stageWhat); stage.appendChild(stageBtn);
     meta.appendChild(stage);
     meta.appendChild(chips);
+    meta.appendChild(codeBtn);
     // An app or a link on the stage opens in a tab of one's own, from every
     // panel (ADDON-DESIGN.md, "Showing a learner's app").
     var stageOpen = null, openKey = '';
@@ -190,12 +195,13 @@
       onChip: function (fn) { onChip = fn; drawn = null; },
       pane: paneOf,
       show: show,
+      seeOpen: seeOpen,
       current: function () { return current; },
       put: function (key, node) { var p = paneOf(key); if (node && p && node.parentNode !== p) p.appendChild(node); },
       dot: function (key) { if (key === 'plan' && plan) key = 'now'; if (buttons[key] && key !== current) buttons[key].querySelector('.p2-dot').hidden = false; },
       // title, time, chips [{ text, on }], next { label, disabled }, canBack
       draw: function (s) {
-        var key = JSON.stringify([s.title, s.step, s.chips, s.next && s.next.label, s.next && s.next.sub, s.next && s.next.icon, s.next && s.next.disabled, s.canBack]);
+        var key = JSON.stringify([s.title, s.step, s.code && s.code.on, !!s.code, s.next && s.next.danger, s.chips, s.next && s.next.label, s.next && s.next.sub, s.next && s.next.icon, s.next && s.next.disabled, s.canBack]);
         time.textContent = s.time || '';
         clockBox.classList.toggle('is-over', !!s.over);
         clockBox.hidden = !s.time;
@@ -223,7 +229,15 @@
         chips.classList.toggle('is-empty', !(s.chips || []).length);
         chips.hidden = !(s.chips || []).length && !o.teaching;
         if (s.next) nextWords(s.next);
+        next.classList.toggle('is-danger', !!(s.next && s.next.danger));
         back.hidden = !s.canBack;
+        if (s.code) {
+          onCode = s.code.go;
+          C.relabel(codeBtn, s.code.on ? 'Hide the code' : 'Show the code', { icon: 'qr-code' });
+          codeBtn.setAttribute('aria-pressed', String(!!s.code.on));
+          codeBtn.classList.toggle('is-on', !!s.code.on);
+        }
+        codeBtn.hidden = !s.code;
       },
       // { what, action: { label, go } | null, open: { label, href, tonal } | null }, or null to hide.
       stage: function (v) {
