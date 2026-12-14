@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const C = require('../../assets/account-chip-lib.js');
+
+test('a suggested account marks an address elsewhere and never anything else', () => {
+  assert.equal(C.mark('ana@minerva.edu', 'minerva.edu'), '');
+  assert.equal(C.mark('ana@uni.minerva.edu', 'minerva.edu'), '');
+  assert.equal(C.mark('ana@gmail.com', 'minerva.edu'), 'Not minerva.edu');
+  assert.equal(C.mark('ana@notminerva.edu', 'minerva.edu'), 'Not minerva.edu');
+  assert.equal(C.mark('ana@gmail.com', ''), '');
+  assert.equal(C.mark('', 'minerva.edu'), '');
+  assert.equal(C.mark('ANA@Minerva.EDU', '@Minerva.edu'), '');
+});
+
+test('the suggestion is a plain domain, or nothing', () => {
+  assert.equal(C.normalizeSuggest(' @Minerva.edu '), 'minerva.edu');
+  assert.equal(C.normalizeSuggest('minerva edu'), '');
+  assert.equal(C.normalizeSuggest('a@b.edu'), '');
+  assert.equal(C.normalizeSuggest('localhost'), '');
+  assert.equal(C.suggestLine('minerva.edu'), 'Most people here use a minerva.edu account.');
+  assert.equal(C.suggestLine(''), '');
+});
+
+test('the chip shows the Google account, its picture, name, and address', () => {
+  const user = { email: 'ana@gmail.com', identities: [
+    { provider: 'github', identity_data: { user_name: 'ana' } },
+    { provider: 'google', last_sign_in_at: '2026-12-01', identity_data: { email: 'old@gmail.com' } },
+    { provider: 'google', last_sign_in_at: '2026-12-10', identity_data: { email: 'ana.ruiz@uni.edu', name: 'Ana Ruiz', picture: 'https://lh3.example/a.png' } }] };
+  const f = C.facts(user, { github_login: 'ana', display_name: null, avatar_url: null });
+  assert.deepEqual(f, { provider: 'google', name: 'Ana Ruiz', address: 'ana.ruiz@uni.edu', email: 'ana.ruiz@uni.edu', picture: 'https://lh3.example/a.png' });
+});
+
+test('a GitHub-only account shows GitHub, and a picture that is not https is dropped', () => {
+  const f = C.facts({ email: null, identities: [{ provider: 'github', identity_data: { user_name: 'bea' } }] }, { github_login: 'bea', display_name: 'Bea', avatar_url: 'http://x/y.png' });
+  assert.equal(f.provider, 'github');
+  assert.equal(f.address, '@bea');
+  assert.equal(f.picture, '');
+  assert.equal(f.name, 'Bea');
+});
+
+test('a Google account with nothing else falls back to its address for a name', () => {
+  const f = C.facts({ user_metadata: { email: 'kim@gmail.com' }, identities: [{ provider: 'google', identity_data: { email: 'kim@gmail.com' } }] }, { github_login: null });
+  assert.equal(f.name, 'kim');
+  assert.equal(f.provider, 'google');
+});
+
+test('the choice row is for an account with nothing in it', () => {
+  assert.equal(C.offersMerge({ github: false, leads: false, enrollments: 0 }), true);
+  assert.equal(C.offersMerge({ github: true, enrollments: 0 }), false);
+  assert.equal(C.offersMerge({ github: false, enrollments: 1 }), false);
+  assert.equal(C.offersMerge({ github: false, leads: true, enrollments: 0 }), false);
+});
+
+test('the database words that turn a merge around, and the one that says use the other account', () => {
+  assert.equal(C.wrongSide({ message: 'This account joined after the other. Start from this one, and finish in the account that joined first.' }), true);
+  assert.equal(C.wrongSide({ message: 'That request has expired.' }), false);
+  assert.equal(C.sameAccount({ message: 'Sign in with your other account to finish this.' }), true);
+});
+
+test('an invitation link carries the cohort and a token that must look like one', () => {
+  const t = '3f2b8c1e-5d4a-4e9b-8a7c-1234567890ab';
+  const url = C.inviteUrl('https://humanshaped.org/', 'no-silos', t);
+  assert.equal(url, 'https://humanshaped.org/account/?join=no-silos&k=' + t);
+  assert.equal(C.inviteKey(new URL(url).search), t);
+  assert.equal(C.inviteKey('?join=a&k=not-a-token'), null);
+  assert.equal(C.inviteKey('?join=a'), null);
+});

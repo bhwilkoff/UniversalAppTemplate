@@ -1,0 +1,88 @@
+// Pure rules for the account chip and for joining with Google (research/
+// cohorts/GOOGLE-COHORT-DESIGN.md, A2 to A5). Used by assets/account-chip.js,
+// assets/merge-accounts.js, /account/, the cohort's pages, and the Meet panel,
+// and tested in tools/test/account-chip.test.mjs.
+//
+// Ben, December 14, 2026: "This cohort should login to their Minerva Google
+// accounts and that should serve as their entry point and identity for the
+// cohort. However, I don't want to make that exclusive if someone wanted to
+// use a personal google account or is signed into multiple google accounts at
+// once. I don't want to create any barriers for them joining a meeting or the
+// cohort in general." So a suggested account is only ever a mark.
+(function (root) {
+  function domainOf(address) {
+    var m = /^[^@\s]+@([^@\s]+)$/.exec(String(address || '').trim());
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  // What a leader typed for "Suggested account": a bare domain such as
+  // minerva.edu, or an empty string (never an error, because it blocks nothing).
+  function normalizeSuggest(text) {
+    var t = String(text || '').trim().toLowerCase().replace(/^@/, '');
+    return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(t) && t.length <= 100 ? t : '';
+  }
+
+  // True when a domain is suggested and this address is somewhere else.
+  function notSuggested(address, suggest) {
+    var want = normalizeSuggest(suggest), have = domainOf(address);
+    if (!want || !have) return false;
+    return have !== want && !have.endsWith('.' + want);
+  }
+  function mark(address, suggest) { return notSuggested(address, suggest) ? 'Not ' + normalizeSuggest(suggest) : ''; }
+  function suggestLine(suggest) {
+    var want = normalizeSuggest(suggest);
+    return want ? 'Most people here use a ' + want + ' account.' : '';
+  }
+
+  // Which account the chip shows: the Google one when there is one (it is the
+  // person's identity in a cohort), otherwise GitHub. `user` is Supabase's
+  // user (identities optional), `profile` the profiles row.
+  function facts(user, profile) {
+    var u = user || {}, p = profile || {};
+    var ids = Array.isArray(u.identities) ? u.identities : [];
+    var google = ids.filter(function (i) { return i && i.provider === 'google'; })
+      .sort(function (a, b) { return String(b.last_sign_in_at || '').localeCompare(String(a.last_sign_in_at || '')); })[0] || null;
+    var meta = u.user_metadata || {};
+    var gd = (google && google.identity_data) || {};
+    var useGoogle = !!google || (!p.github_login && !ids.length);
+    var address = useGoogle ? (gd.email || (!ids.length ? u.email : '') || meta.email || '') : (u.email || meta.email || '');
+    var name = p.display_name || (useGoogle ? (gd.full_name || gd.name || meta.full_name || meta.name) : '') || p.github_login || (address ? address.split('@')[0] : '') || 'You';
+    var picture = p.avatar_url || (useGoogle ? (gd.avatar_url || gd.picture || meta.avatar_url || meta.picture) : meta.avatar_url) || '';
+    if (!/^https:\/\//.test(picture)) picture = '';
+    return {
+      provider: useGoogle ? 'google' : 'github',
+      name: name,
+      address: useGoogle ? address : (p.github_login ? '@' + p.github_login : address),
+      email: address,
+      picture: picture
+    };
+  }
+
+  // The choice row, "Already in this cohort with another account?", is for an
+  // account with nothing in it: no cohort, no leading, and no GitHub name.
+  function offersMerge(o) {
+    o = o || {};
+    return !o.github && !o.leads && !(o.enrollments > 0);
+  }
+
+  // The database refuses the wrong side of a merge in these words (migration
+  // 20261217010000); the page then turns the two accounts around.
+  function wrongSide(error) { return !!error && /joined after the other/i.test(String(error.message || error)); }
+  function sameAccount(error) { return !!error && /your other account/i.test(String(error.message || error)); }
+
+  // The link a leader sends: the join page, the cohort's slug, and the token.
+  function inviteUrl(origin, slug, token) {
+    return String(origin || '').replace(/\/$/, '') + '/account/?join=' + encodeURIComponent(slug) + '&k=' + encodeURIComponent(token);
+  }
+  function inviteKey(search) {
+    var k = new URLSearchParams(search || '').get('k') || '';
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k) ? k.toLowerCase() : null;
+  }
+
+  var lib = {
+    domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine,
+    facts: facts, offersMerge: offersMerge, wrongSide: wrongSide, sameAccount: sameAccount, inviteUrl: inviteUrl, inviteKey: inviteKey
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = lib;
+  else root.AccountChipLib = lib;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
