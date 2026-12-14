@@ -90,7 +90,9 @@ test('the phone page offers one big camera button, to the leader only, and the l
   assert.match(card, /input\.accept = 'image\/\*'/);
   assert.match(card, /setAttribute\('capture', 'environment'\)/);
   assert.match(card, /Only the leader sees your photo\./);
-  assert.match(body(src, 'guestNow'), /if \(attendee\(\) && room\.photos && room\.photos\.open\) \{ photoCard\(pane\); return; \}/, 'the one current moment on an attendee phone');
+  const gn = body(src, 'guestNow');
+  assert.match(gn, /if \(room\.photos && room\.photos\.open\) \{ photoCard\(pane\); return; \}/, 'the one current moment on an attendee phone');
+  assert.ok(gn.indexOf('photoCard(pane)') < gn.indexOf('tableCard(pane)'), 'a photo asked for comes before the table groups (Ben, December 14, 2026: Ask for photos did not seem to load)');
   assert.match(body(src, 'sendPhoto'), /PL\.fit\(/, 'shrunk on the phone before it is sent');
   assert.match(body(src, 'sendPhoto'), /send\(\{ t: 'photo', data: data \}\)/);
   const lib = read('assets/photo-lib.js');

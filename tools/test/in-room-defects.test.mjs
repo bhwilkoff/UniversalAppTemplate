@@ -160,7 +160,11 @@ test('the label flips the moment the switch is pressed: the room says pulseShow,
 test('the neighbor prompt is the lead-in and what the leader typed, stored once and shown the same on phones and the projector', async () => {
   const r = await room(['Ana', 'Bo']);
   assert.equal(NEIGHBOR_LEAD, 'Turn to your neighbor and ');
-  assert.match(read('assets/open-room.js'), /open-lead-in-text', 'Turn to your neighbor and'/, 'the box promises the lead-in');
+  // Ben, December 14, 2026: "Why can you only edit the back half of the prompt?" One labeled field holds the whole sentence.
+  const src = read('assets/open-room.js');
+  assert.match(src, /labeled\('textarea', 'live-neighbor-prompt', 'What to say', NEIGHBOR_SAY\)/, 'one field, labeled, with the whole sentence');
+  assert.match(src, /NEIGHBOR_SAY = 'Turn to your neighbor and tell them what you noticed\.'/);
+  assert.ok(!/open-lead-in/.test(src), 'no fixed lead-in drawn beside the field');
   await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'say what you would try first', seconds: 60 });
   W.flush(r.code);
   const want = 'Turn to your neighbor and say what you would try first';
@@ -175,6 +179,14 @@ test('the neighbor prompt is the lead-in and what the leader typed, stored once 
     await W.say(r.code, r.lead, { t: 'neighbor', prompt: typed, seconds: 60 });
     assert.equal(W.object(r.code).room.room.neighbor.prompt, 'Turn to your neighbor and say it', typed);
   }
+  // The whole sentence, written any way the leader likes, is stored once and as written.
+  await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'Compare your sketches with the person on your left.', whole: true, seconds: 60 });
+  assert.equal(W.object(r.code).room.room.neighbor.prompt, 'Compare your sketches with the person on your left.');
+  await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'Turn to your neighbor and tell them what you noticed.', whole: true, seconds: 60 });
+  assert.equal(W.object(r.code).room.room.neighbor.prompt, 'Turn to your neighbor and tell them what you noticed.', 'the default sentence is not doubled');
+  await W.say(r.code, r.lead, { t: 'neighbor', clear: true });
+  await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'Turn to your neighbor and ', whole: true, seconds: 60 });
+  assert.match(r.lead.last('error').text, /Write what to talk about/, 'the lead-in alone is nothing, whole or not');
   // Only the lead-in is nothing to say.
   await W.say(r.code, r.lead, { t: 'neighbor', clear: true });
   await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'Turn to your neighbor and ', seconds: 60 });

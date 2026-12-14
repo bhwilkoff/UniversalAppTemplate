@@ -295,7 +295,7 @@
     else if (room.calm === true) proj = 'Look up';
     else if (neighbor) proj = 'Turn to your neighbor' + (c.neighbor ? ', ' + c.neighbor : '');
     else if (room.photos && room.photos.shown > 0) proj = 'Photos';
-    else if (c.tablesUp) proj = 'Table groups';
+    else if (c.tablesUp) proj = 'Table groups, until ended';
     else if (show === 'welcome') proj = 'The welcome and the code';
     else if (show === 'slides') proj = c.slide && c.slide.count ? 'Slide ' + (c.slide.at + 1) + ' of ' + c.slide.count : 'Slides';
     else if (show === 'card') proj = c.clock ? 'Instructions and the clock' : 'Instructions';
@@ -311,6 +311,7 @@
     var none = !(room.projectors > 0);
     if (room.calm === true) pw = 'calm';
     else if (neighbor) pw = 'talking';
+    else if (room.photos && room.photos.open) pw = 'taking photos';
     else if (room.tables) pw = 'their table';
     else if (show === 'question' || show === 'answer') pw = q && q.open ? 'answering' : 'answered';
     else if (show === 'card') pw = 'the instructions';

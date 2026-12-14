@@ -265,8 +265,8 @@
       else li.appendChild(el('span', 'pc-fact-value', f.value));
       facts.appendChild(li);
     });
-    sec.appendChild(facts);
-    if (d.facts.meter) { var m = d.facts.meter, ul = el('ul', 'pc-lines'); ul.appendChild(line({ key: 'answers', as: 'meter', icon: 'check-circle', n: m.n, of: m.of, text: m.text })); sec.appendChild(ul); }
+    if (!d.noFacts) sec.appendChild(facts);
+    if (d.facts.meter && !d.noFacts) { var m = d.facts.meter, ul = el('ul', 'pc-lines'); ul.appendChild(line({ key: 'answers', as: 'meter', icon: 'check-circle', n: m.n, of: m.of, text: m.text })); sec.appendChild(ul); }
     var running = el('ul', 'pc-running');
     (d.running || []).forEach(function (r) {
       var li = el('li', 'pc-runrow'), head = el('div', 'pc-runrow-head');

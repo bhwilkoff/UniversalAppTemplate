@@ -958,9 +958,11 @@ export function apply(room, who, m, now, opts) {
     case 'neighbor': {
       if (opts.inperson !== true) return { error: IN_PERSON };
       if (m.clear === true) { room.neighbor = null; return { room: true }; }
-      const typed = line(m.prompt, 200).replace(NEIGHBOR_LEAD_IN, '');
+      // The leader's whole sentence stands as written (whole); a bare tail still gets the lead-in.
+      const said = line(m.prompt, 200), whole = m.whole === true && said.replace(NEIGHBOR_LEAD_IN, '') ? said : '';
+      const typed = whole || said.replace(NEIGHBOR_LEAD_IN, '');
       if (!typed) return { error: 'Write what to talk about first.' };
-      const prompt = NEIGHBOR_LEAD + typed;
+      const prompt = whole || NEIGHBOR_LEAD + typed;
       const seconds = m.seconds == null ? 120 : int(m.seconds, 10, 1800);
       room.neighbor = { prompt, seconds, endsAt: now + seconds * 1000 };
       return { room: true };

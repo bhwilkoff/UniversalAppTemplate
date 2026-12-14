@@ -143,7 +143,7 @@
       gboardsHost: function (b) { boardsLead = b; gbLeadPaint.forEach(function (f) { f(); }); },
       // The room's reactions as counts, for the leader alone (the pulse).
       pulse: function (p) { pulseData = p; paintPulse(); observe(); },
-      photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) { leaderPhotos.push(it); photosSaved = false; } drawNow(); },
+      photo: function (it) { if (it && it.id && !leaderPhotos.some(function (x) { return x.id === it.id; })) { leaderPhotos.push(it); photosSaved = false; if (F && F.dot && liveLead()) F.dot('now'); } drawNow(); },
       photoGone: function (id) { leaderPhotos = leaderPhotos.filter(function (x) { return x.id !== id; }); photoPick = photoPick.filter(function (x) { return x !== id; }); drawNow(); },
       photoOk: function (n) { myPhotos = n; photoBusy = false; photoNote = ''; drawNow(); },
       room: function (r) {
@@ -192,13 +192,36 @@
         // Switching sessions ends this one and starts the next, for everyone.
         if (switching) { switching = false; ended = false; setTimeout(startRoom, 0); }
       },
-      error: function (t) { if (myBoard) { myBoard.strokes = myBoard.strokes.filter(function (x) { return !x.local; }); if (gbPaint) gbPaint(); } say(t); },
+      error: function (t) {
+        if (myBoard) { myBoard.strokes = myBoard.strokes.filter(function (x) { return !x.local; }); if (gbPaint) gbPaint(); }
+        // A refused press shows in the card of the tool that was pressed, until the next press or ten seconds.
+        if (pressed && room && liveLead() && Date.now() - pressed.at < 4000) {
+          toolErr = { key: pressed.key, text: t }; pressed = null;
+          clearTimeout(toolErrTimer); toolErrTimer = setTimeout(function () { toolErr = null; nowKey = null; drawNow(); }, 10000);
+          nowKey = null; drawNow(); return;
+        }
+        say(t);
+      },
       status: function (s) {
         online = s === 'on'; drawTop();
         if (!room) wait.textContent = online ? 'Opening the room…' : 'The room cannot be reached right now. Still trying.';
       }
     } });
-    function send(m) { client.send(m); }
+    // The tool a host message belongs to, so a refusal lands in that tool's card.
+    var TOOL_KEY = { neighbor: 'neighbor', tables: 'tables', tablesPrompt: 'tables', tableDebrief: 'tables', tableBoards: 'tables', photos: 'photos', photoShow: 'photos', photoRemove: 'photos', photosClear: 'photos', lookup: 'look', reactions: 'phones', stances: 'phones', pulseShow: 'phones', quiz: 'quiz', quizBoard: 'quiz', quizShow: 'quiz', again: 'now', close: 'now', reveal: 'now', clock: 'now', clockAdd: 'now', card: 'now', code: 'now' };
+    var pressed = null, toolErr = null, toolErrTimer = null;
+    function send(m) {
+      if (TOOL_KEY[m.t] && room && liveLead()) {
+        pressed = { key: TOOL_KEY[m.t], at: Date.now() };
+        if (toolErr) { toolErr = null; clearTimeout(toolErrTimer); nowKey = null; }
+      }
+      client.send(m);
+    }
+    function errLine(key) {
+      if (!toolErr || toolErr.key !== key) return null;
+      var p = el('p', 'open-move-error', toolErr.text); p.setAttribute('role', 'status');
+      return p;
+    }
     // A device that holds the room's key, or was paired with a leader's: the
     // room says so (welcome.lead), never this page. It keeps the screen on.
     var leadHere = !!o.key, awake = window.RoomLib && window.RoomLib.keepAwake ? window.RoomLib.keepAwake(navigator, document) : null;
@@ -536,7 +559,7 @@
         if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); });
       }
       // A Live presentation's leader: the projector is a fact in the Now card, not a line here.
-      if (live) { F.stage(null); if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); }); liveMenu(); }
+      if (live) { F.stage(null); if (F.onNudge) F.onNudge(function (d) { send({ t: 'clockAdd', seconds: d }); }); if (F.onSee) F.onSee(function (sbox) { sbox.replaceChildren(); everyoneSees(sbox); }); liveMenu(); }
       // The count is the host's alone, and counts what the answer meter does.
       var tabs = host ? R.here(Math.max(0, (room.here || 1) - 1)) : '';
       // In Zoom the People tab lists who is here, so the count is not repeated under the title (it wrapped to a line of its own).
@@ -544,7 +567,7 @@
       if (live) chips = chips.filter(function (c) { return c.tip !== R.HERE_TIP; });
       if (!online) chips.push({ text: 'Reconnecting', on: false });
       F.draw({
-        title: live ? (wrapping ? 'Wrap up' : (pnow && pnow.title) || (plan && plan.title) || room.title || 'Your session') : (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, chips: chips,
+        title: live ? (wrapping ? 'Wrap up' : (pnow && pnow.title) || (plan && plan.title) || room.title || 'Your session') : (host && pnow && pnow.title) || room.title || 'Your session', time: left == null ? '' : left ? L.clock(left) : 'Time is up', over: left === 0, nudge: live && left > 0, chips: chips,
         step: live && plan && K ? K.liveStepWords(plan.at == null ? -1 : plan.at, plan.parts.length, pnow ? K.kindWord(pnow) : null, { wrapping: wrapping }) : host && plan && K ? K.stepWords(plan.at == null ? -1 : plan.at, plan.parts.length) : '',
         next: step ? (K ? (live ? K.liveBar(step, liveCounts()) : K.nextButton(step, { stops: stops(), at: R.stopAt(stops(), room.at, room.shown) })) : { label: step.label, disabled: !!step.disabled }) : null,
         canBack: host && canBackNow(),
@@ -1020,7 +1043,7 @@
       var vk = JSON.stringify([room.show, room.video && room.video.src, room.video && room.video.playing, room.video && room.video.pos]);
       if (vk !== videoKey) { videoKey = vk; if (tool === 'video') drawTools(); }
       var host = isHost();
-      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, room.codeUp, wrapping, recapOpen && JSON.stringify(currentRecap())]);
+      var key = JSON.stringify([picking, drive && drive.list.length, plan && plan.title, plan && plan.at, plan && plan.parts.length, host, room.show, room.at, room.shown, room.question, room.summary, room.first, room.pin, room.notes, room.board, editing(), room.page, room.card, room.clock && room.clock.endsAt, room.canTakeOver, room.worksOpen, room.groups, room.people, room.workbook && room.workbook.id, room.workbook && room.workbook.open, room.wbCount, wbMine, wbSaved, works, myWork, mine, words, newSha, talk.length, roomDeck && roomDeck.length, stageUp(), room.stages, room.hostName, room.title, room.video, room.breakout, hostR, bview, meetP && meetP.readings(), meetP && meetP.attendance(), meetP && meetP.refused(), meetKey(), keepKey(), room.keeps, room.open, room.calm, room.neighbor, room.photos, leaderPhotos.length, photoPick, myPhotos, photoNote, photoBusy, room.inperson, room.reactsOpen, room.stancesOpen, room.pulseShow, nameSettled(), room.keyed, leadHere, room.tables, myTable, tablesLead, room.quiz, qmine, quizLead, nickMine, sureMine, pairedHere, gbDrawing, gbNote, room.phones, room.projectors, recapOpen, confirmLive, photosSaved, room.codeUp, wrapping, toolErr && toolErr.text, recapOpen && JSON.stringify(currentRecap())]);
       if (key === nowKey) return;
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
@@ -1173,6 +1196,8 @@
       }
     }
     setInterval(function () { if (pulseCard && room && (room.reactsOpen || room.stancesOpen)) paintPulse(); }, 5000);
+    // The trace is drawn only while its tab shows, so it is drawn again the moment the tab does.
+    o.root.addEventListener('click', function (e) { var t = e.target && e.target.closest && e.target.closest('[role="tab"]'); if (t) setTimeout(paintPulse, 0); });
     function tablesControls(box, mode) {
       if (!RT) return;
       var sec = el('div', 'open-tables');
@@ -1237,7 +1262,7 @@
         }
       }
       if (window.QuizView && window.QuizView.scoring && quizLead) window.QuizView.scoring(sec, { quiz: quizLead, send: send, btn: btn });
-      sec.appendChild(btn('End table groups', 'outline', function () { send({ t: 'tables', open: false }); }));
+      if (mode !== 'running') sec.appendChild(btn('End table groups', 'outline', function () { send({ t: 'tables', open: false }); }));
       box.appendChild(sec);
     }
     // A group's board as a PNG, kept only by the leader pressing Save or Download.
@@ -1281,7 +1306,7 @@
       }
       if (mode === 'start') return;
       sec.appendChild(el('p', 'small', L.counted(p.count, 'photo', 'photos') + ' of ' + PL.LIMITS.photos));
-      sec.appendChild(btn(p.open ? 'Stop taking photos' : 'Take photos again', 'outline', function () { send(p.open ? { t: 'photos', open: false } : { t: 'photos', prompt: p.prompt }); }));
+      if (!(mode === 'running' && p.open)) sec.appendChild(btn(p.open ? 'Stop taking photos' : 'Take photos again', 'outline', function () { send(p.open ? { t: 'photos', open: false } : { t: 'photos', prompt: p.prompt }); }));
       var ul = el('ul', 'open-photos-grid');
       leaderPhotos.forEach(function (it, n) {
         var li = el('li'), img = document.createElement('img');
@@ -1295,7 +1320,7 @@
         });
         pick.setAttribute('aria-pressed', String(on));
         li.appendChild(pick);
-        li.appendChild(btn('Show', 'outline small', function () { send({ t: 'photoShow', ids: [it.id] }); }));
+        li.appendChild(btn('Show on the board', 'outline small', function () { send({ t: 'photoShow', ids: [it.id] }); }));
         li.appendChild(btn('Remove', 'text small', function () { send({ t: 'photoRemove', id: it.id }); }));
         ul.appendChild(li);
       });
@@ -2437,6 +2462,7 @@
     // A Live presentation's leader (research/inroom/LEADER-DESIGN.md): the Session tab answers where am I,
     // what is the room seeing, and what do I do now, with the one filled button in the bar.
     // --------------------------------------------------------------
+    var NEIGHBOR_SAY = 'Turn to your neighbor and tell them what you noticed.';
     function neighborLeft() { var n = room.neighbor; return n && n.endsAt > Date.now() ? RM.clockText(Math.ceil((n.endsAt - Date.now()) / 1000)) : ''; }
     function liveFactsNow(list, qs) {
       var q = room.question, clockOn = !!(room.clock && A.timeLeft(room.clock.endsAt, Date.now()) != null);
@@ -2456,7 +2482,7 @@
         var ex = el('div', 'pc-runrow-extra'), dis = PC.disclosure({ title: 'Debrief', icon: 'chats-circle', open: tablesOpen });
         dis.addEventListener('toggle', function () { tablesOpen = dis.open; });
         var inner = el('div', 'pc-runrow-body'); tablesControls(inner, 'running'); dis.appendChild(inner); ex.appendChild(dis);
-        rows.push({ id: 'tables', icon: 'squares-four', name: 'Table groups', state: L.counted(RT.leader(tablesLead, room.tables).length, 'group', 'groups'), act: { label: 'End', go: function () { send({ t: 'tables', open: false }); } }, extra: ex });
+        rows.push({ id: 'tables', icon: 'squares-four', name: 'Table groups', state: L.counted(RT.leader(tablesLead, room.tables).length, 'group', 'groups') + (room.calm === true || n || (room.photos && room.photos.shown > 0) || (RT.quizUp && RT.quizUp(room)) ? '' : ', on the projector'), act: { label: 'End', go: function () { send({ t: 'tables', open: false }); } }, extra: ex });
       }
       if (room.photos) {
         var p = room.photos, px = el('div', 'pc-runrow-extra'), pd = PC.disclosure({ title: 'See photos', icon: 'image', open: photosOpen });
@@ -2470,9 +2496,13 @@
         rows.push({ id: 'pulse', icon: 'hand-waving', name: rOn && sOn ? 'Reactions and Agree and disagree' : rOn ? 'Reactions' : 'Agree and disagree', state: 'On', act: { label: 'Turn off', go: function () { if (rOn) send({ t: 'reactions', open: false }); if (sOn) send({ t: 'stances', open: false }); } }, extra: pulseCard });
         setTimeout(paintPulse, 0);
       } else pulseCard = null;
+      rows.forEach(function (r) {
+        var e = errLine({ calm: 'look', pulse: 'phones' }[r.id] || r.id);
+        if (e) { if (!r.extra) r.extra = el('div', 'pc-runrow-extra'); r.extra.appendChild(e); }
+      });
       return rows;
     }
-    var tablesOpen = false, photosOpen = false, liveRunCount = -1, moreOpen = null;
+    var tablesOpen = true, photosOpen = true, liveRunCount = -1, moreOpen = null;
     setInterval(function () {
       if (!room || !liveLead()) return;
       var n = room.neighbor && room.neighbor.endsAt > Date.now() ? neighborLeft() + ' left' : null;
@@ -2512,6 +2542,7 @@
       var running = liveRunning();
       var card = window.PartCard.liveCard({ facts: liveFactsNow(list, qs), onProjector: function () { if (F.seeOpen) F.seeOpen(true); }, running: running, acts: acts, onAct: liveAct });
       pane.appendChild(card.el);
+      ['look', 'quiz', 'now'].forEach(function (k) { var ke = errLine(k); if (ke && !(k === 'look' && room.calm === true)) card.content.appendChild(ke); });
       if (liveRunCount >= 0 && running.length > liveRunCount && F.current() !== 'now') F.dot('now');
       liveRunCount = running.length;
       var content = card.content, more = el('div', 'pc-more-body');
@@ -2594,6 +2625,10 @@
     // Before the first part: what is in place, each a live state, and nothing here blocks Start.
     function liveBefore(pane) {
       if (awake && !awakeAsked) { awakeAsked = true; awake.start(); }
+      // What the leader started before the start (groups, photos, a neighbor round) is here, with its stop.
+      var run = liveRunning();
+      liveRunCount = run.length;
+      if (run.length) pane.appendChild(window.PartCard.liveCard({ facts: liveFactsNow(stops(), null), noFacts: true, running: run, acts: [], onAct: function () {} }).el);
       var sec = el('section', 'pc-sec pc-before open-before'); sec.setAttribute('aria-label', 'Before you start');
       var h = el('h2', 'pc-head'); h.appendChild(PC.icon('check-circle')); h.appendChild(el('span', 'pc-head-text', 'Before you start')); sec.appendChild(h);
       checklistEl = sec; checklistList = el('ul', 'open-before-list'); sec.appendChild(checklistList);
@@ -2646,16 +2681,34 @@
       function card(icon, title, build) { var c = el('section', 'open-move-card'); var h = el('h3', 'open-move-head'); h.appendChild(PC.icon(icon)); h.appendChild(el('span', null, title)); c.appendChild(h); build(c); moves.appendChild(c); }
       card('users', 'Turn to your neighbor', function (c) {
         var running = room.neighbor && room.neighbor.endsAt > Date.now();
-        if (running) { c.appendChild(el('p', 'small', room.neighbor.prompt)); return; }
-        var pf = labeled('input', 'live-neighbor-prompt', 'Prompt', '', 'what you noticed'); pf.input.maxLength = 200;
-        var lead = el('div', 'open-lead-in'); lead.appendChild(el('span', 'open-lead-in-text', 'Turn to your neighbor and')); lead.appendChild(pf.input); pf.box.appendChild(lead);
-        c.appendChild(pf.box);
-        var mins = PC.numStepper({ id: 'live-neighbor-minutes', label: 'Minutes', value: 2, min: 1, max: 30 });
-        var go = btn('Start', 'tonal', function () { if (!pf.input.value.trim()) { pf.input.focus(); return; } send({ t: 'neighbor', prompt: pf.input.value, seconds: mins.value() * 60 }); });
-        var row = el('div', 'open-move-row'); row.appendChild(mins); row.appendChild(go); c.appendChild(row);
+        if (running) {
+          c.appendChild(el('p', 'small', room.neighbor.prompt));
+          c.appendChild(btn('End', 'outline', function () { send({ t: 'neighbor', clear: true }); }));
+        } else {
+          var pf = labeled('textarea', 'live-neighbor-prompt', 'What to say', NEIGHBOR_SAY); pf.input.maxLength = 200; pf.input.rows = 3;
+          c.appendChild(pf.box);
+          var mins = PC.numStepper({ id: 'live-neighbor-minutes', label: 'Minutes', value: 2, min: 1, max: 30 });
+          var go = btn('Start', 'tonal', function () { send({ t: 'neighbor', prompt: pf.input.value, whole: true, seconds: mins.value() * 60 }); });
+          var row = el('div', 'open-move-row'); row.appendChild(mins); row.appendChild(go); c.appendChild(row);
+        }
+        var ne = errLine('neighbor'); if (ne) c.appendChild(ne);
       });
-      card('squares-four', 'Table groups', function (c) { if (room.tables) c.appendChild(el('p', 'small', 'Running. Send a prompt or end them under Session.')); else tablesControls(c, 'start'); });
-      card('image', 'Photo to the board', function (c) { if (room.photos) c.appendChild(el('p', 'small', 'Running. See the photos under Session.')); else photoControls(c, 'start'); });
+      card('squares-four', 'Table groups', function (c) {
+        if (room.tables) {
+          c.appendChild(el('p', 'small', L.counted(RT ? RT.leader(tablesLead, room.tables).length : 0, 'group', 'groups') + ' running'));
+          c.appendChild(btn('End table groups', 'outline', function () { send({ t: 'tables', open: false }); }));
+        } else tablesControls(c, 'start');
+        var te = errLine('tables'); if (te) c.appendChild(te);
+      });
+      card('image', 'Photo to the board', function (c) {
+        var p = room.photos;
+        if (p) {
+          c.appendChild(el('p', 'small', L.counted(p.count || 0, 'photo', 'photos') + (p.open ? '' : ', closed')));
+          c.appendChild(btn('See the photos', 'outline', function () { F.show('now'); }));
+          c.appendChild(btn(p.open ? 'Stop taking photos' : 'Clear the photos', 'outline', function () { send(p.open ? { t: 'photos', open: false } : { t: 'photosClear' }); }));
+        } else photoControls(c, 'start');
+        var pe = errLine('photos'); if (pe) c.appendChild(pe);
+      });
       pane.appendChild(moves);
       var can = el('section', 'open-live-tools'); can.setAttribute('aria-label', 'Phones can');
       can.appendChild(el('h3', 'p2-tools-head', 'Phones can'));
@@ -2663,7 +2716,7 @@
       ul.appendChild(PC.switchRow({ icon: 'hand-waving', label: 'React', on: rOn, onChange: function (v) { send({ t: 'reactions', open: v }); } }));
       ul.appendChild(PC.switchRow({ icon: 'check', label: 'Agree and disagree', on: sOn, onChange: function (v) { send({ t: 'stances', open: v }); } }));
       if (rOn || sOn) ul.appendChild(PC.switchRow({ icon: 'projector-screen', label: 'Show the trace on the projector', on: room.pulseShow === true, onChange: function (v) { send({ t: 'pulseShow', on: v }); } }));
-      can.appendChild(ul); pane.appendChild(can);
+      can.appendChild(ul); var phe = errLine('phones'); if (phe) can.appendChild(phe); pane.appendChild(can);
       var qz = quizLead, st = (qz && qz.settings) || {}, quiz = el('section', 'open-live-tools'); quiz.setAttribute('aria-label', 'Quiz');
       quiz.appendChild(el('h3', 'p2-tools-head', 'Quiz'));
       var ql = el('ul', 'open-switch-list');
@@ -2671,13 +2724,13 @@
       if (st.nicknames) ql.appendChild(PC.switchRow({ icon: 'list-numbers', label: 'Show the nickname board', on: !!qz && qz.board === 'nicks', onChange: function () { send({ t: 'quizBoard', show: qz.board === 'nicks' ? null : 'nicks' }); } }));
       ql.appendChild(PC.switchRow({ icon: 'question', label: 'How sure?', on: st.sure === true, onChange: function (v) { send({ t: 'quiz', sure: v }); } }));
       if (qz) ql.appendChild(PC.switchRow({ icon: 'users-three', label: 'Score by table', on: qz.teams !== false, onChange: function (v) { send({ t: 'quiz', teams: v }); } }));
-      quiz.appendChild(ql); pane.appendChild(quiz);
+      quiz.appendChild(ql); var qe = errLine('quiz'); if (qe) quiz.appendChild(qe); pane.appendChild(quiz);
       pane.appendChild(el('h3', 'p2-tools-head', 'Put up something unplanned'));
     }
     var toolsKey = '';
     function liveToolsRedraw() {
-      if (!liveLead() || !F || F.current() !== 'tools' || tool) return;
-      var key = JSON.stringify([room.reactsOpen, room.stancesOpen, room.pulseShow, room.tables && 1, room.photos && 1, room.neighbor && room.neighbor.endsAt > Date.now(), quizLead && [quizLead.settings, quizLead.board, quizLead.teams], room.inperson]);
+      if (!liveLead() || !F || tool) return;
+      var key = JSON.stringify([room.reactsOpen, room.stancesOpen, room.pulseShow, room.tables && 1, room.photos && 1, room.neighbor && room.neighbor.endsAt > Date.now(), quizLead && [quizLead.settings, quizLead.board, quizLead.teams], room.inperson, toolErr && toolErr.text, room.photos && room.photos.open, room.photos && room.photos.count, room.tables && room.tables.boards]);
       if (key === toolsKey) return;
       var pane = paneFor('kit'), a = document.activeElement;
       if (pane && a && pane.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
@@ -2836,13 +2889,16 @@
       // A phone just paired with the leader's offers the whole controls, as one tap (Ben, December 12, 2026).
       if (pairedHere && room.keyed && room.on && !isHost()) pane.appendChild(btn('Use this phone for the controls', 'primary', function () { send({ t: 'claim' }); }));
       // A group is the moment: on a phone it replaces the question, never stacks above it.
+      // A photo or a nickname the leader asked for comes before the groups: it is the one thing asked of this phone now.
+      if (attendee() && nameSettled()) {
+        if (room.photos && room.photos.open) { photoCard(pane); return; }
+        if (room.inperson && nickMine && nickMine.ask && window.QuizView && window.QuizView.nickPause(room)) { window.QuizView.nickMoment(pane, { send: send, btn: btn, submit: PC.submit }); return; }
+      }
       if (!(RT && RT.quizUp && RT.quizUp(room)) && tableCard(pane) && attendee()) return;
       // On the room's own page nobody's name comes from Meet, so a person
       // without one is asked first; the host and the room see it. The name
       // box under Yours waits until then (it showed twice on the room page).
       if (attendee() && !nameSettled()) { nameMoment(pane, function () { nowKey = null; drawNow(); }); return; }
-      if (attendee() && room.inperson && nickMine && nickMine.ask && window.QuizView && window.QuizView.nickPause(room)) { window.QuizView.nickMoment(pane, { send: send, btn: btn, submit: PC.submit }); return; }
-      if (attendee() && room.photos && room.photos.open) { photoCard(pane); return; }
       if (yoursName) {
         yoursName.hidden = !!(o.stageHere && !client.name());
         drawYoursName();
