@@ -13,7 +13,18 @@ Each field is marked:
 - **Add**: empty, and Zoom requires it (the Publish page lists it).
 - **Decide**: yours to choose.
 
-Zoom's Publish page currently says two things block Submit: App Information (App
+**Filled in by Claude in Ben's Chrome, December 14, 2026 (Ben: "can you fill
+in everything so that I only have to hit the submit button?"), each read back
+after saving:** both icons, the long-description sentence, Industry vertical
+(Education), the video Worker's allow-list reason, the three unused APIs
+unticked (now 30 APIs and 5 events), the scope description, the at-rest
+security answer, the new architecture.png, and a new Privacy-policy.pdf (built
+from privacy/index.html). Left for Ben: the Education follow-up (K-12 or Higher
+Education), the five EU fields and the EU box, the deploy, the agreement, and
+Submit. Zoom also shows "regenerate the authorization URL" after any change;
+that only refreshes the beta-test link, and is not needed to submit.
+
+Before that pass, Zoom's Publish page said two things block Submit: App Information (App
 icon, Industry category) and EU & discoverability (five fields). Everything
 else is done or a correction.
 
