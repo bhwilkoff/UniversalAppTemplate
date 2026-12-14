@@ -992,7 +992,7 @@
         fitBoard(api);
       }
     }));
-    var wrap = el('div', 'plan-board'); wrap.setAttribute('aria-label', 'The board, as everyone will see it when this part starts');
+    var wrap = el('div', 'plan-drawing'); wrap.setAttribute('aria-label', 'The board, as everyone will see it when this part starts');
     var canvas = el('div', 'plan-board-canvas'); wrap.appendChild(canvas);
     v.appendChild(wrap);
     var note = el('p', 'plan-board-note', 'The board starts this way when the part begins.');

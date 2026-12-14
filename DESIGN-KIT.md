@@ -82,6 +82,7 @@ light and dark.
 | Leading (the area), Leader's guide | Teaching, the teaching page, the teaching guide |
 | Human Shaped, humanshaped.org | the hub (a metaphor, not a label; Ben, October 22, 2026) |
 | Admin, Roles | Running the hub |
+| A cohort session's parts, named as Build a session names them (SESSION-DESIGN.md, Every kind of part): Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook, Video, In groups, and the cohort's Showing work, Writing, and Break | Talk, On the board, scene (to a leader), card, clock, model |
 | A session's parts (PLAN-DESIGN.md, December 2, 2026): Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook; the list of them is the run of show | card (now Instructions), clock (now Timer), model (now Interactive model), scene (in the editor), Put it away |
 | Show your work, Show a website, Ask for work (an open room's showing; ADDON-DESIGN.md, Words for the session in the call) | Show my app, Your app, Try my app (app words are a weekly cohort's only) |
 | Show my work, and its three routes: On everyone’s stage, Everyone opens it in their own tab, Share my screen (ADDON-DESIGN.md, Showing a learner's app) | Show my app to everyone, Ask to show my work, embed, iframe, share a link |
@@ -178,6 +179,7 @@ mirrors it; a test checks they match):
 - cohort: Draft (off), Open (active), Running (active), Finished (done)
 - session: Planned (waiting), Ready (active), Live now (active), Finished (done), On your own (active)
 - poll: Open (active), Closed (off), Answered (done)
+- date: Not decided yet (waiting), Poll open (waiting)
 - survey: Draft (off), Open (active), Closed (off), Answered (done)
 - request to teach: Waiting (waiting), Approved (done), Declined (off)
 - credential: Not earned yet (off), Waiting to be signed (waiting), Signed (done), Revoked (problem)

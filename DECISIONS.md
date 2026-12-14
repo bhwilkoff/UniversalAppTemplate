@@ -2065,3 +2065,14 @@ Ben, December 14, 2026: "We would do a survey at the end of each cohort. We coul
 **Why:** a committee that meets weekly should be asked for feedback when a leader decides it is worth asking, not by default.
 
 **How to apply:** nothing adds a survey automatically, and no list offers one per session; `session-surveys.test.mjs` fails if another script inserts a survey, and the policy suite proves a session creates none.
+
+## A cohort session runs in Meet by itself, Zoom and a Live presentation run a Drive copy, and every kind of part is the same (December 14, 2026)
+
+Ben, December 14, 2026, of a session's page: "This is a bizarre/broken interface for planning a cohort session". The page is redesigned (research/cohorts/SESSION-PAGE-DESIGN.md; SESSION-DESIGN.md amended first). The white box was a regression: the December 8 audit merged three `.plan-board` rules, so the session's list of parts took the whiteboard's white, 16:10, fixed height; /plan/'s frame is now `.plan-drawing`. A survey about one session is added on its After tab. The add-on opens a cohort's session in its own call by itself (`meet_url`) and in any call through Run another session (`call_runs`), so Meet needs no copy; Zoom and a Live presentation read only a Drive file, so a leader makes a Drive copy once, then updates it and opens it.
+
+Ben, of which parts a cohort session may have: "I don't know why we would have different components available for Drive sessions vs. Cohort sessions. They may be saved in different places (Drive vs. GitHub), but there should be no fewer parts that you have access to or a worse experience for building the sessions if you are using the sessions from your cohort or from drive." Migration 20261221010000 lets `scenes.kind` be vote, site, model, card, clock, and workbook, beside the kinds it had, with the part editors shared with /plan/ (`assets/part-fields.js`) and every reader going through `SessionPlan` (`assets/scene-part.js` maps a part to a scene and back).
+
+**Why:** where a session is kept is a storage choice, and a leader's tools must not depend on it. A leader who plans in a cohort and one who plans in Drive should reach the same parts.
+
+**How to apply:** a new kind of part is added to `/plan/` and to `scene-part.js`, `scenes_kind_check`, and `private.scene_config_ok` in the same change; `scene-part.test.mjs` fails when one has a kind the other lacks. The migration is applied by hand after review.
+

@@ -9,17 +9,25 @@ The page prepares a session and holds what came of it. A session is run only in 
 ## The shape
 
 ```
-Week 2                                  [Join the call]
-Wed, Nov 11, 1:00 to 2:00 PM   Ready
-(0) (1) [2] (3) (4) (5)
+Leading > #NoSilos > Sessions
+Session 1: What does it mean to ensure #NoSilos?          [Change this session]
+(o) Not decided yet    [Poll for a time]
+Why silos form, and what we can do about them this month.
+(1) (2) (3) (4)
 
-Before 0 of 4   Plan   Recording   After
+Plan   Before   After
+-----------------------------------------------------------------------
+Run of show                                             35 of 60 min
+[======|====|==========|=====|.................]
+ 0:00  [#] Welcome and why we are here       Slides       6 min  :: ...
+ 0:06  [?] Where do silos show up for you?   Question     5 min  :: ...
+ 0:11  [&] Map one handoff                   In groups   15 min  :: ...
+ 0:26  [/] What will you try?                Writing      9 min  :: ...
+[ + Add a part ]
 
-[====|==|========|=====|===|=======|==]  60 of 60 minutes
-+-------+ +-------+ +-------+ +-------+
-| slide | | slide | | stage | | slide |
-+-------+ +-------+ +-------+ +-------+
-0:00 Talk 0:06 Talk 0:10 Show 0:26 Talk
+Run it
+[Meet]  Google Meet           Opens in the session's call   [Join the call]
+[Zoom]  Zoom, Live presentation   From a copy in your Drive [Make a Drive copy]
 ```
 
 | View | Holds |
@@ -145,7 +153,7 @@ Launched at 1:14 PM
 
 1. One view at a time. A view fits its purpose, and no view holds another's work.
 2. Each part has its own address, and Back returns to the plan (one content type, one page).
-3. Show the thing, not a description of it: a part is a picture of its stage.
+3. Show the thing, not a description of it: a part is a row with a picture of its stage where there is room.
 4. One filled button in view.
 5. Role, state, and privacy show through the kit's shared pieces, never a caption.
 6. No live controls, ever.
@@ -155,3 +163,18 @@ Launched at 1:14 PM
 10. A part saves itself, on purpose: this inverts the kit's rule that text saves with a button, because a slide edited in place has no moment to press Save.
 11. Slides are always drawn in the stage's dark colors; the page around them follows light and dark.
 12. **A session that has not happened yet links straight to the one before it** (F4d, December 9, 2026). Ben chose "Last session + recording warning" after the first cohort's review: in Week 4, a learner looked for the last session's notes and gave up. Beside Join the call, a secondary link names it: *Last session's recording* when the last one was recorded, otherwise *Last session*. It opens that session's page, which holds its recording, moments, and feedback. This is also the catch-up path for anyone who missed a call.
+13. **Join the call is filled only from 15 minutes before the start to the end** (December 14, 2026, DECISIONS.md). Before that it is secondary, so the plan's own filled button is the only one in view while a leader plans.
+14. **A cohort session offers every kind of part a Drive session offers** (Ben, December 14, 2026), with the same part editors and no worse a way to build it. Where a session is kept (a database row or a Drive file) never changes what a leader can add.
+
+## The header
+
+Kit order (DESIGN-KIT.md, Page header): crumbs, the title, one status line, the challenge, actions, the session row. The title is `CohortLib.sessionTitle` and nothing is inserted after it. One date status component, then at most one action: Poll for a time, Open the poll, or Choose a time for a leader; Answer the poll for a learner whose answer is wanted. Not decided yet, Poll open (with a count of answers, never a zero), the session's status and its date, Live now, Finished, or On your own. The action group holds Join the call, Last session, and for leaders Change this session, which opens a dialog with the title, In a sentence (what the session asks of people, shown under its title and on This week), When, the No call switch, Save, Cancel, and Delete this session last. A session survey is added on After, never in the header.
+
+## Run it
+
+One section under the run of show, two rows. Google Meet: the add-on opens a cohort's session by itself in that session's own call, and in any other call through Run another session; the row holds Join the call. Zoom, Live presentation: these read a Drive file, so the row holds Make a Drive copy, and once made, Open the copy (the plan page, where Run in Zoom and Live presentation already live) and Update the copy, with the time it was made. The copy is one way, kept by this browser, and the session page grows no second set of run buttons.
+
+## Every kind of part
+
+A cohort session stores each kind of part a Drive session stores (scenes.kind: Slides, Question, Propose and vote, Draw together, Website, Interactive model, Instructions, Timer, Workbook, Video, and In groups, with Showing work, Writing, and Break as the cohort's own), edits it in the same part editors, and runs it in the call: the add-on and the Zoom app put a Website, Interactive model, Instructions, Timer, or Propose and vote on the main stage when the leader arrives at the part, through the same messages a Live presentation sends. Drive-only fields (a drawing made ahead, a part's Open during, a quiz's right answers) are not kept in a cohort session.
+
