@@ -101,7 +101,8 @@ role you hold and the role named on the page, never a switcher.
   item an icon and a name:
   1. **Home**
   2. **Learning**: each cohort you are in
-  3. **Leading** (leaders): each cohort you lead, then Feedback, Polls,
+  3. **Leading** (leaders): Overview (`/teach/`: what waits for you and every
+     cohort you lead), each cohort you lead, then Feedback, Polls,
      Surveys, Requests to lead (approvers), Signing (signers), and the
      Leader's guide
   4. **Exchanges**, then **Admin** (admins)

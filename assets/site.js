@@ -159,6 +159,7 @@
     }
     if (r.teacher) {
       var t = section('Leading');
+      item(t.list, '/teach/', 'Overview', 'squares-four', here === '/teach/');
       leading.forEach(function (c) { item(t.list, '/cohort/?c=' + encodeURIComponent(c.slug), c.title, 'chalkboard-teacher', cohortHere(c), c.status === 'draft' ? 'Draft' : null); });
       item(t.list, '/teach/feedback/', 'Feedback', 'chat-circle-text', here === '/teach/feedback/');
       item(t.list, '/teach/times/', 'Polls', 'calendar-check', /^\/teach\/times\//.test(here));

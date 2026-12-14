@@ -39,3 +39,11 @@ for (const [name, html] of pages) {
     for (const m of html.matchAll(/data-modes="([^"]*)"/g)) for (const t of m[1].split(' ')) assert.ok(['weekly', 'new-custom', 'edit-custom'].includes(t), t);
   });
 }
+
+test('a leader reaches /teach/ from the sidebar: Overview is the first Leading item', async () => {
+  const { readFileSync } = await import('node:fs');
+  const site = readFileSync(new URL('../../assets/site.js', import.meta.url), 'utf8');
+  const lead = site.slice(site.indexOf("var t = section('Leading');"));
+  assert.match(lead.split('\n').slice(0, 3).join('\n'), /item\(t\.list, '\/teach\/', 'Overview'/, 'the first Leading item opens /teach/');
+  assert.ok(!/item\(t\.list, '\/teach\/', 'Overview'/.test(site.slice(0, site.indexOf("var t = section('Leading');"))), 'negative control: not before the section exists');
+});
