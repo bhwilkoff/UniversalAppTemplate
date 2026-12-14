@@ -9,7 +9,7 @@ import * as RL from '../../rooms/room-logic.js';
 const at = (p) => new URL('../../../' + p, import.meta.url).pathname;
 // The room page's own scripts (room/index.html), less the page itself.
 const SCRIPTS = ['assets/ui.js', 'assets/panel-controls.js', 'assets/live-lib.js', 'assets/question-view.js', 'assets/panel-words.js', 'assets/addon-lib.js',
-  'assets/react-lib.js', 'assets/slides-lib.js', 'assets/panel-frame.js', 'assets/room-screen-lib.js', 'assets/projector-lib.js', 'assets/pulse-lib.js', 'assets/room-tables-lib.js', 'assets/room-moves-lib.js', 'assets/my-page-lib.js', 'assets/room-lib.js', 'assets/room-client.js', 'assets/run-record.js',
+  'assets/react-lib.js', 'assets/slides-lib.js', 'assets/panel-frame.js', 'assets/room-screen-lib.js', 'assets/projector-lib.js', 'assets/photo-lib.js', 'assets/group-board-lib.js', 'assets/quiz-lib.js', 'assets/quiz-view.js', 'assets/pulse-lib.js', 'assets/room-tables-lib.js', 'assets/room-moves-lib.js', 'assets/my-page-lib.js', 'assets/room-lib.js', 'assets/room-client.js', 'assets/run-record.js',
   'assets/video-sync-lib.js', 'assets/video-part.js', 'assets/model-modes.js', 'assets/model-picker.js', 'assets/board-templates-lib.js', 'assets/prework-lib.js', 'assets/session-plan.js',
   'assets/learner-glance.js', 'assets/part-card-lib.js', 'assets/part-card.js', 'assets/signals-lib.js', 'assets/signals.js', 'assets/rooms-view-lib.js', 'assets/pick-list.js',
   'assets/breakouts-lib.js', 'assets/room-posts-lib.js', 'assets/open-room.js', 'assets/breakouts.js'];
@@ -44,6 +44,13 @@ export function openRoomHost(o) {
   w.history = { replaceState() {} };
   w.fetch = () => Promise.reject(new Error('no network in the test'));
   w.document.hidden = false;
+  // A canvas draws nothing here, but a board can be asked to paint on it.
+  const makeEl = w.document.createElement.bind(w.document);
+  w.document.createElement = (t) => {
+    const n = makeEl(t);
+    if (String(t).toLowerCase() === 'canvas') n.getContext = () => new Proxy(function () {}, { get: () => () => {}, set: () => true });
+    return n;
+  };
   w.MEET_ADDON = { rooms: 'rooms.test' };
   w.HUB = {};
 
@@ -109,6 +116,32 @@ export function openRoomHost(o) {
     close() { this.readyState = 3; relay.sockets = relay.sockets.filter((x) => x !== this); }
   };
 
+  // o.worker = { W, code }: this panel's socket is a real connection to the rooms Worker in node
+  // (rooms-worker-harness.mjs), so the room's state, its broadcasts, and every other socket are the Worker's own.
+  if (o.worker) {
+    const { W, code } = o.worker;
+    clock.t = RealDate.now();
+    w.WebSocket = class {
+      constructor() {
+        this.readyState = 0; this.ws = null; this.tail = Promise.resolve();
+        w.setTimeout(() => { this.readyState = 1; if (this.onopen) this.onopen(); }, 0);
+      }
+      send(d) {
+        if (d === 'ping') return;
+        const m = JSON.parse(d);
+        this.tail = this.tail.then(async () => {
+          if (m.t === 'hello') {
+            const ws = W.connect(code), self = this, orig = ws.send;
+            ws.send = function (s) { orig.call(this, s); w.setTimeout(() => { if (self.onmessage) self.onmessage({ data: s }); }, 0); };
+            this.ws = ws; relay.ws = ws;
+            await W.object(code).room.webSocketMessage(ws, d);
+          } else if (this.ws) { relay.sent.push(m); await W.say(code, this.ws, m); }
+          W.flush(code);
+        });
+      }
+      close() { this.readyState = 3; }
+    };
+  }
   SCRIPTS.forEach((f) => w.load(at(f)));
   // Google's chooser, as the test answers it: each connect() takes the next
   // answer ('closed' rejects at once; 'pending' never answers until settled).
@@ -138,10 +171,10 @@ export function openRoomHost(o) {
   // o.inRoom: the in-person page (/room/?<code>&in=room), whose body room-page.js marks.
   if (o.inRoom) w.document.body.classList.add('in-room');
   const moments = [];
-  if (o.guest) w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: null, stageHere: true, inRoom: !!o.inRoom, key: o.key || undefined, onMoment: (k) => moments.push(k), name: '', toStage() {} });
+  if (o.guest) w.OpenRoom.mount({ root, code: o.code || 'abc-defg-hij', side: null, stageHere: true, inRoom: !!o.inRoom, key: o.key || undefined, onMoment: (k) => moments.push(k), name: '', toStage() {} });
   else w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: { startActivity: () => Promise.resolve() }, name: 'Host', member: false });
 
-  const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+  const settle = async () => { for (let i = 0; i < (o.worker ? 14 : 6); i++) await new Promise((r) => setImmediate(r)); };
   // Moves the clock, running each timer as its moment comes, with the
   // promises it starts settled before the next.
   async function advance(ms) {

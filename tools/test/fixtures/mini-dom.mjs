@@ -95,6 +95,7 @@ class Element extends Node {
     const form = this.closest && this.closest('form');
     if (form && this.localName === 'button' && (this.type || 'submit') === 'submit' && !e.defaultPrevented) form.dispatchEvent(new this.ownerDocument.defaultView.Event('submit', { bubbles: true }));
   }
+  requestSubmit() { this.dispatchEvent(new this.ownerDocument.defaultView.Event('submit', { bubbles: true })); }
   focus() { this.ownerDocument.activeElement = this; }
   blur() { if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = this.ownerDocument.body; }
   scrollIntoView() {}
