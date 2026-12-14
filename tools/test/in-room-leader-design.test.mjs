@@ -209,3 +209,14 @@ test('Meet and Zoom are unchanged: no Now card, no code button, no live class, a
   assert.ok(!h.root.classList.contains('is-live-lead'));
   assert.match(barLabel(h), /Open the main stage/);
 });
+
+test('the controls stay one column at any width, and a live presentation has no edit-the-stage button', () => {
+  const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
+  const live = css.slice(css.indexOf('leader controls in a Live presentation'), css.indexOf('END leader controls in a Live presentation'));
+  assert.ok(live.length > 1000, 'the live block is found');
+  assert.ok(!/p2-now\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 340px/.test(live), 'no second column beside the controls');
+  assert.ok(!/position: sticky/.test(live.slice(live.indexOf('On a wide screen'))), 'no second scrolling column');
+  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
+  assert.match(src, /else if \(!room\.inperson\) pane\.appendChild\(btn\(stageUp\(\) \? 'Edit on your stage' : 'Open the stage to edit'/);
+  assert.ok(!/else pane\.appendChild\(btn\(stageUp\(\) \? 'Edit on your stage'/.test(src), 'negative control: the ungated form is gone');
+});

@@ -3098,7 +3098,7 @@
       slidesKey = key;
       pane.replaceChildren();
       if (editing()) pane.appendChild(editRow());
-      else pane.appendChild(btn(stageUp() ? 'Edit on your stage' : 'Open the stage to edit', 'outline', startEditing));
+      else if (!room.inperson) pane.appendChild(btn(stageUp() ? 'Edit on your stage' : 'Open the stage to edit', 'outline', startEditing));
       var pics = [];
       try { pics = window.DeckKit ? window.SlidesLib.render(window.SlidesLib.kit(window.DeckKit), text) : []; } catch (e) { pics = []; }
       var grid = el('ol', 'open-film');
