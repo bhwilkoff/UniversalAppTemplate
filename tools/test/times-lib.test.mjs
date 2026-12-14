@@ -157,3 +157,70 @@ test('a poll time is a weekday and a clock time in the poll zone', () => {
   assert.deepEqual(T.sessionOf(2460), { weekday: 1, time: '17:00' });
   assert.deepEqual(T.sessionOf(6 * 1440 + 9 * 60 + 15), { weekday: 6, time: '09:15' });
 });
+
+// A session's poll offers real dates (migration 20261218010000): days are
+// offsets 0 to 13 from starts_on, and Denver changes to daylight time on
+// Sunday, March 14, 2027, between the two dates offered.
+const dated = {
+  kind: 'dates', time_zone: 'America/Denver', days: [0, 7], minutes: [1080, 1110], first_minute: 1080,
+  last_minute: 1110, step_minutes: 30, starts_on: '2027-03-08', session_minutes: 60
+};
+
+test('a dates poll offers each time on each date', () => {
+  assert.equal(T.isDates(dated), true);
+  assert.equal(T.isDates({ ...dated, kind: 'weekly' }), false);
+  assert.deepEqual(T.slotsOf(dated), [1080, 1110, 8 * 1440 - 1440 + 1080 + 0, 7 * 1440 + 1110].sort((a, b) => a - b));
+});
+
+test('in its own zone the dates stay where the leader put them', () => {
+  const g = T.gridFor(dated, 'America/Denver');
+  assert.deepEqual(g.days, [0, 7]);
+  assert.equal(g.slotAt(0, 1080), 1080);
+  assert.equal(g.slotAt(7, 1110), 7 * 1440 + 1110);
+  assert.equal(T.slotText(dated, 1080, 'America/Denver', 'en-US'), 'Monday, March 8 at 6:00 PM');
+});
+
+test('in London the same times cross midnight, and the change in Denver shows between the dates', () => {
+  // March 8, 6:00 PM MST is 01:00 UTC on March 9; March 15, 6:00 PM MDT is 00:00 UTC on March 16.
+  const g = T.gridFor(dated, 'Europe/London');
+  assert.deepEqual(g.days, [1, 8]);
+  assert.equal(g.slotAt(1, 60), 1080);
+  assert.equal(g.slotAt(8, 0), 7 * 1440 + 1080);
+  assert.equal(T.slotText(dated, 1080, 'Europe/London', 'en-US'), 'Tuesday, March 9 at 1:00 AM');
+});
+
+test('in Tokyo the dates move forward a day, and the clock moves an hour with Denver', () => {
+  const g = T.gridFor(dated, 'Asia/Tokyo');
+  assert.deepEqual(g.days, [1, 8]);
+  assert.equal(g.slotAt(1, 600), 1080);
+  assert.equal(g.slotAt(8, 540), 7 * 1440 + 1080);
+});
+
+test('a column reads as a date, never a weekday alone', () => {
+  assert.equal(T.dayHead(dated, 7, 'en-US').short, 'Mon, Mar 15');
+  assert.equal(T.dayHead(poll, 1).short, 'Mon');
+});
+
+test('a calendar check for a dates poll covers its two weeks once', () => {
+  const span = T.checkSpan(dated);
+  assert.equal(span.timeMin, '2027-03-07T00:00:00.000Z');
+  assert.equal(span.timeMax, '2027-03-24T00:00:00.000Z');
+  const r = T.busyWeeks(dated, [{ start: '2027-03-09T01:00:00Z', end: '2027-03-09T01:30:00Z' }]);
+  assert.equal(r.weeks, 1);
+  assert.equal(r.busy[1080], 1);
+  assert.equal(r.busy[1110], 0);
+});
+
+test('a leader\'s form for a session\'s poll is checked before it is saved', () => {
+  const ok = { title: ' Session 2 ', starts_on: '2027-03-08', dates: ['2027-03-10', '2027-03-08', '2027-03-10'], parts: ['evening'], step: '60', time_zone: 'America/Denver', cohort_id: 'c', session_id: 's' };
+  const r = T.checkSessionPoll(ok).row;
+  assert.deepEqual(r.days, [0, 2]);
+  assert.equal(r.kind, 'dates');
+  assert.equal(r.title, 'Session 2');
+  assert.equal(r.session_minutes, 60);
+  assert.match(T.checkSessionPoll({ ...ok, dates: [] }).error, /day/);
+  assert.match(T.checkSessionPoll({ ...ok, dates: ['2027-03-30'] }).error, /two weeks/);
+  assert.match(T.checkSessionPoll({ ...ok, starts_on: '' }).error, /first day/);
+  assert.match(T.checkSessionPoll({ ...ok, parts: [] }).error, /part of the day/);
+  assert.deepEqual(T.offerDates('2027-03-08', 3), ['2027-03-08', '2027-03-09', '2027-03-10']);
+});

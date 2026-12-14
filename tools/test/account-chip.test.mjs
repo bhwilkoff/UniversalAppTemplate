@@ -67,3 +67,11 @@ test('an invitation link carries the cohort and a token that must look like one'
   assert.equal(C.inviteKey('?join=a&k=not-a-token'), null);
   assert.equal(C.inviteKey('?join=a'), null);
 });
+
+test('a survey is Confidential and a poll is Named, one badge with two states', () => {
+  assert.equal(C.privacy('confidential').label, 'Confidential');
+  assert.equal(C.privacy('named').label, 'Named');
+  assert.equal(C.privacy('confidential').icon, 'lock-simple');
+  assert.equal(C.privacy('other'), null);
+  assert.match(C.privacy('named').means, /name/);
+});

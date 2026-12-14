@@ -24,7 +24,8 @@
     grid.days.forEach(function (d) {
       var th = el('th');
       th.scope = 'col';
-      th.appendChild(el('abbr', null, T.SHORT[d])).title = T.DAYS[d];
+      var head = T.dayHead(opts.poll, d);
+      th.appendChild(el('abbr', null, head.short)).title = head.long;
       hr.appendChild(th);
     });
     head.appendChild(hr);
@@ -44,7 +45,7 @@
           var b = el('button', 'times-cell');
           b.type = 'button';
           b.setAttribute('data-slot', slot);
-          b.setAttribute('data-when', T.DAYS[d] + ' at ' + T.timeText(m));
+          b.setAttribute('data-when', T.dayHead(opts.poll, d).long + ' at ' + T.timeText(m));
           paint(b, opts.cell(slot));
           td.appendChild(b);
         }

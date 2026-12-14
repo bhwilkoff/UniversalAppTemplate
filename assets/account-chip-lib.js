@@ -79,8 +79,17 @@
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k) ? k.toLowerCase() : null;
   }
 
+  // Who sees a person's name with what they give (A7): a survey is
+  // Confidential, a poll is Named. One component, two states, the same
+  // everywhere. The words for a reader of the screen are in `means`.
+  var PRIVACY = {
+    confidential: { label: 'Confidential', icon: 'lock-simple', means: 'Leaders read answers without names.' },
+    named: { label: 'Named', icon: 'user', means: 'Leaders see your name with your answer.' }
+  };
+  function privacy(state) { return PRIVACY[state] || null; }
+
   var lib = {
-    domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine,
+    privacy: privacy, domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine,
     facts: facts, offersMerge: offersMerge, wrongSide: wrongSide, sameAccount: sameAccount, inviteUrl: inviteUrl, inviteKey: inviteKey
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

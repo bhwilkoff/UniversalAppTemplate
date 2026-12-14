@@ -79,5 +79,26 @@
       });
     });
   }
-  window.LeaderCalendar = { mount: mount };
+
+  // One session's event, made or updated at once, for the leader who just
+  // chose its time (a session's poll). Nothing happens unless this leader's
+  // calendar is the cohort's, and an invitation already current is skipped.
+  function syncSession(db, c, me, sessionId) {
+    if (c.calendar_by !== 'leader' || c.status === 'draft' || (c.calendar_owner && c.calendar_owner !== me)) return Promise.resolve({ skipped: true });
+    return db.rpc('my_calendar_work', { c: c.id }).then(function (r) {
+      if (r.error) throw r.error;
+      var rows = (r.data || []).filter(function (s) { return s.session_id === sessionId; }).map(function (s) { return Object.assign({ schedule: c.schedule }, s); });
+      if (!rows.length) return { done: 0, failed: 0 };
+      return db.from('sessions').select('mode').eq('id', sessionId).maybeSingle().then(function (m) {
+        if (m.data && m.data.mode === 'own') rows[0].mode = 'own';
+        return connect();
+      }).then(function (token) {
+        return L.sync({ rows: rows, token: token, fetch: window.fetch.bind(window), makeCalls: true,
+          done: function (s, x) {
+            return db.rpc('my_calendar_done', { s: s.session_id, event_id: x.event_id || null, meet_url: x.meet_url || null, synced: s.want, problem: x.problem || null, cancelled: !!x.cancelled });
+          } });
+      });
+    });
+  }
+  window.LeaderCalendar = { mount: mount, syncSession: syncSession };
 })();

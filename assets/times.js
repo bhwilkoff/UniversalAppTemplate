@@ -8,6 +8,11 @@
   if (!root || !window.supabase || !window.HUB || !window.TimesLib || !window.TimesGrid) return;
   var T = window.TimesLib, G = window.TimesGrid;
   var db = window.supabase.createClient(window.HUB.url, window.HUB.key, { auth: { persistSession: false } });
+  var anon = db;
+  // A session's poll, for someone signed in (migration 20261218010000): the
+  // answer is theirs by account, with no name or email to type.
+  var user = null, profile = null;
+  function signedIn() { return !!user; }
   var form = root.querySelector('[data-form]');
   var poll = null, link = null, mine = null, tally = null, invite = null, table = null, dragTo = null;
   var marks = {};
@@ -75,7 +80,7 @@
   function draw() {
     table = G.render($('[data-grid]'), {
       poll: poll, zone: zone, cell: cell, onCell: toggle, onDrag: drag,
-      caption: 'Weekly times, in ' + T.zoneName(zone)
+      caption: (T.isDates(poll) ? 'Times, in ' : 'Weekly times, in ') + T.zoneName(zone)
     });
     var theirs = zone !== poll.time_zone;
     $('[data-zone-line]').textContent = theirs
@@ -105,13 +110,17 @@
     $('[data-from]').replaceChildren(U.facts([
       ['From', poll.teacher],
       ['Sessions', poll.session_minutes + ' minutes'],
-      ['First week', poll.starts_on ? new Date(poll.starts_on + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', month: 'long', day: 'numeric' }) : null],
+      T.isDates(poll) ? ['For', poll.cohort_title ? poll.cohort_title + ', Session ' + poll.session_number : 'Session ' + poll.session_number]
+        : ['First week', poll.starts_on ? new Date(poll.starts_on + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', month: 'long', day: 'numeric' }) : null],
       ['Status', U.status('poll', poll.open ? 'open' : 'closed')]
     ]));
     var note = $('[data-note]');
     note.textContent = poll.note || '';
     note.hidden = !poll.note;
     $('[data-session-line]').textContent = 'Each time is when a session starts.';
+    $('[data-pick-title]').textContent = T.isDates(poll) ? 'Which times could you make?' : 'Which weekly times could you make?';
+    $('[data-who-fields]').hidden = signedIn();
+    form.elements.name.required = !signedIn();
     // A closed poll says so, unless an invitation below says more.
     $('[data-closed]').hidden = !!poll.open;
     form.querySelectorAll('input, textarea, button[type="submit"]').forEach(function (n) {
@@ -121,13 +130,25 @@
   }
 
   function keepLink() {
-    if (!mine) { $('[data-keep]').hidden = true; return; }
+    if (!mine || signedIn()) { $('[data-keep]').hidden = true; return; }
     var url = location.origin + location.pathname + '#' + link.token + '~' + mine.id + '~' + mine.secret;
     $('[data-keep-link]').value = url;
     $('[data-keep]').hidden = false;
   }
 
   function readMine() {
+    if (signedIn()) {
+      return db.rpc('my_time_poll_answer_signed_in', { t: link.token }).then(function (r) {
+        if (r.error) throw r.error;
+        if (!r.data) { mine = null; return; }
+        mine = { id: r.data.id, secret: r.data.secret };
+        form.elements.comment.value = r.data.comment || '';
+        marks = {};
+        r.data.works.forEach(function (s) { marks[s] = 'works'; });
+        r.data.if_need_be.forEach(function (s) { marks[s] = 'if_need_be'; });
+        tally = r.data.tally;
+      });
+    }
     if (!mine) return Promise.resolve();
     return db.rpc('my_time_poll_answer', { t: link.token, answer: mine.id, secret: mine.secret }).then(function (r) {
       if (r.error) throw r.error;
@@ -171,7 +192,30 @@
     drawInvite();
   }
 
+  // Someone signed in answers a session's poll as themselves. Any other
+  // poll, and anyone not signed in, is answered as before.
+  function account() {
+    user = null; profile = null; db = anon;
+    var hint = document.documentElement.hasAttribute('data-signed-in');
+    if (!T.isDates(poll) || !hint || !window.HUB.client) return Promise.resolve();
+    var shared = window.HUB.client();
+    return shared.auth.getSession().then(function (s) {
+      var session = s.data && s.data.session;
+      if (!session) return;
+      return shared.from('profiles').select('display_name, github_login, avatar_url').eq('id', session.user.id).maybeSingle().then(function (p) {
+        db = shared; user = session.user; profile = p.data || {};
+        var C = window.AccountChip;
+        if (C) {
+          C.mount($('[data-chip]'), { user: user, profile: profile, db: shared });
+          C.privacy($('[data-privacy]'), 'named');
+        }
+        $('[data-account]').hidden = false;
+      });
+    }, function () { /* signed out in this browser: answer by name */ });
+  }
+
   function load() {
+    $('[data-account]').hidden = true;
     link = T.parseHash(location.hash);
     if (!link) return show('missing');
     show('loading');
@@ -179,8 +223,11 @@
       if (r.error) throw r.error;
       if (!r.data) return show('missing');
       poll = r.data;
-      mine = link.answer || remembered();
-      if (link.answer) {
+      return account().then(function () { return r; });
+    }).then(function (r) {
+      if (!r || !r.data) return;
+      mine = signedIn() ? null : (link.answer || remembered());
+      if (link.answer && !signedIn()) {
         remember(link.answer);
         history.replaceState(null, '', location.pathname + '#' + link.token);
       }
@@ -207,8 +254,8 @@
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var name = form.elements.name.value.trim();
-    if (!name) { status('Add your name, so the leader knows who can come.'); form.elements.name.focus(); return; }
+    var name = signedIn() ? '' : form.elements.name.value.trim();
+    if (!name && !signedIn()) { status('Add your name, so the leader knows who can come.'); form.elements.name.focus(); return; }
     var works = [], maybe = [];
     Object.keys(marks).forEach(function (s) { (marks[s] === 'works' ? works : maybe).push(+s); });
     if (!works.length && !maybe.length) { status('Mark at least one time you could make.'); return; }
@@ -216,22 +263,22 @@
     btn.disabled = true;
     status('Saving…');
     G.within(db.rpc('answer_time_poll', {
-      t: link.token, name: name, works: works, if_need_be: maybe,
-      contact: form.elements.contact.value.trim() || null,
+      t: link.token, name: name || null, works: works, if_need_be: maybe,
+      contact: signedIn() ? null : form.elements.contact.value.trim() || null,
       comment: form.elements.comment.value.trim() || null,
-      answer: mine ? mine.id : null, secret: mine ? mine.secret : null
+      answer: !signedIn() && mine ? mine.id : null, secret: !signedIn() && mine ? mine.secret : null
     }), db).then(function (r) {
       if (r.error) throw r.error;
       var first = !mine;
       mine = r.data;
-      remember(mine);
+      if (!signedIn()) remember(mine);
       return readMine().then(function () {
         draw();
         afterAnswer();
         status('');
         var saved = $('[data-saved]');
         saved.textContent = first
-          ? 'Thank you, ' + name + '. Your answer is saved, and the numbers now show how many people can make each time so far.'
+          ? 'Thank you' + (name ? ', ' + name : '') + '. Your answer is saved, and the numbers now show how many people can make each time so far.'
           : 'Your changes are saved.';
         saved.hidden = false;
         saved.focus();
@@ -246,7 +293,7 @@
     G.within(db.rpc('withdraw_time_poll_answer', { t: link.token, answer: mine.id, secret: mine.secret }), db).then(function (r) {
       if (r.error) throw r.error;
       mine = null; tally = null; invite = null; marks = {}; touched = {}; cal.reset();
-      remember(null);
+      if (!signedIn()) remember(null);
       form.reset();
       $('[data-zone]').value = zone;
       draw();

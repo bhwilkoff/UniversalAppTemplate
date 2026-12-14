@@ -2041,3 +2041,11 @@ The one-time code stays the proof (holding both sign-ins at once). `offer_accoun
 **Why:** the Google account a person meets in Meet and the one they use on the site are often two accounts; the old rule only let an empty Google account give itself to GitHub, and never a Google account that had already joined or answered.
 
 **How to apply:** a new table that holds a member's own rows is added to the list in `private.move_member_rows`; the policy suite's list test fails otherwise (session polls will add `time_poll_answers.user_id`).
+
+## A session's date comes from a poll (December 14, 2026)
+
+Ben, December 14, 2026: "SURVEYS ARE DIFFERENT THAN POLLS. Polls are asking for times. Surveys are questions you ask when you need feedback. The date should be 'Not Decided' and it should be decided by a poll." Migration 20261218010000: `time_polls.kind` (`weekly` as before, `dates` for one session) and `session_id`; a dates poll starts on a date and offers up to fourteen days from it, so a time is still `day * 1440 + minute`; one open poll per session. `time_poll_answers.user_id` records a signed-in person's one answer, so Waiting for you knows who has answered; signed-out answering is unchanged. `settle_session_poll(poll, slot)` sets the session's `starts_at` from that date and minute in the poll's zone, closes the poll, and the leader's browser then makes the calendar event (`LeaderCalendar.syncSession`). `my_open_items` gains `poll`, `undated`, and `choose` rows.
+
+**Why:** a committee cannot be asked for a first date before anyone has said when they are free, and a poll is how this site already finds a time. The page counts; the leader chooses (October 9).
+
+**How to apply:** a weekly poll still becomes a cohort (`time_poll_to_cohort` refuses a dates poll). A table that holds a member's own rows is on the list in `private.move_member_rows`; `time_poll_answers.user_id` now is. The policy suite checks the date across a daylight-saving change.

@@ -85,14 +85,39 @@
     return new Date(base.getTime() - base.getUTCDay() * 86400000);
   }
 
+  // A session's poll (kind 'dates', migration 20261218010000) offers real
+  // dates: a time is a day offset from starts_on, then minutes, so
+  // "day" on the viewer's clock counts days from starts_on, and may fall
+  // a day before or after the offered ones.
+  function isDates(poll) { return !!poll && poll.kind === 'dates' && /^\d{4}-\d{2}-\d{2}$/.test(String(poll.starts_on || '')); }
+  function baseDate(poll) { return new Date(poll.starts_on + 'T00:00:00Z'); }
+
   // Where a poll's time falls on another zone's clock: its weekday and
-  // minute there.
+  // minute there ("day" is the weekday, or for a dates poll the number of
+  // days after starts_on, with "weekday" the weekday).
   function placeIn(poll, slot, viewZone, today) {
-    var sunday = referenceSunday(poll.starts_on, today || new Date());
-    var date = new Date(sunday.getTime() + dayOf(slot) * 86400000);
+    var date;
+    if (isDates(poll)) date = new Date(baseDate(poll).getTime() + dayOf(slot) * 86400000);
+    else date = new Date(referenceSunday(poll.starts_on, today || new Date()).getTime() + dayOf(slot) * 86400000);
     var ms = instantOf(poll.time_zone, date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), minuteOf(slot));
     var local = new Date(ms + offsetAt(viewZone, ms) * 60000);
-    return { day: local.getUTCDay(), minute: local.getUTCHours() * 60 + local.getUTCMinutes(), ms: ms };
+    var at = { day: local.getUTCDay(), weekday: local.getUTCDay(), minute: local.getUTCHours() * 60 + local.getUTCMinutes(), ms: ms };
+    if (isDates(poll)) {
+      var midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+      at.day = Math.round((midnight - baseDate(poll).getTime()) / 86400000);
+      at.date = new Date(midnight).toISOString().slice(0, 10);
+    }
+    return at;
+  }
+
+  // The heading of a grid column: "Mon" for a weekly poll, "Tue, Mar 9" for a date.
+  function dayHead(poll, day, locale) {
+    if (!isDates(poll)) return { short: SHORT[day], long: DAYS[day] };
+    var d = new Date(baseDate(poll).getTime() + day * 86400000);
+    return {
+      short: d.toLocaleDateString(locale, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }),
+      long: d.toLocaleDateString(locale, { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' })
+    };
   }
 
   // The grid as one person sees it: the days and start times on their own
@@ -126,6 +151,7 @@
   // "Monday at 6:00 PM", on the viewer's clock.
   function slotText(poll, slot, viewZone, locale, today) {
     var at = placeIn(poll, slot, viewZone, today);
+    if (isDates(poll)) return dayHead(poll, at.day, locale).long + ' at ' + timeText(at.minute, locale);
     return DAYS[at.day] + ' at ' + timeText(at.minute, locale);
   }
 
@@ -145,6 +171,46 @@
   function minutesOf(hhmm) {
     var m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
     return m ? +m[1] * 60 + +m[2] : null;
+  }
+  // A session's poll: the dates offered, as day offsets from the first one
+  // (up to fourteen days), with the same parts of the day.
+  function checkSessionPoll(input) {
+    var title = String(input.title || '').trim();
+    var step = +input.step || 30;
+    var mins = partsMinutes(input.parts || [], step);
+    var offsets = (input.dates || []).map(function (d) {
+      return Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(input.starts_on + 'T00:00:00Z')) / 86400000);
+    }).filter(function (n, i, a) { return a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+    if (!title) return { error: 'Give the poll a name people will recognize.' };
+    if (!input.starts_on || !/^\d{4}-\d{2}-\d{2}$/.test(input.starts_on)) return { error: 'Choose the first day to offer.' };
+    if (!offsets.length || offsets.some(function (n) { return n < 0 || n > 13 || isNaN(n); })) return { error: 'Choose at least one day, within two weeks of the first.' };
+    if (!mins.length) return { error: 'Choose at least one part of the day.' };
+    if (!input.time_zone) return { error: 'Choose the time zone these times are in.' };
+    return {
+      row: {
+        title: title,
+        host_name: String(input.host_name || '').trim().slice(0, 80) || null,
+        note: String(input.note || '').trim() || null,
+        time_zone: input.time_zone,
+        kind: 'dates',
+        days: offsets,
+        first_minute: mins[0],
+        last_minute: mins[mins.length - 1],
+        step_minutes: step,
+        minutes: mins,
+        session_minutes: +input.session_minutes || 60,
+        starts_on: input.starts_on,
+        cohort_id: input.cohort_id,
+        session_id: input.session_id
+      }
+    };
+  }
+  // The next fourteen days from a date, as dates the leader may tick, with
+  // weekends and the weekday between the leader's usual ones left to them.
+  function offerDates(from, count) {
+    var out = [], base = Date.parse(from + 'T00:00:00Z');
+    for (var i = 0; i < (count || 14); i++) out.push(new Date(base + i * 86400000).toISOString().slice(0, 10));
+    return out;
   }
   function checkPoll(input) {
     var title = String(input.title || '').trim();
@@ -223,6 +289,10 @@
     return copy;
   }
   function checkSpan(poll, today, weeks) {
+    if (isDates(poll)) {
+      var base = baseDate(poll).getTime();
+      return { timeMin: new Date(base - 86400000).toISOString(), timeMax: new Date(base + 16 * 86400000).toISOString() };
+    }
     var n = weeks || CHECK_WEEKS;
     var first = weekPoll(poll, 0, today), last = weekPoll(poll, n, today);
     return {
@@ -232,11 +302,12 @@
   }
   // busy: [{ start, end }] as ISO strings, the way Google returns them.
   function busyWeeks(poll, busy, today, weeks) {
-    var n = weeks || CHECK_WEEKS;
+    var n = isDates(poll) ? 1 : (weeks || CHECK_WEEKS);
     var blocks = busy.map(function (b) { return [Date.parse(b.start), Date.parse(b.end)]; });
     var out = {};
     var polls = [];
-    for (var w = 0; w < n; w++) polls.push(weekPoll(poll, w, today));
+    if (isDates(poll)) polls.push(poll);
+    else for (var w = 0; w < n; w++) polls.push(weekPoll(poll, w, today));
     slotsOf(poll).forEach(function (slot) {
       var count = 0;
       polls.forEach(function (p) {
@@ -263,7 +334,7 @@
     DAYS: DAYS, SHORT: SHORT, slotOf: slotOf, dayOf: dayOf, minuteOf: minuteOf, slotsOf: slotsOf,
     offsetAt: offsetAt, instantOf: instantOf, placeIn: placeIn, gridFor: gridFor,
     timeText: timeText, slotText: slotText, PARTS: PARTS, partsMinutes: partsMinutes, hoursText: hoursText, minutesOfPoll: minutesOfPoll, zoneName: zoneName, parseHash: parseHash,
-    minutesOf: minutesOf, checkPoll: checkPoll, tallyOf: tallyOf, bestTimes: bestTimes,
+    minutesOf: minutesOf, checkPoll: checkPoll, checkSessionPoll: checkSessionPoll, offerDates: offerDates, isDates: isDates, dayHead: dayHead, tallyOf: tallyOf, bestTimes: bestTimes,
     answerAt: answerAt, inviteesAt: inviteesAt, sessionOf: sessionOf,
     CHECK_WEEKS: CHECK_WEEKS, freeInHours: freeInHours, checkSpan: checkSpan, busyWeeks: busyWeeks
   };

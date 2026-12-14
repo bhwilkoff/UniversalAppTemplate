@@ -1,4 +1,12 @@
 {
+  "assets/account-chip-lib.js": {
+    "hash": "f8ef07fa5a8e",
+    "stamp": "20261214a"
+  },
+  "assets/account-chip.js": {
+    "hash": "1f4657c2b3e5",
+    "stamp": "20261214a"
+  },
   "assets/addon-lib.js": {
     "hash": "79f82e3f4ce3",
     "stamp": "20261211f3"
@@ -288,8 +296,8 @@
     "stamp": "20261130p"
   },
   "assets/leader-calendar.js": {
-    "hash": "37cc3bec1f9b",
-    "stamp": "20261209za"
+    "hash": "9646560e0fa3",
+    "stamp": "2026121415p1"
   },
   "assets/learner-glance.js": {
     "hash": "9dd2303cad6a",
@@ -452,8 +460,8 @@
     "stamp": "20261204rr"
   },
   "assets/reminders-lib.js": {
-    "hash": "66748869b7a4",
-    "stamp": "20261209sv"
+    "hash": "a4b0df20b74f",
+    "stamp": "2026121419p1"
   },
   "assets/render.js": {
     "hash": "258555f6b421",
@@ -604,8 +612,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "7b265488f5f1",
-    "stamp": "20261214y63w"
+    "hash": "05ac5074b115",
+    "stamp": "202612141ko0"
   },
   "assets/site.js": {
     "hash": "3d0e1aebb47a",
@@ -692,12 +700,12 @@
     "stamp": "20261209a"
   },
   "assets/teach-times-new.js": {
-    "hash": "498060aad99e",
-    "stamp": "20261021a"
+    "hash": "4e53df91791b",
+    "stamp": "20261214lqe5"
   },
   "assets/teach-times-poll.js": {
-    "hash": "ef231f9b142b",
-    "stamp": "202612141uco"
+    "hash": "ae6f4b095051",
+    "stamp": "202612141ced"
   },
   "assets/teach-times.js": {
     "hash": "a46b64e7d966",
@@ -716,16 +724,16 @@
     "stamp": "20261009b"
   },
   "assets/times-grid.js": {
-    "hash": "6a81b9ae1336",
-    "stamp": "20261124a"
+    "hash": "75276a8abd57",
+    "stamp": "20261214wi7u"
   },
   "assets/times-lib.js": {
-    "hash": "d8f3c3e372b0",
-    "stamp": "20261021a"
+    "hash": "e6c8b9d8e1f6",
+    "stamp": "202612141s18"
   },
   "assets/times.js": {
-    "hash": "7628043246b6",
-    "stamp": "20261023p"
+    "hash": "b9e0a7a25596",
+    "stamp": "202612141fko"
   },
   "assets/ui.js": {
     "hash": "39c65a902dad",

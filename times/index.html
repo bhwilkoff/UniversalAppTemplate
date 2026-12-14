@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261214y63w">
+  <link rel="stylesheet" href="/assets/site.css?v=202612141ko0">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -30,11 +30,13 @@
   <script src="/assets/ui.js?v=20261209f4b" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
-  <script src="/assets/times-lib.js?v=20261021a" defer></script>
+  <script src="/assets/times-lib.js?v=202612141s18" defer></script>
   <script src="/assets/teach-lib.js?v=20261208e" defer></script>
-  <script src="/assets/times-grid.js?v=20261124a" defer></script>
+  <script src="/assets/times-grid.js?v=20261214wi7u" defer></script>
   <script src="/assets/times-calendar.js?v=20261009b" defer></script>
-  <script src="/assets/times.js?v=20261023p" defer></script>
+  <script src="/assets/account-chip-lib.js?v=20261214a" defer></script>
+  <script src="/assets/account-chip.js?v=20261214a" defer></script>
+  <script src="/assets/times.js?v=202612141fko" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -93,11 +95,13 @@
             <p data-invite-join-box><a class="btn-primary" data-invite-join>Join this cohort</a></p>
           </section>
 
+          <div class="times-account" data-account hidden><div data-chip></div><span data-privacy></span></div>
+
           <p class="notice" data-closed hidden>This poll has closed, so it no longer takes answers. The leader is choosing a time from the answers they have.</p>
           <p class="notice" data-saved hidden tabindex="-1"></p>
 
           <form method="post" class="cohort-form times-form" data-form novalidate>
-            <fieldset class="times-who">
+            <fieldset class="times-who" data-who-fields>
               <legend class="visually-hidden">About you</legend>
               <label>Your name <input name="name" maxlength="80" autocomplete="name" required></label>
               <label>Your email (optional) <input name="contact" type="email" maxlength="254" autocomplete="email" inputmode="email"></label>
@@ -105,7 +109,7 @@
             </fieldset>
 
             <fieldset class="times-pick">
-              <legend><h2>Which weekly times could you make?</h2></legend>
+              <legend><h2 data-pick-title>Which weekly times could you make?</h2></legend>
               <p class="hint" data-session-line></p>
               <div class="times-zone">
                 <label>Shown in <select name="zone" data-zone></select></label>

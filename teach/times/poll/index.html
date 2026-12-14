@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261214y63w">
+  <link rel="stylesheet" href="/assets/site.css?v=202612141ko0">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -29,14 +29,16 @@
   <script src="/assets/ui.js?v=20261209f4b" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
-  <script src="/assets/times-lib.js?v=20261021a" defer></script>
-  <script src="/assets/times-grid.js?v=20261124a" defer></script>
+  <script src="/assets/times-lib.js?v=202612141s18" defer></script>
+  <script src="/assets/times-grid.js?v=20261214wi7u" defer></script>
   <script src="/assets/times-calendar.js?v=20261009b" defer></script>
   <script src="/assets/teach-lib.js?v=20261208e" defer></script>
+  <script src="/assets/calendar-lib.js?v=20261209za" defer></script>
+  <script src="/assets/leader-calendar.js?v=2026121415p1" defer></script>
   <script src="/assets/teach-page.js?v=20261208e" defer></script>
   <script src="/assets/delete-lib.js?v=20261215a" defer></script>
   <script src="/assets/delete-flow.js?v=20261215a" defer></script>
-  <script src="/assets/teach-times-poll.js?v=202612141uco" defer></script>
+  <script src="/assets/teach-times-poll.js?v=202612141ced" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -130,12 +132,17 @@
 
             <h3>The times the most people can make</h3>
             <ol class="times-best" data-best></ol>
+            <p class="small" role="status" data-use-status></p>
+            <div class="times-settled" data-settled hidden>
+              <p data-settled-line></p>
+              <p><a class="btn-secondary" data-settled-open>Open the cohort</a></p>
+            </div>
 
             <h3>Everyone who answered</h3>
             <div class="table-wrap"><table class="times-answers"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Times</th><th scope="col">Note</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead><tbody data-answers></tbody></table></div>
 
 
-            <section class="times-cohort" aria-labelledby="make-title">
+            <section class="times-cohort" aria-labelledby="make-title" data-make-section>
               <h3 id="make-title" data-make-title>Make it a cohort</h3>
               <div data-made hidden>
                 <div data-made-line></div>

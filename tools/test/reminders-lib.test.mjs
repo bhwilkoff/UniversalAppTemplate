@@ -151,3 +151,9 @@ test('a survey notice names the survey, links to it, and says when it closes', (
   assert.match(R.surveyMessage({ ...o, stage: 1 }), /Still open until Wednesday, December 16/);
   assert.match(first, /Stop these reminders/);
 });
+
+test('a session\'s poll is a row for the member, and two for the leader', () => {
+  assert.deepEqual(R.line({ kind: 'poll', slug: 'c', session_number: 2, token: 'abc' }), { text: 'Answer the poll for Session 2', href: '/times/#abc' });
+  assert.deepEqual(R.line({ kind: 'undated', slug: 'c', session_number: 3, token: 'sid' }), { text: 'Poll for a time for Session 3', href: '/teach/times/new/?s=sid' });
+  assert.deepEqual(R.line({ kind: 'choose', slug: 'c', session_number: 1, amount: 4, token: 'pid' }), { text: 'Choose a time for Session 1, 4 answered', href: '/teach/times/poll/?p=pid' });
+});

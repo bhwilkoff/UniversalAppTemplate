@@ -4826,7 +4826,7 @@ def main():
           and attempt(as_user("kay"), "select public.accept_account_merge(%s)", (c2,)) and "g-lou" in users_google(kay))
 
     # The list: every table that points at a person is moved or left behind on purpose.
-    MOVED = sorted(f"{t}.{c}" for t, c in re.findall(r"\['(\w+)', '(\w+)'\]", (ROOT / "migrations" / "20261217010000_merge_any_two_accounts.sql").read_text()))
+    MOVED = sorted(f"{t}.{c}" for t, c in re.findall(r"\['(\w+)', '(\w+)'\]", (ROOT / "migrations" / "20261218010000_session_polls.sql").read_text()))
     LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
     as_system()
     msx("""select cl.relname || '.' || a.attname
@@ -4840,6 +4840,113 @@ def main():
         print("     new:", sorted(set(now_fk) - set(expected)), "gone:", sorted(set(expected) - set(now_fk)))
     check("every table that points at a person is moved in a merge or left behind on purpose", now_fk == expected)
 
+
+    # Session polls (migration 20261218010000). Ben, December 14, 2026: "The
+    # date should be 'Not Decided' and it should be decided by a poll."
+    sp_c = mkcohort("sp-cohort")
+    sp_other = mkcohort("sp-other")
+    sess = {}
+    for n in (1, 2, 3):
+        msx("insert into public.sessions (cohort_id, number) values (%s, %s) returning id", (sp_c, n))
+        sess[n] = su.fetchone()[0]
+    msx("insert into public.sessions (cohort_id, number) values (%s, 1) returning id", (sp_other,))
+    other_sess = su.fetchone()[0]
+    tess = google_account("tess", "g-tess")
+    uma = google_account("uma", "g-uma")
+    msx("insert into public.enrollments (cohort_id, user_id) values (%s, %s), (%s, %s)", (sp_c, tess, sp_c, uma))
+    mkdates = ("insert into public.time_polls (title, time_zone, days, first_minute, last_minute, step_minutes, minutes, starts_on, kind, session_id, cohort_id, session_minutes) "
+               "values ('Session poll', %s, %s, 1080, 1140, 30, '{1080,1110,1140}', %s, 'dates', %s, %s, 60) returning id, token")
+    check("a leader makes a poll for one of their sessions",
+          attempt(as_user("ben"), mkdates, ("America/Denver", [0, 1, 2, 13], "2027-03-08", sess[1], sp_c)))
+    sp1, sp1_tok = last_rows[0]
+    check("one poll is open for a session at a time",
+          not attempt(as_user("ben"), mkdates, ("America/Denver", [0], "2027-03-08", sess[1], sp_c)))
+    check("a poll offers at most fourteen days", not attempt(as_user("ben"), mkdates, ("America/Denver", [14], "2027-03-08", sess[2], sp_c)))
+    check("a session poll starts on a date", not attempt(as_user("ben"), mkdates, ("America/Denver", [0], None, sess[2], sp_c)))
+    check("a session poll names a session of its own cohort", not attempt(as_user("ben"), mkdates, ("America/Denver", [0], "2027-03-08", other_sess, sp_c)))
+    check("a weekly poll cannot name a session",
+          not attempt(as_user("ben"), "insert into public.time_polls (title, time_zone, days, first_minute, last_minute, step_minutes, session_id, cohort_id) values ('x', 'UTC', '{1}', 600, 600, 30, %s, %s)", (sess[2], sp_c)))
+    check("a learner cannot make a session's poll", not attempt(as_user("tess"), mkdates, ("America/Denver", [0], "2027-03-08", sess[2], sp_c)))
+    check("nor an agent", not attempt(as_agent("ben"), mkdates, ("America/Denver", [0], "2027-03-08", sess[2], sp_c)))
+    check("a poll keeps its session", not attempt(as_user("ben"), "update public.time_polls set session_id = %s where id = %s", (sess[2], sp1)))
+    anon = as_user(None)
+    check("anyone with the link reads its kind and session",
+          attempt(anon, "select public.time_poll(%s) ->> 'kind', public.time_poll(%s) ->> 'session_number'", (sp1_tok, sp1_tok)) and last_rows == [("dates", "1")])
+    # Waiting for you, before anyone answers.
+    check("a member is asked to answer the poll",
+          attempt(as_user("tess"), "select kind, session_number, token from public.my_open_items() where slug = 'sp-cohort' and kind = 'poll'") and last_rows == [("poll", 1, sp1_tok)])
+    check("a leader is asked to date the session with no poll",
+          attempt(as_user("ben"), "select kind, session_number from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated' order by session_number") and last_rows == [("undated", 2), ("undated", 3)])
+    check("and has nothing to choose yet", attempt(as_user("ben"), "select count(*) from public.my_open_items() where kind = 'choose'") and last_rows == [(0,)])
+    # A signed-in answer.
+    check("a signed-in member answers with no name typed",
+          attempt(as_user("tess"), "select public.answer_time_poll(%s, null, '{1080,1110}', '{2520}')", (sp1_tok,)))
+    check("a time the poll does not offer is refused",
+          not attempt(as_user("tess"), "select public.answer_time_poll(%s, 'Tess', '{1081}')", (sp1_tok,)))
+    check("a signed-in member answers with no name typed (again, within the poll)",
+          attempt(as_user("tess"), "select public.answer_time_poll(%s, null, '{1080,1110,1140}', '{2520}')", (sp1_tok,)))
+    msx("select user_id::text, name, works from public.time_poll_answers where poll_id = %s", (sp1,))
+    rows = su.fetchall()
+    check("the answer is tied to the member, in their own name", len(rows) == 1 and rows[0][0] == tess and rows[0][1] == "tess")
+    check("answering again changes the one answer",
+          attempt(as_user("tess"), "select public.answer_time_poll(%s, null, '{1080}')", (sp1_tok,))
+          and (msx("select count(*), min(cardinality(works)) from public.time_poll_answers where poll_id = %s and user_id = %s", (sp1, tess)) or su.fetchone() == (1, 1)))
+    check("the member finds their answer again on another device",
+          attempt(as_user("tess"), "select public.my_time_poll_answer_signed_in(%s) ->> 'name'", (sp1_tok,)) and last_rows == [("tess",)])
+    check("no one else gets it that way", attempt(as_user("uma"), "select public.my_time_poll_answer_signed_in(%s)", (sp1_tok,)) and last_rows == [(None,)])
+    check("a signed-out person still answers with a name",
+          attempt(as_user(None), "select public.answer_time_poll(%s, 'Guest Gale', '{1110}')", (sp1_tok,)))
+    check("a signed-out answer needs a name", not attempt(as_user(None), "select public.answer_time_poll(%s, '', '{1110}')", (sp1_tok,)))
+    check("the member no longer waits on the poll", attempt(as_user("tess"), "select count(*) from public.my_open_items() where kind = 'poll'") and last_rows == [(0,)])
+    check("another member still does", attempt(as_user("uma"), "select count(*) from public.my_open_items() where kind = 'poll'") and last_rows == [(1,)])
+    check("a leader has answers to choose from",
+          attempt(as_user("ben"), "select kind, session_number, amount, token = %s from public.my_open_items() where kind = 'choose'", (str(sp1),)) and last_rows == [("choose", 1, 2, True)])
+    check("a learner reads no one's answer", attempt(as_user("uma"), "select count(*) from public.time_poll_answers") and last_rows == [(0,)])
+    check("a weekly poll cannot be made from a session's poll", not attempt(as_user("ben"), "select public.time_poll_to_cohort(%s, 1080, '{}', 'T', 'sp-weekly')", (sp1,)) and "session" in last_reason[0])
+    # Choosing the time.
+    check("a learner cannot choose the time", not attempt(as_user("tess"), "select public.settle_session_poll(%s, 1080)", (sp1,)))
+    check("nor an agent", not attempt(as_agent("ben"), "select public.settle_session_poll(%s, 1080)", (sp1,)))
+    check("nor a signed-out person", not attempt(as_user(None), "select public.settle_session_poll(%s, 1080)", (sp1,)))
+    check("a leader of another cohort cannot", not attempt(as_user("dee"), "select public.settle_session_poll(%s, 1080)", (sp1,)))
+    check("a time the poll does not offer is refused", not attempt(as_user("ben"), "select public.settle_session_poll(%s, 1081)", (sp1,)))
+    check("the leader chooses day 0 at 6:00 PM, before daylight time begins",
+          attempt(as_user("ben"), "select public.settle_session_poll(%s, 1080)", (sp1,)))
+    msx("select to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') from public.sessions where id = %s", (sess[1],))
+    check("March 8, 2027 at 6:00 PM in Denver is 1:00 AM UTC the next day (UTC-7)", su.fetchone() == ("2027-03-09 01:00",))
+    msx("select open from public.time_polls where id = %s", (sp1,))
+    check("the poll closes", su.fetchone() == (False,))
+    check("a closed poll takes no answers", not attempt(as_user("uma"), "select public.answer_time_poll(%s, null, '{1080}')", (sp1_tok,)))
+    check("a poll cannot be chosen twice", not attempt(as_user("ben"), "select public.settle_session_poll(%s, 1080)", (sp1,)))
+    check("with the poll closed, the session is undated no more, and no one waits",
+          attempt(as_user("ben"), "select count(*) from public.my_open_items() where kind in ('choose') ") and last_rows == [(0,)]
+          and attempt(as_user("uma"), "select count(*) from public.my_open_items() where kind = 'poll'") and last_rows == [(0,)])
+    check("a closed poll can be reopened, and a second open poll for the session cannot be",
+          attempt(as_user("ben"), mkdates, ("America/Denver", [7], "2027-03-08", sess[1], sp_c))
+          and not attempt(as_user("ben"), "update public.time_polls set open = true where id = %s", (sp1,)))
+    # Across the daylight-saving change: day 7 is March 15, after it began on the 14th.
+    check("the leader chooses day 7 at 6:30 PM, after daylight time began",
+          attempt(as_user("ben"), mkdates, ("America/Denver", [7], "2027-03-08", sess[2], sp_c)) and attempt(as_user("ben"), "select public.settle_session_poll(%s, %s)", (last_rows[0][0], 7 * 1440 + 1110)))
+    msx("select to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI') from public.sessions where id = %s", (sess[2],))
+    check("March 15, 2027 at 6:30 PM in Denver is 12:30 AM UTC the next day (UTC-6)", su.fetchone() == ("2027-03-16 00:30",))
+    check("a session with a date and no open poll asks nothing of its leader",
+          attempt(as_user("ben"), "select session_number from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated'") and last_rows == [(3,)])
+    # A merge moves a person's poll answers; two answers to one poll become one.
+    mkpoll2 = ("insert into public.time_polls (title, time_zone, days, first_minute, last_minute, step_minutes, minutes, starts_on, kind, session_id, cohort_id) "
+               "values ('Merge poll', 'UTC', '{0,1}', 600, 630, 30, '{600,630}', '2027-06-01', 'dates', %s, %s) returning id, token")
+    attempt(as_user("ben"), mkpoll2, (sess[3], sp_c))
+    mp, mp_tok = last_rows[0]
+    pia, quin = google_account("pia", "g-pia"), google_account("quin", "g-quin")
+    msx("update public.profiles set created_at = '2026-01-12' where id = %s", (pia,))
+    check("a Google account answers", attempt(as_user("pia"), "select public.answer_time_poll(%s, null, '{600}')", (mp_tok,)))
+    c1 = offer("pia")
+    check("its poll answer moves to the account that takes it in", attempt(as_user("ben"), "select public.accept_account_merge(%s)", (c1,))
+          and (msx("select user_id::text from public.time_poll_answers where poll_id = %s", (mp,)) or su.fetchall() == [(people["ben"],)]))
+    check("Ben answers too, and the other account answers the same poll",
+          attempt(as_user("quin"), "select public.answer_time_poll(%s, null, '{630}')", (mp_tok,)) and attempt(as_user("ben"), "select public.answer_time_poll(%s, null, '{600,630}')", (mp_tok,)))
+    c2 = offer("quin")
+    check("a merge never adds an answer: one answer to the poll is left",
+          attempt(as_user("ben"), "select public.accept_account_merge(%s)", (c2,))
+          and (msx("select count(*) from public.time_poll_answers where poll_id = %s and user_id = %s", (mp, people["ben"])) or su.fetchone() == (1,)))
 
     # A person's shelf of shapes (migration 20261124010000).
     check("someone keeps a shelf of shapes for the board",
@@ -5044,6 +5151,7 @@ def main():
         "sessions<-shares.session_id set null",
         "sessions<-show_state.session_id cascade",
         "sessions<-teacher_notes.session_id set null",
+        "sessions<-time_polls.session_id cascade",
         "sessions<-workbooks.session_id cascade",
         "surveys<-survey_answers.survey_id cascade",
         "surveys<-survey_notices.survey_id cascade",

@@ -26,6 +26,11 @@
     if (i.kind === 'calendar') return { text: 'Update your calendar invitations', href: cohortUrl(i.slug) };
     if (i.kind === 'invite') return { text: 'Accept your GitHub invitation', href: 'https://github.com/orgs/humanshaped/invitation' };
     if (i.kind === 'survey') return { text: 'Answer the survey' + (i.label ? ': ' + i.label : ''), href: '/survey/?s=' + encodeURIComponent(i.token) };
+    // A session's poll (migration 20261218010000): the member answers it, the
+    // leader makes it, then chooses from the answers. Rows by session number.
+    if (i.kind === 'poll') return { text: 'Answer the poll for ' + sessionName(i.session_number, i.schedule || 'custom'), href: '/times/#' + i.token };
+    if (i.kind === 'undated') return { text: 'Poll for a time for ' + sessionName(i.session_number, i.schedule || 'custom'), href: '/teach/times/new/?s=' + encodeURIComponent(i.token) };
+    if (i.kind === 'choose') return { text: 'Choose a time for ' + sessionName(i.session_number, i.schedule || 'custom') + ', ' + i.amount + ' answered', href: '/teach/times/poll/?p=' + encodeURIComponent(i.token) };
     return null;
   }
 

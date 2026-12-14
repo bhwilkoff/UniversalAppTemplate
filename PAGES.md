@@ -174,7 +174,7 @@ role you hold and the role named on the page, never a switcher.
 | `/events/`, `/start/…` | Events; kits for running one | Read, add an event |
 | `/showcase/?c=` | One cohort's public showing | Read, come to it |
 | `/credential/?id=` | One credential | Check it |
-| `/times/#<link>` | One poll, for the person answering | Answer, change or take back an answer; join the cohort if invited |
+| `/times/#<link>` | One poll, for the person answering. A session's poll (dates, not weekdays) opened by someone signed in shows the account chip and the Named badge, takes no name or email, and keeps their one answer by account; signed out, the page is as it always was | Answer, change or take back an answer; join the cohort if invited |
 | `/survey/?s=` | One end-of-cohort survey, for the person answering (signed in, a member of its cohort); until they answer or it closes, it is in their Waiting for you and on the cohort's This week | Answer it; change your answers until it closes; choose whether your leader may follow up; once it closes, read What will change |
 | `/teach/guide/` | The leader's guide: each step of leading a cohort, named as the platform names it | Read |
 | `/teach/guide/course/`, `/teach/guide/weeks/`, `/teach/guide/week-N/` | The course, and each session's guide, from the template | Read |
@@ -210,8 +210,8 @@ role you hold and the role named on the page, never a switcher.
 | `/teach/requests/` | Requests to lead (approvers only) | Approve or decline |
 | `/teach/signing/` | Credentials waiting to be signed (signers only) | Sign and attach |
 | `/teach/times/` | Your polls | Open one, make one |
-| `/teach/times/new/` | Making a poll | Fill it in; saving opens the poll |
-| `/teach/times/poll/?p=` | One poll | Share it, mark your times, read the answers, make it a cohort, delete it |
+| `/teach/times/new/`, `/teach/times/new/?s=` | Making a poll; with `?s=<session id>`, the poll for one session, with its title, zone, and minutes filled in, the next two weeks offered, and the leader's usual parts of the day | Fill it in; saving opens the poll |
+| `/teach/times/poll/?p=` | One poll; a session's poll has Use this time on each of its five best times instead of Make it a cohort, and choosing one dates the session and sends its calendar invitation | Share it, mark your times, read the answers, make it a cohort or use a time, delete it |
 | `/teach/surveys/` | Your surveys; a closed survey without What will change is a row in `/teach/`'s Waiting for you | Open one, make one |
 | `/teach/clean-up/` | Everything you lead that you may delete, things marked (delete me) first; a queue, it holds none of them | Select (or Select all marked (delete me)), then Delete selected; one confirm counts what goes and says it cannot be undone; each row then says Deleted or why not |
 | `/teach/surveys/new/?c=` | Making a survey for a cohort | Start from the questions for any cohort, write this cohort's own; saving opens the survey |

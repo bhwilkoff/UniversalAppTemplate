@@ -12,7 +12,10 @@
 
   function $(sel) { return root.querySelector(sel); }
   function shareUrl(p) { return location.origin + '/times/#' + p.token; }
-  function daysText(p) { return p.days.map(function (d) { return T.DAYS[d]; }).join(', '); }
+  function daysText(p) {
+    if (T.isDates(p)) return p.days.map(function (d) { return T.dayHead(p, d).short; }).join(', ');
+    return p.days.map(function (d) { return T.DAYS[d]; }).join(', ');
+  }
 
   var page = P.start(root, function (client, user, name) {
     db = client; me = user; myName = name;
@@ -64,7 +67,17 @@
     var top = T.bestTimes(tally, 5);
     if (!top.length) best.appendChild(el('li', null, 'No answers yet.'));
     top.forEach(function (b) {
-      best.appendChild(el('li', null, T.slotText(current, b.slot, zone) + ': ' + b.works + ' can make it' + (b.if_need_be ? ', ' + b.if_need_be + ' if need be' : '') + '.'));
+      var li = el('li', null, T.slotText(current, b.slot, zone) + ': ' + b.works + ' can make it' + (b.if_need_be ? ', ' + b.if_need_be + ' if need be' : '') + '.');
+      if (T.isDates(current) && current.open) {
+        var use = el('button', 'btn-primary small', 'Use this time');
+        use.type = 'button';
+        use.setAttribute('data-use-time', b.slot);
+        use.setAttribute('aria-label', 'Use ' + T.slotText(current, b.slot, zone));
+        use.addEventListener('click', function () { useTime(b.slot, use); });
+        li.appendChild(document.createTextNode(' '));
+        li.appendChild(use);
+      }
+      best.appendChild(li);
     });
   }
   function drawAnswers() {
@@ -111,11 +124,11 @@
       document.querySelector('[data-detail-title]').textContent = current.title;
       $('[data-detail-facts]').replaceChildren(window.UI.facts([
         ['Status', window.UI.status('poll', current.open ? 'open' : 'closed')],
-        ['Days', daysText(current)],
+        [T.isDates(current) ? 'Dates' : 'Days', daysText(current)],
         ['Start times', T.hoursText(current) + ', every ' + current.step_minutes + ' minutes'],
         ['Time zone', T.zoneName(current.time_zone)],
         ['Sessions', current.session_minutes + ' minutes'],
-        ['First week', current.starts_on ? new Date(current.starts_on + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : null],
+        [T.isDates(current) ? 'For' : 'First week', T.isDates(current) ? (current.cohorts ? current.cohorts.title : null) : current.starts_on ? new Date(current.starts_on + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : null],
         ['Answers', String(answers.filter(function (a) { return !a.host; }).length)]
       ]));
       $('[data-share-link]').value = shareUrl(current);
@@ -134,7 +147,9 @@
       drawHost();
       drawGrid();
       drawAnswers();
-      drawMake(first);
+      $('[data-make-section]').hidden = T.isDates(current);
+      drawSettled();
+      if (!T.isDates(current)) drawMake(first);
     });
   }
 
@@ -202,6 +217,41 @@
       return openPoll().then(function () { $('[data-host-name-status]').textContent = 'Saved.'; });
     }).catch(function (err) { say.textContent = 'The name was not saved: ' + said(err) + '.'; });
   });
+
+  // ---- choosing the time for a session ---------------------------------
+  // settle_session_poll sets the session's date and closes the poll; the
+  // leader's own browser then makes the calendar event, with the call.
+  function drawSettled() {
+    var box = $('[data-settled]');
+    box.hidden = true;
+    if (!T.isDates(current) || current.open || !current.session_id) return;
+    db.from('sessions').select('number, starts_at').eq('id', current.session_id).maybeSingle().then(function (r) {
+      if (!r.data || !r.data.starts_at) return;
+      var cohort = current.cohorts;
+      $('[data-settled-line]').textContent = 'Session ' + r.data.number + ' is ' + new Date(r.data.starts_at).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' }) + '.';
+      $('[data-settled-open]').href = '/cohort/?c=' + encodeURIComponent(cohort ? cohort.slug : '');
+      box.hidden = false;
+    });
+  }
+  function useTime(slot, button) {
+    var say = $('[data-use-status]');
+    var cohort = current.cohorts;
+    button.disabled = true;
+    say.textContent = 'Saving…';
+    G.within(db.rpc('settle_session_poll', { poll: id, slot: slot }), db).then(function (r) {
+      if (r.error) throw r.error;
+      say.textContent = 'Sending calendar invitations…';
+      var LC = window.LeaderCalendar;
+      var sync = LC && cohort ? LC.syncSession(db, cohort, me.id, current.session_id) : Promise.resolve({ skipped: true });
+      return sync.then(function (t) {
+        return openPoll().then(function () {
+          say.textContent = t && t.failed ? 'The time is saved, but the invitation did not go out. Press Send calendar invitations on the cohort page.' : '';
+        });
+      }, function (e) {
+        return openPoll().then(function () { say.textContent = 'The time is saved. The invitation did not go out: ' + said(e) + '. Press Send calendar invitations on the cohort page.'; });
+      });
+    }).catch(function (e) { say.textContent = 'The time was not saved: ' + said(e) + '.'; button.disabled = false; });
+  }
 
   // ---- making it a cohort ---------------------------------------------
   // The teacher chooses one time and who to invite; time_poll_to_cohort

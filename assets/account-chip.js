@@ -70,5 +70,25 @@
     return chip;
   }
 
-  window.AccountChip = { mount: mount };
+  // The privacy badge: AccountChip.privacy(host, 'confidential' | 'named').
+  function privacy(host, state) {
+    var f = L.privacy(state);
+    if (!host || !f) return null;
+    host.replaceChildren();
+    var b = el('span', 'privacy-badge');
+    b.setAttribute('data-privacy-state', state);
+    b.title = f.means;
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '/assets/icons.svg#' + f.icon);
+    svg.appendChild(use); b.appendChild(svg);
+    b.appendChild(el('span', null, f.label));
+    var say = el('span', 'visually-hidden', '. ' + f.means);
+    b.appendChild(say);
+    host.appendChild(b);
+    return b;
+  }
+
+  window.AccountChip = { mount: mount, privacy: privacy };
 })();
