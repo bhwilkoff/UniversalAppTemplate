@@ -69,6 +69,8 @@ skill: `in-room-presenting`.
 | Run of show | Start, Next, Back, tappable rows through every part | Open the main stage, then the stage's own steps | a room has no stage to open: the projector is the stage (Decision 059) |
 | Quiz | leader-gated, final answer, no time, private results, table points | n/a for now | Decision 059; the key never leaves the server before the reveal |
 | Nicknames | opt-in per session, one neutral refusal, top-5 board off by default | n/a | names stay anonymous to the room otherwise |
+| Leader path | header step, one filled bar button, Now card, tools tab, Wrap up | the panel's own bar | Decision 060; Meet and Zoom keep their panels |
+| Show the code | host-only projector overlay, put away by Next | n/a (the call has the invitation) | never on phones |
 | Leader recap | counts only, before-you-start checklist, two-press End | the call's own record | no names in the recap |
 | Store | none (a web address) | Marketplaces | n/a with the reason |
 

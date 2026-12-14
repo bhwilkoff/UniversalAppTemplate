@@ -763,3 +763,30 @@ request where it does not (never recolor or enlarge a third-party mark).
 understanding and a room that does not lose its state; the owner pays a
 rehearsal on real devices each time the session's parts change and a test per
 saved state.
+
+## 060 - The leader's controls are a path, not a toolbox
+
+**Decision**: a live presentation's controls show a header that names the step,
+one filled bottom-bar button naming the exact move and what follows, a Now card
+of what the projector and phones show, at most three actions per part, optional
+tools on their own labeled tab, and a final Wrap up step (End on two presses). A
+host-only Show the code covers the projector with the join QR and code, is
+saved with the room, never reaches phones, and is put away by Next. Pairing and
+the join code live in the launching page's menu; one press opens one window.
+
+**Why**: the first controls grew one button per feature until a leader faced
+fourteen same-sized controls, unlabeled numbers, and no hint of what the room
+was seeing or what Next would do; the owner said so plainly. Latecomers need
+the code, and a pop-up opened second in one click is blocked, so a "both
+windows" press silently opened one. A label that is untrue on first reading
+("Again" before anything was asked) costs a leader's trust in the whole screen.
+
+**How to apply**: before adding a control, say which step of the path it
+belongs to; if it is started on purpose it goes in the tools tab with labeled
+fields and steppers, and shows in the Now card only while it runs. Keep exactly
+one filled button. Save any new room state and test a wake. Test that a phone's
+screen is unchanged by host-only state. Name every move as it is at that moment.
+
+**Who was in the room, who gains, who pays:** leaders gain a clear path and
+attendees a calmer room; the owner pays a design pass and a device run of every
+step whenever the parts change.

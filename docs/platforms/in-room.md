@@ -268,6 +268,45 @@ names. The attendee's own page is built on the phone from what the person did
 Revisit checklist, saved by the share sheet or a download, and nothing is sent
 to anyone.
 
+### The controls are a path, not a toolbox (Decision 060)
+
+A leader who sees fourteen same-sized buttons cannot tell where the session
+is. The controls answer three questions in order: where am I, what do the
+projector and the phones show, and what do I do now.
+
+- **A header that names the step in plain words**: "24 parts, not started",
+  "Part 7 of 24, Question", "After part 24 of 24".
+- **One filled button in the bottom bar**, naming the exact move and, on a
+  second line, what comes next or the count that says whether to press now
+  ("12 of 18 answered"). Start, Next, Close the question, Lock answers, Show
+  the answer, Wrap up, End. No other filled button on the page.
+- **A Now card** that states what the projector shows and what the phones
+  show, as two labeled facts, with at most three actions for the current part.
+- **Start in Tools, run in the session view.** Anything the leader starts on
+  purpose (neighbor talk, table groups, photos, reactions, nicknames, quiz
+  settings) lives on its own tab, every field labeled above it (a placeholder
+  is an example, never the name) and every number a stepper. While one runs it
+  appears in the Now card as a running row with its one stop action.
+- **The checklist is the first step; Recap and End are a final Wrap up step**,
+  reached by the bar or an End early menu item. End takes two presses.
+- **Show the code.** A tonal button in the header covers the projector with the
+  join QR and the four-character code, large, over whatever is up. It is
+  host-only (refused from an attendee and outside a room in person), saved with
+  the room so a sleeping server keeps it, never shown on phones (a phone's
+  screen is identical with it on or off), and put away by Next, Back, or a
+  jump in the run of show, so a forgotten code never covers the next part.
+
+Where things launch. Pairing a second phone and the join code both live in
+the launching page's menu: the leader controls page is already the phone. The
+launch icon only opens a menu, as the other platforms' icons do; a pop-up
+opened second in one click is blocked by the browser, so never open two
+windows from one press (the menu offers each window as its own press).
+
+A label must be true the first time it is read. A button that said "Again"
+before anything had been asked, or "Draw" while drawing was already on, made
+leaders doubt the screen; name the move as it is now ("Ask again" only after
+an answer, "Done" while drawing is on).
+
 ## Backend at $0
 
 One Cloudflare Durable Object per room, on the Workers Free plan, holds the
