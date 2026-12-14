@@ -8,7 +8,7 @@
   function day(iso) { return new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); }
 
   var page = P.start(root, function (db) {
-    return db.from('surveys').select('id, title, sent_at, closes_at, created_at, cohorts(title)').order('created_at', { ascending: false }).then(function (r) {
+    return db.from('surveys').select('id, title, sent_at, closes_at, created_at, cohorts(title), sessions(number)').order('created_at', { ascending: false }).then(function (r) {
       if (r.error) return page.fail('Your surveys could not be loaded: ' + r.error.message);
       var box = root.querySelector('[data-survey-list]');
       box.replaceChildren();
@@ -19,7 +19,7 @@
         var when = state === 'draft' ? null : (state === 'open' ? 'Open until ' : 'Closed ') + day(s.closes_at);
         list.appendChild(U.row({
           title: s.title, href: '/teach/surveys/survey/?s=' + s.id,
-          meta: [s.cohorts ? s.cohorts.title : null, when].filter(Boolean).join(', '),
+          meta: [s.cohorts ? s.cohorts.title : null, s.sessions ? 'Session ' + s.sessions.number : null, when].filter(Boolean).join(', '),
           status: U.status('survey', state)
         }));
       });

@@ -4948,6 +4948,29 @@ def main():
           attempt(as_user("ben"), "select public.accept_account_merge(%s)", (c2,))
           and (msx("select count(*) from public.time_poll_answers where poll_id = %s and user_id = %s", (mp, people["ben"])) or su.fetchone() == (1,)))
 
+    # Session surveys (migration 20261219010000). Ben, December 14, 2026: "if
+    # we are doing a cohort, we should not do a survey at the end of each
+    # session."
+    msx("select count(*) from public.surveys where cohort_id = %s", (sp_c,))
+    check("making a cohort and its sessions makes no survey", su.fetchone() == (0,))
+    qs = json.dumps([{"id": "q1", "kind": "open", "prompt": "What worked?"}])
+    mksurvey = "insert into public.surveys (cohort_id, title, questions, session_id) values (%s, 'About Session 1', %s, %s) returning id"
+    check("a leader adds a survey for one of the cohort's sessions", attempt(as_user("ben"), mksurvey, (sp_c, qs, sess[1])))
+    ss = last_rows[0][0]
+    check("a survey for another cohort's session is refused", not attempt(as_user("ben"), mksurvey, (sp_c, qs, other_sess)))
+    check("a learner cannot add one", not attempt(as_user("tess"), mksurvey, (sp_c, qs, sess[1])))
+    check("nor an agent", not attempt(as_agent("ben"), mksurvey, (sp_c, qs, sess[1])))
+    check("a survey cannot move to another session", not attempt(as_user("ben"), "update public.surveys set session_id = %s where id = %s", (sess[2], ss)))
+    check("a cohort's own survey has no session", attempt(as_user("ben"), "insert into public.surveys (cohort_id, title, questions) values (%s, 'The end', %s) returning session_id", (sp_c, qs)) and last_rows == [(None,)])
+    check("a session's survey sends like any other", attempt(as_user("ben"), "select public.send_survey(%s, 7)", (ss,)))
+    check("a member is asked to answer it", attempt(as_user("tess"), "select count(*) from public.my_open_items() where kind = 'survey' and label = 'About Session 1'") and last_rows == [(1,)])
+    check("a member answers it", attempt(as_user("tess"), "insert into public.survey_answers (survey_id, answers) values (%s, %s)", (ss, json.dumps({"q1": {"text": "The poll."}}))))
+    check("a leader reads nothing under three answers",
+          attempt(as_user("ben"), "select (public.survey_results(%s) ->> 'shown'), (public.survey_results(%s) ->> 'answered')", (ss, ss)) and last_rows == [("false", "1")])
+    check("a leader cannot delete a survey once it is sent, as before", attempt(as_user("ben"), "delete from public.surveys where id = %s returning 1", (ss,)) and last_rows == [])
+    check("deleting its session takes the survey with it", attempt(as_user("ben"), "select public.delete_session(%s)", (sess[1],))
+          and (msx("select count(*) from public.surveys where id = %s", (ss,)) or su.fetchone() == (0,)))
+
     # A person's shelf of shapes (migration 20261124010000).
     check("someone keeps a shelf of shapes for the board",
           attempt(as_user("bea"), "insert into public.board_libraries (items) values ('[{\"id\": \"s1\"}]') returning user_id", ()) and last_rows == [(people["bea"],)])
@@ -5153,6 +5176,7 @@ def main():
         "sessions<-teacher_notes.session_id set null",
         "sessions<-time_polls.session_id cascade",
         "sessions<-workbooks.session_id cascade",
+        "sessions<-surveys.session_id cascade",
         "surveys<-survey_answers.survey_id cascade",
         "surveys<-survey_notices.survey_id cascade",
         "time_polls<-time_poll_answers.poll_id cascade",

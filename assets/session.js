@@ -131,6 +131,16 @@
     // The session before this one, one press away (SESSION-DESIGN.md, rule 12).
     var before = !finished && sessions.filter(function (x) { return x.number === session.number - 1; })[0];
     if (before) acts.appendChild(link(safe(before.recording_url) ? 'Last session\u2019s recording' : 'Last session', lib.sessionUrl(cohort.slug, before.number), 'btn-secondary'));
+    // A survey about this session is added here and nowhere else, and only
+    // when a leader wants one; the cohort's own survey comes at its end.
+    if (leading && db) {
+      db.from('surveys').select('id').eq('session_id', session.id).limit(1).then(function (r) {
+        if (r.error) return;
+        var made = (r.data || [])[0];
+        acts.appendChild(link(made ? 'Open its survey' : 'Add a survey', made ? '/teach/surveys/survey/?s=' + made.id : '/teach/surveys/new/?s=' + session.id, 'btn-secondary'));
+        acts.hidden = false;
+      });
+    }
     var roomsReady = drawRooms(session);
     acts.hidden = !acts.children.length;
 

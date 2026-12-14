@@ -32,7 +32,7 @@
   <script src="/assets/survey-lib.js?v=20261209a" defer></script>
   <script src="/assets/teach-page.js?v=20261208e" defer></script>
   <script src="/assets/survey-editor.js?v=20261209a" defer></script>
-  <script src="/assets/teach-surveys-new.js?v=20261209a" defer></script>
+  <script src="/assets/teach-surveys-new.js?v=202612141qri" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -66,7 +66,7 @@
     <div class="wrap">
       <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/teach/">Leading</a></li><li><a href="/teach/surveys/">Surveys</a></li></ol></nav>
       <header class="page-head">
-        <h1>A new survey</h1>
+        <h1 data-new-title>A new survey</h1>
       </header>
 
       <div class="account teach" data-teach-surveys-new>
@@ -83,7 +83,7 @@
 
         <section class="account-state" data-state="teacher" hidden>
           <form method="post" class="cohort-form" data-survey-form novalidate>
-            <label>Cohort <select name="cohort_id"><option value="">Choose a cohort</option></select></label>
+            <label data-cohort-field>Cohort <select name="cohort_id"><option value="">Choose a cohort</option></select></label>
             <label>Title <input name="title" maxlength="120" autocomplete="off"></label>
             <fieldset>
               <legend>Questions</legend>

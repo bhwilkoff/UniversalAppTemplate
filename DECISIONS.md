@@ -2057,3 +2057,11 @@ Ben, December 14, 2026: "When I go to choose a cohort for 'Your own course' whic
 **Why:** a committee cannot be asked for a date before it has said when it is free, and its members should not be asked for GitHub, a repository, or a long form. The link is the whole invitation, and the leader's own mail is the notice (Ben's decisions, December 14).
 
 **How to apply:** nothing is sent from the site. A new notice that needs an address list reads it on a press and uses `NoticeLib.message`. A form question that only some cohorts need goes in Settings, not on the new-cohort page.
+
+## A survey about one session exists only when a leader adds it (December 14, 2026)
+
+Ben, December 14, 2026: "We would do a survey at the end of each cohort. We could have surveys that are tied to individual sessions, but if we are doing a cohort, we should not do a survey at the end of each session. That would be a huge burden on our participants." Migration 20261219010000: `surveys.session_id`, null for the cohort's own end-of-cohort survey, which stays the default. A session's survey is made from its own page (Add a survey, for its leaders) in the session's own cohort. Its answers, confidentiality, and three-answer threshold are any survey's.
+
+**Why:** a committee that meets weekly should be asked for feedback when a leader decides it is worth asking, not by default.
+
+**How to apply:** nothing adds a survey automatically, and no list offers one per session; `session-surveys.test.mjs` fails if another script inserts a survey, and the policy suite proves a session creates none.

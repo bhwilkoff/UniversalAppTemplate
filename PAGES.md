@@ -214,7 +214,7 @@ role you hold and the role named on the page, never a switcher.
 | `/teach/times/poll/?p=` | One poll; a session's poll has Use this time on each of its five best times instead of Make it a cohort, and choosing one dates the session and sends its calendar invitation | Share it, mark your times, read the answers, make it a cohort or use a time, delete it |
 | `/teach/surveys/` | Your surveys; a closed survey without What will change is a row in `/teach/`'s Waiting for you | Open one, make one |
 | `/teach/clean-up/` | Everything you lead that you may delete, things marked (delete me) first; a queue, it holds none of them | Select (or Select all marked (delete me)), then Delete selected; one confirm counts what goes and says it cannot be undone; each row then says Deleted or why not |
-| `/teach/surveys/new/?c=` | Making a survey for a cohort | Start from the questions for any cohort, write this cohort's own; saving opens the survey |
+| `/teach/surveys/new/?c=`, `/teach/surveys/new/?s=` | Making a survey for a cohort, its own at the end; with `?s=<session id>`, a survey about one session, reached only from that session's page (Add a survey, for its leaders) and never offered or added by itself | Start from the questions for any cohort, write this cohort's own; saving opens the survey |
 | `/teach/surveys/survey/?s=` | One survey | Change its questions until it is sent, send it, see how many have answered, read the answers once three have, write what will change, delete it |
 
 ## An admin
