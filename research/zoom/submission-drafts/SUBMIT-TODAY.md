@@ -37,8 +37,9 @@ Then open Human Shaped from Apps in any meeting once and press Start a
 session. If the panel and stage come up, it is fine. If anything fails to
 load, `git revert` the commit and deploy again, and tell me what it said.
 
-The privacy page change is already live on humanshaped.org (it ships with the
-`site` branch).
+The privacy page change is pushed to the `site` branch and publishes with the
+site. I could not open humanshaped.org from here to read it back, so glance at
+the Zoom section of https://humanshaped.org/privacy/ before you submit.
 
 ## The checklist, page by page
 
