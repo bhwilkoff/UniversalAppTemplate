@@ -56,3 +56,22 @@ test('no page loads from a host Zoom refused in Development (cdnjs.cloudflare.co
     assert.ok(!/https:\/\/cdnjs\.cloudflare\.com/.test(read('assets/' + f)), f + ' loads from cdnjs; use cdn.jsdelivr.net');
   }
 });
+
+// December 14, 2026: a repository page with no website sets its base to
+// jsDelivr (room-lib.js assetBase), which the policy above refuses and Zoom's
+// allow list blocks. In Zoom the stage says so instead of a broken page; Meet
+// and the plain site keep showing it.
+test('in Zoom the stage does not load a repository page from jsDelivr', () => {
+  const stage = read('assets/addon-stage.js');
+  const at = stage.indexOf('RL.rawUrl(p, p.sha, file)');
+  const guard = stage.lastIndexOf('if (inZoomStage) { box.replaceChildren(el(\'p\', \'stage-quiet\', W.pageNoSiteInZoom)); return; }', at);
+  assert.ok(at > 0 && guard > 0 && at - guard < 400, 'the Zoom guard comes just before the repository fetch');
+  assert.match(read('assets/panel-words.js'), /pageNoSiteInZoom: '/);
+});
+
+test('no page the Zoom app opens names a public CDN after the Worker rewrites it', () => {
+  for (const p of ['addon/index.html', 'addon/stage/index.html', 'room/index.html', 'board/index.html', 'zoom/index.html']) {
+    assert.doesNotMatch(localScripts(read(p)), /https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)/, p);
+    assert.doesNotMatch(read(p), /credential-check\.js|path-marks\.js/, p + ' loads a script that names jsDelivr');
+  }
+});

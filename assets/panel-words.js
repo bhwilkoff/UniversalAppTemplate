@@ -67,6 +67,9 @@
       makeLeader: 'Make leader',
       pageFrom: 'A page from the leader',
       pageFailed: 'This page could not be loaded.',
+      // A repository page with no website of its own, in Zoom: Zoom can only
+      // show a website, so the stage says so (December 14, 2026).
+      pageNoSiteInZoom: 'This page has no website of its own, and Zoom can only show a website. The leader can share their screen to show it.',
       // Before anyone starts.
       lobbyLine: 'Slides, questions, votes, websites, videos, and breakout rooms, for everyone here.',
       lobbyFree: 'Free, with no account. Nothing is kept after the call.',

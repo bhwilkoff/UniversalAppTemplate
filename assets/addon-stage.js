@@ -1565,6 +1565,10 @@
     if (p.url) { own(); return; }
     f.setAttribute('sandbox', 'allow-scripts allow-forms');
     if (!p.owner) { f.srcdoc = v.html || ''; return; }
+    // A repository page with no site loads its files from GitHub and jsDelivr,
+    // which Zoom's allow list and the Zoom Worker's policy refuse (they serve
+    // anyone's files). In Zoom the stage says so rather than show a broken page.
+    if (inZoomStage) { box.replaceChildren(el('p', 'stage-quiet', W.pageNoSiteInZoom)); return; }
     var file = p.path || 'index.html';
     fetch(RL.rawUrl(p, p.sha, file)).then(function (r) {
       if (!r.ok) throw new Error(String(r.status));
