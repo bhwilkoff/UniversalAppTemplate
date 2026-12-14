@@ -446,9 +446,8 @@
       if (r.error || !r.data) { box.appendChild(el('p', 'small error', 'This invitation link does not work. Ask the person who sent it for a new one.')); return; }
       var c = r.data;
       var card = el('article', 'cohort-card chosen');
-      card.appendChild(el('h3', null, c.title));
-      if (window.TeachLib) card.appendChild(el('p', 'small', window.TeachLib.scheduleText(c, Intl.DateTimeFormat().resolvedOptions().timeZone)));
-      if (c.description) card.appendChild(el('p', null, c.description));
+      var head = ACL ? paintInviteHead(c) : { when: '' };
+      if (head.when) card.appendChild(el('p', null, head.when));
       var chipHost = el('div');
       card.appendChild(chipHost);
       if (window.AccountChip) window.AccountChip.mount(chipHost, { user: user, profile: profile, suggest: c.suggest_domain, db: db });
@@ -502,16 +501,36 @@
   }
   // An invitation link, seen before signing in: the cohort's name and, when
   // its leader suggests one, the account most people use.
+  // The page's own heading and lead become the cohort's, so an invitation
+  // says nothing but what is about that cohort.
+  function paintInviteHead(c) {
+    var h = ACL.inviteHead(c, function (x) { return window.TeachLib ? window.TeachLib.scheduleText(x, Intl.DateTimeFormat().resolvedOptions().timeZone) : ''; });
+    var title = document.querySelector('[data-account-title]');
+    if (title) title.textContent = h.title;
+    var lead = document.querySelector('[data-account-lead]');
+    if (lead) lead.textContent = h.lead;
+    return h;
+  }
   function drawInviteSignedOut() {
     var box = root.querySelector('[data-invite-card]');
     if (!box || !linkKey || !joining) return;
     db.rpc('cohort_by_invite', { t: linkKey }).then(function (r) {
       if (r.error || !r.data) { box.textContent = 'This invitation link does not work. Ask the person who sent it for a new one.'; box.hidden = false; return; }
-      box.replaceChildren(el('h2', null, r.data.title));
+      var head = ACL ? paintInviteHead(r.data) : { when: '' };
+      box.replaceChildren();
+      if (head.when) box.appendChild(el('p', null, head.when));
       var line = ACL ? ACL.suggestLine(r.data.suggest_domain) : '';
       if (line) box.appendChild(el('p', 'small', line));
       box.hidden = false;
     });
+  }
+  // Until the cohort's own words arrive, the generic lead is not shown to someone who came for one cohort.
+  if (joining && linkKey) {
+    var t0 = document.querySelector('[data-account-title]'), l0 = document.querySelector('[data-account-lead]');
+    if (t0) t0.textContent = 'Join';
+    if (l0) l0.textContent = '';
+    var gh0 = root.querySelector('[data-sign-in]');
+    if (gh0) { gh0.className = 'text-button'; gh0.lastChild.textContent = 'Use GitHub instead'; }
   }
   drawInviteSignedOut();
 

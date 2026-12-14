@@ -34,6 +34,17 @@
     return want ? 'Most people here use a ' + want + ' account.' : '';
   }
 
+  // What an invitation page says: the cohort's own name and words, and one
+  // line on when it meets. Nothing about GitHub, apps, or Meet: a person who
+  // came for one cohort is told about that cohort only. `scheduleLine` is
+  // TeachLib.scheduleText, passed in so this stays a pure function.
+  function inviteHead(c, scheduleLine) {
+    var when = '';
+    if (c && c.schedule === 'custom' && !c.starts_on) when = 'You will choose the first session\u2019s time together in a short poll.';
+    else if (c && typeof scheduleLine === 'function') when = scheduleLine(c);
+    return { title: (c && c.title) || '', lead: (c && c.description) || '', when: when };
+  }
+
   // Which account the chip shows: the Google one when there is one (it is the
   // person's identity in a cohort), otherwise GitHub. `user` is Supabase's
   // user (identities optional), `profile` the profiles row.
@@ -89,7 +100,7 @@
   function privacy(state) { return PRIVACY[state] || null; }
 
   var lib = {
-    privacy: privacy, domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine,
+    privacy: privacy, domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine, inviteHead: inviteHead,
     facts: facts, offersMerge: offersMerge, wrongSide: wrongSide, sameAccount: sameAccount, inviteUrl: inviteUrl, inviteKey: inviteKey
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

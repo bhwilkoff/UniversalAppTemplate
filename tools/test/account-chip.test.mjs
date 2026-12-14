@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const C = require('../../assets/account-chip-lib.js');
 
@@ -74,4 +75,18 @@ test('a survey is Confidential and a poll is Named, one badge with two states', 
   assert.equal(C.privacy('confidential').icon, 'lock-simple');
   assert.equal(C.privacy('other'), null);
   assert.match(C.privacy('named').means, /name/);
+});
+
+test('an invitation page speaks only about its cohort', () => {
+  const ACL = createRequire(import.meta.url)('../../assets/account-chip-lib.js');
+  const c = { title: '#NoSilos', description: 'Working across teams.', schedule: 'custom', starts_on: null };
+  const h = ACL.inviteHead(c, () => 'never used for an undated custom course');
+  assert.equal(h.title, '#NoSilos');
+  assert.equal(h.lead, 'Working across teams.');
+  assert.match(h.when, /choose the first session.s time together in a short poll/);
+  for (const w of ['GitHub', 'Meet', 'app']) assert.ok(!new RegExp('\\b' + w + '\\b', 'i').test(h.when + h.lead + h.title), 'no ' + w);
+  const dated = ACL.inviteHead({ title: 'T', description: '', schedule: 'weekly', starts_on: '2027-01-05' }, () => 'Tuesday at 5:00 PM MST, for 60 minutes');
+  assert.equal(dated.when, 'Tuesday at 5:00 PM MST, for 60 minutes');
+  const hub = readFileSync(new URL('../../assets/hub.js', import.meta.url), 'utf8');
+  assert.ok(!/Join this cohort[\s\S]{0,40}GitHub/.test(hub), 'negative control: the join button names no GitHub');
 });
