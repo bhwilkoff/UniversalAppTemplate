@@ -68,7 +68,7 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 | OAuth redirect URL | Done (December 15, saved and read back) | https://zoom.humanshaped.org/zoom/ |
 | Deauthorization URL | Done (empty, optional) | The app stores no Zoom data, so there is nothing to remove on uninstall |
 | Strict mode, subdomain check | Done (off) | Leave |
-| OAuth allow list | Done (Zoom added it automatically from the redirect URL; the old workers.dev entry stays because Zoom locks it, which does no harm) | https://zoom.humanshaped.org/zoom/ |
+| OAuth allow list | Done (Zoom builds it from both redirect URLs; the Development tab's redirect and Home URL were moved too, so the workers.dev entry is gone) | https://zoom.humanshaped.org/zoom/ |
 
 ### Access
 | Field | State | Value |
