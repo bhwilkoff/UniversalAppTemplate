@@ -65,10 +65,10 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 | Developer contact | Done | Ben Wilkoff, meet@humanshaped.org, Developer |
 | How the app is managed | Done | User-managed |
 | App credentials | Done | Production client ID 77F_xCB6STGnOGkrPENngA, client secret |
-| OAuth redirect URL | Done | https://zoom.humanshaped.org/zoom/ |
+| OAuth redirect URL | Change (after it answers) | https://zoom.humanshaped.org/zoom/ |
 | Deauthorization URL | Done (empty, optional) | The app stores no Zoom data, so there is nothing to remove on uninstall |
 | Strict mode, subdomain check | Done (off) | Leave |
-| OAuth allow list | Done | https://zoom.humanshaped.org/zoom/ |
+| OAuth allow list | Change (after it answers) | https://zoom.humanshaped.org/zoom/ |
 
 ### Access
 | Field | State | Value |
@@ -78,7 +78,7 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 ### Surface
 | Field | State | Value |
 |---|---|---|
-| Home URL | Done | https://zoom.humanshaped.org/zoom/ |
+| Home URL | Change (after it answers) | https://zoom.humanshaped.org/zoom/ |
 | Domain allow list (24 domains) | Change | Replace `humanshaped-zoom.benwilkoff.workers.dev` with `zoom.humanshaped.org`, reason: `Our host that serves the app's pages with Zoom's required security headers.` |
 | Domain allow list, video Worker reason | Done (changed December 14) | For `humanshaped-video.benwilkoff.workers.dev`, replace "Our Worker that keeps a video playing in step for everyone in the meeting." with: `Our Worker that plays a video a member shared from their own Google Drive, because Drive refuses another site's player.` The other 23 match SUBMISSION-CHECKLIST.md section 3. |
 | Products | Done | Meetings only |
