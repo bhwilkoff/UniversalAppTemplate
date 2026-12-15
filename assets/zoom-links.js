@@ -39,7 +39,7 @@
   // off the list would be a blank frame on the stage, so the site check the
   // panel asks (the rooms Worker's /frame) answers "refuses" for it, and the
   // panel offers it as a tab, which opens in each person's browser.
-  var FRAMES = ['humanshaped.org', 'humanshaped-zoom.benwilkoff.workers.dev', 'humanshaped-rooms.benwilkoff.workers.dev', 'humanshaped-video.benwilkoff.workers.dev', 'humanshaped-ideas.benwilkoff.workers.dev',
+  var FRAMES = ['humanshaped.org', 'humanshaped-zoom.benwilkoff.workers.dev', 'zoom.humanshaped.org', 'humanshaped-rooms.benwilkoff.workers.dev', 'humanshaped-video.benwilkoff.workers.dev', 'humanshaped-ideas.benwilkoff.workers.dev',
     'www.youtube.com', '*.youtube.com', 'www.youtube-nocookie.com', 'archive.org', '*.archive.org', 'docs.google.com', 'drive.google.com', '*.github.io'];
   function frames(href) {
     var h, u;

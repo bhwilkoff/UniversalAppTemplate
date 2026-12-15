@@ -30,7 +30,7 @@ import {
 } from './provision.js';
 
 // The Zoom app's pages come from the Zoom Worker's address (research/zoom).
-const ALLOWED_ORIGINS = ['https://humanshaped.org', 'https://www.humanshaped.org', 'https://humanshaped-zoom.benwilkoff.workers.dev'];
+const ALLOWED_ORIGINS = ['https://humanshaped.org', 'https://www.humanshaped.org', 'https://humanshaped-zoom.benwilkoff.workers.dev', 'https://zoom.humanshaped.org'];
 
 function headers(origin: string | null) {
   return {

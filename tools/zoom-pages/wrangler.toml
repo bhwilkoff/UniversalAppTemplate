@@ -1,0 +1,17 @@
+# The Zoom host as a Cloudflare Pages project, so it can answer at
+# zoom.humanshaped.org with one CNAME at WordPress.com (Pages accepts a
+# subdomain whose DNS lives elsewhere; a Worker custom domain needs the whole
+# zone on Cloudflare). Same code as tools/zoom-host/worker.js, same pinned
+# libraries, same hand-off store. Build: node tools/zoom-pages/build.mjs
+name = "humanshaped-zoom"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-10-01"
+
+[vars]
+ORIGIN = "https://humanshaped.org"
+
+# The same ten-minute hand-off store as the Worker, so either address works
+# while the app moves.
+[[kv_namespaces]]
+binding = "HANDOFF"
+id = "eefb5b02be794e5f826144bfc26a42cf"

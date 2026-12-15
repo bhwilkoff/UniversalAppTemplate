@@ -21,6 +21,7 @@ test('the Worker serves it, noindex, with Zoom headers', async () => {
   assert.ok(res.headers.get('Content-Security-Policy'));
   assert.match(await res.text(), /name="robots" content="noindex"/);
 });
-test('it names the Worker address, not humanshaped.org/zoom/docs', () => {
-  assert.doesNotMatch(DOCS, /humanshaped\.org\/zoom\/docs/);
+test('it names the Zoom host, not the main site, as its address', () => {
+  assert.doesNotMatch(DOCS, /https:\/\/(www\.)?humanshaped\.org\/zoom\/docs/);
+  assert.match(DOCS, /rel="canonical" href="https:\/\/zoom\.humanshaped\.org\/zoom\/docs\/"/);
 });
