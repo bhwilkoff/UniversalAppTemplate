@@ -1,5 +1,11 @@
 # Submitting Human Shaped Sessions for Production review
 
+**December 14, 2026, late: the app moves to zoom.humanshaped.org** (a Cloudflare
+Pages project with one CNAME at WordPress.com) so that Zoom verifies only
+humanshaped.org. The old workers.dev address keeps working during the move.
+Every URL below already names the new address; change the dashboard only after
+zoom.humanshaped.org answers.
+
 Draft by Claude, awaiting Ben's review; nothing filed. Rewritten December 14,
 2026 after reading every page of the Production dashboard in Ben's Chrome
 (read only: nothing was typed, uploaded, ticked, or saved). Reading Zoom's
@@ -59,10 +65,10 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 | Developer contact | Done | Ben Wilkoff, meet@humanshaped.org, Developer |
 | How the app is managed | Done | User-managed |
 | App credentials | Done | Production client ID 77F_xCB6STGnOGkrPENngA, client secret |
-| OAuth redirect URL | Done | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/ |
+| OAuth redirect URL | Done | https://zoom.humanshaped.org/zoom/ |
 | Deauthorization URL | Done (empty, optional) | The app stores no Zoom data, so there is nothing to remove on uninstall |
 | Strict mode, subdomain check | Done (off) | Leave |
-| OAuth allow list | Done | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/ |
+| OAuth allow list | Done | https://zoom.humanshaped.org/zoom/ |
 
 ### Access
 | Field | State | Value |
@@ -72,8 +78,9 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 ### Surface
 | Field | State | Value |
 |---|---|---|
-| Home URL | Done | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/ |
-| Domain allow list (24 domains) | Change one reason | For `humanshaped-video.benwilkoff.workers.dev`, replace "Our Worker that keeps a video playing in step for everyone in the meeting." with: `Our Worker that plays a video a member shared from their own Google Drive, because Drive refuses another site's player.` The other 23 match SUBMISSION-CHECKLIST.md section 3. |
+| Home URL | Done | https://zoom.humanshaped.org/zoom/ |
+| Domain allow list (24 domains) | Change | Replace `humanshaped-zoom.benwilkoff.workers.dev` with `zoom.humanshaped.org`, reason: `Our host that serves the app's pages with Zoom's required security headers.` |
+| Domain allow list, video Worker reason | Done (changed December 14) | For `humanshaped-video.benwilkoff.workers.dev`, replace "Our Worker that keeps a video playing in step for everyone in the meeting." with: `Our Worker that plays a video a member shared from their own Google Drive, because Drive refuses another site's player.` The other 23 match SUBMISSION-CHECKLIST.md section 3. |
 | Products | Done | Meetings only |
 | Waiting rooms | Done (off) | Leave |
 | Zoom App SDK: APIs (33 ticked) | Change | Untick `shareApp`, `changeBreakoutRoom`, and `broadcastVoiceToBreakoutRooms`. The code never calls them, and Zoom asks for only what the app uses. That leaves 30, which match the code exactly. |
@@ -126,7 +133,7 @@ Lets Human Shaped open inside a Zoom meeting. People own their data: a person's 
 | Privacy policy URL | Done | https://humanshaped.org/privacy/ (data-subject-rights box ticked) |
 | Terms of use URL | Done | https://humanshaped.org/terms/ |
 | Support URL | Done | https://humanshaped.org/support/ |
-| Documentation URL | Done (keep) | https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/. Ben, December 14: leave it on workers.dev. On December 12 he moved it behind the Worker to follow Zoom's rule that a shared app's page must not be public before it is published. Zoom also says documentation should be on your own domain; if a reviewer asks, the answer is that the page moves to humanshaped.org the day the app is published. |
+| Documentation URL | Change | https://zoom.humanshaped.org/zoom/docs/ (December 14, Ben: "Go for it!"). Still served only by the Zoom host, noindex and unlinked from the main site, so it stays non-public as Ben chose on December 12, and it is now on his own domain, which Zoom verifies through the existing TXT record for humanshaped.org. |
 | Configure URL | Optional, empty | Leave |
 
 ### App listing: EU & discoverability
@@ -215,7 +222,7 @@ Accounts: none needed. The app needs no Human Shaped account for anything below.
 
 What the app reads from Zoom: the meeting's ID, the participant list (for breakout rooms), and each person's role and screen name, inside the person's own app frame.
 
-Documentation: https://humanshaped-zoom.benwilkoff.workers.dev/zoom/docs/
+Documentation: https://zoom.humanshaped.org/zoom/docs/
 Privacy: https://humanshaped.org/privacy/
 Support: meet@humanshaped.org (first reply within 2 business days)
 ```
