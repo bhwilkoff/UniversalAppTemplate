@@ -1,6 +1,6 @@
 # Submitting Human Shaped Sessions for Production review
 
-**December 14, 2026, late: the app moves to zoom.humanshaped.org** (a Cloudflare
+**December 15, 2026: the app now runs at zoom.humanshaped.org** (CNAME added, Cloudflare certificate active, all five dashboard URLs changed). The dashboard still asks to regenerate the authorization URL. Background: the app moved to zoom.humanshaped.org (a Cloudflare
 Pages project with one CNAME at WordPress.com) so that Zoom verifies only
 humanshaped.org. The old workers.dev address keeps working during the move.
 Every URL below already names the new address; change the dashboard only after
@@ -65,10 +65,10 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 | Developer contact | Done | Ben Wilkoff, meet@humanshaped.org, Developer |
 | How the app is managed | Done | User-managed |
 | App credentials | Done | Production client ID 77F_xCB6STGnOGkrPENngA, client secret |
-| OAuth redirect URL | Change (after it answers) | https://zoom.humanshaped.org/zoom/ |
+| OAuth redirect URL | Done (December 15, saved and read back) | https://zoom.humanshaped.org/zoom/ |
 | Deauthorization URL | Done (empty, optional) | The app stores no Zoom data, so there is nothing to remove on uninstall |
 | Strict mode, subdomain check | Done (off) | Leave |
-| OAuth allow list | Change (after it answers) | https://zoom.humanshaped.org/zoom/ |
+| OAuth allow list | Done (Zoom added it automatically from the redirect URL; the old workers.dev entry stays because Zoom locks it, which does no harm) | https://zoom.humanshaped.org/zoom/ |
 
 ### Access
 | Field | State | Value |
@@ -78,8 +78,8 @@ Files below live in `research/zoom/submission-drafts/` on the `site` branch.
 ### Surface
 | Field | State | Value |
 |---|---|---|
-| Home URL | Change (after it answers) | https://zoom.humanshaped.org/zoom/ |
-| Domain allow list (24 domains) | Change | Replace `humanshaped-zoom.benwilkoff.workers.dev` with `zoom.humanshaped.org`, reason: `Our host that serves the app's pages with Zoom's required security headers.` |
+| Home URL | Done (December 15, saved and read back) | https://zoom.humanshaped.org/zoom/ |
+| Domain allow list (24 domains) | Done (December 15) | `humanshaped-zoom.benwilkoff.workers.dev` replaced with `zoom.humanshaped.org`, which Zoom now marks Allowed with no reason needed |
 | Domain allow list, video Worker reason | Done (changed December 14) | For `humanshaped-video.benwilkoff.workers.dev`, replace "Our Worker that keeps a video playing in step for everyone in the meeting." with: `Our Worker that plays a video a member shared from their own Google Drive, because Drive refuses another site's player.` The other 23 match SUBMISSION-CHECKLIST.md section 3. |
 | Products | Done | Meetings only |
 | Waiting rooms | Done (off) | Leave |
@@ -133,7 +133,7 @@ Lets Human Shaped open inside a Zoom meeting. People own their data: a person's 
 | Privacy policy URL | Done | https://humanshaped.org/privacy/ (data-subject-rights box ticked) |
 | Terms of use URL | Done | https://humanshaped.org/terms/ |
 | Support URL | Done | https://humanshaped.org/support/ |
-| Documentation URL | Change | https://zoom.humanshaped.org/zoom/docs/ (December 14, Ben: "Go for it!"). Still served only by the Zoom host, noindex and unlinked from the main site, so it stays non-public as Ben chose on December 12, and it is now on his own domain, which Zoom verifies through the existing TXT record for humanshaped.org. |
+| Documentation URL | Done (December 15, saved and read back) | https://zoom.humanshaped.org/zoom/docs/ (December 14, Ben: "Go for it!"). Still served only by the Zoom host, noindex and unlinked from the main site, so it stays non-public as Ben chose on December 12, and it is now on his own domain, which Zoom verifies through the existing TXT record for humanshaped.org. |
 | Configure URL | Optional, empty | Leave |
 
 ### App listing: EU & discoverability
