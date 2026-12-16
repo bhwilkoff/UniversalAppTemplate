@@ -116,6 +116,10 @@ role you hold and the role named on the page, never a switcher.
   you is counts by kind, except a learner's reply to a leader's feedback,
   which is one row per reply (who, on what, and Read it, which opens the
   note on that session's After) until the leader who wrote the note opens it.
+  A leader's "Poll for a time" row is only the first undated session of each
+  cohort and carries a quiet Set aside, with Undo for a few seconds (Ben,
+  December 16, 2026: "There doesn't seem to be a way to delete them"); rows
+  that are a duty to another person never do.
 - **One cohort, one page, eight sections** (`/cohort/?c=`, `assets/cohort-nav.js`),
   the same for everyone and in the same order: **This week**, **Sessions**,
   **Conversation**, **Try my app**, **Files**, **Exchanges**, **People**, then **Your work** for

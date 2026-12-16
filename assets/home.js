@@ -181,7 +181,7 @@
           cohorts.forEach(function (c) { scheduleOf[c.slug] = c.schedule; });
           var ML = window.MomentFeedbackLib, C = window.CohortLib;
           if (ML) model.waiting = more[8].map(function (r) { var w = ML.waitingRow(r, C && C.sessionName); w.action = 'Read it'; return w; }).concat(model.waiting);
-          if (L) model.waiting = L.sorted(open).map(function (i) { return L.line(Object.assign({ schedule: scheduleOf[i.slug] }, i)); }).filter(Boolean).map(function (l) { return { title: l.text, href: l.href }; }).concat(model.waiting);
+          if (L) model.waiting = L.sorted(open).map(function (i) { var l = L.line(Object.assign({ schedule: scheduleOf[i.slug] }, i)); return l && { title: l.text, href: l.href, aside: i.kind === 'undated' ? { kind: i.kind, ref: i.token } : null }; }).filter(Boolean).concat(model.waiting);
           model.waiting = readiness(cohorts, sessions, more[7], now).concat(model.waiting);
           model.polls = model.myPolls.concat(model.answeredPolls);
           draw(model, H, P);
@@ -247,9 +247,44 @@
     m.waiting.forEach(function (w) {
       // One row per reply: who and on what, with its own way in.
       if (w.action) { list.appendChild(U().row({ title: w.title, meta: w.meta, actions: [link(w.href, w.action, 'btn-secondary small')] })); return; }
-      list.appendChild(U().row({ title: w.title, href: w.href, status: U().count(w.count, w.noun) }));
+      var li = U().row({ title: w.title, href: w.href, status: U().count(w.count, w.noun) });
+      if (w.aside) li.querySelector('.ui-row-side').appendChild(asideButton(w, li, list));
+      list.appendChild(li);
     });
     box.appendChild(list);
+  }
+
+  // Set a row aside, with a line to take it back for a few seconds.
+  function asideButton(w, li, list) {
+    var b = el('button', 'btn-secondary small', 'Set aside');
+    b.type = 'button';
+    b.style.minHeight = '44px';
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      var db = window.HUB.client ? window.HUB.client() : window.supabase.createClient(window.HUB.url, window.HUB.key);
+      db.rpc('set_aside_item', { kind: w.aside.kind, ref: w.aside.ref }).then(function (r) {
+        if (r.error) { b.disabled = false; status(said(r.error)); return; }
+        var note = el('li', 'ui-row');
+        note.setAttribute('role', 'status');
+        var undo = el('button', 'btn-secondary small', 'Undo');
+        undo.type = 'button';
+        undo.style.minHeight = '44px';
+        var timer = setTimeout(function () { note.remove(); }, 8000);
+        undo.addEventListener('click', function () {
+          clearTimeout(timer);
+          undo.disabled = true;
+          db.rpc('bring_back_item', { kind: w.aside.kind, ref: w.aside.ref }).then(function (u) {
+            if (u.error) { undo.disabled = false; status(said(u.error)); return; }
+            note.replaceWith(li);
+            b.disabled = false;
+          });
+        });
+        note.appendChild(el('span', 'ui-row-title', 'Set aside.'));
+        note.appendChild(undo);
+        li.replaceWith(note);
+      });
+    });
+    return b;
   }
 
   // ---- learning and leading: a row per cohort, by what is happening -----

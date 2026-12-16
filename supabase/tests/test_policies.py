@@ -4897,7 +4897,7 @@ def main():
 
     # The list: every table that points at a person is moved or left behind on purpose.
     MOVED = sorted(f"{t}.{c}" for t, c in re.findall(r"\['(\w+)', '(\w+)'\]", (ROOT / "migrations" / "20261218010000_session_polls.sql").read_text()))
-    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
+    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'open_item_dismissals.user_id', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
     as_system()
     msx("""select cl.relname || '.' || a.attname
                     from pg_constraint con join pg_class cl on cl.oid = con.conrelid join pg_namespace n on n.oid = cl.relnamespace
@@ -4945,8 +4945,8 @@ def main():
     # Waiting for you, before anyone answers.
     check("a member is asked to answer the poll",
           attempt(as_user("tess"), "select kind, session_number, token from public.my_open_items() where slug = 'sp-cohort' and kind = 'poll'") and last_rows == [("poll", 1, sp1_tok)])
-    check("a leader is asked to date the session with no poll",
-          attempt(as_user("ben"), "select kind, session_number from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated' order by session_number") and last_rows == [("undated", 2), ("undated", 3)])
+    check("a leader is asked to date only the first session with no poll",
+          attempt(as_user("ben"), "select kind, session_number from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated' order by session_number") and last_rows == [("undated", 2)])
     check("and has nothing to choose yet", attempt(as_user("ben"), "select count(*) from public.my_open_items() where kind = 'choose'") and last_rows == [(0,)])
     # A signed-in answer.
     check("a signed-in member answers with no name typed",
@@ -5000,6 +5000,33 @@ def main():
     check("March 15, 2027 at 6:30 PM in Denver is 12:30 AM UTC the next day (UTC-6)", su.fetchone() == ("2027-03-16 00:30",))
     check("a session with a date and no open poll asks nothing of its leader",
           attempt(as_user("ben"), "select session_number from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated'") and last_rows == [(3,)])
+    # Setting a row aside.
+    msx("select id::text from public.sessions where cohort_id = %s and starts_at is null order by number", (sp_c,))
+    undated_ids = [r[0] for r in su.fetchall()]
+    check("one undated session is left, so one row", len(undated_ids) == 1)
+    dis = "select count(*) from public.open_item_dismissals"
+    check("a leader sets the row aside", attempt(as_user("ben"), "select public.set_aside_item('undated', %s)", (undated_ids[0],)))
+    check("and it is gone",
+          attempt(as_user("ben"), "select count(*) from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated'") and last_rows == [(0,)])
+    check("setting it aside twice changes nothing", attempt(as_user("ben"), "select public.set_aside_item('undated', %s)", (undated_ids[0],))
+          and attempt(as_user("ben"), dis) and last_rows == [(1,)])
+    check("no one else sees the dismissal", attempt(as_user("tess"), dis) and last_rows == [(0,)])
+    check("another person cannot add one in a leader's name",
+          not attempt(as_user("tess"), "insert into public.open_item_dismissals (user_id, kind, ref) values (%s, 'undated', 'x')", (people["ben"],)))
+    check("nor remove one", attempt(as_user("tess"), "delete from public.open_item_dismissals returning 1") and last_rows == []
+          and attempt(as_user("ben"), dis) and last_rows == [(1,)])
+    check("an agent cannot set one aside", not attempt(as_agent("ben"), "select public.set_aside_item('undated', 'x')"))
+    check("nor bring one back", not attempt(as_agent("ben"), "select public.bring_back_item('undated', %s)", (undated_ids[0],)))
+    check("a signed-out person cannot", not attempt(as_user(None), "select public.set_aside_item('undated', 'x')"))
+    check("a duty to someone else cannot be set aside", not attempt(as_user("tess"), "select public.set_aside_item('poll', 'x')"))
+    check("bringing it back returns the row",
+          attempt(as_user("ben"), "select public.bring_back_item('undated', %s)", (undated_ids[0],))
+          and attempt(as_user("ben"), "select session_number from public.my_open_items() where slug = 'sp-cohort' and kind = 'undated'") and last_rows == [(3,)])
+    check("bringing back what another set aside changes nothing for them",
+          attempt(as_user("ben"), "select public.set_aside_item('undated', %s)", (undated_ids[0],))
+          and attempt(as_user("tess"), "select public.bring_back_item('undated', %s)", (undated_ids[0],))
+          and attempt(as_user("ben"), dis) and last_rows == [(1,)])
+    attempt(as_user("ben"), "select public.bring_back_item('undated', %s)", (undated_ids[0],))
     # A merge moves a person's poll answers; two answers to one poll become one.
     mkpoll2 = ("insert into public.time_polls (title, time_zone, days, first_minute, last_minute, step_minutes, minutes, starts_on, kind, session_id, cohort_id) "
                "values ('Merge poll', 'UTC', '{0,1}', 600, 630, 30, '{600,630}', '2027-06-01', 'dates', %s, %s) returning id, token")
