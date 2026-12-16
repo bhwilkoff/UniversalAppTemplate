@@ -13,6 +13,10 @@ Draft by Claude, awaiting Ben's review; nothing filed.
 
 Written December 14, 2026, from SUBMISSION-CHECKLIST.md, SUBMISSION-OPEN-QUESTIONS.md, D3-DAST-RESULTS.md, and the README tick log.
 
+## Update, December 16, 2026
+
+The coordinator opened the Production side of the Zoom app "Human Shaped Sessions" in Ben's Chrome. Its status reads "Ready for beta test". None of its settings pages have been read yet, so every Production setting below is **unconfirmed until read**: Basic information, Features with Access, Surface (Guest Mode, SDK APIs, domain allow list, Home URL), Embed, Connect (OAuth redirect), Scopes, Actions and triggers, and App listing. Items 2 through 6, 13, 14, 18, 19, and 20 depend on those pages. Reading them is the next step, and it is read-only.
+
 ## Where things stand
 
 - Request to Share was sent on December 12, 2026 at about 10:20 AM (the button sent at once). The dashboard said "Request in Review", with an answer by email in about 72 hours. Nothing in the repository records an answer, so check the mailbox you used for Zoom, and the Beta Test page. If it is approved, the authorization URL lasts 4 weeks with two extensions.
