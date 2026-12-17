@@ -1,0 +1,93 @@
+# Reusable workflows
+
+*Measured December 17, 2026, from each repository's origin default branch. Step 6 of
+`docs/research/fleet-plan.md`: shared workflows live once in the template and each app calls
+them, so a fix lands everywhere at once.*
+
+## How it works
+
+A reusable workflow is a file with `on: workflow_call`. An app keeps a small caller that
+owns the triggers, the schedule, the concurrency group, and the permissions, and passes the
+few things that differ as inputs:
+
+```yaml
+jobs:
+  scan:
+    uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-secrets-check.yml@main
+```
+
+The reusable file checks out the app's own tree, so it runs the app's own `tools/` scripts.
+The template's own workflows (`secrets-check.yml`, `retry-infra-failures.yml`,
+`workflow-health.yml`) are callers of the same reusable files through `./`, so a change runs
+in the template first: the template's own run is the canary.
+
+**The trade.** A change on the template's `main` reaches every caller on its next run, with
+no pull request in the app. That is the point, and it is also the risk: a broken reusable
+file turns every app red at once. Keep the three files small, change them only through a
+template run that passed, and never put a store step, a signing step, or a secret in one.
+Callers pin to `@main` on purpose; a caller may pin a commit to opt out of a change for a
+while, and the fleet page should list any app that does.
+
+**Rules for a reusable workflow here.** Default token only. `ubuntu-latest` only. Least
+permissions, declared in the reusable file and granted again by the caller (a called
+workflow cannot hold more than its caller gives). No third-party action beyond the ones the
+original already used. Anything an app does differently is an input, or an extra job in the
+caller beside the shared one.
+
+## Survey (origin default branches; "differs" = no copy in the template's git history)
+
+| Workflow | Template | Ear Drama | CentMemo | Tidbits Trivia | Archive Watch | Bsky Dreams |
+|---|---|---|---|---|---|---|
+| secrets-check | yes | differs (older text, lacks concurrency) | stale (matches an older template version) | differs (lacks concurrency and `secrets.sh` test) | differs (adds two app tests) | none |
+| retry-infra-failures | yes | differs (live schedule, `MAX_ATTEMPTS` 2) | identical | differs (live schedule) | differs (live schedule) | none |
+| workflow-health | yes | differs (live schedule, `NO_YIELD_LINE`) | identical | none | differs (live schedule; older body that fails on findings) | none |
+| design-tokens | yes | identical | stale (older template version) | none | none | none |
+| android-build | yes | differs | differs (2 lines) | differs | none | none |
+| appstore-build | yes | identical | identical | differs | differs | differs |
+| appstore-submit | yes | identical | identical | differs | differs | differs |
+| play-release | yes | differs | identical | none | differs | none |
+| pulse | yes | identical | identical | none | differs | none |
+| outside-skills-watch | yes (template only) | none | none | none | none | none |
+
+Other workflows the apps carry that the template does not: Ear Drama 24 in all, CentMemo 9,
+Tidbits Trivia 15, Archive Watch 52, Bsky Dreams 4. Those are the apps' own.
+
+Every difference in the three converted workflows is one of four things: the app's schedule
+turned on (the template ships it dormant), an app-only environment value, an older wording of
+a comment, or an app-only extra check (Archive Watch). No app changed the logic of a shared
+step. Archive Watch's `workflow-health` is an older body that exits red on findings; the
+template's reports through one issue and stays green (`docs/CI-FLEET.md`), and the caller
+adopts that.
+
+## Converted in this pass
+
+All three use only the default token, never sign or upload, and run on `ubuntu-latest`.
+
+| Reusable file | Inputs | App differences become |
+|---|---|---|
+| `reusable-secrets-check.yml` | `check_secrets_sh` (default true) | Tidbits Trivia passes `false` until it has `tools/secrets.sh`; Archive Watch keeps its two app tests as a second job in its own caller |
+| `reusable-retry-infra-failures.yml` | `lookback_hours`, `dry_run`, `max_attempts` | each app's schedule stays in its caller; Ear Drama passes `max_attempts: '2'` |
+| `reusable-workflow-health.yml` | `lookback_hours`, `no_yield_line` | each app's schedule stays in its caller; Ear Drama passes its `no_yield_line` list |
+
+The scripts these run (`tools/test_no_secrets.py`, `retry_infra_failures.py`,
+`audit_workflow_health.py`, and the two beside it) stay as files in each app and arrive by
+the template sync. Tidbits Trivia lacks the workflow-health scripts, so it takes no
+`workflow-health` caller yet.
+
+## Not converted: later candidates
+
+| Workflow | What it would need first |
+|---|---|
+| `design-tokens` | No secrets, so it is close. Needs inputs for the token file and generator paths, and a check that apps with no web target skip cleanly. Next candidate. |
+| `pulse` | Collector secrets (store, social, and mention tokens) passed with `secrets: inherit` or named secrets; the apps differ by tens of lines in collectors, so the collectors would first move into one shared script set. |
+| `android-build` | Keystore secrets, an app module name, and a Gradle path as inputs; three apps differ. |
+| `play-release` | Play service-account secret and track as inputs; uploads to a store, so it needs a canary app and an approval gate. |
+| `appstore-build`, `appstore-submit` | macOS minutes, signing certificates, and App Store Connect keys; every app differs by 50 to 265 lines. Needs the three-class split of the cloud pipeline (`docs/CLOUD-SUBMISSION.md`) before any move, and the owner's review of each. |
+| `outside-skills-watch` | Template-only; stays here. |
+
+## Recording a caller
+
+Add the caller's path and the reusable file's path to `tools/template_sync.json` under
+`never` examples, so nobody adds them to `synced`. Workflows stay owner-moved: a caller is a
+pull request an agent opens and the owner or the coordinator reviews, because it is outside
+the automatic tier.

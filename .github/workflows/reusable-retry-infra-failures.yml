@@ -1,0 +1,49 @@
+# (Workflow/incident names in comments refer to Archive Watch, the origin repo.)
+# Actions' hosted-runner fleet sometimes refuses to start our jobs — "The job was not
+# acquired by Runner of type hosted even after multiple attempts". Not one step of ours
+# runs; the run just fails ~15 minutes later. The 2026-08-06 Actions major outage took
+# out three scheduled runs here that way, including whole shards of the stock index.
+# The long-period crons are the ones that hurt: an 8-hourly classifier that misses is
+# 8 hours of backlog, so this sweeper re-runs the jobs that never started. Conservative
+# by construction — see tools/retry_infra_failures.py and the never-started-run rule: a run is only
+# re-run when none of our steps ever executed, so there is no side effect to repeat and
+# no stale catalog snapshot to re-publish (the re-run fetches the catalog fresh).
+name: Retry infrastructure failures (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      lookback_hours:
+        description: "How far back to sweep for never-started runs"
+        type: string
+        default: "12"
+      dry_run:
+        description: "Report what would be re-run, without re-running it (1 = dry run)"
+        type: string
+        default: "0"
+      max_attempts:
+        description: "Give up on a run after this many attempts"
+        type: string
+        default: "3"
+
+permissions:
+  contents: read
+  actions: write   # rerun-failed-jobs
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Re-run the runs that never started
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LOOKBACK_HOURS: ${{ inputs.lookback_hours }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          MAX_ATTEMPTS: ${{ inputs.max_attempts }}
+        run: python3 tools/retry_infra_failures.py

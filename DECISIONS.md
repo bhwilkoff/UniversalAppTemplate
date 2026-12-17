@@ -890,3 +890,28 @@ content is not a past version of the template's own (the app edited it).
 **Who was in the room, who gains, who pays:** the owner decided; every app gains documents
 and tools that stay current without a session per repository; each app gives up the right to
 edit a synced file without listing it as accepted.
+
+## 065 - Shared workflows are reusable workflows the apps call
+
+**Decision**: `secrets-check`, `retry-infra-failures`, and `workflow-health` live once in the
+template as `reusable-*.yml` files (`on: workflow_call`). The template's own workflows of
+those names are thin callers of them, and each app's copy becomes a caller of
+`bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-<name>.yml@main` that keeps its own
+triggers, schedule, permissions, and concurrency. Build, release, signing, store, and
+secret-holding workflows are not converted; `docs/maintaining/REUSABLE-WORKFLOWS.md` says what
+each would need.
+
+**Why**: the owner, December 17, 2026: "keep every app up to date with new features and
+shipping the latest version of our tooling and documentation" and "I want the fleet to run by
+itself." Five repositories held diverging copies of the same three files; a fix to one reached
+none of the others. These three use only the default token, never sign or upload, and the
+apps' differences were schedules, one environment value, and one app-only extra check.
+
+**How to apply**: change a reusable file only through a template run that passed, because the
+template's own run is the canary and the change reaches every app on its next run. Anything an
+app does differently is an input or an extra job in its caller. Never add a secret, a store
+step, or a signing step to a reusable file. A caller is a workflow-file pull request, so it is
+outside the automatic tier.
+
+**Who was in the room, who gains, who pays:** the owner decided; every app gains fixes with no
+pull request in it; every app accepts that a template mistake lands everywhere at once.

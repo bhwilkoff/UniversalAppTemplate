@@ -121,6 +121,8 @@
     {"path": "docs/path/setup.md", "class": "seeded"},
     {"path": "js/app.js", "class": "never"},
     {"path": ".github/workflows/pulse.yml", "class": "never"},
+    {"path": ".github/workflows/reusable-secrets-check.yml", "class": "never"},
+    {"path": ".github/workflows/secrets-check.yml", "class": "never"},
     {"path": ".claude/skills/web-platform-patterns/SKILL.md", "class": "never"},
     {"path": "apple/Core/Design.swift", "class": "never"},
     {"path": "somewhere/not-in-the-manifest.txt", "class": "never"}
