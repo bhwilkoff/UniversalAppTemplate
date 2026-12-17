@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "about": "What the template is the source of for apps, by path pattern. synced: copied to an app as is when it differs. seeded: made once in an app and then the app's own. never: app code, workflows, store files, identity, and secrets. A path no pattern names is never. Patterns: ** matches any characters including a slash, * any characters but a slash, ? one. The reasoning for each class is in docs/maintaining/TEMPLATE-SYNC.md. The fleet repository's tools/sync_apps.py is the only reader that writes.",
+  "shared": {
+    "about": "A mirror of MERGE-POLICY.md in the fleet repository: a synced path must be shared and carry no owner mark, or the sync pull request would leave the automatic tier. tools/test_template_sync.py enforces it here; the fleet's tests compare this mirror with its tools/tiers.py.",
+    "folders": [".claude/skills/", ".agents/skills/", "tools/", "docs/", ".github/workflows/"],
+    "files": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".template-version"],
+    "owner_marks": [".env", "secret", "credential", "keychain", "token", "password", "entitlements", ".p8", ".p12", ".pem", ".mobileprovision", "fastlane", "settings.json", "settings.local", "approvals.yml", "codeowners", "/hooks/", "/classifiers/"]
+  },
+  "classes": {
+    "synced": [
+      {
+        "patterns": ["docs/platforms/**"],
+        "add_missing": true,
+        "why": "The platform rules every app reads before touching a platform; the template is where they are written and corrected."
+      },
+      {
+        "patterns": ["docs/CI-FLEET.md", "docs/ENGINEERING-PROCESS.md", "docs/AUTONOMOUS-LOOPS.md"],
+        "add_missing": true,
+        "why": "Binding process docs named in AGENTS.md that hold no app facts."
+      },
+      {
+        "patterns": ["docs/MEDIA-PLAYBACK.md", "docs/PRODUCT-PULSE.md", "docs/TV-PLATFORMS.md", "docs/TVOS-PLAYBOOK.md"],
+        "add_missing": false,
+        "why": "Binding docs for apps that stream media, publish Pulse, or ship to TV; updated where an app already holds them, never added to one that does not."
+      },
+      {
+        "patterns": ["docs/templates/**", "docs/stuck/**"],
+        "add_missing": true,
+        "why": "Blank starting documents and the stuck-pages: generic until an app copies one out under its own name."
+      },
+      {
+        "patterns": ["docs/store/**", "docs/windows/**", "docs/images/**", "docs/human-shaped/**"],
+        "add_missing": false,
+        "why": "Store, Windows, picture, and method documents; updated where an app already holds them."
+      },
+      {
+        "patterns": ["tools/*.py", "tools/*.sh", "tools/*.mjs", "tools/*.js", "tools/*.swift", "tools/*.applescript", "tools/*.json", "tools/mac-ax/**", "tools/ios-device-server/**", "tools/colorsearch/**", "tools/ScreenOCR/**", "tools/zoom-test/**", "tools/win-window/**"],
+        "exclude": [
+          "tools/asc*.py", "tools/test_asc_key.py", "tools/with_asc.sh", "tools/submit-*.sh", "tools/play-publish.py", "tools/play_promote.py", "tools/ci_make_signing_p12.py",
+          "tools/app_config.py", "tools/set_app_identity.py", "tools/test_app_identity.py", "tools/render-app-icon.py", "tools/make_tv_banner.py",
+          "tools/*secret*", "tools/cf.sh", "tools/refresh-skills.sh",
+          "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_version_contract.py",
+          "tools/pulse_*.py", "tools/test_pulse_*", "tools/teaching_tables.py", "tools/test_runs_of_show.py",
+          "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py"
+        ],
+        "add_missing": false,
+        "why": "Generic device, TV, test, and CI tools, updated where an app already holds one. Left out: anything that names an app, a store, a signing key, a secret, or the design tokens, because every app edits those."
+      },
+      {
+        "patterns": ["tools/test_us_english.py", "tools/gh_retry.sh", "tools/gh_dispatch.sh", "tools/sqlite_publish_guard.py", "tools/throttled_range_server.py"],
+        "add_missing": true,
+        "why": "Small tools every app can use and that name nothing of its own; the only tools that are added to an app that lacks them."
+      },
+      {
+        "patterns": [".claude/skills/ui-ux-pro-max/**", ".claude/skills/frontend-design/**", ".claude/skills/killer-ui/**", ".claude/skills/OUTSIDE-SKILLS.json", "docs/maintaining/OUTSIDE-SKILLS.md"],
+        "add_missing": false,
+        "why": "The three other authors' skills as reviewed in the template (MIT and Apache-2.0) and the record of what was reviewed; updated only in an app that still carries a copy."
+      }
+    ],
+    "seeded": [
+      {
+        "patterns": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "AGENTS-SHORT.md", "SCRATCHPAD.md", "DECISIONS.md", "PARITY.md", "README.md", "CONTRIBUTING.md", "COURSE.md", "DEEP_LINKS.md"],
+        "why": "The agent instructions and the owner's own notes: every app rewrites the app sections, so a copy would erase them. The shared sections move through pull requests that a session writes."
+      },
+      {
+        "patterns": ["design-tokens.json", ".gitignore", ".editorconfig", ".aider.conf.yml", ".aider.model.settings.yml", "opencode.json", ".devcontainer/**", ".githooks/**", ".claude/settings.json", ".claude/hooks/**", ".claude/commands/**", ".agents/skills/template-skills/**"],
+        "why": "Starting settings, hooks, and commands. Each is code or configuration that runs on the owner's machine, so MERGE-POLICY keeps hooks and settings out of the automatic tier, and apps have changed them."
+      },
+      {
+        "patterns": ["docs/README.md", "docs/PROVENANCE.md", "docs/DEVICE-HARNESSES.md", "docs/AUTONOMOUS-FLEET-TESTING.md", "docs/APPLE-SUBMISSION-CLI.md", "docs/CLOUD-SUBMISSION.md", "docs/path/**", "docs/teaching/**", "docs/runbooks/**", "docs/decisions/**", "docs/maintaining/**"],
+        "exclude": ["docs/maintaining/OUTSIDE-SKILLS.md"],
+        "why": "Documents each app adapts: the owner's path and teaching text, runbooks with app identifiers, and the logs of what the app did differently."
+      },
+      {
+        "patterns": ["tools/asc*.py", "tools/test_asc_key.py", "tools/with_asc.sh", "tools/submit-*.sh", "tools/play-publish.py", "tools/play_promote.py", "tools/ci_make_signing_p12.py", "tools/app_config.py", "tools/set_app_identity.py", "tools/test_app_identity.py", "tools/render-app-icon.py", "tools/make_tv_banner.py", "tools/*secret*", "tools/cf.sh", "tools/refresh-skills.sh", "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_version_contract.py", "tools/pulse_*.py", "tools/test_pulse_*", "tools/teaching_tables.py", "tools/test_runs_of_show.py", "tools/README.md", "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py", "pulse/**"],
+        "why": "Tools that carry an app's identity, store setup, signing, credentials, or tokens; the sync tool itself; and the Pulse code, which each app configures."
+      }
+    ],
+    "never": [
+      {
+        "patterns": [".claude/skills/**", ".agents/skills/**"],
+        "exclude": [".claude/skills/ui-ux-pro-max/**", ".claude/skills/frontend-design/**", ".claude/skills/killer-ui/**", ".claude/skills/OUTSIDE-SKILLS.json", ".agents/skills/template-skills/**"],
+        "why": "The owner's skills reach apps through the skills plugin (decision 14 in docs/research/fleet-plan.md), never as copies."
+      },
+      {
+        "patterns": [".github/workflows/**"],
+        "why": "Workflows hold secrets names, schedules, and store steps; for now the owner moves them by hand. Reusable workflows will replace the copies (fleet plan, step 6)."
+      },
+      {
+        "patterns": ["apple/**", "android/**", "windows/**", "tv/**", "tv.js", "tv.css", "cast/**", "js/**", "css/**", "index.html", "manifest.json", "project.yml", "AppVersion.xcconfig", "ci_scripts/**", "ops/**", "assets/**", "branding/**"],
+        "why": "App code, app projects, versions, and store and brand files: what the app does and how it is named."
+      },
+      {
+        "patterns": [".well-known/**", "LICENSE"],
+        "why": "Domain identity and the app's own license."
+      },
+      {
+        "patterns": ["docs/research/**"],
+        "why": "The template's own research notes, such as the fleet plan; they say nothing about an app."
+      }
+    ]
+  },
+  "examples": [
+    {"path": "docs/platforms/apple.md", "class": "synced"},
+    {"path": "docs/CI-FLEET.md", "class": "synced"},
+    {"path": "tools/devserve.py", "class": "synced"},
+    {"path": "tools/test_us_english.py", "class": "synced"},
+    {"path": ".claude/skills/killer-ui/SKILL.md", "class": "synced"},
+    {"path": "AGENTS.md", "class": "seeded"},
+    {"path": "SCRATCHPAD.md", "class": "seeded"},
+    {"path": "design-tokens.json", "class": "seeded"},
+    {"path": "tools/secrets.sh", "class": "seeded"},
+    {"path": ".claude/hooks/session-start.sh", "class": "seeded"},
+    {"path": "docs/path/setup.md", "class": "seeded"},
+    {"path": "js/app.js", "class": "never"},
+    {"path": ".github/workflows/pulse.yml", "class": "never"},
+    {"path": ".claude/skills/web-platform-patterns/SKILL.md", "class": "never"},
+    {"path": "apple/Core/Design.swift", "class": "never"},
+    {"path": "somewhere/not-in-the-manifest.txt", "class": "never"}
+  ]
+}

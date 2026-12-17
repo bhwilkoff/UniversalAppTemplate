@@ -862,3 +862,31 @@ as in 062 and replace the manual routes.
 
 **Who was in the room, who gains, who pays:** the owner decided; the author's
 updates arrive from him; each app runs one install command when it wants the skill.
+
+## 064 - The template says what it owns: three classes of file, one manifest, one stamp
+
+**Decision**: `tools/template_sync.json` lists, by path pattern, what the template is the
+source of for apps: `synced` (copied to an app when it differs), `seeded` (made once, then
+the app's own), and `never` (app code, workflows, store and identity files, secrets). A path
+no pattern names is `never`. A synced path must also be a shared file under the fleet's
+MERGE-POLICY, with no owner mark, so a sync pull request stays in the automatic tier. Each
+synced entry says whether a file an app lacks is added or only updated where the app has it.
+An app records the template commit it last took in `.template-version`. The reasoning is in
+`docs/maintaining/TEMPLATE-SYNC.md`; `tools/test_template_sync.py` guards it.
+
+**Why**: the owner, December 17, 2026: "I'd like to find a better ... tooling/system that will
+allow me to keep every app up to date with new features and shipping the latest version of our
+tooling and documentation." and "I want the fleet to run by itself." A sync that does not know
+which files an app has made its own either skips everything or overwrites someone's work. Every
+file the apps have edited heavily (AGENTS.md, the owner's notes, tools that name a bundle id, a
+store, or a key, the teaching text) is `seeded` here, and a file in doubt is `seeded`.
+
+**How to apply**: a new template file must be classified or the test fails, so the author
+decides when the file is made. When unsure, choose `seeded`. Never add a workflow, a hook, a
+setting, or a file with a secret-like name to `synced`. An app keeps a difference on purpose
+by listing the path in the fleet's `accepted`; the sync also never overwrites a file whose
+content is not a past version of the template's own (the app edited it).
+
+**Who was in the room, who gains, who pays:** the owner decided; every app gains documents
+and tools that stay current without a session per repository; each app gives up the right to
+edit a synced file without listing it as accepted.
