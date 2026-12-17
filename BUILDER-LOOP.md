@@ -24,31 +24,19 @@ separate words. One tick, one commit.
 
 ## For Ben
 
-- **Decided while you were away (C3):** answers to a workbook in a no-account
-  room live only in the room. Before End the session the host now sees how
-  many people's answers are unsaved, with Save; a closed workbook, and the
-  panel after the session ends, keep Keep a copy for each person. Change it
-  if you want answers kept another way.
 - **Safari in a Meet call is untested:** Safari is signed in to Google as
   your Minerva account, which I keep out of testing, and Safari's "Allow
   JavaScript from Apple Events" (a security setting) is off, so I left it.
   The room page in Safari loads, follows the room, shows the drawing and
   everyone's pointers, and sends its own pointer; drawing with the mouse in
-  Safari is the one thing I could not drive.
+  Safari is the one thing I could not drive. Verified: 2026-12-17, the December 2 handoff below still lists Safari as not checked, and no later entry tests it.
 
 - **Phones, needing a real one (P4):** a person on a phone joins the call
   in the Meet app, then opens humanshaped.org/room in the browser and types
   the call's code (or scans the code on the stage's welcome). Everything
   passed at phone size in Chrome and in a real call, but not on a real
   phone: whether Meet keeps the call's sound going when someone switches
-  to the browser, and how Excalidraw's touch toolbar looks there.
-
-- **Thursday with Alexis: the demo is ready.** "Base Rates and Regression"
-  is in your gmail Drive (Human Shaped sessions): The Positive Test (a copy
-  each), a room question after counting, the flight instructor, Praise or
-  Yell? (one shared), one word, a workbook, and credits. The run sheet is
-  ~/.humanshaped/alexis-demo/run-sheet.md: Start a session, then press the
-  big button at the foot of the panel for each step.
+  to the browser, and how Excalidraw's touch toolbar looks there. Verified: 2026-12-17, no entry after November 28 records a test on a real phone.
 
 - **A Minerva slip to undo (my mistake):** my first save of the demo went to
   your Minerva Drive, because I pressed the wrong account in Google's
@@ -59,7 +47,24 @@ separate words. One tick, one commit.
   needs an app ("Needs a repository and a live address"). In a custom
   cohort the app fields are hidden, so no learner there can earn one.
   Hide credentials for custom cohorts, or let the leader name other
-  evidence? (Not changed.)
+  evidence? (Not changed.) Verified: 2026-12-17, no commit after November 28 changes how credentials work in a custom cohort.
+
+## Closed from For Ben, checked 2026-12-17
+
+These were not waits on Ben; they are kept here word for word. The first is a choice already built and checked that stands unless Ben changes it (C3 is checked off in the plan below). The second was for Thursday, December 3, which has passed.
+
+- **Decided while you were away (C3):** answers to a workbook in a no-account
+  room live only in the room. Before End the session the host now sees how
+  many people's answers are unsaved, with Save; a closed workbook, and the
+  panel after the session ends, keep Keep a copy for each person. Change it
+  if you want answers kept another way.
+
+- **Thursday with Alexis: the demo is ready.** "Base Rates and Regression"
+  is in your gmail Drive (Human Shaped sessions): The Positive Test (a copy
+  each), a room question after counting, the flight instructor, Praise or
+  Yell? (one shared), one word, a workbook, and credits. The run sheet is
+  ~/.humanshaped/alexis-demo/run-sheet.md: Start a session, then press the
+  big button at the foot of the panel for each step.
 
 ## Ben's answers (November 28)
 
