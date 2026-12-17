@@ -199,6 +199,22 @@ Answered December 17, 2026:
     people using other tools. No app's copies are removed until the plugin's
     skills have been seen loading in a cloud session.
 
+15. **Shared behind, separate in front (December 17, 2026):** the owner
+    rejected one shared home for changelogs, showcases, and support: "the
+    expectations of a user are that when they want support for Archive Watch,
+    they are going to find it at archivewatch.org and not at a different
+    domain or website... We want to support people where they are and not
+    force them into a subpar experience that is only slightly more convenient
+    for me or my agents who are helping to build it. We build for people. Not
+    for machines or efficiency." So each app's public pages stay on that
+    app's own site. What may be shared is the source that keeps them in step.
+    What is shared and what is apart is to be thought through before anything
+    is built.
+16. **Promotion is a strategy (December 17, 2026):** "We need to come up with
+    a whole promotional strategy for all of the apps. We cannot do this as a
+    one off solution for bluesky or similar." No posting tool is built before
+    that strategy exists and the owner has shaped it.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
