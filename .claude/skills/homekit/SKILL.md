@@ -6,8 +6,7 @@ description: "Control smart-home accessories and commission Matter devices using
 # HomeKit
 
 Control home automation accessories and commission Matter devices. HomeKit manages
-the home/room/accessory model, action sets, and triggers. MatterSupport handles
-device commissioning into your ecosystem. Targets Swift 6.3 / iOS 26+.
+the home/room/accessory model, action sets, and triggers. MatterSupport handles device commissioning into your ecosystem.
 
 ## Contents
 
@@ -38,22 +37,28 @@ device commissioning into your ecosystem. Targets Swift 6.3 / iOS 26+.
 
 For Matter commissioning into your own ecosystem:
 
-1. Enable the **MatterSupport** capability
-2. Add a **MatterSupport Extension** target to your project
-3. Add the `com.apple.developer.matter.allow-setup-payload` entitlement if
-   your app provides the setup code directly
+1. Add a **MatterSupport Extension** target and set its principal class to a
+   `MatterAddDeviceExtensionRequestHandler` subclass
+2. Add `NSBonjourServices` entries for `_matter._tcp`, `_matterc._udp`, and
+   `_matterd._udp`
+3. Add `com.apple.developer.matter.allow-setup-payload` only if the caller
+   supplies a Matter setup payload programmatically
 
-### Availability Check
+### Framework Boundary
 
-```swift
-import HomeKit
+| Need | Framework |
+|---|---|
+| Homes, rooms, accessories, characteristics, actions, triggers | HomeKit |
+| Commission Matter into the app ecosystem | MatterSupport |
+| Select and authorize a nearby Bluetooth or Wi-Fi accessory | AccessorySetupKit |
+| Exchange Bluetooth GATT data after selection | CoreBluetooth |
+| Join or configure an accessory's Wi-Fi network after selection | NetworkExtension |
 
-let homeManager = HMHomeManager()
-
-// HomeKit is available on iPhone, iPad, Apple TV, Apple Watch, Mac, and Vision Pro.
-// Authorization is handled through the delegate:
-homeManager.delegate = self
-```
+[HomeExtensions](https://sosumi.ai/documentation/homeextensions) lets manufacturers
+prototype accessory settings and custom views for the Home app. Apple lists
+the framework as compile-time only in the iOS 27 SDK. Keep shipping accessory
+control and commissioning on HomeKit and MatterSupport until runtime support
+is documented.
 
 ## HomeKit Data Model
 
@@ -74,28 +79,47 @@ HMHomeManager
 ### Initializing the Home Manager
 
 Create a single `HMHomeManager` and implement the delegate to know when
-data is loaded. HomeKit loads asynchronously -- do not access `homes` until
-the delegate fires.
+data is loaded. HomeKit loads asynchronously, so wait for
+`homeManagerDidUpdateHomes(_:)` before reading `homes`. Because
+`HMHomeManager.primaryHome` was deprecated in iOS 16.1 and is no longer
+supported, track an explicit `selectedHomeID` by `HMHome.uniqueIdentifier`,
+auto-select only when a single home exists, and present a home picker when
+`homes.count > 1`.
 
 ```swift
 import HomeKit
 
+@MainActor
 final class HomeStore: NSObject, HMHomeManagerDelegate {
     let homeManager = HMHomeManager()
+    private(set) var homes: [HMHome] = []
+    var selectedHomeID: UUID?
 
     override init() {
         super.init()
         homeManager.delegate = self
     }
 
-    func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
-        // Safe to access manager.homes now
-        let homes = manager.homes
-        let primaryHome = manager.primaryHome
-        print("Loaded \(homes.count) homes")
+    var selectedHome: HMHome? {
+        if let selectedHomeID,
+           let matched = homes.first(where: { $0.uniqueIdentifier == selectedHomeID }) {
+            return matched
+        }
+        return homes.count == 1 ? homes.first : nil
     }
 
-    func homeManager(
+    func selectHome(_ home: HMHome) {
+        selectedHomeID = home.uniqueIdentifier
+    }
+
+    nonisolated func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
+        Task { @MainActor in
+            homes = homeManager.homes
+            selectedHomeID = selectedHome?.uniqueIdentifier
+        }
+    }
+
+    nonisolated func homeManager(
         _ manager: HMHomeManager,
         didUpdate status: HMHomeManagerAuthorizationStatus
     ) {
@@ -108,19 +132,22 @@ final class HomeStore: NSObject, HMHomeManagerDelegate {
 
 ### Accessing Rooms
 
+Pass the user-selected `HMHome` from `HomeStore.selectedHome` when inspecting rooms.
+
 ```swift
-guard let home = homeManager.primaryHome else { return }
-
-let rooms = home.rooms
-let kitchen = rooms.first { $0.name == "Kitchen" }
-
-// Room for accessories not assigned to a specific room
-let defaultRoom = home.roomForEntireHome()
+func roomsSummary(in home: HMHome) -> (kitchen: HMRoom?, defaultRoom: HMRoom) {
+    let kitchen = home.rooms.first { $0.name == "Kitchen" }
+    let defaultRoom = home.roomForEntireHome()
+    return (kitchen, defaultRoom)
+}
 ```
 
 ## Managing Accessories
 
 ### Discovering and Adding Accessories
+
+Use the [Framework Boundary](#framework-boundary) table before adding an
+accessory; only HomeKit/MatterSupport work continues in this skill.
 
 ```swift
 // System UI for accessory discovery
@@ -165,13 +192,9 @@ home.assignAccessory(accessory, to: bedroom) { error in
 ### Reading a Value
 
 ```swift
-let characteristic: HMCharacteristic = // obtained from a service
-
-characteristic.readValue { error in
-    guard error == nil else { return }
-    if let value = characteristic.value as? Bool {
-        print("Power state: \(value)")
-    }
+func readPowerState(from characteristic: HMCharacteristic) async throws -> Bool? {
+    try await characteristic.readValue()
+    return characteristic.value as? Bool
 }
 ```
 
@@ -209,67 +232,87 @@ func accessory(
 
 ### Creating an Action Set
 
-An `HMActionSet` groups characteristic writes that execute together:
+An `HMActionSet` groups characteristic writes. If adding the action fails, check `home.actionSets` for the empty scene. Finish configuring it or remove it with `home.removeActionSet(_:)` before retrying.
 
 ```swift
-home.addActionSet(withName: "Good Night") { actionSet, error in
-    guard let actionSet, error == nil else { return }
-
-    // Turn off living room light
-    let lightChar = livingRoomLight.powerCharacteristic
+func createGoodNightActionSet(
+    in home: HMHome,
+    powerCharacteristic: HMCharacteristic
+) async throws -> HMActionSet {
+    let actionSet = try await home.addActionSet(named: "Good Night")
     let action = HMCharacteristicWriteAction(
-        characteristic: lightChar,
+        characteristic: powerCharacteristic,
         targetValue: false as NSCopying
     )
-    actionSet.addAction(action) { error in
-        guard error == nil else { return }
-        print("Action added to Good Night scene")
-    }
+    try await actionSet.addAction(action)
+    return actionSet
 }
 ```
 
 ### Executing an Action Set
 
 ```swift
-home.executeActionSet(actionSet) { error in
-    if let error {
-        print("Execution failed: \(error)")
-    }
+func executeActionSet(
+    _ actionSet: HMActionSet,
+    in home: HMHome
+) async throws {
+    try await home.executeActionSet(actionSet)
 }
 ```
 
 ### Creating a Timer Trigger
 
+Use `HMTimerTrigger` for an absolute first fire date and a daily interval. Set the seconds to zero and allow at least one minute of lead time for reliable firing. To follow local clock time as the time zone changes, use `HMEventTrigger` with [`HMCalendarEvent`](https://sosumi.ai/documentation/homekit/hmcalendarevent).
+
 ```swift
-var dateComponents = DateComponents()
-dateComponents.hour = 22
-dateComponents.minute = 30
+enum TriggerScheduleError: Error {
+    case unavailableFireDate
+}
 
-let trigger = HMTimerTrigger(
-    name: "Nightly",
-    fireDate: Calendar.current.nextDate(
-        after: Date(),
-        matching: dateComponents,
+func nextNightlyFireDate(after now: Date, calendar: Calendar) -> Date? {
+    let earliest = now.addingTimeInterval(60)
+    let target = DateComponents(hour: 22, minute: 30, second: 0)
+    guard let candidate = calendar.nextDate(
+        after: now,
+        matching: target,
         matchingPolicy: .nextTime
-    )!,
-    timeZone: .current,
-    recurrence: dateComponents,  // Repeats daily at 22:30
-    recurrenceCalendar: .current
-)
-
-home.addTrigger(trigger) { error in
-    guard error == nil else { return }
-
-    // Attach the action set to the trigger
-    trigger.addActionSet(goodNightActionSet) { error in
-        guard error == nil else { return }
-
-        trigger.enable(true) { error in
-            print("Trigger enabled: \(error == nil)")
-        }
+    ) else {
+        return nil
     }
+    if candidate >= earliest {
+        return candidate
+    }
+    return calendar.nextDate(
+        after: earliest,
+        matching: target,
+        matchingPolicy: .nextTime
+    )
+}
+
+func scheduleNightlyTrigger(
+    in home: HMHome,
+    actionSet: HMActionSet,
+    after now: Date,
+    calendar: Calendar
+) async throws -> HMTimerTrigger {
+    guard let firstFireDate = nextNightlyFireDate(after: now, calendar: calendar) else {
+        throw TriggerScheduleError.unavailableFireDate
+    }
+
+    let trigger = HMTimerTrigger(
+        name: "Nightly",
+        fireDate: firstFireDate,
+        recurrence: DateComponents(day: 1)
+    )
+
+    try await home.addTrigger(trigger)
+    try await trigger.addActionSet(actionSet)
+    try await trigger.enable(true)
+    return trigger
 }
 ```
+
+If attaching the scene or enabling the trigger fails, inspect `home.triggers`. Complete any missing steps or remove the partially configured trigger with `home.removeTrigger(_:)` before retrying.
 
 ### Creating an Event Trigger
 
@@ -293,7 +336,8 @@ home.addTrigger(eventTrigger) { error in
 ## Matter Commissioning
 
 Use `MatterAddDeviceRequest` to commission a Matter device into your ecosystem.
-This is separate from HomeKit -- it handles the pairing flow.
+This is separate from the `HMHome` home-automation model; it handles the
+Matter setup flow and calls into your MatterSupport extension.
 
 ### Basic Commissioning
 
@@ -324,6 +368,10 @@ func addMatterDevice() async throws {
 }
 ```
 
+When providing a setup code directly, import Matter and pass an
+`MTRSetupPayload` as `setupPayload`; this is the case that requires the
+setup-payload entitlement.
+
 ### Filtering Devices
 
 ```swift
@@ -337,143 +385,42 @@ let request = MatterAddDeviceRequest(
 )
 ```
 
-### Combining Device Criteria
-
-```swift
-let criteria = MatterAddDeviceRequest.DeviceCriteria.all([
-    .vendorID(0x1234),
-    .not(.productID(0x0001))  // Exclude a specific product
-])
-```
+Combine criteria with `.all([.vendorID(...), .not(.productID(...))])` or use
+`.any(...)` when any one criterion is enough.
 
 ## MatterAddDeviceExtensionRequestHandler
 
 For full ecosystem support, create a MatterSupport Extension. The extension
-handles commissioning callbacks:
-
-```swift
-import MatterSupport
-
-final class MatterHandler: MatterAddDeviceExtensionRequestHandler {
-
-    override func validateDeviceCredential(
-        _ deviceCredential: DeviceCredential
-    ) async throws {
-        // Validate the device attestation certificate
-        // Throw to reject the device
-    }
-
-    override func rooms(
-        in home: MatterAddDeviceRequest.Home?
-    ) async -> [MatterAddDeviceRequest.Room] {
-        // Return rooms in the selected home
-        return [
-            MatterAddDeviceRequest.Room(displayName: "Living Room"),
-            MatterAddDeviceRequest.Room(displayName: "Kitchen")
-        ]
-    }
-
-    override func configureDevice(
-        named name: String,
-        in room: MatterAddDeviceRequest.Room?
-    ) async {
-        // Save the device configuration to your backend
-        print("Configuring \(name) in \(room?.displayName ?? "no room")")
-    }
-
-    override func commissionDevice(
-        in home: MatterAddDeviceRequest.Home?,
-        onboardingPayload: String,
-        commissioningID: UUID
-    ) async throws {
-        // Use the onboarding payload to commission the device
-        // into your fabric using the Matter framework
-    }
-}
-```
+handles commissioning callbacks. Override the needed methods, but do not call
+`super` from those overrides.
+Load the complete [Advanced Matter Extension Handler](references/matter-commissioning.md#advanced-matter-extension-handler)
+for credential validation, room selection, configuration, commissioning, and
+network-association overrides.
 
 ## Common Mistakes
 
-### DON'T: Access homes before the delegate fires
-
-```swift
-// WRONG -- homes array is empty until delegate is called
-let manager = HMHomeManager()
-let homes = manager.homes  // Always empty here
-
-// CORRECT -- wait for delegate
-func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
-    let homes = manager.homes  // Now populated
-}
-```
-
-### DON'T: Confuse HomeKit setup with Matter commissioning
-
-```swift
-// WRONG -- using HomeKit accessory setup for a Matter ecosystem app
-home.addAndSetupAccessories { error in }
-
-// CORRECT -- use MatterAddDeviceRequest for Matter ecosystem commissioning
-let request = MatterAddDeviceRequest(
-    topology: topology,
-    setupPayload: nil,
-    showing: .allDevices
-)
-try await request.perform()
-```
-
-### DON'T: Forget required entitlements
-
-```swift
-// WRONG -- calling Matter APIs without the MatterSupport entitlement
-// Results in runtime error
-
-// CORRECT -- ensure these are set up:
-// 1. HomeKit capability for HMHomeManager access
-// 2. MatterSupport Extension target for ecosystem commissioning
-// 3. com.apple.developer.matter.allow-setup-payload if providing setup codes
-```
-
-### DON'T: Create multiple HMHomeManager instances
-
-```swift
-// WRONG -- each instance loads the full database independently
-class ScreenA { let manager = HMHomeManager() }
-class ScreenB { let manager = HMHomeManager() }
-
-// CORRECT -- single shared instance
-@Observable
-final class HomeStore {
-    static let shared = HomeStore()
-    let homeManager = HMHomeManager()
-}
-```
-
-### DON'T: Write characteristics without checking metadata
-
-```swift
-// WRONG -- writing a value outside the valid range
-characteristic.writeValue(500) { _ in }
-
-// CORRECT -- check metadata first
-if let metadata = characteristic.metadata,
-   let maxValue = metadata.maximumValue?.intValue {
-    let safeValue = min(brightness, maxValue)
-    characteristic.writeValue(safeValue) { _ in }
-}
-```
+| Mistake | Fix |
+|---|---|
+| Reading homes before the delegate update | Create one manager, set its delegate, and wait for `homeManagerDidUpdateHomes`. |
+| Assuming the first home is the intended home | Resolve the saved identifier against the current list. Ask the user to choose when multiple homes remain and the selection is missing. |
+| HomeKit setup is used for Matter ecosystem commissioning | Use `MatterAddDeviceRequest` plus the configured MatterSupport extension. |
+| Matter configuration is incomplete | Verify principal handler, Bonjour services, and the setup-payload entitlement only when applicable. |
+| Multiple `HMHomeManager` instances load the database | Share one retained manager/store. |
+| Characteristic write ignores metadata | Check permissions, format, min/max/step, and allowed values before writing. |
 
 ## Review Checklist
 
 - [ ] HomeKit capability enabled in Xcode
 - [ ] `NSHomeKitUsageDescription` present in Info.plist
 - [ ] Single `HMHomeManager` instance shared across the app
-- [ ] `HMHomeManagerDelegate` implemented; homes not accessed before `homeManagerDidUpdateHomes`
+- [ ] Wait for `homeManagerDidUpdateHomes` before resolving the selected home by identifier
 - [ ] `HMHomeDelegate` set on homes to receive accessory and room changes
 - [ ] `HMAccessoryDelegate` set on accessories to receive characteristic updates
 - [ ] Characteristic metadata checked before writing values
-- [ ] Error handling in all completion handlers
-- [ ] MatterSupport capability and extension target added for Matter commissioning
+- [ ] Async calls and completion handlers surface failures and account for partially registered scenes or triggers
+- [ ] MatterSupport extension target and principal handler configured
+- [ ] Matter discovery `NSBonjourServices` entries added
+- [ ] `com.apple.developer.matter.allow-setup-payload` used only when providing setup codes
 - [ ] `MatterAddDeviceRequest.isSupported` checked before performing requests
 - [ ] Matter extension handler implements `commissionDevice(in:onboardingPayload:commissioningID:)`
 - [ ] Action sets tested with the HomeKit Accessory Simulator before shipping

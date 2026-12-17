@@ -1,17 +1,16 @@
 ---
 name: swiftui-liquid-glass
-description: "Implement, review, or improve SwiftUI Liquid Glass effects for iOS 26+. Covers glassEffect modifier, GlassEffectContainer, glass button styles, glass toolbar, glass tab bar, morphing transitions, translucent material, vibrancy, tinting, interactive glass, ToolbarSpacer, scrollEdgeEffectStyle, backgroundExtensionEffect, and availability gating. Use when asked about Liquid Glass, glass buttons, glassEffect, GlassEffectContainer, GlassEffectTransition, glassEffectID, glassEffectUnion, scroll edge effects, or adopting iOS 26 design."
+description: "Design SwiftUI Liquid Glass surfaces and bars on iOS 26+. Use when grouping glassEffect views, morphing glass with stable IDs, styling glass buttons and scroll edges, managing toolbar overflow or minimization on iOS 27, or adapting vertical bars on iOS 27.1+."
 ---
 
 # SwiftUI Liquid Glass
 
-Liquid Glass is the dynamic translucent material introduced in iOS 26 (and iPadOS 26,
-macOS 26, tvOS 26, watchOS 26). It blurs content behind it, reflects surrounding color
-and light, and reacts to touch and pointer interactions. Standard SwiftUI components
-(tab bars, toolbars, navigation bars, sheets) adopt Liquid Glass automatically when
-built with the iOS 26 SDK. Use the APIs below for custom views and controls.
+Liquid Glass is the dynamic translucent material introduced across Apple platforms
+26. Standard SwiftUI bars and presentations adopt it automatically when built with
+the current SDK. Reserve custom glass for functional controls and navigation surfaces,
+not general content backgrounds.
 
-See [references/liquid-glass.md](references/liquid-glass.md) for the full API reference with additional examples.
+Use the [glass reference](references/liquid-glass.md) to check modifier availability and morphing behavior.
 
 ## Contents
 
@@ -28,25 +27,27 @@ Choose the path that matches the request:
 
 ### 1. Implement a new feature with Liquid Glass
 
-1. Identify target surfaces (cards, chips, floating controls, custom bars).
-2. Decide shape, prominence, and whether each element needs interactivity.
+1. Identify target surfaces (floating controls, custom bars, transient controls).
+2. Decide shape, prominence, and whether each element is a real control or static status.
 3. Wrap grouped glass elements in a `GlassEffectContainer`.
 4. Apply `.glassEffect()` **after** layout and appearance modifiers.
 5. Add `.interactive()` only to tappable/focusable elements.
 6. Add morphing transitions with `glassEffectID(_:in:)` where the view hierarchy
-   changes with animation.
+   changes with animation. Put `glassEffectTransition(_:)` on the inserted or
+   removed glass child, not on the always-present container, and choose the style
+   using [Morphing & Transitions](#morphing--transitions).
 7. Gate with `if #available(iOS 26, *)` and provide a fallback for earlier versions.
 
 ### 2. Improve an existing feature with Liquid Glass
 
-1. Find custom blur/material backgrounds that can be replaced with `.glassEffect()`.
+1. Find custom control or navigation backgrounds that can be replaced with `.glassEffect()`.
 2. Wrap sibling glass elements in `GlassEffectContainer` for blending and performance.
-3. Replace custom glass-like buttons with `.buttonStyle(.glass)` or `.buttonStyle(.glassProminent)`.
+3. Replace custom glass-like buttons with `.buttonStyle(.glass)`, `.buttonStyle(.glassProminent)`, or configurable styles such as `.buttonStyle(.glass(.clear))`. Use `.glass(_:)` when the button needs a specific tint or variant; reserve `.glassProminent` for high-emphasis primary actions.
 4. Add morphing transitions where animated insertion/removal occurs.
 
 ### 3. Review existing Liquid Glass usage
 
-Run through the Review Checklist below and verify each item.
+Trace each effect through content/control ownership, layout order, container scope, interactivity, transitions, availability, accessibility settings, and fallback. Restore the same UI fixture and rerun the checklist after each correction.
 
 ## Core API Summary
 
@@ -66,7 +67,7 @@ nonisolated func glassEffect(
 | Property / Method | Purpose |
 |---|---|
 | `.regular` | Standard glass material |
-| `.clear` | Clear variant (minimal tint) |
+| `.clear` | Clear variant; add dimming/contrast treatment when legibility needs it |
 | `.identity` | No visual effect (pass-through) |
 | `.tint(_:)` | Add a color tint for prominence |
 | `.interactive(_:)` | React to touch and pointer interactions |
@@ -95,8 +96,9 @@ separate at rest.
 | `glassEffectUnion(id:namespace:)` | Merge multiple views into one glass shape |
 | `glassEffectTransition(_:)` | Control how glass appears/disappears |
 
-Transition types: `.matchedGeometry` (default when within spacing), `.materialize`
-(fade content + animate glass in/out), `.identity` (no transition).
+Transition decision: use `.matchedGeometry` for nearby effects inside the container's
+spacing; use `.materialize` for distant insertion/removal or when no geometry match
+should occur; use `.identity` only when no transition animation is wanted.
 
 ### Button Styles
 
@@ -106,66 +108,56 @@ Button("Action") { }
 
 Button("Primary") { }
     .buttonStyle(.glassProminent)  // prominent glass button
+
+Button("Media") { }
+    .buttonStyle(.glass(.clear))    // configurable variant; verify contrast
 ```
 
-### Scroll Edge Effects and Background Extension (iOS 26+)
+### Related iOS 26+ and iOS 27+ Bar and Geometry APIs
 
-These complement Liquid Glass when building custom toolbars and scroll views:
-
-```swift
-ScrollView {
-    content
-}
-.scrollEdgeEffectStyle(.soft, for: .top)  // Configures edge effect at scroll boundaries
-
-// Duplicate view into mirrored copies at safe area edges with blur (e.g., under sidebars)
-content
-    .backgroundExtensionEffect()
-```
-
-### ToolbarSpacer (iOS 26+)
-
-Creates a visual break between items in toolbars:
-
-```swift
-.toolbar {
-    ToolbarItem { Button("Edit") { } }
-    ToolbarSpacer(.fixed)
-    ToolbarItem { Button("Share") { } }
-}
-```
+| API | Availability | Use |
+|---|---|---|
+| `scrollEdgeEffectStyle` | iOS 26.0+ | Configure a scroll boundary's visual treatment. |
+| `backgroundExtensionEffect` | iOS 26.0+ | Extend one background under safe-area edges with mirrored blur. |
+| `ToolbarSpacer` | iOS 26.0+ | Create a visual break between toolbar items. |
+| `ToolbarOverflowMenu` / `.visibilityPriority(_:)` | iOS 27.0+ | Route secondary toolbar actions to overflow or control collapse order as width shrinks. |
+| `ToolbarItemPlacement.topBarPinnedTrailing` | iOS 27.0+ | Pin a trailing top-bar action even while other items shift or overflow. |
+| `.toolbarMinimizationBehavior(_:for:)` | iOS 27.0+ | Control how toolbars minimize on scroll (replaces beta `toolbarMinimizeBehavior`). |
+| `GeometryProxy.concentricCornerRadii` | iOS 27.0+ | Read container corner radii to align nested shapes concentrically. |
+| `toolbarVerticalEdge` / `.toolbarVerticalBehavior(_:)` | iOS 27.1+ | Inspect vertical-axis bar placement or opt a view back to horizontal top/bottom bars. |
+| `.axisBehavior(_:)` / `.toolbarVerticalCompressionBehavior(_:)` | iOS 27.1+ | Place toolbar items horizontally or vertically (`.horizontalOnly`, `.verticalPreferred`) and control compression priority (`.prefersToolbarItems`, `.prefersTabBar`). |
 
 ## Code Examples
 
-### Basic glass effect with availability gate
+### Glass button with availability gate
 
 ```swift
 if #available(iOS 26, *) {
-    Text("Status")
-        .padding()
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+    Button("Show Status") { showStatusDetails() }
+        .buttonStyle(.glass)
 } else {
-    Text("Status")
-        .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    Button("Show Status") { showStatusDetails() }
+        .buttonStyle(.bordered)
 }
 ```
 
-### Grouped glass elements in a container
+### Grouped glass shapes in a container
 
 ```swift
+let symbols = ["pencil", "eraser.fill", "lasso"]
+
 GlassEffectContainer(spacing: 24) {
     HStack(spacing: 24) {
-        ForEach(tools) { tool in
-            Image(systemName: tool.icon)
+        ForEach(symbols, id: \.self) { symbol in
+            Image(systemName: symbol)
                 .frame(width: 56, height: 56)
-                .glassEffect(.regular.interactive())
+                .glassEffect()
         }
     }
 }
 ```
 
-### Morphing transition
+### Nearby morphing transition
 
 ```swift
 @State private var isExpanded = false
@@ -184,6 +176,7 @@ var body: some View {
                     .frame(width: 80, height: 80)
                     .glassEffect()
                     .glassEffectID("eraser", in: ns)
+                    .glassEffectTransition(.matchedGeometry)
             }
         }
     }
@@ -212,89 +205,80 @@ GlassEffectContainer(spacing: 20) {
 }
 ```
 
-### Tinted glass badge
+### Tinted glass icon control
 
 ```swift
-struct GlassBadge: View {
+struct GlassIconControl: View {
     let icon: String
     let tint: Color
+    let action: () -> Void
 
     var body: some View {
-        Image(systemName: icon)
-            .font(.title2)
-            .padding()
-            .glassEffect(.regular.tint(tint), in: .rect(cornerRadius: 12))
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.title2)
+                .padding()
+        }
+        .buttonStyle(.glass(.regular.tint(tint)))
     }
 }
+```
+
+### Clear glass action over bright content
+
+```swift
+if #available(iOS 26, *) {
+    ZStack {
+        Capsule()
+            .fill(.black.opacity(0.28))
+
+        Button {
+            playRecap()
+        } label: {
+            Label("Play", systemImage: "play.fill")
+                .font(.headline)
+                .padding(.horizontal, 8)
+        }
+        .buttonStyle(.glass(.clear))
+    }
+    .fixedSize()
+} else {
+    Button("Play", systemImage: "play.fill") { playRecap() }
+        .buttonStyle(.borderedProminent)
+}
+```
+
+Use clear glass only when the background still leaves labels and symbols readable.
+On bright or busy backgrounds, add a subtle dimming layer or choose a more opaque
+button style.
+
+### Static status count, not a toolbar control
+
+```swift
+VStack(spacing: 8) {
+    Text("24")
+        .font(.headline.monospacedDigit())
+        .accessibilityLabel("24 options expiring")
+
+    Text("Options Expiring")
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+}
+// Keep read-only status out of toolbar control slots and do not add .interactive().
 ```
 
 ## Common Mistakes
 
-### DON'T: Apply Liquid Glass to every surface
-
-Overuse distracts from content. Glass should emphasize key interactive elements, not decorate everything.
-
-```swift
-// WRONG: Glass on everything
-VStack {
-    Text("Title").glassEffect()
-    Text("Subtitle").glassEffect()
-    Divider().glassEffect()
-    Text("Body").glassEffect()
-}
-
-// CORRECT: Glass on primary interactive elements only
-VStack {
-    Text("Title").font(.title)
-    Text("Subtitle").font(.subheadline)
-    Divider()
-    Text("Body")
-}
-.padding()
-.glassEffect()
-```
-
-### DON'T: Nest GlassEffectContainer inside another
-
-Nested containers cause undefined rendering behavior.
-
-```swift
-// WRONG
-GlassEffectContainer {
-    GlassEffectContainer {
-        content.glassEffect()
-    }
-}
-
-// CORRECT: Single container wrapping all glass views
-GlassEffectContainer {
-    content.glassEffect()
-}
-```
-
-### DON'T: Add .interactive() to non-interactive elements
-
-`.interactive()` adds visual affordance suggesting tappability. Using it on decorative glass misleads users.
-
-### DON'T: Apply .glassEffect() before layout modifiers
-
-Glass calculates its shape from the final frame. Applying it before padding/frame produces incorrect bounds.
-
-```swift
-// WRONG: Glass applied before padding
-Text("Label").glassEffect().padding()
-
-// CORRECT: Glass applied after layout
-Text("Label").padding().glassEffect()
-```
-
-### DON'T: Forget accessibility testing
-
-Always test with Reduce Transparency and Reduce Motion enabled. Glass degrades gracefully but verify content remains readable.
-
-### DON'T: Skip availability checks
-
-Liquid Glass requires iOS 26+. Gate with `if #available(iOS 26, *)` and provide a fallback.
+| Mistake | Fix |
+|---|---|
+| Glass decorates static content | Keep it in the controls/navigation layer. |
+| Read-only status uses `.interactive()` or an action slot | Present status as content, or make the whole badge one real accessible action. |
+| Related effects use nested containers | Use one `GlassEffectContainer` per related blending/morphing group. |
+| `.glassEffect()` precedes padding/frame/style | Apply layout and appearance first, then glass. |
+| Custom effects assume default accessibility settings | Test Reduce Transparency, Reduce Motion, contrast, and legibility. |
+| No pre-iOS 26 path | Gate the effect and preserve a functional fallback. |
+| Hybrid UIKit bar items clip or lose tint in Liquid Glass bars | Give `UIBarButtonItem(customView:)` explicit sizing, test layer color behavior across iOS 26/27 (iOS 27.0 fixed `hidesSharedBackground` bottom-bar regressions), and route UIKit bridging to `swiftui-uikit-interop`. |
+| Review covers only the appearance of controls | Distinguish buttons from static status text. Use `ios-accessibility` for labels, traits, Voice Control and automation identifiers. |
 
 ## Review Checklist
 
@@ -302,16 +286,19 @@ Liquid Glass requires iOS 26+. Gate with `if #available(iOS 26, *)` and provide 
 - [ ] **Container**: Multiple glass views wrapped in `GlassEffectContainer`.
 - [ ] **Modifier order**: `.glassEffect()` applied after layout/appearance modifiers.
 - [ ] **Interactivity**: `.interactive()` used only where user interaction exists.
+- [ ] **Status vs action**: Static counts/status are not toolbar controls and do not expose press/hover affordance.
 - [ ] **Transitions**: `glassEffectID` used with `@Namespace` for morphing animations.
-- [ ] **Transition type**: `.matchedGeometry` for nearby effects; `.materialize` for distant ones.
+- [ ] **Transition type**: `.matchedGeometry` for nearby effects; `.materialize` for distant ones, applied to the conditional glass child.
 - [ ] **Consistency**: Shapes, tints, and spacing are uniform across related elements.
 - [ ] **Performance**: Glass effects are limited in number; container used for grouping.
 - [ ] **Accessibility**: Tested with Reduce Transparency and Reduce Motion enabled.
-- [ ] **Button styles**: Standard `.glass` / `.glassProminent` used for buttons.
-- [ ] Ensure types driving Liquid Glass effects are Sendable; apply glass effects on @MainActor context
+- [ ] **Button styles**: Standard `.glass`, `.glassProminent`, or configurable `.glass(_:)` used for buttons; `.glass(_:)` is primary when a tint or clear variant is required.
+- [ ] **Clear glass contrast**: Clear glass over bright content has a dimming/contrast treatment or uses a more legible style.
+- [ ] **Concurrency**: IDs passed to `glassEffectID` / `glassEffectUnion` are `Sendable`; MainActor-annotated Liquid Glass APIs stay in SwiftUI UI code.
 
 ## References
 
-- Full API guide: [references/liquid-glass.md](references/liquid-glass.md)
+- [Check glass signatures, morphing rules and toolbar availability](references/liquid-glass.md)
 - Apple docs: [Applying Liquid Glass to custom views](https://sosumi.ai/documentation/swiftui/Applying-Liquid-Glass-to-custom-views)
 - Apple docs: [Adopting Liquid Glass](https://sosumi.ai/documentation/technologyoverviews/adopting-liquid-glass)
+- Read [Fatbobman UIKit Liquid Glass pitfalls](https://fatbobman.com/en/posts/liquid-glass-a-field-guide-to-uikit-compatibility-pitfalls/) and [Fatbobman iOS 26 adaptation notes](https://fatbobman.com/en/posts/grow-on-ios26/) for hybrid UIKit and Liquid Glass bar diagnostics

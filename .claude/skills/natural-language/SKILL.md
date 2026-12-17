@@ -8,9 +8,15 @@ description: "Tokenize, tag, and analyze natural language text using Apple's Nat
 Analyze natural language text for tokenization, part-of-speech tagging, named
 entity recognition, sentiment analysis, language identification, and word/sentence
 embeddings. Translate text between languages with the Translation framework.
-Targets Swift 6.3 / iOS 26+.
 
 > This skill covers two related frameworks: **NaturalLanguage** (`NLTokenizer`, `NLTagger`, `NLEmbedding`) for on-device text analysis, and **Translation** (`TranslationSession`, `LanguageAvailability`) for language translation.
+
+**Scope boundary:** Use this skill after you already have text. It owns
+tokenization, language identification, POS/NER tagging, sentiment, embeddings,
+custom `NLModel` classifiers/taggers, and in-app translation. Hand off OCR to
+`vision-framework`, speech-to-text to `speech-recognition`, UI strings and
+locale formatting to `ios-localization`, and generative summarization or Apple
+Intelligence workflows to `apple-on-device-ai`.
 
 ## Contents
 
@@ -30,7 +36,12 @@ Targets Swift 6.3 / iOS 26+.
 
 Import `NaturalLanguage` for text analysis and `Translation` for language
 translation. No special entitlements or capabilities are required for
-NaturalLanguage. Translation requires iOS 17.4+ / macOS 14.4+.
+NaturalLanguage. Translation has split availability: system translation
+presentation is iOS 17.4+ / macOS 14.4+, while `TranslationSession`,
+`.translationTask()`, `LanguageAvailability`, and batch translation require
+iOS 18+ / macOS 15+.
+Direct `TranslationSession(installedSource:target:)` is the non-UI option, but
+only when the source and target languages are already installed on device.
 
 ```swift
 import NaturalLanguage
@@ -241,24 +252,42 @@ struct TranslatableView: View {
 
 ### Programmatic Translation
 
-Use `.translationTask()` for programmatic translations within a view context.
+Mark the `.translationTask` closure `@Sendable` in Swift 6. Use its session inside the task and update the view on `MainActor`. Call `invalidate()` to repeat the same language pair.
 
 ```swift
 struct TranslatingView: View {
     @State private var translatedText = ""
+    @State private var translationErrorMessage: String?
     @State private var configuration: TranslationSession.Configuration?
 
     var body: some View {
         VStack {
             Text(translatedText)
+            if let translationErrorMessage { Text(translationErrorMessage) }
             Button("Translate") {
-                configuration = .init(source: Locale.Language(identifier: "en"),
-                                      target: Locale.Language(identifier: "es"))
+                if configuration == nil {
+                    configuration = .init(source: Locale.Language(identifier: "en"),
+                                          target: Locale.Language(identifier: "es"))
+                } else {
+                    configuration?.invalidate()
+                }
             }
         }
-        .translationTask(configuration) { session in
-            let response = try await session.translate("Hello, world!")
-            translatedText = response.targetText
+        .translationTask(configuration) { @Sendable session in
+            do {
+                let response = try await session.translate("Hello, world!")
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    translatedText = response.targetText
+                    translationErrorMessage = nil
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                let message = error.localizedDescription
+                await MainActor.run {
+                    translationErrorMessage = message
+                }
+            }
         }
     }
 }
@@ -270,13 +299,17 @@ Translate multiple strings in a single session.
 
 ```swift
 .translationTask(configuration) { session in
-    let requests = texts.enumerated().map { index, text in
-        TranslationSession.Request(sourceText: text,
-                                    clientIdentifier: "\(index)")
-    }
-    let responses = try await session.translations(from: requests)
-    for response in responses {
-        print("\(response.sourceText) -> \(response.targetText)")
+    do {
+        let requests = texts.enumerated().map { index, text in
+            TranslationSession.Request(sourceText: text,
+                                       clientIdentifier: "\(index)")
+        }
+        let responses = try await session.translations(from: requests)
+        for response in responses {
+            print("\(response.sourceText) -> \(response.targetText)")
+        }
+    } catch {
+        // Handle cancellation, unsupported languages, or download refusal.
     }
 }
 ```
@@ -284,15 +317,30 @@ Translate multiple strings in a single session.
 ### Checking Language Availability
 
 ```swift
-let availability = LanguageAvailability()
-let status = await availability.status(
-    from: Locale.Language(identifier: "en"),
-    to: Locale.Language(identifier: "ja")
-)
-switch status {
-case .installed: break    // Ready to translate offline
-case .supported: break    // Needs download
-case .unsupported: break  // Language pair not available
+import Translation
+
+enum TranslationReadiness: Sendable {
+    case readyOffline
+    case needsDownload
+    case unavailable
+}
+
+func translationReadiness(
+    from source: Locale.Language,
+    to target: Locale.Language
+) async -> TranslationReadiness {
+    let availability = LanguageAvailability()
+    let status = await availability.status(from: source, to: target)
+    switch status {
+    case .installed:
+        return .readyOffline
+    case .supported:
+        return .needsDownload
+    case .unsupported:
+        return .unavailable
+    @unknown default:
+        return .unavailable
+    }
 }
 ```
 
@@ -411,4 +459,5 @@ recognizer.processString("chat")
 - [NLLanguageRecognizer](https://sosumi.ai/documentation/naturallanguage/nllanguagerecognizer)
 - [Translation framework](https://sosumi.ai/documentation/translation)
 - [TranslationSession](https://sosumi.ai/documentation/translation/translationsession)
+- [TranslationSession.Strategy](https://sosumi.ai/documentation/translation/translationsession/strategy)
 - [LanguageAvailability](https://sosumi.ai/documentation/translation/languageavailability)

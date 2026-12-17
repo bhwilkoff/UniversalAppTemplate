@@ -9,7 +9,7 @@ Concurrency patterns and best practices specific to SwiftUI applications.
 - [Sendable Closures and Data-Race Safety](#sendable-closures-and-data-race-safety)
 - [Structuring Async Work](#structuring-async-work)
 - [The .task Modifier](#the-task-modifier)
-- [@Observable View Models](#observable-view-models)
+- [`@Observable View Models`](#observable-view-models)
 - [Async Observation with Observations (SE-0475)](#async-observation-with-observations-se-0475)
 - [Performance-Driven Concurrency](#performance-driven-concurrency)
 - [Common SwiftUI Concurrency Mistakes](#common-swiftui-concurrency-mistakes)
@@ -106,7 +106,7 @@ Use `.task(id:)` to restart work when a value changes:
 }
 ```
 
-## @Observable View Models
+## `@Observable` View Models
 
 - Annotate view models with both `@Observable` and `@MainActor`.
 - Use `@State` to own an `@Observable` instance (replaces `@StateObject`).
@@ -161,15 +161,15 @@ final class ImageProcessor {
     var processedImage: UIImage?
 
     func process(data: Data) async {
-        // Offload heavy work
         let result = await Self.runProcessing(data: data)
+        guard !Task.isCancelled else { return }
         processedImage = result
     }
 
     @concurrent
-    nonisolated static func runProcessing(data: Data) async -> UIImage {
-        // Runs on background thread pool
-        // ...
+    nonisolated static func runProcessing(data: Data) async -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        return image.preparingForDisplay() ?? image
     }
 }
 ```

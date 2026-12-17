@@ -1,20 +1,18 @@
 ---
 name: permissionkit
-description: "Create child communication safety experiences using PermissionKit to request parental permission for children. Use when building apps that involve child-to-contact communication, need to check communication limits, request parent/guardian approval, or handle permission responses for minors."
+description: "Request parental permission for child communication and significant app updates with PermissionKit. Use when checking CommunicationLimits, presenting AskCenter or PermissionButton, handling delayed Messages responses, or supporting iOS 27 in-person approval with PermissionFlow."
 ---
 
 # PermissionKit
 
-> **Note:** PermissionKit is new in iOS 26. Method signatures should be verified against the latest Xcode 26 beta SDK.
-
-Request permission from a parent or guardian to modify a child's communication
-rules. PermissionKit creates communication safety experiences that let children
-ask for exceptions to communication limits set by their parents. Targets
-Swift 6.3 / iOS 26+.
+Use PermissionKit for exceptions to a child’s communication limits and for
+parental consent to significant app updates. Communication requests use
+iMessage. Significant updates can also use in-person approval on iOS 27.
+Use Contacts APIs for address-book access.
 
 ## Contents
 
-- [Setup](#setup)
+- [Availability and Setup](#availability-and-setup)
 - [Core Concepts](#core-concepts)
 - [Checking Communication Limits](#checking-communication-limits)
 - [Creating Permission Questions](#creating-permission-questions)
@@ -26,15 +24,24 @@ Swift 6.3 / iOS 26+.
 - [Review Checklist](#review-checklist)
 - [References](#references)
 
-## Setup
+## Availability and Setup
 
-Import `PermissionKit`. No special entitlements are required.
+Import `PermissionKit`. Do not invent PermissionKit entitlement keys; verify
+current Apple documentation and Xcode capabilities before adding signing
+requirements.
 
 ```swift
 import PermissionKit
 ```
 
-**Platform availability:** iOS 26+, iPadOS 26+, macOS 26+.
+Use this centralized version matrix and verify it against the current SDK:
+
+| Tier | APIs | iOS/iPadOS/Mac Catalyst/macOS/visionOS |
+|---|---|---|
+| Core | Topics, handles, questions, responses, choices, `CommunicationLimits` | 26.0+ |
+| Errors | `AskError` | 26.1+ |
+| Presentation | `AskCenter`, ask/response sequences, `PermissionButton`, significant-update topics | 26.2+ |
+| Significant change | `PermissionFlow`, `PermissionResult` and in-person approval | 27.0+ |
 
 ## Core Concepts
 
@@ -57,25 +64,33 @@ PermissionKit manages a flow where:
 | `PermissionButton` | SwiftUI button that triggers the permission flow |
 | `CommunicationTopic` | Topic for communication-related permission requests |
 | `CommunicationHandle` | A phone number, email, or custom identifier |
-| `CommunicationLimits` | Checks whether communication limits apply |
+| `CommunicationLimits` | Checks which communication handles are known to the system |
 | `SignificantAppUpdateTopic` | Topic for significant app update permission requests |
 
 ## Checking Communication Limits
 
-Before presenting a permission request, check if communication limits are
-enabled and whether the handle is known.
+Use `CommunicationLimits.current` to check whether the system already knows a
+communication handle for your app. This is not an "are communication limits
+enabled?" probe. If limits are not enabled, `AskCenter.shared.ask(_:in:)`
+throws `AskError.communicationLimitsNotEnabled`; handle that path when asking.
+
+`knownHandles(in:)` also requires the calling app to have a non-nil, nonempty
+bundle identifier. Corrected code should guard `Bundle.main.bundleIdentifier`
+before calling it.
 
 ```swift
 import PermissionKit
 
-func checkCommunicationStatus(for handle: CommunicationHandle) async -> Bool {
+func needsPermissionPrompt(for handle: CommunicationHandle) async -> Bool {
     let limits = CommunicationLimits.current
     let isKnown = await limits.isKnownHandle(handle)
-    return isKnown
+    return !isKnown
 }
 
-// Check multiple handles at once
+// Check multiple handles at once.
 func filterKnownHandles(_ handles: Set<CommunicationHandle>) async -> Set<CommunicationHandle> {
+    guard Bundle.main.bundleIdentifier?.isEmpty == false else { return [] }
+
     let limits = CommunicationLimits.current
     return await limits.knownHandles(in: handles)
 }
@@ -159,58 +174,44 @@ let question = PermissionQuestion<CommunicationTopic>(communicationTopic: topic)
 
 ## Requesting Permission with AskCenter
 
-Use `AskCenter.shared` to present the permission request to the child.
+For a communication request on iOS 26.2+, start observing `responses(for:)` before presentation. Create the question in the requesting task and keep its ID. Returning from `ask(_:in:)` does not establish that the child sent the message. A cancelled send can produce no response.
 
 ```swift
 import PermissionKit
+import UIKit
 
+@available(iOS 26.2, *)
+@MainActor
 func requestPermission(
-    for question: PermissionQuestion<CommunicationTopic>,
+    for handle: CommunicationHandle,
     in viewController: UIViewController
-) async {
+) async throws -> UUID? {
+    let question = PermissionQuestion<CommunicationTopic>(handle: handle)
+    let id = question.id
     do {
         try await AskCenter.shared.ask(question, in: viewController)
-        // Question was presented to the child
-    } catch let error as AskError {
-        switch error {
-        case .communicationLimitsNotEnabled:
-            // Communication limits not active -- no permission needed
-            break
-        case .contactSyncNotSetup:
-            // Contact sync not configured
-            break
-        case .invalidQuestion:
-            // Question is malformed
-            break
-        case .notAvailable:
-            // PermissionKit not available on this device
-            break
-        case .systemError(let underlying):
-            print("System error: \(underlying)")
-        case .unknown:
-            break
-        @unknown default:
-            break
-        }
+        return id
+    } catch AskError.communicationLimitsNotEnabled {
+        return nil
     }
 }
 ```
 
+Here `nil` means communication limits are off. Apply the app’s usual rules. An ID indicates an unresolved request. Distinguish contact sync, invalid questions and unavailable presentation in the caller. Catch other errors directly because `AskError.systemError` is deprecated.
+
 ## SwiftUI Integration with PermissionButton
 
-`PermissionButton` is a SwiftUI view that triggers the permission flow
-when tapped.
+Pass in a question created once for the current request. Recreating it in `body` can change the ID during an update.
 
 ```swift
 import SwiftUI
 import PermissionKit
 
+@available(iOS 26.2, *)
 struct ContactPermissionView: View {
-    let handle = CommunicationHandle(value: "+1234567890", kind: .phoneNumber)
+    let question: PermissionQuestion<CommunicationTopic>
 
     var body: some View {
-        let question = PermissionQuestion<CommunicationTopic>(handle: handle)
-
         PermissionButton(question: question) {
             Label("Ask to Message", systemImage: "message")
         }
@@ -218,56 +219,18 @@ struct ContactPermissionView: View {
 }
 ```
 
-### PermissionButton with Custom Topic
-
-```swift
-struct CustomPermissionView: View {
-    var body: some View {
-        let personInfo = CommunicationTopic.PersonInformation(
-            handle: CommunicationHandle(value: "user456", kind: .custom),
-            nameComponents: nil,
-            avatarImage: nil
-        )
-        let topic = CommunicationTopic(
-            personInformation: [personInfo],
-            actions: [.follow]
-        )
-        let question = PermissionQuestion<CommunicationTopic>(
-            communicationTopic: topic
-        )
-
-        PermissionButton(question: question) {
-            Text("Ask to Follow")
-        }
-    }
-}
-```
+For richer SwiftUI flows, custom topics, and long-lived managers, read
+[references/permissionkit-patterns.md](references/permissionkit-patterns.md).
 
 ## Handling Responses
 
-Listen for permission responses asynchronously.
+Listen for permission responses asynchronously. Track pending questions by
+`question.id`, and give the UI a retry or expiration path because a child can
+cancel the iMessage send flow without producing a response.
+When combining known-handle checks with response handling, carry forward the
+bundle-identifier guard from `knownHandles(in:)`.
 
-```swift
-func observeResponses() async {
-    let responses = AskCenter.shared.responses(for: CommunicationTopic.self)
-
-    for await response in responses {
-        let choice = response.choice
-        let question = response.question
-
-        switch choice.answer {
-        case .approval:
-            // Parent approved -- enable communication
-            print("Approved for topic: \(question.topic)")
-        case .denial:
-            // Parent denied -- keep restriction
-            print("Denied")
-        @unknown default:
-            break
-        }
-    }
-}
-```
+An app-level task should consume the sequence for the active account. Apply only responses for the matching question, recipient and requested actions. Keep unrecognized decisions restricted. The [response observer](references/permissionkit-patterns.md#response-observer-manager) shows how to prevent a late response from resolving a newer request.
 
 ### PermissionChoice Properties
 
@@ -284,147 +247,80 @@ let declined = PermissionChoice.decline
 
 ## Significant App Update Topic
 
-Request permission for significant app updates that require parental approval.
+Decide with counsel which changes require parental consent. Describe the
+user-visible change, for example `SignificantAppUpdateTopic(description: "Players can now send messages to teammates.")`.
+On iOS 26.2+, pass the description into the request. Construct the question locally, capture its ID before presentation and correlate later responses by ID.
+
+On iOS 27, [`PermissionFlow`](https://sosumi.ai/documentation/permissionkit/permissionflow)
+chooses the presentation. Use `.acknowledgmentAlert` to offer both routes,
+`.askToApprove` for Messages or `.approveInPerson` for the Screen Time
+passcode flow. Inspect [`PermissionResult`](https://sosumi.ai/documentation/permissionkit/permissionresult)
+before changing the UI. SwiftUI exposes the same decision through
+[`PermissionButton(question:permissionFlow:onPermissionResult:label:)`](https://sosumi.ai/documentation/permissionkit/permissionbutton/init(question:permissionflow:onpermissionresult:label:)).
 
 ```swift
-let updateTopic = SignificantAppUpdateTopic(
-    description: "This update adds multiplayer chat features"
-)
+import PermissionKit
+import UIKit
 
-let question = PermissionQuestion<SignificantAppUpdateTopic>(
-    significantAppUpdateTopic: updateTopic
-)
+enum UpdateDecision {
+    case awaitingResponse, approved, denied, notSent
+}
 
-// Present the question
-try await AskCenter.shared.ask(question, in: viewController)
-
-// Listen for responses
-for await response in AskCenter.shared.responses(for: SignificantAppUpdateTopic.self) {
-    switch response.choice.answer {
-    case .approval:
-        // Proceed with update
-        break
-    case .denial:
-        // Skip update
-        break
-    @unknown default:
-        break
+@available(iOS 26.2, *)
+@MainActor
+func requestUpdate(
+    describing change: String,
+    in presenter: UIViewController
+) async throws -> (questionID: UUID, decision: UpdateDecision) {
+    let question = PermissionQuestion(
+        significantAppUpdateTopic: SignificantAppUpdateTopic(description: change)
+    )
+    let questionID = question.id
+    let center = AskCenter.shared
+    if #available(iOS 27, *) {
+        let result = try await center.askSignificantChangePermission(
+            for: question, permissionFlow: .acknowledgmentAlert, in: presenter
+        )
+        switch result {
+        case .approveInPerson(let approved):
+            return (questionID, approved ? .approved : .denied)
+        case .askToApprove(let didSend):
+            return (questionID, didSend ? .awaitingResponse : .notSent)
+        case .cancel:
+            return (questionID, .notSent)
+        @unknown default:
+            return (questionID, .notSent)
+        }
+    } else {
+        try await center.ask(question, in: presenter)
+        return (questionID, .awaitingResponse)
     }
 }
 ```
+
+Observe `AskCenter.shared.responses(for: SignificantAppUpdateTopic.self)` from
+the app’s long-lived coordinator before presenting. Match `response.question.id`,
+apply the parent’s approval or denial, and expire unanswered requests. On iOS
+26.2 through 26.x, `ask(_:in:)` can finish even if the child abandons the
+compose sheet. A pending request never grants access.
 
 ## Common Mistakes
 
-### DON'T: Skip checking if communication limits are enabled
-
-If communication limits are not enabled, calling `ask` throws
-`.communicationLimitsNotEnabled`. Check first or handle the error.
-
-```swift
-// WRONG: Assuming limits are always active
-try await AskCenter.shared.ask(question, in: viewController)
-
-// CORRECT: Handle the case where limits are not enabled
-do {
-    try await AskCenter.shared.ask(question, in: viewController)
-} catch AskError.communicationLimitsNotEnabled {
-    // Communication limits not active -- allow communication directly
-    allowCommunication()
-} catch {
-    handleError(error)
-}
-```
-
-### DON'T: Ignore AskError cases
-
-Each error case requires different handling.
-
-```swift
-// WRONG: Catch-all with no user feedback
-do {
-    try await AskCenter.shared.ask(question, in: viewController)
-} catch {
-    print(error)
-}
-
-// CORRECT: Handle each case
-do {
-    try await AskCenter.shared.ask(question, in: viewController)
-} catch let error as AskError {
-    switch error {
-    case .communicationLimitsNotEnabled:
-        allowCommunication()
-    case .contactSyncNotSetup:
-        showContactSyncPrompt()
-    case .invalidQuestion:
-        showInvalidQuestionAlert()
-    case .notAvailable:
-        showUnavailableMessage()
-    case .systemError(let underlying):
-        showSystemError(underlying)
-    case .unknown:
-        showGenericError()
-    @unknown default:
-        break
-    }
-}
-```
-
-### DON'T: Create questions with empty handles
-
-A question with no handles or person information is invalid.
-
-```swift
-// WRONG: Empty handles array
-let question = PermissionQuestion<CommunicationTopic>(handles: [])  // Invalid
-
-// CORRECT: Provide at least one handle
-let handle = CommunicationHandle(value: "+1234567890", kind: .phoneNumber)
-let question = PermissionQuestion<CommunicationTopic>(handle: handle)
-```
-
-### DON'T: Forget to observe responses
-
-Presenting a question without listening for the response means you never
-know if the parent approved.
-
-```swift
-// WRONG: Fire and forget
-try await AskCenter.shared.ask(question, in: viewController)
-
-// CORRECT: Observe responses
-Task {
-    for await response in AskCenter.shared.responses(for: CommunicationTopic.self) {
-        handleResponse(response)
-    }
-}
-try await AskCenter.shared.ask(question, in: viewController)
-```
-
-### DON'T: Use deprecated CommunicationLimitsButton
-
-Use `PermissionButton` instead of the deprecated `CommunicationLimitsButton`.
-
-```swift
-// WRONG: Deprecated
-CommunicationLimitsButton(question: question) {
-    Text("Ask Permission")
-}
-
-// CORRECT: Use PermissionButton
-PermissionButton(question: question) {
-    Text("Ask Permission")
-}
-```
+| Mistake | Fix |
+|---|---|
+| Known-handle lookup is treated as proof that limits are enabled | Handle `.communicationLimitsNotEnabled` from the ask operation as the normal unconfigured path. |
+| `AskError` is collapsed into one message | Distinguish limits-disabled, contact-sync, invalid-question, unavailable, system, and unknown cases. |
+| Question has no handle or person information | Validate at least one meaningful communication target before presentation. |
+| Ask is fire-and-forget | Observe response and pending state, while allowing child cancellation/abandonment. |
+| Deprecated `CommunicationLimitsButton` is used | Use `PermissionButton`. |
 
 ## Review Checklist
 
-- [ ] `AskError.communicationLimitsNotEnabled` handled to allow fallback
-- [ ] `AskError` cases handled individually with appropriate user feedback
+- [ ] Communication requests use iMessage. Significant updates distinguish a sent request, a completed in-person decision and cancellation.
+- [ ] The centralized availability matrix is applied to every API in use
 - [ ] `CommunicationHandle` created with correct `Kind` (phone, email, custom)
-- [ ] `PermissionQuestion` includes at least one handle or person information
-- [ ] `AskCenter.shared.responses(for:)` observed to receive parent decisions
-- [ ] `PermissionButton` used instead of deprecated `CommunicationLimitsButton`
+- [ ] Known-handle examples guard a non-nil, nonempty bundle identifier before
+  `knownHandles(in:)`
 - [ ] Person information includes name components for a clear permission prompt
 - [ ] Communication actions match the app's actual communication capabilities
 - [ ] Response handling updates UI on the main actor
@@ -432,9 +328,10 @@ PermissionButton(question: question) {
 
 ## References
 
-- Extended patterns (response handling, multi-topic, UIKit): [references/permissionkit-patterns.md](references/permissionkit-patterns.md)
+- [Coordinate requests, response observation and recovery in UIKit, SwiftUI and AppKit](references/permissionkit-patterns.md)
 - [PermissionKit framework](https://sosumi.ai/documentation/permissionkit)
 - [AskCenter](https://sosumi.ai/documentation/permissionkit/askcenter)
+- [Present a significant change in UIKit](https://sosumi.ai/documentation/permissionkit/askcenter/asksignificantchangepermission(for:permissionflow:in:)-nm9w)
 - [PermissionQuestion](https://sosumi.ai/documentation/permissionkit/permissionquestion)
 - [PermissionButton](https://sosumi.ai/documentation/permissionkit/permissionbutton)
 - [PermissionResponse](https://sosumi.ai/documentation/permissionkit/permissionresponse)

@@ -6,6 +6,36 @@
 
 ---
 
+## Contents
+
+- [The Boolean Gate Vulnerability](#the-boolean-gate-vulnerability)
+  - [The Dangerous Pattern — Boolean Gate](#the-dangerous-pattern--boolean-gate)
+  - [How Attackers Bypass It](#how-attackers-bypass-it)
+- [The Secure Pattern — Hardware-Bound Secrets](#the-secure-pattern--hardware-bound-secrets)
+  - [Step 1 — Create the Access Control Object](#step-1--create-the-access-control-object)
+  - [Step 2 — Store a Secret Bound to Biometric Auth](#step-2--store-a-secret-bound-to-biometric-auth)
+  - [Step 3 — Retrieve the Secret (Biometric Prompt Appears Automatically)](#step-3--retrieve-the-secret-biometric-prompt-appears-automatically)
+- [`evaluatePolicy` vs `evaluateAccessControl`](#evaluatepolicy-vs-evaluateaccesscontrol)
+- [Biometric Flag Selection](#biometric-flag-selection)
+  - [`.biometryCurrentSet` — Banking, Payments, Credential Storage](#biometrycurrentset--banking-payments-credential-storage)
+  - [`.biometryAny` — Convenience Features, Moderate Sensitivity](#biometryany--convenience-features-moderate-sensitivity)
+  - [`.userPresence` — Maximum Device Compatibility](#userpresence--maximum-device-compatibility)
+  - [Combining Flags](#combining-flags)
+- [Biometric Availability Checks and Graceful Degradation](#biometric-availability-checks-and-graceful-degradation)
+  - [Incomplete Availability Check](#incomplete-availability-check)
+  - [Complete Availability Evaluation](#complete-availability-evaluation)
+  - [Graceful Degradation Flow](#graceful-degradation-flow)
+- [Enrollment Change Detection](#enrollment-change-detection)
+- [Thread Safety and async/await](#thread-safety-and-asyncawait)
+  - [Actor-Isolated Biometric Keychain (iOS 15+)](#actor-isolated-biometric-keychain-ios-15)
+  - [SwiftUI ViewModel Integration](#swiftui-viewmodel-integration)
+- [Secure Enclave-Backed Keys with Biometric Protection](#secure-enclave-backed-keys-with-biometric-protection)
+- [SDLC Controls — Catching the Anti-Pattern in CI](#sdlc-controls--catching-the-anti-pattern-in-ci)
+- [Dynamic Verification — Proving Bypass Resistance](#dynamic-verification--proving-bypass-resistance)
+- [Key References](#key-references)
+- [Cross-References](#cross-references)
+- [Summary Checklist](#summary-checklist)
+
 ## The Boolean Gate Vulnerability
 
 The most dangerous pattern AI coding assistants generate for iOS biometric authentication is `LAContext.evaluatePolicy()` used as a standalone authentication gate. This pattern appears in virtually every tutorial, Stack Overflow answer, and AI training corpus — and it is **trivially bypassable**.
@@ -121,26 +151,29 @@ func createBiometricAccessControl() throws -> SecAccessControl {
 func storeSecretWithBiometric(secret: Data, account: String, service: String) throws {
     let accessControl = try createBiometricAccessControl()
 
-    // Delete any existing item first (add-or-update pattern)
-    let deleteQuery: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrAccount as String: account,
-        kSecAttrService as String: service
-    ]
-    SecItemDelete(deleteQuery as CFDictionary)
-
-    let addQuery: [String: Any] = [
+    let baseQuery: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrAccount as String: account,
         kSecAttrService as String: service,
-        kSecValueData as String: secret,
-        kSecAttrAccessControl as String: accessControl,
         kSecAttrSynchronizable as String: kCFBooleanFalse  // Never sync biometric-gated secrets
-        // NOTE: Do NOT set kSecAttrAccessible — it conflicts with kSecAttrAccessControl
     ]
 
+    var addQuery = baseQuery
+    addQuery[kSecValueData as String] = secret
+    addQuery[kSecAttrAccessControl as String] = accessControl
+    // NOTE: Do NOT set kSecAttrAccessible — it conflicts with kSecAttrAccessControl
+
     let status = SecItemAdd(addQuery as CFDictionary, nil)
-    guard status == errSecSuccess else {
+    switch status {
+    case errSecSuccess:
+        return
+    case errSecDuplicateItem:
+        let updateAttrs: [String: Any] = [kSecValueData as String: secret]
+        let updateStatus = SecItemUpdate(baseQuery as CFDictionary, updateAttrs as CFDictionary)
+        guard updateStatus == errSecSuccess else {
+            throw BiometricKeychainError.keychainOperationFailed(status: updateStatus)
+        }
+    default:
         throw BiometricKeychainError.keychainOperationFailed(status: status)
     }
 }
@@ -149,6 +182,8 @@ func storeSecretWithBiometric(secret: Data, account: String, service: String) th
 **Critical detail:** Do NOT set both `kSecAttrAccessible` and `kSecAttrAccessControl` in the same query. They conflict — `SecAccessControl` already encodes the accessibility level. Setting both causes `errSecParam`.
 
 **Critical detail:** Always use `ThisDeviceOnly` accessibility for biometric-gated secrets. The `ThisDeviceOnly` suffix ensures the secret is hardware-bound and excluded from iCloud backups. Syncing biometric-gated secrets across devices expands the attack surface.
+
+**Migration note:** Updating the secret data preserves the existing access control. If you intentionally need to change the `SecAccessControl` policy, use an explicit migration path from `keychain-access-control.md`; do not hide delete/re-add inside the normal save path.
 
 ### Step 3 — Retrieve the Secret (Biometric Prompt Appears Automatically)
 
@@ -222,7 +257,7 @@ let access = SecAccessControlCreateWithFlags(
 )
 ```
 
-**Tradeoff:** Users who change biometrics must re-authenticate via your app's password flow. Detect enrollment changes via `LAContext.evaluatedPolicyDomainState` (see Enrollment Change Detection below) and present graceful re-enrollment.
+A change to the enrolled set invalidates access under `.biometryCurrentSet`. Offer account recovery and re-enrollment. See [Enrollment Change Detection](#enrollment-change-detection).
 
 ### `.biometryAny` — Convenience Features, Moderate Sensitivity
 
@@ -354,42 +389,40 @@ func authenticateWithGracefulDegradation() async throws -> Data {
 
 ## Enrollment Change Detection
 
-When using `.biometryCurrentSet`, detect enrollment changes proactively so your app can guide the user through re-enrollment rather than presenting a cryptic keychain error.
+Store the hash after a successful sign-in. Pass an account-specific key and a defaults store to the monitor. Use the comparison to decide when to offer recovery.
 
 ```swift
-// ✅ Detect biometric enrollment changes via domainState
-class BiometricEnrollmentMonitor {
-    private let domainStateKey = "com.app.biometric.domainState"
+struct BiometricEnrollmentMonitor {
+    private let defaults: UserDefaults
+    private let stateHashKey: String
 
-    /// Call after successful biometric setup to snapshot current enrollment
-    func saveCurrentEnrollment() {
-        let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return }
-
-        // domainState changes whenever biometric enrollment changes
-        if let domainState = context.evaluatedPolicyDomainState {
-            UserDefaults.standard.set(domainState, forKey: domainStateKey)
-        }
+    init(defaults: UserDefaults, stateHashKey: String) {
+        self.defaults = defaults
+        self.stateHashKey = stateHashKey
     }
 
-    /// Call on app launch or before biometric retrieval
-    func hasEnrollmentChanged() -> Bool {
+    func saveCurrentEnrollment() {
         let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
-            return true  // Can't evaluate — treat as changed
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+              let stateHash = context.domainState.biometry.stateHash else {
+            return
         }
+        defaults.set(stateHash, forKey: stateHashKey)
+    }
 
-        guard let currentState = context.evaluatedPolicyDomainState,
-              let savedState = UserDefaults.standard.data(forKey: domainStateKey) else {
-            return true  // No saved state — first run or data cleared
+    func needsVerification() -> Bool {
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+              let currentHash = context.domainState.biometry.stateHash,
+              let savedHash = defaults.data(forKey: stateHashKey) else {
+            return true
         }
-
-        return currentState != savedState
+        return currentHash != savedHash
     }
 }
 ```
 
-**Note:** `evaluatedPolicyDomainState` is an opaque `Data` blob. It changes whenever biometric enrollment changes but reveals no information about the biometrics themselves. Store it in `UserDefaults` (not keychain) since it is not sensitive — it's only used for change detection.
+On iOS 18+, `domainState.biometry.stateHash` is an opaque value. It can change across major OS versions and is `nil` when no biometrics are enrolled. A missing or changed value calls for account verification. Keep the user’s data intact. The Keychain access control enforces access to the credential.
 
 ---
 
@@ -559,7 +592,7 @@ Static code review alone is insufficient. Verification requires dynamic testing:
 5. **ThisDeviceOnly accessibility** — Biometric-gated secrets use `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` or `WhenUnlockedThisDeviceOnly`; never syncable
 6. **Complete error handling** — All `LAError` codes handled: `.biometryNotEnrolled`, `.biometryLockout`, `.biometryNotAvailable`, `.passcodeNotSet`, `.userCancel`, `.userFallback`
 7. **Graceful degradation** — App provides fallback path (passcode or password) when biometrics are unavailable or locked out
-8. **Enrollment change detection** — `evaluatedPolicyDomainState` monitored when using `.biometryCurrentSet`; re-enrollment flow implemented
+8. **Enrollment changes** — Use `domainState.biometry.stateHash` as a recovery hint and offer re-enrollment after account verification.
 9. **Thread safety** — `SecItemCopyMatching` with biometric ACL never runs on `@MainActor`; actor-isolated or dispatched to background queue
 10. **Dynamic verification** — objection/Frida bypass test confirms protected data remains inaccessible when `evaluatePolicy` callback is hooked
 11. **SAST/linting** — CI pipeline includes rule to flag standalone `evaluatePolicy` without corresponding `SecAccessControl` keychain operations

@@ -29,6 +29,7 @@ import Foundation
 
 struct AppDataMigration: ResourcesExportingWithOptions, ResourcesImporting {
     typealias OptionsType = MigrationDefaultSupportedOptions
+    private let importProgress = Progress(totalUnitCount: 100)
 
     // MARK: - Export Properties
 
@@ -77,15 +78,12 @@ struct AppDataMigration: ResourcesExportingWithOptions, ResourcesImporting {
 
     // MARK: - Import
 
-    var resourcesImportProgress: Progress {
-        Progress(totalUnitCount: 100)
-    }
+    var resourcesImportProgress: Progress { importProgress }
 
     func importResources(
         at importedDataURL: URL,
         request: ResourcesImportRequest
     ) async throws {
-        let progress = resourcesImportProgress
         let docs = appContainer.documentsDirectory
         let appSupport = appContainer.applicationSupportDirectory
         let fm = FileManager.default
@@ -98,7 +96,7 @@ struct AppDataMigration: ResourcesExportingWithOptions, ResourcesImporting {
                 to: docs.appending(path: "profile.json")
             )
         }
-        progress.completedUnitCount = 40
+        importProgress.completedUnitCount = 40
 
         // Phase 2: Import settings (20%)
         let settingsSource = importedDataURL.appending(path: "config/settings.json")
@@ -108,7 +106,7 @@ struct AppDataMigration: ResourcesExportingWithOptions, ResourcesImporting {
                 to: appSupport.appending(path: "settings.json")
             )
         }
-        progress.completedUnitCount = 60
+        importProgress.completedUnitCount = 60
 
         // Phase 3: Import media (40%)
         let mediaSource = importedDataURL.appending(path: "media")
@@ -118,7 +116,7 @@ struct AppDataMigration: ResourcesExportingWithOptions, ResourcesImporting {
                 to: docs.appending(path: "media")
             )
         }
-        progress.completedUnitCount = 100
+        importProgress.completedUnitCount = 100
     }
 
     // MARK: - Helpers
@@ -155,6 +153,7 @@ export and `sourceVersion` on import to handle format differences.
 ```swift
 struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
     typealias OptionsType = MigrationDefaultSupportedOptions
+    private let importProgress = Progress(totalUnitCount: 100)
 
     // Current export format version
     var resourcesVersion: String { "3.0" }
@@ -168,7 +167,6 @@ struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
         // Always export in the latest format
         let manifest = ExportManifest(
             version: resourcesVersion,
-            exportDate: Date(),
             fileCount: countExportableFiles()
         )
         let manifestURL = writeManifest(manifest)
@@ -178,10 +176,13 @@ struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
         try await exportCurrentFormatFiles(to: archiver)
     }
 
+    var resourcesImportProgress: Progress { importProgress }
+
     func importResources(
         at importedDataURL: URL,
         request: ResourcesImportRequest
     ) async throws {
+        importProgress.completedUnitCount = 0
         let sourceVersion = request.sourceVersion
 
         switch sourceVersion {
@@ -201,7 +202,14 @@ struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
     private func importV3(from url: URL) async throws {
         // Direct import -- current format
         let docs = appContainer.documentsDirectory
-        try copyContents(from: url, to: docs)
+        let fm = FileManager.default
+        let items = try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+        importProgress.totalUnitCount = Int64(max(items.count, 1))
+        for item in items {
+            try fm.copyItem(at: item, to: docs.appending(path: item.lastPathComponent))
+            importProgress.completedUnitCount += 1
+        }
+        importProgress.completedUnitCount = importProgress.totalUnitCount
     }
 
     private func importV2(from url: URL) async throws {
@@ -210,6 +218,7 @@ struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
         let fm = FileManager.default
 
         let files = try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+        importProgress.totalUnitCount = Int64(max(files.count, 1))
         for file in files {
             let name = file.lastPathComponent
             let destination: URL
@@ -223,7 +232,9 @@ struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
                 withIntermediateDirectories: true
             )
             try fm.copyItem(at: file, to: destination)
+            importProgress.completedUnitCount += 1
         }
+        importProgress.completedUnitCount = importProgress.totalUnitCount
     }
 
     private func importV1(from url: URL) async throws {
@@ -232,7 +243,10 @@ struct VersionedMigration: ResourcesExportingWithOptions, ResourcesImporting {
         guard FileManager.default.fileExists(atPath: archiveURL.path()) else {
             throw MigrationError.missingArchive
         }
-        try await unpackLegacyArchive(at: archiveURL)
+        importProgress.totalUnitCount = 100
+        importProgress.completedUnitCount = 10
+        try await unpackLegacyArchive(at: archiveURL, progress: importProgress)
+        importProgress.completedUnitCount = importProgress.totalUnitCount
     }
 }
 
@@ -397,25 +411,24 @@ touch app group containers. Implement defensive import to handle this.
 
 ```swift
 struct DefensiveMigration: ResourcesImporting {
-    var resourcesImportProgress: Progress {
-        Progress(totalUnitCount: 100)
-    }
+    private let importProgress = Progress(totalUnitCount: 100)
+
+    var resourcesImportProgress: Progress { importProgress }
 
     func importResources(
         at importedDataURL: URL,
         request: ResourcesImportRequest
     ) async throws {
-        let progress = resourcesImportProgress
         let fm = FileManager.default
 
         // Step 1: Clear shared containers before any writes
         clearAppGroupContainers()
-        progress.completedUnitCount = 10
+        importProgress.completedUnitCount = 10
 
         // Step 2: Validate imported data before committing
         let manifest = try loadManifest(from: importedDataURL)
         try validateManifest(manifest, sourceVersion: request.sourceVersion)
-        progress.completedUnitCount = 20
+        importProgress.completedUnitCount = 20
 
         // Step 3: Import with file-level error handling
         let files = try fm.contentsOfDirectory(
@@ -429,17 +442,17 @@ struct DefensiveMigration: ResourcesImporting {
         for file in filesExcludingManifest {
             do {
                 try importFile(file)
-                progress.completedUnitCount += progressPerFile
+                importProgress.completedUnitCount += progressPerFile
             } catch {
-                // Log but continue -- partial import is better than none
-                // for non-critical files
+                // Log optional-file failures only when the app can safely
+                // regenerate or omit that data after launch.
                 if isCriticalFile(file) {
                     throw error  // System clears container on throw
                 }
                 logImportWarning(file: file, error: error)
             }
         }
-        progress.completedUnitCount = 100
+        importProgress.completedUnitCount = 100
     }
 
     private func clearAppGroupContainers() {
@@ -507,6 +520,8 @@ struct MyApp: App {
                 succeeded: false,
                 errorMessage: error.localizedDescription
             )
+        @unknown default:
+            break
         }
 
         MigrationStatus.clearImportStatus()

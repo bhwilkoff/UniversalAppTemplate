@@ -1,11 +1,11 @@
 ---
 name: swiftui-uikit-interop
-description: "Bridges UIKit and SwiftUI by wrapping UIKit views and view controllers in SwiftUI with UIViewRepresentable and UIViewControllerRepresentable, embedding SwiftUI in UIKit with UIHostingController, and coordinating delegate callbacks. Use when integrating camera previews, map views, mail compose, document scanners, PDF renderers, text views with attributed text, or other UIKit-only or third-party UIKit SDK surfaces into a SwiftUI app, or when migrating a UIKit app to SwiftUI incrementally."
+description: "Bridge UIKit and SwiftUI. Use when wrapping UIKit views or controllers in representables, embedding SwiftUI with UIHostingController or UIHostingConfiguration, sharing @Observable state, migrating to UIScene for iOS 27, or adapting layout margins and UIArrangementViewController on iOS 27.1+."
 ---
 
 # SwiftUI-UIKit Interop
 
-Bridge UIKit and SwiftUI in both directions. Wrap UIKit views and view controllers for use in SwiftUI, embed SwiftUI views inside UIKit screens, and synchronize state across the boundary. Targets iOS 26+ with Swift 6.3 patterns; notes backward-compatible to iOS 16 unless stated otherwise.
+Bridge UIKit and SwiftUI in both directions: wrap UIKit views and controllers, embed SwiftUI in UIKit screens, and synchronize state without duplicating lifecycle ownership.
 
 See [references/representable-recipes.md](references/representable-recipes.md) for complete wrapping recipes and [references/hosting-migration.md](references/hosting-migration.md) for UIKit-to-SwiftUI migration patterns.
 
@@ -17,6 +17,8 @@ See [references/representable-recipes.md](references/representable-recipes.md) f
 - [UIHostingController](#uihostingcontroller)
 - [Sizing and Layout](#sizing-and-layout)
 - [State Synchronization Patterns](#state-synchronization-patterns)
+- [UIKit Automatic Observation Tracking](#uikit-automatic-observation-tracking)
+- [iOS 27 UIKit Interop and Lifecycle Changes](#ios-27-uikit-interop-and-lifecycle-changes)
 - [Sendable Considerations](#sendable-considerations)
 - [Common Mistakes](#common-mistakes)
 - [Review Checklist](#review-checklist)
@@ -62,7 +64,7 @@ struct WrappedTextView: UIViewRepresentable {
 | `dismantleUIView(_:coordinator:)` | When the representable is removed from the view tree. | Clean up observers, timers, subscriptions. |
 | `sizeThatFits(_:uiView:context:)` | During layout, when SwiftUI needs the view's ideal size. iOS 16+. | Return a custom size proposal. |
 
-**Why `updateUIView` is the most important method:** SwiftUI calls it every time any `@Binding`, `@State`, `@Environment`, or `@Observable` property read by the representable changes. All state synchronization from SwiftUI to UIKit happens here. If you skip a property, the UIKit view will fall out of sync.
+Treat `updateUIView` as repeatable. Apply changed values and preserve UIKit state such as the current selection.
 
 ### Optional: dismantleUIView
 
@@ -171,6 +173,8 @@ struct SearchBarView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UISearchBar, context: Context) {
+        context.coordinator.parent = self
+
         if uiView.text != text {
             uiView.text = text
         }
@@ -195,9 +199,9 @@ struct SearchBarView: UIViewRepresentable {
 
 ### Key Rules
 
-1. **Set the delegate in `makeUIView`/`makeUIViewController`, never in `updateUIView`.** The update method runs on every state change -- setting the delegate there causes redundant assignment and can trigger unexpected side effects.
+1. **Set the delegate in `makeUIView`/`makeUIViewController`, never in `updateUIView`.** The update method can run many times for state changes affecting the represented view -- setting the delegate there causes redundant assignment and can trigger unexpected side effects.
 
-2. **The coordinator's `parent` property is updated automatically.** SwiftUI updates the coordinator's reference to the latest representable struct value before each call to `updateUIView`. This means the coordinator always sees current `@Binding` values through `parent`.
+2. **Refresh copied parent state yourself.** If the coordinator stores the representable in a `var parent`, assign `context.coordinator.parent = self` at the start of `updateUIView` or `updateUIViewController`. Bindings still point at their source of truth, but closures and non-binding values are copied into the coordinator.
 
 3. **Use `[weak coordinator]` in closures** to avoid retain cycles between the coordinator and UIKit objects that capture it.
 
@@ -283,6 +287,10 @@ func collectionView(
 
 UIKit views wrapped in `UIViewRepresentable` communicate their natural size to SwiftUI through `intrinsicContentSize`. SwiftUI respects this during layout unless overridden by `frame()` or `fixedSize()`.
 
+### SwiftUI-Owned Geometry
+
+SwiftUI owns the represented view's `center`, `bounds`, `frame`, and `transform`. Do not set those properties directly on the `uiView` in `makeUIView` or `updateUIView`. Use `sizeThatFits`, intrinsic content size, SwiftUI layout modifiers, or layout code inside a custom UIKit subview for internal sublayers.
+
 ### fixedSize() and frame() Interactions
 
 | SwiftUI Modifier | Effect on Representable |
@@ -298,7 +306,7 @@ When embedding `UIHostingController` as a child, pin its view with constraints. 
 
 ## State Synchronization Patterns
 
-### @Binding: Two-Way Sync (SwiftUI <-> UIKit)
+### `@Binding`: Two-Way Sync (SwiftUI <-> UIKit)
 
 Use `@Binding` when both sides read and write the same value. The coordinator writes to `parent.bindingProperty` in delegate callbacks; `updateUIView` reads the binding and pushes it into the UIKit view.
 
@@ -340,7 +348,7 @@ func updateUIView(_ uiView: UITextView, context: Context) {
 
 ### Avoiding Update Loops
 
-`updateUIView` is called whenever SwiftUI state changes -- including changes triggered by the coordinator writing to a `@Binding`. Guard against redundant updates to prevent infinite loops:
+`updateUIView` is called when SwiftUI has new state for the represented view -- including changes triggered by the coordinator writing to a `@Binding`. Guard against redundant updates to prevent infinite loops:
 
 ```swift
 func updateUIView(_ uiView: UITextView, context: Context) {
@@ -353,56 +361,47 @@ func updateUIView(_ uiView: UITextView, context: Context) {
 
 Without the guard, setting `uiView.text` may trigger the delegate's `textViewDidChange`, which writes to `parent.text`, which triggers `updateUIView` again.
 
+## UIKit Automatic Observation Tracking
+
+Read shared `@Observable` state in a tracked hook. On iOS 26+, update
+non-layout properties in `updateProperties()`, geometry in layout hooks and
+cells in configuration handlers. On iOS 27+, compositional layout section
+providers track observed reads too.
+
+For iOS 18 enable `UIObservationTrackingEnabled`. On iOS 17 re-register
+one-shot `withObservationTracking` or keep explicit callbacks. See
+[automatic observation in UIKit](references/hosting-migration.md#automatic-observation-tracking-in-uikit)
+for a shared model example.
+
+## iOS 27 UIKit Interop and Lifecycle Changes
+
+Apps built with the iOS 27 SDK need a `UIScene` lifecycle to launch on iOS 27.
+Presented controllers inherit traits along the superview chain. On iOS 27.1+,
+plain `UIView` margins default to zero. Set `preservesSuperviewLayoutMargins`
+when a child should inherit its parent’s margins.
+
+For `UIArrangementViewController`, hinge and bar placement on iOS 27.1+, or
+custom bar-button sizing under Liquid Glass, check the
+[UIKit migration notes](references/hosting-migration.md#7-ios-27-uikit-interop-and-lifecycle-notes).
+
 ## Sendable Considerations
 
-UIKit delegate protocols are not `Sendable`. When the coordinator conforms to a UIKit delegate, it inherits main-actor isolation from UIKit. Mark coordinators `@MainActor` or use `nonisolated` only for methods that truly do not touch UIKit state. In Swift 6 strict concurrency:
-
-```swift
-@MainActor
-final class Coordinator: NSObject, UISearchBarDelegate {
-    var parent: SearchBarView
-    init(_ parent: SearchBarView) { self.parent = parent }
-    // Delegate methods are main-actor-isolated -- safe to access UIKit and @Binding.
-}
-```
-
-If passing closures across isolation boundaries, ensure they are `@Sendable` or captured on the correct actor.
+Read the delegate protocol’s isolation annotations. Keep UI changes on
+`@MainActor`. For a nonisolated callback, extract a Sendable value and pass
+it to a main-actor method. Avoid passing the UIKit object across actors.
 
 ## Common Mistakes
 
-### DO / DON'T
-
-**DON'T:** Create the UIKit view in `updateUIView`.
-**DO:** Create the view once in `makeUIView`; only configure/update it in `updateUIView`.
-*Why:* `updateUIView` runs on every state change. Creating a new view each time destroys all UIKit state (selection, scroll position, first responder) and leaks memory.
-
-**DON'T:** Set delegates in `updateUIView`.
-**DO:** Set delegates in `makeUIView`/`makeUIViewController` only.
-*Why:* Redundant delegate assignment on every update can reset internal delegate state in UIKit views like `WKWebView` or `MKMapView`.
-
-**DON'T:** Hold strong references to the Coordinator from closures.
-**DO:** Use `[weak coordinator]` in closures.
-*Why:* UIKit objects often store closures (completion handlers, action blocks). A strong reference to the coordinator that holds a reference to the UIKit view creates a retain cycle.
-
-**DON'T:** Forget to call `parent.dismiss()` or completion handlers.
-**DO:** Use the coordinator to track dismissal and invoke `parent.dismiss()` in all delegate exit paths.
-*Why:* Modal controllers presented by SwiftUI (via `.sheet`) need their dismiss binding toggled, or the sheet state becomes inconsistent.
-
-**DON'T:** Ignore `dismantleUIView` for views that hold observers or timers.
-**DO:** Clean up `NotificationCenter` observers, `Combine` subscriptions, and `Timer` instances in `dismantleUIView`.
-*Why:* Without cleanup, observers and timers continue firing after the view is removed, causing crashes or stale state updates.
-
-**DON'T:** Force `UIHostingController`'s view to fill the parent without proper constraints.
-**DO:** Use Auto Layout constraints or `sizingOptions` for proper embedding.
-*Why:* Setting `frame` manually breaks adaptive layout, trait propagation, and safe area handling.
-
-**DON'T:** Try to use `@State` in the Coordinator -- it is not a `View`.
-**DO:** Use regular stored properties on the Coordinator and communicate to SwiftUI via `parent`'s `@Binding` properties.
-*Why:* `@State` only works inside `View` conformances. Using it on a class has no effect.
-
-**DON'T:** Skip the `addChild`/`didMove(toParent:)` dance when embedding `UIHostingController`.
-**DO:** Always call `addChild(_:)`, add the view to the hierarchy, then call `didMove(toParent:)`.
-*Why:* Skipping containment causes viewWillAppear/viewDidAppear to never fire, breaks trait collection propagation, and causes visual glitches.
+| Mistake | Fix |
+|---|---|
+| UIKit object or delegate recreated in `update*` | Create once in `make*`; update only changed state. |
+| Represented frame/bounds/transform mutated directly | Let SwiftUI size it; use intrinsic size, `sizeThatFits`, modifiers, or internal layout. |
+| Coordinator retained by UIKit closures | Capture it weakly and keep one lifecycle owner. |
+| Picker/controller exit path misses dismissal or completion | Route every delegate exit through one coordinator cleanup path. |
+| Observers, timers, or subscriptions outlive the view | Remove/cancel them in `dismantle*`. |
+| Hosting controller uses manual frame without containment | Use Auto Layout and `addChild`/`didMove(toParent:)`. |
+| `@State` used inside a coordinator | Use stored properties and communicate through bindings/callbacks. |
+| `withObservationTracking` is polled manually | Use UIKit automatic observation hooks where available or explicit invalidation on older targets. |
 
 ## Review Checklist
 
@@ -414,15 +413,19 @@ If passing closures across isolation boundaries, ensure they are `@Sendable` or 
 - [ ] No retain cycles between coordinator and closures (`[weak coordinator]`)
 - [ ] `UIHostingController` properly added as child (`addChild` + `didMove(toParent:)`)
 - [ ] Sizing strategy chosen (`intrinsicContentSize` vs fixed `frame` vs `sizeThatFits`)
+- [ ] Represented view geometry left to SwiftUI (`frame`, `bounds`, `center`, `transform` not mutated directly)
 - [ ] Environment values read in `updateUIView` via `context.environment` where needed
+- [ ] UIKit `@Observable` reads use automatic tracking hooks on iOS 18+/26+ (and compositional layout section providers on iOS 27.0+) instead of polling, with iOS 17 limited to manual one-shot reads
+- [ ] iOS 27+ apps use the UIKit `UIScene` lifecycle, and subviews needing view-controller margins on iOS 27.1+ set `preservesSuperviewLayoutMargins = true`
 - [ ] Coordinator marked `@MainActor` for strict concurrency
 - [ ] Modal controllers dismiss in all delegate exit paths (success, cancel, error)
 - [ ] `UIHostingConfiguration` used for collection/table view cells instead of manual hosting (iOS 16+)
 
 ## References
 
-- Wrapping recipes: [references/representable-recipes.md](references/representable-recipes.md)
-- Migration patterns: [references/hosting-migration.md](references/hosting-migration.md)
+- [Wrap maps, cameras, text views, pickers and system sheets](references/representable-recipes.md)
+- [Migrate hosted screens, navigation, scene lifecycles and layout margins](references/hosting-migration.md)
 - Apple docs: [UIViewRepresentable](https://sosumi.ai/documentation/swiftui/UIViewRepresentable)
 - Apple docs: [UIViewControllerRepresentable](https://sosumi.ai/documentation/swiftui/UIViewControllerRepresentable)
 - Apple docs: [UIHostingController](https://sosumi.ai/documentation/swiftui/UIHostingController)
+- Apple documentation for [UICollectionViewCompositionalLayoutSectionProvider](https://sosumi.ai/documentation/uikit/uicollectionviewcompositionallayoutsectionprovider), [UIArrangementViewController](https://sosumi.ai/documentation/uikit/uiarrangementviewcontroller), and [Transitioning to the UIKit scene-based life cycle](https://sosumi.ai/documentation/uikit/transitioning-to-the-uikit-scene-based-life-cycle)

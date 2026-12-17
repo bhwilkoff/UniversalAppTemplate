@@ -1,18 +1,22 @@
 ---
 name: carplay
-description: "Build CarPlay-enabled apps using the CarPlay framework. Use when creating navigation, audio, communication, EV charging, parking, or food ordering apps for the car display, working with CPTemplateApplicationScene, CPListTemplate, CPMapTemplate, CPNowPlayingTemplate, configuring CarPlay entitlements, or integrating with CarPlay Simulator for testing."
+description: "Build CarPlay-enabled apps using the CarPlay framework. Use when creating navigation, audio, communication, EV charging, parking, or food ordering apps for the car display, working with CPTemplateApplicationScene, CPInterfaceController template hierarchies, CPListTemplate, CPMapTemplate, CPNowPlayingTemplate, configuring CarPlay entitlements, or integrating with CarPlay Simulator for testing."
 ---
 
 # CarPlay
 
-Build apps that display on the vehicle's CarPlay screen using the CarPlay
-framework's template-based UI system. Covers scene lifecycle, template
-types, navigation guidance, audio playback, communication, point-of-interest
-categories, entitlement setup, and simulator testing.
-Targets Swift 6.3 / iOS 26+.
+Build category-entitled, template-based CarPlay apps for the vehicle display.
+Examples use Swift 6.4 and target iOS 26 or later.
 
 See [references/carplay-patterns.md](references/carplay-patterns.md) for extended patterns including full
 navigation sessions, dashboard scenes, and advanced template composition.
+
+Scope boundary: full CarPlay framework apps use category entitlements,
+`CPTemplateApplicationScene`, `CPTemplateApplicationSceneDelegate`,
+`CPInterfaceController`, and system `CPTemplate` navigation. CarPlay-visible
+WidgetKit widgets and ActivityKit Live Activities are separate system
+experiences; route their implementation to those domains while keeping
+CarPlay-specific validation here.
 
 ## Contents
 
@@ -30,9 +34,9 @@ navigation sessions, dashboard scenes, and advanced template composition.
 
 ## Entitlements and Setup
 
-CarPlay requires a category-specific entitlement granted by Apple. Request it
-at [developer.apple.com/contact/carplay](https://developer.apple.com/contact/carplay)
-and agree to the CarPlay Entitlement Addendum.
+Request the category-specific entitlement from
+[Apple's CarPlay entitlement form](https://developer.apple.com/contact/carplay),
+accept the addendum, then provision the approved category key below.
 
 ### Entitlement Keys by Category
 
@@ -59,7 +63,7 @@ and agree to the CarPlay Entitlement Addendum.
 |---|---|
 | `CPTemplateApplicationScene` | UIScene subclass for the CarPlay display |
 | `CPTemplateApplicationSceneDelegate` | Scene connect/disconnect lifecycle |
-| `CPInterfaceController` | Manages the template navigation hierarchy |
+| `CPInterfaceController` | CarPlay-provided controller for setting the root template and pushing, presenting, or popping templates |
 | `CPTemplate` | Abstract base for all CarPlay templates |
 | `CPSessionConfiguration` | Vehicle display limits and content style |
 
@@ -212,39 +216,23 @@ template must be a `CPMapTemplate`.
 
 ### Trip Preview and Route Selection
 
-```swift
-let routeChoice = CPRouteChoice(
-    summaryVariants: ["Fastest Route", "Fast"],
-    additionalInformationVariants: ["Via Highway 101"],
-    selectionSummaryVariants: ["25 min"]
-)
-let trip = CPTrip(origin: origin, destination: destination,
-                  routeChoices: [routeChoice])
-mapTemplate.showTripPreviews([trip], textConfiguration: nil)
-```
+Use `MKMapItem(location:address:)` for a known location. From iOS 26.4,
+wrap each endpoint in `CPNavigationWaypoint` and build `CPTrip` with
+`originWaypoint` and `destinationWaypoint`. On iOS 27, pass estimates into
+`CPRouteChoice` for route comparison. For localized labels, use the waypoint's
+`nameVariants` and `addressVariants` in preference order.
+
+See [the navigation session example](references/carplay-patterns.md#full-navigation-session-lifecycle)
+for the iOS 26.0–26.3 fallback, preview, and updates.
 
 ### Starting a Navigation Session
 
-```swift
-extension CarPlaySceneDelegate: CPMapTemplateDelegate {
-    func mapTemplate(_ mapTemplate: CPMapTemplate,
-                     startedTrip trip: CPTrip,
-                     using routeChoice: CPRouteChoice) {
-        let session = mapTemplate.startNavigationSession(for: trip)
-        session.pauseTrip(for: .loading, description: "Calculating route...")
-
-        let maneuver = CPManeuver()
-        maneuver.instructionVariants = ["Turn right onto Main St"]
-        maneuver.symbolImage = UIImage(systemName: "arrow.turn.up.right")
-        session.upcomingManeuvers = [maneuver]
-
-        let estimates = CPTravelEstimates(
-            distanceRemaining: Measurement(value: 5.2, unit: .miles),
-            timeRemaining: 900)
-        session.updateEstimates(estimates, for: maneuver)
-    }
-}
-```
+In `mapTemplate(_:startedTrip:using:)`, resolve the selected route choice,
+call `startNavigationSession(for:)` and retain the session. If calculations
+are pending, pause with `.loading`. Call `add(_:)` before assigning
+`upcomingManeuvers`, keep at least one maneuver visible during guidance,
+and update its estimates as the vehicle moves. Finish or cancel the session
+when guidance ends.
 
 ### Map Buttons
 
@@ -281,11 +269,13 @@ extension CarPlaySceneDelegate: CPSearchTemplateDelegate {
 
 Audio apps use `com.apple.developer.carplay-audio`. They display browsable
 content in lists and use `CPNowPlayingTemplate` for playback controls.
+`CPInformationTemplate` is not available to audio-entitled apps.
 
 ### Now Playing Template
 
-`CPNowPlayingTemplate` is a shared singleton. It reads metadata from
-`MPNowPlayingInfoCenter`. Do not instantiate a new one.
+Use `CPNowPlayingTemplate.shared`. Keep the player’s automatic metadata or
+choose one custom publisher. Use `nowplaying` for `MediaSession` on iOS 27+
+and `MPNowPlayingInfoCenter` on iOS 26. Never mix both for local playback.
 
 ```swift
 let nowPlaying = CPNowPlayingTemplate.shared
@@ -300,7 +290,8 @@ nowPlaying.add(self) // Register as CPNowPlayingTemplateObserver
 
 ### Siri Assistant Cell
 
-Audio apps supporting `INPlayMediaIntent` can show an assistant cell.
+Pair `.playMedia` with `INPlayMediaIntent` in the CarPlay assistant cell.
+For general Siri playback on iOS 27+, use `mediaintents` and `AudioSearch`.
 Communication apps use `INStartCallIntent` with `.startCall`.
 
 ```swift
@@ -317,17 +308,23 @@ let listTemplate = CPListTemplate(
 Communication apps use `com.apple.developer.carplay-communication`.
 They display message lists and contacts, and support `INStartCallIntent`
 for Siri-initiated calls.
+`CPMessageListItem` has no app-provided selection handler. When selected,
+CarPlay invokes Siri compose, read, or reply behavior based on the item's
+phone/email, unread state, or existing conversation configuration.
 
 ```swift
+let leading = CPMessageListItemLeadingConfiguration(
+    leadingItem: .star, leadingImage: nil, unread: true)
+let trailing = CPMessageListItemTrailingConfiguration(
+    trailingItem: .none, trailingImage: nil)
+
 let message = CPMessageListItem(
     conversationIdentifier: "conv-123",
-    text: "Meeting at 3pm",
-    leadingConfiguration: CPMessageListItem.LeadingConfiguration(
-        leadingItem: .init(text: "Jane", textStyle: .abbreviated),
-        unread: true),
-    trailingConfiguration: CPMessageListItem.TrailingConfiguration(
-        trailingItem: .init(text: "2:45 PM")),
-    trailingText: nil, trailingImage: nil)
+    text: "Jane",
+    leadingConfiguration: leading,
+    trailingConfiguration: trailing,
+    detailText: "Meeting at 3pm",
+    trailingText: "2:45 PM")
 
 let messageList = CPListTemplate(title: "Messages",
                                  sections: [CPListSection(items: [message])])
@@ -337,14 +334,15 @@ let messageList = CPListTemplate(title: "Messages",
 
 EV charging, parking, and food ordering apps use `CPPointOfInterestTemplate`
 and `CPInformationTemplate` to display locations and details.
+`CPPointOfInterestTemplate` displays a maximum of 12 points of interest.
 
 ### CPPointOfInterestTemplate
 
 ```swift
 let poi = CPPointOfInterest(
-    location: MKMapItem(placemark: MKPlacemark(
-        coordinate: CLLocationCoordinate2D(latitude: 37.7749,
-                                           longitude: -122.4194))),
+    location: MKMapItem(
+        location: CLLocation(latitude: 37.7749, longitude: -122.4194),
+        address: nil),
     title: "SuperCharger Station", subtitle: "4 available",
     summary: "150 kW DC fast charging",
     detailTitle: "SuperCharger Station", detailSubtitle: "$0.28/kWh",
@@ -377,27 +375,25 @@ let infoTemplate = CPInformationTemplate(
 
 ## Testing with CarPlay Simulator
 
-1. Build and run in Xcode with the iOS simulator.
-2. Choose I/O > External Displays > CarPlay.
-
-Default window: 800x480 at @2x. Enable extra options for navigation apps:
-
-```bash
-defaults write com.apple.iphonesimulator CarPlayExtraOptions -bool YES
-```
+For iOS 27, build and run on a USB-connected iPhone. Select that iPhone
+in Device Hub, then choose **Device > CarPlay Simulator**. Xcode 27.2
+requires USB for this feature. A simulated iPhone cannot host the session.
+If the app is missing, verify its CarPlay entitlement, provisioning profile
+and scene manifest. Exercise multiple window sizes and display scales.
 
 ### Recommended Test Configurations
 
 | Configuration | Pixels | Scale |
 |---|---|---|
-| Minimum | 748 x 456 | @2x |
-| Portrait | 768 x 1024 | @2x |
-| Standard | 800 x 480 | @2x |
+| Minimum | 748 x 456 | `@2x` |
+| Portrait | 768 x 1024 | `@2x` |
+| Standard | 800 x 480 | `@2x` |
 | High-resolution | 1920 x 720 | @3x |
 
-Simulator cannot test locked-iPhone behavior, Siri, audio coexistence with
-car radio, or physical input hardware (knobs, touch pads). Test on a real
-CarPlay-capable vehicle or aftermarket head unit when possible.
+Verify locked-iPhone behavior, Siri, radio coexistence and physical inputs
+on a vehicle or aftermarket head unit.
+Design primary CarPlay flows so they do not require iPhone input while
+CarPlay is active.
 
 ## Common Mistakes
 
@@ -422,6 +418,17 @@ Use `setRootTemplate(_:animated:completion:)`.
 
 Use `CPNowPlayingTemplate.shared`. Creating a new instance causes issues.
 
+### DON'T: Add handlers to CPMessageListItem
+
+`CPMessageListItem` is Siri-managed, unlike `CPListItem`. Do not set
+`message.handler`; use the item configuration and `userInfo` for context.
+
+### DON'T: Treat widgets as CarPlay template apps
+
+CarPlay-visible widgets and Live Activities belong to WidgetKit and
+ActivityKit. Use this skill for category-entitled CarPlay template app scenes
+and for validating those surfaces in the car context.
+
 ### DON'T: Ignore vehicle display limits
 
 Check `CPSessionConfiguration.limitedUserInterfaces` and respect
@@ -443,6 +450,8 @@ Failure leaves the list in a loading state.
 - [ ] Interface controller and window references cleared on disconnect
 - [ ] `CPTabBarTemplate` only used as root, never pushed
 - [ ] `CPNowPlayingTemplate.shared` used, not a new instance
+- [ ] Communication rows use `CPMessageListItem` without custom handlers
+- [ ] WidgetKit/ActivityKit surfaces routed outside CarPlay template app code
 - [ ] `maximumItemCount`/`maximumSectionCount` checked before populating lists
 - [ ] `CPListItem.handler` calls completion in every path
 - [ ] Map-only content in `CPWindow` root view controller (navigation apps)
@@ -461,7 +470,9 @@ Failure leaves the list in a loading state.
 - [CPNowPlayingTemplate](https://sosumi.ai/documentation/carplay/cpnowplayingtemplate)
 - [CPPointOfInterestTemplate](https://sosumi.ai/documentation/carplay/cppointofinteresttemplate)
 - [CPNavigationSession](https://sosumi.ai/documentation/carplay/cpnavigationsession)
-- [Requesting CarPlay Entitlements](https://sosumi.ai/documentation/carplay/requesting-carplay-entitlements)
-- [Displaying Content in CarPlay](https://sosumi.ai/documentation/carplay/displaying-content-in-carplay)
-- [Using the CarPlay Simulator](https://sosumi.ai/documentation/carplay/using-the-carplay-simulator)
+- [Navigation waypoints](https://sosumi.ai/documentation/carplay/cpnavigationwaypoint)
+- [Route choices](https://sosumi.ai/documentation/carplay/cproutechoice)
+- [Preparing your iOS app for CarPlay development](https://sosumi.ai/documentation/carplay/preparing-your-ios-app-for-carplay-development)
+- [Building your app’s initial CarPlay interface](https://sosumi.ai/documentation/carplay/building-your-apps-initial-carplay-interface)
+- [Testing your app in CarPlay Simulator](https://sosumi.ai/documentation/carplay/testing-your-app-in-carplay-simulator)
 - [CarPlay HIG](https://sosumi.ai/design/human-interface-guidelines/carplay)

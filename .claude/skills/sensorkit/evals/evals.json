@@ -1,0 +1,53 @@
+{
+  "skill_name": "sensorkit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Draft a setup checklist for an approved sleep research app that uses SensorKit ambient light, keyboard metrics, wrist temperature, ECG, and PPG. Include entitlement values, Info.plist usage-detail keys, authorization flow, and fetch timing constraints.",
+      "expected_output": "A SensorKit setup checklist grounded in Apple requirements for approved research studies, with correct entitlement and Info.plist details and the 24-hour hold.",
+      "files": [],
+      "expectations": [
+        "States that SensorKit requires an Apple-approved research study and the com.apple.developer.sensorkit.reader.allow entitlement.",
+        "Includes ECG and PPG entitlement values and their NSSensorKitUsageDetail dictionaries.",
+        "Mentions NSSensorKitUsageDescription, NSSensorKitPrivacyPolicyURL, and per-sensor NSSensorKitUsageDetail entries.",
+        "Explains requestAuthorization, per-sensor user approval, and the 24-hour holding period before fetch results are available."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review this iOS 26 SRSensorReaderDelegate fetch handler design for sample-type mistakes. It casts accelerometer to CMAccelerometerData, rotation rate to CMGyroData, wristTemperature to SRWristTemperature, ECG to SRElectrocardiogramSample, and PPG to SRPhotoplethysmogramSample. Return corrected sample shapes and the delegate callbacks to implement for fetching, device discovery failure, and stopping recording.",
+      "expected_output": "A correction note that identifies the wrong casts and names the required SRSensorReaderDelegate callbacks.",
+      "files": [],
+      "expectations": [
+        "Corrects accelerometer and rotation rate to recorded CoreMotion sample arrays.",
+        "Corrects wrist temperature to SRWristTemperatureSession, with contained SRWristTemperature readings.",
+        "Corrects ECG and PPG to arrays of SRElectrocardiogramSample and SRPhotoplethysmogramSample.",
+        "Includes stopRecordingFailedWithError, fetchDevicesDidFailWithError, didFetchResult, didCompleteFetch, and fetching failed callbacks."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "A fitness app without a research study wants live step counts, workout heart-rate summaries, and an Apple Watch motion interaction. Explain whether SensorKit is the right framework and where each responsibility should be routed.",
+      "expected_output": "A boundary memo that refuses to use SensorKit for ordinary fitness features and routes work to CoreMotion and HealthKit.",
+      "files": [],
+      "expectations": [
+        "Says SensorKit is not appropriate without an Apple-approved research study and entitlement.",
+        "Routes live steps and motion interaction work to CoreMotion.",
+        "Routes workout and heart-rate record handling to HealthKit.",
+        "Avoids giving SensorKit implementation steps for the non-research fitness app."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Our approved study still supports iOS 26. How should we move the ambient light import to iOS 27? The current fetch passes wall-clock seconds directly, asks for the last hour and treats a successfully opened stream as a successful import. Participants may delete readings.",
+      "expected_output": "A versioned SensorKit import plan covering typed authorization, device selection, a valid time window, failure handling and deletion reconciliation.",
+      "files": [],
+      "expectations": [
+        "Uses SRAuthorizationStatus.requestAuthorization(for:) and an authorized SRReader on iOS 27+, retaining the iOS 26 reader and delegate path.",
+        "Uses SensorKit time or an explicit conversion and ends the request outside the 24-hour holding period.",
+        "Selects a device, handles a throwing samples(matching:) sequence and checks the individual sample Result.",
+        "Reconciles deletionRecords(matching:) for the same sensor and device before advancing a durable checkpoint."
+      ]
+    }
+  ]
+}

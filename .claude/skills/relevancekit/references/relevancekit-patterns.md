@@ -7,6 +7,7 @@ guidance.
 ## Contents
 
 - [Complete Relevant Widget Example](#complete-relevant-widget-example)
+- [Boundary Routing Cheat Sheet](#boundary-routing-cheat-sheet)
 - [Complete Timeline Provider Relevance Example](#complete-timeline-provider-relevance-example)
 - [RelevanceEntry Patterns](#relevanceentry-patterns)
 - [Permission Handling](#permission-handling)
@@ -18,6 +19,26 @@ guidance.
 - [Point-of-Interest Categories](#point-of-interest-categories)
 - [Updating Relevance Outside the Timeline](#updating-relevance-outside-the-timeline)
 - [Testing Tips](#testing-tips)
+
+---
+
+## Boundary Routing Cheat Sheet
+
+Relevant widget plumbing lives in WidgetKit, but it belongs in this skill only
+when it exposes watchOS Smart Stack relevance clues.
+
+- Keep `RelevantContext`, `WidgetRelevance`, `WidgetRelevanceAttribute`,
+  provider `relevance()`, `RelevantIntentManager`, and relevant-widget
+  handoffs in RelevanceKit scope.
+- Route general widget timelines, rendering, families, reload budgets, APNs
+  widget push updates, Live Activities, and widget Controls to WidgetKit.
+- Route `HKWorkoutSession`, `HKLiveWorkoutBuilder`, `HKWorkoutRoute`, HealthKit
+  queries, activity-ring data, sleep analysis data, and authorization flows to
+  HealthKit.
+- Route `MKLocalSearch`, `MKLocalSearchCompleter`, `MKDirections`,
+  `CLGeocoder`, `CLLocationManager`, regions, geofencing, and place lookup to
+  MapKit/CoreLocation. Use their outputs only as inputs to
+  `RelevantContext.location(...)`.
 
 ---
 
@@ -35,6 +56,7 @@ import AppIntents
 
 // MARK: - Entry
 
+@available(watchOS 26.0, *)
 struct MeetingRelevanceEntry: RelevanceEntry {
     let title: String
     let time: Date
@@ -59,8 +81,8 @@ struct MeetingRelevanceEntry: RelevanceEntry {
 // MARK: - Configuration Intent
 
 struct MeetingWidgetIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Meeting"
-    static var description: IntentDescription = "Shows an upcoming meeting."
+    static let title: LocalizedStringResource = "Meeting"
+    static let description: IntentDescription? = "Shows an upcoming meeting."
 
     @Parameter(title: "Meeting ID")
     var meetingID: String
@@ -73,6 +95,7 @@ struct MeetingWidgetIntent: WidgetConfigurationIntent {
 
 // MARK: - Provider
 
+@available(watchOS 26.0, *)
 struct MeetingRelevanceProvider: RelevanceEntriesProvider {
     typealias Configuration = MeetingWidgetIntent
     typealias Entry = MeetingRelevanceEntry
@@ -80,11 +103,12 @@ struct MeetingRelevanceProvider: RelevanceEntriesProvider {
     func relevance() async -> WidgetRelevance<MeetingWidgetIntent> {
         let meetings = await MeetingStore.shared.upcomingMeetings()
 
-        let attributes = meetings.map { meeting in
-            // Show the widget 15 minutes before through the meeting end
+        let upcoming = meetings.filter { $0.startDate <= $0.endDate }
+        let attributes = upcoming.map { meeting in
+            let reminder = meeting.startDate.addingTimeInterval(-900)
             let context = RelevantContext.date(
-                from: meeting.startDate.addingTimeInterval(-900),
-                to: meeting.endDate
+                range: reminder...meeting.endDate,
+                kind: .scheduled
             )
             return WidgetRelevanceAttribute(
                 configuration: MeetingWidgetIntent(meetingID: meeting.id),
@@ -123,7 +147,7 @@ struct MeetingRelevanceProvider: RelevanceEntriesProvider {
 
 // MARK: - Widget
 
-@available(watchOS 26, *)
+@available(watchOS 26.0, *)
 struct MeetingRelevantWidget: Widget {
     let kind = "com.example.meeting-relevant"
 
@@ -142,6 +166,7 @@ struct MeetingRelevantWidget: Widget {
 
 // MARK: - View
 
+@available(watchOS 26.0, *)
 struct MeetingWidgetView: View {
     let entry: MeetingRelevanceEntry
 
@@ -185,8 +210,8 @@ struct TaskEntry: TimelineEntry {
 }
 
 struct TaskWidgetIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Task"
-    static var description: IntentDescription = "Shows a task."
+    static let title: LocalizedStringResource = "Task"
+    static let description: IntentDescription? = "Shows a task."
 
     @Parameter(title: "Task ID")
     var taskID: String
@@ -243,7 +268,7 @@ struct TaskTimelineProvider: AppIntentTimelineProvider {
         return WidgetRelevance(attributes)
     }
 
-    private func updateTaskRelevantIntents() async {
+    private nonisolated func updateTaskRelevantIntents() async {
         let tasks = await TaskStore.shared.dueSoonTasks()
 
         let intents = tasks.map { task in
@@ -265,11 +290,13 @@ struct TaskTimelineProvider: AppIntentTimelineProvider {
 ## RelevanceEntry Patterns
 
 `RelevanceEntry` conforms to `Sendable`. Keep entries lightweight -- they carry
-only the data needed to render the view.
+only the data needed to render the view. Types that conform to `RelevanceEntry`
+are watchOS 26.0+.
 
 ### Minimal Entry
 
 ```swift
+@available(watchOS 26.0, *)
 struct SimpleRelevanceEntry: RelevanceEntry {
     let value: String
 }
@@ -278,6 +305,7 @@ struct SimpleRelevanceEntry: RelevanceEntry {
 ### Entry with Placeholder Support
 
 ```swift
+@available(watchOS 26.0, *)
 struct WeatherRelevanceEntry: RelevanceEntry {
     let temperature: String
     let condition: String
@@ -294,6 +322,7 @@ struct WeatherRelevanceEntry: RelevanceEntry {
 ### Entry with Optional Data
 
 ```swift
+@available(watchOS 26.0, *)
 struct FlightRelevanceEntry: RelevanceEntry {
     let flightNumber: String?
     let departureTime: Date?
@@ -313,10 +342,13 @@ struct FlightRelevanceEntry: RelevanceEntry {
 
 ## Permission Handling
 
-Location, fitness, and sleep clues require permission in both the app target
-and the widget extension target.
+Location, fitness, and sleep clues require target-specific setup. Keep location
+authorization in the containing app, then declare widget location usage in the
+extension. For HealthKit-based fitness and sleep clues, enable HealthKit and
+request the exact read types in the app and widget extension target that
+provides relevance.
 
-### Requesting Location in the Widget Extension
+### Location Setup
 
 Add `NSWidgetWantsLocation` to the widget extension's Info.plist:
 
@@ -325,17 +357,30 @@ Add `NSWidgetWantsLocation` to the widget extension's Info.plist:
 <true/>
 ```
 
-Also add the appropriate location usage descriptions:
+Add the appropriate location purpose strings to the containing app's Info.plist,
+and have the app request location authorization before the widget relies on
+location clues:
 
 ```xml
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Shows relevant widgets based on your location.</string>
 ```
 
+In widget code, check whether the person extended app location authorization to
+the widget:
+
+```swift
+let manager = CLLocationManager()
+let canUseLocationInWidget = manager.isAuthorizedForWidgetUpdates
+```
+
 ### HealthKit Permissions for Fitness/Sleep
 
-Both the app and the widget extension must request HealthKit authorization.
-Add `com.apple.developer.healthkit` entitlement to both targets.
+Request only the HealthKit data types required by the clue in the target that
+evaluates those clues. `sleep(_:)` requires `sleepAnalysis`; `.workoutActive`
+requires `HKWorkoutType`; and
+`.activityRingsIncomplete` requires `appleExerciseTime`, `appleMoveTime`, and
+`appleStandTime`.
 
 ```swift
 import HealthKit
@@ -344,6 +389,20 @@ func requestSleepPermission() async {
     let store = HKHealthStore()
     let sleepType = HKCategoryType(.sleepAnalysis)
     try? await store.requestAuthorization(toShare: [], read: [sleepType])
+}
+
+func requestFitnessRelevancePermission() async {
+    let store = HKHealthStore()
+    let workoutType = HKObjectType.workoutType()
+    let ringTypes: Set<HKObjectType> = [
+        HKQuantityType(.appleExerciseTime),
+        HKQuantityType(.appleMoveTime),
+        HKQuantityType(.appleStandTime),
+    ]
+    try? await store.requestAuthorization(
+        toShare: [],
+        read: ringTypes.union([workoutType])
+    )
 }
 ```
 
@@ -367,8 +426,8 @@ func relevance() async -> WidgetRelevance<MyIntent> {
         )
     }
 
-    // Location clues require permission -- add if available
-    if CLLocationManager().authorizationStatus == .authorizedWhenInUse {
+    // Location clues require widget location approval -- add if available
+    if CLLocationManager().isAuthorizedForWidgetUpdates {
         attributes.append(
             WidgetRelevanceAttribute(
                 configuration: MyIntent(mode: .nearby),
@@ -396,9 +455,6 @@ RelevantContext.date(someDate, kind: .scheduled)
 RelevantContext.date(someDate, kind: .informational)
 RelevantContext.date(someDate, kind: .default)
 
-// Between two dates
-RelevantContext.date(from: startDate, to: endDate)
-
 // Using DateInterval
 RelevantContext.date(interval: dateInterval, kind: .scheduled)
 
@@ -407,6 +463,9 @@ RelevantContext.date(range: startDate...endDate, kind: .default)
 ```
 
 ### Location Clues
+
+`location(category:)` is available on Apple platform SDKs 26.0+ and returns an
+optional; RelevanceKit clues still affect Smart Stack behavior only on watchOS.
 
 ```swift
 // Inferred locations (from the person's routine)
@@ -652,7 +711,8 @@ func relevance() async -> WidgetRelevance<PodcastIntent> {
 
 `RelevantContext.location(category:)` accepts `MKPointOfInterestCategory`
 values. The method returns `RelevantContext?` -- not all categories are
-supported by the system. Always handle the `nil` case.
+supported by the system. It is available in Apple platform SDKs 26.0+; always
+handle the `nil` case and remember that RelevanceKit effects are watchOS-only.
 
 ```swift
 import MapKit
@@ -668,7 +728,7 @@ func locationRelevanceForCategory(
 }
 
 // Usage
-let categories: [MKPointOfInterestCategory] = [.cafe, .restaurant, .grocery]
+let categories: [MKPointOfInterestCategory] = [.cafe, .restaurant, .foodMarket]
 let attributes = categories.compactMap { category in
     locationRelevanceForCategory(category, intent: FoodIntent())
 }
@@ -683,21 +743,16 @@ between timeline refreshes. Update `RelevantIntentManager` whenever
 underlying data changes.
 
 ```swift
-// In the main app, after data changes
-func onEventsUpdated(_ events: [Event]) async {
-    let intents = events.map { event in
+nonisolated func onEventsUpdated(_ events: [Event]) async {
+    let intents = events.filter { $0.start <= $0.end }.map { event in
         RelevantIntent(
             EventWidgetIntent(eventID: event.id),
             widgetKind: "com.example.events",
-            relevance: RelevantContext.date(
-                from: event.start,
-                to: event.end
-            )
+            relevance: RelevantContext.date(range: event.start...event.end, kind: .scheduled)
         )
     }
     try? await RelevantIntentManager.shared.updateRelevantIntents(intents)
 
-    // Also reload the timeline
     WidgetCenter.shared.reloadTimelines(ofKind: "com.example.events")
 }
 ```

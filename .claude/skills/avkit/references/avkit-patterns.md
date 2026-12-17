@@ -57,10 +57,14 @@ final class CustomPlayerController: UIViewController, AVPictureInPictureControll
     private let playerView = CustomPlayerView()
     private var pipController: AVPictureInPictureController?
     private let player = AVPlayer()
+    @IBOutlet private weak var playbackControls: UIView?
+    var restoreInterface: (@MainActor () async -> Bool)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.addSubview(playerView)
+        playerView.frame = view.bounds
+        playerView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insertSubview(playerView, at: 0)
         playerView.player = player
 
         if AVPictureInPictureController.isPictureInPictureSupported() {
@@ -75,29 +79,51 @@ final class CustomPlayerController: UIViewController, AVPictureInPictureControll
         player.play()
     }
 
-    // MARK: - AVPictureInPictureControllerDelegate
-
-    func pictureInPictureControllerWillStartPictureInPicture(
-        _ pictureInPictureController: AVPictureInPictureController
-    ) {
-        // Prepare UI for PiP (e.g., hide custom controls)
+    @IBAction func userTappedPictureInPictureButton(_ sender: UIButton) {
+        guard pipController?.isPictureInPicturePossible == true else { return }
+        pipController?.startPictureInPicture()
     }
 
-    func pictureInPictureControllerDidStopPictureInPicture(
+    nonisolated func pictureInPictureControllerDidStartPictureInPicture(
         _ pictureInPictureController: AVPictureInPictureController
     ) {
-        // Restore custom controls
+        Task { @MainActor [weak self] in
+            self?.playbackControls?.isHidden = true
+        }
     }
 
-    func pictureInPictureController(
+    nonisolated func pictureInPictureControllerDidStopPictureInPicture(
+        _ pictureInPictureController: AVPictureInPictureController
+    ) {
+        Task { @MainActor [weak self] in
+            self?.playbackControls?.isHidden = false
+        }
+    }
+
+    nonisolated func pictureInPictureController(
         _ pictureInPictureController: AVPictureInPictureController,
-        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping @Sendable (Bool) -> Void
     ) {
-        // Re-present the player view controller
-        completionHandler(true)
+        Task { @MainActor [weak self] in
+            guard let self else {
+                completionHandler(false)
+                return
+            }
+            if let restoreInterface = self.restoreInterface {
+                let restored = await restoreInterface()
+                completionHandler(restored && self.viewIfLoaded?.window != nil)
+            } else {
+                completionHandler(self.viewIfLoaded?.window != nil)
+            }
+        }
     }
 }
 ```
+
+Connect `playbackControls` to the inline controls. Move UI updates from
+`nonisolated` delegate callbacks to `MainActor`. Have `restoreInterface`
+present or reattach the player before returning. Report success only
+once restoration finishes and the player's view is in a window.
 
 ### PiP with Sample Buffers
 
@@ -121,6 +147,11 @@ func setupSampleBufferPiP(
     return controller
 }
 ```
+
+Only show a custom PiP start affordance after device support is known. When the
+user taps that affordance, check the controller's `isPictureInPicturePossible`
+because support can still be false for the current layer, item, media format,
+or playback state. Start custom PiP only in response to user interaction.
 
 The playback delegate must report timing and play/pause state:
 
@@ -175,49 +206,51 @@ final class SampleBufferPlaybackHandler: NSObject, AVPictureInPictureSampleBuffe
 
 ## Interstitial Content
 
-Mark time ranges in the media timeline as interstitial (ads, legal notices).
-The player dims these ranges in the scrubber and can enforce linear playback
-during them.
+Use interstitials for ads, legal notices, and other timeline ranges with
+special playback rules. `AVPlayerViewController` can mark these ranges in the
+timeline and call delegate methods when interstitial playback begins and ends.
 
-### AVInterstitialTimeRange (tvOS / iOS)
+### Stream-Defined Interstitial Ranges
 
 ```swift
 import AVKit
-import CoreMedia
 
-func configureInterstitials(for playerItem: AVPlayerItem) {
-    let adStart = CMTime(seconds: 30, preferredTimescale: 600)
-    let adDuration = CMTime(seconds: 15, preferredTimescale: 600)
-    let adRange = CMTimeRange(start: adStart, duration: adDuration)
-
-    let interstitial = AVInterstitialTimeRange(timeRange: adRange)
-
-    // Add a second ad break
-    let secondAdStart = CMTime(seconds: 120, preferredTimescale: 600)
-    let secondAdDuration = CMTime(seconds: 30, preferredTimescale: 600)
-    let secondAdRange = CMTimeRange(start: secondAdStart, duration: secondAdDuration)
-    let secondInterstitial = AVInterstitialTimeRange(timeRange: secondAdRange)
-
-    playerItem.interstitialTimeRanges = [interstitial, secondInterstitial]
+@MainActor
+func inspectInterstitials(for playerItem: AVPlayerItem) {
+    for interstitial in playerItem.interstitialTimeRanges {
+        let range = interstitial.timeRange
+        print("Interstitial starts at \(range.start.seconds)s")
+    }
 }
 ```
 
-### Server-Side Ad Insertion with AVPlayerInterstitialEventController
+On iOS, valid scheduling sources are either stream-defined interstitials or
+app-created schedules through `AVPlayerInterstitialEventController`. For
+stream-defined breaks, the manifest or source media owns the schedule, and
+AVFoundation exposes it through `playerItem.interstitialTimeRanges` for
+inspection and delegate coordination. Do not assign to
+`playerItem.interstitialTimeRanges` directly as the scheduling recipe.
 
-For HLS streams with server-side ad insertion, use `AVPlayerInterstitialEventController`
-from AVFoundation:
+### App-Scheduled Interstitials
+
+For app-scheduled interstitial content, use `AVPlayerInterstitialEventController`
+from AVFoundation. Creating a controller schedule causes playback to ignore
+interstitial events present in the source media, so use it only when the app
+owns the schedule.
 
 ```swift
 import AVFoundation
 
 func setupInterstitialEvents(primaryPlayer: AVPlayer) {
+    guard let primaryItem = primaryPlayer.currentItem else { return }
+
     let controller = AVPlayerInterstitialEventController(primaryPlayer: primaryPlayer)
 
     let adAsset = AVURLAsset(url: URL(string: "https://example.com/ad.m3u8")!)
     let adItem = AVPlayerItem(asset: adAsset)
 
     let event = AVPlayerInterstitialEvent(
-        primaryItem: primaryPlayer.currentItem!,
+        primaryItem: primaryItem,
         time: CMTime(seconds: 60, preferredTimescale: 600)
     )
     event.templateItems = [adItem]
@@ -230,19 +263,19 @@ func setupInterstitialEvents(primaryPlayer: AVPlayer) {
 ### Delegate Callbacks for Interstitials
 
 ```swift
+@MainActor
 func playerViewController(
     _ playerViewController: AVPlayerViewController,
     willPresent interstitial: AVInterstitialTimeRange
 ) {
-    // About to play interstitial content — disable skip controls
     playerViewController.requiresLinearPlayback = true
 }
 
+@MainActor
 func playerViewController(
     _ playerViewController: AVPlayerViewController,
     didPresent interstitial: AVInterstitialTimeRange
 ) {
-    // Interstitial finished — re-enable seeking
     playerViewController.requiresLinearPlayback = false
 }
 ```
@@ -260,30 +293,13 @@ Add the `audio` background mode:
 </array>
 ```
 
-### Handling App Lifecycle
+### Runtime Behavior
 
-The system pauses video upon scene backgrounding automatically. For audio-only
-background playback (e.g., a podcast app with video), detach the player from
-the view layer:
-
-```swift
-func sceneDidEnterBackground(_ scene: UIScene) {
-    // Remove the player from the view layer to continue audio-only playback
-    playerVC.player = nil
-    // Keep a strong reference to the AVPlayer to prevent deallocation
-}
-
-func sceneWillEnterForeground(_ scene: UIScene) {
-    // Re-attach the player
-    playerVC.player = player
-}
-```
-
-### Preventing Background Pause
-
-If PiP is active when the app backgrounds, playback continues in the PiP
-window. Without PiP, audio-only playback requires removing the player layer
-as shown above, and the audio session must be `.playback`.
+Set the audio session category to `.playback`, activate it when playback begins,
+and keep a strong reference to the `AVPlayer` for as long as playback should
+continue. iOS generally pauses video when a scene backgrounds unless playback
+moves to PiP. Use PiP for background video continuity; use background audio mode
+for audio that should continue after the user leaves the app.
 
 ## Error Handling
 
@@ -367,7 +383,8 @@ func handleAVKitError(_ error: Error) {
 
     switch avkitError.code {
     case .pictureInPictureStartFailed:
-        // PiP could not start — check audio session and entitlements
+        // Check audio session/background mode, support, current possibility,
+        // and whether the player layer or content source is active.
         break
     case .contentRatingUnknown:
         // Content rating could not be determined
@@ -421,7 +438,7 @@ func addBoundaryObserver(to player: AVPlayer, at times: [CMTime]) -> Any {
 ```swift
 func observePlaybackEnd(for item: AVPlayerItem) {
     NotificationCenter.default.addObserver(
-        forName: .AVPlayerItemDidPlayToEndTime,
+        forName: AVPlayerItem.didPlayToEndTimeNotification,
         object: item,
         queue: .main
     ) { _ in
@@ -520,6 +537,7 @@ final class VideoPlayerManager {
         player = nil
         error = nil
         isPlaying = false
+        isBuffering = false
         currentTime = 0
         duration = 0
     }
@@ -527,10 +545,10 @@ final class VideoPlayerManager {
     private func observeStatus(of item: AVPlayerItem) {
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.player?.currentItem === item else { return }
                 switch item.status {
                 case .readyToPlay:
-                    self.duration = CMTimeGetSeconds(item.duration)
+                    self.duration = item.duration.isNumeric ? item.duration.seconds : 0
                 case .failed:
                     self.error = item.error
                 case .unknown:
@@ -545,7 +563,7 @@ final class VideoPlayerManager {
     private func observeTimeControl(of player: AVPlayer) {
         timeControlObservation = player.observe(\.timeControlStatus) { [weak self] player, _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.player === player else { return }
                 self.isPlaying = player.timeControlStatus == .playing
                 self.isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
@@ -555,13 +573,13 @@ final class VideoPlayerManager {
     private func addPeriodicTimeObserver(to player: AVPlayer) {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 self?.currentTime = CMTimeGetSeconds(time)
             }
         }
     }
 
-    deinit {
+    isolated deinit {
         if let observer = timeObserver, let player {
             player.removeTimeObserver(observer)
         }

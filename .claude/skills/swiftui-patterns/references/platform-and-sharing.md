@@ -1,7 +1,7 @@
 # Platform And Sharing
 
 ## Contents
-- [Transferable, Drag & Drop, and ShareLink](#transferable-drag-drop-and-sharelink)
+- [Transferable, Drag & Drop, and ShareLink](#transferable-drag--drop-and-sharelink)
 - [Media Patterns](#media-patterns)
 - [Top Bar Overlays](#top-bar-overlays)
 - [Title Menus](#title-menus)
@@ -42,18 +42,17 @@ extension UTType {
 
 Representation order matters — place the most specific first, with broader fallbacks after.
 
-### Built-in conformances
+### Common transferable values
 
-These types already conform to `Transferable` out of the box:
+Use existing transferable values as proxies or fallbacks when they describe your data accurately:
 
-| Type | Content type |
+| Value | Typical use |
 |------|-------------|
-| `String` | `.plainText`, `.utf8PlainText` |
-| `Data` | `.data` |
-| `URL` | `.url` |
-| `AttributedString` | `.rtf` |
-| `Image` (SwiftUI) | `.image` |
-| `Color` (SwiftUI) | `.color` |
+| `String` | Plain-text previews, titles, or body fallbacks |
+| `Data` | Binary payloads when you control serialization |
+| `URL` | Links and file references |
+| `Color` (SwiftUI) | Color transfer; semantic colors resolve against a default environment |
+| `Codable` models | Custom JSON representations via `CodableRepresentation` |
 
 ### TransferRepresentation types
 
@@ -195,7 +194,9 @@ let data = try await note.exported(as: .note)
 UIPasteboard.general.setData(data, forPasteboardType: UTType.note.identifier)
 ```
 
-Prefer SwiftUI's `.copyable`, `.cuttable`, and `.pasteDestination` modifiers (iOS 16+) over direct `UIPasteboard` usage when possible — they integrate with the Edit menu and keyboard shortcuts automatically.
+On macOS 13+ and iOS/iPadOS/Mac Catalyst 27.0+, prefer SwiftUI's `.copyable`, `.cuttable`, and command-based `.pasteDestination(for:action:validator:)` modifiers over direct pasteboard usage when wiring Edit menu commands and keyboard shortcuts. They are not iOS 16 or iOS 26 defaults, so on iOS 26 targets use `UIPasteboard` directly for custom clipboard commands or use SwiftUI drag/drop and `ShareLink` for Transferable-driven sharing flows.
+
+> **Docs:** [copyable(_:)](https://sosumi.ai/documentation/swiftui/view/copyable(_:)) · [cuttable(for:action:)](https://sosumi.ai/documentation/swiftui/view/cuttable(for:action:)) · [pasteDestination(for:action:validator:)](https://sosumi.ai/documentation/swiftui/view/pastedestination(for:action:validator:))
 
 ### Common patterns
 
@@ -236,7 +237,7 @@ extension Report: Transferable {
 - Always declare custom `UTType` identifiers in Info.plist under Exported/Imported Type Identifiers.
 - Representation order matters — the first matching representation wins. Put the richest format first.
 - `FileRepresentation` files are temporary; copy them if you need to persist.
-- `Transferable` conformance must be on the main type, not an extension in a different module, to avoid linker issues.
+- Keep custom `UTType` declarations and transfer code in modules that are visible to every app target or extension that imports, exports, drags, or shares the type.
 - Test drag and drop on device — Simulator haptics and drop targeting differ from hardware.
 
 ## Media Patterns
@@ -247,7 +248,7 @@ Use consistent patterns for loading images, previewing media, and presenting a f
 
 ### Core patterns
 
-- Use `AsyncImage` for simple remote images. `LazyImage` is from the third-party Nuke library if you need advanced caching and prefetching.
+- Use `AsyncImage` for simple remote images. On iOS 27.0+, `AsyncImage` automatically caches downloaded images using HTTP cache headers, supports `URLRequest` initializers for custom `cachePolicy`, and accepts a custom session via `.asyncImageURLSession(_:)`. `LazyImage` is from the third-party Nuke library if you need pre-iOS 27 disk caching or prefetching.
 - Prefer a lightweight preview component for inline media.
 - Use a shared viewer state (e.g., `QuickLook`) to present a full-screen media viewer.
 - Use `openWindow` for desktop/visionOS and a sheet for iOS.
@@ -319,18 +320,18 @@ struct AppRoot: View {
 
 ### Intent
 
-Provide a custom top selector or pill row that sits above scroll content, using `safeAreaBar(.top)` on iOS 26 and a compatible fallback on earlier OS versions.
+Provide a custom top selector or pill row that sits above scroll content, using `safeAreaBar(edge: .top)` on iOS 26 and a compatible fallback on earlier OS versions.
 
 ### iOS 26+ approach
 
-Use `safeAreaBar(edge: .top)` to attach the view to the safe area bar.
+Use `safeAreaBar(edge: .top)` to attach the view to the safe area bar. It insets the modified view, adjusts the safe area, and extends affected scroll edge effects.
 
 ```swift
 if #available(iOS 26.0, *) {
   content
     .safeAreaBar(edge: .top) {
       TopSelectorView()
-        .padding(.horizontal, .layoutPadding)
+        .padding(.horizontal)
     }
 }
 ```
@@ -346,7 +347,7 @@ content
     VStack(spacing: 0) {
       TopSelectorView()
         .padding(.vertical)
-        .padding(.horizontal, .layoutPadding)
+        .padding(.horizontal)
         .background(Color.primary.opacity(0.06))
         .background(Material.ultraThin)
       Divider()
@@ -375,6 +376,8 @@ Use a title menu in the navigation bar to provide context‑specific filtering o
 
 - Use `ToolbarTitleMenu` to attach a menu to the navigation title.
 - Keep the menu content compact and grouped with dividers.
+- On Xcode 27+, `@ContentBuilder` (`typealias` for `ViewBuilder`) can replace `@ToolbarContentBuilder` and `@CommandsBuilder` for toolbar and command helper properties.
+- On iOS/iPadOS/macOS 27.0+, `LabeledContent` inside a `Menu` renders its value as the platform menu item subtitle. On iPadOS 27.0+ and macOS 27.0+, menu bar and macOS context menus hide symbol icons by default, so apply `.labelStyle(.titleAndIcon)` on menu `Label` items whose icon carries semantic meaning (such as representing an object or concept).
 
 ### Example: title menu for filters
 
@@ -489,7 +492,7 @@ struct ConversationView: View {
         }
       }
       .scrollTargetLayout()
-      .padding(.horizontal, .layoutPadding)
+      .padding(.horizontal)
     }
     .scrollPosition($scrollPosition)
     .safeAreaInset(edge: .bottom) {
@@ -585,7 +588,7 @@ WindowGroup {
 ### Example: focused menu state
 
 ```swift
-@Observable
+@MainActor @Observable
 final class DataModel {
   var items: [String] = []
 }

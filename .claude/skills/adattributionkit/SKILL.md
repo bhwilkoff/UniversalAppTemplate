@@ -5,7 +5,7 @@ description: "Measure ad effectiveness with privacy-preserving attribution using
 
 # AdAttributionKit
 
-Privacy-preserving ad attribution for iOS 17.4+ / Swift 6.3. AdAttributionKit
+Privacy-preserving ad attribution for iOS 17.4+. AdAttributionKit
 lets ad networks measure conversions (installs and re-engagements) without
 exposing user-level data. It supports the App Store and alternative
 marketplaces, and interoperates with SKAdNetwork.
@@ -41,10 +41,11 @@ AdAttributionKit preserves user privacy through several mechanisms:
 - **Hierarchical source identifiers** -- 2, 3, or 4-digit source IDs where the
   number of digits returned depends on the crowd anonymity tier.
 
-The system evaluates impressions from both AdAttributionKit and SKAdNetwork
-together when determining attribution winners. Only one impression wins per
-conversion. Click-through ads always take precedence over view-through ads,
-with recency as the tiebreaker within each group.
+In migration and interoperability reviews, explicitly state that the system
+evaluates AdAttributionKit and SKAdNetwork impressions together, only one
+impression wins per conversion, click-through beats view-through, and recency
+breaks ties within click-through impressions before falling back to the most
+recent view-through impression.
 
 ## Publisher App Setup
 
@@ -66,9 +67,9 @@ are also accepted -- the frameworks share IDs.
 
 ### Display a UIEventAttributionView
 
-For click-through custom-rendered ads, overlay a `UIEventAttributionView` on
-the ad content. The system requires a tap on this view before `handleTap()`
-succeeds.
+For click-through custom-rendered ads, place one `UIEventAttributionView` over
+each tappable ad/control. It must cover the tappable area and stay above views
+that would intercept touches before `handleTap()` succeeds.
 
 ```swift
 import UIKit
@@ -87,8 +88,8 @@ postback conversion window.
 
 ### Opt in to receive winning postback copies
 
-Add the `AttributionCopyEndpoint` key to Info.plist so the device sends a copy
-of the winning postback to your server:
+Add `AttributionCopyEndpoint` under the top-level `AdAttributionKit` Info.plist
+dictionary so the device sends a copy of the winning postback to your server:
 
 ```xml
 <key>AdAttributionKit</key>
@@ -98,7 +99,8 @@ of the winning postback to your server:
 </dict>
 ```
 
-The system generates a well-known path from the domain:
+The system derives the well-known endpoint from the registrable domain in the
+URL, ignoring subdomains:
 
 ```
 https://example.com/.well-known/appattribution/report-attribution/
@@ -109,7 +111,8 @@ must have a valid SSL certificate.
 
 ### Opt in for re-engagement postback copies
 
-Add a second key to also receive copies of winning re-engagement postbacks:
+Add a second key in the same `AdAttributionKit` dictionary to also receive
+copies of winning re-engagement postbacks:
 
 ```xml
 <key>AdAttributionKit</key>
@@ -190,8 +193,9 @@ try await impression.endView()
 
 ### Click-through impressions
 
-Respond to ad taps by calling `handleTap()`. If the advertised app is not
-installed, the system opens its App Store or marketplace page. If installed,
+Respond to ad taps by calling `handleTap()` within 15 minutes of creating the
+`AppImpression`; otherwise request a fresh impression. If the advertised app is
+not installed, the system opens its App Store or marketplace page. If installed,
 the system launches it directly.
 
 ```swift
@@ -227,25 +231,11 @@ optionally to the advertised app developer) after a conversion event.
 
 ### Conversion windows
 
-Three windows produce up to three postbacks for winning attributions:
-
-| Window | Duration            | Postback delay    |
-|--------|---------------------|-------------------|
-| 1st    | Days 0-2            | 24-48 hours       |
-| 2nd    | Days 3-7            | 24-144 hours      |
-| 3rd    | Days 8-35           | 24-144 hours      |
-
-Tier 0 postbacks only produce the first postback. Nonwinning attributions
-produce only one postback.
+Winning attributions can produce multiple postbacks across conversion windows; lower data tiers and nonwinning attributions disclose less. Load [references/adattributionkit-patterns.md](references/adattributionkit-patterns.md) for the current window and delay matrix.
 
 ### Time windows for events
 
-| Event                          | Time limit                              |
-|--------------------------------|-----------------------------------------|
-| View-through to install        | 24 hours (configurable up to 7 days)    |
-| Click-through to install       | 30 days (configurable down to 1 day)    |
-| Install to first update        | 60 days                                 |
-| Re-engagement to first update  | 2 days                                  |
+Attribution eligibility windows are distinct from conversion/postback windows. Configure and verify view-through, click-through, install-update, and re-engagement limits from the current documentation and the reference; do not merge the two concepts.
 
 ### Lock conversion values early
 
@@ -264,20 +254,14 @@ After locking, the system ignores further updates in that conversion window.
 
 ### Postback data by tier
 
-| Field                        | Tier 0 | Tier 1      | Tier 2      | Tier 3      |
-|------------------------------|--------|-------------|-------------|-------------|
-| `source-identifier` digits   | 2      | 2           | 2-4         | 2-4         |
-| `conversion-value` (fine)    | --     | --          | 1st only    | 1st only    |
-| `coarse-conversion-value`    | --     | 1st only    | 2nd/3rd     | 2nd/3rd     |
-| `publisher-item-identifier`  | --     | --          | --          | Yes         |
-| `country-code`               | --     | --          | --          | Conditional |
+Disclosure grows with the system-assigned data tier. Code and analytics must tolerate absent source digits, fine/coarse conversion values, publisher item ID, and country. The reference owns the detailed tier matrix.
 
 ## Conversion Values
 
 ### Fine-grained values
 
-An integer from 0-63 (6 bits). Available only in the first postback and only at
-Tier 2 or higher:
+Fine values are integers from 0...63 (6 bits). They are available only in the
+first postback and only at Tier 2 or higher:
 
 ```swift
 try await Postback.updateConversionValue(
@@ -302,7 +286,9 @@ try await Postback.updateConversionValue(
 
 ### Update by conversion type (iOS 18+)
 
-Separate conversion values for install vs. re-engagement postbacks:
+Separate conversion values for install vs. re-engagement postbacks. In server
+JSON, use `"conversion-type": "re-engagement"` with the hyphen; Swift APIs use
+`.reengagement` without it.
 
 ```swift
 let installUpdate = PostbackUpdate(
@@ -385,89 +371,21 @@ func handleUniversalLink(_ url: URL) {
 
 ## Common Mistakes
 
-### Forgetting to update conversion value on launch
-
-```swift
-// DON'T -- never updating the conversion value
-func appDidLaunch() {
-    // No conversion value update; postback window never starts
-}
-
-// DO -- update conversion value on first launch
-func appDidLaunch() async {
-    try? await Postback.updateConversionValue(0, lockPostback: false)
-}
-```
-
-### Using uppercase ad network IDs
-
-```xml
-<!-- DON'T -->
-<string>Example123.AdAttributionKit</string>
-
-<!-- DO -->
-<string>example123.adattributionkit</string>
-```
-
-### Calling handleTap without UIEventAttributionView
-
-```swift
-// DON'T -- tap without attribution view overlay
-try await impression.handleTap()
-// Throws AdAttributionKitError.missingAttributionView
-
-// DO -- ensure UIEventAttributionView covers the ad
-let attributionView = UIEventAttributionView()
-attributionView.frame = adView.bounds
-adView.addSubview(attributionView)
-// Then handle the tap after the user taps the attribution view
-try await impression.handleTap()
-```
-
-### Ignoring handleTap errors
-
-```swift
-// DON'T
-try? await impression.handleTap()
-
-// DO -- handle specific errors
-do {
-    try await impression.handleTap()
-} catch let error as AdAttributionKitError {
-    switch error {
-    case .impressionExpired:
-        // Impression older than 30 days
-        refreshAdImpression()
-    case .missingAttributionView:
-        // UIEventAttributionView not present
-        break
-    default:
-        print("Attribution error: \(error)")
-    }
-}
-```
-
-### Not responding to postback requests
-
-```swift
-// DON'T -- silently dropping the request
-// The device retries up to 9 times over 9 days on HTTP 500
-
-// DO -- respond with 200 OK immediately
-// Server handler:
-func handlePostback(request: Request) -> Response {
-    // Process asynchronously, respond immediately
-    Task { await processPostback(request.body) }
-    return Response(status: .ok)
-}
-```
+| Mistake | Fix |
+|---|---|
+| First launch never updates conversion value | Call the canonical first-launch update before the intended window elapses. |
+| Ad network ID contains uppercase characters | Use the exact lowercase network identifier. |
+| `handleTap()` uses a stale impression or lacks the current attribution view tap | Cover the ad with `UIEventAttributionView`, keep the impression fresh, and call from the validated tap flow. |
+| Tap errors are discarded | Handle expired-impression and missing-view cases explicitly. |
+| Postback endpoint delays or drops the response | Accept, persist/queue processing, and return the expected success promptly. |
 
 ## Review Checklist
 
 - [ ] Publisher app includes all ad network IDs in `AdNetworkIdentifiers`
   (lowercase)
 - [ ] Ad network IDs match between publisher app's Info.plist and JWS `kid`
-- [ ] `UIEventAttributionView` overlays ad content for click-through ads
+- [ ] `UIEventAttributionView` overlays each tappable click-through ad/control
+- [ ] Click-through `AppImpression` is no older than 15 minutes at `handleTap()`
 - [ ] Advertised app calls `updateConversionValue` on first launch
 - [ ] Server endpoint at well-known path accepts HTTPS POST with valid SSL
 - [ ] Postback verification uses correct Apple public key for environment
@@ -479,7 +397,7 @@ func handlePostback(request: Request) -> Response {
 
 ## References
 
-- [references/adattributionkit-patterns.md](references/adattributionkit-patterns.md)
+- [Verify postbacks, sign impressions and test attribution or SKAdNetwork migration](references/adattributionkit-patterns.md)
   -- postback verification, server handling, testing, SKAdNetwork migration,
   alternative marketplaces, attribution rules configuration
 - [Apple: AdAttributionKit](https://sosumi.ai/documentation/adattributionkit)

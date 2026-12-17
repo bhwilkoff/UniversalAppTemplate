@@ -1,24 +1,26 @@
 ---
 name: swift-testing
-description: "Writes and migrates tests using the Swift Testing framework with @Test, @Suite, #expect, #require, confirmation, parameterized tests, test tags, traits, withKnownIssue, XCTest UI testing, XCUITest, test plan, mocking, test doubles, testable architecture, snapshot testing, async test patterns, test organization, and test-driven development in Swift. Use when writing or migrating tests with Swift Testing framework, implementing parameterized tests, working with test traits, converting XCTest to Swift Testing, or setting up test organization and mocking patterns."
+description: "Write deterministic tests with Swift Testing. Use when adding @Test cases, #expect checks, parameterized suites, asynchronous confirmations or traits, migrating XCTest, or choosing an XCTestCase or Swift Testing UI runner with XCUIAutomation across Xcode 27.2 and Xcode 27.3+. Use evaluations for AI quality and app-intents for AppIntentsTesting."
 ---
 
 # Swift Testing
 
-Swift Testing is the modern testing framework for Swift (Xcode 16+, Swift 6+). Prefer it over XCTest for all new unit tests. Use XCTest only for UI tests, performance benchmarks, and snapshot tests.
+Prefer Swift Testing for new unit tests. On Xcode 27.2 and earlier, use `XCTestCase` and `XCUIAutomation` in a UI test target. Xcode 27.3 RC adds support for Swift Testing in that target. Keep XCTest for performance measurement and Objective-C exception tests.
 
 ## Contents
 
 - [Basic Tests](#basic-tests)
-- [@Test Traits](#test-traits)
+- [`@Test Traits`](#test-traits)
 - [#expect and #require](#expect-and-require)
-- [@Suite and Test Organization](#suite-and-test-organization)
+- [`@Suite and Test Organization`](#suite-and-test-organization)
 - [Execution Model](#execution-model)
+- [XCTest Migration Boundaries](#xctest-migration-boundaries)
 - [Known Issues](#known-issues)
 - [Additional Patterns](#additional-patterns)
 - [Common Mistakes](#common-mistakes)
 - [Test Attachments](#test-attachments)
 - [Exit Testing](#exit-testing)
+- [Version-Gated APIs](#version-gated-apis)
 - [Review Checklist](#review-checklist)
 - [References](#references)
 
@@ -37,7 +39,7 @@ func updateDisplayName() {
 }
 ```
 
-## @Test Traits
+## `@Test` Traits
 
 ```swift
 @Test("Validates email format")                                    // display name
@@ -81,7 +83,7 @@ let first = try #require(items.first)
 
 **Rule: Use `#require` when subsequent assertions depend on the value. Use `#expect` for independent checks.**
 
-## @Suite and Test Organization
+## `@Suite` and Test Organization
 
 See [references/testing-patterns.md](references/testing-patterns.md) for suite organization, confirmation patterns, known-issue handling, and execution-model details.
 
@@ -104,6 +106,31 @@ Use `.serialized` when a test or suite must run one-at-a-time because it touches
 - Shared mutable globals are a bug unless protected or intentionally serialized.
 - `@Suite(.serialized)` is for exclusive execution, not for expressing logical ordering between tests.
 - If tests depend on sequence, combine them into one test or move the sequence into shared helper code.
+
+## XCTest Migration Boundaries
+
+Swift Testing unit tests do not inherit from `XCTestCase`. Declare `@Test` on
+free functions or methods on suite types such as `struct`, `class`, or `actor`;
+use `static` or `class` methods when instance fixtures are unnecessary.
+
+XCTest and Swift Testing can share a unit test bundle. Migrate one file or suite at a time and compare discovered, passed, failed, and skipped tests. Starting in Xcode 27.3, a UI test bundle can also mix `@Test` functions and existing `XCTestCase` tests. UI runner support depends on Xcode, independently of the app’s deployment target and the test plan’s interoperability mode.
+
+For mixed helpers in Xcode 27, check the test plan’s interoperability mode. Older plans inherit `limited` and new projects use `complete`. The other modes are `strict` and `none`. Prefer `complete` or `strict` during migration. Set `SWIFT_TESTING_XCTEST_INTEROP_MODE` for SwiftPM when needed. See [interoperability modes](references/testing-patterns.md#xctest-interoperability-during-migration) and [toolchain requirements](references/testing-advanced.md#version-gates).
+
+Do not mechanically replace every XCTest assertion with `#expect`; preserve
+required unwraps and unconditional failures with these migration defaults:
+- `XCTAssert*` -> `#expect(...)`
+- `XCTUnwrap` or any value required by later checks -> `try #require(...)`
+- `XCTFail("...")` or manual unconditional issues -> `Issue.record("...")`
+- For performance baselines, keep XCTest’s `measure` APIs. Keep visual regressions in the project’s snapshot tooling.
+- Put `@available` on individual `@Test` functions, not on suite types or their containing types.
+
+For iOS 27+ model quality, use `evaluations` in a test target. For out-of-process
+`AppIntentsTesting`, use `app-intents` in a UI testing target signed by the
+app’s team. Keep deterministic service and parser tests in Swift Testing,
+including when those frameworks are unavailable on iOS 26.
+
+See [references/testing-patterns.md](references/testing-patterns.md) for migration examples and [references/testing-advanced.md](references/testing-advanced.md) for Swift/Xcode version gates.
 
 ## Known Issues
 
@@ -135,31 +162,24 @@ See [references/testing-patterns.md](references/testing-patterns.md) for paramet
 
 ## Test Attachments
 
-Attach diagnostic data to test results for debugging failures. See [references/testing-patterns.md](references/testing-patterns.md) for full examples.
+[Attach diagnostic data](references/testing-patterns.md) when a failed assertion needs the input or captured result.
 
 ```swift
-@Test func generateReport() async throws {
+@Test func generatedReportIsValid() throws {
     let report = try generateReport()
     Attachment.record(report.data, named: "report.json")
     #expect(report.isValid)
 }
 ```
 
-Image attachments are available via cross-import overlays — import both `Testing` and a UI framework:
-
-```swift
-import Testing
-import UIKit
-
-@Test func renderedChart() async throws {
-    let image = renderer.image { ctx in chartView.drawHierarchy(in: bounds, afterScreenUpdates: true) }
-    Attachment.record(image, named: "chart.png")
-}
-```
+For image attachments and their toolchain gate, use the canonical table in
+[Version-Gated APIs](#version-gated-apis).
 
 ## Exit Testing
 
-Test code that calls `exit()`, `fatalError()`, or `preconditionFailure()`. See [references/testing-patterns.md](references/testing-patterns.md) for details.
+Test code that calls `exit()`, `fatalError()`, or `preconditionFailure()` on a
+supported runtime. State the exact gate from [Version-Gated APIs](#version-gated-apis)
+when correcting exit-test code.
 
 ```swift
 @Test func invalidInputCausesExit() async {
@@ -169,23 +189,46 @@ Test code that calls `exit()`, `fatalError()`, or `preconditionFailure()`. See [
 }
 ```
 
+## Version-Gated APIs
+
+For advanced APIs, state the exact toolchain and runtime gate beside the
+correction. This is the canonical summary; [references/testing-advanced.md](references/testing-advanced.md)
+contains the detailed matrix and examples.
+
+```swift
+@Test func exitsWithCapturedCode() async {
+    let expectedCode: Int32 = 42
+    await #expect(processExitsWith: .failure) { [expectedCode] in
+        exit(expectedCode)
+    }
+}
+```
+
+| User code to correct | Current guidance |
+|---|---|
+| `#expect(exitsWith:)` | Use `await #expect(processExitsWith: .failure) { ... }`. Exit testing requires Swift 6.2 / Xcode 26.0 or newer and is supported on macOS, Linux, FreeBSD, OpenBSD, and Windows runtime targets, not iOS, tvOS, or watchOS. For an iOS app target, test fatal-path logic through a smaller non-exiting API or a supported host/tool target. |
+| Exit-test closure reads outer values | Add an explicit capture list, for example `{ [expectedCode] in ... }`. Exit-test capture lists require the Swift 6.3 compiler; captured values must be `Sendable` and `Codable`. |
+| `Test.cancel()` in a test that awaits work | Make the test `async throws` and call `try Test.cancel("reason")`. `Test.cancel(_:)` requires Swift 6.3 / Xcode 26.4-era support. |
+| `Issue.record(..., severity: .warning)` | Use `Issue.record("message", severity: .warning)`. Warning severity is reported but does not fail the test, and requires Swift 6.3 / Xcode 26.4-era support. |
+| `Attachment(image, named:).record()` | Use `Attachment.record(image, named: "name", as: .png)`. Import `Testing` plus the relevant image framework; Apple-platform image values include `UIImage`, `CGImage`, `CIImage`, and `NSImage`. Image attachment recording requires Swift 6.3 / Xcode 26.4-era support. |
+
+For model quality across prompt datasets, use `evaluations`. For UI-target tests of App Intents discovery, entity resolution and execution, see `app-intents` for `AppIntentsTesting`.
+
 ## Common Mistakes
 
 1. **Testing implementation, not behavior.** Test what the code does, not how.
 2. **No error path tests.** If a function can throw, test the throw path.
-3. **Flaky async tests.** Use `confirmation` with expected counts, not `sleep` calls.
+3. **Flaky async tests or sleeps.** Use `confirmation`, clock injection, or concurrency primitives instead of sleeping.
 4. **Shared mutable state between tests.** Each test sets up its own state via `init()` in `@Suite`.
 5. **Missing accessibility identifiers in UI tests.** XCUITest queries rely on them.
-6. **Using `sleep` in tests.** Use `confirmation`, clock injection, or `withKnownIssue`.
-7. **Not testing cancellation.** If code supports `Task` cancellation, verify it cancels cleanly.
-8. **Mixing XCTest and Swift Testing in one file.** Keep them in separate files.
-9. **Non-Sendable test helpers shared across tests.** Ensure test helper types are Sendable when shared across concurrent test cases. Annotate MainActor-dependent test code with `@MainActor`.
-10. **Assuming tests run in declaration order.** Swift Testing runs in parallel by default; use `.serialized` only when exclusive execution is required.
-11. **Using `.serialized` to express workflow steps.** Serialized execution does not make one test feed another; keep dependent steps in one test.
+6. **Not testing cancellation.** If code supports `Task` cancellation, verify it cancels cleanly.
+7. **Unclear migration boundaries.** Follow XCTest Migration Boundaries instead of treating either framework as an all-or-nothing choice.
+8. **Non-Sendable helpers shared across tests.** Make shared helpers `Sendable`; annotate MainActor-dependent test code with `@MainActor`.
+9. **Treating serialization as ordering.** Tests run in parallel by default; `.serialized` protects exclusive state but does not make one test feed another.
 
 ## Review Checklist
 
-- [ ] All new tests use Swift Testing (`@Test`, `#expect`), not XCTest assertions
+- [ ] The test framework and target support the behavior under test
 - [ ] Test names describe behavior (`fetchUserReturnsNilOnNetworkError` not `testFetchUser`)
 - [ ] Error paths have dedicated tests
 - [ ] Async tests use `confirmation()`, not `Task.sleep`
@@ -199,5 +242,6 @@ Test code that calls `exit()`, `fatalError()`, or `preconditionFailure()`. See [
 
 ## References
 
-- Testing patterns: [references/testing-patterns.md](references/testing-patterns.md)
+- [Xcode 27.3 RC Release Notes](https://sosumi.ai/documentation/xcode-release-notes/xcode-27_3-release-notes), [XCUIAutomation updates](https://sosumi.ai/documentation/updates/xcuiautomation), and [Adding tests in Xcode](https://sosumi.ai/documentation/xcode/adding-tests-to-your-xcode-project)
+- [Structure parameterized tests, traits, confirmations and XCTest migrations](references/testing-patterns.md)
 - Advanced testing (warnings, cancellation, image attachments): [references/testing-advanced.md](references/testing-advanced.md)

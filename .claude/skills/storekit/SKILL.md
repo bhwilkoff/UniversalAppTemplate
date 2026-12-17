@@ -1,14 +1,19 @@
 ---
 name: storekit
-description: "Implement, review, or improve in-app purchases and subscriptions using StoreKit 2. Use when building paywalls with SubscriptionStoreView or ProductView, processing transactions with Product and Transaction APIs, verifying entitlements, handling purchase flows (consumable, non-consumable, auto-renewable), implementing offer codes or promotional/win-back/introductory offers, managing subscription status and renewal state, setting up StoreKit testing with configuration files, or integrating Family Sharing, Ask to Buy, refund handling, and billing retry logic."
+description: "Implement and review in-app purchases and subscriptions with StoreKit 2. Use when building SubscriptionStoreView or ProductView paywalls, purchasing and verifying entitlements with Product and Transaction, handling introductory, promotional, win-back, or offer-code campaigns, managing renewal state, Family Sharing, or refunds, or configuring StoreKit test files."
 ---
 
 # StoreKit 2 In-App Purchases and Subscriptions
 
-Implement in-app purchases, subscriptions, and paywalls using StoreKit 2 on
-iOS 26+. Use the modern `Product`, `Transaction`, `StoreView`, and
-`SubscriptionStoreView` APIs. Avoid the older original StoreKit APIs
-(`SKProduct`, `SKPaymentQueue`, `SKStoreReviewController`).
+Implement in-app purchases, subscriptions, paywalls, and StoreKit testing using
+StoreKit 2. Use the modern Swift-based `Product`, `Transaction`,
+`PurchaseAction`, `StoreView`, and `SubscriptionStoreView` APIs. Avoid original
+In-App Purchase APIs (`SKProduct`, `SKPaymentQueue`) unless legacy OS support
+requires them.
+
+StoreKit views initiate purchases automatically. For custom controls, use
+`PurchaseAction` in SwiftUI, `purchase(confirmIn:options:)` in UIKit/AppKit, and
+`product.purchase(options:)` on watchOS.
 
 ## Contents
 
@@ -35,7 +40,9 @@ iOS 26+. Use the modern `Product`, `Transaction`, `StoreView`, and
 | **Consumable** | `.consumable` | Used once, can be repurchased (gems, coins) |
 | **Non-consumable** | `.nonConsumable` | Purchased once permanently (premium unlock) |
 | **Auto-renewable** | `.autoRenewable` | Recurring billing with automatic renewal |
-| **Non-renewing** | `.nonRenewing` | Time-limited access without automatic renewal |
+| **Non-renewing** | `.nonRenewable` | Time-limited access without automatic renewal |
+| **Subscription Bundle** | `.subscriptionBundle` | Multiple subscriptions in one product (iOS 27+) |
+| **Subscription Suite** | `.subscriptionSuite` | Grouped subscriptions (iOS 27+) |
 
 ## Loading Products
 
@@ -60,12 +67,18 @@ for product in products {
 
 ## Purchase Flow
 
-Call `product.purchase(options:)` and handle all three `PurchaseResult` cases.
-Always verify and finish transactions.
+Prefer StoreKit views for standard paywalls because they initiate purchases,
+restore purchases, and display policy controls. For custom SwiftUI purchase
+buttons, prefer `PurchaseAction` from the environment. Use direct
+`product.purchase(options:)` for watchOS, and use `purchase(confirmIn:options:)`
+for UIKit or AppKit confirmation. Always handle every `PurchaseResult`, verify
+before access, deliver durably, then finish.
 
 ```swift
-func purchase(_ product: Product) async throws {
-    let result = try await product.purchase(options: [
+@Environment(\.purchase) private var purchase
+
+func purchaseProduct(_ product: Product) async throws {
+    let result = try await purchase(product, options: [
         .appAccountToken(userAccountToken)
     ])
     switch result {
@@ -76,8 +89,8 @@ func purchase(_ product: Product) async throws {
     case .userCancelled:
         break
     case .pending:
-        // Ask to Buy or deferred approval -- do not unlock content yet
-        break
+        // Ask to Buy or deferred approval: show pending UI, no unlock yet.
+        showPendingApprovalMessage()
     @unknown default:
         break
     }
@@ -93,29 +106,25 @@ func checkVerified<T>(_ result: VerificationResult<T>) throws -> T {
 
 ## Transaction.updates Listener
 
-Start at app launch. Catches purchases from other devices, Family Sharing
-changes, renewals, Ask to Buy approvals, refunds, and revocations.
+Start one listener in the app’s initialization path and retain its task for
+the app lifetime. It receives purchases from other devices, Family Sharing
+changes, renewals, Ask to Buy approvals, refunds, revocations and unfinished
+transactions. Use the same idempotent delivery routine as the purchase flow.
+Key durable updates by transaction ID. Have `apply` persist grants or
+revocations and return `false` on failure so the transaction stays unfinished.
 
 ```swift
-@main
-struct MyApp: App {
-    private var transactionListener: Task<Void, Error>?
-
-    init() {
-        transactionListener = listenForTransactions()
-    }
-
-    var body: some Scene {
-        WindowGroup { ContentView() }
-    }
-
-    func listenForTransactions() -> Task<Void, Error> {
-        Task.detached {
-            for await result in Transaction.updates {
-                guard case .verified(let transaction) = result else { continue }
-                await StoreManager.shared.updateEntitlements()
-                await transaction.finish()
-            }
+@MainActor
+func listenForTransactions(
+    store: StoreManager,
+    apply: @escaping @MainActor (Transaction) async -> Bool
+) -> Task<Void, Never> {
+    Task {
+        for await result in Transaction.updates {
+            guard case .verified(let transaction) = result else { continue }
+            let recorded = await apply(transaction)
+            await store.updateEntitlements()
+            if recorded { await transaction.finish() }
         }
     }
 }
@@ -123,29 +132,55 @@ struct MyApp: App {
 
 ## Entitlement Checking
 
-Use `Transaction.currentEntitlements` for non-consumable purchases and active
-subscriptions. Always check `revocationDate`.
+`Transaction.currentEntitlements` emits non-consumables, active or grace-period
+auto-renewable subscriptions, and the latest non-renewing subscription
+transaction, including finished ones. It omits consumables and refunded or
+revoked products. Track consumable fulfillment separately.
+
+For `.nonRenewable`, supply a policy based on the purchased term and
+`purchaseDate` or a stored access end date. A missing `expirationDate` alone
+cannot decide access. Persist accumulated time when early renewals extend a
+term, since the latest transaction only describes one purchase.
 
 ```swift
 @Observable
 @MainActor
-class StoreManager {
-    static let shared = StoreManager()
-    var purchasedProductIDs: Set<String> = []
+final class StoreManager {
+    private let now: () -> Date
+    private let isNonRenewableActive: (Transaction, Date) -> Bool
+    private var refreshID = 0
+    private(set) var purchasedProductIDs: Set<String> = []
     var isPremium: Bool { purchasedProductIDs.contains(ProductID.premium) }
 
+    init(
+        now: @escaping () -> Date,
+        isNonRenewableActive: @escaping (Transaction, Date) -> Bool
+    ) {
+        self.now = now
+        self.isNonRenewableActive = isNonRenewableActive
+    }
+
     func updateEntitlements() async {
+        refreshID += 1
+        let id = refreshID
+        let referenceDate = now()
         var purchased = Set<String>()
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result,
-               transaction.revocationDate == nil {
-                purchased.insert(transaction.productID)
+            guard case .verified(let transaction) = result,
+                  transaction.revocationDate == nil else { continue }
+            if transaction.productType == .nonRenewable,
+               !isNonRenewableActive(transaction, referenceDate) {
+                continue
             }
+            purchased.insert(transaction.productID)
         }
+        guard id == refreshID, !Task.isCancelled else { return }
         purchasedProductIDs = purchased
     }
 }
 ```
+
+With the iOS 27 SDK, handle volume purchases with `ownershipType == .assigned` (back-deployed to iOS 15). Check `revocationDate` before granting access. On iOS 26.4+, `revocationType == .assignmentRevocation` identifies a withdrawn assignment. See [offer codes and subscription bundles](references/storekit-advanced.md#offer-codes) for the iOS 27 verification path.
 
 ### SwiftUI .currentEntitlementTask Modifier
 
@@ -158,9 +193,10 @@ struct PremiumGatedView: View {
             switch state {
             case .loading: ProgressView()
             case .failure: PaywallView()
-            case .success(let transaction):
-                if transaction != nil { PremiumContentView() }
-                else { PaywallView() }
+            case .success(.some(.verified(let transaction))) where transaction.revocationDate == nil:
+                PremiumContentView()
+            case .success:
+                PaywallView()
             }
         }
         .currentEntitlementTask(for: ProductID.premium) { state in
@@ -184,7 +220,8 @@ SubscriptionStoreView(groupID: "YOUR_GROUP_ID")
     .subscriptionStorePolicyDestination(url: termsURL, for: .termsOfService)
     .subscriptionStorePolicyDestination(url: privacyURL, for: .privacyPolicy)
     .onInAppPurchaseCompletion { product, result in
-        if case .success(.verified(let transaction)) = result {
+        if case .success(.success(.verified(let transaction))) = result {
+            await deliverContent(for: transaction)
             await transaction.finish()
         }
     }
@@ -192,25 +229,14 @@ SubscriptionStoreView(groupID: "YOUR_GROUP_ID")
 
 ### Custom Marketing Content
 
-```swift
-SubscriptionStoreView(groupID: "YOUR_GROUP_ID") {
-    VStack {
-        Image(systemName: "crown.fill").font(.system(size: 60)).foregroundStyle(.yellow)
-        Text("Unlock Premium").font(.largeTitle.bold())
-        Text("Access all features").foregroundStyle(.secondary)
-    }
-}
-.containerBackground(.blue.gradient, for: .subscriptionStore)
-```
+Use the container background and header patterns in
+[SubscriptionStoreView Control Styles](references/storekit-advanced.md#subscriptionstoreview-control-styles).
 
 ### Hierarchical Layout
 
-```swift
-SubscriptionStoreView(groupID: "YOUR_GROUP_ID") {
-    SubscriptionPeriodGroupSet()
-}
-.subscriptionStoreControlStyle(.picker)
-```
+Use `SubscriptionOptionGroup`, `SubscriptionOptionSection`, or
+`SubscriptionPeriodGroupSet` to organize iOS 18+ options; see
+[Subscription Group Management](references/storekit-advanced.md#subscription-group-management).
 
 ## StoreView (iOS 17+)
 
@@ -221,7 +247,8 @@ StoreView(ids: [ProductID.gems100, ProductID.premium], prefersPromotionalIcon: t
     .productViewStyle(.large)
     .storeButton(.visible, for: .restorePurchases)
     .onInAppPurchaseCompletion { product, result in
-        if case .success(.verified(let transaction)) = result {
+        if case .success(.success(.verified(let transaction))) = result {
+            await deliverContent(for: transaction)
             await transaction.finish()
         }
     }
@@ -236,6 +263,8 @@ ProductView(id: ProductID.premium) { iconPhase in
     case .loading: ProgressView()
     default: Image(systemName: "star.fill")
     }
+} placeholderIcon: {
+    ProgressView()
 }
 .productViewStyle(.large)
 ```
@@ -244,7 +273,7 @@ ProductView(id: ProductID.premium) { iconPhase in
 
 ```swift
 func checkSubscriptionActive(groupID: String) async throws -> Bool {
-    let statuses = try await Product.SubscriptionInfo.Status.status(for: groupID)
+    let statuses = try await Product.SubscriptionInfo.status(for: groupID)
     for status in statuses {
         guard case .verified = status.renewalInfo,
               case .verified = status.transaction else { continue }
@@ -268,17 +297,18 @@ func checkSubscriptionActive(groupID: String) async throws -> Bool {
 
 ## Restore Purchases
 
-StoreKit 2 handles restoration via `Transaction.currentEntitlements`. Add a
-restore button or call `AppStore.sync()` explicitly.
+Read `Transaction.currentEntitlements` during normal refreshes. Call
+[`AppStore.sync()`](https://sosumi.ai/documentation/storekit/appstore/sync()) only in response to an explicit restore request because it
+asks the customer to authenticate. Store views support
+`.storeButton(.visible, for: .restorePurchases)`.
 
 ```swift
-func restorePurchases() async throws {
+@MainActor
+func restorePurchases(store: StoreManager) async throws {
     try await AppStore.sync()
-    await StoreManager.shared.updateEntitlements()
+    await store.updateEntitlements()
 }
 ```
-
-On store views: `.storeButton(.visible, for: .restorePurchases)`
 
 ## App Transaction (App Purchase Verification)
 
@@ -319,10 +349,11 @@ try await product.purchase(options: [.simulatesAskToBuyInSandbox(true)])
 
 ```swift
 .onInAppPurchaseStart { product in
-    return true  // Return false to cancel
+    await analytics.trackPurchaseStarted(product.id)
 }
 .onInAppPurchaseCompletion { product, result in
-    if case .success(.verified(let transaction)) = result {
+    if case .success(.success(.verified(let transaction))) = result {
+        await deliverContent(for: transaction)
         await transaction.finish()
     }
 }
@@ -333,15 +364,10 @@ try await product.purchase(options: [.simulatesAskToBuyInSandbox(true)])
 
 ## Common Mistakes
 
-### 1. Not starting Transaction.updates at app launch
+### 1. Starting the listener too late
 
-```swift
-// WRONG: No listener -- misses renewals, refunds, Ask to Buy approvals
-@main struct MyApp: App {
-    var body: some Scene { WindowGroup { ContentView() } }
-}
-// CORRECT: Start listener in App init (see Transaction.updates section above)
-```
+Create the listener in `App.init` so transactions arriving before the paywall
+appears are handled.
 
 ### 2. Forgetting transaction.finish()
 
@@ -350,9 +376,9 @@ try await product.purchase(options: [.simulatesAskToBuyInSandbox(true)])
 let transaction = try checkVerified(verification)
 unlockFeature(transaction.productID)
 
-// CORRECT: Always finish after delivering content
+// CORRECT: Deliver durably, then finish. If delivery fails, do not finish yet.
 let transaction = try checkVerified(verification)
-unlockFeature(transaction.productID)
+try await recordDelivery(transaction)
 await transaction.finish()
 ```
 
@@ -366,18 +392,16 @@ let transaction = verification.unsafePayloadValue
 let transaction = try checkVerified(verification)
 ```
 
-### 4. Using legacy original StoreKit APIs
+### 4. Using original In-App Purchase APIs in new StoreKit 2 code
 
 ```swift
-// AVOID: Original StoreKit (legacy)
+// AVOID: Original In-App Purchase APIs
 let request = SKProductsRequest(productIdentifiers: ["com.app.premium"])
 SKPaymentQueue.default().add(payment)
-SKStoreReviewController.requestReview()
 
 // PREFERRED: StoreKit 2
 let products = try await Product.products(for: ["com.app.premium"])
 let result = try await product.purchase()
-try await AppStore.requestReview(in: windowScene)
 ```
 
 ### 5. Not checking revocationDate
@@ -410,21 +434,16 @@ Text("Buy \(product.displayName) for \(product.displayPrice)")
 // WRONG: Silently drops pending Ask to Buy
 default: break
 
-// CORRECT: Inform user purchase is awaiting approval
+// CORRECT: Explain approval is pending; unlock only after Transaction.updates
 case .pending:
     showPendingApprovalMessage()
 ```
 
 ### 8. Checking entitlements only once at launch
 
-```swift
-// WRONG: Check once, never update
-func appDidFinish() { Task { await updateEntitlements() } }
-
-// CORRECT: Re-check on Transaction.updates AND on foreground return
-// Transaction.updates listener handles mid-session changes.
-// Also use .task { await storeManager.updateEntitlements() } on content views.
-```
+Call `await store.updateEntitlements()` on launch, after verified updates and
+when the app returns to the foreground. Recheck time-limited access at the
+term boundary even if no transaction arrives.
 
 ### 9. Missing restore purchases button
 
@@ -453,17 +472,17 @@ SubscriptionStoreView(groupID: "group_id")
 
 - [ ] `Transaction.updates` listener starts at app launch in App init
 - [ ] All transactions verified before granting access
-- [ ] `transaction.finish()` called after content delivery
-- [ ] Revoked transactions excluded from entitlements
-- [ ] `.pending` purchase result handled for Ask to Buy
+- [ ] `transaction.finish()` called only after durable content delivery
+- [ ] Revoked/refunded transactions excluded and entitlement state updated
+- [ ] `.pending` result shows Ask to Buy/deferred-approval feedback
 - [ ] Restore purchases button visible on paywall and store views
 - [ ] Terms of Service and Privacy Policy links on subscription views
 - [ ] Prices shown using `product.displayPrice`, never hardcoded
 - [ ] Subscription terms (price, duration, renewal) clearly displayed
 - [ ] Free trial states post-trial pricing clearly
-- [ ] No original StoreKit APIs (`SKProduct`, `SKPaymentQueue`)
+- [ ] No original In-App Purchase APIs (`SKProduct`, `SKPaymentQueue`) unless legacy OS support requires them
 - [ ] Product IDs defined as constants, not scattered strings
-- [ ] StoreKit configuration file set up for testing
+- [ ] StoreKit tests cover promotional offers, win-back, offer codes, Ask to Buy, renewals, refunds, and revocations
 - [ ] Entitlements re-checked on Transaction.updates and app foreground
 - [ ] Server-side validation uses `jwsRepresentation` if applicable
 - [ ] Consumables delivered and finished promptly
@@ -471,8 +490,9 @@ SubscriptionStoreView(groupID: "group_id")
 
 ## References
 
-- See [references/app-review-guidelines.md](references/app-review-guidelines.md) for IAP rules (Guideline 3.1.1),
-  subscription display requirements, and rejection prevention.
-- See [references/storekit-advanced.md](references/storekit-advanced.md) for subscription control styles,
-  offer management, testing patterns, and advanced subscription handling.
-
+- See [references/app-review-guidelines.md](references/app-review-guidelines.md) for IAP rules (Guideline 3.1.1), subscription display requirements, and rejection prevention.
+- See [references/storekit-advanced.md](references/storekit-advanced.md) for subscription control styles, offer management, testing patterns, and advanced subscription handling.
+- For submission, privacy, metadata, screenshots, and rejection-risk audits use `app-store-review`.
+- For keyword, screenshot-caption, ranking, and conversion strategy use `app-store-optimization`.
+- Official Apple docs: [Choosing a StoreKit API](https://sosumi.ai/documentation/storekit/choosing-a-storekit-api-for-in-app-purchases), [Transaction.updates](https://sosumi.ai/documentation/storekit/transaction/updates), [Transaction.currentEntitlements](https://sosumi.ai/documentation/storekit/transaction/currententitlements),
+  [SubscriptionStoreView](https://sosumi.ai/documentation/storekit/subscriptionstoreview), and [PurchaseAction](https://sosumi.ai/documentation/storekit/purchaseaction).

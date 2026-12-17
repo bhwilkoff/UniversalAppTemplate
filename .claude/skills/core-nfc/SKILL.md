@@ -7,7 +7,7 @@ description: "Read and write NFC tags using CoreNFC. Use when scanning NDEF tags
 
 Read and write NFC tags on iPhone using the CoreNFC framework. Covers NDEF
 reader sessions, tag reader sessions, NDEF message construction, entitlements,
-and background tag reading. Targets Swift 6.3 / iOS 26+.
+and background tag reading.
 
 ## Contents
 
@@ -27,13 +27,15 @@ and background tag reading. Targets Swift 6.3 / iOS 26+.
 
 1. Add the **Near Field Communication Tag Reading** capability in Xcode
 2. Add `NFCReaderUsageDescription` to Info.plist with a user-facing reason string
-3. Add the `com.apple.developer.nfc.readersession.formats` entitlement with the tag types your app reads (e.g., `NDEF`, `TAG`)
+3. Add the `com.apple.developer.nfc.readersession.formats` entitlement with the current `TAG` value; do not add legacy `NDEF`
 4. For ISO 7816 tags, add supported application identifiers to `com.apple.developer.nfc.readersession.iso7816.select-identifiers` in Info.plist
+5. For FeliCa tags, add supported system codes to `com.apple.developer.nfc.readersession.felica.systemcodes`; do not use wildcard system codes
 
 ### Device Requirements
 
 NFC reading requires iPhone 7 or later. Always check for reader session
-availability before presenting NFC UI.
+availability before creating NFC UI or sessions. Use the concrete reader
+session type you are about to create.
 
 ```swift
 import CoreNFC
@@ -63,201 +65,179 @@ simplest path for reading standard tag content like URLs, text, and MIME data.
 ```swift
 import CoreNFC
 
-final class NDEFReader: NSObject, NFCNDEFReaderSessionDelegate {
+@MainActor
+final class NDEFReader: NSObject, @MainActor NFCNDEFReaderSessionDelegate {
     private var session: NFCNDEFReaderSession?
+    var onMessage: (NFCNDEFMessage) -> Void
+    var onError: (Error) -> Void
 
-    func beginScanning() {
-        guard NFCNDEFReaderSession.readingAvailable else { return }
-
-        session = NFCNDEFReaderSession(
-            delegate: self,
-            queue: nil,
-            invalidateAfterFirstRead: false
-        )
-        session?.alertMessage = "Hold your iPhone near an NFC tag."
-        session?.begin()
+    init(onMessage: @escaping (NFCNDEFMessage) -> Void, onError: @escaping (Error) -> Void) {
+        self.onMessage = onMessage
+        self.onError = onError
     }
 
-    // MARK: - NFCNDEFReaderSessionDelegate
-
-    func readerSessionDidBecomeActive(_ session: NFCNDEFReaderSession) {
-        // Session is scanning
+    func beginScanning() {
+        guard session == nil, NFCNDEFReaderSession.readingAvailable else { return }
+        let reader = NFCNDEFReaderSession(
+            delegate: self,
+            queue: .main,
+            invalidateAfterFirstRead: true
+        )
+        session = reader
+        reader.alertMessage = "Hold your iPhone near an NFC tag."
+        reader.begin()
     }
 
     func readerSession(
         _ session: NFCNDEFReaderSession,
         didDetectNDEFs messages: [NFCNDEFMessage]
     ) {
-        for message in messages {
-            for record in message.records {
-                processRecord(record)
-            }
-        }
+        guard self.session === session else { return }
+        for message in messages { onMessage(message) }
     }
 
     func readerSession(
         _ session: NFCNDEFReaderSession,
         didInvalidateWithError error: Error
     ) {
-        let nfcError = error as? NFCReaderError
-        if nfcError?.code != .readerSessionInvalidationErrorFirstNDEFTagRead,
-           nfcError?.code != .readerSessionInvalidationErrorUserCanceled {
-            print("Session invalidated: \(error.localizedDescription)")
-        }
+        guard self.session === session else { return }
         self.session = nil
+        switch (error as? NFCReaderError)?.code {
+        case .readerSessionInvalidationErrorFirstNDEFTagRead,
+             .readerSessionInvalidationErrorUserCanceled:
+            return
+        default:
+            onError(error)
+        }
     }
 }
 ```
+
+Retain the reader until invalidation. This example selects `.main` for
+delegate delivery, allowing a main-actor-isolated delegate conformance.
+Pass data to the app only after checking the expected record type and
+validating any external URL before navigation.
 
 ### Reading with Tag Connection
 
-For read-write operations, use the tag-detection delegate method to connect
-to individual tags:
-
-```swift
-func readerSession(
-    _ session: NFCNDEFReaderSession,
-    didDetect tags: [any NFCNDEFTag]
-) {
-    guard let tag = tags.first else {
-        session.restartPolling()
-        return
-    }
-
-    session.connect(to: tag) { error in
-        if let error {
-            session.invalidate(errorMessage: "Connection failed: \(error)")
-            return
-        }
-
-        tag.queryNDEFStatus { status, capacity, error in
-            guard error == nil else {
-                session.invalidate(errorMessage: "Query failed.")
-                return
-            }
-
-            switch status {
-            case .notSupported:
-                session.invalidate(errorMessage: "Tag is not NDEF compliant.")
-            case .readOnly:
-                tag.readNDEF { message, error in
-                    if let message {
-                        self.processMessage(message)
-                    }
-                    session.invalidate()
-                }
-            case .readWrite:
-                tag.readNDEF { message, error in
-                    if let message {
-                        self.processMessage(message)
-                    }
-                    session.alertMessage = "Tag read successfully."
-                    session.invalidate()
-                }
-            @unknown default:
-                session.invalidate()
-            }
-        }
-    }
-}
-```
+Implementing `readerSession(_:didDetect:)` switches to read-write mode
+and suppresses `readerSession(_:didDetectNDEFs:)`. Set
+`invalidateAfterFirstRead` to `false`. Connect one tag, query NDEF
+support and read with `readNDEF` on a readable tag. Restart polling if
+multiple tags are present. The writer below shows the same connection
+lifecycle and checks write access separately.
 
 ## Tag Reader Session
 
 Use `NFCTagReaderSession` when you need direct access to the native tag
 protocol (ISO 7816, ISO 15693, FeliCa, or MIFARE).
 
-```swift
-final class TagReader: NSObject, NFCTagReaderSessionDelegate {
-    private var session: NFCTagReaderSession?
+| Polling option | Tags |
+|---|---|
+| `.iso14443` | ISO 7816-compatible and MIFARE |
+| `.iso15693` | ISO 15693 |
+| `.iso18092` | FeliCa |
 
-    func beginScanning() {
-        session = NFCTagReaderSession(
-            pollingOption: [.iso14443, .iso15693],
-            delegate: self,
-            queue: nil
-        )
-        session?.alertMessage = "Hold your iPhone near a tag."
-        session?.begin()
-    }
-
-    func tagReaderSessionDidBecomeActive(
-        _ session: NFCTagReaderSession
-    ) { }
-
-    func tagReaderSession(
-        _ session: NFCTagReaderSession,
-        didDetect tags: [NFCTag]
-    ) {
-        guard let tag = tags.first else { return }
-
-        session.connect(to: tag) { error in
-            guard error == nil else {
-                session.invalidate(
-                    errorMessage: "Connection failed."
-                )
-                return
-            }
-
-            switch tag {
-            case .iso7816(let iso7816Tag):
-                self.readISO7816(tag: iso7816Tag, session: session)
-            case .miFare(let miFareTag):
-                self.readMiFare(tag: miFareTag, session: session)
-            case .iso15693(let iso15693Tag):
-                self.readISO15693(tag: iso15693Tag, session: session)
-            case .feliCa(let feliCaTag):
-                self.readFeliCa(tag: feliCaTag, session: session)
-            @unknown default:
-                session.invalidate(errorMessage: "Unsupported tag type.")
-            }
-        }
-    }
-
-    func tagReaderSession(
-        _ session: NFCTagReaderSession,
-        didInvalidateWithError error: Error
-    ) {
-        self.session = nil
-    }
-}
-```
+Do not use this session for payment-related AIDs. Load
+[nfc-patterns.md](references/nfc-patterns.md) for protocol-specific connection,
+APDU, command, and response handling.
 
 ## Writing NDEF Messages
 
-Write NDEF data to a connected tag. Always check `readWrite` status first.
+Start a write only after the person chooses the URL and requests a write.
+This single-use writer retains the session and tag on the main actor.
+Completion closures pass only results back to that owner. On dismissal,
+call `cancel()` and retain the writer through the invalidation callback.
 
 ```swift
-func writeToTag(
-    tag: any NFCNDEFTag,
-    session: NFCNDEFReaderSession,
-    url: URL
-) {
-    tag.queryNDEFStatus { status, capacity, error in
-        guard status == .readWrite else {
-            session.invalidate(errorMessage: "Tag is read-only.")
+import CoreNFC
+
+@MainActor
+final class NDEFWriter: NSObject, @MainActor NFCNDEFReaderSessionDelegate {
+    private let message: NFCNDEFMessage
+    private var session: NFCNDEFReaderSession?
+    private var tag: (any NFCNDEFTag)?
+    private var started = false
+    private var finishing = false
+    private(set) var didWrite = false
+    private(set) var failure: Error?
+
+    init?(url: URL) {
+        guard let record = NFCNDEFPayload.wellKnownTypeURIPayload(url: url) else { return nil }
+        message = NFCNDEFMessage(records: [record])
+    }
+
+    func begin() {
+        guard !started, !finishing, NFCNDEFReaderSession.readingAvailable else { return }
+        started = true
+        let session = NFCNDEFReaderSession(delegate: self, queue: .main, invalidateAfterFirstRead: false)
+        self.session = session
+        session.begin()
+    }
+
+    func cancel() {
+        guard !finishing else { return }
+        finishing = true
+        session?.invalidate()
+    }
+
+    func readerSession(_ session: NFCNDEFReaderSession, didDetectNDEFs messages: [NFCNDEFMessage]) {}
+
+    func readerSession(_ session: NFCNDEFReaderSession, didDetect tags: [any NFCNDEFTag]) {
+        guard !finishing, tag == nil, self.session === session else { return }
+        guard tags.count == 1, let detected = tags.first else {
+            session.alertMessage = "Hold a single tag near iPhone."
+            session.restartPolling()
             return
         }
-
-        guard let payload = NFCNDEFPayload.wellKnownTypeURIPayload(
-            url: url
-        ) else {
-            session.invalidate(errorMessage: "Invalid URL.")
-            return
+        tag = detected
+        session.connect(to: detected) { [weak self] error in
+            Task { @MainActor in self?.connected(error) }
         }
+    }
 
-        let message = NFCNDEFMessage(records: [payload])
-
-        tag.writeNDEF(message) { error in
-            if let error {
-                session.invalidate(
-                    errorMessage: "Write failed: \(error.localizedDescription)"
-                )
-            } else {
-                session.alertMessage = "Tag written successfully."
-                session.invalidate()
+    private func connected(_ error: Error?) {
+        guard !finishing, let tag else { return }
+        guard error == nil else { return fail("Connection failed.", error) }
+        tag.queryNDEFStatus { [weak self] status, capacity, error in
+            let writable = status == .readWrite
+            Task { @MainActor in
+                self?.writeIfPossible(writable: writable, capacity: capacity, error: error)
             }
         }
+    }
+
+    private func writeIfPossible(writable: Bool, capacity: Int, error: Error?) {
+        guard !finishing, let tag else { return }
+        guard error == nil else { return fail("Cannot check this tag.", error) }
+        guard writable else { return fail("This tag is not writable.") }
+        guard message.length <= capacity else { return fail("Message exceeds tag capacity.") }
+        tag.writeNDEF(message) { [weak self] error in
+            Task { @MainActor in
+                guard let self, !self.finishing else { return }
+                guard error == nil else { return self.fail("Write failed.", error) }
+                self.didWrite = true
+                self.finishing = true
+                self.session?.alertMessage = "Tag written."
+                self.session?.invalidate()
+            }
+        }
+    }
+
+    private func fail(_ message: String, _ error: Error? = nil) {
+        finishing = true
+        failure = error
+        session?.invalidate(errorMessage: message)
+    }
+
+    func readerSession(_ session: NFCNDEFReaderSession, didInvalidateWithError error: Error) {
+        guard self.session === session else { return }
+        if !finishing, (error as? NFCReaderError)?.code != .readerSessionInvalidationErrorUserCanceled {
+            failure = error
+        }
+        finishing = true
+        tag = nil
+        self.session = nil
     }
 }
 ```
@@ -289,41 +269,21 @@ let customPayload = NFCNDEFPayload(
 
 ### Parsing Payload Content
 
-```swift
-func processRecord(_ record: NFCNDEFPayload) {
-    switch record.typeNameFormat {
-    case .nfcWellKnown:
-        if let url = record.wellKnownTypeURIPayload() {
-            print("URL: \(url)")
-        } else if let (text, locale) = record.wellKnownTypeTextPayload() {
-            print("Text (\(locale)): \(text)")
-        }
-    case .absoluteURI:
-        if let uri = String(data: record.payload, encoding: .utf8) {
-            print("Absolute URI: \(uri)")
-        }
-    case .media:
-        let mimeType = String(data: record.type, encoding: .utf8) ?? ""
-        print("MIME type: \(mimeType), size: \(record.payload.count)")
-    case .nfcExternal:
-        let type = String(data: record.type, encoding: .utf8) ?? ""
-        print("External type: \(type)")
-    case .empty, .unknown, .unchanged:
-        break
-    @unknown default:
-        break
-    }
-}
-```
+Load [Parsing NDEF Payload Content](references/nfc-patterns.md#parsing-ndef-payload-content)
+for the complete type-name-format switch and multi-record handling.
 
 ## Background Tag Reading
 
 On iPhone XS and later, iOS can read NFC tags in the background without
-opening your app. To opt in:
+opening your app. The NDEF message must contain a URI record
+(`typeNameFormat == .nfcWellKnown`, type `U`). If there are multiple URI
+records, the system uses the first one.
 
-1. Add associated domains or universal links that match the URL on your tags
-2. Register your app for the tag's NDEF content type
-3. Include your app's bundle ID in the tag's NDEF record
+For app-specific routing, write a universal link to the tag and configure the
+Associated Domains capability for that domain. Background tag reading also
+supports specific system URL schemes such as web, email, SMS, telephone,
+FaceTime, Maps, and HomeKit setup. It does not support custom URL schemes, and
+the system does not route by bundle ID or arbitrary NDEF content type.
 
 When a user taps a compatible tag, iOS displays a notification that opens
 your app. Handle the tag data via `NSUserActivity`:
@@ -336,147 +296,46 @@ func scene(
     guard userActivity.activityType ==
         NSUserActivityTypeBrowsingWeb else { return }
 
-    if let message = userActivity.ndefMessagePayload {
-        for record in message.records {
-            processRecord(record)
-        }
+    let message = userActivity.ndefMessagePayload
+    guard let first = message.records.first, first.typeNameFormat != .empty else { return }
+
+    for record in message.records {
+        processRecord(record)
     }
 }
 ```
 
 ## Common Mistakes
 
-### DON'T: Forget the NFC entitlement
+### DON'T: Use stale or missing NFC entitlements
 
 Without the `com.apple.developer.nfc.readersession.formats` entitlement,
-session creation crashes at runtime.
-
-```swift
-// WRONG -- entitlement not added, crashes
-let session = NFCNDEFReaderSession(
-    delegate: self, queue: nil, invalidateAfterFirstRead: true
-)
-
-// CORRECT -- add entitlement in Signing & Capabilities first
-// Then the same code works:
-let session = NFCNDEFReaderSession(
-    delegate: self, queue: nil, invalidateAfterFirstRead: true
-)
-```
-
-### DON'T: Skip the readingAvailable check
-
-Attempting to create an NFC session on an unsupported device (iPad, iPod
-touch, or iPhone 6s and earlier) crashes.
-
-```swift
-// WRONG
-func scan() {
-    let session = NFCNDEFReaderSession(
-        delegate: self, queue: nil, invalidateAfterFirstRead: true
-    )
-    session.begin()
-}
-
-// CORRECT
-func scan() {
-    guard NFCNDEFReaderSession.readingAvailable else {
-        showUnsupportedAlert()
-        return
-    }
-    let session = NFCNDEFReaderSession(
-        delegate: self, queue: nil, invalidateAfterFirstRead: true
-    )
-    session.begin()
-}
-```
+reader sessions cannot access NFC hardware. Use the current `TAG` value for
+Core NFC reader sessions; do not copy older examples that add `NDEF`.
 
 ### DON'T: Ignore session invalidation errors
 
-The session invalidates for multiple reasons. Distinguishing user cancellation
-from real errors prevents false error alerts.
-
-```swift
-// WRONG -- shows error when user cancels
-func readerSession(
-    _ session: NFCNDEFReaderSession,
-    didInvalidateWithError error: Error
-) {
-    showAlert("NFC Error: \(error.localizedDescription)")
-}
-
-// CORRECT -- filter expected invalidation reasons
-func readerSession(
-    _ session: NFCNDEFReaderSession,
-    didInvalidateWithError error: Error
-) {
-    let nfcError = error as? NFCReaderError
-    switch nfcError?.code {
-    case .readerSessionInvalidationErrorUserCanceled,
-         .readerSessionInvalidationErrorFirstNDEFTagRead:
-        break  // Normal termination
-    default:
-        showAlert("NFC Error: \(error.localizedDescription)")
-    }
-    self.session = nil
-}
-```
-
-### DON'T: Hold a strong reference to a stale session
-
-Once a session is invalidated, it cannot be restarted. Nil out your reference
-and create a new session for the next scan.
-
-```swift
-// WRONG -- reusing invalidated session
-func scanAgain() {
-    session?.begin()  // Does nothing, session is dead
-}
-
-// CORRECT -- create a new session
-func scanAgain() {
-    session = NFCNDEFReaderSession(
-        delegate: self, queue: nil, invalidateAfterFirstRead: false
-    )
-    session?.begin()
-}
-```
-
-### DON'T: Write without checking tag status
-
-Writing to a read-only tag silently fails or produces confusing errors.
-
-```swift
-// WRONG -- writes without checking status
-tag.writeNDEF(message) { error in
-    // May fail on read-only tags
-}
-
-// CORRECT -- check status first
-tag.queryNDEFStatus { status, capacity, error in
-    guard status == .readWrite else {
-        session.invalidate(errorMessage: "Tag is read-only.")
-        return
-    }
-    tag.writeNDEF(message) { error in
-        // Handle result
-    }
-}
-```
+Distinguish user cancellation and automatic invalidation after a successful
+read from a failure. Clear the stored session when it invalidates. Ignore
+late callbacks from previous operations and create a new reader session
+for the next scan.
 
 ## Review Checklist
 
 - [ ] NFC capability added in Signing & Capabilities
 - [ ] `NFCReaderUsageDescription` set in Info.plist
-- [ ] `com.apple.developer.nfc.readersession.formats` entitlement configured with correct tag types
-- [ ] `NFCNDEFReaderSession.readingAvailable` checked before creating sessions
+- [ ] `com.apple.developer.nfc.readersession.formats` entitlement uses `TAG`, not legacy `NDEF`
+- [ ] `NFCNDEFReaderSession.readingAvailable` or `NFCTagReaderSession.readingAvailable` checked before creating sessions
 - [ ] Session delegate set before calling `begin()`
 - [ ] Session reference set to nil after invalidation
 - [ ] `didInvalidateWithError` distinguishes user cancellation from actual errors
 - [ ] NDEF status queried before write operations
 - [ ] Tag capacity checked before writing large messages
 - [ ] ISO 7816 application identifiers listed in Info.plist if using `NFCTagReaderSession`
-- [ ] Background tag reading configured with associated domains if needed
+- [ ] FeliCa system codes listed in Info.plist when polling `.iso18092`
+- [ ] Background tag reading uses a URI NDEF record and universal links or supported system URL schemes
+- [ ] Custom URL schemes, bundle IDs, or arbitrary NDEF content types are not used for background routing
+- [ ] Payment-related AIDs are routed away from `NFCTagReaderSession`
 - [ ] Only one reader session active at a time
 
 ## References
@@ -489,7 +348,9 @@ tag.queryNDEFStatus { status, capacity, error in
 - [NFCNDEFPayload](https://sosumi.ai/documentation/corenfc/nfcndefpayload)
 - [NFCNDEFTag](https://sosumi.ai/documentation/corenfc/nfcndeftag)
 - [NFCNDEFReaderSessionDelegate](https://sosumi.ai/documentation/corenfc/nfcndefreadersessiondelegate)
-- [NFCTagReaderSessionDelegate](https://sosumi.ai/documentation/corenfc/nfctagreadersessiondelegate)
-- [Building an NFC Tag-Reader App](https://sosumi.ai/documentation/corenfc/building_an_nfc_tag-reader_app)
+- [NFCTagReaderSessionDelegate](https://sosumi.ai/documentation/corenfc/nfctagreadersessiondelegate-2joku)
+- [Building an NFC Tag-Reader App](https://sosumi.ai/documentation/corenfc/building-an-nfc-tag-reader-app)
 - [Adding Support for Background Tag Reading](https://sosumi.ai/documentation/corenfc/adding-support-for-background-tag-reading)
 - [Near Field Communication Tag Reader Session Formats Entitlement](https://sosumi.ai/documentation/bundleresources/entitlements/com.apple.developer.nfc.readersession.formats)
+- [ISO7816 application identifiers for NFC Tag Reader Session](https://sosumi.ai/documentation/bundleresources/entitlements/com.apple.developer.nfc.readersession.iso7816.select-identifiers)
+- [ISO18092 system codes for NFC Tag Reader Session](https://sosumi.ai/documentation/bundleresources/entitlements/com.apple.developer.nfc.readersession.felica.systemcodes)

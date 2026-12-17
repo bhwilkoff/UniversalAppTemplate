@@ -1,28 +1,23 @@
 ---
 name: relevancekit
-description: "Increase widget visibility on Apple Watch using RelevanceKit. Use when providing contextual relevance signals for watchOS widgets, declaring time-based or location-based relevance, combining multiple relevance providers, or helping the system surface the right widget at the right time on watchOS 26."
+description: "Increase Apple Watch Smart Stack widget visibility using RelevanceKit on watchOS 26+. Use when supplying time, location, fitness, sleep, or hardware relevance signals for watchOS widgets, combining multiple relevance providers, or coordinating Smart Stack relevance alongside WidgetKit timelines."
 ---
 
 # RelevanceKit
 
 Provide on-device contextual clues that increase a widget's visibility in the
-Smart Stack on Apple Watch. RelevanceKit tells the system *when* a widget is
-relevant -- by time, location, fitness state, sleep schedule, or connected
-hardware -- so the Smart Stack can surface the right widget at the right moment.
-Targets Swift 6.3 / watchOS 26+.
+Apple Watch Smart Stack. RelevanceKit tells the system *when* a widget is
+relevant by time, location, fitness state, sleep schedule, or connected hardware.
+Targets Swift 6.4 / watchOS 26+.
 
-> **Beta-sensitive.** RelevanceKit shipped with watchOS 26. Re-check Apple
-> documentation before making strong claims about API availability or behavior.
-
-See [references/relevancekit-patterns.md](references/relevancekit-patterns.md) for complete code patterns including
-relevant widgets, timeline provider integration, grouping, previews, and
-permission handling.
+See [references/relevancekit-patterns.md](references/relevancekit-patterns.md) for complete relevant-widget, timeline provider, grouping, preview, and permission patterns.
 
 ## Contents
 
 - [Overview](#overview)
 - [Setup](#setup)
 - [Relevance Providers](#relevance-providers)
+- [Boundary Routing](#boundary-routing)
 - [Time-Based Relevance](#time-based-relevance)
 - [Location-Based Relevance](#location-based-relevance)
 - [Fitness and Sleep Relevance](#fitness-and-sleep-relevance)
@@ -62,6 +57,10 @@ several upcoming calendar events).
 | `RelevanceEntriesProvider` | WidgetKit | Provides entries for a relevance-configured widget (watchOS 26+) |
 | `RelevanceEntry` | WidgetKit | Data needed to render one relevant widget card (watchOS 26+) |
 
+`RelevanceConfiguration`, `RelevanceEntriesProvider`, and `RelevanceEntry` are
+WidgetKit APIs. Keep them in this skill's scope only when they are part of the
+watchOS relevant-widget workflow that exposes RelevanceKit clues.
+
 ## Setup
 
 ### Import
@@ -75,43 +74,47 @@ import WidgetKit
 
 `RelevantContext` is declared across platforms (iOS 17+, watchOS 10+), but
 **RelevanceKit functionality only takes effect on watchOS**. Calling the API on
-other platforms has no effect. `RelevanceConfiguration`, `RelevanceEntriesProvider`,
-and `RelevanceEntry` are watchOS 26+ only.
+other platforms has no effect. Timeline-provider `relevance()` is available on
+iOS 18+, macOS 15+, visionOS 26+, and watchOS 11+ for shared provider code.
+`RelevanceConfiguration`, `RelevanceEntriesProvider`, and `RelevanceEntry` are
+watchOS 26+ only.
 
 ### Permissions
 
-Certain relevance clues require the user to grant permission to both the app
-and the widget extension:
+Certain relevance clues require authorization or target setup:
 
 | Clue | Required Permission |
 |---|---|
-| `.location(inferred:)` | Location access |
-| `.location(_:)` (CLRegion) | Location access |
-| `.location(category:)` | Location access |
-| `.fitness(_:)` | HealthKit workout/activity rings permission |
+| `.location(inferred:)` | Containing app requests location access; widget extension declares `NSWidgetWantsLocation` |
+| `.location(_:)` (CLRegion) | Containing app requests location access; widget extension declares `NSWidgetWantsLocation` |
+| `.location(category:)` | Containing app requests location access; widget extension declares `NSWidgetWantsLocation` |
+| `.fitness(.workoutActive)` | HealthKit access to `HKWorkoutType` |
+| `.fitness(.activityRingsIncomplete)` | HealthKit access to `appleExerciseTime`, `appleMoveTime`, and `appleStandTime` |
 | `.sleep(_:)` | HealthKit `sleepAnalysis` permission |
 | `.hardware(headphones:)` | None |
 | `.date(...)` | None |
 
-Request permissions in both the main app target and the widget extension target.
+Add location purpose strings to the containing app's `Info.plist`, not only the
+widget extension. In widget code, check `CLLocationManager.isAuthorizedForWidgetUpdates`
+before relying on location clues. For fitness and sleep clues, enable HealthKit
+and request the exact read types in the app and widget extension target that
+provides relevance.
 
 ## Relevance Providers
 
 ### Option 1: Timeline Provider with Relevance
 
 Add a `relevance()` method to an existing `AppIntentTimelineProvider`. This
-approach shares code across iOS and watchOS while adding watchOS Smart Stack
-intelligence.
+approach shares code across iOS and watchOS. Keep the existing timeline, snapshot,
+placeholder and watchOS `recommendations()` implementations.
 
 ```swift
 struct MyProvider: AppIntentTimelineProvider {
-    // ... snapshot, timeline, placeholder ...
-
     func relevance() async -> WidgetRelevance<MyWidgetIntent> {
-        let attributes = events.map { event in
+        let attributes = events.filter { $0.startDate <= $0.endDate }.map { event in
             let context = RelevantContext.date(
-                from: event.startDate,
-                to: event.endDate
+                range: event.startDate...event.endDate,
+                kind: .scheduled
             )
             return WidgetRelevanceAttribute(
                 configuration: MyWidgetIntent(event: event),
@@ -125,11 +128,12 @@ struct MyProvider: AppIntentTimelineProvider {
 
 ### Option 2: RelevanceEntriesProvider (watchOS 26+)
 
-Build a widget that only appears when conditions match. The system calls
+Suggest a widget when conditions match. The system decides whether to show it and calls
 `relevance()` to learn *when* the widget matters, then calls `entry()` with
 the matching configuration to get render data.
 
 ```swift
+@available(watchOS 26.0, *)
 struct MyRelevanceProvider: RelevanceEntriesProvider {
     func relevance() async -> WidgetRelevance<MyWidgetIntent> {
         let attributes = events.map { event in
@@ -157,6 +161,18 @@ struct MyRelevanceProvider: RelevanceEntriesProvider {
 }
 ```
 
+## Boundary Routing
+
+When a feature mixes widgets, location, workouts, and Smart Stack relevance,
+keep RelevanceKit focused on `RelevantContext`, `WidgetRelevanceAttribute`,
+provider `relevance()`, `RelevantIntentManager`, relevant-widget handoffs, and
+permissions for relevance clues. Route timelines, reload budgets, families,
+rendering, APNs widget pushes, Live Activities, and widget Controls to
+WidgetKit; `HKWorkoutSession`, `HKLiveWorkoutBuilder`, `HKWorkoutRoute`,
+queries, activity-ring/sleep data, and authorization UX to HealthKit; and
+`MKLocalSearch`, `MKLocalSearchCompleter`, `MKDirections`, geocoding,
+authorization, regions, geofencing, and place data to MapKit/CoreLocation.
+
 ## Time-Based Relevance
 
 Time clues tell the system a widget matters at or around a specific moment.
@@ -174,8 +190,8 @@ RelevantContext.date(eventDate)
 | Kind | Use |
 |---|---|
 | `.default` | General time relevance |
-| `.scheduled` | A scheduled event (meeting, flight) |
-| `.informational` | Information relevant around a time (weather forecast) |
+| `.scheduled` | Give an important or actionable event higher priority, such as a meeting |
+| `.informational` | Give passive content such as a weather forecast slightly lower priority |
 
 ```swift
 RelevantContext.date(meetingStart, kind: .scheduled)
@@ -183,15 +199,10 @@ RelevantContext.date(meetingStart, kind: .scheduled)
 
 ### Date Range
 
+Use [`date(range:kind:)`](https://sosumi.ai/documentation/relevancekit/relevantcontext/date(range:kind:)) when the start and end are known. Validate their order before building a closed range. If you already have a `DateInterval`, pass it to `date(interval:kind:)`.
+
 ```swift
-// Using from/to
-RelevantContext.date(from: startDate, to: endDate)
-
-// Using DateInterval
-RelevantContext.date(interval: dateInterval, kind: .scheduled)
-
-// Using ClosedRange
-RelevantContext.date(range: startDate...endDate, kind: .default)
+let context = RelevantContext.date(range: startDate...endDate, kind: .scheduled)
 ```
 
 ## Location-Based Relevance
@@ -208,7 +219,8 @@ RelevantContext.location(inferred: .school)
 RelevantContext.location(inferred: .commute)
 ```
 
-Requires location permission in both the app and widget extension.
+Apply the location row in the [Permissions](#permissions) table and check
+`CLLocationManager.isAuthorizedForWidgetUpdates` before returning clues.
 
 ### Specific Region
 
@@ -223,10 +235,11 @@ let region = CLCircularRegion(
 RelevantContext.location(region)
 ```
 
-### Point-of-Interest Category (watchOS 26+)
+### Point-of-Interest Category (26.0+ SDKs)
 
 Indicate relevance near any location of a given category. Returns `nil` if the
-category is unsupported.
+category is unsupported. The factory is SDK-available on Apple platforms 26.0+,
+but RelevanceKit clues still only affect Smart Stack behavior on watchOS.
 
 ```swift
 import MapKit
@@ -248,7 +261,7 @@ RelevantContext.fitness(.activityRingsIncomplete)
 RelevantContext.fitness(.workoutActive)
 ```
 
-Requires HealthKit workout/activity permission.
+Apply the exact fitness mapping in [Permissions](#permissions).
 
 ### Sleep
 
@@ -260,7 +273,7 @@ RelevantContext.sleep(.bedtime)
 RelevantContext.sleep(.wakeup)
 ```
 
-Requires HealthKit `sleepAnalysis` permission.
+Apply the sleep mapping in [Permissions](#permissions).
 
 ## Hardware Relevance
 
@@ -381,63 +394,37 @@ system has relevance data between timeline refreshes.
 ```swift
 import AppIntents
 
-func updateRelevantIntents() async {
-    let intents = events.map { event in
+nonisolated func updateRelevantIntents(for events: [Event]) async {
+    let intents = events.filter { $0.start <= $0.end }.map { event in
         RelevantIntent(
             MyWidgetIntent(event: event),
             widgetKind: "com.example.events",
-            relevance: RelevantContext.date(from: event.start, to: event.end)
+            relevance: RelevantContext.date(range: event.start...event.end, kind: .scheduled)
         )
     }
     try? await RelevantIntentManager.shared.updateRelevantIntents(intents)
 }
 ```
 
-Call this whenever relevance data changes -- not only during timeline refreshes.
+Call this whenever relevance data changes. Pass event values that conform to
+`Sendable` and build the intents in the `nonisolated` helper so a main-actor
+app can send them to the manager.
 
 ### Previewing Relevant Widgets
 
-Use Xcode previews to verify appearance without simulating real conditions.
-
-```swift
-// Preview with sample entries
-#Preview("Events", widget: MyRelevantWidget.self, relevanceEntries: {
-    [EventEntry(event: .surfing), EventEntry(event: .meditation)]
-})
-
-// Preview with relevance configurations
-#Preview("Relevance", widget: MyRelevantWidget.self, relevance: {
-    WidgetRelevance([
-        WidgetRelevanceAttribute(configuration: MyIntent(event: .surfing),
-                                 context: .date(Date(), kind: .scheduled))
-    ])
-})
-
-// Preview with the full provider
-#Preview("Provider", widget: MyRelevantWidget.self,
-         relevanceProvider: MyRelevanceProvider())
-```
-
-### Testing
-
-Enable **WidgetKit Developer Mode** in Settings > Developer on the watch to
-bypass Smart Stack rotation limits during development.
+Use the entry, relevance-configuration, and full-provider recipes in
+[Preview Recipes](references/relevancekit-patterns.md#preview-recipes). Enable
+WidgetKit Developer Mode on the watch, test permissions granted and denied, and
+finish on a physical Apple Watch; see
+[Testing Tips](references/relevancekit-patterns.md#testing-tips).
 
 ## Common Mistakes
 
-- **Ignoring return order.** The system may only use a subset of relevance
-  attributes. Return them sorted by priority (most important first).
-- **Missing permissions in widget extension.** Location, fitness, and sleep
-  clues require permission in *both* the app and the widget extension. If only
-  the app has permission, the clues are silently ignored.
 - **Using RelevanceKit API expecting iOS behavior.** The API compiles on all
   platforms but only has effect on watchOS.
 - **Duplicate Smart Stack cards.** When offering both a timeline widget and a
   relevant widget for the same data, use `.associatedKind(_:)` to prevent
   duplication.
-- **Forgetting placeholder and preview entries.** `RelevanceEntriesProvider`
-  requires both `placeholder(context:)` and a preview branch in
-  `entry(configuration:context:)` when `context.isPreview` is true.
 - **Not calling `updateRelevantIntents`.** When using timeline providers,
   calling this only inside `timeline()` means the system has stale relevance
   data between refreshes. Update whenever data changes.
@@ -446,17 +433,16 @@ bypass Smart Stack rotation limits during development.
 
 ## Review Checklist
 
-- [ ] `import RelevanceKit` is present alongside `import WidgetKit`
-- [ ] `RelevantContext` clues match the app's actual data model
-- [ ] Relevance attributes are ordered by priority
-- [ ] Permissions requested in both app target and widget extension for location/fitness/sleep clues
-- [ ] `RelevanceEntriesProvider` implements `entry`, `placeholder`, and `relevance`
-- [ ] `context.isPreview` handled in `entry(configuration:context:)` to return preview data
-- [ ] `.associatedKind(_:)` used when a timeline widget and relevant widget show the same data
-- [ ] `RelevantIntentManager.updateRelevantIntents` called when data changes (timeline provider path)
-- [ ] `location(category:)` nil return handled
-- [ ] WidgetKit Developer Mode used for testing
-- [ ] Widget previews verify appearance across display sizes
+- [ ] Routing: RelevanceKit is watchOS-effect-only, and WidgetKit,
+      HealthKit, MapKit, and CoreLocation implementation remains in sibling scope.
+- [ ] Signals: contexts match the data model, attributes are priority-ordered,
+      and every clue uses the exact Permissions-table setup.
+- [ ] Providers: entry, placeholder, relevance, and preview paths are present;
+      location category optionals and widget-update authorization are handled.
+- [ ] Coordination: `.associatedKind(_:)` prevents duplicate cards, and
+      `updateRelevantIntents` runs whenever timeline-provider data changes.
+- [ ] Testing: Developer Mode is enabled and previews cover display sizes plus
+      granted and denied permission states.
 
 ## References
 

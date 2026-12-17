@@ -1,14 +1,14 @@
 ---
 name: swift-language
-description: "Apply modern Swift language patterns and idioms for non-concurrency, non-SwiftUI code. Covers if/switch expressions (Swift 5.9+), typed throws (Swift 6+), result builders, property wrappers, opaque and existential types (some vs any), guard patterns, Never type, Regex builders (Swift 5.7+), Codable best practices (CodingKeys, custom decoding, nested containers), modern collection APIs (count(where:), contains(where:), replacing()), FormatStyle (.formatted() on dates, numbers, measurements), and string interpolation patterns. Use when writing core Swift code involving generics, protocols, enums, closures, or modern language features."
+description: "Apply Swift 6.4 language features and idioms. Use when working with generics, protocols, some and any, typed throws, result builders, property wrappers, regexes, collections, string interpolation, or C interop. For concurrency diagnostics use swift-concurrency. For API naming use swift-api-design-guidelines."
 ---
 
 # Swift Language Patterns
 
-Core Swift language features and modern syntax patterns targeting Swift 6.3. Covers language constructs, type system features, Codable,
-string and collection APIs, formatting, C interop (`@c`), module disambiguation (`ModuleName::symbol`), and performance attributes (`@specialized`, `@inline(always)`). For concurrency (actors, async/await,
-Sendable), see the `swift-concurrency` skill. For SwiftUI views and state
-management, see `swiftui-patterns`.
+Apply Swift 6.4 syntax without changing behavior or evaluation order.
+Route deep decoding to `swift-codable`, formatting to `swift-formatstyle`, naming
+to `swift-api-design-guidelines`, concurrency to `swift-concurrency`, and SwiftUI
+state/view work to `swiftui-patterns`.
 
 ## Contents
 
@@ -30,6 +30,10 @@ management, see `swiftui-patterns`.
 
 ## If/Switch Expressions
 
+For modernization, pin current behavior and evaluation order, make one semantic
+rewrite, compile the affected module, and run focused fixtures/tests. Fix any
+change before continuing; repeat until behavior is preserved.
+
 Swift 5.9+ allows `if` and `switch` as expressions that return values. Use them
 to assign, return, or initialize directly.
 
@@ -45,11 +49,11 @@ case .archived: "Archived"
 }
 
 // Works in return position
-func color(for priority: Priority) -> Color {
+func badgeText(for priority: Priority) -> String {
     switch priority {
-    case .high: .red
-    case .medium: .orange
-    case .low: .green
+    case .high: "High"
+    case .medium: "Medium"
+    case .low: "Low"
     }
 }
 ```
@@ -70,7 +74,7 @@ enum ValidationError: Error {
 
 func validate(username: String) throws(ValidationError) -> String {
     guard username.count >= 3 else { throw .tooShort }
-    guard username.allSatisfy(\.isLetterOrDigit) else { throw .invalidCharacters }
+    guard username.allSatisfy({ $0.isLetter || $0.isNumber }) else { throw .invalidCharacters }
     return username.lowercased()
 }
 
@@ -90,6 +94,7 @@ do {
 **Rules:**
 - Use `throws(SomeError)` only when callers benefit from exhaustive error
   handling. For mixed error sources, use untyped `throws`.
+- When modernizing a helper with one local error enum, prefer `throws(ErrorEnum)` and note Swift 6+.
 - `throws(Never)` marks a function that syntactically throws but never actually
   does -- useful in generic contexts.
 - Typed throws propagate: a function calling `throws(A)` and `throws(B)` must
@@ -167,8 +172,8 @@ print(v.$level) // projected value: 0...100
 
 ### `some Protocol` (Opaque Type)
 
-The caller does not know the concrete type, but the compiler does. The
-underlying type is fixed for a given scope.
+The caller does not know the concrete type, but the compiler does. A `-> some P`
+return has one fixed underlying concrete type across all return branches.
 
 ```swift
 func makeCollection() -> some Collection<Int> {
@@ -178,13 +183,13 @@ func makeCollection() -> some Collection<Int> {
 
 Use `some` for:
 - Return types when you want to hide implementation but preserve type identity.
-- Parameter types (Swift 5.9+): `func process(_ items: some Collection<Int>)` --
-  equivalent to a generic `<C: Collection<Int>>`.
+- Parameter types (Swift 5.7+): `some P` is shorthand for an unnamed generic
+  parameter such as `<T: P>`.
 
 ### `any Protocol` (Existential Type)
 
-An existential box that can hold any conforming type at runtime. Has overhead
-from dynamic dispatch and heap allocation.
+An existential box that can hold any conforming type at runtime. It uses dynamic
+dispatch and may allocate when the value does not fit in the inline buffer.
 
 ```swift
 func process(items: [any StringProtocol]) {
@@ -240,8 +245,11 @@ func processOrder(_ order: Order?) throws -> Receipt {
 
 ## Never Type
 
-`Never` indicates a function that never returns. It conforms to all protocols
-since Swift 5.5+ (bottom type).
+`Never` is an uninhabited type for code paths that never produce a value. It
+behaves like Swift's bottom type only where a value expression can be used or
+inferred; it is not a universal type witness, does not implicitly conform to
+arbitrary protocols, and cannot satisfy generic constraints such as `T: P`
+unless the constraint is otherwise valid for `Never`.
 
 ```swift
 // Function that terminates the program
@@ -251,13 +259,11 @@ func crashWithDiagnostics(_ message: String) -> Never {
     fatalError(message)
 }
 
-// Useful in generic contexts
 enum Result<Success, Failure: Error> {
     case success(Success)
     case failure(Failure)
 }
 // Result<String, Never> -- a result that can never fail
-// Result<Never, Error>  -- a result that can never succeed
 
 // Exhaustive switch: no default needed since Never has no cases
 func handle(_ result: Result<String, Never>) {
@@ -273,6 +279,7 @@ func handle(_ result: Result<String, Never>) {
 Swift 5.7+ Regex builder DSL provides compile-time checked, readable patterns.
 
 ```swift
+import Foundation
 import RegexBuilder
 
 // Parse "2024-03-15" into components
@@ -282,6 +289,7 @@ let dateRegex = Regex {
 
 if let match = "2024-03-15".firstMatch(of: dateRegex) {
     let (_, year, month, day) = match.output
+    _ = (year, month, day)
 }
 
 // TryCapture with transform
@@ -299,81 +307,10 @@ let priceRegex = Regex {
 
 ## Codable Best Practices
 
-### Custom CodingKeys
-
-Rename keys without writing a custom decoder:
-
-```swift
-struct User: Codable {
-    let id: Int
-    let displayName: String
-    let avatarURL: URL
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case displayName = "display_name"
-        case avatarURL = "avatar_url"
-    }
-}
-```
-
-### Custom Decoding
-
-Handle mismatched types, defaults, and transformations:
-
-```swift
-struct Item: Decodable {
-    let name: String
-    let quantity: Int
-    let isActive: Bool
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        name = try container.decode(String.self, forKey: .name)
-        quantity = try container.decodeIfPresent(Int.self, forKey: .quantity) ?? 0
-        if let boolValue = try? container.decode(Bool.self, forKey: .isActive) {
-            isActive = boolValue
-        } else {
-            isActive = (try container.decode(String.self, forKey: .isActive)).lowercased() == "true"
-        }
-    }
-    enum CodingKeys: String, CodingKey { case name, quantity; case isActive = "is_active" }
-}
-```
-
-### Nested Containers
-
-Flatten nested JSON into a flat Swift struct:
-
-```swift
-// JSON: { "id": 1, "metadata": { "created_at": "...", "tags": [...] } }
-struct Record: Decodable {
-    let id: Int
-    let createdAt: String
-    let tags: [String]
-
-    enum CodingKeys: String, CodingKey {
-        case id, metadata
-    }
-
-    enum MetadataKeys: String, CodingKey {
-        case createdAt = "created_at"
-        case tags
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(Int.self, forKey: .id)
-        let metadata = try container.nestedContainer(
-            keyedBy: MetadataKeys.self, forKey: .metadata)
-        createdAt = try metadata.decode(String.self, forKey: .createdAt)
-        tags = try metadata.decode([String].self, forKey: .tags)
-    }
-}
-```
-
-See [references/swift-patterns-extended.md](references/swift-patterns-extended.md) for additional Codable patterns
-(enums with associated values, date strategies, unkeyed containers).
+Use `CodingKeys` for simple renames and custom decoding only for real payload
+shape or transformation mismatches. Load
+[extended Swift patterns](references/swift-patterns-extended.md) for a compact
+language example; use `swift-codable` for implementation and verification.
 
 ## Modern Collection APIs
 
@@ -382,7 +319,7 @@ Prefer these modern APIs over manual loops:
 ```swift
 let numbers = [1, 2, 3, 4, 5, 6, 7, 8]
 
-// count(where:) -- Swift 5.0+, use instead of .filter { }.count
+// count(where:) -- use instead of .filter { }.count
 let evenCount = numbers.count(where: { $0.isMultiple(of: 2) })
 
 // contains(where:) -- short-circuits on first match
@@ -412,43 +349,9 @@ let freq = words.reduce(into: [:]) { counts, word in
 
 ## FormatStyle
 
-Use `.formatted()` instead of `DateFormatter`/`NumberFormatter`. It is
-type-safe, localized, and concise.
-
-```swift
-// Dates
-let now = Date.now
-now.formatted()                                       // "3/15/2024, 2:30 PM"
-now.formatted(date: .abbreviated, time: .shortened)   // "Mar 15, 2024, 2:30 PM"
-now.formatted(.dateTime.year().month().day())          // "Mar 15, 2024"
-now.formatted(.relative(presentation: .named))        // "yesterday"
-
-// Numbers
-let price = 42.5
-price.formatted(.currency(code: "USD"))               // "$42.50"
-price.formatted(.percent)                             // "4,250%"
-(1_000_000).formatted(.number.notation(.compactName)) // "1M"
-
-// Measurements
-let distance = Measurement(value: 5, unit: UnitLength.kilometers)
-distance.formatted(.measurement(width: .abbreviated)) // "5 km"
-
-// Duration (Swift 5.7+)
-let duration = Duration.seconds(3661)
-duration.formatted(.time(pattern: .hourMinuteSecond)) // "1:01:01"
-
-// Byte counts
-Int64(1_500_000).formatted(.byteCount(style: .file)) // "1.5 MB"
-
-// Lists
-["Alice", "Bob", "Carol"].formatted(.list(type: .and)) // "Alice, Bob, and Carol"
-```
-
-**Parsing:** `FormatStyle` also supports parsing:
-```swift
-let value = try Decimal("$42.50", format: .currency(code: "USD"))
-let date = try Date("Mar 15, 2024", strategy: .dateTime.month().day().year())
-```
+Use `.formatted()` and `Text(_:format:)` for basic display. Route style
+selection, parsing, localization testing, and reusable formatter design to
+`swift-formatstyle`.
 
 ## String Interpolation
 
@@ -457,39 +360,42 @@ Extend `DefaultStringInterpolation` for domain-specific formatting. Use `"""` fo
 ## Common Mistakes
 
 1. **Using `any` when `some` works.** Default to `some` for return types and
-   parameters. `any` has runtime overhead and loses type information.
-2. **Manual loops instead of collection APIs.** Use `count(where:)`,
-   `contains(where:)`, `compactMap`, `flatMap` instead of manual iteration.
+   parameters, but every `-> some P` branch must return the same concrete type.
+2. **Manual loops or `.filter { }.count` instead of collection APIs.** Use
+   `count(where:)` for conditional counts, plus `contains(where:)`,
+   `compactMap`, and `flatMap` instead of extra iteration or arrays.
 3. **`DateFormatter` instead of FormatStyle.** `.formatted()` is simpler,
    type-safe, and handles localization automatically.
 4. **Force-unwrapping Codable decodes.** Use `decodeIfPresent` with defaults
    for optional or missing keys.
-5. **Nested if-let chains.** Use `guard let` for preconditions to keep the
-   happy path at the top level.
-6. **String regex for simple operations.** Use `.replacing()` and
-   `.contains()` before reaching for Regex.
+5. **Reordering preconditions during modernization.** Use `guard` without moving
+   normalization or transformations before validation.
+6. **Invalid `@c` signatures.** Say `UnsafeBufferPointer` is a Swift struct/value
+   wrapper, then reject `String`, `Array`, closures, and generic placeholders.
 7. **Ignoring typed throws.** When a function has a single, clear error type,
    typed throws give callers exhaustive switch without casting.
 8. **Overusing property wrappers.** A computed property is simpler when there
    is no reuse or projected value needed.
-9. **Building collections with `var` + `append` in a loop.** Prefer `map`,
-   `filter`, `compactMap`, or `reduce(into:)`.
-10. **Not using if/switch expressions.** When assigning from a condition, use
-    an expression instead of declaring `var` and mutating it.
+9. **Underspecifying `Never`.** For `Result<T, Never>` or `throws(Never)`, write the caveat explicitly: Never does not implicitly conform to arbitrary protocols, cannot satisfy arbitrary `T: P` constraints, and is bottom-like only in valid expression/inference contexts.
+10. **Owning sibling implementation.** Name the owner skill and stop. Avoid
+    snippets for `CodingKeys`, decoders, formatters, SwiftUI, or concurrency.
+
+11. **Xcode 27 reports an error for a computed property with a literal default.** If the default is an array or dictionary literal and the property has an `init` accessor, put that accessor before the getter. See [Swift compiler issue 180969028](https://sosumi.ai/documentation/xcode-release-notes/xcode-27-release-notes).
 
 ## Review Checklist
 
-- [ ] `some` used over `any` where possible
-- [ ] `guard` for preconditions; collection APIs instead of manual loops
+- [ ] `some` used only when every opaque-return branch has one concrete type
+- [ ] `guard` for preconditions; `count(where:)` instead of manual counting or `.filter { }.count`
 - [ ] `.formatted()` used instead of `DateFormatter`/`NumberFormatter`
 - [ ] Codable types use `CodingKeys` for API mapping; `decodeIfPresent` with defaults for optional fields
 - [ ] if/switch expressions for conditional assignment; property wrappers have clear reuse justification
 - [ ] Regex builder used for complex patterns (literal OK for simple ones)
-- [ ] String interpolation is clean; no unnecessary `String(describing:)`
-- [ ] Typed throws used when callers benefit from exhaustive error handling
-- [ ] `Never` used appropriately in generic contexts
+- [ ] Typed throws used for single local error domains, with Swift 6+ compatibility noted
+- [ ] `@c` corrections call `UnsafeBufferPointer` a Swift struct/value wrapper and enumerate rejected Swift-only types by name
+- [ ] `Never` guidance uses uninhabited and bottom-like, and says no implicit arbitrary protocol/generic conformance
+- [ ] deep Codable to `swift-codable`; FormatStyle APIs to `swift-formatstyle`; market/localized-display QA to `ios-localization`; naming/concurrency/SwiftUI routed to sibling skills
 
 ## References
 
-- Extended patterns and Codable examples: [references/swift-patterns-extended.md](references/swift-patterns-extended.md)
-- Attributes and C interop (`@c`, `@specialized`, `@inline(always)`, `@export`, `ModuleName::symbol`): [references/swift-attributes-interop.md](references/swift-attributes-interop.md)
+- [Implement custom builders, property wrappers, interpolation or Codable shapes](references/swift-patterns-extended.md)
+- [Export Swift functions to C, disambiguate modules and choose layout attributes](references/swift-attributes-interop.md)

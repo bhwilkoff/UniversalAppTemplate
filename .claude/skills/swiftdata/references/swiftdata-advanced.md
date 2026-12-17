@@ -15,7 +15,7 @@ patterns.
 - [Core Data Coexistence and Migration](#core-data-coexistence-and-migration)
 - [Batch Operations and Performance](#batch-operations-and-performance)
 - [Complex #Predicate Patterns](#complex-predicate-patterns)
-- [Composite Attributes (iOS 18+)](#composite-attributes-ios-18)
+- [Composite Attributes and Codable Values](#composite-attributes-and-codable-values)
 - [Model Inheritance (iOS 26+)](#model-inheritance-ios-26)
 - [Multiple ModelContainer Configurations](#multiple-modelcontainer-configurations)
 - [Undo/Redo Support](#undoredo-support)
@@ -286,15 +286,15 @@ let localConfig = ModelConfiguration(
 1. Enable iCloud capability in Xcode.
 2. Add CloudKit entitlement (`com.apple.developer.icloud-services`).
 3. Configure a CloudKit container identifier.
-4. Use the container identifier in `ModelConfiguration`.
+4. Enable Background Modes > Remote notifications.
+5. Use the container identifier in `ModelConfiguration`.
 
 ### CloudKit-Compatible Model Design
 
 ```swift
 @Model
 class SyncedNote {
-    // Use optional properties -- records may arrive partially from other devices
-    var title: String?
+    var title: String = ""
     var body: String?
 
     // Encrypt sensitive fields in CloudKit
@@ -303,10 +303,7 @@ class SyncedNote {
     // Store large data externally
     @Attribute(.externalStorage) var attachment: Data?
 
-    // Avoid .unique with CloudKit -- CloudKit does not enforce server-side uniqueness
-    // Use @Attribute(.unique) only for local-only stores
-
-    init(title: String? = nil, body: String? = nil) {
+    init(title: String = "", body: String? = nil) {
         self.title = title
         self.body = body
     }
@@ -318,12 +315,14 @@ class SyncedNote {
 - **Unique constraints**: CloudKit does not enforce uniqueness server-side.
   Avoid `@Attribute(.unique)` and `#Unique` on CloudKit-synced models. Use
   `cloudKitDatabase: .none` for local-only stores that need uniqueness.
-- **Optional properties**: Prefer optionals for all properties on synced models.
-  Records from other devices may arrive with missing fields.
-- **Delete rules**: `.cascade` may cause unexpected deletions when sync delivers
-  partial data. Test thoroughly.
-- **Schema changes**: CloudKit schemas are additive-only in production. New
-  fields are fine; removing or renaming fields requires careful migration.
+- **Relationships**: CloudKit requires optional relationships. Do not make every
+  scalar optional just for CloudKit. Supply schema defaults for required
+  scalars and test records created by older clients.
+- **Delete rules**: `.deny` is unsupported for CloudKit sync; enforce that
+  invariant in app logic if needed.
+- **Schema changes**: Initialize and verify the development schema in
+  nonproduction builds, promote it before release, and treat production changes
+  as additive-only.
 
 ### Multiple Stores: Local + Synced
 
@@ -350,62 +349,10 @@ let container = try ModelContainer(
 
 ## Core Data Coexistence and Migration
 
-### Three Strategies
-
-| Strategy | When to Use |
-|----------|-------------|
-| Pure Core Data | No migration needed; maintain existing stack |
-| Full SwiftData | Greenfield app or complete rewrite |
-| Coexistence | Gradual migration; both stacks share the same store |
-
-### Coexistence Setup
-
-Both stacks read/write the same SQLite file. Critical requirements:
-
-1. **Enable persistent history tracking** on the Core Data side:
-   ```swift
-   let description = NSPersistentStoreDescription()
-   description.setOption(
-       true as NSNumber,
-       forKey: NSPersistentHistoryTrackingKey
-   )
-   ```
-
-2. **Match entity names** between Core Data `.xcdatamodeld` and SwiftData
-   `@Model` classes.
-
-3. **Use different class names** to avoid conflicts:
-   ```swift
-   // Core Data side
-   class CDTrip: NSManagedObject { /* ... */ }
-
-   // SwiftData side
-   @Model
-   class Trip { /* entity name "Trip" matches Core Data entity */ }
-   ```
-
-4. **Point both stacks at the same store URL**.
-
-### Store File Locations
-
-| Scenario | Location |
-|----------|----------|
-| Default | Application Support directory |
-| App group entitlement | Root of app group container |
-| Explicit URL | `ModelConfiguration(url: customURL)` |
-
-### Migration from Core Data to SwiftData
-
-Step-by-step:
-
-1. Define `VersionedSchema` matching the current Core Data model.
-2. Create `@Model` classes with matching entity/attribute names.
-3. Set up `SchemaMigrationPlan` for future changes.
-4. Enable persistent history tracking on Core Data side.
-5. Point both stacks at the same store file.
-6. Gradually move reads to `@Query` / `FetchDescriptor`.
-7. Move writes to `ModelContext` operations.
-8. Remove Core Data stack when migration is complete.
+Read `references/core-data-coexistence.md` when the task involves sharing an
+existing Core Data store, adding SwiftData screens to a Core Data app, or
+planning migration from Core Data to SwiftData. Keep standalone Core Data stack
+guidance in the sibling `core-data` skill.
 
 ---
 
@@ -413,21 +360,17 @@ Step-by-step:
 
 ### Batch Enumeration
 
-Process large result sets without loading all objects into memory:
+For a read-only traversal, start with a clean context and keep the default mutation guard.
 
 ```swift
-try modelContext.enumerate(
-    FetchDescriptor<Trip>(),
-    batchSize: 5000,
-    allowEscapingMutations: false
-) { trip in
-    trip.isProcessed = true
+var favorites = 0
+try modelContext.enumerate(FetchDescriptor<Trip>(), batchSize: 500) { trip in
+    if trip.isFavorite { favorites += 1 }
 }
 ```
 
-- `batchSize`: Number of objects loaded per batch (default 5000).
-- `allowEscapingMutations`: Set to `true` only if mutations need to persist
-  beyond the enumeration block.
+If you only need a count, prefer `fetchCount` with a predicate. To leave
+edits in the context, [opt into mutations and save](swiftdata-queries.md#enumerate-for-large-datasets).
 
 ### Batch Delete
 
@@ -457,7 +400,7 @@ let count = try modelContext.fetchCount(
 
 ### Partial Property Fetch
 
-Fetch only specific properties to reduce memory:
+Request just the displayed properties. Profile allocations and store reads before relying on memory savings.
 
 ```swift
 var descriptor = FetchDescriptor<Trip>()
@@ -481,8 +424,9 @@ let trips = try modelContext.fetch(descriptor)
 - Use `enumerate` instead of `fetch` for processing large datasets.
 - Use `fetchCount` when only the count is needed.
 - Use `fetchIdentifiers` when only IDs are needed.
-- Use `propertiesToFetch` to limit loaded data.
-- Use `@Attribute(.externalStorage)` for `Data` properties over ~100KB.
+- Request `propertiesToFetch` for a subset and profile the store before depending on a memory reduction.
+- Use `@Attribute(.externalStorage)` for large `Data` payloads such as images
+  and blobs.
 - Disable `includePendingChanges` if unsaved data is not needed in results.
 - Call `modelContext.save()` periodically during large imports to flush memory.
 
@@ -589,9 +533,35 @@ func buildPredicate(
 
 ---
 
-## Composite Attributes (iOS 18+)
+## Composite Attributes and Codable Values
 
-Codable structs stored as composite (nested) attributes in the database.
+Compatible `Codable` structs can be represented as composite attributes in the
+SwiftData schema (`Schema.CompositeAttribute`, iOS 17+). Starting in iOS 27.0+,
+`@Attribute(.codable)` explicitly stores a property using its `Codable`
+representation instead of decomposing it into composite columns, which fits
+types you do not control (such as `MKMapItem.Identifier`) or custom `Codable`
+implementations holding non-persistent fields.
+
+```swift
+@available(iOS 27.0, *)
+@Model
+final class SavedPlace {
+    var name: String
+    @Attribute(.codable) var mapItemIdentifier: MKMapItem.Identifier?
+
+    init(name: String, mapItemIdentifier: MKMapItem.Identifier? = nil) {
+        self.name = name
+        self.mapItemIdentifier = mapItemIdentifier
+    }
+}
+```
+
+Do not describe `Codable` value storage as an iOS 18-only feature.
+
+[Fatbobman’s migration examples](https://fatbobman.com/en/posts/considerations-for-using-codable-and-enums-in-swiftdata-models/) identify risks when persisting composite `Codable` values and enums.
+- Modifying stored fields inside a composite `Codable` struct can disrupt lightweight migration and CloudKit sync compatibility.
+- If the store cannot translate a predicate against an enum, persist its raw value and expose a computed enum wrapper. Test the migration and the predicate against a saved store.
+- When [SQL traces show full-row reads](https://fatbobman.com/en/posts/swiftdata-optimization-starts-with-modeling/), move detail text and binary fields into a related model and fetch it on demand.
 
 ```swift
 struct Address: Codable {

@@ -8,7 +8,6 @@ description: "Implement VoIP calling with CallKit and PushKit. Use when building
 Build VoIP calling features that integrate with the native iOS call UI using
 CallKit and PushKit. Covers incoming/outgoing call flows, VoIP push
 registration, audio session coordination, and call directory extensions.
-Targets Swift 6.3 / iOS 26+.
 
 ## Contents
 
@@ -18,7 +17,7 @@ Targets Swift 6.3 / iOS 26+.
 - [Outgoing Call Flow](#outgoing-call-flow)
 - [PushKit VoIP Registration](#pushkit-voip-registration)
 - [Audio Session Coordination](#audio-session-coordination)
-- [Call Directory Extension](#call-directory-extension)
+- [Call Directory Extension and Manager](#call-directory-extension-and-manager)
 - [Common Mistakes](#common-mistakes)
 - [Review Checklist](#review-checklist)
 - [References](#references)
@@ -40,155 +39,70 @@ Targets Swift 6.3 / iOS 26+.
 | `CXCallUpdate` | Describes call metadata (caller name, video, handle) |
 | `CXProviderDelegate` | Handles system call actions and audio session events |
 | `PKPushRegistry` | Registers for and receives VoIP push notifications |
+| `PKVoIPPushMetadata` | iOS 26.4+ metadata that says whether a VoIP push must be reported |
 
 ## Provider Configuration
 
 Create a single `CXProvider` at app launch and keep it alive for the app
-lifetime. Configure it with a `CXProviderConfiguration` that describes your
-calling capabilities.
+lifetime. Configure it with `CXProviderConfiguration()` to describe your
+calling capabilities. The system reads the provider display name from your app
+bundle because `localizedName` and `init(localizedName:)` are deprecated and
+unsupported.
 
-```swift
-import CallKit
-
-/// CXProvider dispatches all delegate calls to the queue passed to `setDelegate(_:queue:)`.
-/// The `let` properties are initialized once and never mutated, making this type
-/// safe to share across concurrency domains despite @unchecked Sendable.
-final class CallManager: NSObject, @unchecked Sendable {
-    static let shared = CallManager()
-
-    let provider: CXProvider
-    let callController = CXCallController()
-
-    private override init() {
-        let config = CXProviderConfiguration()
-        config.localizedName = "My VoIP App"
-        config.supportsVideo = true
-        config.maximumCallsPerCallGroup = 1
-        config.maximumCallGroups = 2
-        config.supportedHandleTypes = [.phoneNumber, .emailAddress]
-        config.includesCallsInRecents = true
-
-        provider = CXProvider(configuration: config)
-        super.init()
-        provider.setDelegate(self, queue: nil)
-    }
-}
-```
+For a working provider and delegate, load the [full call manager](references/callkit-patterns.md#full-call-manager) and its [action handlers](references/callkit-patterns.md#hold-and-mute-actions). Use the same `VoIPCallManager` for incoming pushes, outgoing requests and audio callbacks. Keep it on the main actor and pass `nil` to `setDelegate(_:queue:)` for main-queue delegate delivery.
 
 ## Incoming Call Flow
 
-When a VoIP push arrives, report the incoming call to CallKit immediately.
-The system displays the native call UI. You must report the call before the
-PushKit completion handler returns -- failure to do so causes the system to
-terminate your app.
-
-```swift
-func reportIncomingCall(
-    uuid: UUID,
-    handle: String,
-    hasVideo: Bool
-) async throws {
-    let update = CXCallUpdate()
-    update.remoteHandle = CXHandle(type: .phoneNumber, value: handle)
-    update.hasVideo = hasVideo
-    update.localizedCallerName = "Jane Doe"
-
-    try await withCheckedThrowingContinuation {
-        (continuation: CheckedContinuation<Void, Error>) in
-        provider.reportNewIncomingCall(
-            with: uuid,
-            update: update
-        ) { error in
-            if let error {
-                continuation.resume(throwing: error)
-            } else {
-                continuation.resume()
-            }
-        }
-    }
-}
-```
-
-### Handling the Answer Action
-
-Implement `CXProviderDelegate` to respond when the user answers:
-
-```swift
-extension CallManager: CXProviderDelegate {
-    func providerDidReset(_ provider: CXProvider) {
-        // End all calls, reset audio
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        // Configure audio, connect to call server
-        configureAudioSession()
-        connectToCallServer(callUUID: action.callUUID)
-        action.fulfill()
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        disconnectFromCallServer(callUUID: action.callUUID)
-        action.fulfill()
-    }
-}
-```
+1. For a required VoIP push, report the call immediately with `CXProvider.reportNewIncomingCall(with:update:)`. Use a stable call UUID and the best available handle. Update caller details later if necessary. Finish the PushKit callback after the report completes, including an error result.
+2. If the system rejects the call, remove its local state and stop signaling. The user may have blocked the caller or enabled Do Not Disturb.
+3. In `provider(_:perform:)` for `CXAnswerCallAction`, configure the audio session and wait for server readiness. Call `fulfill()` only on success. On failure, fail the pending action and report `.failed`.
+4. On end, timeout or provider reset, cancel pending connections and release local resources. Ignore a late result and disconnect a late connection. Never fulfill or fail an action that timed out.
 
 ## Outgoing Call Flow
 
-Use `CXCallController` to request an outgoing call. The system routes the
-request through your `CXProviderDelegate`.
+Request `CXStartCallAction` through `CXCallController`. Track the UUID before submitting the transaction so the delegate can find it. Remove the pending entry if the controller rejects the request.
 
-```swift
-func startOutgoingCall(handle: String, hasVideo: Bool) {
-    let uuid = UUID()
-    let handle = CXHandle(type: .phoneNumber, value: handle)
-    let startAction = CXStartCallAction(call: uuid, handle: handle)
-    startAction.isVideo = hasVideo
-
-    let transaction = CXTransaction(action: startAction)
-    callController.request(transaction) { error in
-        if let error {
-            print("Failed to start call: \(error)")
-        }
-    }
-}
-```
-
-### Delegate Methods for Outgoing Calls
-
-```swift
-extension CallManager {
-    func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        configureAudioSession()
-        // Begin connecting to server
-        provider.reportOutgoingCall(
-            with: action.callUUID,
-            startedConnectingAt: Date()
-        )
-
-        connectToServer(callUUID: action.callUUID) {
-            provider.reportOutgoingCall(
-                with: action.callUUID,
-                connectedAt: Date()
-            )
-        }
-        action.fulfill()
-    }
-}
-```
+Fulfill the start action once session setup succeeds. Report `startedConnectingAt` when signaling starts and `connectedAt` only when the call connects. If signaling fails after fulfillment, report `.failed` without completing the action again. For these reports, `nil` tells CallKit to record the current time. Pass a recorded date for an earlier event.
 
 ## PushKit VoIP Registration
 
-Register for VoIP pushes at every app launch. Send the token to your server
-whenever it changes.
+Register for VoIP pushes at every app launch and send token changes to your
+server. For iOS 13 SDK+ apps, every report-required VoIP call push must be
+reported before PushKit completion using CallKit, or LiveCommunicationKit for
+apps built on that framework. On iOS 26.4+, `PKVoIPPushMetadata.mustReport` is
+the gate. Report before completion when `true`. When `false`, no CallKit or
+LiveCommunicationKit report is required. Missing a required report before
+completion can terminate the app, and repeated failures may stop VoIP delivery.
+
+Both delegate conformances assume main-queue delivery. Use `.main` for the
+[push registry](https://sosumi.ai/documentation/pushkit/pkpushregistry/init(queue:)).
+Passing `nil` to [the provider](https://sosumi.ai/documentation/callkit/cxprovider/setdelegate(_:queue:))
+also selects the main queue. Revisit isolation if either queue changes.
+
+| Path | Report decision | Completion timing |
+|---|---|---|
+| iOS 26.4+ `mustReport == true` | Report with CallKit or LiveCommunicationKit | After report callback |
+| iOS 26.4+ `mustReport == false` | No CallKit/LiveCommunicationKit report required | After local handling |
+| Older delegate | iOS 13 SDK+ treats VoIP call pushes as report-required | After report callback |
 
 ```swift
 import PushKit
 
-final class PushManager: NSObject, PKPushRegistryDelegate {
-    let registry: PKPushRegistry
+@MainActor
+final class PushManager: NSObject, @MainActor PKPushRegistryDelegate {
+    private let calls: VoIPCallManager
+    private let registry: PKPushRegistry
+    private let sendTokenToServer: (String) -> Void
+    private let reportFailure: (any Error) -> Void
 
-    override init() {
+    init(
+        calls: VoIPCallManager,
+        sendTokenToServer: @escaping (String) -> Void,
+        reportFailure: @escaping (any Error) -> Void
+    ) {
+        self.calls = calls
+        self.sendTokenToServer = sendTokenToServer
+        self.reportFailure = reportFailure
         registry = PKPushRegistry(queue: .main)
         super.init()
         registry.delegate = self
@@ -203,10 +117,24 @@ final class PushManager: NSObject, PKPushRegistryDelegate {
         let token = pushCredentials.token
             .map { String(format: "%02x", $0) }
             .joined()
-        // Send token to your server
         sendTokenToServer(token)
     }
 
+    @available(iOS 26.4, *)
+    func pushRegistry(
+        _ registry: PKPushRegistry,
+        didReceiveIncomingVoIPPushWith payload: PKPushPayload,
+        metadata: PKVoIPPushMetadata,
+        withCompletionHandler completion: @escaping @Sendable () -> Void
+    ) {
+        guard metadata.mustReport else {
+            completion()
+            return
+        }
+        handleIncomingVoIPPush(payload, completion: completion)
+    }
+
+    // Keep the older callback for iOS 26.0-26.3 and older deployment targets.
     func pushRegistry(
         _ registry: PKPushRegistry,
         didReceiveIncomingPushWith payload: PKPushPayload,
@@ -218,60 +146,63 @@ final class PushManager: NSObject, PKPushRegistryDelegate {
             return
         }
 
-        let callUUID = UUID()
-        let handle = payload.dictionaryPayload["handle"] as? String ?? "Unknown"
+        handleIncomingVoIPPush(payload, completion: completion)
+    }
 
-        Task {
+    private func handleIncomingVoIPPush(
+        _ payload: PKPushPayload,
+        completion: @escaping () -> Void
+    ) {
+        let fields = payload.dictionaryPayload
+        let callUUID = (fields["callUUID"] as? String).flatMap(UUID.init(uuidString:)) ?? UUID()
+        let handle = fields["handle"] as? String ?? "Unknown"
+        let callerName = fields["callerName"] as? String ?? handle
+
+        Task.immediate {
+            defer { completion() }
             do {
-                try await CallManager.shared.reportIncomingCall(
+                try await calls.reportIncoming(
                     uuid: callUUID,
                     handle: handle,
+                    callerName: callerName,
                     hasVideo: false
                 )
             } catch {
-                // Call was filtered by DND or block list
+                reportFailure(error)
             }
-            completion()
         }
     }
 }
 ```
+
+Retain the registry and manager. Have the server send a unique `callUUID` for each call. Send refreshed tokens to the server without blocking the main actor. When a required report lacks a usable UUID, report promptly and reconcile the generated ID with the server.
+
+Set `apns-expiration` to `0` or a few seconds. Use the app-server connection for hangups and call-detail changes after the initial push. If the server cannot determine whether encrypted metadata represents a call, load [Encrypted VoIP Push Filtering](references/callkit-patterns.md#encrypted-voip-push-filtering). That notification service extension path requires `com.apple.developer.usernotifications.filtering`.
 
 ## Audio Session Coordination
 
-CallKit manages audio session activation/deactivation. Configure your audio
-session when CallKit tells you to, not before.
+Configure audio during setup. Start the engine in `provider(_:didActivate:)` and stop it on deactivation or reset. For iOS 26 call translation, handle `CXSetTranslatingCallAction` when advertising `supportsAudioTranslation`. Muting local microphone input must leave the upstream path available for translated audio.
 
 ```swift
-extension CallManager {
-    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        // Audio session is now active -- start audio engine / WebRTC
-        startAudioEngine()
-    }
-
-    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        // Audio session deactivated -- stop audio engine
-        stopAudioEngine()
-    }
-
-    func configureAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(
-                .playAndRecord,
-                mode: .voiceChat,
-                options: [.allowBluetooth, .allowBluetoothA2DP]
-            )
-        } catch {
-            print("Audio session configuration failed: \(error)")
-        }
+extension VoIPCallManager {
+    func configureAudioSession() throws {
+        try AVAudioSession.sharedInstance().setCategory(
+            .playAndRecord,
+            mode: .voiceChat,
+            options: [.allowBluetoothHFP, .allowBluetoothA2DP]
+        )
     }
 }
 ```
 
-## Call Directory Extension
+## Call Directory Extension and Manager
 
-Create a Call Directory extension to provide caller ID and call blocking.
+Use Call Directory for preloaded caller ID/blocking, not per-call API lookup.
+The extension loads sorted bulk data in `beginRequest(with:)`; the main app uses
+`CXCallDirectoryManager` to check enabled status, open Call Blocking &
+Identification settings when disabled, and reload after data changes. Store
+`CXCallDirectoryPhoneNumber` as country code plus digits in ascending order
+(for example `18005551234`), not a formatted string.
 
 ```swift
 import CallKit
@@ -291,7 +222,7 @@ final class CallDirectoryHandler: CXCallDirectoryProvider {
     private func addAllEntries(
         to context: CXCallDirectoryExtensionContext
     ) {
-        // Phone numbers must be in ascending order (E.164 format as Int64)
+        // Country code + digits, sorted in ascending order
         let blockedNumbers: [CXCallDirectoryPhoneNumber] = [
             18005551234, 18005555678
         ]
@@ -315,138 +246,63 @@ final class CallDirectoryHandler: CXCallDirectoryProvider {
 }
 ```
 
-Reload the extension from the main app after data changes:
+### Main-App Manager: Status, Settings, Reload
 
 ```swift
-CXCallDirectoryManager.sharedInstance.reloadExtension(
-    withIdentifier: "com.example.app.CallDirectory"
-) { error in
-    if let error { print("Reload failed: \(error)") }
+let manager = CXCallDirectoryManager.sharedInstance
+manager.getEnabledStatusForExtension(withIdentifier: extensionID) { status, _ in
+    guard status == .enabled else {
+        manager.openSettings { _ in } // Call Blocking & Identification
+        return
+    }
+    manager.reloadExtension(withIdentifier: extensionID) { _ in }
 }
 ```
+
+Check `getEnabledStatusForExtension(...)` before assuming the extension is
+active, use `openSettings(...)` for Call Blocking & Identification when
+disabled, and call `reloadExtension(...)` after data changes. Route APNs
+auth-key rotation and normal remote-notification setup to push-notifications.
 
 ## Common Mistakes
 
-### DON'T: Fail to report a call on VoIP push receipt
-
-If your PushKit delegate receives a VoIP push but does not call
-`reportNewIncomingCall(with:update:completion:)`, iOS terminates your app and
-may stop delivering pushes entirely.
-
-```swift
-// WRONG -- no call reported
-func pushRegistry(
-    _ registry: PKPushRegistry,
-    didReceiveIncomingPushWith payload: PKPushPayload,
-    for type: PKPushType,
-    completion: @escaping () -> Void
-) {
-    // Just process data, no call reported
-    processPayload(payload)
-    completion()
-}
-
-// CORRECT -- always report a call
-func pushRegistry(
-    _ registry: PKPushRegistry,
-    didReceiveIncomingPushWith payload: PKPushPayload,
-    for type: PKPushType,
-    completion: @escaping () -> Void
-) {
-    let uuid = UUID()
-    provider.reportNewIncomingCall(
-        with: uuid, update: makeUpdate(from: payload)
-    ) { _ in completion() }
-}
-```
-
-### DON'T: Start audio before CallKit activates the session
-
-Starting your audio engine before `provider(_:didActivate:)` causes silence
-or immediate deactivation. CallKit manages session priority with the system.
-
-```swift
-// WRONG
-func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-    startAudioEngine()  // Too early -- session not active yet
-    action.fulfill()
-}
-
-// CORRECT
-func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-    prepareAudioEngine()  // Prepare, but do not start
-    action.fulfill()
-}
-
-func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-    startAudioEngine()  // Now it's safe
-}
-```
-
-### DON'T: Forget to call action.fulfill() or action.fail()
-
-Failing to fulfill or fail an action leaves the call in a limbo state and
-triggers the timeout handler.
-
-```swift
-// WRONG
-func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-    connectToServer()
-    // Forgot action.fulfill()
-}
-
-// CORRECT
-func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-    connectToServer()
-    action.fulfill()
-}
-```
-
-### DON'T: Ignore push token refresh
-
-The VoIP push token can change at any time. If your server has a stale token,
-pushes silently fail and incoming calls never arrive.
-
-```swift
-// WRONG -- only send token once at first registration
-func pushRegistry(
-    _ registry: PKPushRegistry,
-    didUpdate pushCredentials: PKPushCredentials,
-    for type: PKPushType
-) {
-    // Token saved locally but never updated on server
-}
-
-// CORRECT -- always update server
-func pushRegistry(
-    _ registry: PKPushRegistry,
-    didUpdate pushCredentials: PKPushCredentials,
-    for type: PKPushType
-) {
-    let token = pushCredentials.token.map { String(format: "%02x", $0) }.joined()
-    sendTokenToServer(token)  // Always send to server
-}
-```
+| Mistake | Fix |
+|---|---|
+| Required VoIP push is treated as data-only | Apply the version-specific report rule, report before completion, then invoke the PushKit completion handler. |
+| Answer action is fulfilled before media/server readiness | Wait for readiness before fulfillment. On failure, fail the action and report `.failed`. |
+| Media starts before `provider(_:didActivate:)` | Prepare earlier if needed, but start only after activation and stop on deactivation/reset. |
+| An action path never calls `fulfill()` or `fail()` | Give success, cancellation, and network-error paths one terminal call, and leave timed-out actions untouched. |
+| Outgoing call reports `connectedAt` before confirmation | Fulfill `CXStartCallAction` and report `startedConnectingAt` with `nil` on session setup, then report `connectedAt` with `nil` only after server confirmation succeeds. |
+| Token refresh is ignored | Send every `didUpdate pushCredentials` token to the server. |
+| Call Directory performs per-call networking | Preload sorted entries and reload the extension. |
 
 ## Review Checklist
 
 - [ ] VoIP background mode enabled in capabilities
 - [ ] Single `CXProvider` instance created at app launch and retained
 - [ ] `CXProviderDelegate` set before reporting any calls
-- [ ] Every VoIP push results in a `reportNewIncomingCall` call
-- [ ] `action.fulfill()` or `action.fail()` called for every provider delegate action
+- [ ] iOS 26.4+ PushKit path reports when `mustReport` is true and may skip when false
+- [ ] iOS 13 SDK+ PushKit VoIP call pushes report to CallKit before completion
+- [ ] VoIP APNs requests use `apns-expiration` of `0` or only a few seconds
+- [ ] Hangups and detail updates use the app-server connection after the initial push
+- [ ] Each pending action is fulfilled or failed once. Timed-out actions receive neither call.
+- [ ] `CXAnswerCallAction` fulfilled only after the call server/media connection is ready
 - [ ] Audio engine started only after `provider(_:didActivate:)` callback
 - [ ] Audio engine stopped in `provider(_:didDeactivate:)` callback
 - [ ] Audio session category set to `.playAndRecord` with `.voiceChat` mode
 - [ ] VoIP push token sent to server on every `didUpdate pushCredentials` callback
 - [ ] `PKPushRegistry` created at every app launch (not lazily)
-- [ ] Call Directory phone numbers added in ascending E.164 order
+- [ ] Call Directory data is preloaded, not fetched per incoming call
+- [ ] `CXCallDirectoryPhoneNumber` documented as country calling code + digits
+- [ ] `CXCallDirectoryManager` names status check, reload, and settings-opening APIs
 - [ ] `CXCallUpdate` populated with `localizedCallerName` and `remoteHandle`
-- [ ] Outgoing calls report `startedConnectingAt` and `connectedAt` timestamps
+- [ ] Outgoing calls pass `nil` for immediate `startedConnectingAt`, `connectedAt`, and `endedAt` dates and report `connectedAt` only after confirmation
+- [ ] iOS 26 call translation keeps upstream audio active during mute
+- [ ] Encrypted metadata filtering mentions the notification service extension entitlement
 
 ## References
 
-- Extended patterns (hold, mute, group calls, delegate lifecycle): [references/callkit-patterns.md](references/callkit-patterns.md)
+- Load [CallKit patterns](references/callkit-patterns.md) for signaling, concurrent calls, encrypted pushes and Call Directory updates.
 - [CallKit framework](https://sosumi.ai/documentation/callkit)
 - [CXProvider](https://sosumi.ai/documentation/callkit/cxprovider)
 - [CXCallController](https://sosumi.ai/documentation/callkit/cxcallcontroller)
@@ -456,6 +312,11 @@ func pushRegistry(
 - [CXProviderDelegate](https://sosumi.ai/documentation/callkit/cxproviderdelegate)
 - [PKPushRegistry](https://sosumi.ai/documentation/pushkit/pkpushregistry)
 - [PKPushRegistryDelegate](https://sosumi.ai/documentation/pushkit/pkpushregistrydelegate)
+- [PKVoIPPushMetadata](https://sosumi.ai/documentation/pushkit/pkvoippushmetadata)
 - [CXCallDirectoryProvider](https://sosumi.ai/documentation/callkit/cxcalldirectoryprovider)
+- [CXCallDirectoryPhoneNumber](https://sosumi.ai/documentation/callkit/cxcalldirectoryphonenumber)
+- [CXCallDirectoryManager](https://sosumi.ai/documentation/callkit/cxcalldirectorymanager)
+- [CXSetTranslatingCallAction](https://sosumi.ai/documentation/callkit/cxsettranslatingcallaction)
+- [reportNewIncomingVoIPPushPayload(_:completion:)](https://sosumi.ai/documentation/callkit/cxprovider/reportnewincomingvoippushpayload(_:completion:))
 - [Making and receiving VoIP calls](https://sosumi.ai/documentation/callkit/making-and-receiving-voip-calls)
 - [Responding to VoIP Notifications from PushKit](https://sosumi.ai/documentation/pushkit/responding-to-voip-notifications-from-pushkit)

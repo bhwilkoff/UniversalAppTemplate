@@ -5,14 +5,9 @@ description: "Discover and configure Bluetooth and Wi-Fi accessories using Acces
 
 # AccessorySetupKit
 
-Privacy-preserving accessory discovery and setup for Bluetooth and Wi-Fi
-devices. Replaces broad Bluetooth/Wi-Fi permission prompts with a
-system-provided picker that grants per-accessory access with a single tap.
-Available iOS 18+ / Swift 6.3.
-
-After setup, apps continue using CoreBluetooth and NetworkExtension for
-communication. AccessorySetupKit handles only the discovery and authorization
-step.
+Use the iOS 18+ system picker for privacy-preserving Bluetooth/Wi-Fi accessory
+discovery and authorization, then hand off communication to CoreBluetooth or
+NetworkExtension.
 
 ## Contents
 
@@ -35,21 +30,25 @@ Add these keys to the app's Info.plist:
 
 | Key | Type | Purpose |
 |---|---|---|
-| `NSAccessorySetupSupports` | `[String]` | Required. Array containing `Bluetooth` and/or `WiFi` |
+| `NSAccessorySetupKitSupports` | `[String]` | Required. Array containing `Bluetooth` and/or `WiFi` |
 | `NSAccessorySetupBluetoothServices` | `[String]` | Service UUIDs the app discovers (Bluetooth) |
 | `NSAccessorySetupBluetoothNames` | `[String]` | Bluetooth names or substrings to match |
-| `NSAccessorySetupBluetoothCompanyIdentifiers` | `[Number]` | Bluetooth company identifiers |
+| `NSAccessorySetupBluetoothCompanyIdentifiers` | `[String]` | Two-byte Bluetooth company identifiers |
 
-The Bluetooth-specific keys must match the values used in `ASDiscoveryDescriptor`.
-If the app uses identifiers, names, or services not declared in Info.plist, the
-app crashes at discovery time.
+When `NSAccessorySetupKitSupports` includes `Bluetooth`, also add
+`NSAccessorySetupBluetoothCompanyIdentifiers`, `NSAccessorySetupBluetoothNames`,
+and `NSAccessorySetupBluetoothServices` with values matching all criteria used in
+`ASDiscoveryDescriptor`. If the app omits those keys or uses identifiers, names,
+or services absent from Info.plist, it crashes during AccessorySetupKit discovery.
+For Wi-Fi accessories, include `WiFi` in `NSAccessorySetupKitSupports` and match
+the descriptor's SSID rule.
 
-### No Bluetooth Permission Required
+### Bluetooth Authorization
 
-When an app declares `NSAccessorySetupSupports` with `Bluetooth`, creating a
-`CBCentralManager` no longer triggers the system Bluetooth permission dialog.
-The central manager's state transitions to `poweredOn` only when the app has
-at least one paired accessory via AccessorySetupKit.
+For AccessorySetupKit-only discovery, declare `Bluetooth` in `NSAccessorySetupKitSupports`
+and let the picker authorize individual accessories. Defer `CBCentralManager` until
+you have the selected `bluetoothIdentifier` or migration finishes. Starting a
+broad Bluetooth request first can prevent the picker from appearing.
 
 ## Discovery Descriptors
 
@@ -69,12 +68,14 @@ descriptor.bluetoothNameSubstring = "MyDevice"
 descriptor.bluetoothRange = .immediate  // Only nearby devices
 ```
 
-A Bluetooth descriptor requires `bluetoothCompanyIdentifier` or
-`bluetoothServiceUUID`, plus at least one of:
+A Bluetooth descriptor needs at least one of `bluetoothCompanyIdentifier` or
+`bluetoothServiceUUID`. Add narrower matchers as needed:
 
-- `bluetoothNameSubstring`
-- `bluetoothManufacturerDataBlob` and `bluetoothManufacturerDataMask` (same length)
-- `bluetoothServiceDataBlob` and `bluetoothServiceDataMask` (same length)
+- `bluetoothNameSubstring` with a company identifier or service UUID
+- `bluetoothManufacturerDataBlob` and `bluetoothManufacturerDataMask` with a
+  company identifier; blob and mask must have the same length
+- `bluetoothServiceDataBlob` and `bluetoothServiceDataMask` with a service UUID;
+  blob and mask must have the same length
 
 ### Wi-Fi Descriptor
 
@@ -115,69 +116,29 @@ descriptor.supportedOptions = [.bluetoothPairingLE, .bluetoothTransportBridging]
 
 ### Creating the Session
 
-Create and activate an `ASAccessorySession` to manage discovery lifecycle:
-
-```swift
-import AccessorySetupKit
-
-final class AccessoryManager {
-    private let session = ASAccessorySession()
-
-    func start() {
-        session.activate(on: .main) { [weak self] event in
-            self?.handleEvent(event)
-        }
-    }
-
-    private func handleEvent(_ event: ASAccessoryEvent) {
-        switch event.eventType {
-        case .activated:
-            // Session ready. Check session.accessories for previously paired devices.
-            break
-        case .accessoryAdded:
-            guard let accessory = event.accessory else { return }
-            handleAccessoryAdded(accessory)
-        case .accessoryChanged:
-            // Accessory properties changed (e.g., display name updated in Settings)
-            break
-        case .accessoryRemoved:
-            // Accessory removed by user or app
-            break
-        case .invalidated:
-            // Session invalidated, cannot be reused
-            break
-        default:
-            break
-        }
-    }
-}
-```
+Retain one `ASAccessorySession`. Activate it once and wait for `.activated`
+before reading `session.accessories` or showing the picker. An invalidated
+session needs a replacement. See the
+[full manager](references/accessorysetupkit-patterns.md#full-manager-pattern)
+for event ordering, failure and dismissal.
 
 ### Showing the Picker
 
 Create `ASPickerDisplayItem` instances with a name, product image, and
-discovery descriptor, then pass them to the session:
+discovery descriptor, then pass them to the activated session:
 
 ```swift
-func showAccessoryPicker() {
-    var descriptor = ASDiscoveryDescriptor()
-    descriptor.bluetoothServiceUUID = CBUUID(string: "ABCD1234-0000-1000-8000-00805F9B34FB")
-
-    guard let image = UIImage(named: "my-accessory") else { return }
-
-    let item = ASPickerDisplayItem(
-        name: "My Bluetooth Accessory",
-        productImage: image,
-        descriptor: descriptor
-    )
-
-    session.showPicker(for: [item]) { error in
-        if let error {
-            print("Picker failed: \(error.localizedDescription)")
-        }
-    }
+@MainActor
+func makePickerItem(name: String, image: UIImage, service: CBUUID) -> ASPickerDisplayItem {
+    let descriptor = ASDiscoveryDescriptor()
+    descriptor.bluetoothServiceUUID = service
+    return ASPickerDisplayItem(name: name, productImage: image, descriptor: descriptor)
 }
 ```
+
+Call `session.showPicker(for: [item])` on the activated session and handle
+its completion error. Disable presentation until the current picker
+dismisses or presentation fails.
 
 The picker runs in a separate system process. It shows each matching device
 as a separate item. When multiple devices match a given descriptor, the picker
@@ -231,62 +192,34 @@ The session delivers `ASAccessoryEvent` objects through the event handler:
 | `.pickerSetupPairing` | Bluetooth pairing in progress |
 | `.pickerSetupFailed` | Setup failed |
 | `.pickerSetupRename` | User is renaming the accessory |
-| `.accessoryDiscovered` | New accessory found (custom filtering mode) |
+| `.accessoryDiscovered` | New accessory found when `filterDiscoveryResults` is enabled on iOS 26.1+ |
 
 ### Coordinating Picker Dismissal
 
 When the user selects an accessory, `.accessoryAdded` fires before
 `.pickerDidDismiss`. To show custom setup UI after the picker closes, store the
-accessory on the first event and act on it after dismissal:
+accessory on the first event and act on it after dismissal.
 
-```swift
-private var pendingAccessory: ASAccessory?
-
-private func handleEvent(_ event: ASAccessoryEvent) {
-    switch event.eventType {
-    case .accessoryAdded:
-        pendingAccessory = event.accessory
-    case .pickerDidDismiss:
-        if let accessory = pendingAccessory {
-            pendingAccessory = nil
-            beginCustomSetup(accessory)
-        }
-    default:
-        break
-    }
-}
-```
+Clear pending setup on failure and invalidation. See
+[Full Manager Pattern](references/accessorysetupkit-patterns.md#full-manager-pattern)
+for the complete switch.
 
 ## Bluetooth Accessories
 
-After an accessory is added via the picker, use CoreBluetooth to communicate.
-The `bluetoothIdentifier` on the `ASAccessory` maps to a `CBPeripheral`.
+1. On `.activated`, inspect `session.accessories` for an existing selection.
+   On `.accessoryAdded`, retain the new accessory’s `bluetoothIdentifier`. If
+   setup requires extra UI, wait for `.pickerDidDismiss` before presenting it.
+2. Retain a `CBCentralManager` and wait for `centralManagerDidUpdateState(_:)`
+   to report `.poweredOn`. Keep the pending identifier through that callback.
+3. Call `retrievePeripherals(withIdentifiers:)`. A first pairing can miss the
+   cache. Scan for the declared service, match the identifier and stop the scan.
+4. Retain the `CBPeripheral` through connection. Use `core-bluetooth` for GATT
+   and for [iOS 27 Channel Sounding](https://sosumi.ai/documentation/corebluetooth/measuring-distance-between-devices-using-channel-sounding),
+   which requires this pairing path. Reset connection state on removal.
 
-```swift
-import CoreBluetooth
-
-func handleAccessoryAdded(_ accessory: ASAccessory) {
-    guard let btIdentifier = accessory.bluetoothIdentifier else { return }
-
-    // Create CBCentralManager — no Bluetooth permission prompt appears
-    let centralManager = CBCentralManager(delegate: self, queue: nil)
-
-    // After poweredOn, retrieve the peripheral
-    let peripherals = centralManager.retrievePeripherals(
-        withIdentifiers: [btIdentifier]
-    )
-    guard let peripheral = peripherals.first else { return }
-    centralManager.connect(peripheral, options: nil)
-}
-```
-
-Key points:
-
-- `CBCentralManager` state reaches `.poweredOn` only when the app has paired accessories
-- Scanning with `scanForPeripherals(withServices:)` returns only
-  accessories paired through AccessorySetupKit
-- No `NSBluetoothAlwaysUsageDescription` is needed when using AccessorySetupKit
-  exclusively
+An AccessorySetupKit-only app scans within the paired set and doesn’t need
+`NSBluetoothAlwaysUsageDescription` for that discovery. Request broad access
+separately only when the app has a feature that needs it.
 
 ## Wi-Fi Accessories
 
@@ -355,94 +288,22 @@ Migration rules:
 
 ## Common Mistakes
 
-### DON'T: Omit Info.plist keys for Bluetooth discovery
-
-The app crashes if it uses identifiers, names, or services in descriptors that
-are not declared in Info.plist.
-
-```swift
-// WRONG — service UUID not in NSAccessorySetupBluetoothServices
-var descriptor = ASDiscoveryDescriptor()
-descriptor.bluetoothServiceUUID = CBUUID(string: "UNDECLARED-UUID")
-session.showPicker(for: [item]) { _ in }  // Crash
-
-// CORRECT — declare all UUIDs in Info.plist first
-// Info.plist: NSAccessorySetupBluetoothServices = ["ABCD1234-..."]
-var descriptor = ASDiscoveryDescriptor()
-descriptor.bluetoothServiceUUID = CBUUID(string: "ABCD1234-...")
-```
-
-### DON'T: Set both ssid and ssidPrefix
-
-```swift
-// WRONG — crashes at runtime
-var descriptor = ASDiscoveryDescriptor()
-descriptor.ssid = "MyNetwork"
-descriptor.ssidPrefix = "My"  // Cannot set both
-
-// CORRECT — use one or the other
-var descriptor = ASDiscoveryDescriptor()
-descriptor.ssid = "MyNetwork"
-```
-
-### DON'T: Initialize CBCentralManager before migration
-
-```swift
-// WRONG — migration fails, picker does not appear
-let central = CBCentralManager(delegate: self, queue: nil)
-session.showPicker(for: [migrationItem]) { error in
-    // error is non-nil
-}
-
-// CORRECT — wait for .migrationComplete before using CoreBluetooth
-session.activate(on: .main) { event in
-    if event.eventType == .migrationComplete {
-        let central = CBCentralManager(delegate: self, queue: nil)
-    }
-}
-```
-
-### DON'T: Show the picker without user intent
-
-```swift
-// WRONG — picker appears unexpectedly on app launch
-override func viewDidLoad() {
-    super.viewDidLoad()
-    session.showPicker(for: items) { _ in }
-}
-
-// CORRECT — bind picker to a user action
-@IBAction func addAccessoryTapped(_ sender: UIButton) {
-    session.showPicker(for: items) { _ in }
-}
-```
-
-### DON'T: Reuse an invalidated session
-
-```swift
-// WRONG — session is dead after invalidation
-session.showPicker(for: items) { _ in }  // No effect
-
-// CORRECT — create a new session
-let newSession = ASAccessorySession()
-newSession.activate(on: .main) { event in
-    // Handle events
-}
-```
+| Mistake | Fix |
+|---|---|
+| Descriptor identifiers are absent from Info.plist | Declare every Bluetooth service, name, and company identifier before presenting the picker. |
+| Both `ssid` and `ssidPrefix` are set | Choose exactly one matching strategy. |
+| CoreBluetooth starts before migration completes | Wait for `.migrationComplete`, then create `CBCentralManager`. |
+| Picker appears without explicit user intent | Present it only from a user action. |
+| An invalidated session is reused | Create, activate, and retain a new `ASAccessorySession`. |
 
 ## Review Checklist
 
-- [ ] `NSAccessorySetupSupports` added to Info.plist with `Bluetooth` and/or `WiFi`
-- [ ] Bluetooth-specific plist keys (`NSAccessorySetupBluetoothServices`, `NSAccessorySetupBluetoothNames`, `NSAccessorySetupBluetoothCompanyIdentifiers`) match descriptor values
+- [ ] `NSAccessorySetupKitSupports` added to Info.plist with `Bluetooth` and/or `WiFi`, plus the three Bluetooth keys matching descriptor criteria when `Bluetooth` is declared
 - [ ] Session activated before calling `showPicker`
 - [ ] Event handler uses `[weak self]` to avoid retain cycles
-- [ ] All `ASAccessoryEventType` cases handled, including `@unknown default`
+- [ ] Relevant `ASAccessoryEventType` cases handled with `default` for intentional subsets, or every case handled with `@unknown default`
 - [ ] Product images use transparent backgrounds and appropriate resolution
-- [ ] `ssid` and `ssidPrefix` are never set simultaneously on a descriptor
-- [ ] Picker presentation tied to explicit user action, not automatic
-- [ ] `CBCentralManager` not initialized until after migration completes (if migrating)
 - [ ] `bluetoothIdentifier` or `ssid` from `ASAccessory` used to connect post-setup
-- [ ] Invalidated sessions replaced with new instances
 - [ ] Accessory removal events handled to clean up app state
 
 ## References
@@ -455,6 +316,7 @@ newSession.activate(on: .main) { event in
 - [ASAccessory](https://sosumi.ai/documentation/accessorysetupkit/asaccessory)
 - [ASAccessoryEvent](https://sosumi.ai/documentation/accessorysetupkit/asaccessoryevent)
 - [ASMigrationDisplayItem](https://sosumi.ai/documentation/accessorysetupkit/asmigrationdisplayitem)
+- [NSAccessorySetupKitSupports](https://sosumi.ai/documentation/bundleresources/information-property-list/nsaccessorysetupkitsupports)
 - [Discovering and configuring accessories](https://sosumi.ai/documentation/accessorysetupkit/discovering-and-configuring-accessories)
 - [Setting up and authorizing a Bluetooth accessory](https://sosumi.ai/documentation/accessorysetupkit/setting-up-and-authorizing-a-bluetooth-accessory)
 - [Meet AccessorySetupKit — WWDC24](https://sosumi.ai/videos/play/wwdc2024/10203/)

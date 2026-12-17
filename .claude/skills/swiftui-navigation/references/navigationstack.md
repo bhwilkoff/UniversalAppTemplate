@@ -140,7 +140,6 @@ struct TabsView: View {
     }
   }
 }
-```
 
 @MainActor
 @Observable
@@ -159,6 +158,7 @@ final class TabRouter {
     return Binding(get: { router.path }, set: { router.path = $0 })
   }
 }
+```
 
 ## Design choices to keep
 

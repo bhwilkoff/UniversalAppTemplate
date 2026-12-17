@@ -1,26 +1,26 @@
 # Deprecated API Migration Guide
 
-A comprehensive mapping of deprecated-to-modern SwiftUI and iOS APIs from iOS 15 through iOS 26. Each section shows the old pattern, the modern replacement, and migration notes. Target iOS 26 with Swift 6.3; backward-compatible to iOS 16 unless noted.
+A comprehensive mapping of deprecated, legacy, or fragile SwiftUI and iOS patterns to modern defaults from iOS 15 through iOS 27. Each section shows the old pattern, the modern replacement, and migration notes. Target iOS 26+ and iOS 27+ with Swift 6.4, remaining backward-compatible to iOS 16 unless noted.
 
 ## Contents
 - NavigationView to NavigationStack
 - NavigationView Sidebar to NavigationSplitView
-- ObservableObject / @Published / @StateObject to @Observable / @State
-- @ObservedObject to let / @Bindable
-- @EnvironmentObject to @Environment
+- ObservableObject / `@Published` / `@StateObject` to `@Observable` / `@State`
+- `@ObservedObject` to let / `@Bindable`
+- `@EnvironmentObject` to `@Environment`
 - foregroundColor to foregroundStyle
 - .onChange single-value to two-value
 - ActionSheet to confirmationDialog
 - Alert (Legacy) to modern .alert
-- AnyView to @ViewBuilder
+- AnyView to `@ViewBuilder`
 - .onAppear + Task to .task
 - presentationMode to dismiss
 - GeometryReader to Layout / containerRelativeFrame
 - PreviewProvider to #Preview
 - XCTest to Swift Testing
-- EditButton/.onDelete to .swipeActions
+- List row actions: EditButton/.onDelete/.swipeActions
 - UIApplication.shared.open to openURL
-- @FetchRequest to @Query (SwiftData)
+- `@FetchRequest` to `@Query` (SwiftData)
 - some vs any return types
 - .sheet(item:) for sheet presentation
 - Color.resolve(in:) usage
@@ -133,7 +133,7 @@ NavigationSplitView explicitly models two-column and three-column layouts. Colum
 
 ---
 
-## ObservableObject / @Published / @StateObject to @Observable / @State
+## ObservableObject / `@Published` / `@StateObject` to `@Observable` / `@State`
 
 The Observation framework (iOS 17+) replaces Combine-based observation. Classes annotated with `@Observable` track property access automatically -- no `@Published` wrappers needed.
 
@@ -213,7 +213,7 @@ struct SettingsView: View {
 
 ---
 
-## @ObservedObject to let / @Bindable
+## `@ObservedObject` to let / `@Bindable`
 
 ### Before (Superseded)
 
@@ -262,7 +262,7 @@ With `@Observable`, you no longer need `@ObservedObject` to subscribe to changes
 
 ---
 
-## @EnvironmentObject to @Environment
+## `@EnvironmentObject` to `@Environment`
 
 ### Before (Superseded)
 
@@ -323,7 +323,7 @@ struct ContentView: View {
 
 ---
 
-## foregroundColor(_:) to foregroundStyle(_:)
+## `foregroundColor(_:)` to `foregroundStyle(_:)`
 
 `foregroundColor(_:)` was deprecated in iOS 17. Its replacement, `foregroundStyle(_:)`, accepts any `ShapeStyle` -- not just `Color` -- enabling gradients, hierarchical styles, and materials directly.
 
@@ -362,9 +362,9 @@ Text("Gradient")
 
 ---
 
-## .onChange(of:perform:) to Two-Value onChange
+## .onChange(of:perform:) to Modern onChange
 
-The single-value `onChange` closure was deprecated in iOS 17. The new signature provides both the old and new values.
+The single-value `onChange` closure was deprecated in iOS 17. Modern overloads can run a zero-argument closure or provide both old and new values.
 
 ### Before (Deprecated)
 
@@ -374,7 +374,15 @@ The single-value `onChange` closure was deprecated in iOS 17. The new signature 
 }
 ```
 
-### After (Modern)
+### After (Modern: new value only)
+
+```swift
+.onChange(of: searchText) {
+    performSearch(searchText)
+}
+```
+
+### After (Modern: compare old and new)
 
 ```swift
 .onChange(of: searchText) { oldValue, newValue in
@@ -436,7 +444,7 @@ The two-value variant lets you compare old and new values inline without maintai
 
 ### Migration Notes
 
-`.confirmationDialog` uses standard SwiftUI `Button` views with roles instead of an array of `ActionSheet.Button`. The `titleVisibility` parameter controls whether the title appears (it is hidden by default on iOS). A cancel-role button is added automatically if you omit one.
+`.confirmationDialog` uses standard SwiftUI `Button` views with roles instead of an array of `ActionSheet.Button`. The `titleVisibility` parameter controls whether the title appears (it is hidden by default on iOS). A cancel-role button is added automatically if you omit one. When building with Xcode 27+, `.confirmationDialog(_:item:titleVisibility:actions:message:)` also binds directly to an optional item (back-deploying to iOS 15.0+).
 
 ---
 
@@ -478,13 +486,13 @@ With a data item:
 
 ### Migration Notes
 
-The modern alert API accepts a `presenting` parameter to pass data directly into the alert closures, eliminating the need for separate optional state tracking.
+With Xcode 27+, bind optional state through `.alert(_:item:actions:message:)` or `.alert(error:actions:message:)`. String titles and `LocalizedError` work back to iOS 15. `LocalizedStringResource` titles need iOS 16, and plain `Error` bindings need iOS 27. On older toolchains use `isPresented:presenting:` or `isPresented:error:` with `LocalizedError`.
 
 ---
 
-## AnyView to @ViewBuilder and Concrete Types
+## AnyView to `@ViewBuilder` and Concrete Types
 
-### Before (Deprecated Pattern)
+### Before (Type-Erased Pattern)
 
 ```swift
 func destination(for route: Route) -> AnyView {
@@ -511,13 +519,13 @@ func destination(for route: Route) -> some View {
 
 ### Migration Notes
 
-`AnyView` erases type information, preventing SwiftUI from efficiently diffing and transitioning views. `@ViewBuilder` preserves concrete types, enabling the framework to optimize identity and transitions. Avoid `AnyView` unless interfacing with APIs that genuinely require heterogeneous view storage. In iOS 26, `AnyView` continues to work but remains a performance anti-pattern.
+`AnyView` erases type information and hides useful view structure from SwiftUI. `@ViewBuilder` preserves concrete types, helping the framework reason about identity, updates, and transitions. Avoid `AnyView` unless interfacing with APIs that genuinely require heterogeneous view storage.
 
 ---
 
 ## .onAppear + Manual Task to .task
 
-### Before (Deprecated Pattern)
+### Before (Manual Lifecycle Pattern)
 
 ```swift
 struct FeedView: View {
@@ -569,7 +577,7 @@ struct FeedView: View {
 
 ---
 
-## @Environment(\.presentationMode) to @Environment(\.dismiss)
+## `@Environment(\.presentationMode)` to `@Environment(\.dismiss)`
 
 ### Before (Deprecated)
 
@@ -609,7 +617,7 @@ struct DetailView: View {
 
 GeometryReader has performance costs and complicates layout. iOS 16 introduced the Layout protocol, and iOS 17 added `containerRelativeFrame` for proportional sizing.
 
-### Before (Deprecated Pattern)
+### Before (Fragile Layout Pattern)
 
 ```swift
 GeometryReader { proxy in
@@ -672,9 +680,9 @@ GeometryReader is still appropriate when you genuinely need to read the proposed
 
 ---
 
-## UIHostingController Previews to #Preview Macro
+## PreviewProvider to #Preview Macro
 
-### Before (Deprecated)
+### Before (Legacy)
 
 ```swift
 struct ContentView_Previews: PreviewProvider {
@@ -719,7 +727,7 @@ Widget and UIKit previews:
 
 ### Migration Notes
 
-The `#Preview` macro (iOS 17+) is less boilerplate and supports naming each preview directly. It works with SwiftUI views, UIKit view controllers, and WidgetKit timelines. Delete the entire `PreviewProvider` struct and replace with `#Preview` blocks.
+The `#Preview` macro (iOS 17+) is less boilerplate and supports naming each preview directly. It works with SwiftUI views, UIKit view controllers, and WidgetKit timelines. As of the iOS 27.0 SDK, `PreviewProvider` is formally deprecated (`Use #Preview instead`), so replace `PreviewProvider` structs with `#Preview` blocks on modern targets.
 
 ---
 
@@ -805,9 +813,9 @@ struct CartTests {
 
 ---
 
-## List EditButton to .swipeActions, .onMove, .onDelete
+## List Row Actions with EditButton, .onDelete, .onMove, and .swipeActions
 
-### Before (Deprecated Pattern)
+### Basic Edit Mode Pattern
 
 ```swift
 struct ItemList: View {
@@ -829,7 +837,7 @@ struct ItemList: View {
 }
 ```
 
-### After (Modern)
+### Contextual Swipe Actions
 
 ```swift
 struct ItemList: View {
@@ -865,13 +873,13 @@ struct ItemList: View {
 
 ### Migration Notes
 
-`.swipeActions` (iOS 15+) gives you per-row, multi-action swipe menus with custom tints and roles. `EditButton` and `.onMove` still work fine for reorder mode. The main migration is replacing `.onDelete` with a `.swipeActions` destructive button for richer swipe UX.
+`.swipeActions` (iOS 15+) gives you per-row, multi-action swipe menus with custom tints and roles. `EditButton`, `.onDelete`, and `.onMove` remain valid for edit mode and reordering. Prefer `.swipeActions` when the desired interaction is a contextual row action, and keep edit mode when users need batch delete or reorder workflows.
 
 ---
 
-## UIApplication.shared.open to @Environment(\.openURL)
+## UIApplication.shared.open to `@Environment(\.openURL)`
 
-### Before (Deprecated Pattern)
+### Before (App-Coupled Pattern)
 
 ```swift
 Button("Open Website") {
@@ -911,7 +919,7 @@ openURL(url) { accepted in
 
 ---
 
-## @FetchRequest to #Query (SwiftData)
+## `@FetchRequest` to `@Query` (SwiftData)
 
 Core Data's `@FetchRequest` is superseded by SwiftData's `@Query` macro when you migrate to SwiftData models.
 
@@ -1039,18 +1047,18 @@ Using `.sheet(item:)` eliminates the dual-state problem where `showingSheet` and
 
 ---
 
-## UIColor / Color(UIColor:) to Color ShaderLibrary (iOS 17+)
+## Resolving SwiftUI Color for Interop (iOS 17+)
 
 ### Before
 
 ```swift
-let color = UIColor(red: 0.2, green: 0.5, blue: 0.8, alpha: 1.0)
+let color = UIColor.link
 let swiftUIColor = Color(uiColor: color)
 ```
 
 ### After (Modern)
 
-Color initialization from components is still fine, but for dynamic colors prefer:
+`Color(uiColor:)` is still valid when bridging an existing UIKit color. For concrete RGBA values from SwiftUI colors, resolve the color in the current environment:
 
 ```swift
 // Custom colors via asset catalogs (always preferred)
@@ -1065,7 +1073,7 @@ let resolved = Color.blue.resolve(in: environment)
 
 ### Migration Notes
 
-`Color.resolve(in:)` (iOS 17+) gives you concrete RGBA values in the current environment, replacing many UIColor interop needs. For custom runtime color manipulations, use resolved colors. For static brand colors, use asset catalogs.
+`Color.resolve(in:)` (iOS 17+) gives you concrete RGBA values in the current environment. Use it for custom runtime color manipulations or lower-level interop. For static brand colors, use asset catalogs; for UIKit colors you already have, keep `Color(uiColor:)`.
 
 ---
 
@@ -1104,7 +1112,7 @@ Constant-range `ForEach(0..<n)` is only safe when the range never changes. For d
 
 ---
 
-## .toolbar placement consolidation (iOS 26)
+## Toolbar Placement Names (iOS 16+)
 
 ### Before
 
@@ -1140,7 +1148,7 @@ Constant-range `ForEach(0..<n)` is only safe when the range never changes. For d
 
 ### Migration Notes
 
-`.navigationBarLeading` and `.navigationBarTrailing` were renamed to `.topBarLeading` and `.topBarTrailing` (iOS 16+). The new names work consistently across NavigationStack and NavigationSplitView contexts. Prefer the new names for cross-platform consistency.
+Prefer `.topBarLeading` and `.topBarTrailing` (iOS 16+) in modern `NavigationStack` and `NavigationSplitView` contexts. The names describe placement without tying the item to a specific navigation-bar implementation.
 
 ---
 

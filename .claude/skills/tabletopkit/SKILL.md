@@ -1,14 +1,13 @@
 ---
 name: tabletopkit
-description: "Create multiplayer spatial board games using TabletopKit on visionOS. Use when building tabletop game experiences with boards, pieces, cards, and dice, managing player seats and turns, synchronizing game state over FaceTime with Group Activities, rendering game elements with RealityKit, or implementing piece snapping and physics on a virtual table surface."
+description: "Build multiplayer spatial board games on visionOS with TabletopKit. Use when creating virtual boards, pieces, cards, or dice, managing seats, turns, TabletopAction flows, and TabletopInteraction delegates, synchronizing play over FaceTime Group Activities, rendering with RealityKit, or configuring surface snapping, tosses, and physics."
 ---
 
 # TabletopKit
 
-Create multiplayer spatial board games on a virtual table surface using
-TabletopKit. Handles game layout, equipment interaction, player seating, turn
-management, state synchronization, and RealityKit rendering. **visionOS 2.0+
-only.** Targets Swift 6.3.
+Build visionOS board games with `TabletopAction` for synchronized changes, RealityKit for rendering, and Group Activities for FaceTime play.
+
+If the app also uses Game Center, use `gamekit` for `GKLocalPlayer` authentication, leaderboards, achievements, and matchmaking. Check `isMultiplayerGamingRestricted` before offering Game Center multiplayer and `isPersonalizedCommunicationRestricted` before enabling chat.
 
 ## Contents
 
@@ -27,20 +26,20 @@ only.** Targets Swift 6.3.
 
 ## Setup
 
-### Platform Requirement
+| Tier | APIs |
+|---|---|
+| visionOS 2.0+ | Core gameplay, equipment, seats, actions, rendering, Group Activities |
+| visionOS 2.2+ | `TabletopInteraction.Configuration` |
+| visionOS 26.0+ | Custom actions/state, registration, advanced toss outcomes, discarded-action observation |
 
-TabletopKit is exclusive to visionOS. It requires visionOS 2.0+. Multiplayer
-features using Group Activities require visionOS 2.0+ devices on a FaceTime
-call. The Simulator supports single-player layout testing but not multiplayer.
+Simulator supports single-player layout testing, not multiplayer.
 
 ### Project Configuration
 
 1. `import TabletopKit` in source files that define game logic.
 2. `import RealityKit` for entity-based rendering.
-3. For multiplayer, add the **Group Activities** capability in Signing &
-   Capabilities.
-4. Provide 3D assets (USDZ) in a RealityKit content bundle for tables, pieces,
-   cards, and dice.
+3. For multiplayer, add the **Group Activities** capability in Signing & Capabilities.
+4. Provide table, piece, card, and dice USDZ assets in a RealityKit content bundle.
 
 ### Key Types Overview
 
@@ -59,8 +58,15 @@ call. The Simulator supports single-player layout testing but not multiplayer.
 
 ## Game Configuration
 
-Build a game in three steps: define the table, configure the setup, create the
-`TabletopGame` instance.
+Build and validate a game in this order:
+
+1. Define the tabletop, equipment, and seats.
+2. Configure `TableSetup` and register every custom action type.
+3. Create the game, attach its observer and renderer, claim a seat, and establish
+   automatic or manual update handling.
+4. Inspect the current snapshot for required equipment IDs, parents, seats, and
+   counters before starting multiplayer. Fix the setup and rebuild if an
+   invariant fails.
 
 ```swift
 import TabletopKit
@@ -72,7 +78,6 @@ setup.add(seat: PlayerSeat(index: 0, pose: seatPose0))
 setup.add(seat: PlayerSeat(index: 1, pose: seatPose1))
 setup.add(equipment: GamePawn(id: .init(1)))
 setup.add(equipment: GameDie(id: .init(2)))
-setup.register(action: MyCustomAction.self)
 
 let game = TabletopGame(tableSetup: setup)
 game.claimAnySeat()
@@ -136,6 +141,7 @@ Choose the state type based on the equipment:
 | `CardState` | Playing cards (tracks `faceUp` / face-down) |
 | `DieState` | Dice with an integer `value` |
 | `RawValueState` | Custom data encoded as `UInt64` |
+| `CustomEquipmentState` | Custom state with a `BaseEquipmentState` plus game data; see the availability matrix |
 
 ### Defining Equipment
 
@@ -194,6 +200,7 @@ struct GameDie: EntityEquipment {
 Restrict which players can interact with a piece via `seatControl`:
 - `.any` -- any player
 - `.restricted([seatID1, seatID2])` -- specific seats only
+- `.restrictedCurrent([seatID1, seatID2])` -- specific seats only while they are in turn
 - `.current` -- only the seat whose turn it is
 - `.inherited` -- inherits from parent equipment
 
@@ -256,33 +263,18 @@ game.addAction(.createBookmark(id: StateBookmarkIdentifier(1)))
 
 ### Custom Actions
 
-For game-specific logic, conform to `CustomAction`:
-
-```swift
-struct CollectCoin: CustomAction {
-    let coinID: EquipmentIdentifier
-    let playerID: EquipmentIdentifier
-
-    init?(from action: some TabletopAction) {
-        // Decode from generic action
-    }
-
-    func validate(snapshot: TableSnapshot) -> Bool {
-        // Return true if action is legal
-        true
-    }
-
-    func apply(table: inout TableState) {
-        // Mutate state directly
-    }
-}
-```
-
-Register custom actions during setup:
+For game-specific logic, conform to `CustomAction` with `BitwiseCopyable` stored fields when the availability matrix permits it.
+Keep `validate(snapshot:)` and `apply(table:)` deterministic using only the action fields and supplied `TableState` or `TableSnapshot`.
+Register each action on `TableSetup` before starting sync. Create `TabletopGame` on the main actor and pass the action to `addAction(_:)`.
 
 ```swift
 setup.register(action: CollectCoin.self)
+let game = TabletopGame(tableSetup: setup)
+game.addAction(CollectCoin(coinID: coinID, playerID: playerID))
 ```
+
+TabletopKit provides `CustomAction.init?(from:)` to unwrap actions in observers.
+See [references/tabletopkit-patterns.md](references/tabletopkit-patterns.md) for `CustomAction` and `BitwiseCopyable` `CustomEquipmentState` examples.
 
 ### Score Counters
 
@@ -301,6 +293,13 @@ game.addAction(.createBookmark(id: StateBookmarkIdentifier(1)))
 game.jumpToBookmark(matching: StateBookmarkIdentifier(1))
 ```
 
+Bookmark restoration is asynchronous and network ordered. Wait for
+`stateDidResetToBookmark`, then read `withCurrentSnapshot`, rebuild local UI from
+that authoritative callback state, and validate the restored invariant. Do not
+inspect immediately after `jumpToBookmark` or enqueue another jump on mismatch.
+Load [State Bookmarks and Undo](references/tabletopkit-patterns.md#state-bookmarks-and-undo)
+for the observer reconciliation pattern.
+
 ## Interactions
 
 ### TabletopInteraction.Delegate
@@ -317,7 +316,16 @@ player gestures on equipment:
 }
 ```
 
+Use `interaction.value.gesture` for gesture-specific state. Avoid deprecated
+`gesturePhase`. For destination control, prefer
+`interaction.setConfiguration(.init(allowedDestinations: ...))` when available
+rather than deprecated `setAllowedDestinations(_:)` or
+`value.allowedDestinations`.
+
 ### Handling Gestures and Tossing Dice
+
+Basic `toss(equipmentID:as:)` is core TabletopKit; the availability matrix owns
+advanced toss outcomes.
 
 ```swift
 class DieInteraction: TabletopInteraction.Delegate {
@@ -403,15 +411,15 @@ Debug outlines: `game.tabletopGame.debugDraw(options: [.drawTable, .drawSeats, .
 
 ## Group Activities Integration
 
-TabletopKit integrates directly with GroupActivities for FaceTime-based
-multiplayer. Define a `GroupActivity`, then call `coordinateWithSession(_:)`.
-TabletopKit automatically synchronizes all equipment state, seat assignments,
-actions, and interactions. No manual message passing required.
+On visionOS 2.0+, `TabletopGame.coordinateWithSession(_:)` lets TabletopKit synchronize play over SharePlay. Apple's sample targets visionOS 26.0+. Activate the activity from a user action. Run one listener for the active table and detach when its view disappears, even if the listener is still waiting for a session.
 
 ```swift
 import GroupActivities
+import RealityKit
+import SwiftUI
+import TabletopKit
 
-struct BoardGameActivity: GroupActivity {
+nonisolated struct BoardGameActivity: GroupActivity {
     var metadata: GroupActivityMetadata {
         var meta = GroupActivityMetadata()
         meta.type = .generic
@@ -420,45 +428,43 @@ struct BoardGameActivity: GroupActivity {
     }
 }
 
-@Observable
-class GroupActivityManager {
+@MainActor
+struct MultiplayerGameView: View {
     let tabletopGame: TabletopGame
-    private var sessionTask: Task<Void, Never>?
+    let root: Entity
 
-    init(tabletopGame: TabletopGame) {
-        self.tabletopGame = tabletopGame
-        sessionTask = Task { @MainActor in
-            for await session in BoardGameActivity.sessions() {
-                tabletopGame.coordinateWithSession(session)
+    var body: some View {
+        RealityView { content in content.add(root) }
+            .tabletopGame(tabletopGame, parent: root)
+            .task { @MainActor [weak tabletopGame] in
+                for await session in BoardGameActivity.sessions() {
+                    guard !Task.isCancelled, let tabletopGame else { return }
+                    tabletopGame.coordinateWithSession(session)
+                }
             }
-        }
+            .onDisappear { tabletopGame.detachNetworkCoordinator() }
+            .id(ObjectIdentifier(tabletopGame))
     }
-
-    deinit { tabletopGame.detachNetworkCoordinator() }
 }
 ```
 
-Implement `TabletopGame.MultiplayerDelegate` for `joinAccepted()`,
-`playerJoined(_:)`, `didRejectPlayer(_:reason:)`, and
-`multiplayerSessionFailed(reason:)`. See
-[references/tabletopkit-patterns.md](references/tabletopkit-patterns.md) for custom
-network coordinators and arbiter role management.
+Implement `TabletopGame.MultiplayerDelegate` for `joinAccepted()`, `playerJoined(_:)`, `didRejectPlayer(_:reason:)`, and `multiplayerSessionFailed(reason:)`. See [Network and Multiplayer Coordination](references/tabletopkit-patterns.md#network-and-multiplayer-coordination) for custom transports and arbiter changes.
 
 ## Common Mistakes
 
-- **Forgetting platform restriction.** TabletopKit is visionOS-only. Do not
-  conditionally compile for iOS/macOS; the framework does not exist there.
 - **Skipping seat claim.** Players must call `claimAnySeat()` or `claimSeat(_:)`
   before interacting with equipment. Without a seat, actions are rejected.
 - **Mutating state outside actions.** All state changes must go through
   `TabletopAction` or `CustomAction`. Directly modifying equipment properties
   bypasses synchronization.
-- **Missing custom action registration.** Custom actions must be registered with
-  `setup.register(action:)` before creating the `TabletopGame`. Unregistered
-  actions are silently dropped.
+- **Missing custom action registration.** Register every custom action with
+  `setup.register(action:)` before use.
 - **Not handling action rollback.** Actions are optimistically applied and can be
   rolled back if validation fails on the arbiter. Implement
   `actionWasRolledBack(_:snapshot:)` to revert UI state.
+- **Ignoring discarded actions when available.** Implement
+  `actionWasDiscarded(_:)` when local action queue pressure matters; it is
+  called for local actions that cannot be enqueued.
 - **Using wrong parent ID.** Equipment `parentID` in state must reference a
   valid equipment ID (typically the table or a container). An invalid parent
   causes the piece to disappear.
@@ -470,25 +476,23 @@ network coordinators and arbiter role management.
 
 ## Review Checklist
 
-- [ ] `import TabletopKit` present; target is visionOS 2.0+
+- [ ] The centralized platform/availability matrix is applied
 - [ ] `TableSetup` created with a `Tabletop`/`EntityTabletop` conforming type
 - [ ] All equipment conforms to `Equipment` or `EntityEquipment` with correct state type
 - [ ] Seats added and `claimAnySeat()` / `claimSeat(_:)` called at game start
 - [ ] All custom actions registered with `setup.register(action:)`
-- [ ] `TabletopGame.Observer` implemented for reacting to confirmed actions
+- [ ] `TabletopGame.Observer` reconciles confirmed, rolled-back, discarded, and
+      bookmark-reset outcomes with the current snapshot
 - [ ] `EntityRenderDelegate` or `RenderDelegate` connected
 - [ ] `.tabletopGame(_:parent:automaticUpdate:)` modifier on `RealityView`
-- [ ] `GroupActivity` defined and `coordinateWithSession(_:)` called for multiplayer
+- [ ] `GroupActivity` defined and `coordinateWithSession(_:)` called; multiplayer described as Group Activities/SharePlay synchronization
 - [ ] Group Activities capability added in Xcode for multiplayer builds
 - [ ] Debug visualization (`debugDraw`) disabled before release
-- [ ] Tested on device; multiplayer tested with 2+ Apple Vision Pro units
+- [ ] Device notes state Simulator is single-player only; multiplayer requires 2+ Apple Vision Pro units on FaceTime
 
 ## References
 
 - [references/tabletopkit-patterns.md](references/tabletopkit-patterns.md) -- extended patterns for observer implementation, custom actions, dice simulation, card overlap, and network coordination
-- [Apple Documentation: TabletopKit](https://sosumi.ai/documentation/tabletopkit)
-- [Creating tabletop games (sample code)](https://sosumi.ai/documentation/tabletopkit/creating-tabletop-games)
-- [Synchronizing group gameplay with TabletopKit (sample code)](https://sosumi.ai/documentation/tabletopkit/synchronizing-group-gameplay-with-tabletopkit)
-- [Simulating dice rolls as a component for your game (sample code)](https://sosumi.ai/documentation/tabletopkit/simulating-dice-rolls-as-a-component-for-your-game)
-- [Implementing playing card overlap and physical characteristics (sample code)](https://sosumi.ai/documentation/tabletopkit/implementing-playing-card-overlap-and-physical-characteristics)
+- [Apple Documentation: TabletopKit](https://sosumi.ai/documentation/tabletopkit), [Creating tabletop games](https://sosumi.ai/documentation/tabletopkit/creating-tabletop-games), [Synchronizing group gameplay](https://sosumi.ai/documentation/tabletopkit/synchronizing-group-gameplay-with-tabletopkit)
+- [Simulating dice rolls](https://sosumi.ai/documentation/tabletopkit/simulating-dice-rolls-as-a-component-for-your-game), [Implementing playing card overlap](https://sosumi.ai/documentation/tabletopkit/implementing-playing-card-overlap-and-physical-characteristics)
 - [WWDC24 session 10091: Build a spatial board game](https://sosumi.ai/videos/play/wwdc2024/10091/)

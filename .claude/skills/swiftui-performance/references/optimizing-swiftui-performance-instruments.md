@@ -12,6 +12,7 @@ how to diagnose SwiftUI-specific bottlenecks.
 - Cause and Effect Graph usage
 - Common hotspots
 - Fix patterns
+- Xcode 27 / Instruments 27 SwiftUI Updates
 - Re-measure checklist
 
 ## When to use the SwiftUI Instrument
@@ -63,9 +64,9 @@ Interpretation:
 - orange indicates notable cost
 - red indicates clearly too-slow view updates
 
-### Long Platform View Updates
+### Long Representable Updates
 
-This usually points to UIKit/AppKit work hosted inside SwiftUI, including:
+This usually points to UIKit/AppKit work hosted inside SwiftUI. Instruments 26 labels this as representable work; related documentation may call the expanded lane Platform View Updates. Inspect:
 
 - `UIViewRepresentable`
 - `UIViewControllerRepresentable`
@@ -220,6 +221,12 @@ Only mutate the hosted platform view when input values actually changed.
 
 A geometry or timer signal may need thresholding, debouncing, or coalescing.
 
+## Xcode 27 / Instruments 27 SwiftUI Updates
+
+- Use the **Summary of Updates** focus action in the SwiftUI Instrument's View Hierarchy detail view to focus on a single view and inspect what updates it performs over the selected range.
+- Inspect layout-pass and cache-miss diagnostics in Instruments 27, which records additional layout-pass detail including why a layout computation was not cached so you can pinpoint repeated layout invalidation without guessing.
+- When profiling `LazyVStack`/`LazyHStack` scroll hitches (WWDC26/321), inspect whether first-subview cross-axis sizing is triggering extra layout work, whether `.scrollTransition` moves off-screen views into the visible region and prevents recycling, or whether visibility tracking can switch from `contentOffset` math to `onScrollTargetVisibilityChange`.
+
 ## Re-measure checklist
 
 After every change:
@@ -227,7 +234,7 @@ After every change:
 - record the same flow again
 - compare update count, not just total runtime
 - verify hitch frequency went down
-- verify no new Long Platform View Updates appeared
+- verify no new Long Representable / Platform View Updates appeared
 - verify behavior in Release on device
 
 If a change makes one screen faster but causes more updates elsewhere, keep

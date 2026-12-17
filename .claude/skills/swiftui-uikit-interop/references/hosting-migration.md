@@ -12,6 +12,7 @@ Patterns for incrementally migrating a UIKit app to SwiftUI. Each pattern is sel
 - [4. Data Sharing Between UIKit and SwiftUI](#4-data-sharing-between-uikit-and-swiftui)
 - [5. UIHostingConfiguration (iOS 16+)](#5-uihostingconfiguration-ios-16)
 - [6. Environment Bridging](#6-environment-bridging)
+- [7. iOS 27 UIKit Interop and Lifecycle Notes](#7-ios-27-uikit-interop-and-lifecycle-notes)
 
 ## 1. Screen-by-Screen Migration
 
@@ -44,16 +45,13 @@ When the SwiftUI screen needs to pop itself or trigger navigation in the UIKit s
 ```swift
 struct ItemDetailView: View {
     let item: Item
-    var onDelete: (() -> Void)?
-
-    @Environment(\.dismiss) private var dismiss
+    var onDelete: () -> Void
 
     var body: some View {
         VStack {
             Text(item.title)
             Button("Delete", role: .destructive) {
-                onDelete?()
-                dismiss()
+                onDelete()
             }
         }
     }
@@ -72,6 +70,7 @@ let hostingVC = UIHostingController(rootView: detailView)
 - **Navigation bar.** `UIHostingController` inherits navigation bar visibility from its parent `UINavigationController`. Use `.navigationTitle()` and `.toolbar()` in the SwiftUI view -- they propagate to the UIKit navigation bar automatically.
 - **Large titles.** Set `hostingVC.navigationItem.largeTitleDisplayMode` in UIKit code if the SwiftUI `.navigationBarTitleDisplayMode()` modifier does not apply correctly.
 - **Tab bar insets.** `UIHostingController` respects `additionalSafeAreaInsets`. If the content overlaps the tab bar, verify safe area propagation.
+- **Dismissal.** A `UIHostingController` pushed by UIKit is not in a SwiftUI `NavigationStack`. Pass explicit callbacks for `popViewController`, dismissal, or parent navigation instead of relying on `@Environment(\.dismiss)`.
 
 ---
 
@@ -117,7 +116,7 @@ final class DashboardViewController: UIViewController {
 }
 ```
 
-### With @Observable Model
+### With `@Observable` Model
 
 Pass an `@Observable` model to avoid reassigning `rootView` manually. SwiftUI tracks changes automatically:
 
@@ -207,9 +206,10 @@ struct LegacyEditorWrapper: UIViewControllerRepresentable {
 
 ### Passing NavigationController Reference
 
-For deep integration where SwiftUI needs to push onto the UIKit navigation stack:
+Keep UIKit pushes on `MainActor`. Inject `NavigationBridge(navigationController: navigationController)` through `.environment(\.navigationBridge, bridge)` on the hosted root view. The default bridge has no navigation controller.
 
 ```swift
+@MainActor
 struct NavigationBridge {
     weak var navigationController: UINavigationController?
 
@@ -224,16 +224,8 @@ struct NavigationBridge {
     }
 }
 
-// Inject via environment
-private struct NavigationBridgeKey: EnvironmentKey {
-    static let defaultValue = NavigationBridge()
-}
-
 extension EnvironmentValues {
-    var navigationBridge: NavigationBridge {
-        get { self[NavigationBridgeKey.self] }
-        set { self[NavigationBridgeKey.self] = newValue }
-    }
+    @Entry var navigationBridge = NavigationBridge()
 }
 ```
 
@@ -247,7 +239,7 @@ extension EnvironmentValues {
 
 ## 4. Data Sharing Between UIKit and SwiftUI
 
-### Using @Observable (iOS 17+)
+### Using `@Observable` (iOS 17+)
 
 The cleanest approach. Create an `@Observable` model, pass it to both UIKit and SwiftUI code:
 
@@ -280,68 +272,78 @@ struct HeaderView: View {
 }
 ```
 
-### Reactive Updates in UIKit with Combine
+### Automatic Observation Tracking in UIKit
 
-If UIKit code needs to react to `@Observable` changes, bridge with a `withObservationTracking` loop or use `Combine`:
+For iOS 26+, use UIKit's automatic observation tracking hooks. UIKit tracks `@Observable` properties read inside supported update methods and reruns those methods when the properties change. On iOS 18, add `UIObservationTrackingEnabled` to Info.plist and set it to `YES`; on iOS 26 and later, this key is not required.
 
 ```swift
-import Combine
 import Observation
+
+@Observable
+@MainActor
+final class AppState {
+    var unreadCount: Int = 0
+}
 
 final class DashboardViewController: UIViewController {
     let state: AppState
-    private var observationTask: Task<Void, Never>?
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        startObserving()
+    private let badgeLabel = UILabel()
+
+    init(state: AppState) {
+        self.state = state
+        super.init(nibName: nil, bundle: nil)
     }
 
-    private func startObserving() {
-        observationTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                withObservationTracking {
-                    self.updateUI(unreadCount: self.state.unreadCount)
-                } onChange: {
-                    // Triggers next iteration
-                }
-                try? await Task.sleep(for: .zero) // Yield to allow onChange to fire
-            }
-        }
-    }
+    required init?(coder: NSCoder) { fatalError("Use init(state:)") }
 
-    private func updateUI(unreadCount: Int) {
-        badgeLabel.text = "\(unreadCount)"
+    override func updateProperties() {
+        super.updateProperties()
+        badgeLabel.text = "\(state.unreadCount)"
+        badgeLabel.isHidden = state.unreadCount == 0
     }
-
-    deinit { observationTask?.cancel() }
 }
 ```
 
-### Legacy: ObservableObject with Combine
+Use `updateProperties()` for labels, colors, visibility, and other non-layout properties. Use `layoutSubviews()` for geometry work, and use `configurationUpdateHandler` for table or collection view cells. On iOS 27.0+, `UICollectionViewCompositionalLayoutSectionProvider` closures also participate in automatic `@Observable` tracking and invalidate the compositional layout when observed properties change.
 
-For iOS 15-16 or existing `ObservableObject` models, subscribe to `objectWillChange`:
+For iOS 17 back-deployment with `@Observable`, do not describe this as UIKit automatic observation tracking. `@Observable` is available, but UIKit's automatic tracking hooks are not. Manual `withObservationTracking` registrations are one-shot; if you use them, re-register from an explicit invalidation point and avoid polling loops. For iOS 15-16 or existing `ObservableObject` models, subscribe to `objectWillChange`:
 
 ```swift
+import Combine
+
 final class SettingsViewController: UIViewController {
     let settings: SettingsModel  // ObservableObject
     private var cancellable: AnyCancellable?
 
+    init(settings: SettingsModel) {
+        self.settings = settings
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        updateUI()
         cancellable = settings.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateUI()
             }
     }
+
+    private func updateUI() {
+        navigationItem.title = settings.statusText
+    }
 }
 ```
 
 ### Gotchas
 
-- **`@Observable` does not trigger UIKit updates automatically.** Unlike SwiftUI views, UIKit code must manually observe changes via `withObservationTracking` or `Combine`.
+- **Automatic tracking is scoped.** UIKit only tracks observable properties read inside supported update hooks such as `updateProperties()`, `layoutSubviews()`, or cell configuration update handlers. Arbitrary methods are not tracked automatically.
+- **Do not blur iOS 17 with UIKit automatic tracking.** iOS 17 can use Observation manually, but UIKit automatic observation tracking is an iOS 18+ UIKit feature with the iOS 18 `UIObservationTrackingEnabled` key and no key requirement on iOS 26+.
 - **Thread safety.** Mutate `@Observable` properties on `@MainActor` when they drive UI in both UIKit and SwiftUI.
 - **Retain cycles.** Use `[weak self]` in Combine sinks and task closures. Store cancellables and tasks, then cancel in `deinit`.
 
@@ -430,8 +432,8 @@ cell.contentConfiguration = UIHostingConfiguration {
 
 - **Performance.** Each `UIHostingConfiguration` creates a lightweight hosting controller. For very large lists (10,000+ items), profile with Instruments to ensure smooth scrolling.
 - **State management.** The SwiftUI content inside `UIHostingConfiguration` is recreated on each cell reuse. Do not store `@State` that needs to persist across reuse -- use the data model instead.
-- **Swipe actions.** Configure swipe actions in UIKit (`leadingSwipeActionsConfigurationForRowAt`), not inside the SwiftUI content.
-- **No `@Environment` propagation by default.** Environment values from the UIKit context are not automatically available. Inject them explicitly in the `UIHostingConfiguration` closure.
+- **Swipe actions.** In list layouts, SwiftUI `.swipeActions` can bridge through `UIHostingConfiguration`. Use UIKit swipe configuration only when the table or collection view integration needs UIKit to own those actions.
+- **Environment.** Inject app-specific environment values explicitly in the `UIHostingConfiguration` closure; content created from UIKit does not inherit a surrounding SwiftUI app environment by default.
 
 ---
 
@@ -529,6 +531,33 @@ state.currentRole = .admin
 
 ### Gotchas
 
-- **`@Environment(\.dismiss)` in hosted views.** This works when the `UIHostingController` is presented modally (via `present(_:animated:)`). It does NOT work when the hosting controller is pushed onto a `UINavigationController` -- use the navigation controller's `popViewController` instead.
+- **`@Environment(\.dismiss)` in hosted views.** This works for SwiftUI presentations and navigation contexts. For a `UIHostingController` pushed by UIKit, pass an explicit callback that calls `popViewController(animated:)`; the pushed controller is not inside a SwiftUI `NavigationStack`.
 - **Missing environment.** If a SwiftUI view expects an `@Environment` object and it is not provided, the app crashes at runtime. Always set required environment values before creating the hosting controller.
 - **Overriding traits.** Use `hostingVC.overrideUserInterfaceStyle` to force light/dark mode for a hosted SwiftUI view. This propagates to `\.colorScheme` automatically.
+
+---
+
+## 7. iOS 27 UIKit Interop and Lifecycle Notes
+
+### Mandatory Scene-Based Lifecycle (iOS 27.0+)
+
+Apps built with the iOS 27.0 SDK must adopt the `UIScene` lifecycle (`UIApplicationSceneManifest` and `UISceneDelegate`) or they fail to launch. Apps built with the 27.0 SDK also require an explicit launch screen key in `Info.plist` (`UILaunchStoryboardName`, `UILaunchStoryboards`, `UILaunchScreen`, or `UILaunchScreens`).
+
+### Layout Margins and Trait Propagation
+
+- On iOS 27.1+, plain `UIView` instances default to zero `layoutMargins`, while view controllers continue to supply `systemMinimumLayoutMargins` on their root view. Set `preservesSuperviewLayoutMargins = true` on child views that should inherit them.
+- On iOS 27.0+, audit custom `UIPresentationController` subclasses that override traits, because presented view controllers inherit `traitCollection` by walking up their view's superview chain through intermediate presentation views instead of jumping directly to `UIPresentationController`.
+
+### Adaptive Arrangement and Bar APIs (iOS 27.0+ / 27.1+)
+
+- Use `UIArrangementViewController` (iOS 27.1+) to manage primary and secondary child view controllers with `.split` (`UISplitArrangement`) or `.overlay` (`UIOverlayArrangement`) across orientations and folded displays. Avoid nesting it inside scroll, split, or collection containers or placing split/tab controllers inside it.
+- On iOS 27.1+, query `view.reservedRegions(kind:options:)` (`.occlusion`, `.division`) and add `UIHingeInteraction` only when custom UIKit positioning must adapt around hardware regions.
+- On iOS 27.0+, use `UINavigationItem.navigationBarMinimization` (replaces `barMinimizeBehavior` and `barMinimizationSafeAreaAdjustment`). On iPadOS/macOS 27.0+, configure `preferredImageVisibility` where icons should remain visible because menu bars and context menus hide `UIMenuElement` images by default.
+- On iOS 27.0+, perform drag-related modal UI or animations in `dragInteraction(_:sessionDidMove:)` instead of `dragInteraction(_:sessionWillBegin:)`, because Siri can initiate `UIDragInteraction` sessions to load resources without a user drag gesture. Use `UIDragInteraction.allowsPointerDragBeforeLiftDelay` for pointer drag timing.
+
+### Liquid Glass Hybrid Diagnostics
+
+Check hybrid bars on both iOS 26 and 27.
+- When `UIBarButtonItem(customView:)` backed by pure UIKit views experiences altered sizes or missing `CALayer`-drawn colors under Liquid Glass, wrap the custom bar content in a `UIHostingController` with `sizingOptions = [.intrinsicContentSize]` or use `navigationItem.trailingItemGroups` / `navigationItem.titleView` as a diagnostic escape hatch.
+- iOS 27.0 fixed a regression where setting `UIBarButtonItem.hidesSharedBackground` could hide the bottom toolbar background.
+- Read [Liquid Glass: A Field Guide to UIKit Compatibility Pitfalls](https://fatbobman.com/en/posts/liquid-glass-a-field-guide-to-uikit-compatibility-pitfalls/) and [Grow on iOS 26](https://fatbobman.com/en/posts/grow-on-ios26/) for hybrid UIKit compatibility diagnostics.

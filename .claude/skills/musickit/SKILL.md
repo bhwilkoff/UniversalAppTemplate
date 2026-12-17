@@ -1,17 +1,19 @@
 ---
 name: musickit
-description: "Integrate Apple Music playback, catalog search, and Now Playing metadata using MusicKit and MediaPlayer. Use when adding music search, Apple Music subscription flows, queue management, playback controls, remote command handling, or Now Playing info to iOS apps."
+description: "Use MusicKit for Apple Music catalog, library and playback integration. Use when searching Apple Music, handling subscriptions, editing playlists, managing ApplicationMusicPlayer queues, or supporting iOS 26 MediaPlayer controls. For iOS 27 system controls use nowplaying, for Siri playback use mediaintents, and for audio analysis use musicunderstanding."
 ---
 
 # MusicKit
 
-Search the Apple Music catalog, manage playback with `ApplicationMusicPlayer`,
-check subscriptions, and publish Now Playing metadata via `MPNowPlayingInfoCenter`
-and `MPRemoteCommandCenter`. Targets Swift 6.3 / iOS 26+.
+Search Apple Music, manage the library and play songs with `ApplicationMusicPlayer`.
+On iOS 27+, use `mediaintents` for Siri playback and `musicunderstanding` for
+analysis of unprotected files or PCM. FairPlay-protected catalog tracks cannot
+serve as analysis inputs.
 
 ## Contents
 
 - [Setup](#setup)
+- [Workflow](#workflow)
 - [Authorization](#authorization)
 - [Catalog Search](#catalog-search)
 - [Subscription Checks](#subscription-checks)
@@ -23,13 +25,21 @@ and `MPRemoteCommandCenter`. Targets Swift 6.3 / iOS 26+.
 - [Review Checklist](#review-checklist)
 - [References](#references)
 
+## Workflow
+
+1. Verify the MusicKit App Service, bundle identifier, purpose string, and background-audio mode before debugging code.
+2. Request authorization, then model every non-authorized state explicitly.
+3. Search or load catalog content and check `MusicSubscription.current` before queueing playback.
+4. Use `ApplicationMusicPlayer` for app-scoped playback. Check who publishes system controls before adding a custom player.
+5. Test authorized, denied, unsubscribed, offline, queue failure, interruption, and track-change states. Fix the smallest failing layer, restore the fixture, and rerun the same state matrix.
+
 ## Setup
 
 ### Project Configuration
 
-1. Enable the **MusicKit** capability in Xcode (adds the `com.apple.developer.musickit` entitlement)
-2. Add `NSAppleMusicUsageDescription` to Info.plist explaining why the app accesses Apple Music
-3. For background playback, add the `audio` background mode to `UIBackgroundModes`
+1. Enable the **MusicKit App Service** for the app's explicit bundle ID in the Apple Developer portal so MusicKit can generate developer tokens automatically.
+2. Add `NSAppleMusicUsageDescription` to Info.plist explaining why the app accesses the user's media library.
+3. For background playback, add the `audio` background mode to `UIBackgroundModes`.
 
 ### Imports
 
@@ -40,7 +50,9 @@ import MediaPlayer    // MPRemoteCommandCenter, MPNowPlayingInfoCenter
 
 ## Authorization
 
-Request permission before accessing the user's music data or playing Apple Music content. Authorization is a one-time prompt per app install.
+Request permission before accessing the user's music data or playing Apple Music
+content. `request()` presents Apple's consent dialog when necessary; use
+`currentStatus` to read the current setting without prompting.
 
 ```swift
 func requestMusicAccess() async -> MusicAuthorization.Status {
@@ -66,7 +78,9 @@ let current = MusicAuthorization.currentStatus
 
 ## Catalog Search
 
-Use `MusicCatalogSearchRequest` to search the Apple Music catalog. The user must have an Apple Music subscription for full catalog access.
+Use `MusicCatalogSearchRequest` to search the Apple Music catalog. Catalog lookup
+can fetch Apple Music resources, but playback of subscription catalog content
+must still be gated on `MusicSubscription.current.canPlayCatalogContent`.
 
 ```swift
 func searchCatalog(term: String) async throws -> MusicItemCollection<Song> {
@@ -115,6 +129,8 @@ func observeSubscription() async {
 ### Offering Apple Music
 
 Present the Apple Music subscription offer sheet when the user is not subscribed.
+Check `canBecomeSubscriber` first, and pass `MusicSubscriptionOffer.Options` or
+`onLoadCompletion` when the sheet needs contextual metadata or load-error handling.
 
 ```swift
 import MusicKit
@@ -125,9 +141,21 @@ struct MusicOfferView: View {
 
     var body: some View {
         Button("Subscribe to Apple Music") {
-            showOffer = true
+            Task {
+                let subscription = try? await MusicSubscription.current
+                showOffer = subscription?.canBecomeSubscriber == true
+            }
         }
-        .musicSubscriptionOffer(isPresented: $showOffer)
+        .musicSubscriptionOffer(
+            isPresented: $showOffer,
+            options: .default,
+            onLoadCompletion: { error in
+                if let error {
+                    // Surface loading errors in app UI or diagnostics.
+                    print(error)
+                }
+            }
+        )
     }
 }
 ```
@@ -136,70 +164,54 @@ struct MusicOfferView: View {
 
 `ApplicationMusicPlayer` plays Apple Music content independently from the Music app. It does not affect the system player's state.
 
+Call `ApplicationMusicPlayer.shared` directly for async operations. A player stored on a main-actor type can trigger a Swift 6 isolation error when calling nonisolated methods.
+
 ```swift
-let player = ApplicationMusicPlayer.shared
+import MusicKit
 
 func playSong(_ song: Song) async throws {
-    player.queue = [song]
-    try await player.play()
+    ApplicationMusicPlayer.shared.queue = [song]
+    try await ApplicationMusicPlayer.shared.play()
 }
 
 func pause() {
-    player.pause()
+    ApplicationMusicPlayer.shared.pause()
 }
 
 func skipToNext() async throws {
-    try await player.skipToNextEntry()
+    try await ApplicationMusicPlayer.shared.skipToNextEntry()
 }
 ```
 
 ### Observing Playback State
 
-```swift
-func observePlayback() {
-    // player.state is an @Observable property
-    let state = player.state
-    switch state.playbackStatus {
-    case .playing:
-        break
-    case .paused:
-        break
-    case .stopped, .interrupted, .seekingForward, .seekingBackward:
-        break
-    @unknown default:
-        break
-    }
-}
-```
+`MusicPlayer.State` and `MusicPlayer.Queue` conform to `ObservableObject`. Observe `state.playbackStatus` and `queue.currentEntry` so the UI follows external playback changes. See the [SwiftUI player](references/musickit-patterns.md#swiftui-player-view) for the bindings.
 
 ## Queue Management
 
-Build and manipulate the playback queue using `ApplicationMusicPlayer.Queue`.
+Replace the queue to start a new selection. Insert at `.tail` to append songs or `.afterCurrentEntry` to play one next.
 
 ```swift
-// Initialize with multiple items
 func playAlbum(_ album: Album) async throws {
-    player.queue = [album]
-    try await player.play()
+    ApplicationMusicPlayer.shared.queue = [album]
+    try await ApplicationMusicPlayer.shared.play()
 }
 
-// Append songs to the existing queue
 func appendToQueue(_ songs: [Song]) async throws {
-    try await player.queue.insert(songs, position: .tail)
+    try await ApplicationMusicPlayer.shared.queue.insert(songs, position: .tail)
 }
 
-// Insert song to play next
 func playNext(_ song: Song) async throws {
-    try await player.queue.insert(song, position: .afterCurrentEntry)
+    try await ApplicationMusicPlayer.shared.queue.insert(song, position: .afterCurrentEntry)
 }
 ```
 
 ## Now Playing Info
 
-Update `MPNowPlayingInfoCenter` so the Lock Screen, Control Center, and CarPlay
-display current track metadata. This is essential when playing custom audio
-(non-MusicKit sources). `ApplicationMusicPlayer` handles this automatically for
-Apple Music content.
+`ApplicationMusicPlayer` handles Now Playing for Apple Music. For custom audio,
+use `nowplaying` and `MediaSession` on iOS 27+. The examples below use
+`MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` for iOS 26. Mixing
+MediaPlayer and NowPlaying for local playback has undefined behavior.
 
 ```swift
 import MediaPlayer
@@ -234,8 +246,8 @@ func setArtwork(_ image: UIImage) {
 
 ## Remote Command Center
 
-Register handlers for `MPRemoteCommandCenter` to respond to Lock Screen controls,
-AirPods tap gestures, and CarPlay buttons.
+On iOS 27+, declare `MediaCommand` controls on the session. On iOS 26,
+register the following MediaPlayer handlers once and remove them on teardown.
 
 ```swift
 func setupRemoteCommands() {
@@ -284,112 +296,42 @@ func enableScrubbing() {
 
 ## Common Mistakes
 
-### DON'T: Skip the MusicKit entitlement or usage description
-
-Without the MusicKit entitlement your app crashes at authorization. Without
-`NSAppleMusicUsageDescription`, App Review rejects the submission.
-
-```swift
-// WRONG: No entitlement configured
-let status = await MusicAuthorization.request() // Crashes
-
-// CORRECT: Enable MusicKit capability in Xcode first,
-// then add NSAppleMusicUsageDescription to Info.plist
-let status = await MusicAuthorization.request()
-```
-
-### DON'T: Forget to check subscription before playback
-
-Attempting to play catalog content without a subscription silently fails or throws.
-
-```swift
-// WRONG
-func play(_ song: Song) async throws {
-    player.queue = [song]
-    try await player.play() // Fails if no subscription
-}
-
-// CORRECT
-func play(_ song: Song) async throws {
-    let sub = try await MusicSubscription.current
-    guard sub.canPlayCatalogContent else {
-        showSubscriptionOffer()
-        return
-    }
-    player.queue = [song]
-    try await player.play()
-}
-```
-
-### DON'T: Use SystemMusicPlayer when you mean ApplicationMusicPlayer
-
-`SystemMusicPlayer` controls the global Music app queue. Changes affect the user's
-Music app state. Use `ApplicationMusicPlayer` for app-scoped playback.
-
-```swift
-// WRONG: Modifies the user's Music app queue
-let player = SystemMusicPlayer.shared
-
-// CORRECT: App-scoped playback
-let player = ApplicationMusicPlayer.shared
-```
-
-### DON'T: Forget to update Now Playing info when track changes
-
-Stale metadata on the Lock Screen confuses users. Update Now Playing info
-every time the current track changes.
-
-```swift
-// WRONG: Set once and forget
-updateNowPlaying(title: firstSong.title, ...)
-
-// CORRECT: Update on every track change
-func onTrackChanged(_ song: Song) {
-    updateNowPlaying(
-        title: song.title,
-        artist: song.artistName,
-        duration: song.duration ?? 0,
-        elapsed: 0
-    )
-}
-```
-
-### DON'T: Register remote commands without handling them
-
-Registering a command but returning `.commandFailed` breaks Lock Screen controls.
-Disable commands you do not support instead.
-
-```swift
-// WRONG
-center.skipForwardCommand.addTarget { _ in .commandFailed }
-
-// CORRECT
-center.skipForwardCommand.isEnabled = false
-```
+| Mistake | Fix |
+|---|---|
+| Debugging authorization before configuring the App Service and purpose string | Verify service, bundle ID, and `NSAppleMusicUsageDescription` first. |
+| Queueing catalog content without a subscription gate | Check `canPlayCatalogContent`; offer subscription only when `canBecomeSubscriber`. |
+| Using `SystemMusicPlayer` for app-owned playback | Use `ApplicationMusicPlayer`; the system player changes the Music app's global queue. |
+| Publishing Now Playing metadata once | Refresh it on track, duration, rate, and elapsed-time changes. |
+| Registering unsupported remote commands | Disable them; supported handlers must perform the action and return `.success`. |
 
 ## Review Checklist
 
-- [ ] MusicKit capability enabled in Xcode project
+- [ ] MusicKit App Service enabled for the app's explicit bundle ID
 - [ ] `NSAppleMusicUsageDescription` added to Info.plist
 - [ ] `MusicAuthorization.request()` called before any MusicKit access
 - [ ] Subscription checked before attempting catalog playback
+- [ ] `canBecomeSubscriber` checked before presenting a subscription offer
+- [ ] `hasCloudLibraryEnabled` checked before library writes
 - [ ] `ApplicationMusicPlayer` used (not `SystemMusicPlayer`) for app-scoped playback
 - [ ] Background audio mode enabled if music plays in background
-- [ ] Now Playing info updated on every track change (for custom audio)
-- [ ] Remote command handlers return `.success` for supported commands
-- [ ] Unsupported remote commands disabled with `isEnabled = false`
-- [ ] Artwork provided in Now Playing info for Lock Screen display
-- [ ] Elapsed playback time updated periodically for scrubber accuracy
+- [ ] Only one publisher owns track metadata, artwork, elapsed time and playback rate
+- [ ] Custom controls match the active player and support only actions it can perform
 - [ ] Subscription offer presented when user lacks Apple Music subscription
 
 ## References
 
 - Extended patterns (SwiftUI integration, genre browsing, playlist management): [references/musickit-patterns.md](references/musickit-patterns.md)
 - [MusicKit framework](https://sosumi.ai/documentation/musickit)
+- [Using automatic developer token generation for Apple Music API](https://sosumi.ai/documentation/musickit/using-automatic-token-generation-for-apple-music-api)
 - [MusicAuthorization](https://sosumi.ai/documentation/musickit/musicauthorization)
 - [ApplicationMusicPlayer](https://sosumi.ai/documentation/musickit/applicationmusicplayer)
 - [MusicCatalogSearchRequest](https://sosumi.ai/documentation/musickit/musiccatalogsearchrequest)
 - [MusicSubscription](https://sosumi.ai/documentation/musickit/musicsubscription)
+- [canPlayCatalogContent](https://sosumi.ai/documentation/musickit/musicsubscription/canplaycatalogcontent)
+- [canBecomeSubscriber](https://sosumi.ai/documentation/musickit/musicsubscription/canbecomesubscriber)
+- [hasCloudLibraryEnabled](https://sosumi.ai/documentation/musickit/musicsubscription/hascloudlibraryenabled)
+- [MusicCatalogChartsRequest initializer](https://sosumi.ai/documentation/musickit/musiccatalogchartsrequest/init(genre:kinds:types:))
+- [musicSubscriptionOffer(isPresented:options:onLoadCompletion:)](https://sosumi.ai/documentation/swiftui/view/musicsubscriptionoffer(ispresented:options:onloadcompletion:))
 - [MPRemoteCommandCenter](https://sosumi.ai/documentation/mediaplayer/mpremotecommandcenter)
 - [MPNowPlayingInfoCenter](https://sosumi.ai/documentation/mediaplayer/mpnowplayinginfocenter)
 - [NSAppleMusicUsageDescription](https://sosumi.ai/documentation/bundleresources/information-property-list/nsapplemusicusagedescription)

@@ -1,11 +1,15 @@
 ---
 name: debugging-instruments
-description: "Debug iOS apps and profile performance using LLDB, Memory Graph Debugger, and Instruments. Use when diagnosing crashes, memory leaks, retain cycles, main thread hangs, slow rendering, build failures, or when profiling CPU, memory, energy, and network usage."
+description: "Debug Apple apps and profile local performance using LLDB, the interactive Memory Graph Debugger, and Instruments. Use when diagnosing crashes, hangs, build failures, retain cycles, or CPU, memory, energy, Core AI, and network profiles. Use ios-memgraph-analysis for .memgraph CLI ownership analysis, ios-ettrace-performance for ETTrace, and metrickit or crashreportextension for production telemetry."
 ---
 
 # Debugging and Instruments
 
-Diagnose crashes, memory leaks, retain cycles, main thread hangs, and performance bottlenecks in iOS apps using LLDB, Memory Graph Debugger, and Instruments. Covers breakpoint workflows, memory graph analysis, hang detection, build failure triage, and Instruments profiling for CPU, memory, energy, and network.
+Use LLDB, the Memory Graph Debugger and Instruments to reproduce problems
+locally. For exported graphs use `ios-memgraph-analysis`. For ETTrace use
+`ios-ettrace-performance`. For production trends use `metrickit`, or
+`crashreportextension` for custom out-of-process crash capture on supported
+iOS, iPadOS and macOS 27+ targets.
 
 ## Contents
 
@@ -20,78 +24,35 @@ Diagnose crashes, memory leaks, retain cycles, main thread hangs, and performanc
 
 ## LLDB Debugging
 
-### Essential Commands
+In Xcode 27, run `language swift task tree` at a breakpoint to trace child
+tasks back to their parents. Use `help language swift task tree` for frame
+limits. Xcode also supplies `lldb-mcp` for clients that use LLDB over MCP.
+
+Start with a small, repeatable workflow:
+
+1. Reproduce in a Debug build and stop at the narrowest useful breakpoint.
+2. Inspect locals without executing code, then capture the current stack.
+3. Move to the relevant frame or thread and verify the failing state.
+4. Add a condition or watchpoint only when the bad transition is still unclear.
 
 ```text
-(lldb) po myObject              # Print object description (calls debugDescription)
-(lldb) p myInt                  # Print with type info (uses LLDB formatter)
-(lldb) v myLocal                # Frame variable — fast, no code execution
-(lldb) bt                       # Backtrace current thread
-(lldb) bt all                   # Backtrace all threads
-(lldb) frame select 3           # Jump to frame #3 in the backtrace
-(lldb) thread list              # List all threads and their states
-(lldb) thread select 4          # Switch to thread #4
+(lldb) br set -f ViewModel.swift -l 42     # Stop at file and line
+(lldb) v myLocal                           # Inspect without executing code
+(lldb) po myObject                         # Use debugDescription when needed
+(lldb) bt all                              # Capture every thread's backtrace
+(lldb) frame select 3                      # Inspect a relevant frame
+(lldb) br modify 1 -c "count > 10"         # Narrow a noisy breakpoint
+(lldb) w set v self.score                  # Stop on an unexpected write
 ```
 
 Use `v` over `po` when you only need a local variable value — it does not
-execute code and cannot trigger side effects.
+execute code and cannot trigger side effects. Expression evaluation can execute
+or mutate program state, and hardware watchpoints are scarce, so use both
+deliberately.
 
-### Breakpoint Management
-
-```text
-(lldb) br set -f ViewModel.swift -l 42          # Break at file:line
-(lldb) br set -n viewDidLoad                     # Break on function name
-(lldb) br set -S setValue:forKey:                 # Break on ObjC selector
-(lldb) br modify 1 -c "count > 10"              # Add condition to breakpoint 1
-(lldb) br modify 1 --auto-continue true          # Log and continue (logpoint)
-(lldb) br command add 1                          # Attach commands to breakpoint
-> po self.title
-> continue
-> DONE
-(lldb) br disable 1                              # Disable without deleting
-(lldb) br delete 1                               # Remove breakpoint
-```
-
-### Expression Evaluation
-
-```text
-(lldb) expr myArray.count                        # Evaluate Swift expression
-(lldb) e -l swift -- import UIKit                # Import framework in LLDB
-(lldb) e -l swift -- self.view.backgroundColor = .red  # Modify state at runtime
-(lldb) e -l objc -- (void)[CATransaction flush]  # Force UI update after changes
-```
-
-After modifying a view property in the debugger, call `CATransaction.flush()`
-to see the change immediately without resuming execution.
-
-### Watchpoints
-
-```text
-(lldb) w set v self.score                        # Break when score changes
-(lldb) w set v self.score -w read               # Break when score is read
-(lldb) w modify 1 -c "self.score > 100"         # Conditional watchpoint
-(lldb) w list                                    # Show active watchpoints
-(lldb) w delete 1                                # Remove watchpoint
-```
-
-Watchpoints are hardware-backed (limited to ~4 on ARM). Use them to find
-unexpected mutations — the debugger stops at the exact line that changes
-the value.
-
-### Symbolic Breakpoints
-
-Set breakpoints on methods without knowing the file. Useful for framework
-or system code:
-
-```text
-(lldb) br set -n "UIViewController.viewDidLoad"
-(lldb) br set -r ".*networkError.*"              # Regex on symbol name
-(lldb) br set -n malloc_error_break              # Catch malloc corruption
-(lldb) br set -n UIViewAlertForUnsatisfiableConstraints  # Auto Layout issues
-```
-
-In Xcode, use the Breakpoint Navigator (+) to add symbolic breakpoints for
-common diagnostics like `-[UIApplication main]` or `swift_willThrow`.
+Load [references/lldb-patterns.md](references/lldb-patterns.md) for the complete
+inspection, breakpoint/logpoint, expression, watchpoint, thread navigation, and
+symbolic-breakpoint command tables.
 
 ## Memory Debugging
 
@@ -168,33 +129,43 @@ timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self]
 - **Allocations template**: Track memory growth over time. Use the
   "Mark Generation" feature to isolate allocations created between
   user actions (e.g., open/close a screen).
-- **Leaks template**: Automatically detects reference cycles at runtime.
-  Run alongside Allocations for a complete picture.
+- **Leaks template**: Detects leaked allocations, including isolated retain
+  cycles the process can no longer reach. Run alongside Allocations for a
+  complete picture.
 - Filter by your app's module name to exclude system allocations.
+
+For leak or memory-growth triage, pair the tools: use Allocations **Mark
+Generation** before and after the reproduction step to prove retained growth,
+then use Memory Graph Debugger to inspect object ownership and Malloc Stack
+Logging to recover allocation call stacks.
 
 ### Malloc Stack Logging
 
-Enable in Scheme > Run > Diagnostics > Malloc Stack Logging (All
-Allocations). This records the call stack for every allocation, letting
-the Memory Graph Debugger and `leaks` CLI show where objects were created.
+Enable in Scheme > Run > Diagnostics > Malloc Stack Logging. This records
+allocation backtraces so the Memory Graph Debugger, Allocations instrument,
+and exported `.memgraph` files can show where objects were created.
 
 ```bash
-# CLI leak detection
-leaks --atExit -- ./MyApp.app/MyApp
-# Symbolicate with dSYMs for readable stacks
+# Inspect an exported memory graph from Xcode or Instruments
+leaks MyApp.memgraph
 ```
 
 ## Hang Diagnostics
 
 ### Identifying Main Thread Hangs
 
-A hang occurs when the main thread is blocked for > 250ms (noticeable) or
-> 1s (severe). Common detection tools:
+For discrete interactions, delays under 100 ms are rarely noticeable. Apple
+developer tools commonly report main-run-loop busy periods over 250 ms, but
+that reporting threshold is not a product target: a few hundred milliseconds
+can still feel unresponsive. Common detection tools:
 
 - **Thread Checker** (Xcode Diagnostics): warns about non-main-thread UI calls
+- **Thread Performance Checker**: reports priority inversions while debugging
+- **On-device Hang Detection**: Developer Settings reports hangs from device use
+- **Time Profiler / CPU Profiler / Hitches**: profile reproducible hangs
 - **os_signpost** and `OSSignposter`: mark intervals for Instruments
 - **MetricKit** hang diagnostics: production hang detection (see
-  `metrickit` skill for `MXHangDiagnostic`)
+  `metrickit` skill for `HangDiagnostic` and iOS 26 compatibility)
 
 ```swift
 import os
@@ -265,6 +236,9 @@ Build settings to inspect first:
 
 ## Instruments Overview
 
+Use the [instrument guide](references/instruments-guide.md) to capture a baseline,
+isolate a slow interval and repeat the same interaction after the change.
+
 ### Template Selection Guide
 
 | Template | Use When |
@@ -274,19 +248,29 @@ Build settings to inspect first:
 | **Leaks** | Suspect retain cycles or abandoned objects |
 | **Network** | Inspecting HTTP request/response timing and payloads |
 | **SwiftUI** | Profiling view body evaluations and update frequency |
-| **Core Animation** | Frame drops, off-screen rendering, blending issues |
-| **Energy Log** | Battery drain, background energy impact |
+| **Animation Hitches / Core Animation instruments** | Frame drops, hitches, blending, and commit/render work |
+| **Power Profiler** | Battery drain, thermal pressure, background energy impact |
 | **File Activity** | Excessive disk I/O, slow file operations |
 | **System Trace** | Thread scheduling, syscalls, virtual memory faults |
+| **Swift Executors** | Check Main Actor work and cooperative pool scheduling. Older OS releases may show an unknown executor. |
+| **Core AI** | Trace repeated model loads, specialization and CPU, GPU or Neural Engine timing. |
+| **Foundation Models** | Inspect prompts, responses, token use and inference time with non-sensitive fixtures. |
+| **Points of Interest** | Correlate signpost intervals with iOS 27+ StateReporting transitions. |
 
 ### xctrace CLI for CI Profiling
+
+In [Xcode 27](https://sosumi.ai/documentation/xcode-release-notes/xcode-27-release-notes),
+run `xcrun xctrace record --template "Time Profiler" --show-recording-options`
+to inspect the JSON without recording. Supply edited settings with
+`--recording-options options.json` when collecting comparable traces.
 
 ```bash
 # Record a trace from the command line
 xcrun xctrace record --device "My iPhone" \
     --template "Time Profiler" \
+    --instrument "Allocations" \
     --output profile.trace \
-    --launch MyApp.app
+    --launch -- /path/to/MyApp.app
 
 # Export trace data as XML for automated analysis
 xcrun xctrace export --input profile.trace --xpath '/trace-toc/run/data/table'
@@ -298,19 +282,19 @@ xcrun xctrace list templates
 xcrun xctrace list devices
 ```
 
-Use `xctrace` in CI pipelines to catch performance regressions
+Use one `--template` per recording; add extra instruments with
+`--instrument`. Use `xctrace` in CI pipelines to catch performance regressions
 automatically. Compare exported metrics between builds.
 
 ## Common Mistakes
 
 ### DON'T: Use print() for debugging instead of os.Logger
 
-`print()` output is not filterable, has no log levels, and is not
-automatically stripped from release builds. It pollutes the console and
-makes it impossible to isolate relevant output.
+Use `Logger` for levels, privacy metadata, and subsystem/category filtering;
+`.debug` remains in memory and is not persisted in release builds.
 
 ```swift
-// WRONG — unstructured, not filterable, stays in release builds
+// WRONG — unstructured and not filterable by subsystem/category
 print("user tapped button, state: \(viewModel.state)")
 print("network response: \(data)")
 
@@ -323,14 +307,7 @@ logger.debug("Button tapped, state: \(viewModel.state, privacy: .public)")
 logger.info("Network response received, bytes: \(data.count)")
 ```
 
-`Logger` messages appear in Console.app with filtering by subsystem and
-category, and `.debug` messages are written to the in-memory log store only (not persisted to disk in release builds).
-
 ### DON'T: Forget to enable Malloc Stack Logging before memory debugging
-
-Without Malloc Stack Logging, the Memory Graph Debugger shows leaked
-objects but cannot display allocation backtraces, making it difficult to
-find the code that created them.
 
 ```swift
 // WRONG — open Memory Graph without enabling Malloc Stack Logging
@@ -343,9 +320,6 @@ find the code that created them.
 
 ### DON'T: Debug optimized code expecting full variable visibility
 
-In Release (optimized) builds, the compiler may inline functions, eliminate
-variables, and reorder code. LLDB cannot display optimized-away values.
-
 ```swift
 // WRONG — profiling with Debug build, debugging with Release build
 // Debug builds: extra runtime checks distort perf measurements
@@ -357,9 +331,6 @@ variables, and reorder code. LLDB cannot display optimized-away values.
 ```
 
 ### DON'T: Stop on every loop iteration without conditional breakpoints
-
-Breaking on every iteration wastes time and makes it hard to find the
-specific case you care about.
 
 ```swift
 // WRONG — breakpoint on line inside loop, stops 10,000 times
@@ -375,7 +346,7 @@ for item in items {
 ### DON'T: Ignore Thread Sanitizer warnings
 
 Thread Sanitizer (TSan) warnings indicate data races that may only crash
-intermittently. They are real bugs, not false positives.
+intermittently. Treat them as real bugs unless you have isolated a tool issue.
 
 ```swift
 // WRONG — ignoring TSan warning about concurrent access
@@ -390,8 +361,9 @@ actor CacheActor {
 }
 ```
 
-Enable TSan: Scheme > Run > Diagnostics > Thread Sanitizer. Note: TSan
-cannot run simultaneously with Address Sanitizer.
+Enable TSan: Scheme > Run > Diagnostics > Thread Sanitizer. For iOS, iPadOS,
+tvOS, visionOS, and watchOS apps, run TSan in Simulator; Apple documents device
+support only for 64-bit macOS apps.
 
 ## Review Checklist
 
@@ -401,7 +373,7 @@ cannot run simultaneously with Address Sanitizer.
 - [ ] Delegates declared as `weak var` to prevent retain cycles
 - [ ] Closures stored as properties use `[weak self]` capture lists
 - [ ] Timers use closure-based API with `[weak self]`
-- [ ] Thread Sanitizer enabled in test schemes
+- [ ] Thread Sanitizer enabled in Simulator test schemes for race triage
 - [ ] No synchronous I/O or heavy computation on the main thread
 - [ ] Time Profiler run on Release build for performance baselines
 - [ ] Build failures triaged from the first error in the build log
@@ -418,7 +390,9 @@ cannot run simultaneously with Address Sanitizer.
 - [Diagnosing memory, thread, and crash issues early](https://sosumi.ai/documentation/xcode/diagnosing-memory-thread-and-crash-issues-early)
 - [Data races](https://sosumi.ai/documentation/xcode/data-races)
 - [Reducing your app's memory use](https://sosumi.ai/documentation/xcode/reducing-your-app-s-memory-use)
-- [Profiling apps using Instruments](https://sosumi.ai/tutorials/instruments)
+- [Profiling apps using Instruments](https://developer.apple.com/tutorials/instruments)
+- [Improving app responsiveness](https://sosumi.ai/documentation/xcode/improving-app-responsiveness)
+- [Analyzing your app's battery use](https://sosumi.ai/documentation/xcode/analyzing-your-app-s-battery-use)
 - [Analyzing the performance of your shipping app](https://sosumi.ai/documentation/xcode/analyzing-the-performance-of-your-shipping-app)
-- LLDB command reference: [references/lldb-patterns.md](references/lldb-patterns.md)
-- Instruments template guide: [references/instruments-guide.md](references/instruments-guide.md)
+- [Set LLDB breakpoints and watchpoints, inspect memory or write a type summary](references/lldb-patterns.md)
+- [Choose and interpret CPU, allocation, network, SwiftUI and power traces](references/instruments-guide.md)

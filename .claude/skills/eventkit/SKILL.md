@@ -1,16 +1,16 @@
 ---
 name: eventkit
-description: "Create, read, and manage calendar events and reminders using EventKit and EventKitUI. Use when adding events to the user's calendar, creating reminders, setting recurrence rules, requesting calendar or reminders access, presenting event editors, choosing calendars, handling alarms, observing calendar changes, or working with EKEventStore, EKEvent, EKReminder, EKCalendar, EKRecurrenceRule, EKEventEditViewController, EKCalendarChooser, or EventKitUI views."
+description: "Create, read, and manage calendar events and reminders using EventKit and EventKitUI. Use when requesting calendar or reminders access, querying or saving EKEvent and EKReminder items with EKEventStore, configuring recurrence rules or alarms, observing calendar changes, or presenting EKEventEditViewController and EKCalendarChooser."
 ---
 
 # EventKit
 
-Create, read, and manage calendar events and reminders. Covers authorization,
-event and reminder CRUD, recurrence rules, alarms, and EventKitUI editors.
-Targets Swift 6.3 / iOS 26+.
+Use EventKit for calendar and reminder authorization, CRUD, recurrence, alarms,
+and system editors.
 
 ## Contents
 
+- [Availability](#availability)
 - [Setup](#setup)
 - [Authorization](#authorization)
 - [Creating Events](#creating-events)
@@ -24,19 +24,28 @@ Targets Swift 6.3 / iOS 26+.
 - [Review Checklist](#review-checklist)
 - [References](#references)
 
+## Availability
+
+- **iOS 17+:** Use granular full/write-only request methods; legacy
+  `requestAccess(to:)` no longer prompts and throws. The system event editor can
+  create an event without app calendar access. For iOS 10–16, guard those APIs,
+  use the legacy request plus `NSCalendarsUsageDescription` /
+  `NSRemindersUsageDescription`; EventKitUI may also need
+  `NSContactsUsageDescription`.
+- **iOS 26+:** The typed `EKEventStore.EventStoreChanged` / `.changed` message is
+  available behind a guard. Keep `EKEventStoreChanged` for earlier systems.
+
 ## Setup
 
 ### Info.plist Keys
 
-Add the required usage description strings based on what access level you need:
+Add the usage description for the access path selected in
+[Authorization](#authorization). Do not request broader access merely to simplify
+the setup path.
 
-| Key | Access Level |
-|---|---|
-| `NSCalendarsFullAccessUsageDescription` | Read + write events |
-| `NSCalendarsWriteOnlyAccessUsageDescription` | Write-only events (iOS 17+) |
-| `NSRemindersFullAccessUsageDescription` | Read + write reminders |
-
-> For apps also targeting iOS 16 or earlier, also include the legacy `NSCalendarsUsageDescription` / `NSRemindersUsageDescription` keys.
+The authorization-free system editor path needs no calendar usage string.
+Direct writes need write-only or full access; reads need full access. Reminders
+have only full access.
 
 ### Event Store
 
@@ -51,63 +60,42 @@ let eventStore = EKEventStore()
 
 ## Authorization
 
-iOS 17+ introduced granular access levels. Use the modern async methods.
+Request the narrowest access that matches the feature. Apply the versioned
+request path in [Availability](#availability).
+
+| Key | Access Level |
+|---|---|
+| `NSCalendarsFullAccessUsageDescription` | Read + write events |
+| `NSCalendarsWriteOnlyAccessUsageDescription` | Direct write-only event creation |
+| `NSRemindersFullAccessUsageDescription` | Read + write reminders |
 
 ### Full Access to Events
 
-```swift
-func requestCalendarAccess() async throws -> Bool {
-    let granted = try await eventStore.requestFullAccessToEvents()
-    return granted
-}
-```
+Call `try await eventStore.requestFullAccessToEvents()` when the app needs to
+read, edit, delete, or fetch calendar events.
 
 ### Write-Only Access to Events
 
 Use when your app only creates events (e.g., saving a booking) and does not
 need to read existing events.
 
-```swift
-func requestWriteAccess() async throws -> Bool {
-    let granted = try await eventStore.requestWriteOnlyAccessToEvents()
-    return granted
-}
-```
+Call `try await eventStore.requestWriteOnlyAccessToEvents()` before direct
+EventKit writes that do not use `EKEventEditViewController`.
+
+Write-only access can create events but cannot fetch calendars or events,
+including app-created events. Use full access for later query, verification,
+modification, or sync.
 
 ### Full Access to Reminders
 
-```swift
-func requestRemindersAccess() async throws -> Bool {
-    let granted = try await eventStore.requestFullAccessToReminders()
-    return granted
-}
-```
+Call `try await eventStore.requestFullAccessToReminders()` before reading,
+creating, editing, or deleting reminders.
 
 ### Checking Authorization Status
 
-```swift
-let status = EKEventStore.authorizationStatus(for: .event)
-
-switch status {
-case .notDetermined:
-    // Request access
-    break
-case .fullAccess:
-    // Read and write allowed
-    break
-case .writeOnly:
-    // Write-only access granted (iOS 17+)
-    break
-case .restricted:
-    // Parental controls or MDM restriction
-    break
-case .denied:
-    // User denied -- direct to Settings
-    break
-@unknown default:
-    break
-}
-```
+Use `EKEventStore.authorizationStatus(for: .event)` or `.reminder` before work.
+Handle `.notDetermined`, `.fullAccess`, `.writeOnly`, `.restricted`, `.denied`,
+and `@unknown default`; only `.fullAccess` supports event/reminder reads.
 
 ## Creating Events
 
@@ -152,8 +140,12 @@ event.structuredLocation = location
 
 ## Fetching Events
 
-Use a date-range predicate to query events. The `events(matching:)` method
-returns occurrences of recurring events expanded within the range.
+After the full-access gate in [Authorization](#authorization), use a date-range
+predicate to query events. The `events(matching:)` method returns occurrences of
+recurring events expanded within the range. Event predicates are capped to a
+four-year span, and `events(matching:)` /
+`enumerateEvents(matching:using:)` are synchronous and return only committed
+events.
 
 ```swift
 func fetchEvents(from start: Date, to end: Date) -> [EKEvent] {
@@ -303,16 +295,26 @@ let absoluteAlarm = EKAlarm(absoluteDate: alertDate)
 event.addAlarm(absoluteAlarm)
 ```
 
+For reminder geofences, put an `EKStructuredLocation` and `.enter` / `.leave`
+proximity on an `EKAlarm`, then add it to the reminder. See
+[references/eventkit-patterns.md](references/eventkit-patterns.md) for the full
+location-based reminder pattern.
+
 ## EventKitUI Controllers
 
 ### EKEventEditViewController — Create/Edit Events
 
 Present the system event editor for creating or editing events.
 
+On the authorization-free path in [Availability](#availability), the editor runs
+out of process with its own calendar access. Do not inspect the dismissed
+controller to learn what was saved; refetch only with separate full access.
+
 ```swift
 import EventKitUI
 
-class EventEditorCoordinator: NSObject, EKEventEditViewDelegate {
+@MainActor
+final class EventEditorCoordinator: NSObject, @MainActor EKEventEditViewDelegate {
     let eventStore = EKEventStore()
 
     func presentEditor(from viewController: UIViewController) {
@@ -355,6 +357,10 @@ navigationController?.pushViewController(viewer, animated: true)
 
 ### EKCalendarChooser — Select Calendars
 
+`EKCalendarChooser` requires write-only or full calendar access. In write-only
+apps, the chooser behaves as writable-calendars-only and only allows a single
+writable calendar selection.
+
 ```swift
 let chooser = EKCalendarChooser(
     selectionStyle: .multiple,
@@ -384,19 +390,22 @@ NotificationCenter.default.addObserver(
 ```
 
 Always re-fetch events after receiving this notification. Previously fetched
-`EKEvent` objects may be stale.
+`EKEvent`, `EKReminder`, and `EKCalendar` objects may be stale. The notification
+is posted on the main actor.
 
 ## Common Mistakes
 
-### DON'T: Use the deprecated requestAccess(to:) method
+### DON'T: Use legacy requestAccess(to:) on current systems
 
 ```swift
-// WRONG: Deprecated in iOS 17
+// WRONG: Legacy request API on current systems
 eventStore.requestAccess(to: .event) { granted, error in }
 
 // CORRECT: Use the granular async methods
 let granted = try await eventStore.requestFullAccessToEvents()
 ```
+
+Keep it only in the compatibility fallback from [Availability](#availability).
 
 ### DON'T: Save events to a read-only calendar
 
@@ -456,13 +465,18 @@ try eventStore.save(event, span: .thisEvent)
 ## Review Checklist
 
 - [ ] Correct `Info.plist` usage description keys added for calendars and/or reminders
-- [ ] Authorization requested with iOS 17+ granular methods (`requestFullAccessToEvents`, `requestWriteOnlyAccessToEvents`, `requestFullAccessToReminders`)
+- [ ] Authorization follows the version split in [Availability](#availability)
+- [ ] Write-only calendar access used only for direct event creation, not event/calendar reads
 - [ ] Authorization status checked before fetching or saving
+- [ ] Full access required before any event or reminder fetch
 - [ ] Single `EKEventStore` instance reused across the app
 - [ ] Events saved to a writable calendar (`allowsContentModifications` checked)
 - [ ] Recurring event saves specify correct `EKSpan` (`.thisEvent` vs `.futureEvents`)
-- [ ] Batched saves followed by explicit `commit()`
+- [ ] Batched saves validate writable calendars, stage with `commit: false`,
+      call throwing `commit()`, and on failure `reset()` unsaved state, discard
+      every invalidated `EKObject`, then refetch or reconstruct before retry
 - [ ] `EKEventStoreChanged` notification observed to refresh stale data
+- [ ] Change observation uses the classic notification or guarded typed message per [Availability](#availability)
 - [ ] Timezone set explicitly for location-specific events
 - [ ] EKObjects not shared across different event store instances
 - [ ] EventKitUI delegates dismiss controllers in completion callbacks

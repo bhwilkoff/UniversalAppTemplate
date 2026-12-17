@@ -1,13 +1,11 @@
 ---
 name: swift-concurrency
-description: "Resolve Swift concurrency compiler errors, adopt approachable concurrency (SE-0466), and write data-race-safe async code. Use when fixing Sendable conformance errors, actor isolation warnings, or strict concurrency diagnostics; when adopting default MainActor isolation, @concurrent, nonisolated(nonsending), or Task.immediate; when designing actor-based architectures, structured concurrency with TaskGroup, or background work offloading; or when migrating from @preconcurrency to full Swift 6 strict concurrency."
+description: "Diagnose Swift concurrency errors and prevent data races. Use when fixing Sendable or actor isolation, adopting default MainActor isolation or @concurrent, structuring task groups and AsyncSequence pipelines, migrating to Swift 6 strict concurrency, or using Swift 6.4 async defer and cancellation shields."
 ---
 
 # Swift Concurrency
 
-Review, fix, and write concurrent Swift code targeting Swift 6.3+. Apply actor
-isolation, Sendable safety, and modern concurrency patterns with minimal
-behavior changes.
+Review concurrent Swift code against the project’s actual compiler, language mode, isolation settings and deployment targets. The examples use Swift 6.4 with Xcode 27. Preserve behavior on older targets.
 
 ## Contents
 
@@ -19,7 +17,7 @@ behavior changes.
 - [Task Cancellation](#task-cancellation)
 - [Actor Reentrancy](#actor-reentrancy)
 - [AsyncSequence and AsyncStream](#asyncsequence-and-asyncstream)
-- [@Observable and Concurrency](#observable-and-concurrency)
+- [`@Observable and Concurrency`](#observable-and-concurrency)
 - [Synchronization Primitives](#synchronization-primitives)
 - [Common Mistakes](#common-mistakes)
 - [Review Checklist](#review-checklist)
@@ -33,9 +31,13 @@ When diagnosing a concurrency issue, follow this sequence:
 
 - Copy the exact compiler diagnostic(s) and the offending symbol(s).
 - Identify the project's concurrency settings:
-  - Swift language version (must be 6.2+).
-  - Whether approachable concurrency (default MainActor isolation) is enabled.
-  - Strict concurrency checking level (Complete / Targeted / Minimal).
+  - Swift language mode (for example, `-swift-version 6`).
+  - Xcode/toolchain version for version-specific features and release-note
+    workarounds.
+  - Whether Approachable Concurrency is enabled.
+  - Whether Default Actor Isolation is set to `MainActor`.
+  - Swift 6 strict concurrency status: complete/errors in Swift 6 language mode;
+    Complete / Targeted / Minimal only when auditing Swift 5 migration settings.
 - Determine the current actor context of the code (`@MainActor`, custom `actor`,
   `nonisolated`) and whether a default isolation mode is active.
 - Confirm whether the code is UI-bound or intended to run off the main actor.
@@ -58,17 +60,25 @@ Prefer edits that preserve existing behavior while satisfying data-race safety.
 - Rebuild and confirm the diagnostic is resolved.
 - Check for new warnings introduced by the fix.
 - Ensure no unnecessary `@unchecked Sendable` or `nonisolated(unsafe)` was added.
+- For build-setting reviews, stop at settings plus the smallest code-level
+  remediation. Do not add Thread Sanitizer, broad migration ordering, or
+  architecture advice unless the prompt asks for diagnostics or migration.
 
 ## Swift 6.2 Language Changes
 
 Swift 6.2 introduces "approachable concurrency" -- a set of language changes
 that make concurrent code safer by default while reducing annotation burden.
+In Xcode, Approachable Concurrency and Default Actor Isolation are separate
+build settings: use Approachable Concurrency for the bundled upcoming-feature
+flags, and set Default Actor Isolation to `MainActor` when you want unannotated
+code inferred as `@MainActor`.
 
 ### SE-0466: Default MainActor Isolation
 
-With the `-default-isolation MainActor` compiler flag (or the Xcode 26
-"Approachable Concurrency" build setting), all code in a module runs on
-`@MainActor` by default unless explicitly opted out.
+With the `-default-isolation MainActor` compiler flag, SwiftPM
+`.defaultIsolation(MainActor.self)`, or Xcode's `Default Actor Isolation`
+setting set to `MainActor`, unannotated declarations in the module are inferred
+as `@MainActor` unless explicitly opted out.
 
 **Effect:** Eliminates most data-race safety errors for UI-bound code and
 global/static state without writing `@MainActor` everywhere.
@@ -128,7 +138,7 @@ final class StickerModel {
 
 Use `@concurrent` to explicitly request background execution when needed.
 
-### @concurrent Attribute
+### `@concurrent` Attribute
 
 `@concurrent` ensures a function always runs on the concurrent thread pool,
 freeing the calling actor to run other tasks.
@@ -153,9 +163,11 @@ class PhotoProcessor {
 }
 ```
 
-To move a function to a background thread:
-1. Ensure the containing type is `nonisolated` (or the function itself is).
-2. Add `@concurrent` to the function.
+To move a function to a background thread, show both opt-outs together:
+1. Ensure the containing type is `nonisolated` or the function can be called
+   from a nonisolated context.
+2. Add `@concurrent` to the offloaded function. `nonisolated` alone does not
+   move CPU-heavy work off the caller's actor.
 3. Add `async` if not already asynchronous.
 4. Add `await` at call sites.
 
@@ -225,28 +237,34 @@ used in nonisolated context."
 
 ### Clock Epochs
 
-`ContinuousClock` and `SuspendingClock` now expose `.epoch` (SE-0473), enabling instant comparison and conversion between clock types.
+Use `systemEpoch` (SE-0473) to measure elapsed time relative to the clock’s origin. `ContinuousClock` includes sleep and `SuspendingClock` excludes it. Keep instants within the same clock and boot session.
 
 ```swift
 let continuous = ContinuousClock()
-let elapsed = continuous.now - continuous.epoch  // Duration since system boot
+let elapsed = continuous.now - continuous.systemEpoch
 ```
 
 ## Actor Isolation Rules
 
-1. All mutable shared state MUST be protected by an actor or global actor.
-2. `@MainActor` for all UI-touching code. No exceptions.
-3. Use `nonisolated` only for methods that access immutable (`let`) properties
-   or are pure computations.
+1. Isolate shared mutable state. Choose an actor, a global actor or an appropriate synchronization primitive for the access pattern.
+2. Isolate UI-bound state and operations with `@MainActor`. Keep independent work off the main actor when profiling shows it blocks rendering.
+3. A `nonisolated` method must respect isolation when it accesses protected state.
 4. Use `@concurrent` to explicitly move work off the caller's actor.
-5. Never use `nonisolated(unsafe)` unless you have proven internal
-   synchronization and exhausted all other options.
+5. Never use `nonisolated(unsafe)` unless you have proven data-race safety and
+   exhausted safer alternatives. It is an unsafe audit boundary, not a
+   synchronization primitive. For the narrow unsafe-pointer capture pattern in
+   a synchronous parallel loop, follow the proof requirements in
+   [bridging and interop](references/bridging-interop.md#synchronous-parallel-for-concurrentperform-versus-task-groups).
+   Disjoint per-iteration access can eliminate conflicting concurrent access
+   and the need for synchronization; disjointness is not itself synchronization.
 6. Never add manual locks (`NSLock`, `DispatchSemaphore`) inside actors.
 
 ## Sendable Rules
 
 1. Value types (structs, enums) are automatically `Sendable` when all stored
    properties are `Sendable`.
+   For diagnostics on mutable reference types, first extract an immutable
+   `Sendable` value snapshot or DTO instead of sharing the reference.
 2. Actors are implicitly `Sendable`.
 3. `@MainActor` classes are implicitly `Sendable`. Do NOT add redundant
    `Sendable` conformance.
@@ -260,9 +278,13 @@ let elapsed = continuous.now - continuous.epoch  // Duration since system boot
 
 ## Structured Concurrency Patterns
 
-### Async Defer
+### Async Defer (Swift 6.4+)
 
-`defer` blocks can now contain `await` (SE-0493). Use for async cleanup — closing connections, flushing buffers, or releasing resources that require an async call.
+Swift 6.4 adds `await` in `defer` blocks in async contexts (SE-0493). This works on iOS 26. Use `#if compiler(>=6.4)` only for source that must also build with older compilers.
+
+The defer body inherits the surrounding isolation and is implicitly awaited at
+scope exit. It does not suppress cancellation; cleanup that checks
+`Task.isCancelled` or `Task.checkCancellation()` still observes cancellation.
 
 ```swift
 func fetchData() async throws -> Data {
@@ -308,7 +330,8 @@ try await withThrowingTaskGroup(of: Item.self) { group in
 - Cancellation is cooperative. Check `Task.isCancelled` or call
   `try Task.checkCancellation()` in loops.
 - Use `.task` modifier in SwiftUI -- it handles cancellation on view disappear.
-- Use `withTaskCancellationHandler` for cleanup.
+- Use `withTaskCancellationHandler` to signal cancellation to underlying work. Its synchronous cancellation handler can race with the operation.
+- Swift 6.4 adds `withTaskCancellationShield` and `Task.hasActiveCancellationShield`. Both require iOS 27+. Keep the shield limited to essential cleanup or rollback. Cancellation is masked within that scope and observable again afterward.
 - Cancel stored tasks in `deinit` or `onDisappear`.
 
 ## Actor Reentrancy
@@ -350,7 +373,7 @@ let stream = AsyncStream<Location> { continuation in
 Use `withCheckedContinuation` / `withCheckedThrowingContinuation` for
 single-value callbacks. Resume exactly once.
 
-## @Observable and Concurrency
+## `@Observable` and Concurrency
 
 - `@Observable` classes should be `@MainActor` for view models.
 - Use `@State` to own an `@Observable` instance (replaces `@StateObject`).
@@ -362,17 +385,34 @@ single-value callbacks. Resume exactly once.
 When actors are not the right fit — synchronous access, performance-critical
 paths, or bridging C/ObjC — use low-level synchronization primitives:
 
+- **Actors** remain the default for async shared state when callers can suspend;
+  they give compiler-enforced isolation and structured-concurrency integration,
+  but outside calls are async actor hops, require reentrancy care across
+  `await`, and do not fit synchronous C callbacks. Use global actors such as
+  `@MainActor` for UI-bound shared state; never use `nonisolated(unsafe)` as a
+  synchronization substitute.
 - **`Mutex<Value>`** (iOS 18+, `Synchronization` module): Preferred lock for
   new code. Stores protected state inside the lock. `withLock { }` pattern.
 - **`OSAllocatedUnfairLock`** (iOS 16+, `os` module): Use when targeting
   older iOS versions. Supports ownership assertions for debugging.
 - **`Atomic<Value>`** (iOS 18+, `Synchronization` module): Lock-free atomics
-  for simple counters and flags. Requires explicit memory ordering.
+  for independent counters and flags. `Atomic` is `Sendable` and can be stored
+  in `Sendable` holder types. Use `.relaxed` only for standalone metrics; use
+  acquire/release ordering or a lock when coordinating other data.
 
 **Key rule:** Never put locks inside actors (double synchronization), and never
-hold a lock across `await` (deadlock risk). See
+hold a lock across `await` (blocks a thread through suspension and can starve
+the cooperative pool or deadlock). See
 [references/synchronization-primitives.md](references/synchronization-primitives.md) for full API details, code examples,
 and a decision guide for choosing locks vs actors.
+`Mutex.withLock` and `OSAllocatedUnfairLock.withLock` use synchronous closures;
+that API shape is what keeps critical sections non-suspending.
+Gate `Mutex` and `Atomic` with runtime `if #available(iOS 18, *)`, never
+`#if swift(...)` or platform compile-time checks. For `NSLock`, correct only the
+false Sendable premise and avoid explaining conformance mechanics.
+If a legacy lock wrapper truly needs `@unchecked Sendable`, name the invariant:
+all mutable state is private, all access uses one lock, no mutable references
+escape, and no lock is held across `await`.
 
 ## Common Mistakes
 
@@ -389,13 +429,24 @@ and a decision guide for choosing locks vs actors.
    use the `.task` view modifier.
 7. **Retain cycles in Tasks.** Use `[weak self]` when capturing `self` in
    long-lived stored tasks.
-8. **Semaphores in async context.** `DispatchSemaphore.wait()` in async code
-   will deadlock. Use structured concurrency instead.
+8. **Semaphores in async context.** `DispatchSemaphore.wait()` can block a cooperative executor thread and can deadlock when the signaller needs the blocked executor. Use an async primitive or structured concurrency.
 9. **Split isolation.** Mixing `@MainActor` and `nonisolated` properties in one
    type. Isolate the entire type consistently.
 10. **MainActor.run instead of static isolation.** Prefer `@MainActor func`
     over `await MainActor.run { }`.
-11. **Using GCD APIs.** Never use DispatchQueue, DispatchGroup, DispatchSemaphore, or any GCD API. Use async/await, actors, and TaskGroups instead. GCD has no data-race safety guarantees.
+11. **Using GCD for new async orchestration by default.** Prefer async/await,
+    actors, and task groups. Keep dispatch queues where an API requires a queue,
+    for custom executors, or during bounded legacy interop. A measured,
+    synchronous CPU-bound parallel-for can still use
+    `DispatchQueue.concurrentPerform`; a task group is an async design
+    alternative, not a drop-in replacement for a synchronous API. Follow the
+    capture and memory-safety audit in
+    [bridging and interop](references/bridging-interop.md#synchronous-parallel-for-concurrentperform-versus-task-groups).
+    In every review of this diagnostic, explicitly connect its `@Sendable`
+    operation to both non-`Sendable` unsafe buffer views, and confine any
+    opt-out to proven local base-pointer bindings. Every review that retains the
+    parallel path must require benchmark-versus-serial, serial-result, and
+    nested-parallelism checks.
 
 ## Review Checklist
 
@@ -409,6 +460,8 @@ and a decision guide for choosing locks vs actors.
 - [ ] `@preconcurrency` imports are documented with removal plan
 - [ ] Heavy work uses `@concurrent`, not `@MainActor`
 - [ ] `.task` modifier used in SwiftUI instead of manual Task management
+- [ ] Synchronous parallel loops prove nonconflicting memory access and pointer
+      lifetime invariants
 
 ## References
 
@@ -419,4 +472,3 @@ and a decision guide for choosing locks vs actors.
 - [references/bridging-interop.md](references/bridging-interop.md) — checked continuations, delegate bridging, GCD migration table
 - [references/diagnostics.md](references/diagnostics.md) — compiler diagnostic → fix reference, strict concurrency adoption
 - [references/async-algorithms.md](references/async-algorithms.md) — swift-async-algorithms: debounce, throttle, merge, combineLatest, chunks
-

@@ -1,12 +1,13 @@
 ---
 name: swiftui-animation
-description: "Implement, review, or improve SwiftUI animations and transitions. Use when adding explicit animations with withAnimation, configuring implicit animations with .animation(_:body:) or .animation(_:value:), configuring spring animations (.smooth, .snappy, .bouncy), building phase or keyframe animations with PhaseAnimator/KeyframeAnimator, creating hero transitions with matchedGeometryEffect or matchedTransitionSource, adding SF Symbol effects (bounce, pulse, variableColor, breathe, rotate, wiggle), implementing custom Transition or CustomAnimation types, or ensuring animations respect accessibilityReduceMotion."
+description: "Implement, diagnose, or review SwiftUI motion using explicit and scoped implicit animations, springs, transitions, PhaseAnimator, KeyframeAnimator, matched geometry or navigation zoom, SF Symbol effects, and custom Animation types. Use when views should animate on state changes, insertion, removal, navigation, or multi-step choreography, or when motion must respect Reduce Motion and Swift concurrency."
 ---
 
-# SwiftUI Animation (iOS 26+)
+# SwiftUI Animation
 
-Review, write, and fix SwiftUI animations. Apply modern animation APIs with
-correct timing, transitions, and accessibility handling using Swift 6.3 patterns.
+Review, write, and fix SwiftUI animations for iOS 26+ and iOS 27+. Apply modern
+animation APIs with correct timing, transitions, and accessibility handling using
+Swift 6.4 patterns.
 
 ## Contents
 
@@ -16,9 +17,9 @@ correct timing, transitions, and accessibility handling using Swift 6.3 patterns
 - [Spring Type (iOS 17+)](#spring-type-ios-17)
 - [PhaseAnimator (iOS 17+)](#phaseanimator-ios-17)
 - [KeyframeAnimator (iOS 17+)](#keyframeanimator-ios-17)
-- [@Animatable Macro](#animatable-macro)
+- [`@Animatable Macro`](#animatable-macro)
 - [matchedGeometryEffect (iOS 14+)](#matchedgeometryeffect-ios-14)
-- [Navigation Zoom Transition (iOS 18+)](#navigation-zoom-transition-ios-18)
+- [Navigation Transitions (iOS 18+ / iOS 27+)](#navigation-transitions-ios-18--ios-27)
 - [Transitions (iOS 17+)](#transitions-ios-17)
 - [ContentTransition (iOS 16+)](#contenttransition-ios-16)
 - [Symbol Effects (iOS 17+)](#symbol-effects-ios-17)
@@ -37,40 +38,32 @@ correct timing, transitions, and accessibility handling using Swift 6.3 patterns
 | Multi-phase | `PhaseAnimator` | Sequenced multi-step animations |
 | Keyframe | `KeyframeAnimator` | Complex multi-property choreography |
 | Shared element | `matchedGeometryEffect` | Layout-driven hero transitions |
-| Navigation | `matchedTransitionSource` + `.navigationTransition(.zoom)` | NavigationStack push/pop zoom |
+| Navigation | `matchedTransitionSource` + `.navigationTransition(.zoom)` or `.crossFade` (iOS 27+) | NavigationStack push/pop zoom or cross-fading sheet presentation |
 | View lifecycle | `.transition()` | Insertion and removal |
 | Text content | `.contentTransition()` | In-place text/number changes |
 | Symbol | `.symbolEffect()` | SF Symbol animations |
 | Custom | `CustomAnimation` protocol | Novel timing curves |
+| Core Animation bridge | `CALayer`, `CAAnimation`, `CADisplayLink` | Read `references/core-animation-bridge.md` before advising |
 
 ### Step 2: Choose the animation curve
 
 ```swift
-// Timing curves
-.linear                              // constant speed
-.easeIn(duration: 0.3)              // slow start
-.easeOut(duration: 0.3)             // slow end
-.easeInOut(duration: 0.3)           // slow start and end
-
-// Spring presets (preferred for natural motion)
-.smooth                              // no bounce, fluid
-.smooth(duration: 0.5, extraBounce: 0.0)
-.snappy                              // small bounce, responsive
-.snappy(duration: 0.4, extraBounce: 0.1)
-.bouncy                              // visible bounce, playful
-.bouncy(duration: 0.5, extraBounce: 0.2)
-
-// Custom spring
-.spring(duration: 0.5, bounce: 0.3, blendDuration: 0.0)
-.spring(Spring(duration: 0.6, bounce: 0.2), blendDuration: 0.0)
-.interactiveSpring(response: 0.15, dampingFraction: 0.86)
+.easeInOut(duration: 0.3)       // mechanical timing
+.smooth                         // fluid, no bounce
+.snappy                         // responsive, small bounce
+.bouncy                         // playful, visible bounce
+.spring(duration: 0.5, bounce: 0.3)
 ```
+
+Use [the advanced catalog](references/animation-advanced.md#spring-type----all-initializer-variants)
+when presets do not express the intended motion.
 
 ### Step 3: Apply and verify
 
 - Confirm animation triggers on the correct state change.
 - Test with Accessibility > Reduce Motion enabled.
 - Verify no expensive work runs inside animation content closures.
+- For CA bridges, use Coordinators for delegates, invalidate display links, treat frame-rate ranges as hints, and adapt work to the actual refresh rate.
 
 ## withAnimation (Explicit Animation)
 
@@ -85,9 +78,8 @@ withAnimation(.smooth(duration: 0.35), completionCriteria: .logicallyComplete) {
 
 ## Implicit Animation
 
-Prefer `.animation(_:body:)` when only specific modifiers should animate.
-Use `.animation(_:value:)` for simple value-bound changes that can animate the
-view's animatable modifiers together.
+Use `withAnimation` for state-mutation ownership, `.animation(_:body:)` for
+selected modifiers, and `.animation(_:value:)` for simple value-bound changes.
 
 ```swift
 Badge()
@@ -108,23 +100,15 @@ Circle()
 
 ## Spring Type (iOS 17+)
 
-Four initializer forms for different mental models.
+Prefer the perceptual form or a preset. Load the advanced reference only when
+physical, response-based, or settling parameters are required.
 
 ```swift
-// Perceptual (preferred)
 Spring(duration: 0.5, bounce: 0.3)
-
-// Physical
-Spring(mass: 1.0, stiffness: 100.0, damping: 10.0)
-
-// Response-based
-Spring(response: 0.5, dampingRatio: 0.7)
-
-// Settling-based
-Spring(settlingDuration: 1.0, dampingRatio: 0.8)
+Spring.smooth
+Spring.snappy
+Spring.bouncy
 ```
-
-Three presets mirror Animation presets: `.smooth`, `.snappy`, `.bouncy`.
 
 ## PhaseAnimator (iOS 17+)
 
@@ -153,7 +137,7 @@ struct PulsingDot: View {
 }
 ```
 
-Trigger-based variant runs one cycle per trigger change:
+Trigger-based variant advances to the next phase on each trigger change:
 
 ```swift
 PhaseAnimator(PulsePhase.allCases, trigger: tapCount) { phase in
@@ -211,29 +195,43 @@ Keyframe types: `LinearKeyframe` (linear), `CubicKeyframe` (smooth curve),
 `SpringKeyframe` (spring physics), `MoveKeyframe` (instant jump).
 
 Use `repeating: true` for looping keyframe animations.
+Swift 6: keyframe closures are `@Sendable`; capture state/env values before the modifier.
 
-## @Animatable Macro
+## `@Animatable` Macro
 
 Replaces manual `AnimatableData` boilerplate. Attach to any type with
 animatable stored properties.
 
 ```swift
-// Replaces manual AnimatableData boilerplate
 @Animatable
 struct WaveShape: Shape {
     var frequency: Double
     var amplitude: Double
     var phase: Double
-    @AnimatableIgnored var lineWidth: CGFloat
+    @AnimatableIgnored var samples: Int = 120
 
-    func path(in rect: CGRect) -> Path {
-        // draw wave using frequency, amplitude, phase
+    nonisolated func path(in rect: CGRect) -> Path {
+        Path { path in
+            let steps = max(samples, 1)
+            for step in 0...steps {
+                let progress = Double(step) / Double(steps)
+                let x = rect.minX + rect.width * CGFloat(progress)
+                let y = rect.midY + CGFloat(sin(progress * frequency * 2 * .pi + phase) * amplitude)
+                let point = CGPoint(x: x, y: y)
+                if step == 0 {
+                    path.move(to: point)
+                } else {
+                    path.addLine(to: point)
+                }
+            }
+        }
     }
 }
 ```
 
-Rules:
-- Stored properties must conform to `VectorArithmetic`.
+The macro interpolates frequency, amplitude and phase. The sample count controls drawing resolution and stays fixed.
+
+- Animated stored properties must conform to `VectorArithmetic`.
 - Use `@AnimatableIgnored` to exclude non-animatable properties.
 - Computed properties are never included.
 
@@ -273,12 +271,14 @@ struct HeroView: View {
 }
 ```
 
-Exactly one view per ID must be visible at a time for the interpolation to work.
+Exactly one source view per ID should be visible; otherwise results are undefined.
 
-## Navigation Zoom Transition (iOS 18+)
+## Navigation Transitions (iOS 18+ / iOS 27+)
 
 Pair `matchedTransitionSource` on the source view with
-`.navigationTransition(.zoom(...))` on the destination.
+`.navigationTransition(.zoom(...))` on the destination. On iOS 27.0+, use
+`.navigationTransition(.crossFade)` on a sheet's root content when the sheet
+should fade in over content instead of sliding up.
 
 ```swift
 struct GalleryView: View {
@@ -309,7 +309,7 @@ struct GalleryView: View {
 }
 ```
 
-Apply `.navigationTransition` on the destination view, not on inner containers.
+Attach `.navigationTransition` directly to the destination or sheet root view instead of inner containers. See [`NavigationTransition.crossFade`](https://sosumi.ai/documentation/swiftui/navigationtransition/crossfade).
 
 ## Transitions (iOS 17+)
 
@@ -322,10 +322,8 @@ if showBanner {
 }
 ```
 
-Built-in types: `.opacity`, `.slide`, `.scale`, `.scale(_:anchor:)`,
-`.move(edge:)`, `.push(from:)`, `.offset(x:y:)`, `.identity`,
-`.blurReplace`, `.blurReplace(_:)`, `.symbolEffect`,
-`.symbolEffect(_:options:)`.
+See [All Transition Types](references/animation-advanced.md#all-transition-types-ios-17)
+for the built-in catalog and custom `Transition` examples.
 
 Asymmetric transitions:
 
@@ -355,20 +353,22 @@ Types: `.identity`, `.interpolate`, `.opacity`,
 
 ## Symbol Effects (iOS 17+)
 
-Animate SF Symbols with semantic effects.
+Animate SF Symbols with semantic effects. `.bounce`, `.pulse`, `.variableColor`,
+`.scale`, `.appear`, `.disappear`, and `.replace` are iOS 17+; `.breathe`,
+`.rotate`, and `.wiggle` require iOS 18+.
 
 ```swift
 // Discrete (triggers on value change)
-Image(systemName: "bell.fill")
-    .symbolEffect(.bounce, value: notificationCount)
+Image(systemName: "bell.fill").symbolEffect(.bounce, value: notificationCount)
 
+// iOS 18+
 Image(systemName: "arrow.clockwise")
     .symbolEffect(.wiggle.clockwise, value: refreshCount)
 
 // Indefinite (active while condition holds)
-Image(systemName: "wifi")
-    .symbolEffect(.pulse, isActive: isSearching)
+Image(systemName: "wifi").symbolEffect(.pulse, isActive: isSearching)
 
+// iOS 18+
 Image(systemName: "mic.fill")
     .symbolEffect(.breathe, isActive: isRecording)
 
@@ -381,46 +381,21 @@ Image(systemName: "speaker.wave.3.fill")
     )
 ```
 
-All effects: `.bounce`, `.pulse`, `.variableColor`, `.scale`, `.appear`,
-`.disappear`, `.replace`, `.breathe`, `.rotate`, `.wiggle`.
-
 Scope: `.byLayer`, `.wholeSymbol`. Direction varies per effect.
 
 ## Symbol Rendering Modes
 
-Control how SF Symbol layers are colored with `.symbolRenderingMode(_:)`.
+Choose `.monochrome`, `.hierarchical`, `.multicolor`, or `.palette` with
+`.symbolRenderingMode(_:)`; use `.foregroundStyle` to supply palette colors.
 
-| Mode | Effect | When to use |
-|------|--------|-------------|
-| `.monochrome` | Single color applied uniformly (default) | Toolbars, simple icons matching text |
-| `.hierarchical` | Single color with opacity layers for depth | Subtle depth without multiple colors |
-| `.multicolor` | System-defined fixed colors per layer | Weather, file types — Apple's intended palette |
-| `.palette` | Custom colors per layer via `.foregroundStyle` | Brand colors, custom multi-color icons |
+**Variable symbols:** use `Image(systemName:variableValue:)` (iOS 16+) for percentage fill. Use `.symbolVariableValueMode(_:)` (iOS 26+) to choose `.draw` or `.color`.
 
 ```swift
-// Hierarchical — single tint, opacity layers for depth
-Image(systemName: "speaker.wave.3.fill")
-    .symbolRenderingMode(.hierarchical)
-    .foregroundStyle(.blue)
-
-// Palette — custom color per layer
-Image(systemName: "person.crop.circle.badge.plus")
-    .symbolRenderingMode(.palette)
-    .foregroundStyle(.blue, .green)
-
-// Multicolor — system-defined colors
-Image(systemName: "cloud.sun.rain.fill")
-    .symbolRenderingMode(.multicolor)
+Image(systemName: "wifi", variableValue: signalStrength) // 0.0...1.0
+    .symbolVariableValueMode(.draw) // iOS 26+
 ```
 
-**Variable color:** `.symbolVariableColor(value:)` for percentage-based fill (signal strength, volume):
-
-```swift
-Image(systemName: "wifi")
-    .symbolVariableColor(value: signalStrength) // 0.0–1.0
-```
-
-> **Docs:** [SymbolRenderingMode](https://sosumi.ai/documentation/swiftui/symbolrenderingmode) · [symbolRenderingMode(_:)](https://sosumi.ai/documentation/swiftui/view/symbolrenderingmode(_:))
+> **Docs:** [SymbolRenderingMode](https://sosumi.ai/documentation/swiftui/symbolrenderingmode) · [symbolRenderingMode(_:)](https://sosumi.ai/documentation/swiftui/view/symbolrenderingmode(_:)) · [Image(systemName:variableValue:)](https://sosumi.ai/documentation/swiftui/image/init(systemname:variablevalue:)) · [symbolVariableValueMode(_:)](https://sosumi.ai/documentation/swiftui/view/symbolvariablevaluemode(_:))
 
 ## Common Mistakes
 
@@ -430,29 +405,31 @@ Image(systemName: "wifi")
 // TOO BROAD — applies when the view changes
 .animation(.easeIn)
 
-// CORRECT — bind animation to one value
-.animation(.easeIn, value: isVisible)
+.animation(.easeIn, value: isVisible) // CORRECT: value-bound
 
 // CORRECT — scope animation to selected modifiers
 .animation(.easeIn) { content in
     content.opacity(isVisible ? 1.0 : 0.0)
 }
+
+withAnimation(.easeIn) { isVisible.toggle() } // CORRECT: own mutation
 ```
 
-### 2. Expensive work inside animation closures
+### 2. Expensive work or actor-isolated reads inside animation closures
 
-Never run heavy computation in `keyframeAnimator` / `PhaseAnimator` content closures — they execute every frame. Precompute outside, animate only visual properties.
+`keyframeAnimator` / `PhaseAnimator` content closures run every frame. Precompute expensive values, animate only visual properties, and capture state/env values before `@Sendable` keyframe closures.
 
 ### 3. Missing reduce motion support
 
+For symbols, remove inherited effects; gate larger motion with `reduceMotion ? .none : animation`.
 ```swift
 @Environment(\.accessibilityReduceMotion) private var reduceMotion
-withAnimation(reduceMotion ? .none : .bouncy) { showDetail = true }
+Image(systemName: "wifi").symbolEffect(.pulse, isActive: isSearching).symbolEffectsRemoved(reduceMotion)
 ```
 
 ### 4. Multiple matchedGeometryEffect sources
 
-Only one view per ID should be visible at a time. Two visible views with the same ID causes undefined layout.
+Only one source view per ID should be visible at a time. Multiple visible sources with the same ID cause undefined layout.
 
 ### 5. Using DispatchQueue or UIView.animate
 
@@ -476,19 +453,22 @@ Text("\(count)")
 
 ### 7. navigationTransition on wrong view
 
-Apply `.navigationTransition(.zoom(sourceID:in:))` on the outermost destination view, not inside a container.
+Attach `.navigationTransition(.zoom(sourceID:in:))` or `.navigationTransition(.crossFade)` to the root of the destination or sheet.
+
+### 8. Explicit `withAnimation` interrupted by parent rebuilds
+
+When an explicit `withAnimation` inside a complex list or container snaps or breaks on newer OS releases, unexpected parent container re-evaluations can interrupt the transaction. Move the animation closer to the animated leaf view using `.animation(_:body:)` or `.animation(_:value:)`, and inspect ternary `Image(systemName:)` vs structural `if`/`else` branches if SF Symbol transitions glitch across OS versions ([Fatbobman debugging notes](https://fatbobman.com/en/posts/debugging-notes-on-two-swiftui-animation-bugs/)).
 
 ## Review Checklist
 
 - [ ] Animation curve matches intent (spring for natural, ease for mechanical)
 - [ ] `withAnimation` wraps the state change; implicit animation uses `.animation(_:body:)` for selective modifier scope or `.animation(_:value:)` with an explicit value
 - [ ] `matchedGeometryEffect` has exactly one source per ID; zoom uses matching `id`/`namespace`
-- [ ] `@Animatable` macro used instead of manual `animatableData`
+- [ ] `@Animatable` macro used when synthesis fits; manual `animatableData` kept only when custom packing is clearer
 - [ ] `accessibilityReduceMotion` checked; no `DispatchQueue`/`UIView.animate`
 - [ ] Transitions use `.transition()`; `contentTransition` is paired with animation and uses the narrowest implicit animation scope that fits
 - [ ] Animated state changes on @MainActor; animation-driving types are Sendable
 
 ## References
 
-- See [references/animation-advanced.md](references/animation-advanced.md) for CustomAnimation protocol, full Spring variants, all Transition types, symbol effect details, Transaction system, UnitCurve types, and performance guidance.
-- Core Animation bridging patterns: [references/core-animation-bridge.md](references/core-animation-bridge.md)
+- See [references/animation-advanced.md](references/animation-advanced.md) for CustomAnimation protocol, Spring variants, Transition types, symbol effects, Transaction system, UnitCurve, and performance guidance; Core Animation bridging patterns: [references/core-animation-bridge.md](references/core-animation-bridge.md).

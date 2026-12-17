@@ -1,13 +1,12 @@
 ---
 name: weatherkit
-description: "Fetch current, hourly, and daily weather forecasts and display required attribution using WeatherKit. Use when integrating weather data, showing forecasts, handling weather alerts, displaying Apple Weather attribution, or querying historical weather statistics in iOS apps."
+description: "Fetch WeatherKit forecasts, weather alerts, and iOS 18+ historical comparisons, summaries, and statistics with required Apple Weather attribution. Use when integrating WeatherService data, displaying forecasts or alerts, caching responses, showing attribution marks, or reviewing WeatherKit query limits."
 ---
 
 # WeatherKit
 
 Fetch current conditions, hourly and daily forecasts, weather alerts, and
-historical statistics using `WeatherService`. Display required Apple Weather
-attribution. Targets Swift 6.3 / iOS 26+.
+historical statistics using `WeatherService`. Display required Apple Weather attribution.
 
 ## Contents
 
@@ -16,6 +15,7 @@ attribution. Targets Swift 6.3 / iOS 26+.
 - [Forecasts](#forecasts)
 - [Weather Alerts](#weather-alerts)
 - [Selective Queries](#selective-queries)
+- [Context Queries](#context-queries)
 - [Attribution](#attribution)
 - [Availability](#availability)
 - [Common Mistakes](#common-mistakes)
@@ -40,8 +40,8 @@ import CoreLocation
 
 ### Creating the Service
 
-Use the shared singleton or create an instance. The service is `Sendable` and
-thread-safe.
+Use the shared singleton or create an instance. `WeatherService` conforms to
+`Sendable`; keep app cache and UI state isolated separately.
 
 ```swift
 let weatherService = WeatherService.shared
@@ -53,6 +53,9 @@ let weatherService = WeatherService()
 
 Fetch current conditions for a location. Returns a `Weather` object with all
 available datasets.
+
+WeatherKit temperatures are `Measurement<UnitTemperature>` values; display them
+with `.formatted()` so units and number formatting follow the user's locale.
 
 ```swift
 func fetchCurrentWeather(for location: CLLocation) async throws -> CurrentWeather {
@@ -112,6 +115,11 @@ for day in dailyForecast {
 
 Request forecasts for specific date ranges using `WeatherQuery`.
 
+Daily and hourly date-range queries use an inclusive `startDate` and exclusive
+`endDate`. They can include historical data from August 1, 2021. Forecasts are
+available up to 10 days in the future; each request returns at most 10 daily
+forecast days or about 240 hourly forecast hours.
+
 ```swift
 func fetchExtendedForecast(for location: CLLocation) async throws -> Forecast<DayWeather> {
     let startDate = Date.now
@@ -122,6 +130,24 @@ func fetchExtendedForecast(for location: CLLocation) async throws -> Forecast<Da
         including: .daily(startDate: startDate, endDate: endDate)
     )
     return forecast
+}
+```
+
+For tomorrow-specific guidance, request the local tomorrow day interval rather
+than using minute forecasts:
+
+```swift
+func fetchTomorrowForecast(for location: CLLocation) async throws -> Forecast<DayWeather> {
+    let calendar = Calendar.current
+    let tomorrow = calendar.startOfDay(
+        for: calendar.date(byAdding: .day, value: 1, to: .now)!
+    )
+    let dayAfterTomorrow = calendar.date(byAdding: .day, value: 1, to: tomorrow)!
+
+    return try await weatherService.weather(
+        for: location,
+        including: .daily(startDate: tomorrow, endDate: dayAfterTomorrow)
+    )
 }
 ```
 
@@ -141,13 +167,15 @@ if let alerts = weatherAlerts {
     for alert in alerts {
         print("Alert: \(alert.summary)")
         print("Severity: \(alert.severity)")
-        print("Region: \(alert.region)")
-        if let detailsURL = alert.detailsURL {
-            // Link to full alert details
-        }
+        print("Region: \(alert.region ?? "Unknown region")")
+        print("Details: \(alert.detailsURL)") // Non-optional and required for attribution
     }
 }
 ```
+
+For alert dashboards, name `WeatherAvailability` explicitly when discussing
+support checks: it exposes `alertAvailability` and `minuteAvailability` only,
+not a broad availability matrix for current, hourly, or daily weather.
 
 ## Selective Queries
 
@@ -196,7 +224,26 @@ let minuteForecast = try await weatherService.weather(
 | `.daily` | `Forecast<DayWeather>` | 10 days from today |
 | `.minute` | `Forecast<MinuteWeather>?` | Next-hour precipitation (limited regions) |
 | `.alerts` | `[WeatherAlert]?` | Active weather alerts |
-| `.availability` | `WeatherAvailability` | Dataset availability for location |
+| `.availability` | `WeatherAvailability` | Alert and minute forecast availability only |
+| `.changes` | `WeatherChanges?` | Significant upcoming weather changes (iOS 18+) |
+| `.historicalComparisons` | `HistoricalComparisons?` | Current weather compared to historical averages (iOS 18+) |
+
+## Context Queries
+
+For "unusual tomorrow" or "what is changing?" features on iOS 18+, request the
+optional `.changes` and `.historicalComparisons` results together: the first
+reports significant upcoming changes and the second provides historical context.
+
+```swift
+let (changes, comparisons) = try await weatherService.weather(
+    for: location,
+    including: .changes, .historicalComparisons
+)
+```
+
+Historical summaries and statistics use `WeatherService` methods rather than
+`WeatherQuery`. Load [references/weatherkit-patterns.md](references/weatherkit-patterns.md)
+for their tuple ordering, APIs, and statistics-specific properties.
 
 ## Attribution
 
@@ -211,42 +258,7 @@ func fetchAttribution() async throws -> WeatherAttribution {
 }
 ```
 
-### Displaying Attribution in SwiftUI
-
-```swift
-import SwiftUI
-import WeatherKit
-
-struct WeatherAttributionView: View {
-    let attribution: WeatherAttribution
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        VStack {
-            // Display the Apple Weather mark
-            AsyncImage(url: markURL) { image in
-                image
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 20)
-            } placeholder: {
-                EmptyView()
-            }
-
-            // Link to the legal attribution page
-            Link("Weather data sources", destination: attribution.legalPageURL)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var markURL: URL {
-        colorScheme == .dark
-            ? attribution.combinedMarkDarkURL
-            : attribution.combinedMarkLightURL
-    }
-}
-```
+Load [references/weatherkit-patterns.md](references/weatherkit-patterns.md) for the complete SwiftUI attribution view and cache integration.
 
 ### Attribution Properties
 
@@ -261,8 +273,10 @@ struct WeatherAttributionView: View {
 
 ## Availability
 
-Check which weather datasets are available for a given location. Not all datasets
-are available in all countries.
+Check whether weather alerts or minute forecast data are available for a
+location. `WeatherAvailability` reports only alert and minute availability;
+other datasets, such as current weather, are expected to be supported for
+geographic locations.
 
 ```swift
 func checkAvailability(for location: CLLocation) async throws {
@@ -286,55 +300,17 @@ func checkAvailability(for location: CLLocation) async throws {
 
 ### DON'T: Ship without Apple Weather attribution
 
-Omitting attribution violates the WeatherKit terms of service and risks App Review
-rejection.
-
-```swift
-// WRONG: Show weather data without attribution
-VStack {
-    Text("72F, Sunny")
-}
-
-// CORRECT: Always include attribution
-VStack {
-    Text("72F, Sunny")
-    WeatherAttributionView(attribution: attribution)
-}
-```
+Display the appropriate Apple Weather mark and link `legalPageURL` wherever WeatherKit data appears; use `legalAttributionText` only when the legal page cannot be shown.
 
 ### DON'T: Fetch all datasets when you only need current conditions
 
-Each dataset query counts against your API quota. Fetch only what you display.
-
-```swift
-// WRONG: Fetches everything
-let weather = try await weatherService.weather(for: location)
-let temp = weather.currentWeather.temperature
-
-// CORRECT: Fetch only current conditions
-let current = try await weatherService.weather(
-    for: location,
-    including: .current
-)
-let temp = current.temperature
-```
+Each dataset query counts against your API quota. Use the selective query shown
+in [Selective Queries](#selective-queries) and fetch only what the UI displays.
 
 ### DON'T: Ignore minute forecast unavailability
 
-Minute forecasts return `nil` in unsupported regions. Force-unwrapping crashes.
-
-```swift
-// WRONG: Force-unwrap minute forecast
-let minutes = try await weatherService.weather(for: location, including: .minute)
-for m in minutes! { ... } // Crash in unsupported regions
-
-// CORRECT: Handle nil
-if let minutes = try await weatherService.weather(for: location, including: .minute) {
-    for m in minutes { ... }
-} else {
-    // Minute forecast not available for this region
-}
-```
+Minute forecasts are optional in unsupported regions. Check availability and
+handle the `nil` result instead of force-unwrapping it.
 
 ### DON'T: Forget the WeatherKit entitlement
 
@@ -350,34 +326,10 @@ let weather = try await weatherService.weather(for: location) // Throws
 
 ### DON'T: Make repeated requests without caching
 
-Weather data updates every few minutes, not every second. Cache responses
-to stay within API quotas and improve performance.
-
-```swift
-// WRONG: Fetch on every view appearance
-.task {
-    let weather = try? await fetchWeather()
-}
-
-// CORRECT: Cache with a staleness interval
-actor WeatherCache {
-    private var cached: CurrentWeather?
-    private var lastFetch: Date?
-
-    func current(for location: CLLocation) async throws -> CurrentWeather {
-        if let cached, let lastFetch,
-           Date.now.timeIntervalSince(lastFetch) < 600 {
-            return cached
-        }
-        let fresh = try await WeatherService.shared.weather(
-            for: location, including: .current
-        )
-        cached = fresh
-        lastFetch = .now
-        return fresh
-    }
-}
-```
+WeatherKit models include `metadata.expirationDate`. Cache responses until that
+expiration instead of inventing a fixed interval or fetching on every view
+appearance. Let a model or cache own `loadIfNeeded`; the complete actor pattern
+is in [references/weatherkit-patterns.md](references/weatherkit-patterns.md#caching-strategy).
 
 ## Review Checklist
 
@@ -389,8 +341,9 @@ actor WeatherCache {
 - [ ] Only needed `WeatherQuery` datasets fetched (not full `weather(for:)` when unnecessary)
 - [ ] Minute forecast handled as optional (nil in unsupported regions)
 - [ ] Weather alerts checked for nil before iteration
-- [ ] Responses cached with a reasonable staleness interval (5-15 minutes)
-- [ ] `WeatherAvailability` checked before fetching region-limited datasets
+- [ ] Alert detail links use non-optional `detailsURL`; optional `region` is nil-safe
+- [ ] Responses cached until each model's `metadata.expirationDate`
+- [ ] `WeatherAvailability` used for alert/minute availability, not as a broad support matrix
 - [ ] Location permission requested before passing `CLLocation` to service
 - [ ] Temperature and measurements formatted with `Measurement.formatted()` for locale
 
@@ -401,10 +354,19 @@ actor WeatherCache {
 - [WeatherService](https://sosumi.ai/documentation/weatherkit/weatherservice)
 - [WeatherAttribution](https://sosumi.ai/documentation/weatherkit/weatherattribution)
 - [WeatherQuery](https://sosumi.ai/documentation/weatherkit/weatherquery)
+- [WeatherQuery.daily(startDate:endDate:)](https://sosumi.ai/documentation/weatherkit/weatherquery/daily(startdate:enddate:))
+- [WeatherQuery.hourly(startDate:endDate:)](https://sosumi.ai/documentation/weatherkit/weatherquery/hourly(startdate:enddate:))
 - [CurrentWeather](https://sosumi.ai/documentation/weatherkit/currentweather)
+- [CurrentWeather.temperature](https://sosumi.ai/documentation/weatherkit/currentweather/temperature)
+- [Measurement.formatted()](https://sosumi.ai/documentation/foundation/measurement/formatted())
 - [Forecast](https://sosumi.ai/documentation/weatherkit/forecast)
 - [HourWeather](https://sosumi.ai/documentation/weatherkit/hourweather)
 - [DayWeather](https://sosumi.ai/documentation/weatherkit/dayweather)
 - [WeatherAlert](https://sosumi.ai/documentation/weatherkit/weatheralert)
 - [WeatherAvailability](https://sosumi.ai/documentation/weatherkit/weatheravailability)
-- [Fetching weather forecasts with WeatherKit](https://sosumi.ai/documentation/weatherkit/fetching_weather_forecasts_with_weatherkit)
+- [WeatherMetadata.expirationDate](https://sosumi.ai/documentation/weatherkit/weathermetadata/expirationdate)
+- [WeatherQuery.changes](https://sosumi.ai/documentation/weatherkit/weatherquery/changes)
+- [WeatherQuery.historicalComparisons](https://sosumi.ai/documentation/weatherkit/weatherquery/historicalcomparisons)
+- [WeatherKit updates](https://sosumi.ai/documentation/updates/weatherkit)
+- [Bring context to today's weather](https://sosumi.ai/videos/play/wwdc2024/10067)
+- [WeatherService.weather(for:)](https://sosumi.ai/documentation/weatherkit/weatherservice/weather(for:))

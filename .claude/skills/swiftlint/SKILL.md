@@ -1,11 +1,11 @@
 ---
 name: swiftlint
-description: "Configures and enforces SwiftLint in Swift projects using build tool plugins, run scripts, and CI. Covers .swiftlint.yml configuration, disabled_rules, opt_in_rules, only_rules, analyzer_rules, baselines, autocorrect, swiftlint:disable suppressions, reporter formats (sarif, json, checkstyle), strict and lenient modes, SwiftLintBuildToolPlugin via SimplyDanny/SwiftLintPlugins, swift package plugin swiftlint, Xcode run script phases, CI integration, multiple configuration files, and rollout strategies for existing codebases. Use when setting up SwiftLint, configuring lint rules, suppressing warnings, creating baselines, choosing between build tool plugin and run script, or integrating SwiftLint into CI."
+description: "Configure and enforce SwiftLint in Swift projects with build tool plugins, run scripts, and CI. Use when authoring .swiftlint.yml rules, analyzer checks, inline suppressions, or baselines, rolling out autocorrect in existing codebases, choosing between SwiftLintBuildToolPlugin and Xcode run script phases, or configuring SARIF and CI reporters."
 ---
 
 # SwiftLint
 
-SwiftLint enforces Swift style and conventions by linting source files against a configurable rule set. It is the most widely adopted Swift linter. This skill covers setup, configuration, rule selection, suppression, CI integration, and rollout strategy.
+SwiftLint enforces Swift style and conventions by linting source files against a configurable rule set. This skill covers setup, configuration, rule selection, suppression, CI integration, and rollout strategy.
 
 SwiftLint is a **style enforcement tool**, not a style guide. For underlying Swift naming and design conventions, see `swift-api-design-guidelines`. For architecture patterns, see `swift-architecture`.
 
@@ -58,7 +58,7 @@ For alternatives (run scripts, command plugin, Homebrew CLI), see [references/pl
 
 ## Configuration
 
-Create `.swiftlint.yml` at the project root. SwiftLint discovers this file by walking up from each source file's directory.
+Create `.swiftlint.yml` at the project root. SwiftLint loads the main configuration from the invocation or plugin working directory, then can merge the nearest nested `.swiftlint.yml` for each file when configs are discovered automatically. Passing `--config` overrides automatic discovery and disables nested-config lookup.
 
 ```yaml
 # .swiftlint.yml — conservative starter config
@@ -139,8 +139,9 @@ Browse the full categorized list at <https://realm.github.io/SwiftLint/rule-dire
 
 1. Start with the default rule set.
 2. Create a baseline (see [Baselines](#baselines)) to suppress all existing violations.
-3. Enforce zero new violations in CI.
-4. Burn down baseline violations incrementally.
+3. Run the same strict, baseline-aware command used by CI and fix every new violation.
+4. Re-run until green before enabling another rule or starting the next cleanup batch.
+5. Burn down baseline violations incrementally without accepting baseline growth.
 
 Do not transcribe or memorize the rule directory. Look up rule identifiers and configuration options at the official rule directory when needed.
 
@@ -246,6 +247,11 @@ Key CI options:
 
 For SARIF upload to GitHub code scanning, add `github/codeql-action/upload-sarif` after the lint step.
 
+After any configuration, baseline, or rule change, run the exact CI lint command
+locally or in a validation job. On a nonzero exit, inspect and fix the new
+violations, then rerun the same command until it passes; do not regenerate the
+baseline merely to hide the failure.
+
 For full CI recipes and reporter details, see [references/plugins-run-scripts-and-integrations.md](references/plugins-run-scripts-and-integrations.md).
 
 ## Integration Decision Tree
@@ -318,6 +324,8 @@ For nested config resolution, remote configs, and CLI multi-config details, see 
 - [ ] SwiftLint version is pinned (via SPM plugin resolution, Brewfile, or CI config)
 - [ ] Build tool plugin is enabled for each target that should be linted
 - [ ] CI runs `swiftlint --strict` (or with `--baseline` for incremental adoption)
+- [ ] Baseline does not grow unintentionally, and CI is green before the next
+      rule or cleanup batch
 - [ ] No `--fix` / `--autocorrect` in build phases
 - [ ] Inline suppressions target specific rules, not `all`
 - [ ] Inline suppressions include a comment explaining why

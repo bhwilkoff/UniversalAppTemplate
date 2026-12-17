@@ -1,11 +1,16 @@
 ---
 name: push-notifications
-description: "Implement, review, or debug push notifications in iOS/macOS apps — local notifications, remote (APNs) notifications, rich notifications, notification actions, silent pushes, and notification service/content extensions. Use when working with UNUserNotificationCenter, registering for remote notifications, handling notification payloads, setting up notification categories and actions, creating rich notification content, or debugging notification delivery. Also use when working with alerts, badges, sounds, background pushes, or user notification permissions in Swift apps."
+description: "Implement and debug local and remote APNs notifications in Apple apps. Use when configuring UNUserNotificationCenter permissions, alerts, badges, sounds, categories, or actions, registering for APNs payloads or silent pushes, building Notification Service or Content Extensions, or troubleshooting delivery. Use nowplaying for iOS 27+ remote media pushes and callkit for VoIP."
 ---
 
 # Push Notifications
 
-Implement, review, and debug local and remote notifications on iOS/macOS using `UserNotifications` and APNs. Covers permission flow, token registration, payload structure, foreground handling, notification actions, grouping, and rich notifications. Targets iOS 26+ with Swift 6.3, backward-compatible to iOS 16 unless noted.
+Use `UserNotifications` for local delivery and APNs for remote notifications.
+For specialized pushes, use `activitykit` for Live Activities, `callkit` for
+VoIP, and `nowplaying` for iOS 27+ remote media sessions
+(`apns-push-type: nowplaying`, topic `<bundle-id>.push-type.nowplaying`).
+Use `app-clips` for ephemeral permission and `background-processing` for
+scheduled work beyond a short background push.
 
 ## Contents
 
@@ -22,7 +27,7 @@ Implement, review, and debug local and remote notifications on iOS/macOS using `
 
 ## Permission Flow
 
-Request notification authorization before doing anything else. The system prompt appears only once; subsequent calls return the stored decision.
+Request notification authorization before scheduling or displaying user-visible alerts, sounds, or badges. The system prompt appears only once; subsequent calls return the stored decision. APNs token registration is separate: call `registerForRemoteNotifications()` when the app needs a device token, even if the user hasn't granted alert authorization.
 
 ```swift
 import UserNotifications
@@ -81,65 +86,32 @@ When the user has denied notifications, guide them to Settings with `UIApplicati
 
 ## APNs Registration
 
-Use `UIApplicationDelegateAdaptor` to receive the device token in a SwiftUI app. The AppDelegate callbacks are the only way to receive APNs tokens.
-
-```swift
-@main
-struct MyApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
-    }
-}
-
-class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(
-        _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-    ) -> Bool {
-        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
-        return true
-    }
-
-    func application(
-        _ application: UIApplication,
-        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
-    ) {
-        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
-        print("APNs token: \(token)")
-        // Send token to your server
-        Task { await TokenService.shared.upload(token: token) }
-    }
-
-    func application(
-        _ application: UIApplication,
-        didFailToRegisterForRemoteNotificationsWithError error: Error
-    ) {
-        print("APNs registration failed: \(error.localizedDescription)")
-        // Simulator always fails -- this is expected during development
-    }
-}
-```
-
-### Registration Order
-
-Request authorization first, then register for remote notifications. Registration triggers the system to contact APNs and return a device token.
+Enable Push Notifications and verify the signed app’s `aps-environment`.
+For SwiftUI use `@UIApplicationDelegateAdaptor` to receive registration
+callbacks. Set the notification center delegate and categories before launch
+finishes. Register with APNs on each launch, independently of alert permission.
 
 ```swift
 @MainActor
-func registerForPush() async {
-    let granted = await requestNotificationPermission()
-    guard granted else { return }
-    UIApplication.shared.registerForRemoteNotifications()
+func registerForPush(using application: UIApplication) {
+    application.registerForRemoteNotifications()
 }
 ```
 
-### Token Handling
+- On every `didRegisterForRemoteNotificationsWithDeviceToken`, forward the
+  opaque token to the provider. For hex use
+  `deviceToken.map { String(format: "%02x", $0) }.joined()`. Avoid logging it,
+  assuming a fixed length, or skipping upload because of a cached token.
+- On `didFailToRegisterForRemoteNotificationsWithError`, inspect signing,
+  connectivity and the selected environment. Retry transient failures later.
+- `simctl push` and `.apns` files exercise local payload handling. Eligible
+  iOS simulators can separately register for the APNs sandbox. Check the
+  [test setup and limitations](references/notification-patterns.md#simulator-limitations)
+  before diagnosing a failed registration as a production issue.
 
-Device tokens change. Re-send the token to your server every time `didRegisterForRemoteNotificationsWithDeviceToken` fires, not just the first time. The system calls this method on every app launch that calls `registerForRemoteNotifications()`.
+See [the SwiftUI app delegate](references/notification-patterns.md#complete-appdelegate-adaptor-setup)
+for callback wiring and [token refresh](references/notification-patterns.md#token-refresh-and-update-flow)
+for provider updates and logout.
 
 ## Local Notifications
 
@@ -153,8 +125,9 @@ content.title = "Workout Reminder"
 content.subtitle = "Time to move"
 content.body = "You have a scheduled workout in 15 minutes."
 content.sound = .default
-content.badge = 1
+content.badge = NSNumber(value: 1)
 content.userInfo = ["workoutId": "abc123"]
+content.categoryIdentifier = "WORKOUT_CATEGORY"
 content.threadIdentifier = "workouts"  // groups in notification center
 ```
 
@@ -227,6 +200,7 @@ let pending = await center.pendingNotificationRequests()
         "thread-id": "chat-alice",
         "category": "MESSAGE_CATEGORY"
     },
+    "chatId": "chat-alice",
     "messageId": "msg-789",
     "senderId": "user-alice"
 }
@@ -234,7 +208,7 @@ let pending = await center.pendingNotificationRequests()
 
 ### Silent / Background Push
 
-Set `content-available: 1` with no alert, sound, or badge. The system wakes the app in the background. Requires the "Background Modes > Remote notifications" capability.
+Set `content-available: 1` with no alert, sound, or badge. Requires "Background Modes > Remote notifications" plus APNs headers `apns-push-type: background` and `apns-priority: 5`. The system treats these as low priority, throttled, and not guaranteed; do not send them every few minutes or rely on them for immediate freshness. In `didReceiveRemoteNotification`, do bounded work and return a `UIBackgroundFetchResult` promptly, within the background execution window.
 
 ```json
 {
@@ -265,7 +239,15 @@ func application(
 
 ### Mutable Content
 
-Set `mutable-content: 1` to allow a Notification Service Extension to modify content before display. Use for downloading images, decrypting content, or adding attachments.
+Set `mutable-content: 1` and provide an `alert` dictionary. A silent push
+doesn’t invoke a Notification Service Extension. Finish exactly once on
+success, download failure or `serviceExtensionTimeWillExpire()`, using the
+best available content. Stage supported attachments on disk for system
+validation. Share files via App Groups and secrets via Keychain Sharing.
+
+For communication notifications, enable the capability, add `NSUserActivityTypes`,
+donate the `INInteraction` and use `content.updating(from:)`. Follow the
+[extension recipes](references/rich-notifications.md) for attachments and timeouts.
 
 ```json
 {
@@ -297,41 +279,50 @@ Use localization keys so the notification displays in the user's language:
 
 ### UNUserNotificationCenterDelegate
 
-Implement the delegate to control foreground display and handle user taps. Set the delegate as early as possible -- in `application(_:didFinishLaunchingWithOptions:)` or `App.init`.
+Install `NotificationDelegate.shared` before launch finishes and retain
+it. Read the category, action and typed fields inside each `nonisolated`
+callback. Send only the extracted values to the main actor. See the
+[full delegate](references/notification-patterns.md#full-unusernotificationcenterdelegate)
+for active-chat handling, workout actions and the app's service hooks.
 
 ```swift
+import UserNotifications
+
 @MainActor
-final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
+final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationDelegate()
 
-    // Called when notification arrives while app is in FOREGROUND
-    func userNotificationCenter(
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        // Return which presentation elements to show
-        // Without this, foreground notifications are silently suppressed
-        return [.banner, .sound, .badge]
+        [.banner, .sound, .badge, .list]
     }
 
-    // Called when user TAPS the notification
-    func userNotificationCenter(
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let userInfo = response.notification.request.content.userInfo
-        let actionIdentifier = response.actionIdentifier
+        let content = response.notification.request.content
+        let category = content.categoryIdentifier
+        let chatId = content.userInfo["chatId"] as? String
+        let messageId = content.userInfo["messageId"] as? String
+        let workoutId = content.userInfo["workoutId"] as? String
+        let replyText = (response as? UNTextInputNotificationResponse)?.userText
 
-        switch actionIdentifier {
+        switch response.actionIdentifier {
         case UNNotificationDefaultActionIdentifier:
-            // User tapped the notification body
-            await handleNotificationTap(userInfo: userInfo)
+            if category == "MESSAGE_CATEGORY", let chatId, !chatId.isEmpty {
+                await DeepLinkRouter.shared.navigate(to: .chat(id: chatId))
+            } else if category == "WORKOUT_CATEGORY", let workoutId, !workoutId.isEmpty {
+                await DeepLinkRouter.shared.navigate(to: .workout(id: workoutId))
+            }
         case UNNotificationDismissActionIdentifier:
-            // User dismissed the notification
-            break
+            await NotificationAnalytics.shared.recordDismissal(category: category, messageId: messageId)
         default:
-            // Custom action button tapped
-            await handleCustomAction(actionIdentifier, userInfo: userInfo)
+            guard category == "MESSAGE_CATEGORY" else { return }
+            await handleCustomAction(response.actionIdentifier, chatId: chatId,
+                                     messageId: messageId, replyText: replyText)
         }
     }
 }
@@ -339,84 +330,88 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Se
 
 ### Deep Linking from Notifications
 
-Route notification taps to the correct screen using a shared `@Observable` router. The delegate writes a pending destination; the SwiftUI view observes and consumes it.
+Install `NotificationRootView().environment(DeepLinkRouter.shared)` at
+the scene root. Consume the initial value so a cold-launch tap is handled.
+Validate access to the destination in the signed-in session before showing
+its contents. See [multi-tab routing](references/notification-patterns.md#deep-link-router).
 
 ```swift
+import Observation
+import SwiftUI
+
+enum AppDestination: Hashable, Sendable {
+    case chat(id: String)
+    case workout(id: String)
+}
+
 @Observable @MainActor
 final class DeepLinkRouter {
+    static let shared = DeepLinkRouter()
     var pendingDestination: AppDestination?
+
+    func navigate(to destination: AppDestination) {
+        pendingDestination = destination
+    }
 }
 
-// In NotificationDelegate:
-func handleNotificationTap(userInfo: [AnyHashable: Any]) async {
-    guard let id = userInfo["messageId"] as? String else { return }
-    DeepLinkRouter.shared.pendingDestination = .chat(id: id)
-}
+struct NotificationRootView: View {
+    @Environment(DeepLinkRouter.self) private var router
+    @State private var path = NavigationPath()
 
-// In SwiftUI -- observe and consume:
-.onChange(of: router.pendingDestination) { _, destination in
-    if let destination {
-        path.append(destination)
-        router.pendingDestination = nil
+    var body: some View {
+        NavigationStack(path: $path) {
+            HomeView().navigationDestination(for: AppDestination.self) { route in
+                switch route {
+                case .chat(let id): ChatDetailView(chatId: id)
+                case .workout(let id): WorkoutDetailView(workoutId: id)
+                }
+            }
+        }
+        .onChange(of: router.pendingDestination, initial: true) { _, destination in
+            guard let destination else { return }
+            path.append(destination)
+            router.pendingDestination = nil
+        }
     }
 }
 ```
 
-See [references/notification-patterns.md](references/notification-patterns.md) for the full deep-linking handler with tab switching.
-
 ## Notification Actions and Categories
 
-Define interactive actions that appear as buttons on the notification. Register categories at launch.
+Register all categories together at launch. A later call to
+`setNotificationCategories` replaces the existing set.
 
 ### Defining Categories and Actions
 
-```swift
-func registerNotificationCategories() {
-    let replyAction = UNTextInputNotificationAction(
-        identifier: "REPLY_ACTION",
-        title: "Reply",
-        options: [],
-        textInputButtonTitle: "Send",
-        textInputPlaceholder: "Type a reply..."
-    )
-
-    let likeAction = UNNotificationAction(
-        identifier: "LIKE_ACTION",
-        title: "Like",
-        options: []
-    )
-
-    let deleteAction = UNNotificationAction(
-        identifier: "DELETE_ACTION",
-        title: "Delete",
-        options: [.destructive, .authenticationRequired]
-    )
-
-    let messageCategory = UNNotificationCategory(
-        identifier: "MESSAGE_CATEGORY",
-        actions: [replyAction, likeAction, deleteAction],
-        intentIdentifiers: [],
-        options: [.customDismissAction]  // fires didReceive on dismiss too
-    )
-
-    UNUserNotificationCenter.current().setNotificationCategories([messageCategory])
-}
-```
+Use the [complete registration](references/notification-patterns.md#category-registration)
+for message and workout actions. Match category and action identifiers
+exactly. Include `.customDismissAction` for categories where the app
+needs a dismissal callback.
 
 ### Handling Action Responses
 
+Pass only extracted `Sendable` fields from the `nonisolated` delegate callback into your app-owned `MessageService` action handler.
+
 ```swift
-func handleCustomAction(_ identifier: String, userInfo: [AnyHashable: Any]) async {
+@MainActor
+func handleCustomAction(
+    _ identifier: String,
+    chatId: String?,
+    messageId: String?,
+    replyText: String?
+) async {
     switch identifier {
     case "REPLY_ACTION":
-        // response is UNTextInputNotificationResponse for text input actions
-        break
+        guard let chatId, !chatId.isEmpty,
+              let text = replyText?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty else { return }
+        await MessageService.shared.sendReply(text: text, chatId: chatId)
     case "LIKE_ACTION":
-        guard let messageId = userInfo["messageId"] as? String else { return }
+        guard let messageId, !messageId.isEmpty else { return }
         await MessageService.shared.likeMessage(id: messageId)
-    case "DELETE_ACTION":
-        guard let messageId = userInfo["messageId"] as? String else { return }
-        await MessageService.shared.deleteMessage(id: messageId)
+    case "MARK_READ_ACTION":
+        guard let chatId, !chatId.isEmpty else { return }
+        await MessageService.shared.markAsRead(chatId: chatId)
     default:
         break
     }
@@ -430,57 +425,44 @@ Action options:
 
 ## Notification Grouping
 
-Group related notifications with `threadIdentifier` (or `thread-id` in the APNs payload). Each unique thread becomes a separate group in Notification Center.
+Use `threadIdentifier` or the APNs `thread-id` key to group related messages.
+The system ignores `summaryArgument` and `summaryArgumentCount` from iOS 15.
+For hidden previews, supply a localized placeholder. The `%u` placeholder
+represents the number of messages in the thread.
 
 ```swift
-content.threadIdentifier = "chat-alice"  // all messages from Alice group together
-content.summaryArgument = "Alice"
-content.summaryArgumentCount = 3         // "3 more notifications from Alice"
-```
-
-Customize the summary format string in the category:
-
-```swift
-let category = UNNotificationCategory(
-    identifier: "MESSAGE_CATEGORY",
-    actions: [replyAction],
-    intentIdentifiers: [],
-    categorySummaryFormat: "%u more messages from %@",
-    options: []
-)
+func makeGroupedMessageContent() -> UNMutableNotificationContent {
+    let content = UNMutableNotificationContent()
+    content.title = "Alice"
+    content.body = "Are you still on for lunch?"
+    content.threadIdentifier = "chat-alice"
+    content.categoryIdentifier = "MESSAGE_CATEGORY"
+    content.userInfo = ["chatId": "chat-alice", "messageId": "msg-789"]
+    return content
+}
 ```
 
 ## Common Mistakes
 
-**DON'T:** Register for remote notifications before requesting authorization.
-**DO:** Call `requestAuthorization` first, then `registerForRemoteNotifications()`.
-
-**DON'T:** Convert device token with `String(data: deviceToken, encoding: .utf8)`.
-**DO:** Use hex: `deviceToken.map { String(format: "%02x", $0) }.joined()`.
-
-**DON'T:** Assume notifications always arrive. APNs is best-effort.
-**DO:** Design features that degrade gracefully; use background refresh as fallback.
-
-**DON'T:** Put sensitive data directly in the notification payload.
-**DO:** Use `mutable-content: 1` with a Notification Service Extension.
-
-**DON'T:** Forget foreground handling. Without `willPresent`, notifications are silently suppressed.
-**DO:** Implement `willPresent` and return `.banner`, `.sound`, `.badge`.
-
-**DON'T:** Set delegate too late or register from SwiftUI views without AppDelegate adaptor.
-**DO:** Set delegate in `App.init`; use `UIApplicationDelegateAdaptor` for APNs.
-
-**DON'T:** Send device token only once — tokens change. Re-send on every callback.
+| Symptom | What to check |
+|---|---|
+| Silent refresh stops after permission denial | Register for APNs independently of visible alerts. Verify the Remote notifications background mode. |
+| Foreground alerts disappear | Set the delegate before launch finishes. Return the intended presentation options from `willPresent`. |
+| Token rejected by APNs | Match the token, topic, environment and provisioning profile. Hex-encode all bytes. |
+| Attachments missing | Inspect the alert payload, extension timeout and local file type. Test via APNs. |
+| Refresh arrives late | Background pushes are throttled and delivery is discretionary. Fetch on foreground entry as well. |
 
 ## Review Checklist
 
-- [ ] Authorization requested before registering; denied case handled (Settings link)
-- [ ] Device token converted to hex string (not `String(data:encoding:)`)
+- [ ] Authorization requested before visible alerts/sounds/badges; denied case handled (Settings link)
+- [ ] APNs registration not incorrectly blocked by alert authorization status
+- [ ] Device token converted to hex, uploaded on every callback, and not treated as a locally cached or fixed-length constant
 - [ ] `UNUserNotificationCenterDelegate` set in `App.init` or `application(_:didFinishLaunching:)`
 - [ ] Foreground (`willPresent`) and tap (`didReceive`) handling implemented
 - [ ] Categories/actions registered at launch if interactive notifications needed
-- [ ] Silent push configured (Background Modes enabled); `UIApplicationDelegateAdaptor` for APNs
+- [ ] Silent push uses `content-available: 1`, no alert/sound/badge, `apns-push-type: background`, `apns-priority: 5`, Background Modes > Remote notifications, throttling caveats, and correct `UIBackgroundFetchResult`
 
 ## References
 - [references/notification-patterns.md](references/notification-patterns.md) — AppDelegate setup, APNs callbacks, deep-link router, silent push, debugging
 - [references/rich-notifications.md](references/rich-notifications.md) — Service Extension, Content Extension, attachments, communication notifications
+- Apple docs: [APNs registration](https://sosumi.ai/documentation/usernotifications/registering-your-app-with-apns), [permission](https://sosumi.ai/documentation/usernotifications/asking-permission-to-use-notifications), [payloads](https://sosumi.ai/documentation/usernotifications/generating-a-remote-notification), [background pushes](https://sosumi.ai/documentation/usernotifications/pushing-background-updates-to-your-app)

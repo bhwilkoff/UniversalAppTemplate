@@ -7,42 +7,42 @@
    "branch": "main",
    "license": "PolyForm Perimeter 1.0.0",
    "license_file": "LICENSE",
-   "commit": "ac15946545b378b565ae8f511d6daa7cd004b66a",
+   "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4",
    "license_blob": "4144841e73ffe88b36a7a722d03e7e3e12d80c65",
    "discover": "skills",
    "skills": {
     "accessorysetupkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "activitykit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "adattributionkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "alarmkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "app-clips": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "app-intents": {
-     "commit": "41c670c3101c238e9561aa064b71b552d9bdc282"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "app-store-optimization": {
-     "commit": "e1f82fa8bfdcf9a78a47277a4aa1cc11f7932a4d"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "app-store-review": {
-     "commit": "41c670c3101c238e9561aa064b71b552d9bdc282"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "apple-on-device-ai": {
-     "commit": "53cb9685df93da898e898fe564ee250bb2534403"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "appmigrationkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "audioaccessorykit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "authentication": {
      "commit": "942d416238a5e9e14358667878350dbdfdb1517f",
@@ -52,139 +52,139 @@
      ]
     },
     "avkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "background-processing": {
-     "commit": "6107008c951d52983f5c9dfdb64da2f9d097ec01"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "browserenginekit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "callkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "carplay": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "cloudkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "contacts-framework": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "core-bluetooth": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "core-data": {
-     "commit": "f3f0dfdfec3350473e948f64eee11eda80e61c36"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "core-motion": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "core-nfc": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "coreml": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "cryptokit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "cryptotokenkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "debugging-instruments": {
-     "commit": "06788100054b3d3d9d3046cd94bb49cd01fa92c0"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "device-integrity": {
-     "commit": "9ba7831eb354e358c153738cf3f819449dfe0c18"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "dockkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "energykit": {
-     "commit": "9ba7831eb354e358c153738cf3f819449dfe0c18"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "eventkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "financekit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "focus-engine": {
-     "commit": "e6266b86860438538d078b9695090d103ef9c089"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "gamekit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "healthkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "homekit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "ios-accessibility": {
-     "commit": "8c0f493e23214c1a867b59b11376ccdb2cc68880"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "ios-localization": {
-     "commit": "be105771f6a6ed4a03a6f7fbafe063cd4e6dfd20"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "ios-networking": {
-     "commit": "95e02a6784378dce14deec490c7cf9185698f280"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "ios-security": {
      "commit": "418f2ab00ed1d77d157f1b519ebdaca828628da9"
     },
     "ios-simulator": {
-     "commit": "2bd5fdb9c3bdfb3740736e356889375b8a88b477"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "mapkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "metrickit": {
-     "commit": "6e64f462bdae1c3f53851c53ecd4b0bbcc8458cb"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "metrickit-diagnostics": {
      "commit": "924a14db8f82ddf93845ea7c1c1a3529a98f117a"
     },
     "musickit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "natural-language": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "paperkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "passkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "pdfkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "pencilkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "permissionkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "photokit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "push-notifications": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "realitykit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "relevancekit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "scenekit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "sensorkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "shareplay-activities": {
      "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e",
@@ -194,88 +194,130 @@
      ]
     },
     "speech-recognition": {
-     "commit": "924a14db8f82ddf93845ea7c1c1a3529a98f117a"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "spritekit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "storekit": {
-     "commit": "b7d2a599e9b8901eea02b2d78432d44957cc675b"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-api-design-guidelines": {
-     "commit": "982d9a2c2664a8f5e3e18969034c7dbd8419c3fc"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-architecture": {
-     "commit": "2a19eaaf576f91d2d1ba188f76ac2044e81a0b4a"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-charts": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-codable": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-concurrency": {
-     "commit": "6d5befe7e6b4f9f016bc650e3046592d9df560b5"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-formatstyle": {
-     "commit": "8e1269760e6bc638a3a4d860a9e77fb4c55e3c8c"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-language": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-security": {
-     "commit": "942d416238a5e9e14358667878350dbdfdb1517f"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swift-testing": {
-     "commit": "7785fc69e2ba92476f81f6b358d02035e75eb466"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftdata": {
-     "commit": "dbeb7c94fb21bcfc844fff8f294b6541bd79d37a"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftlint": {
-     "commit": "ac15946545b378b565ae8f511d6daa7cd004b66a"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-animation": {
-     "commit": "152329d5ad6482eab5946f8038bd7f762876a69b"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-gestures": {
-     "commit": "adfb61088026afd135ff46cceca81f6b9b1c5136"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-layout-components": {
-     "commit": "b05571cda5d256a82c620783dffeb7b05344f3ce"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-liquid-glass": {
-     "commit": "06788100054b3d3d9d3046cd94bb49cd01fa92c0"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-navigation": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-patterns": {
-     "commit": "de149c086df106722f570c957afba0a531ed6870"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-performance": {
-     "commit": "fa6fea2cc03d50f191774fb484a7aab720cd107a"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-uikit-interop": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "swiftui-webkit": {
-     "commit": "0f4392175bcc54bf0846bb7f7d7e8962ea2b5b62"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "tabletopkit": {
-     "commit": "9f944cd584fd37ba146920e4299dc6768d5ddfc4"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "tipkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "vision-framework": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "weatherkit": {
-     "commit": "d8ecd0a42a260411da73f1f1ae5b8c693bb75d3e"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     },
     "widgetkit": {
-     "commit": "d29654090fb758d7b82ec025950ed2e9a01e41b9"
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "coreai": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "crashreportextension": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "evaluations": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "ios-ettrace-performance": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "ios-memgraph-analysis": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "media-device-routing": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "mediaintelligence": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "mediaintents": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "musicunderstanding": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "nowplaying": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "screencapturekit": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "suggestedactions": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "trustinsights": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
+    },
+    "usdkit": {
+     "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4"
     }
    }
   },

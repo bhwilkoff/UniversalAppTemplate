@@ -17,16 +17,18 @@ strategies.
 
 ### Pairing Through Registration
 
-The full lifecycle from discovery to audio switching registration:
+The container app owns AccessorySetupKit pairing and AudioAccessoryKit
+registration. Keep app-extension updates in separate types. Reserve an accessory before awaiting registration so activation and pairing events cannot register it twice. Remove the reservation on failure or unpairing.
 
 ```swift
 import AccessorySetupKit
 import AudioAccessoryKit
 import CoreBluetooth
 
-final class AudioAccessoryManager {
+@MainActor
+final class AudioAccessoryRegistrar {
     private let session = ASAccessorySession()
-    private var registeredDevice: AccessoryControlDevice?
+    private var registeredAccessories = Set<ASAccessory>()
 
     func start() {
         session.activate(on: .main) { [weak self] event in
@@ -45,27 +47,25 @@ final class AudioAccessoryManager {
             guard let accessory = event.accessory else { return }
             Task { await registerIfNeeded(accessory) }
         case .accessoryRemoved:
-            registeredDevice = nil
+            if let accessory = event.accessory {
+                registeredAccessories.remove(accessory)
+            }
         default:
             break
         }
     }
 
     private func registerIfNeeded(_ accessory: ASAccessory) async {
-        // Check if already registered
-        if let existing = try? AccessoryControlDevice.current(for: accessory) {
-            registeredDevice = existing
-            return
-        }
+        guard registeredAccessories.insert(accessory).inserted else { return }
 
         do {
-            let capabilities: AccessoryControlDevice.Capabilities = [
-                .audioSwitching,
-                .placement
-            ]
-            try await AccessoryControlDevice.register(accessory, capabilities)
-            registeredDevice = try AccessoryControlDevice.current(for: accessory)
+            let configuration = AccessoryControlDevice.Configuration(
+                devicePlacement: .offHead,
+                deviceCapabilities: [.audioSwitching, .placement]
+            )
+            try await AccessoryControlDevice.register(accessory, configuration)
         } catch {
+            registeredAccessories.remove(accessory)
             print("Registration failed: \(error)")
         }
     }
@@ -74,7 +74,7 @@ final class AudioAccessoryManager {
 
 ### Registration with Initial Configuration
 
-Provide full initial state immediately after registration:
+Provide full initial state in the registration configuration:
 
 ```swift
 func registerWithInitialState(
@@ -82,21 +82,19 @@ func registerWithInitialState(
     placement: AccessoryControlDevice.Placement,
     primarySource: Data?
 ) async throws {
-    let capabilities: AccessoryControlDevice.Capabilities = [
-        .audioSwitching,
-        .placement
-    ]
-    try await AccessoryControlDevice.register(accessory, capabilities)
-
-    let device = try AccessoryControlDevice.current(for: accessory)
-    var config = device.configuration
-    config.devicePlacement = placement
-    config.primaryAudioSourceDeviceIdentifier = primarySource
-    try await device.update(config)
+    let configuration = AccessoryControlDevice.Configuration(
+        devicePlacement: placement,
+        deviceCapabilities: [.audioSwitching, .placement],
+        primaryAudioSourceDeviceIdentifier: primarySource
+    )
+    try await AccessoryControlDevice.register(accessory, configuration)
 }
 ```
 
 ## Placement Monitoring
+
+Run placement updates from the app extension after the container app has
+registered the `.placement` capability.
 
 ### Placement State Machine
 
@@ -170,6 +168,7 @@ enum AccessoryHardwareType {
 Avoid rapid placement toggles from noisy sensor data:
 
 ```swift
+@MainActor
 final class DebouncedPlacementMonitor {
     private let accessory: ASAccessory
     private var pendingPlacement: AccessoryControlDevice.Placement?
@@ -211,6 +210,8 @@ final class DebouncedPlacementMonitor {
 ```
 
 ## Multi-Device Audio Source Management
+
+Run connected-source updates from the app extension after registration.
 
 ### Tracking Connected Bluetooth Sources
 
@@ -274,64 +275,41 @@ extension AudioSourceTracker {
 
 ## Error Recovery Patterns
 
-### Retry with Backoff
+### Error Disposition
 
-Handle transient failures during registration or updates:
+Classify the error before deciding whether another operation is safe:
+
+| Error | Disposition |
+|---|---|
+| `.accessoryNotCapable` | Remove or correct the unsupported capability; repeating the request cannot add hardware support. |
+| `.invalidRequest` | Correct the request parameters before constructing another request. |
+| `.invalidated` | Discard the device handle and notify the container app to re-evaluate registration where appropriate. |
+| `.unknown` | Log and surface or propagate the failure; do not assume it is transient. |
+| `@unknown default` | Preserve the error and fail safely until its semantics are known. |
+
+Only retry when independent evidence identifies a transient external condition;
+the framework error cases themselves do not document one.
+
+### Invalidation Recovery
+
+When an app-extension update sees invalidation, discard that device handle and
+notify the container app to re-evaluate whether registration is appropriate:
 
 ```swift
-func registerWithRetry(
-    _ accessory: ASAccessory,
-    capabilities: AccessoryControlDevice.Capabilities,
-    maxAttempts: Int = 3
-) async throws {
-    var lastError: Error?
-
-    for attempt in 0..<maxAttempts {
-        do {
-            try await AccessoryControlDevice.register(accessory, capabilities)
-            return
-        } catch let error as AccessoryControlDevice.Error {
-            lastError = error
-
-            switch error {
-            case .accessoryNotCapable:
-                // Hardware limitation, do not retry
-                throw error
-            case .invalidRequest:
-                // Bad parameters, do not retry
-                throw error
-            case .invalidated, .unknown:
-                // Potentially transient, retry with backoff
-                let delay = Duration.seconds(pow(2.0, Double(attempt)))
-                try await Task.sleep(for: delay)
-            @unknown default:
-                throw error
-            }
-        }
-    }
-
-    if let lastError { throw lastError }
+enum AudioAccessoryUpdateRecovery {
+    case needsContainerRegistrationEvaluation(ASAccessory)
 }
-```
 
-### Re-Registration on Invalidation
-
-Automatically re-register when the device is invalidated:
-
-```swift
-func updateWithReregistration(
+func updateOrRequestRegistration(
     accessory: ASAccessory,
-    capabilities: AccessoryControlDevice.Capabilities,
     config: AccessoryControlDevice.Configuration
-) async throws {
+) async throws -> AudioAccessoryUpdateRecovery? {
     do {
         let device = try AccessoryControlDevice.current(for: accessory)
         try await device.update(config)
+        return nil
     } catch AccessoryControlDevice.Error.invalidated {
-        // Re-register then apply configuration
-        try await AccessoryControlDevice.register(accessory, capabilities)
-        let device = try AccessoryControlDevice.current(for: accessory)
-        try await device.update(config)
+        return .needsContainerRegistrationEvaluation(accessory)
     }
 }
 ```
@@ -348,6 +326,7 @@ import AccessorySetupKit
 import AudioAccessoryKit
 import CoreBluetooth
 
+@MainActor
 final class AccessorySetupCoordinator {
     private let session = ASAccessorySession()
     private var pendingAccessory: ASAccessory?
@@ -387,13 +366,13 @@ final class AccessorySetupCoordinator {
     }
 
     private func registerAudioFeatures(_ accessory: ASAccessory) async {
-        let capabilities: AccessoryControlDevice.Capabilities = [
-            .audioSwitching,
-            .placement
-        ]
+        let configuration = AccessoryControlDevice.Configuration(
+            devicePlacement: .offHead,
+            deviceCapabilities: [.audioSwitching, .placement]
+        )
 
         do {
-            try await AccessoryControlDevice.register(accessory, capabilities)
+            try await AccessoryControlDevice.register(accessory, configuration)
         } catch {
             print("Audio registration failed: \(error)")
         }
@@ -411,10 +390,6 @@ extension AccessorySetupCoordinator {
     func restoreRegistrations() {
         for accessory in session.accessories {
             Task {
-                // Check if already registered
-                if let _ = try? AccessoryControlDevice.current(for: accessory) {
-                    return  // Already registered
-                }
                 await registerAudioFeatures(accessory)
             }
         }
@@ -426,7 +401,7 @@ extension AccessorySetupCoordinator {
 
 ### Observable Audio Accessory State
 
-Expose accessory state to SwiftUI views using Observation:
+Expose app-extension accessory state to SwiftUI views using Observation:
 
 ```swift
 import AudioAccessoryKit
@@ -434,22 +409,15 @@ import AccessorySetupKit
 import Observation
 
 @Observable
-final class AudioAccessoryState {
-    private(set) var isRegistered = false
+final class AudioAccessoryExtensionState {
     private(set) var placement: AccessoryControlDevice.Placement?
     private(set) var hasPrimarySource = false
     private(set) var hasSecondarySource = false
 
     private var accessory: ASAccessory?
 
-    func register(_ accessory: ASAccessory) async throws {
-        let capabilities: AccessoryControlDevice.Capabilities = [
-            .audioSwitching,
-            .placement
-        ]
-        try await AccessoryControlDevice.register(accessory, capabilities)
+    func bind(to accessory: ASAccessory) {
         self.accessory = accessory
-        isRegistered = true
         refreshState()
     }
 
@@ -485,13 +453,11 @@ Use the observable state in a SwiftUI view:
 import SwiftUI
 
 struct AudioAccessoryView: View {
-    @State private var state = AudioAccessoryState()
+    @State private var state = AudioAccessoryExtensionState()
 
     var body: some View {
         List {
             Section("Status") {
-                LabeledContent("Registered", value: state.isRegistered ? "Yes" : "No")
-
                 if let placement = state.placement {
                     LabeledContent("Placement", value: placementLabel(placement))
                 }

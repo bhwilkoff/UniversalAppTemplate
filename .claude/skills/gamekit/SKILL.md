@@ -1,13 +1,13 @@
 ---
 name: gamekit
-description: "Integrate Game Center features using GameKit. Use when authenticating players with GKLocalPlayer, submitting scores to leaderboards, unlocking achievements, implementing real-time or turn-based multiplayer matchmaking, showing the Game Center access point or dashboard, or adding challenges and friend invitations to iOS games."
+description: "Integrate Game Center features using GameKit. Use when authenticating GKLocalPlayer, checking player restrictions, submitting leaderboard scores, reporting achievements, implementing real-time or turn-based matchmaking, handling GKMatch data, showing the Game Center dashboard or access point, adding challenges and friend invitations, saving game data, or verifying player identity on a server."
 ---
 
 # GameKit
 
-Integrate Game Center features into iOS 26+ games using GameKit and Swift 6.3.
-Provides player authentication, leaderboards, achievements, multiplayer
-matchmaking, access point, dashboard, challenges, and saved games.
+Use GameKit for Game Center authentication, competition, matchmaking, social
+surfaces, and saved-game handoffs; keep rendering, board logic, and full
+SharePlay group-activity design in their owning framework skills.
 
 ## Contents
 
@@ -71,67 +71,44 @@ For server-side identity verification, see [references/gamekit-patterns.md](refe
 tapped, it opens the Game Center dashboard. Configure it after authentication.
 
 ```swift
+@MainActor
 func configureAccessPoint() {
     GKAccessPoint.shared.location = .topLeading
-    GKAccessPoint.shared.showHighlights = true
     GKAccessPoint.shared.isActive = true
 }
 ```
 
-Hide the access point during gameplay and show it on menu screens:
-
-```swift
-GKAccessPoint.shared.isActive = false  // Hide during active gameplay
-GKAccessPoint.shared.isActive = true   // Show on pause or menu
-```
-
-Open the dashboard to a specific state programmatically:
-
-```swift
-// Open directly to a leaderboard
-GKAccessPoint.shared.trigger(
-    leaderboardID: "com.mygame.highscores",
-    playerScope: .global,
-    timeScope: .allTime
-) { }
-
-// Open directly to achievements
-GKAccessPoint.shared.trigger(state: .achievements) { }
-```
+Set `isActive` to `false` during gameplay and restore it in the menu.
+Remove `showHighlights` when migrating to iOS 26.
 
 ## Dashboard
 
-Present the Game Center dashboard using `GKGameCenterViewController`. The
-presenting object must conform to `GKGameCenterControllerDelegate`.
+On iOS 26+, use `GKAccessPoint` for both the dashboard and direct navigation.
+The dashboard, state and leaderboard triggers take completion handlers.
+The challenge triggers also support `await`. GameKit handles presentation
+and dismissal, so remove the old `GKGameCenterViewController` delegate.
 
 ```swift
-final class GameViewController: UIViewController, GKGameCenterControllerDelegate {
+@MainActor
+func showDashboard() {
+    guard GKLocalPlayer.local.isAuthenticated else { return }
+    GKAccessPoint.shared.trigger { }
+}
 
-    func showDashboard() {
-        let vc = GKGameCenterViewController(state: .dashboard)
-        vc.gameCenterDelegate = self
-        present(vc, animated: true)
-    }
-
-    func showLeaderboard(_ leaderboardID: String) {
-        let vc = GKGameCenterViewController(
-            leaderboardID: leaderboardID,
-            playerScope: .global,
-            timeScope: .allTime
-        )
-        vc.gameCenterDelegate = self
-        present(vc, animated: true)
-    }
-
-    func gameCenterViewControllerDidFinish(
-        _ gameCenterViewController: GKGameCenterViewController
-    ) {
-        gameCenterViewController.dismiss(animated: true)
-    }
+@MainActor
+func showLeaderboard(_ id: String) {
+    guard GKLocalPlayer.local.isAuthenticated else { return }
+    GKAccessPoint.shared.trigger(
+        leaderboardID: id,
+        playerScope: .global,
+        timeScope: .allTime
+    ) { }
 }
 ```
 
-Dashboard states: `.dashboard`, `.leaderboards`, `.achievements`, `.localPlayerProfile`.
+Use `trigger(state: .achievements)` with a completion handler for the
+achievements page. For challenge invitations, see
+[Challenge Handling](references/gamekit-patterns.md#challenge-handling).
 
 ## Leaderboards
 
@@ -155,6 +132,8 @@ func submitScore(_ score: Int, leaderboardIDs: [String]) async throws {
 
 ### Loading Entries
 
+Pass an `NSRange` with a 1-based `location` and a `length` between 1 and 100.
+
 ```swift
 func loadTopScores(
     leaderboardID: String,
@@ -165,10 +144,11 @@ func loadTopScores(
     )
     guard let leaderboard = leaderboards.first else { return (nil, []) }
 
+    let clampedLength = min(max(count, 1), 100)
     let (localEntry, entries, _) = try await leaderboard.loadEntries(
         for: .global,
         timeScope: .allTime,
-        range: 1...count
+        range: NSRange(location: 1, length: clampedLength)
     )
     return (localEntry, entries)
 }
@@ -185,20 +165,19 @@ identifier, point value, and localized title/description.
 
 ### Reporting Progress
 
-Set `percentComplete` from 0.0 to 100.0. GameKit only accepts increases;
-setting a lower value than previously reported has no effect.
+Set `percentComplete` from `0...100`. The property type is `Double`, but Apple requires an integer value. GameKit only accepts increases.
 
 ```swift
-func reportAchievement(identifier: String, percentComplete: Double) async throws {
+func reportAchievement(identifier: String, percentComplete: Int) async throws {
     let achievement = GKAchievement(identifier: identifier)
-    achievement.percentComplete = percentComplete
+    achievement.percentComplete = Double(min(max(percentComplete, 0), 100))
     achievement.showsCompletionBanner = true
     try await GKAchievement.report([achievement])
 }
 
 // Unlock an achievement completely
 func unlockAchievement(_ identifier: String) async throws {
-    try await reportAchievement(identifier: identifier, percentComplete: 100.0)
+    try await reportAchievement(identifier: identifier, percentComplete: 100)
 }
 ```
 
@@ -206,7 +185,7 @@ func unlockAchievement(_ identifier: String) async throws {
 
 ```swift
 func loadPlayerAchievements() async throws -> [GKAchievement] {
-    try await GKAchievement.loadAchievements() ?? []
+    try await GKAchievement.loadAchievements()
 }
 ```
 
@@ -221,7 +200,7 @@ simultaneous gameplay. Players exchange data directly through `GKMatch`.
 
 ### Matchmaking with GameKit UI
 
-Use `GKMatchmakerViewController` for the standard matchmaking interface:
+On iOS, `GKMatchmakerViewController` includes the SharePlay button for inviting players. Use SharePlay for voice chat. `GKVoiceChat` has been unsupported since iOS 18.
 
 ```swift
 func presentMatchmaker() {
@@ -246,8 +225,8 @@ extension GameViewController: GKMatchmakerViewControllerDelegate {
         _ viewController: GKMatchmakerViewController,
         didFind match: GKMatch
     ) {
-        viewController.dismiss(animated: true)
         match.delegate = self
+        viewController.dismiss(animated: true)
         startGame(with: match)
     }
 
@@ -297,12 +276,7 @@ extension GameViewController: GKMatchDelegate {
 }
 ```
 
-Data modes: `.reliable` (TCP-like, ordered, guaranteed) and `.unreliable`
-(UDP-like, faster, no guarantee). Use `.reliable` for critical game state and
-`.unreliable` for frequent position updates. Register the local player as a
-listener (`GKLocalPlayer.local.register(self)`) to receive invitations through
-`GKInviteEventListener`. For programmatic matchmaking and custom match UI, see
-[references/gamekit-patterns.md](references/gamekit-patterns.md).
+Data modes: `.reliable` sends until delivery succeeds or the connection times out; `.unreliable` sends once and may arrive out of order. Use `.reliable` for critical state and `.unreliable` for small, time-sensitive updates. Treat received match data as untrusted input. Register the local player as a listener (`GKLocalPlayer.local.register(self)`) to receive invitations. For programmatic matchmaking and custom match UI, see [references/gamekit-patterns.md](references/gamekit-patterns.md).
 
 ## Turn-Based Multiplayer
 
@@ -331,7 +305,7 @@ func endTurn(match: GKTurnBasedMatch, gameState: GameState) async throws {
 
     // Build next participants list: remaining active players
     let nextParticipants = match.participants.filter {
-        $0.matchOutcome == .none && $0 != match.currentParticipant
+        $0.status != .done && $0 != match.currentParticipant
     }
 
     try await match.endTurn(
@@ -357,12 +331,12 @@ func endMatch(_ match: GKTurnBasedMatch, winnerIndex: Int, data: Data) async thr
 
 ### Listening for Turn Events
 
-Register as a listener and implement `GKTurnBasedEventListener`:
+Register as a listener. Prefer `GKLocalPlayerListener` when one object handles multiple Game Center event categories.
 
 ```swift
 GKLocalPlayer.local.register(self)
 
-extension GameViewController: GKTurnBasedEventListener {
+extension GameViewController: GKLocalPlayerListener {
     func player(_ player: GKPlayer, receivedTurnEventFor match: GKTurnBasedMatch,
                 didBecomeActive: Bool) {
         // Load match data and update UI
@@ -377,8 +351,7 @@ extension GameViewController: GKTurnBasedEventListener {
 
 ### Match Data Size
 
-`matchDataMaximumSize` is 64 KB. Store larger state externally and keep only
-references in match data.
+Check the match object's `matchDataMaximumSize` before ending a turn. Store larger state externally and keep only compact references in match data.
 
 ## Common Mistakes
 
@@ -476,22 +449,21 @@ func returnToMenu() {
 - [ ] Game Center capability added in Xcode signing settings
 - [ ] Leaderboards and achievements configured in App Store Connect
 - [ ] Access point configured and toggled appropriately during gameplay
-- [ ] `GKGameCenterControllerDelegate` dismisses dashboard in `gameCenterViewControllerDidFinish`
+- [ ] `GKAccessPoint` opens the intended dashboard page or configured challenge
 - [ ] Match delegate set immediately when match is found
 - [ ] `finishMatchmaking(for:)` called for programmatic matches; `disconnect()` and nil delegate on exit
-- [ ] Turn-based match data stays under 64 KB
+- [ ] Turn-based match data stays under `match.matchDataMaximumSize`
 - [ ] Turn-based participants have outcomes set before `endMatchInTurn`
-- [ ] Invitation listener registered with `GKLocalPlayer.local.register(_:)`
+- [ ] Invitation or turn listener registered with `GKLocalPlayer.local.register(_:)`
 - [ ] Data mode chosen appropriately: `.reliable` for state, `.unreliable` for frequent updates
-- [ ] `NSMicrophoneUsageDescription` set if using voice chat
 - [ ] Error handling for all async GameKit calls
 
 ## References
 
-- See [references/gamekit-patterns.md](references/gamekit-patterns.md) for voice chat, saved games, custom match
-  UI, leaderboard images, challenge handling, and rule-based matchmaking.
+- See [references/gamekit-patterns.md](references/gamekit-patterns.md) for identity verification, SharePlay invitations and voice migration, saved games, custom match UI, leaderboard images, challenge handling, and rule-based matchmaking.
 - [GameKit documentation](https://sosumi.ai/documentation/gamekit)
 - [GKLocalPlayer](https://sosumi.ai/documentation/gamekit/gklocalplayer)
+- [Challenge definitions](https://sosumi.ai/documentation/gamekit/gkchallengedefinition)
 - [GKAccessPoint](https://sosumi.ai/documentation/gamekit/gkaccesspoint)
 - [GKLeaderboard](https://sosumi.ai/documentation/gamekit/gkleaderboard)
 - [GKAchievement](https://sosumi.ai/documentation/gamekit/gkachievement)

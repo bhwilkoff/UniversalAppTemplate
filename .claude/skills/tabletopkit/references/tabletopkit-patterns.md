@@ -4,6 +4,14 @@ Overflow reference for the `tabletopkit` skill. Contains advanced patterns for
 observer implementation, custom actions, dice physics, card layouts, network
 coordination, and full game architecture examples.
 
+Availability notes:
+- Core TabletopKit APIs are visionOS 2.0+.
+- `TabletopInteraction.Configuration` is visionOS 2.2+.
+- `CustomAction`, `CustomEquipmentState`, `TableSetup.register(action:)`, and
+  direct custom-action dispatch are visionOS 26.0+.
+- Apple's dice, card-overlap, and group-gameplay sample projects referenced by
+  these patterns use visionOS 26.0+ / Xcode 26.0+ APIs.
+
 ## Contents
 
 - [Observer Patterns](#observer-patterns)
@@ -22,8 +30,8 @@ coordination, and full game architecture examples.
 ### Implementing TabletopGame.Observer
 
 The observer receives callbacks when actions are validated, pending, confirmed,
-rolled back, or cancelled. Use `actionWasConfirmed` as the primary hook for
-updating game-specific state.
+rolled back, discarded, or cancelled. Use `actionWasConfirmed` as the primary
+hook for updating game-specific state.
 
 ```swift
 import TabletopKit
@@ -77,6 +85,11 @@ class GameObserver: TabletopGame.Observer {
         // Arbiter rejected the action. Revert optimistic UI.
     }
 
+    func actionWasDiscarded(_ action: some TabletopAction) {
+        // visionOS 26.0+: local action could not be enqueued.
+        // Reconcile UI that expected the action to become pending.
+    }
+
     func actionWasCancelled(_ action: some TabletopAction,
                             reason: TabletopGame.ActionCancellationReason) {
         switch reason {
@@ -128,20 +141,23 @@ game.removeObserver(observer)
 
 ## Custom Action Patterns
 
+`CustomAction` and `CustomEquipmentState` are visionOS 26.0+. Stored properties
+on both types must be `BitwiseCopyable` so `TableSetup.register(action:)` and
+`TableSetup.add(equipment:)` accept them. Register every custom action type on
+`TableSetup`. Create `TabletopGame` on the main actor before multiplayer sync. Keep
+`validate(snapshot:)` and `apply(table:)` deterministic using only the supplied
+snapshot or table state and the fields stored on the action. TabletopKit
+provides `CustomAction.init?(from:)` as a protocol extension to unwrap actions
+in observer callbacks.
+
 ### Defining a Custom Action
 
-Custom actions modify `TableState` directly and support validation. They are
-serialized across the network automatically.
+Custom actions modify `TableState` directly and support validation. TabletopKit
+syncs the resulting actions across the network.
 
 ```swift
 struct FlipAllCards: CustomAction {
     let targetFaceUp: Bool
-
-    init?(from action: some TabletopAction) {
-        // Decode from the generic action's context
-        let raw = action.context
-        self.targetFaceUp = (raw & 1) == 1
-    }
 
     func validate(snapshot: TableSnapshot) -> Bool {
         // Ensure there are cards to flip
@@ -164,20 +180,22 @@ struct FlipAllCards: CustomAction {
 ### Dispatching Custom Actions
 
 ```swift
-// Register during setup
 setup.register(action: FlipAllCards.self)
+setup.register(action: DecrementHealth.self)
+let game = TabletopGame(tableSetup: setup)
 
-// Dispatch during gameplay
-let flipAction = TabletopAction.customAction(
-    FlipAllCards(targetFaceUp: true),
-    context: 1  // encode targetFaceUp as context
-)
-game.addAction(flipAction)
+game.addAction(FlipAllCards(targetFaceUp: true))
 ```
+
+Pass a custom action directly to `game.addAction(_:)` or
+`interaction.addAction(_:)`. Use
+`game.addAction(.customAction(FlipAllCards(targetFaceUp: true), context: 1))`
+when attaching a `UInt64` context tag.
 
 ### Custom Action with Equipment State Mutation
 
-For actions that modify equipment with `CustomEquipmentState`:
+For actions that modify equipment with `CustomEquipmentState` (visionOS 26.0+),
+keep all stored state fields `BitwiseCopyable`.
 
 ```swift
 struct PlayerState: CustomEquipmentState {
@@ -188,11 +206,6 @@ struct PlayerState: CustomEquipmentState {
 
 struct DecrementHealth: CustomAction {
     let playerID: EquipmentIdentifier
-
-    init?(from action: some TabletopAction) {
-        guard let moveAction = action as? UpdateEquipmentAction else { return nil }
-        self.playerID = moveAction.equipmentID
-    }
 
     func validate(snapshot: TableSnapshot) -> Bool {
         guard let (_, state) = snapshot.equipment(
@@ -211,6 +224,12 @@ struct DecrementHealth: CustomAction {
 ```
 
 ## Dice Simulation
+
+These dice patterns follow Apple's visionOS 26.0+ dice sample. The underlying
+`TossableRepresentation`, toss interaction, and `RawValueState` APIs are part of
+TabletopKit. `onTossStart(interaction:outcomes:)`,
+`TabletopInteraction.TossOutcome`, and `TossableRepresentation.face(for:)` are
+visionOS 26.0+; gate them before back-deploying.
 
 ### Tossable Representations and Face Mapping
 
@@ -358,6 +377,9 @@ func updateScore(for dice: [GameDie]) {
 
 ## Card and Tile Layouts
 
+The planar layout APIs are visionOS 2.0+. Apple's advanced physical card
+overlap sample uses visionOS 26.0+ / Xcode 26.0+ material.
+
 ### Stacked Card Layout
 
 Use `planarStacked` for neat card piles:
@@ -438,6 +460,11 @@ func layoutChildren(for snapshot: TableSnapshot,
 ```
 
 ## Interaction Delegate Patterns
+
+Use `interaction.value.gesture` for gesture-specific state. Avoid deprecated
+`gesturePhase`. Use `interaction.setConfiguration(_:)` with
+`TabletopInteraction.Configuration` on visionOS 2.2+ instead of deprecated
+`setAllowedDestinations(_:)` or `value.allowedDestinations`.
 
 ### Accepting and Rejecting Interactions
 
@@ -592,74 +619,26 @@ class Game {
 
 ## Network and Multiplayer Coordination
 
+For FaceTime play, pass the `GroupSession` to `TabletopGame.coordinateWithSession(_:)` on visionOS 2.0+. TabletopKit handles synchronization. A separate Game Center match requires an explicit transport integration.
+
 ### Custom Network Coordinator
 
-For non-GroupActivities multiplayer (e.g., local network), implement
-`TabletopNetworkSessionCoordinator`:
+For a custom transport, implement `TabletopNetworkSessionCoordinator`. Make `Peer` conform to `Hashable` and `Identifiable` with a stable `UUID` identifier.
 
-```swift
-class LocalNetworkCoordinator: TabletopNetworkSessionCoordinator {
-    typealias Peer = NetworkPeer
-    typealias NetworkSession = TabletopNetworkSession<LocalNetworkCoordinator>
+1. Attach the coordinator with `game.attachNetworkCoordinator(_:)`. Store the `TabletopNetworkSession` supplied to `coordinateWithSession(_:)` before starting or joining a game.
+2. Map transport connections to `addPeer(_:)` and disconnections to `removePeer(_:)`. TabletopKit calls `peerJoinedGame(_:)` and `peerLeftGame(_:)` when participation changes. Use those callbacks to update the player list.
+3. Implement both `sendMessage(_:to:completion:)` and `sendMessageUnreliably(_:to:completion:)` with `completion: @escaping (TabletopSendMessageResult) -> Void`. Complete each send once with `.success` or `.failure` according to the transport result.
+4. Pass reliable packets to `processIncomingMessage(_:from:)`. On visionOS 26.0+, pass unreliable packets to `processIncomingUnreliableMessage(_:from:)`. Gate the latter with `if #available(visionOS 26.0, *)` for earlier targets.
 
-    var networkSession: NetworkSession?
-
-    func coordinateWithSession(_ session: NetworkSession) {
-        self.networkSession = session
-    }
-
-    func sendMessage(_ data: Data,
-                     to peers: Set<NetworkPeer>,
-                     completion: (TabletopSendMessageResult) -> Void) {
-        // Send via your transport layer
-        completion(.success)
-    }
-
-    func sendMessageUnreliably(_ data: Data,
-                                to peers: Set<NetworkPeer>,
-                                completion: (TabletopSendMessageResult) -> Void) {
-        // Send without delivery guarantee
-        completion(.success)
-    }
-
-    func peerJoinedGame(_ peerID: NetworkPeer.ID) {
-        networkSession?.addPeer(/* peer */)
-    }
-
-    func peerLeftGame(_ peerID: NetworkPeer.ID) {
-        networkSession?.removePeer(/* peer */)
-    }
-}
-```
+The protocol makes no main-actor delivery guarantee. Serialize access to coordinator state and keep the non-`Sendable` session and completion closures on their owning executor. Send independent values such as peer IDs to the main actor for UI updates.
 
 ### Arbiter Role
 
-In multiplayer, one device acts as the arbiter (source of truth). The arbiter
-validates actions and resolves conflicts.
-
-```swift
-// Become the arbiter
-networkSession.becomeArbiter()
-
-// Or follow another peer as arbiter
-networkSession.followArbiter(hostPeer)
-```
+The player who calls `start()` becomes the arbiter and orders actions for everyone. To transfer the role, call `becomeArbiter()` on the new host and `followArbiter(_:)` with that host's peer on the other participants.
 
 ### Handling Network Lifecycle
 
-```swift
-// Start hosting
-networkSession.start()
-
-// Join an existing session
-networkSession.join()
-
-// Leave gracefully
-networkSession.leave()
-
-// Terminate the session (arbiter only)
-networkSession.terminate()
-```
+Set up the initial table before `start()` shares its state with connected peers. Use `join()` for an existing game, `leave()` to exit, and `terminate()` to end the game. Detach the coordinator with `game.detachNetworkCoordinator()` when closing the table.
 
 ## State Bookmarks and Undo
 
@@ -688,12 +667,18 @@ if let lastBookmark = game.bookmarks.last {
 
 ```swift
 func stateDidResetToBookmark(_ bookmarkID: StateBookmarkIdentifier) {
-    // Refresh all UI state from the current snapshot
+    // This callback is the completion/reconciliation point for the jump.
     game.withCurrentSnapshot { snapshot in
         refreshUI(from: snapshot)
+        validateRestoredTurnInvariant(snapshot)
     }
 }
 ```
+
+Do not inspect the snapshot immediately after `jumpToBookmark` or blindly issue
+another jump when local UI disagrees. Wait for this ordered callback, then
+rebuild local UI from its snapshot. Keep confirm, rollback, and discard handling
+in the main [Observer Patterns](#observer-patterns) implementation.
 
 ## Score Tracking
 

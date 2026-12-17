@@ -1,13 +1,14 @@
 # App Intents Advanced Reference
 
 Extended App Intents patterns beyond the basics covered in the main skill.
-Covers @Parameter variants, EntityPropertyQuery, assistant schemas, focus
+Covers `@Parameter` variants, EntityPropertyQuery, assistant schemas, focus
 filters, SiriKit migration, error handling, confirmation flows, authentication,
 URL-representable types, and Spotlight indexing.
 
 ## Contents
 
-- [@Parameter Initializer Variants](#parameter-initializer-variants)
+- [`@Parameter Initializer Variants`](#parameter-initializer-variants)
+- [Dependent Options and Intentional Defaults](#dependent-options-and-intentional-defaults)
 - [EntityPropertyQuery (Filter and Sort)](#entitypropertyquery-filter-and-sort)
 - [Assistant Schemas (iOS 18+)](#assistant-schemas-ios-18)
 - [Focus Filter Intents](#focus-filter-intents)
@@ -15,14 +16,14 @@ URL-representable types, and Spotlight indexing.
 - [Error Handling and Dialog](#error-handling-and-dialog)
 - [Confirmation Flows](#confirmation-flows)
 - [Authentication Policies](#authentication-policies)
-- [URLRepresentableIntent / Entity / Enum (iOS 18+)](#urlrepresentableintent-entity-enum-ios-18)
+- [URLRepresentableIntent / Entity / Enum (iOS 18+)](#urlrepresentableintent--entity--enum-ios-18)
 - [IndexedEntity for Spotlight (iOS 18+)](#indexedentity-for-spotlight-ios-18)
-- [@ComputedProperty(indexingKey:) for Spotlight (iOS 26+)](#computedpropertyindexingkey-for-spotlight-ios-26)
-- [Onscreen Content for Siri (iOS 26+)](#onscreen-content-for-siri-ios-26)
+- [`@ComputedProperty(indexingKey:) for Spotlight (iOS 26+)`](#computedpropertyindexingkey-for-spotlight-ios-26)
+- [Onscreen Content for Siri](#onscreen-content-for-siri)
 - [Parameter Summary Builder](#parameter-summary-builder)
 - [Core Spotlight Direct Usage](#core-spotlight-direct-usage)
 
-## @Parameter Initializer Variants
+## `@Parameter` Initializer Variants
 
 ### 1. Basic (String, Bool, URL, Date)
 
@@ -43,8 +44,8 @@ var url: URL?
 ### 2. Numeric with Range and Control Style
 
 ```swift
-@Parameter(title: "Volume", controlStyle: .slider, inclusiveRange: (0, 100))
-var volume: Int
+@Parameter(title: "Volume", controlStyle: .slider, inclusiveRange: (0.0, 100.0))
+var volume: Double
 
 @Parameter(title: "Rating", controlStyle: .stepper, inclusiveRange: (1, 5))
 var rating: Int
@@ -53,7 +54,8 @@ var rating: Int
 var temperature: Double
 ```
 
-Control styles: `.field` (default text field), `.slider`, `.stepper`.
+Numeric controls default to `.stepper`. `Int` supports `.stepper` and `.field`;
+`Double` also supports `.slider`.
 
 ### 3. With Options Provider (Dynamic List)
 
@@ -94,27 +96,41 @@ var contact: ContactEntity
 
 ### 6. Entity Parameter with Query
 
-Specify a custom query for entity resolution:
+Specify one custom query for entity resolution when the entity's `defaultQuery`
+is not the right search behavior:
 
 ```swift
-@Parameter(title: "Trail", query: [TrailStringQuery(), TrailPropertyQuery()])
+@Parameter(title: "Trail", query: TrailStringQuery())
 var trail: TrailEntity
 ```
 
-### 7. Array Parameters with Size Constraints
+### 7. Array Parameters
+
+Use the current iOS 18+ `size:` overload when the system UI should enforce a
+fixed or bounded number of entity values:
 
 ```swift
-// Fixed size
-@Parameter(title: "Items", size: 3)
-var items: [ItemEntity]
-
-// Per-widget-family size
-@Parameter(
-    title: "Items",
-    size: [.systemSmall: 1, .systemMedium: 3, .systemLarge: 6]
-)
+@Parameter(title: "Items", size: .init(exactly: 3))
 var items: [ItemEntity]
 ```
+
+Apple deprecated the original iOS 17 entity-array `size:` overloads, then added
+replacement overloads in iOS 18. Do not treat the argument itself as deprecated.
+Use `IntentCollectionSize(min:max:)` for a range, or omit `size:` only when the
+system UI should allow an unconstrained array.
+
+Validate the count again in `perform()` at the execution boundary:
+
+```swift
+guard items.count == 3 else {
+    throw $items.needsValueError("Choose exactly three items.")
+}
+```
+
+Apple references:
+
+- [Current entity-array initializer with `size:` (iOS 18+)](https://sosumi.ai/documentation/appintents/intentparameter/init(title:description:default:size:inputconnectionbehavior:)-7i2i4)
+- [`IntentCollectionSize`](https://sosumi.ai/documentation/appintents/intentcollectionsize)
 
 ### 8. File Parameters
 
@@ -180,109 +196,220 @@ func perform() async throws -> some IntentResult {
 }
 ```
 
-## EntityPropertyQuery (Filter and Sort)
+## Dependent Options and Intentional Defaults
 
-The most powerful query variant. Declare filterable properties and sortable
-fields for structured Siri and Shortcuts queries.
+Use `@IntentParameterDependency` when an upstream intent parameter changes the
+valid options for another parameter. It is available in iOS 17+ for
+`DynamicOptionsProvider` implementations, including the `EntityQuery` family.
 
 ```swift
-struct TrailPropertyQuery: EntityPropertyQuery {
-    static var properties = QueryProperties {
-        Property(\TrailEntity.$name) {
-            ContainsComparator()
-            EqualToComparator()
+struct ConfigureProjectWidget: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Project"
+
+    @Parameter(title: "Workspace")
+    var workspace: WorkspaceEntity?
+
+    @Parameter(title: "Project")
+    var project: ProjectEntity?
+}
+
+struct ProjectQuery: EntityQuery {
+    @IntentParameterDependency<ConfigureProjectWidget>(\.$workspace)
+    private var configuration
+
+    func entities(for identifiers: [ProjectEntity.ID]) async throws -> [ProjectEntity] {
+        try await ProjectStore.shared.projects(identifiedBy: identifiers)
+            .map(ProjectEntity.init)
+    }
+
+    func suggestedEntities() async throws -> [ProjectEntity] {
+        guard let workspaceID = configuration?.workspace.id else {
+            return []
         }
-        Property(\TrailEntity.$trailLength) {
-            GreaterThanComparator()
-            LessThanComparator()
-            EqualToComparator()
+        return try await ProjectStore.shared.projects(in: workspaceID)
+            .map(ProjectEntity.init)
+    }
+
+    func defaultResult() async -> ProjectEntity? {
+        guard let workspaceID = configuration?.workspace.id else {
+            return nil
+        }
+        return try? await ProjectStore.shared.recentProject(in: workspaceID)
+            .map(ProjectEntity.init)
+    }
+}
+```
+
+Handle a missing projection while the person is choosing a workspace.
+Return no suggestions and no default unless choices are valid across
+workspaces. Once `configuration` exists, its projected `workspace` is
+already unwrapped, so read `configuration?.workspace.id`. A dependency
+can also read several upstream parameters.
+
+`EntityQuery` inherits `defaultResult()` through `DynamicOptionsProvider`. Implement
+it only when the app has a stable, helpful default such as a current workspace or a
+recent project. Do not silently choose the first fetched entity merely to avoid an
+unconfigured parameter.
+
+Apple references:
+
+- [`IntentParameterDependency`](https://sosumi.ai/documentation/appintents/intentparameterdependency)
+- [`DynamicOptionsProvider`](https://sosumi.ai/documentation/appintents/dynamicoptionsprovider)
+
+## EntityPropertyQuery (Filter and Sort)
+
+For structured Siri and Shortcuts searches, declare the filters and sort
+keys the app supports. This example assumes `TrailStore` is an actor and
+`TrailEntity` exposes `name` and `trailLength` as `@Property` values.
+
+```swift
+enum TrailComparator: Sendable {
+    case nameContains(String)
+    case nameEquals(String)
+    case lengthGreaterThan(Measurement<UnitLength>)
+    case lengthLessThan(Measurement<UnitLength>)
+    case lengthEquals(Measurement<UnitLength>)
+}
+
+struct TrailPropertyQuery: EntityPropertyQuery {
+    typealias ComparatorMappingType = TrailComparator
+
+    static var properties: QueryProperties {
+        QueryProperties {
+            Property(\TrailEntity.$name) {
+                ContainsComparator { TrailComparator.nameContains($0) }
+                EqualToComparator { TrailComparator.nameEquals($0) }
+            }
+            Property(\TrailEntity.$trailLength) {
+                GreaterThanComparator { TrailComparator.lengthGreaterThan($0) }
+                LessThanComparator { TrailComparator.lengthLessThan($0) }
+                EqualToComparator { TrailComparator.lengthEquals($0) }
+            }
         }
     }
 
-    static var sortingOptions = SortingOptions {
-        SortableBy(\TrailEntity.$name)
-        SortableBy(\TrailEntity.$trailLength)
+    static var sortingOptions: SortingOptions {
+        SortingOptions {
+            SortableBy(\TrailEntity.$name)
+            SortableBy(\TrailEntity.$trailLength)
+        }
     }
 
     func entities(
-        matching comparators: [EntityQueryComparator],
+        matching comparators: [TrailComparator],
         mode: ComparatorMode,
         sortedBy: [EntityQuerySort<TrailEntity>],
         limit: Int?
     ) async throws -> [TrailEntity] {
-        var results = TrailStore.shared.allTrails.map { TrailEntity(from: $0) }
+        var results = await TrailStore.shared.allTrails.map { TrailEntity(from: $0) }
 
-        for comparator in comparators {
-            switch comparator {
-            case let comparator as ContainsComparator<String>:
-                results = results.filter { $0.name.localizedCaseInsensitiveContains(comparator.value) }
-            case let comparator as GreaterThanComparator<Measurement<UnitLength>>:
-                results = results.filter { $0.trailLength > comparator.value }
-            default:
-                break
+        results = results.filter { trail in
+            let matches = comparators.map { comparator in
+                switch comparator {
+                case .nameContains(let value):
+                    trail.name.localizedCaseInsensitiveContains(value)
+                case .nameEquals(let value):
+                    trail.name.localizedStandardCompare(value) == .orderedSame
+                case .lengthGreaterThan(let value):
+                    trail.trailLength > value
+                case .lengthLessThan(let value):
+                    trail.trailLength < value
+                case .lengthEquals(let value):
+                    trail.trailLength == value
+                }
+            }
+            guard !matches.isEmpty else { return true }
+            return mode == .and ? matches.allSatisfy { $0 } : matches.contains(true)
+        }
+
+        if !sortedBy.isEmpty {
+            results.sort { lhs, rhs in
+                for sort in sortedBy {
+                    let comparison: ComparisonResult
+                    switch sort.by {
+                    case \TrailEntity.$name:
+                        comparison = lhs.name.localizedStandardCompare(rhs.name)
+                    case \TrailEntity.$trailLength:
+                        if lhs.trailLength < rhs.trailLength {
+                            comparison = .orderedAscending
+                        } else if lhs.trailLength > rhs.trailLength {
+                            comparison = .orderedDescending
+                        } else {
+                            comparison = .orderedSame
+                        }
+                    default:
+                        comparison = .orderedSame
+                    }
+                    if comparison != .orderedSame {
+                        return sort.order == .ascending
+                            ? comparison == .orderedAscending
+                            : comparison == .orderedDescending
+                    }
+                }
+                return false
             }
         }
 
         if let limit {
-            results = Array(results.prefix(limit))
+            results = Array(results.prefix(max(0, limit)))
         }
 
         return results
     }
 
     func entities(for identifiers: [Trail.ID]) async throws -> [TrailEntity] {
-        TrailStore.shared.allTrails
+        await TrailStore.shared.allTrails
             .filter { identifiers.contains($0.id) }
             .map { TrailEntity(from: $0) }
     }
 
     func suggestedEntities() async throws -> [TrailEntity] {
-        TrailStore.shared.featured.map { TrailEntity(from: $0) }
+        await TrailStore.shared.featured.map { TrailEntity(from: $0) }
     }
 }
 ```
+
+Map filters to the app’s `ComparatorMappingType`. Apply every
+[sort descriptor](https://sosumi.ai/documentation/appintents/entityquerysort)
+in the requested order, using the projected keys from `sortingOptions`.
+Only then apply `limit`. Otherwise “three shortest trails” returns the
+first three in storage order. For large collections, push all three
+operations into the store query.
 
 ### Available comparators
 
 | Comparator | Supported Types |
 |---|---|
-| `EqualToComparator` | All comparable types |
-| `NotEqualToComparator` | All comparable types |
-| `ContainsComparator` | `String` |
+| `EqualToComparator` | Equatable properties |
+| `NotEqualToComparator` | Equatable properties |
+| `ContainsComparator` | Sequence properties |
 | `HasPrefixComparator` | `String` |
 | `HasSuffixComparator` | `String` |
-| `GreaterThanComparator` | Numeric, `Date`, `Measurement` |
-| `LessThanComparator` | Numeric, `Date`, `Measurement` |
-| `GreaterThanOrEqualToComparator` | Numeric, `Date`, `Measurement` |
-| `LessThanOrEqualToComparator` | Numeric, `Date`, `Measurement` |
-| `IsBetweenComparator` | Numeric, `Date`, `Measurement` |
+| `GreaterThanComparator` | Comparable properties |
+| `LessThanComparator` | Comparable properties |
+| `GreaterThanOrEqualToComparator` | Comparable properties |
+| `LessThanOrEqualToComparator` | Comparable properties |
+| `IsBetweenComparator` | Comparable properties supported by Shortcuts |
 
 ## Assistant Schemas (iOS 18+)
 
-Assistant schemas define domain-specific intents that Apple Intelligence
-understands natively. Annotate conforming types with schema macros.
+App schemas define domain-specific intents, entities, and enums that Apple
+Intelligence and Siri understand natively. Annotate conforming types with schema
+macros.
 
 ### Declaration
 
 ```swift
-// PREFERRED: Newer macro (iOS 18+)
-@AppIntent(schema: .photos.openAsset)
-struct OpenPhotoIntent: AppIntent { ... }
+@available(iOS 27.0, *)
+@AppIntent(schema: .system.open)
+struct OpenPhotoIntent: OpenIntent {
+    static let isAssistantOnly = false
 
-// ALSO VALID: @AssistantIntent(schema:) still works but @AppIntent(schema:) is preferred
-@AssistantIntent(schema: .photos.openAsset)
-struct OpenPhotoIntent: AppIntent { ... }
-
-// CORRECT: Using preferred macro
-@AppIntent(schema: .photos.openAsset)
-struct OpenPhotoIntent: AppIntent {
-    static var title: LocalizedStringResource = "Open Photo"
-
-    @Parameter(title: "Asset")
+    @Parameter(title: "Photo")
     var target: PhotoEntity
 
     func perform() async throws -> some IntentResult {
-        PhotoViewer.shared.open(target.id)
+        await PhotoViewer.shared.open(target.id)
         return .result()
     }
 }
@@ -291,7 +418,7 @@ struct OpenPhotoIntent: AppIntent {
 struct PhotoEntity: AppEntity {
     var id: String
     static let defaultQuery = PhotoQuery()
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Photo"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Photo"
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(name)")
     }
@@ -301,8 +428,8 @@ struct PhotoEntity: AppEntity {
 @AppEnum(schema: .photos.assetType)
 enum PhotoType: String, AppEnum {
     case photo, video, livePhoto
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Photo Type"
-    static var caseDisplayRepresentations: [PhotoType: DisplayRepresentation] = [
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Photo Type"
+    static let caseDisplayRepresentations: [PhotoType: DisplayRepresentation] = [
         .photo: "Photo",
         .video: "Video",
         .livePhoto: "Live Photo"
@@ -310,38 +437,30 @@ enum PhotoType: String, AppEnum {
 }
 ```
 
-### Domain catalog (14+ domains)
+Avoid the deprecated `@AssistantIntent(schema:)`, `@AssistantEntity(schema:)`,
+and `@AssistantEnum(schema:)` macros in new code. On iOS 27+, `.photos.openAsset`
+is deprecated in favor of `.system.open`, and existing `.photos.asset` entities
+must adopt newly added schema properties behind an availability check.
 
-| Domain | Example Intents | Example Entities |
-|---|---|---|
-| `.books` | openBook, createBookmark | book, audiobook |
-| `.browser` | openTab, createBookmark, searchWeb | tab, bookmark, window |
-| `.camera` | capturePhoto, captureVideo | -- |
-| `.reader` | openDocument, goToPage | document, page |
-| `.files` | openFile, createFile | file |
-| `.assistant` | activate | -- |
-| `.journal` | createEntry, openEntry | entry |
-| `.mail` | openMailbox, sendDraft | account, draft, mailbox, message |
-| `.photos` | openAsset, createAlbum, searchAssets | album, asset, recognizedPerson |
-| `.presentation` | openDocument, addSlide | document, slide, template |
-| `.spreadsheet` | openDocument, addSheet | document, sheet, template |
-| `.system` | search | -- |
-| `.whiteboard` | openBoard, createItem | board, item |
-| `.wordProcessor` | openDocument, addPage | document, page, template |
-| `.visualIntelligence` | semanticContentSearch | -- |
+### Domain catalog
+
+Use Xcode completion and [App schema domains](https://sosumi.ai/documentation/appintents/app-schema-domains)
+for exact schema requirements. Apple groups these domains into three surfaces.
+
+- Target **primary domains** for Apple Intelligence and Siri across Audio,
+  Calendar, Camera, Clock, Mail, Maps, Messages, Notes, Phone, Photos,
+  Reminders, System and in-app search (plus Video in iOS 27.3+).
+- Target **single-purpose domains** for Assistant (side-button conversational
+  app launch in Japan) and Visual intelligence.
+- Target **Shortcuts-specific domains** for Books, Browser, Files, Journaling,
+  Presentation, Reader, Spreadsheet, Whiteboard, and Word processor.
 
 ### isAssistantOnly
 
-Control whether a schema-conforming type is exclusive to Apple Intelligence or
-also available through other system surfaces:
-
-```swift
-@AppIntent(schema: .photos.openAsset)
-struct OpenPhotoIntent: AppIntent {
-    static var isAssistantOnly: Bool { false }  // Also available in Shortcuts
-    // ...
-}
-```
+Set `isAssistantOnly` to `true` to limit a schema-conforming intent to
+assistant experiences. The photo example uses `false` so other system
+surfaces can also offer the action. Its `PhotoQuery` and main-actor
+`PhotoViewer` belong to the app.
 
 ## Focus Filter Intents
 
@@ -349,8 +468,8 @@ Customize app behavior when a Focus mode activates.
 
 ```swift
 struct WorkFocusFilter: SetFocusFilterIntent {
-    static var title: LocalizedStringResource = "Work Focus"
-    static var description = IntentDescription("Configure app for work mode.")
+    static let title: LocalizedStringResource = "Work Focus"
+    static let description: IntentDescription? = IntentDescription("Configure app for work mode.")
 
     @Parameter(title: "Show Only Work Projects", default: true)
     var workOnly: Bool
@@ -362,6 +481,7 @@ struct WorkFocusFilter: SetFocusFilterIntent {
         "Work Mode"
     }
 
+    @MainActor
     func perform() async throws -> some IntentResult {
         AppSettings.shared.workModeEnabled = workOnly
         AppSettings.shared.notificationsMuted = muteNotifications
@@ -372,10 +492,14 @@ struct WorkFocusFilter: SetFocusFilterIntent {
 
 ### Access current focus filter
 
+Read `current` from an `async` context on the concrete `SetFocusFilterIntent` type with `try await`.
+
 ```swift
-let currentFilter = try? SetFocusFilterIntent.current
-if let workFilter = currentFilter as? WorkFocusFilter {
-    // Apply work-mode behavior
+@MainActor
+func applyCurrentWorkFocusFilter() async throws {
+    let workFilter = try await WorkFocusFilter.current
+    AppSettings.shared.workModeEnabled = workFilter.workOnly
+    AppSettings.shared.notificationsMuted = workFilter.muteNotifications
 }
 ```
 
@@ -399,9 +523,9 @@ existing user shortcuts and donations.
 ```swift
 struct OrderSoupIntent: CustomIntentMigratedAppIntent {
     // Map to the old SiriKit intent class name -- must match exactly
-    static var intentClassName: String = "OrderSoupIntent"
+    static let intentClassName: String = "OrderSoupIntent"
 
-    static var title: LocalizedStringResource = "Order Soup"
+    static let title: LocalizedStringResource = "Order Soup"
 
     @Parameter(title: "Soup")
     var soup: SoupEntity
@@ -410,7 +534,7 @@ struct OrderSoupIntent: CustomIntentMigratedAppIntent {
     var quantity: Int
 
     func perform() async throws -> some IntentResult {
-        let order = try await OrderService.shared.place(
+        try await OrderService.shared.place(
             soup: soup.id,
             quantity: quantity
         )
@@ -430,18 +554,20 @@ struct OrderSoupIntent: CustomIntentMigratedAppIntent {
 
 ### DeprecatedAppIntent (versioning within AppIntents)
 
-Replace an old `AppIntent` with a newer version:
+Keep the old intent’s parameters and `perform()` working for saved shortcuts.
+Add [`DeprecatedAppIntent`](https://sosumi.ai/documentation/appintents/deprecatedappintent)
+to point people to its replacement. Use a computed property because
+`IntentDeprecation` is not `Sendable` in Swift 6.
 
 ```swift
-struct OldSearchIntent: DeprecatedAppIntent {
-    typealias ReplacementIntent = NewSearchIntent
-    static var deprecation: IntentDeprecation {
-        .init(message: "Use the new search intent.")
+extension OldSearchIntent: DeprecatedAppIntent {
+    static var deprecation: IntentDeprecation<NewSearchIntent> {
+        .init(message: "Use the new search intent.", replacedBy: NewSearchIntent.self)
     }
-    static var title: LocalizedStringResource = "Search (Deprecated)"
-    func perform() async throws -> some IntentResult { .result() }
 }
 ```
+
+When there is no replacement, return `IntentDeprecation<Never>(message:)`.
 
 ## Error Handling and Dialog
 
@@ -450,18 +576,15 @@ struct OldSearchIntent: DeprecatedAppIntent {
 ```swift
 func perform() async throws -> some IntentResult {
     guard await PermissionManager.hasPhotoAccess else {
-        throw PermissionRequired(
-            "Photo library access is required.",
-            recoverySuggestion: "Grant access in Settings > Privacy."
-        )
+        throw AppIntentError.PermissionRequired.photos
     }
 
     guard let item = try await fetchItem() else {
-        throw Unrecoverable("The item no longer exists.")
+        throw AppIntentError.Unrecoverable.entityNotFound
     }
 
     guard !requiresManualSetup else {
-        throw UserActionRequired("Open the app to complete setup.")
+        throw AppIntentError.UserActionRequired.accountSetup
     }
 
     return .result()
@@ -470,9 +593,9 @@ func perform() async throws -> some IntentResult {
 
 | Error Type | When to Use |
 |---|---|
-| `PermissionRequired` | Missing OS-level permission |
-| `Unrecoverable` | Fatal -- intent cannot proceed |
-| `UserActionRequired` | User must act in the app |
+| `AppIntentError.PermissionRequired` | Missing OS-level permission |
+| `AppIntentError.Unrecoverable` | Fatal state with no immediate remedy |
+| `AppIntentError.UserActionRequired` | User must sign in, confirm, or set up an account |
 
 ### Parameter-level errors
 
@@ -588,40 +711,18 @@ Custom:
 
 ## Authentication Policies
 
-Control when device authentication is required:
+Choose [`authenticationPolicy`](https://sosumi.ai/documentation/appintents/intentauthenticationpolicy)
+based on the action and the data it needs.
 
-```swift
-struct TransferMoneyIntent: AppIntent {
-    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
-    static var title: LocalizedStringResource = "Transfer Money"
-
-    func perform() async throws -> some IntentResult {
-        // Device must be unlocked before this runs
-        return .result()
-    }
-}
-```
-
-| Policy | Behavior |
+| Policy | When the system runs the intent |
 |---|---|
-| `.alwaysAllowed` | No authentication required |
-| `.requiresAuthentication` | Device must be unlocked |
-| `.requiresLocalDeviceAuthentication` | Face ID / Touch ID required |
+| `.alwaysAllowed` (default) | Even on a locked device |
+| `.requiresAuthentication` | Either the originating or executing device must be unlocked. An unlocked Apple Watch can satisfy this for a locked iPhone. |
+| `.requiresLocalDeviceAuthentication` | The executing device itself must be unlocked. Use this for files or Keychain items unavailable while locked. |
 
-```swift
-// WRONG: Sensitive action without authentication
-struct DeleteAccountIntent: AppIntent {
-    // Missing authenticationPolicy -- runs on locked device
-    func perform() async throws -> some IntentResult { ... }
-}
-
-// CORRECT: Require authentication for sensitive actions
-struct DeleteAccountIntent: AppIntent {
-    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
-    static var title: LocalizedStringResource = "Delete Account"
-    func perform() async throws -> some IntentResult { ... }
-}
-```
+Neither authentication policy requires a specific biometric method.
+For destructive actions, also verify the account has permission and
+call `requestConfirmation` before making the change.
 
 ## URLRepresentableIntent / Entity / Enum (iOS 18+)
 
@@ -629,9 +730,13 @@ Represent intents, entities, and enums as URLs for deep linking.
 
 ### URLRepresentableIntent
 
+Pair [`URLRepresentableIntent`](https://sosumi.ai/documentation/appintents/urlrepresentableintent)
+with `OpenIntent` to send a universal link to the app’s URL handler.
+Omit `perform()` when opening the content is the entire action.
+
 ```swift
-struct OpenRecipeIntent: URLRepresentableIntent {
-    static var title: LocalizedStringResource = "Open Recipe"
+struct OpenRecipeIntent: OpenIntent, URLRepresentableIntent {
+    static let title: LocalizedStringResource = "Open Recipe"
 
     @Parameter(title: "Recipe")
     var target: RecipeEntity
@@ -640,16 +745,8 @@ struct OpenRecipeIntent: URLRepresentableIntent {
         Summary("Open \(\.$target)")
     }
 
-    func perform() async throws -> some IntentResult & OpensIntent {
-        return .result()
-    }
-}
-
-extension OpenRecipeIntent {
-    static var urlRepresentation: some URLRepresentation {
-        URLRepresentation {
-            "https://myapp.com/recipes/\(\.$target)"
-        }
+    static var urlRepresentation: URLRepresentation {
+        "https://myapp.com/recipes/\(\.$target)"
     }
 }
 ```
@@ -657,13 +754,9 @@ extension OpenRecipeIntent {
 ### URLRepresentableEntity
 
 ```swift
-struct RecipeEntity: URLRepresentableEntity {
-    // ... standard AppEntity members ...
-
-    static var urlRepresentation: some URLRepresentation {
-        URLRepresentation {
-            "https://myapp.com/recipes/\(\.id)"
-        }
+extension RecipeEntity: URLRepresentableEntity {
+    static var urlRepresentation: URLRepresentation {
+        "https://myapp.com/recipes/\(.id)"
     }
 }
 ```
@@ -671,18 +764,14 @@ struct RecipeEntity: URLRepresentableEntity {
 ### URLRepresentableEnum
 
 ```swift
-enum RecipeCategory: String, URLRepresentableEnum {
-    case breakfast, lunch, dinner
-
-    static var urlRepresentation: some URLRepresentation {
-        URLRepresentation {
-            "https://myapp.com/category/\(\.self)"
-        }
+extension RecipeCategory: URLRepresentableEnum {
+    static var urlRepresentation: URLRepresentation {
+        "https://myapp.com/category/\(.rawValue)"
     }
-
-    // ... standard AppEnum members ...
 }
 ```
+
+Use an associated domain and universal links. Custom schemes are unsupported.
 
 ## IndexedEntity for Spotlight (iOS 18+)
 
@@ -691,7 +780,7 @@ Conform to `IndexedEntity` to make entities searchable in Spotlight.
 ```swift
 struct ArticleEntity: IndexedEntity {
     static let defaultQuery = ArticleQuery()
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Article"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Article"
 
     var id: String
 
@@ -705,15 +794,29 @@ struct ArticleEntity: IndexedEntity {
         DisplayRepresentation(title: "\(title)", subtitle: "\(author)")
     }
 
-    // Custom attribute set for improved search accuracy
-    var attributeSet: CSSearchableItemAttributeSet? {
-        let attrs = CSSearchableItemAttributeSet(contentType: .text)
-        attrs.title = title
+    // Start with defaultAttributeSet to keep displayRepresentation metadata
+    var attributeSet: CSSearchableItemAttributeSet {
+        let attrs = defaultAttributeSet
         attrs.authorNames = [author]
         return attrs
     }
 }
 ```
+
+After creating entities, add instances to a named Spotlight index:
+
+```swift
+try await CSSearchableIndex(name: "Articles").indexAppEntities(articleEntities)
+```
+
+If you return a fresh `CSSearchableItemAttributeSet` from `attributeSet`, add
+the contents of `defaultAttributeSet` yourself when you still need the title,
+subtitle, or image from `displayRepresentation`.
+
+If your app already creates `CSSearchableItem` values, call
+`associateAppEntity(_:priority:)` on the item's attribute set and provide an
+`OpenIntent` for the entity type so Spotlight results can open the right app
+content.
 
 ### Hide specific entities from Spotlight UI
 
@@ -725,30 +828,31 @@ extension ArticleEntity {
 }
 ```
 
-## @ComputedProperty(indexingKey:) for Spotlight (iOS 26+)
+## `@ComputedProperty(indexingKey:)` for Spotlight (iOS 26+)
 
-Use indexing keys on `@Property` and `@ComputedProperty` for structured Spotlight
-metadata without manual `CSSearchableItemAttributeSet` configuration.
+Use indexing keys on `@Property` and `@ComputedProperty` for structured
+Spotlight metadata. The value is a Swift key path into
+`CSSearchableItemAttributeSet`.
 
 ```swift
 struct RecipeEntity: IndexedEntity {
     static let defaultQuery = RecipeQuery()
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Recipe"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Recipe"
 
     var id: String
 
-    @Property(title: "Name", indexingKey: .title)
+    @Property(title: "Name", indexingKey: \.title)
     var name: String
 
     @Property(title: "Cuisine")
     var cuisine: String
 
-    @ComputedProperty(indexingKey: .description)
+    @ComputedProperty(indexingKey: \.contentDescription)
     var summary: String {
         "\(name) -- \(cuisine) cuisine"
     }
 
-    @ComputedProperty(indexingKey: .thumbnailURL)
+    @ComputedProperty(indexingKey: \.thumbnailURL)
     var imageURL: URL? {
         URL(string: "https://myapp.com/images/\(id).jpg")
     }
@@ -760,21 +864,21 @@ struct RecipeEntity: IndexedEntity {
 ```
 
 ```swift
-// WRONG: Manual attributeSet when indexing keys are available (iOS 26+)
+// Avoid duplicating a wrapped property's indexing key in attributeSet
 struct RecipeEntity: IndexedEntity {
-    @Property(title: "Name")
+    @Property(title: "Name", indexingKey: \.title)
     var name: String
 
-    var attributeSet: CSSearchableItemAttributeSet? {
+    var attributeSet: CSSearchableItemAttributeSet {
         let attrs = CSSearchableItemAttributeSet(contentType: .text)
-        attrs.title = name  // Redundant on iOS 26
+        attrs.title = name  // Redundant: @Property already supplies this key
         return attrs
     }
 }
 
-// CORRECT: Use indexingKey for structured metadata (iOS 26+)
+// Prefer indexingKey for metadata already exposed on the entity
 struct RecipeEntity: IndexedEntity {
-    @Property(title: "Name", indexingKey: .title)
+    @Property(title: "Name", indexingKey: \.title)
     var name: String
 }
 ```
@@ -783,31 +887,36 @@ struct RecipeEntity: IndexedEntity {
 
 | Key | Property Type | Purpose |
 |---|---|---|
-| `.title` | `String` | Primary searchable title |
-| `.description` | `String` | Detailed description |
-| `.thumbnailURL` | `URL?` | Thumbnail image |
-| `.keywords` | `[String]` | Additional search terms |
-| `.contentURL` | `URL?` | Content location |
+| `\.title` | `String` | Primary searchable title |
+| `\.contentDescription` | `String` | Detailed description |
+| `\.thumbnailURL` | `URL?` | Thumbnail image |
+| `\.keywords` | `[String]` | Additional search terms |
+| `\.contentURL` | `URL?` | Content location |
 
-## Onscreen Content for Siri (iOS 26+)
+## Onscreen Content for Siri
 
-Make onscreen content available to Siri and Apple Intelligence without an
-assistant schema:
+Associate the visible item with an [`EntityIdentifier`](https://sosumi.ai/documentation/appintents/entityidentifier).
+The [SwiftUI modifier](https://sosumi.ai/documentation/swiftui/view/appentityidentifier(_:))
+is available on iOS 18.4+. Give it one stable entity per view. Keep the
+entity’s query able to resolve the ID after navigation or relaunch.
 
 ```swift
-struct ArticleEntity: AppEntity, Transferable {
-    // Standard AppEntity conformance...
+import AppIntents
+import SwiftUI
 
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .article)
+struct PhotoTitle: View {
+    let photo: PhotoEntity
+
+    var body: some View {
+        Text(photo.name)
+            .appEntityIdentifier(EntityIdentifier(for: PhotoEntity.self, identifier: photo.id))
     }
 }
-
-// In your view controller or SwiftUI view:
-let activity = NSUserActivity(activityType: "com.myapp.article")
-activity.appEntityIdentifier = AppEntityIdentifier(article)
-// Set as current activity
 ```
+
+For a user activity, set `activity.appEntityIdentifier` to the same
+`EntityIdentifier`. Add `Transferable` only when the app needs to share an
+actual representation, such as a file.
 
 ## Parameter Summary Builder
 
@@ -816,7 +925,7 @@ summaries that change based on parameter values:
 
 ```swift
 struct ConfigureWidgetIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Configure Widget"
+    static let title: LocalizedStringResource = "Configure Widget"
 
     @Parameter(title: "Style")
     var style: WidgetStyle
@@ -869,14 +978,15 @@ static var parameterSummary: some ParameterSummary {
 Use Core Spotlight directly when you need full control over indexing without
 adopting App Intents, or when targeting iOS versions before IndexedEntity
 (pre-iOS 18). For apps already using App Intents, prefer `IndexedEntity`
-(iOS 18+) or `@ComputedProperty(indexingKey:)` (iOS 26+) instead.
+(iOS 18+) plus `@Property(indexingKey:)` / `@ComputedProperty(indexingKey:)`
+(iOS 26+) where possible.
 
 ### When to Use Core Spotlight Directly vs IndexedEntity
 
 | Approach | When to Use |
 |---|---|
 | `IndexedEntity` (iOS 18+) | App already uses App Intents; entities are also Siri/Shortcuts-visible |
-| `@ComputedProperty(indexingKey:)` (iOS 26+) | Cleaner metadata mapping without manual `CSSearchableItemAttributeSet` |
+| `@ComputedProperty(indexingKey:)` (iOS 26+) | Adds derived metadata to an `IndexedEntity` |
 | Core Spotlight directly | No App Intents adoption; pre-iOS 18 targets; standalone indexing; fine-grained control over expiration, domain grouping, or batch operations |
 
 ### CSSearchableItem and CSSearchableItemAttributeSet
@@ -912,7 +1022,7 @@ func makeSearchableItem(
         domainIdentifier: "com.myapp.recipes",
         attributeSet: attributes
     )
-    // Items expire after 30 days by default; customize if needed
+    // Set an expiration date when the default automatic expiration is wrong
     item.expirationDate = Date.now.addingTimeInterval(60 * 60 * 24 * 90)
     return item
 }
@@ -920,9 +1030,9 @@ func makeSearchableItem(
 
 ### CSSearchableIndex — Indexing and Deletion
 
-Use `CSSearchableIndex` to add, update, and remove items. The `default()`
-index works for most apps. Use a named index with a protection class for
-sensitive content.
+Use `CSSearchableIndex` to add, update, and remove items. Use a named index in
+production, and add a protection class when indexing sensitive content. Reserve
+`default()` for prototyping and testing.
 
 Docs: [CSSearchableIndex](https://sosumi.ai/documentation/corespotlight/cssearchableindex)
 
@@ -931,26 +1041,30 @@ import CoreSpotlight
 
 // Index a single item (add or update)
 func indexItem(_ item: CSSearchableItem) async throws {
-    try await CSSearchableIndex.default().indexSearchableItems([item])
+    let index = CSSearchableIndex(name: "recipes")
+    try await index.indexSearchableItems([item])
 }
 
 // Delete specific items by identifier
 func deleteItems(identifiers: [String]) async throws {
-    try await CSSearchableIndex.default().deleteSearchableItems(
+    let index = CSSearchableIndex(name: "recipes")
+    try await index.deleteSearchableItems(
         withIdentifiers: identifiers
     )
 }
 
 // Delete all items in a domain (e.g., after user deletes a category)
 func deleteItemsInDomain(_ domain: String) async throws {
-    try await CSSearchableIndex.default().deleteSearchableItems(
+    let index = CSSearchableIndex(name: "recipes")
+    try await index.deleteSearchableItems(
         withDomainIdentifiers: [domain]
     )
 }
 
 // Delete everything (e.g., on logout)
 func deleteAllItems() async throws {
-    try await CSSearchableIndex.default().deleteAllSearchableItems()
+    let index = CSSearchableIndex(name: "recipes")
+    try await index.deleteAllSearchableItems()
 }
 ```
 
@@ -987,8 +1101,10 @@ func batchIndexWithState(_ recipes: [Recipe]) async throws {
     let index = CSSearchableIndex(name: "recipes")
 
     // Check where we left off
-    let lastState = try await index.fetchLastClientState()
-    let startOffset = lastState.flatMap { Int(String(data: $0, encoding: .utf8) ?? "") } ?? 0
+    let lastState = try? await index.fetchLastClientState()
+    let startOffset = lastState
+        .flatMap { String(data: $0, encoding: .utf8) }
+        .flatMap(Int.init) ?? 0
 
     let batchSize = 100
     for batch in stride(from: startOffset, to: recipes.count, by: batchSize) {

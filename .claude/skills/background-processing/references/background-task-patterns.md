@@ -18,7 +18,10 @@ SwiftUI integration patterns.
 ### Simulating Task Launches in Xcode
 
 Use the LLDB console to trigger tasks instantly during development. The app must
-be running in the debugger with a breakpoint hit or paused.
+be running on a device in the debugger with a breakpoint hit or paused.
+
+These are Apple-documented private functions for development only. Do not
+include references to them in App Store-submitted code.
 
 ```swift
 e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.example.app.refresh"]
@@ -54,10 +57,13 @@ BGTaskScheduler.shared.getPendingTaskRequests { requests in
 |---|---|---|
 | Task never fires | Identifier not in Info.plist | Add to `BGTaskSchedulerPermittedIdentifiers` |
 | Task never fires | Background modes not enabled | Enable `fetch` and/or `processing` in capabilities |
-| Task never fires on device | Device in Low Power Mode | Low Power Mode suppresses background tasks |
+| Task never fires on device | Background App Refresh disabled or Low Power Mode active | Check `UIApplication.shared.backgroundRefreshStatus`; Low Power Mode reduces background runtime |
 | `.notPermitted` error | Identifier mismatch | Verify exact string match between code and plist |
-| `.unavailable` error | Running in extension | BGTaskScheduler not available in app extensions |
-| `.tooManyPendingTaskRequests` | Over 10 pending refresh or 1 processing per identifier | Cancel old requests before submitting new ones |
+| `.unavailable` error | Running in extension | Check the extension type and background refresh settings. Some extensions can submit requests, but only the host handles launches |
+| `.tooManyPendingTaskRequests` | More than 1 refresh task or 10 processing tasks scheduled in total | Cancel old requests before submitting new ones |
+
+Submitting an unexecuted task request with the same identifier replaces the
+previous request.
 
 ## Advanced BGProcessingTask Patterns
 
@@ -67,62 +73,34 @@ Use `requiresExternalPower` and `requiresNetworkConnectivity` to ensure the
 system only launches your task when conditions are met:
 
 ```swift
-func scheduleSyncTask() {
-    let request = BGProcessingTaskRequest(
-        identifier: "com.example.app.full-sync"
-    )
-    // Only run when charging and connected to network
+nonisolated func scheduleSyncTask(earliest: Date) async throws {
+    let request = BGProcessingTaskRequest(identifier: "com.example.app.full-sync")
     request.requiresExternalPower = true
     request.requiresNetworkConnectivity = true
-    // Don't run before 2 AM
-    var components = DateComponents()
-    components.hour = 2
-    if let twoAM = Calendar.current.nextDate(
-        after: Date(),
-        matching: components,
-        matchingPolicy: .nextTime
-    ) {
-        request.earliestBeginDate = twoAM
-    }
-
-    do {
-        try BGTaskScheduler.shared.submit(request)
-    } catch {
-        print("Failed to schedule sync: \(error)")
-    }
+    request.earliestBeginDate = earliest
+    try await submitBackgroundRequest(request)
 }
 ```
 
 ### Incremental Work with Checkpointing
 
-Design tasks to save progress so they can resume if terminated:
+Use the submission and completion helpers from the main skill. Pass a
+stable list of item identifiers. Persist each successful migration and its
+checkpoint in the same transaction or make replay idempotent.
 
 ```swift
-func handleMigration(task: BGProcessingTask) {
-    let work = Task {
-        let lastProcessed = UserDefaults.standard.integer(
-            forKey: "migrationLastIndex"
-        )
-        let items = try await loadItems()
-
-        for (index, item) in items.dropFirst(lastProcessed).enumerated() {
+@MainActor
+func handleMigration(
+    task: BGProcessingTask,
+    remainingIDs: [String],
+    migrateAndCheckpoint: @escaping @Sendable (String) async throws -> Void
+) {
+    runBackgroundTask(task, operation: { _ in
+        for id in remainingIDs {
             try Task.checkCancellation()
-            try await migrate(item)
-            // Checkpoint progress
-            UserDefaults.standard.set(
-                lastProcessed + index + 1,
-                forKey: "migrationLastIndex"
-            )
+            try await migrateAndCheckpoint(id)
         }
-
-        task.setTaskCompleted(success: true)
-    }
-
-    task.expirationHandler = {
-        work.cancel()
-        // Progress is saved -- next launch picks up where we left off
-        task.setTaskCompleted(success: false)
-    }
+    })
 }
 ```
 
@@ -266,17 +244,25 @@ The `content-available: 1` flag is required. You can include custom data:
 **Do not** include `alert`, `badge`, or `sound` if you only want a silent push.
 Including visual notification keys changes the push behavior.
 
+Send background notification requests with APNs headers:
+
+```http
+apns-push-type: background
+apns-priority: 5
+```
+
 ### Rate Limiting
 
 Apple throttles background push delivery. Guidelines:
 
-- System limits to a few pushes per hour per app
-- If the user force-quits the app, background pushes stop entirely until next
-  manual launch
-- High-priority pushes (`apns-priority: 10`) are delivered immediately but must
-  only be used when the notification triggers user-visible content
-- Low-priority pushes (`apns-priority: 5`) are batched and delivered
-  opportunistically
+- Delivery is low priority and not guaranteed.
+- Do not send more than two or three background notifications per hour.
+- The system may hold only the newest background notification and discard older
+  held notifications.
+- If the user force-quits the app, background pushes stop until the next manual
+  launch.
+- Use `apns-priority: 5`; high-priority pushes are for user-visible
+  notifications, not silent refresh.
 
 ### Handling Push with Async Work
 
@@ -321,35 +307,24 @@ budget.
 
 ## SwiftUI BackgroundTask Modifier
 
-SwiftUI provides a `.backgroundTask` modifier as an alternative to manual
-`BGTaskScheduler` registration:
-
-```swift
-@main
-struct MyApp: App {
-    var body: some Scene {
-        WindowGroup { ContentView() }
-            .backgroundTask(.appRefresh("com.example.app.refresh")) {
-                await refreshFeed()
-                // Schedule the next one
-                scheduleAppRefresh()
-            }
-    }
-}
-```
-
-This is a convenience wrapper. Under the hood it registers with
-`BGTaskScheduler`. You still need the Info.plist identifiers and background
-modes.
+A SwiftUI scene can own a refresh identifier with
+`.backgroundTask(.appRefresh("com.example.app.refresh")) { ... }`.
+Do not also register that identifier with `BGTaskScheduler`. Schedule
+the first refresh separately, submit the next request in the async
+handler, and propagate cancellation into the operation. SwiftUI owns
+completion when the closure returns. Keep the plist identifier and
+Background Modes capability in either approach.
 
 ## BGContinuedProcessingTask — Extended Patterns
 
 ### Checking Supported Resources
 
-Before requesting GPU or other resources, verify the device supports them:
+Before requesting GPU or other resources, verify the device supports them and
+enable Background GPU Access
+(`com.apple.developer.background-tasks.continued-processing.gpu`) for GPU work:
 
 ```swift
-let supported = BGTaskScheduler.shared.supportedResources
+let supported = BGTaskScheduler.supportedResources
 if supported.contains(.gpu) {
     request.requiredResources = .gpu
 }
@@ -370,16 +345,9 @@ is waiting). Use `.queue` for work that can start whenever the system allows.
 
 ### Cancellation by the User
 
-The system shows a Live Activity for continued processing tasks. The user can
-cancel the task from there. Handle this in your expiration handler:
-
-```swift
-task.expirationHandler = {
-    // Clean up partial work
-    cleanupPartialExport()
-    task.setTaskCompleted(success: false)
-}
-```
+The user can cancel from the system Live Activity. In `expirationHandler`,
+cancel the running task. Its cancellation path cleans up partial output
+and reports failure once, as in `startContinuedExport`.
 
 ### Progress Reporting
 

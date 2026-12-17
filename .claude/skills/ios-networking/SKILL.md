@@ -1,14 +1,13 @@
 ---
 name: ios-networking
-description: "Build, review, or improve networking code in iOS/macOS apps using URLSession with async/await, structured concurrency, and modern Swift patterns. Use when working with REST APIs, downloading files, uploading data, WebSocket connections, pagination, retry logic, request middleware, caching, background transfers, or network reachability monitoring. Also use when handling HTTP requests, API clients, network error handling, or data fetching in Swift apps."
+description: "Build and review networking code in Apple apps with URLSession, Network.framework, and Swift concurrency. Use when writing async HTTP API clients, handling retries, pagination, caching, or error recovery, uploading or downloading files including background transfers, opening WebSocket or QUIC connections, or monitoring network reachability."
 ---
 
 # iOS Networking
 
-Modern networking patterns for iOS 26+ using URLSession with async/await and
-structured concurrency. All examples target Swift 6.3. No third-party
-dependencies required -- URLSession covers the vast majority of networking
-needs.
+Use URLSession with async/await and structured concurrency for ordinary HTTP,
+REST, uploads, downloads, and streaming. Use Network.framework for lower-level
+protocols and delegate/task APIs for durable background transfers.
 
 ## Contents
 
@@ -25,9 +24,16 @@ needs.
 
 ## Core URLSession async/await
 
-URLSession gained native async/await overloads in iOS 15. These are the
-only networking APIs to use in new code. Never use completion-handler
-variants in new projects.
+URLSession gained native async/await overloads in iOS 15. Prefer these for
+foreground data, upload, download, and streaming work. Background URLSession
+transfers are the main exception: they still use task/delegate APIs so the
+system can deliver events after suspension or relaunch.
+
+Validate networking policy locally with `URLProtocol` fixtures for valid 2xx,
+malformed 2xx, one-time 401 refresh, bounded 429/5xx retry, timeout/offline,
+cancellation, and nonretryable 4xx. Inspect headers, status, and error
+classification; fix the policy and rerun. Retry only safe/idempotent or
+explicitly replayable requests, and never loop token refresh.
 
 ### Data Requests
 
@@ -91,10 +97,19 @@ loading the entire payload into memory.
 // Download to a temporary file
 let (localURL, response) = try await URLSession.shared.download(for: request)
 
-// Move from temp location before the method returns
+// Move or copy the returned temporary file promptly.
 let destination = documentsDirectory.appendingPathComponent("file.zip")
 try FileManager.default.moveItem(at: localURL, to: destination)
 ```
+
+For delegate-based `URLSessionDownloadDelegate`, move or open the temporary
+file before `urlSession(_:downloadTask:didFinishDownloadingTo:)` returns.
+
+Background sessions are delegate-driven transfer queues. Use task creation
+APIs such as `downloadTask(with:)` and file-backed `uploadTask(with:fromFile:)`,
+then handle `URLSessionDelegate` / task delegate callbacks. Do not use async
+convenience APIs such as `data(for:)`, `download(for:)`, or `upload(for:)` as
+the durable background-session pattern.
 
 ```swift
 // Upload data
@@ -172,6 +187,12 @@ and an array of `RequestMiddleware` interceptors. Each method builds a
 validates the status code, and decodes the result. See
 [references/urlsession-patterns.md](references/urlsession-patterns.md) for the complete `APIClient` implementation
 with convenience methods, request builder, and test setup.
+
+Production clients should receive an injected, configured `URLSession` instead
+of calling `URLSession.shared` internally. Configure `URLSessionConfiguration`
+with request/resource timeouts, cache policy or `URLCache`,
+`waitsForConnectivity`, data-cost policy, and delegates when authentication
+challenges, redirects, metrics, pinning, or background transfer handling matter.
 
 ### Lightweight Closure-Based Client
 
@@ -262,7 +283,7 @@ enum NetworkError: Error, Sendable {
 | `.cancelled` | Task was cancelled | No action needed; do not show error |
 | `.cannotFindHost` | DNS failure | Check URL, show error |
 | `.secureConnectionFailed` | TLS handshake failed | Check cert pinning, ATS config |
-| `.userAuthenticationRequired` | 401 from proxy | Trigger auth flow |
+| `.userAuthenticationRequired` | Authentication required to access a resource | Trigger auth flow |
 
 ### Decoding Server Error Bodies
 
@@ -324,18 +345,18 @@ offset-based implementations.
 
 ## Network Reachability
 
-Use `NWPathMonitor` from the Network framework — not third-party
-Reachability libraries. Wrap in `AsyncStream` for structured concurrency.
+Use `NWPathMonitor` from the Network framework -- not third-party
+Reachability libraries. On current OS targets it conforms to `AsyncSequence`;
+wrap `pathUpdateHandler` only for compatibility or custom projections.
 
 ```swift
 import Network
 
-func networkStatusStream() -> AsyncStream<NWPath.Status> {
-    AsyncStream { continuation in
-        let monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { continuation.yield($0.status) }
-        continuation.onTermination = { _ in monitor.cancel() }
-        monitor.start(queue: DispatchQueue(label: "NetworkMonitor"))
+func observeNetworkStatus() async {
+    let monitor = NWPathMonitor()
+
+    for await path in monitor {
+        handle(path.status)
     }
 }
 ```
@@ -343,70 +364,27 @@ func networkStatusStream() -> AsyncStream<NWPath.Status> {
 Check `path.isExpensive` (cellular) and `path.isConstrained` (Low Data
 Mode) to adapt behavior (reduce image quality, skip prefetching).
 
+Use Network.framework for low-level TCP, UDP, listeners, Bonjour, path
+monitoring, or WebSocket protocol work -- not ordinary REST APIs. For iOS 26
+`NetworkConnection<QUIC>`, `openStream(...)` and `inboundStreams(...)` are
+async throwing APIs; see [references/network-framework.md#quic-multiplexed-streams](references/network-framework.md#quic-multiplexed-streams).
+
 ## Configuring URLSession
 
-Create a configured session for production code. `URLSession.shared` is
-acceptable only for simple, one-off requests.
-
-```swift
-let configuration = URLSessionConfiguration.default
-configuration.timeoutIntervalForRequest = 30
-configuration.timeoutIntervalForResource = 300
-configuration.waitsForConnectivity = true
-configuration.requestCachePolicy = .returnCacheDataElseLoad
-configuration.httpAdditionalHeaders = [
-    "Accept": "application/json",
-    "Accept-Language": Locale.preferredLanguages.first ?? "en"
-]
-
-let session = URLSession(configuration: configuration)
-```
-
-`waitsForConnectivity = true` is valuable -- it makes the session wait for
-a network path instead of failing immediately when offline. Combine with
-`urlSession(_:taskIsWaitingForConnectivity:)` delegate callback for UI
-feedback.
+Inject a configured session when production code needs timeouts, caching,
+connectivity waiting, data-cost policy, authentication challenges, redirects,
+metrics, or background delegates. Use `URLSession.shared` only for simple
+one-off work. See [URLSession patterns](references/urlsession-patterns.md) for
+the full configuration and test setup.
 
 ## App Transport Security (ATS)
 
-ATS enforces HTTPS for all connections by default. Do not disable it.
-
-### Requirements
-
-- TLS 1.2 or later
-- Forward secrecy cipher suites (ECDHE)
-- SHA-256 or better certificates
-- 2048-bit or greater RSA keys (or 256-bit ECC)
-
-### Exception Domains (Last Resort)
-
-```xml
-<key>NSAppTransportSecurity</key>
-<dict>
-    <key>NSExceptionDomains</key>
-    <dict>
-        <key>legacy-api.example.com</key>
-        <dict>
-            <key>NSExceptionAllowsInsecureHTTPLoads</key>
-            <true/>
-            <key>NSExceptionMinimumTLSVersion</key>
-            <string>TLSv1.2</string>
-        </dict>
-    </dict>
-</dict>
-```
-
-**Rules:**
-- Never set `NSAllowsArbitraryLoads` to `true` in production. App Review will reject it without justification.
-- Exception domains require justification in App Review notes.
-- Use exception domains only for third-party servers you cannot upgrade to HTTPS.
-- `NSAllowsLocalNetworking` is acceptable for local device communication (Bonjour, IoT).
+ATS makes HTTPS the URL Loading System default. Do not enable blanket arbitrary
+loads; use the narrowest justified domain/local-network exception. Configure TLS
+explicitly for Network.framework. Keep deep trust and SPKI pinning design in
+`swift-security`.
 
 ## Common Mistakes
-
-**DON'T:** Use `URLSession.shared` with custom configuration needs.
-**DO:** Create a configured `URLSession` with appropriate timeouts, caching,
-and delegate for production code.
 
 **DON'T:** Force-unwrap `URL(string:)` with dynamic input.
 **DO:** Use `URL(string:)` with proper error handling. Force-unwrap is
@@ -431,22 +409,12 @@ libraries for genuinely missing features (e.g., image caching).
 **DO:** Use `URLProtocol` subclass for transport-level mocking, or use
 protocol-based clients that accept a test double.
 
-**DON'T:** Use `data(for:)` for large file downloads.
-**DO:** Use `download(for:)` which streams to disk and avoids memory spikes.
-
 **DON'T:** Fire network requests from `body` or view initializers.
 **DO:** Use `.task` or `.task(id:)` to trigger network calls.
 
-**DON'T:** Hardcode authentication tokens in requests.
-**DO:** Inject tokens via middleware so they are centralized and refreshable.
-
-**DON'T:** Ignore HTTP status codes and decode blindly.
-**DO:** Validate status codes before decoding. A 200 with invalid JSON and
-a 500 with an error body require different handling.
-
 ## Review Checklist
 
-- [ ] All network calls use async/await (not completion handlers)
+- [ ] Foreground transfers use async/await; background sessions use delegate/task APIs
 - [ ] Error handling covers URLError cases (.notConnectedToInternet, .timedOut, .cancelled)
 - [ ] Requests are cancellable (respect Task cancellation via `.task` modifier or stored Task references)
 - [ ] Authentication tokens injected via middleware, not hardcoded
@@ -454,11 +422,15 @@ a 500 with an error body require different handling.
 - [ ] Large downloads use `download(for:)` not `data(for:)`
 - [ ] Network calls happen off `@MainActor` (only UI updates on main)
 - [ ] URLSession configured with appropriate timeouts and caching
+- [ ] Production clients inject configured sessions instead of using `URLSession.shared`
+- [ ] Background transfers use task/delegate APIs, not async convenience APIs
 - [ ] Retry logic excludes cancellation and 4xx client errors
 - [ ] Pagination checks `Task.isCancelled` between pages
 - [ ] Sensitive tokens stored in Keychain (not UserDefaults or plain files)
 - [ ] No force-unwrapped URLs from dynamic input
 - [ ] Server error responses decoded and surfaced to users
+- [ ] Network.framework code configures TLS/trust explicitly and keeps deep pinning work in `swift-security`
+- [ ] `NetworkConnection<QUIC>` stream APIs are treated as async throwing
 - [ ] Ensure network response model types conform to Sendable; use @MainActor for UI-updating completion paths
 
 ## References

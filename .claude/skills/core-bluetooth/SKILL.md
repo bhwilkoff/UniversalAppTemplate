@@ -1,14 +1,13 @@
 ---
 name: core-bluetooth
-description: "Scan, connect, and communicate with Bluetooth Low Energy peripherals and publish local peripheral services using Core Bluetooth. Use when implementing BLE central or peripheral roles, discovering services and characteristics, reading and writing characteristic values, subscribing to notifications, configuring background BLE modes, restoring state after app relaunch, or working with CBCentralManager, CBPeripheral, CBPeripheralManager, CBService, CBCharacteristic, CBUUID, or Bluetooth Low Energy workflows."
+description: "Build Bluetooth Low Energy workflows with Core Bluetooth. Use when implementing BLE central or peripheral GATT communication with CBCentralManager, CBPeripheral, or CBPeripheralManager, managing Bluetooth authorization, background modes, state restoration, or write flow control, or measuring distance with iOS 27+ Bluetooth Channel Sounding. Use accessorysetupkit first for privacy-preserving accessory pairing."
 ---
 
 # Core Bluetooth
 
-Scan for, connect to, and exchange data with Bluetooth Low Energy (BLE) devices.
-Covers the central role (scanning and connecting to peripherals), the peripheral
-role (advertising services), background modes, and state restoration.
-Targets Swift 6.3 / iOS 26+.
+Connect to Bluetooth Low Energy (BLE) peripherals, exchange GATT data, or
+advertise services. Choose the pairing path first. Direct discovery needs
+Bluetooth authorization. Channel Sounding requires `accessorysetupkit`.
 
 ## Contents
 
@@ -20,6 +19,7 @@ Targets Swift 6.3 / iOS 26+.
 - [Peripheral Role: Advertising](#peripheral-role-advertising)
 - [Background BLE](#background-ble)
 - [State Restoration](#state-restoration)
+- [Channel Sounding (iOS 27+)](#channel-sounding-ios-27)
 - [Common Mistakes](#common-mistakes)
 - [Review Checklist](#review-checklist)
 - [References](#references)
@@ -30,21 +30,25 @@ Targets Swift 6.3 / iOS 26+.
 
 | Key | Purpose |
 |---|---|
-| `NSBluetoothAlwaysUsageDescription` | Required. Explains why the app uses Bluetooth |
+| `NSBluetoothAlwaysUsageDescription` | Explain direct Bluetooth access. AccessorySetupKit-only discovery uses its own setup keys. |
 | `UIBackgroundModes` with `bluetooth-central` | Background scanning and connecting |
 | `UIBackgroundModes` with `bluetooth-peripheral` | Background advertising |
 
 ### Bluetooth Authorization
 
-iOS prompts for Bluetooth permission automatically when you create a
-`CBCentralManager` or `CBPeripheralManager`. The usage description from
-`NSBluetoothAlwaysUsageDescription` is shown in the permission dialog.
+For direct Bluetooth discovery, add
+`NSBluetoothAlwaysUsageDescription`, create the manager when the app is ready for
+Bluetooth access, then check `manager.authorization` and `manager.state`.
+Treat `.denied` and `.restricted` as terminal until the user changes Settings;
+wait for `.poweredOn` before scanning, connecting, advertising, or publishing
+services.
 
 ## Central Role: Scanning
 
 ### Creating the Central Manager
 
-Always wait for the `poweredOn` state before scanning.
+For direct discovery, wait for `.poweredOn` before scanning. For a device
+finder, complete [Channel Sounding pairing](#channel-sounding-ios-27) first.
 
 ```swift
 import CoreBluetooth
@@ -59,23 +63,8 @@ final class BluetoothManager: NSObject, CBCentralManagerDelegate {
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        switch central.state {
-        case .poweredOn:
-            startScanning()
-        case .poweredOff:
-            // Bluetooth is off -- prompt user to enable
-            break
-        case .unauthorized:
-            // App not authorized for Bluetooth
-            break
-        case .unsupported:
-            // Device does not support BLE
-            break
-        case .resetting, .unknown:
-            break
-        @unknown default:
-            break
-        }
+        guard central.state == .poweredOn else { return }
+        startScanning()
     }
 }
 ```
@@ -119,15 +108,6 @@ func centralManager(
 ) {
     peripheral.delegate = self
     peripheral.discoverServices([heartRateServiceUUID])
-}
-
-func centralManager(
-    _ central: CBCentralManager,
-    didFailToConnect peripheral: CBPeripheral,
-    error: Error?
-) {
-    // Handle connection failure -- retry or inform user
-    discoveredPeripheral = nil
 }
 
 func centralManager(
@@ -180,20 +160,6 @@ extension BluetoothManager: CBPeripheralDelegate {
 }
 ```
 
-### Common Service and Characteristic UUIDs
-
-| Service | UUID | Characteristics |
-|---|---|---|
-| Heart Rate | `180D` | Heart Rate Measurement (`2A37`), Body Sensor Location (`2A38`) |
-| Battery | `180F` | Battery Level (`2A19`) |
-| Device Information | `180A` | Manufacturer Name (`2A29`), Model Number (`2A24`) |
-| Generic Access | `1800` | Device Name (`2A00`), Appearance (`2A01`) |
-
-```swift
-let heartRateMeasurementUUID = CBUUID(string: "2A37")
-let batteryLevelUUID = CBUUID(string: "2A19")
-```
-
 ## Reading, Writing, and Notifications
 
 ### Reading a Value
@@ -208,8 +174,9 @@ func peripheral(
 
     switch characteristic.uuid {
     case CBUUID(string: "2A37"):
-        let heartRate = parseHeartRate(data)
-        print("Heart rate: \(heartRate) bpm")
+        if let heartRate = parseHeartRate(data) {
+            print("Heart rate: \(heartRate) bpm")
+        }
     case CBUUID(string: "2A19"):
         let batteryLevel = data.first.map { Int($0) } ?? 0
         print("Battery: \(batteryLevel)%")
@@ -218,10 +185,12 @@ func peripheral(
     }
 }
 
-private func parseHeartRate(_ data: Data) -> Int {
+private func parseHeartRate(_ data: Data) -> Int? {
+    guard data.count >= 2 else { return nil }
     let flags = data[0]
     let is16Bit = (flags & 0x01) != 0
     if is16Bit {
+        guard data.count >= 3 else { return nil }
         return Int(data[1]) | (Int(data[2]) << 8)
     } else {
         return Int(data[1])
@@ -233,15 +202,25 @@ private func parseHeartRate(_ data: Data) -> Int {
 
 ```swift
 func writeValue(_ data: Data, to characteristic: CBCharacteristic,
-                on peripheral: CBPeripheral) {
-    if characteristic.properties.contains(.writeWithoutResponse) {
-        peripheral.writeValue(data, for: characteristic, type: .withoutResponse)
+                on peripheral: CBPeripheral,
+                preferResponse: Bool = true) {
+    let type: CBCharacteristicWriteType
+    if preferResponse, characteristic.properties.contains(.write) {
+        type = .withResponse
+    } else if characteristic.properties.contains(.writeWithoutResponse),
+              peripheral.canSendWriteWithoutResponse {
+        type = .withoutResponse
     } else if characteristic.properties.contains(.write) {
-        peripheral.writeValue(data, for: characteristic, type: .withResponse)
+        type = .withResponse
+    } else {
+        return
     }
+
+    guard data.count <= peripheral.maximumWriteValueLength(for: type) else { return }
+    peripheral.writeValue(data, for: characteristic, type: type)
 }
 
-// Confirmation callback for .withResponse writes
+// Confirmation callback for .withResponse writes.
 func peripheral(
     _ peripheral: CBPeripheral,
     didWriteValueFor characteristic: CBCharacteristic,
@@ -251,6 +230,9 @@ func peripheral(
         print("Write failed: \(error.localizedDescription)")
     }
 }
+
+// Resume queued .withoutResponse writes here.
+func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {}
 ```
 
 ### Subscribing to Notifications
@@ -327,16 +309,16 @@ final class BLEPeripheralManager: NSObject, CBPeripheralManagerDelegate {
 
 Add `bluetooth-central` to `UIBackgroundModes`. In the background:
 
-- Scanning continues but only for specific service UUIDs
-- `CBCentralManagerScanOptionAllowDuplicatesKey` is ignored (always `false`)
-- Discovery callbacks are coalesced and delivered in batches
+- Scanning must specify one or more service UUIDs; `nil` scans are foreground-only
+- Scan options, including `CBCentralManagerScanOptionAllowDuplicatesKey`, have no effect
 
 ### Background Peripheral Mode
 
 Add `bluetooth-peripheral` to `UIBackgroundModes`. In the background:
 
-- Advertising continues but data is reduced to service UUIDs only
-- The local name is not included in background advertisements
+- Without this mode, published service contents are disabled while suspended
+- The local name is not advertised
+- Service UUIDs move to the overflow area and require explicit service scans
 
 ## State Restoration
 
@@ -366,6 +348,11 @@ func centralManager(
             discoveredPeripheral = peripheral
         }
     }
+    let restoredServices = dict[CBCentralManagerRestoredStateScanServicesKey]
+        as? [CBUUID]
+    let restoredOptions = dict[CBCentralManagerRestoredStateScanOptionsKey]
+        as? [String: Any]
+    // Resume scanning with restoredServices/restoredOptions if still needed.
 }
 ```
 
@@ -382,105 +369,64 @@ func peripheralManager(
     _ peripheral: CBPeripheralManager,
     willRestoreState dict: [String: Any]
 ) {
-    // Restore published services, advertising state, etc.
+    let services = dict[CBPeripheralManagerRestoredStateServicesKey]
+        as? [CBMutableService]
+    let advertisement = dict[CBPeripheralManagerRestoredStateAdvertisementDataKey]
+        as? [String: Any]
+    // Reconnect app state to restored services/advertisement as needed.
 }
 ```
+
+## Channel Sounding (iOS 27+)
+
+1. Pair with `ASAccessorySession` before creating `CBCentralManager`. Starting
+   the Bluetooth permission prompt first can block the picker. Sessions for
+   peripherals paired outside AccessorySetupKit are denied.
+2. Keep `accessory.bluetoothIdentifier` until `.poweredOn`. Retrieve or scan
+   for the matching peripheral, retain it and wait for `didConnect`.
+3. Check `#available(iOS 27, *)` and `CBCentralManager.supports(.channelSounding)`
+   after power-on. This checks local hardware and region. Test with a compatible
+   iPhone and Bluetooth 6.3 reflector on a physical device.
+4. For distance, use the [ranging delegate](references/ble-patterns.md#channel-sounding).
+   For direction, choose Nearby Interaction with camera assistance. Expect
+   pauses in the background and fewer readings when radios are busy.
+5. On iOS 26 or unsupported hardware, use `readRSSI()` for coarse proximity.
+   Keep signal strength in dBm separate from measured distance in meters.
 
 ## Common Mistakes
 
-### DON'T: Scan or connect before poweredOn
-
-```swift
-// WRONG: Scanning immediately -- manager may not be ready
-let manager = CBCentralManager(delegate: self, queue: nil)
-manager.scanForPeripherals(withServices: nil) // May silently fail
-
-// CORRECT: Wait for poweredOn in the delegate
-func centralManagerDidUpdateState(_ central: CBCentralManager) {
-    if central.state == .poweredOn {
-        central.scanForPeripherals(withServices: [serviceUUID])
-    }
-}
-```
-
-### DON'T: Lose the peripheral reference
-
-Core Bluetooth does not retain discovered peripherals. If you don't hold a
-strong reference, the peripheral is deallocated and the connection fails silently.
-
-```swift
-// WRONG: No strong reference kept
-func centralManager(_ central: CBCentralManager,
-                    didDiscover peripheral: CBPeripheral, ...) {
-    central.connect(peripheral) // peripheral may be deallocated
-}
-
-// CORRECT: Retain the peripheral
-func centralManager(_ central: CBCentralManager,
-                    didDiscover peripheral: CBPeripheral, ...) {
-    self.discoveredPeripheral = peripheral // Strong reference
-    central.connect(peripheral)
-}
-```
-
-### DON'T: Scan for nil services in production
-
-```swift
-// WRONG: Discovers every BLE device in range -- drains battery
-centralManager.scanForPeripherals(withServices: nil)
-
-// CORRECT: Specify the service UUIDs you need
-centralManager.scanForPeripherals(withServices: [targetServiceUUID])
-```
-
-### DON'T: Assume connection order or timing
-
-```swift
-// WRONG: Assuming immediate connection
-centralManager.connect(peripheral)
-discoverServicesNow() // Peripheral not connected yet
-
-// CORRECT: Discover services in the didConnect callback
-func centralManager(_ central: CBCentralManager,
-                    didConnect peripheral: CBPeripheral) {
-    peripheral.delegate = self
-    peripheral.discoverServices([serviceUUID])
-}
-```
-
-### DON'T: Write to a characteristic without checking properties
-
-```swift
-// WRONG: Crashes or silently fails if write is unsupported
-peripheral.writeValue(data, for: characteristic, type: .withResponse)
-
-// CORRECT: Check properties first
-if characteristic.properties.contains(.write) {
-    peripheral.writeValue(data, for: characteristic, type: .withResponse)
-} else if characteristic.properties.contains(.writeWithoutResponse) {
-    peripheral.writeValue(data, for: characteristic, type: .withoutResponse)
-}
-```
+| Mistake | Fix |
+|---|---|
+| Scan/connect before `.poweredOn` | Start BLE work from `centralManagerDidUpdateState`. |
+| Discovered peripheral is not retained | Hold a strong reference through connection and discovery. |
+| Production scan passes `nil` services | Filter by the service UUIDs the feature needs. |
+| Service discovery begins before `didConnect` | Advance only from delegate callbacks and handle failure/disconnect paths. |
+| Writes ignore characteristic properties or payload limits | Select the supported write type, respect `maximumWriteValueLength`, and gate `.withoutResponse` on `canSendWriteWithoutResponse`. |
 
 ## Review Checklist
 
-- [ ] `NSBluetoothAlwaysUsageDescription` added to Info.plist
+- [ ] Direct access declares `NSBluetoothAlwaysUsageDescription` or the app uses the AccessorySetupKit-only pairing flow
 - [ ] All BLE operations gated on `centralManagerDidUpdateState` returning `.poweredOn`
 - [ ] Discovered peripherals retained with a strong reference
 - [ ] Scanning uses specific service UUIDs (not `nil`) in production
 - [ ] `CBPeripheralDelegate` set before calling `discoverServices`
 - [ ] Characteristic properties checked before read/write/notify
+- [ ] Write payloads stay within `maximumWriteValueLength(for:)`
+- [ ] `.withoutResponse` writes honor `canSendWriteWithoutResponse`
 - [ ] Background mode (`bluetooth-central` or `bluetooth-peripheral`) added if needed
 - [ ] State restoration identifier set if app needs relaunch-on-BLE-event support
 - [ ] `willRestoreState` delegate method implemented when using state restoration
 - [ ] Scanning stopped after discovering the target peripheral
 - [ ] Disconnection handled with optional automatic reconnect logic
 - [ ] Write type matches characteristic properties (`.withResponse` vs `.withoutResponse`)
+- [ ] Ranging waits for pairing, power and connection, rejects invalid readings and clears stale distances on stop
 
 ## References
 
 - Extended patterns (reconnection strategies, data parsing, SwiftUI integration): [references/ble-patterns.md](references/ble-patterns.md)
 - [Core Bluetooth framework](https://sosumi.ai/documentation/corebluetooth)
+- [Measure distance with Channel Sounding](https://sosumi.ai/documentation/corebluetooth/measuring-distance-between-devices-using-channel-sounding)
+- [Find your accessory with Bluetooth Channel Sounding](https://sosumi.ai/videos/play/wwdc2026/369)
 - [CBCentralManager](https://sosumi.ai/documentation/corebluetooth/cbcentralmanager)
 - [CBPeripheral](https://sosumi.ai/documentation/corebluetooth/cbperipheral)
 - [CBPeripheralManager](https://sosumi.ai/documentation/corebluetooth/cbperipheralmanager)
@@ -489,3 +435,11 @@ if characteristic.properties.contains(.write) {
 - [CBUUID](https://sosumi.ai/documentation/corebluetooth/cbuuid)
 - [CBCentralManagerDelegate](https://sosumi.ai/documentation/corebluetooth/cbcentralmanagerdelegate)
 - [CBPeripheralDelegate](https://sosumi.ai/documentation/corebluetooth/cbperipheraldelegate)
+- [NSBluetoothAlwaysUsageDescription](https://sosumi.ai/documentation/bundleresources/information-property-list/nsbluetoothalwaysusagedescription)
+- [CBManagerAuthorization](https://sosumi.ai/documentation/corebluetooth/cbmanagerauthorization)
+- [scanForPeripherals(withServices:options:)](https://sosumi.ai/documentation/corebluetooth/cbcentralmanager/scanforperipherals(withservices:options:))
+- [startAdvertising(_:)](https://sosumi.ai/documentation/corebluetooth/cbperipheralmanager/startadvertising(_:))
+- [writeValue(_:for:type:)](https://sosumi.ai/documentation/corebluetooth/cbperipheral/writevalue(_:for:type:))
+- [maximumWriteValueLength(for:)](https://sosumi.ai/documentation/corebluetooth/cbperipheral/maximumwritevaluelength(for:))
+- [canSendWriteWithoutResponse](https://sosumi.ai/documentation/corebluetooth/cbperipheral/cansendwritewithoutresponse)
+- [Configuring background execution modes](https://sosumi.ai/documentation/xcode/configuring-background-execution-modes)

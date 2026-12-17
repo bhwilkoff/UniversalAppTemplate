@@ -1,28 +1,28 @@
 ---
 name: audioaccessorykit
-description: "Support audio accessory features like automatic switching using AudioAccessoryKit. Use when implementing automatic audio routing for connected accessories, managing audio accessory sessions, registering device capabilities and placement, providing connected audio source identifiers, or configuring audio accessories connected to iOS devices."
+description: "Integrate paired headphones or earbuds with AudioAccessoryKit. Use when implementing automatic audio switching, device placement or connected source changes, registering AccessoryControlDevice capabilities, or testing iOS 27 spatial audio and head tracking. Use AccessorySetupKit for initial pairing."
 ---
 
 # AudioAccessoryKit
 
-Automatic audio switching and intelligent audio routing for third-party audio
-accessories. Enables companion apps to register audio accessories with the
-system, report device placement, and declare capabilities so the system can
-seamlessly switch audio output. Available iOS 26.4+ / Swift 6.3.
-
-> **Beta-sensitive.** AudioAccessoryKit is new in iOS 26.4 and may change before GM.
-> Re-check current Apple documentation before relying on specific API details.
+Automatic audio switching support and intelligent audio routing inputs for
+third-party audio accessories. Enables companion apps to register audio
+accessory configuration with the system, and app extensions to report placement
+and connected source changes that help the system switch audio output.
+Available iOS 26.4+ / iPadOS 26.4+.
 
 AudioAccessoryKit builds on top of AccessorySetupKit. The accessory must first
 be paired via AccessorySetupKit before it can be registered for audio features.
-The central type is `AccessoryControlDevice`, which manages registration,
-capability declaration, and ongoing state updates.
+The central type is `AccessoryControlDevice`, which registers a
+`Configuration` from the container app and applies ongoing configuration updates
+from the app extension.
 
 ## Contents
 
 - [Setup](#setup)
 - [Session Management](#session-management)
 - [Audio Switching](#audio-switching)
+- [Spatial Audio and Head Tracking](#spatial-audio-and-head-tracking)
 - [Device Placement](#device-placement)
 - [Connected Audio Sources](#connected-audio-sources)
 - [Feature Discovery](#feature-discovery)
@@ -37,7 +37,7 @@ capability declaration, and ongoing state updates.
 
 1. Pair the accessory over Bluetooth using AccessorySetupKit. This yields an
    `ASAccessory` object.
-2. Import both frameworks in the companion app:
+2. Import the frameworks where needed in the container app and extension:
 
 ```swift
 import AccessorySetupKit
@@ -51,27 +51,38 @@ import AudioAccessoryKit
 | iOS | 26.4+ |
 | iPadOS | 26.4+ |
 
+For customer installations the device must be in the EU and signed in with
+an EU Apple Account. Development and testing can take place in any region.
+The iOS 27.2 device SDK includes the framework. Its Simulator SDK does
+not. Guard imports and implementation with `#if canImport(AudioAccessoryKit)`
+and verify accessory behavior on hardware.
+
 ## Session Management
 
 ### Registering an Accessory
 
-After pairing via AccessorySetupKit, register the accessory with
-`AccessoryControlDevice` by specifying the capabilities it supports:
+After pairing via AccessorySetupKit, register the accessory from the container
+app by passing an `AccessoryControlDevice.Configuration` that describes the
+capabilities and any initial state the accessory supports:
 
 ```swift
-let accessory: ASAccessory  // Obtained from AccessorySetupKit pairing
+func registerAccessory(_ accessory: ASAccessory) async throws {
+    let configuration = AccessoryControlDevice.Configuration(
+        devicePlacement: .offHead,
+        deviceCapabilities: [.audioSwitching, .placement]
+    )
 
-let capabilities: AccessoryControlDevice.Capabilities = [.audioSwitching, .placement]
-try await AccessoryControlDevice.register(accessory, capabilities)
+    try await AccessoryControlDevice.register(accessory, configuration)
+}
 ```
 
-Registration activates the specified capabilities and tells the system to begin
-routing audio to the accessory.
+Registration activates the specified capabilities and gives the system the
+configuration it needs to participate in audio routing decisions.
 
 ### Retrieving the Current Configuration
 
-Access the device's current configuration at any time using the static
-`current(for:)` method:
+In the app extension, access the device's current configuration using the
+static `current(for:)` method:
 
 ```swift
 let device = try AccessoryControlDevice.current(for: accessory)
@@ -80,11 +91,13 @@ let currentConfig = device.configuration
 
 This returns the `AccessoryControlDevice` instance associated with the paired
 `ASAccessory`. The device exposes both the `accessory` reference and the
-current `configuration`.
+current `configuration`. Apple marks `current(for:)` as app-extension-only.
 
 ### Updating Configuration
 
-Push configuration changes to the system with `update(_:)`:
+In the app extension, push configuration changes to the system with
+`update(_:)`. Only update fields for capabilities that were declared during
+registration:
 
 ```swift
 let device = try AccessoryControlDevice.current(for: accessory)
@@ -94,8 +107,12 @@ config.devicePlacement = .onHead
 try await device.update(config)
 ```
 
-The update call is async and can throw `AccessoryControlDevice.Error` on
-failure.
+Treat this as a gated write workflow: confirm registration declared the
+capability, copy and mutate `device.configuration`, then `try await update(_:)`.
+The method returns no configuration value; update an app-side mirror only after
+the call succeeds. On failure, use the disposition in
+[Error Handling](#error-handling). Apple marks `update(_:)` as
+app-extension-only.
 
 ## Audio Switching
 
@@ -104,37 +121,42 @@ the correct device based on placement and connected sources.
 
 ### Enabling Audio Switching
 
-Declare the `.audioSwitching` capability during registration:
-
-```swift
-let capabilities: AccessoryControlDevice.Capabilities = [.audioSwitching]
-try await AccessoryControlDevice.register(accessory, capabilities)
-```
-
-For full automatic switching (including placement-based routing), include both
-capabilities:
-
-```swift
-let capabilities: AccessoryControlDevice.Capabilities = [.audioSwitching, .placement]
-try await AccessoryControlDevice.register(accessory, capabilities)
-```
+Declare `.audioSwitching` during the canonical registration flow above. Include
+`.placement` and an initial placement only when the accessory can report ongoing
+placement changes.
 
 ### Capabilities
 
-`AccessoryControlDevice.Capabilities` is an option set with two members:
+Automatic switching commonly uses these `AccessoryControlDevice.Capabilities`:
 
 | Capability | Purpose |
 |---|---|
 | `.audioSwitching` | Device supports automatic audio switching |
 | `.placement` | Device can report its physical placement |
 
-Both capabilities can be combined. Audio switching works without placement, but
-providing placement enables more intelligent routing decisions.
+Combine capabilities as needed. Do not declare `.placement` unless the
+accessory can keep the system updated with real placement state.
+
+## Spatial Audio and Head Tracking
+
+Treat the iOS 27 spatial audio additions as developer testing until Apple
+confirms customer availability. The iOS 27 release notes reserve fixed
+spatial audio for a later EU rollout. Check current release notes before
+promising support.
+
+- Declare supported `.audioSpatialization` and `.headTracking` capabilities.
+  Supply `spatialExtensionDescription` in the iOS 27 configuration.
+- Forward head-tracking frames from the accessory data provider using
+  `AudioAccessoryHeadTracking.Session.sendDataToAudioExtension(_:)`.
+- Check `AccessorySensorUpdates.isSupported` before consuming the frame
+  sequence in the rendering extension. Handle `.invalidDataSize` and
+  `.notActivated` without disrupting ordinary switching.
 
 ## Device Placement
 
-Report the physical position of the accessory to help the system make routing
-decisions. Update placement whenever the accessory detects a position change.
+Report the physical position of the accessory from the app extension to help the
+system make routing decisions. Update placement whenever the accessory detects a
+position change.
 
 ### Placement Values
 
@@ -150,12 +172,10 @@ decisions. Update placement whenever the accessory detects a position change.
 ### Updating Placement
 
 ```swift
-let device = try AccessoryControlDevice.current(for: accessory)
-var config = device.configuration
-
 config.devicePlacement = .inEar
-try await device.update(config)
 ```
+
+Apply this mutation within the canonical current→copy→update sequence above.
 
 Common transitions:
 
@@ -166,32 +186,28 @@ Common transitions:
 ## Connected Audio Sources
 
 For accessories that connect to multiple Bluetooth devices simultaneously,
-inform the system which devices are connected. This lets the system route audio
-from the appropriate source.
+inform the system from the app extension which devices are connected. This lets
+the system route audio from the appropriate source.
 
 ### Setting Audio Source Identifiers
 
 Provide the Bluetooth address of connected devices as `Data`:
 
 ```swift
-let device = try AccessoryControlDevice.current(for: accessory)
-var config = device.configuration
-
 let primaryBTAddress = Data([0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC])
 config.primaryAudioSourceDeviceIdentifier = primaryBTAddress
 
 let secondaryBTAddress = Data([0xAB, 0xCD, 0xEF, 0x01, 0x23, 0x45])
 config.secondaryAudioSourceDeviceIdentifier = secondaryBTAddress
-
-try await device.update(config)
 ```
 
 Update these identifiers when the Bluetooth connection state changes (new
-device connects, existing device disconnects).
+device connects, existing device disconnects), then call the canonical
+`update(_:)` sequence.
 
 ### Configuration Properties
 
-`AccessoryControlDevice.Configuration` contains all configurable state:
+Automatic switching uses these configuration fields:
 
 | Property | Type | Purpose |
 |---|---|---|
@@ -204,7 +220,7 @@ device connects, existing device disconnects).
 
 ### Querying Capabilities
 
-After registration, inspect the device's declared capabilities through its
+In the app extension, inspect the device's declared capabilities through its
 configuration:
 
 ```swift
@@ -256,8 +272,13 @@ updates:
 Handle errors from registration and update calls:
 
 ```swift
+let configuration = AccessoryControlDevice.Configuration(
+    devicePlacement: .offHead,
+    deviceCapabilities: [.audioSwitching, .placement]
+)
+
 do {
-    try await AccessoryControlDevice.register(accessory, capabilities)
+    try await AccessoryControlDevice.register(accessory, configuration)
 } catch let error as AccessoryControlDevice.Error {
     switch error {
     case .accessoryNotCapable:
@@ -267,66 +288,38 @@ do {
         // Check registration parameters
         break
     case .invalidated:
-        // Re-register the device
+        // Coordinate container-app registration again
         break
     case .unknown:
-        // Log and retry
-        break
+        // Log, surface, or propagate; Apple does not classify this as transient
+        throw error
     @unknown default:
-        break
+        throw error
     }
 }
 ```
+
+Do not infer that `.invalidated` or `.unknown` is transient. Correct invalid
+capabilities or request parameters, discard an invalidated handle and notify
+the container app to re-evaluate registration where appropriate, and surface unspecified errors. Load
+[Error Recovery Patterns](references/audioaccessorykit-patterns.md#error-recovery-patterns)
+for the complete disposition and invalidation handoff.
 
 ## Common Mistakes
 
 ### DON'T: Register before pairing with AccessorySetupKit
 
-```swift
-// WRONG -- accessory not yet paired
-let rawAccessory = ASAccessory()
-try await AccessoryControlDevice.register(rawAccessory, [.audioSwitching])
-
-// CORRECT -- use the ASAccessory from a completed pairing session
-session.activate(on: .main) { event in
-    if event.eventType == .accessoryAdded, let accessory = event.accessory {
-        Task {
-            try await AccessoryControlDevice.register(accessory, [.audioSwitching])
-        }
-    }
-}
-```
+Register only the `ASAccessory` returned by a completed AccessorySetupKit pairing.
 
 ### DON'T: Declare placement capability without updating placement
 
-```swift
-// WRONG -- registers placement but never updates it
-try await AccessoryControlDevice.register(accessory, [.audioSwitching, .placement])
-// System never receives placement data, reducing switching accuracy
-
-// CORRECT -- update placement promptly after registration
-try await AccessoryControlDevice.register(accessory, [.audioSwitching, .placement])
-let device = try AccessoryControlDevice.current(for: accessory)
-var config = device.configuration
-config.devicePlacement = .offHead
-try await device.update(config)
-```
+If registration declares `.placement`, the extension must update placement on
+every detected transition using the canonical update sequence.
 
 ### DON'T: Ignore connection state changes for multi-device accessories
 
-```swift
-// WRONG -- set audio source identifiers once and never update
-config.primaryAudioSourceDeviceIdentifier = someAddress
-try await device.update(config)
-// Device disconnects, but system still thinks it's the primary source
-
-// CORRECT -- update identifiers when connections change
-func onDeviceDisconnected() {
-    var config = device.configuration
-    config.primaryAudioSourceDeviceIdentifier = nil
-    Task { try await device.update(config) }
-}
-```
+Clear or replace primary and secondary source identifiers whenever Bluetooth
+connections change; stale identifiers reduce switching accuracy.
 
 ### DON'T: Forget to handle the invalidated error
 
@@ -334,11 +327,11 @@ func onDeviceDisconnected() {
 // WRONG -- ignores invalidation, keeps using stale device reference
 try await device.update(config)  // Throws .invalidated, unhandled
 
-// CORRECT -- catch invalidation and re-register
+// CORRECT -- discard the handle and let the container re-evaluate registration
 do {
     try await device.update(config)
 } catch AccessoryControlDevice.Error.invalidated {
-    try await AccessoryControlDevice.register(accessory, capabilities)
+    await notifyContainerAppToReevaluateRegistration(accessory)
 }
 ```
 
@@ -346,21 +339,30 @@ do {
 
 - [ ] Accessory paired via AccessorySetupKit before AudioAccessoryKit registration
 - [ ] Both `AccessorySetupKit` and `AudioAccessoryKit` imported
-- [ ] Capabilities declared at registration match actual hardware support
+- [ ] Container app calls `register(_: _:)` with `AccessoryControlDevice.Configuration`
+- [ ] App extension calls `current(for:)` and `update(_:)`
+- [ ] Capabilities in the registration configuration match actual hardware support
+- [ ] Updates only touch fields for capabilities declared during registration
 - [ ] `.placement` capability accompanied by ongoing placement updates
 - [ ] Placement transitions (on/off head) reported promptly
 - [ ] Audio source device identifiers updated on Bluetooth connection changes
 - [ ] All `AccessoryControlDevice.Error` cases handled, including `@unknown default`
 - [ ] `update(_:)` calls use `try await` and handle errors
-- [ ] Invalidated device references re-registered when needed
+- [ ] Invalidated device references trigger container-app registration recovery
 - [ ] Deployment target set to iOS 26.4+ or iPadOS 26.4+
 
 ## References
 
+- [AudioAccessoryHeadTracking](https://sosumi.ai/documentation/audioaccessorykit/audioaccessoryheadtracking)
+- [AccessorySensorUpdates](https://sosumi.ai/documentation/audioaccessorykit/accessorysensorupdates)
+- [iOS 27 release notes](https://sosumi.ai/documentation/ios-ipados-release-notes/ios-ipados-27-release-notes)
 - Extended patterns (registration flow, placement monitoring, multi-device coordination): [references/audioaccessorykit-patterns.md](references/audioaccessorykit-patterns.md)
 - [AudioAccessoryKit framework](https://sosumi.ai/documentation/audioaccessorykit)
 - [Supporting automatic audio switching](https://sosumi.ai/documentation/audioaccessorykit/supporting-automatic-audio-switching)
 - [AccessoryControlDevice](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice)
+- [AccessoryControlDevice registration](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice/register%28_%3A_%3A%29)
+- [AccessoryControlDevice lookup](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice/current%28for%3A%29)
+- [AccessoryControlDevice update](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice/update%28_%3A%29)
 - [AccessoryControlDevice.Configuration](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice/configuration-swift.struct)
 - [AccessoryControlDevice.Capabilities](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice/capabilities)
 - [AccessoryControlDevice.Placement](https://sosumi.ai/documentation/audioaccessorykit/accessorycontroldevice/placement)

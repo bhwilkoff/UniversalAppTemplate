@@ -1,15 +1,16 @@
 ---
 name: swift-codable
-description: "Implement Swift Codable models for JSON and property-list encoding and decoding with JSONDecoder, JSONEncoder, CodingKeys, and custom init(from:) or encode(to:). Use when parsing API responses, remapping keys, flattening nested JSON, handling date or data decoding strategies, decoding heterogeneous arrays, or integrating Codable with URLSession, SwiftData, or UserDefaults."
+description: "Define Codable models for JSON and property lists. Use when implementing custom decoding or encoding, remapping CodingKeys, flattening nested data, choosing date and binary strategies, parsing heterogeneous arrays, or diagnosing JSONDecoder errors in a URLSession client."
 ---
 
 # Swift Codable
 
 Encode and decode Swift types using `Codable` (`Encodable & Decodable`) with
-`JSONEncoder`, `JSONDecoder`, and related APIs. Targets Swift 6.3 / iOS 26+.
+`JSONEncoder`, `JSONDecoder`, and related APIs. Targets Swift 6.4 / iOS 26+.
 
 ## Contents
 
+- [Decode and Verify Workflow](#decode-and-verify-workflow)
 - [Basic Conformance](#basic-conformance)
 - [Custom CodingKeys](#custom-codingkeys)
 - [Custom Decoding and Encoding](#custom-decoding-and-encoding)
@@ -27,6 +28,16 @@ Encode and decode Swift types using `Codable` (`Encodable & Decodable`) with
 - [Common Mistakes](#common-mistakes)
 - [Review Checklist](#review-checklist)
 - [References](#references)
+
+## Decode and Verify Workflow
+
+1. Decode representative success, missing, null, malformed, acronym-key, and
+   date fixtures.
+2. On failure, inspect `DecodingError`, its `codingPath`, and the raw payload.
+3. Correct only the mismatched model, key, container, or strategy; do not hide
+   contract failures with lossy decoding.
+4. Rerun fixtures and encode/decode round trips where both directions are part
+   of the contract.
 
 ## Basic Conformance
 
@@ -137,36 +148,8 @@ Also use `nestedUnkeyedContainer(forKey:)` for nested arrays.
 
 ## Heterogeneous Arrays
 
-Decode arrays of mixed types using a discriminator field:
-
-```swift
-// JSON: [{"type":"text","content":"Hello"},{"type":"image","url":"pic.jpg"}]
-enum ContentBlock: Decodable {
-    case text(String)
-    case image(URL)
-
-    enum CodingKeys: String, CodingKey { case type, content, url }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let type = try container.decode(String.self, forKey: .type)
-        switch type {
-        case "text":
-            let content = try container.decode(String.self, forKey: .content)
-            self = .text(content)
-        case "image":
-            let url = try container.decode(URL.self, forKey: .url)
-            self = .image(url)
-        default:
-            throw DecodingError.dataCorruptedError(
-                forKey: .type, in: container,
-                debugDescription: "Unknown type: \(type)")
-        }
-    }
-}
-
-let blocks = try JSONDecoder().decode([ContentBlock].self, from: jsonData)
-```
+Load [Advanced Codable Patterns](references/codable-advanced-patterns.md#heterogeneous-arrays)
+for discriminator-based mixed arrays.
 
 ## Date Decoding Strategies
 
@@ -206,7 +189,7 @@ Set the matching strategy on `JSONEncoder`:
 ```swift
 let decoder = JSONDecoder()
 decoder.dataDecodingStrategy = .base64           // Base64-encoded Data fields
-decoder.keyDecodingStrategy = .convertFromSnakeCase  // snake_case -> camelCase
+decoder.keyDecodingStrategy = .convertFromSnakeCase  // simple keys only; not URL/ID spelling
 // {"user_name": "Alice"} maps to `var userName: String` -- no CodingKeys needed
 
 let encoder = JSONEncoder()
@@ -214,100 +197,33 @@ encoder.dataEncodingStrategy = .base64
 encoder.keyEncodingStrategy = .convertToSnakeCase
 ```
 
+Use key strategies only for mechanical snake_case-to-camelCase mappings.
+`convertFromSnakeCase` maps by spelling, not Swift acronym/initialism policy:
+`image_url`, `base_uri`, and `user_id` match `imageUrl`, `baseUri`, and
+`userId` only. If the Swift model uses `imageURL`, `baseURI`, or `userID`,
+declare explicit `CodingKeys`; the strategy will not synthesize those names.
+
 ## Lossy Array Decoding
 
-By default, one invalid element fails the entire array. Use a wrapper to skip
-invalid elements:
-
-```swift
-struct LossyArray<Element: Decodable>: Decodable {
-    let elements: [Element]
-
-    init(from decoder: Decoder) throws {
-        var container = try decoder.unkeyedContainer()
-        var elements: [Element] = []
-        while !container.isAtEnd {
-            if let element = try? container.decode(Element.self) {
-                elements.append(element)
-            } else {
-                _ = try? container.decode(AnyCodableValue.self) // advance past bad element
-            }
-        }
-        self.elements = elements
-    }
-}
-private struct AnyCodableValue: Decodable {}
-```
+Use lossy arrays only when partial success is part of the product contract; load
+[Lossy Arrays](references/codable-advanced-patterns.md#lossy-arrays).
 
 ## Single Value Containers
 
-Wrap primitives for type safety using `singleValueContainer()`:
-
-```swift
-struct UserID: Codable, Hashable {
-    let rawValue: String
-
-    init(_ rawValue: String) { self.rawValue = rawValue }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        rawValue = try container.decode(String.self)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(rawValue)
-    }
-}
-// JSON: "usr_abc123" decodes directly to UserID
-```
+Use `singleValueContainer()` for type-safe primitive wrappers; see
+[Single-Value Wrappers](references/codable-advanced-patterns.md#single-value-wrappers).
 
 ## Default Values for Missing Keys
 
-Use `decodeIfPresent` with nil-coalescing to provide defaults:
-
-```swift
-struct Settings: Decodable {
-    let theme: String
-    let fontSize: Int
-    let notificationsEnabled: Bool
-
-    enum CodingKeys: String, CodingKey {
-        case theme, fontSize = "font_size"
-        case notificationsEnabled = "notifications_enabled"
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        theme = try container.decodeIfPresent(String.self, forKey: .theme) ?? "system"
-        fontSize = try container.decodeIfPresent(Int.self, forKey: .fontSize) ?? 16
-        notificationsEnabled = try container.decodeIfPresent(
-            Bool.self, forKey: .notificationsEnabled) ?? true
-    }
-}
-```
+Stored defaults do not make synthesized decoding tolerate missing nonoptional
+keys. Load [Missing-Key Defaults](references/codable-advanced-patterns.md#missing-key-defaults)
+when the contract assigns explicit fallback behavior to missing or null values.
 
 ## Encoder and Decoder Configuration
 
-```swift
-let encoder = JSONEncoder()
-encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-
-// Non-conforming floats (NaN, Infinity are not valid JSON)
-encoder.nonConformingFloatEncodingStrategy = .convertToString(
-    positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN")
-decoder.nonConformingFloatDecodingStrategy = .convertFromString(
-    positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN")
-```
-
-### PropertyListEncoder / PropertyListDecoder
-
-```swift
-let plistEncoder = PropertyListEncoder()
-plistEncoder.outputFormat = .xml  // or .binary
-let data = try plistEncoder.encode(settings)
-let decoded = try PropertyListDecoder().decode(Settings.self, from: data)
-```
+Keep matching strategies at the transport/file-format boundary. Load
+[Encoder Configuration](references/codable-advanced-patterns.md#encoder-configuration)
+for nonconforming floats and property-list guidance.
 
 ## Codable with URLSession
 
@@ -325,76 +241,41 @@ func fetchUser(id: Int) async throws -> User {
     return try decoder.decode(User.self, from: data)
 }
 
-// Generic API envelope for wrapped responses
+// Generic API envelope. Configure a decoder inside this helper because
+// fetchUser's decoder is out of scope.
 struct APIResponse<T: Decodable>: Decodable {
     let data: T
     let meta: Meta?
     struct Meta: Decodable { let page: Int; let totalPages: Int }
 }
-let users = try decoder.decode(APIResponse<[User]>.self, from: data).data
+
+func decodeUsersEnvelope(from data: Data) throws -> [User] {
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    decoder.dateDecodingStrategy = .iso8601
+    return try decoder.decode(APIResponse<[User]>.self, from: data).data
+}
 ```
 
 ## Codable with SwiftData
 
-`Codable` structs work as composite attributes in SwiftData models. In iOS 18+,
-SwiftData natively supports them without explicit `@Attribute(.transformable)`:
-
-```swift
-struct Address: Codable {
-    var street: String
-    var city: String
-    var zipCode: String
-}
-
-@Model class Contact {
-    var name: String
-    var address: Address?  // Codable struct stored as composite attribute
-    init(name: String, address: Address? = nil) {
-        self.name = name; self.address = address
-    }
-}
-```
+Keep schema values typed and route persistence design to `swiftdata`; see
+[Persistence Boundaries](references/codable-advanced-patterns.md#persistence-boundaries).
 
 ## Codable with UserDefaults
 
-Store `Codable` values via `RawRepresentable` for `@AppStorage`:
-
-```swift
-struct UserPreferences: Codable {
-    var showOnboarding: Bool = true
-    var accentColor: String = "blue"
-}
-
-extension UserPreferences: RawRepresentable {
-    init?(rawValue: String) {
-        guard let data = rawValue.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode(Self.self, from: data)
-        else { return nil }
-        self = decoded
-    }
-    var rawValue: String {
-        guard let data = try? JSONEncoder().encode(self),
-              let string = String(data: data, encoding: .utf8)
-        else { return "{}" }
-        return string
-    }
-}
-
-struct SettingsView: View {
-    @AppStorage("userPrefs") private var prefs = UserPreferences()
-    var body: some View {
-        Toggle("Show Onboarding", isOn: $prefs.showOnboarding)
-    }
-}
-```
+Use primitives for small preferences. Load
+[Persistence Boundaries](references/codable-advanced-patterns.md#persistence-boundaries)
+for a small Codable `RawRepresentable`/`@AppStorage` handoff; use a real
+persistence layer for larger or durable data.
 
 ## Common Mistakes
 
-**1. Not handling missing optional keys:**
+**1. Not handling missing defaulted fields:**
 ```swift
 // DON'T -- crashes if key is absent
 let value = try container.decode(String.self, forKey: .bio)
-// DO -- returns nil for missing keys
+// DO -- falls back when the key is absent or null
 let value = try container.decodeIfPresent(String.self, forKey: .bio) ?? ""
 ```
 
@@ -402,8 +283,7 @@ let value = try container.decodeIfPresent(String.self, forKey: .bio) ?? ""
 ```swift
 // DON'T -- one bad element kills the whole decode
 let items = try container.decode([Item].self, forKey: .items)
-// DO -- use LossyArray or decode elements individually
-let items = try container.decode(LossyArray<Item>.self, forKey: .items).elements
+// DO -- decode elements individually only when partial success is allowed
 ```
 
 **3. Date strategy mismatch:**
@@ -438,15 +318,16 @@ enum CodingKeys: String, CodingKey {
     case userName = "user_name"
     case avatarUrl = "avatar_url"
 }
-// DO -- configure once on the decoder
+// DO -- configure once on the decoder for simple cases
 decoder.keyDecodingStrategy = .convertFromSnakeCase
+// Keep CodingKeys for `imageURL`, `baseURI`, `userID`, and similar names.
 ```
 
 ## Review Checklist
 
 - [ ] Types conform to `Decodable` only when encoding is not needed
 - [ ] `decodeIfPresent` used with defaults for optional or missing keys
-- [ ] `keyDecodingStrategy = .convertFromSnakeCase` used instead of manual CodingKeys for simple snake_case APIs
+- [ ] `keyDecodingStrategy = .convertFromSnakeCase` used for simple snake_case APIs, with CodingKeys retained for acronym spellings
 - [ ] `dateDecodingStrategy` matches the API date format
 - [ ] Arrays of unreliable data use lossy decoding to skip invalid elements
 - [ ] Custom `init(from:)` validates and transforms data instead of post-decode fixups
@@ -454,14 +335,16 @@ decoder.keyDecodingStrategy = .convertFromSnakeCase
 - [ ] Wrapper types (UserID, etc.) use `singleValueContainer` for clean JSON
 - [ ] Generic `APIResponse<T>` wrapper used for consistent API envelope handling
 - [ ] No force-unwrapping of decoded values
-- [ ] `@AppStorage` Codable types conform to `RawRepresentable`
-- [ ] SwiftData composite attributes use `Codable` structs
+- [ ] Persistence boundary is explicit: SwiftData only for compatible noncomputed model properties, `@AppStorage`/UserDefaults only for small primitive or `RawRepresentable` preferences
 
 ## References
 
+- [Advanced Codable patterns](references/codable-advanced-patterns.md) -- mixed arrays, lossy decoding, wrappers, defaults, configuration, and persistence boundaries
 - [Codable](https://sosumi.ai/documentation/swift/codable/) -- protocol combining Encodable and Decodable
 - [JSONDecoder](https://sosumi.ai/documentation/foundation/jsondecoder/) -- decodes JSON data into Codable types
 - [JSONEncoder](https://sosumi.ai/documentation/foundation/jsonencoder/) -- encodes Codable types as JSON data
 - [CodingKey](https://sosumi.ai/documentation/swift/codingkey/) -- protocol for encoding/decoding keys
+- [JSONDecoder.KeyDecodingStrategy.convertFromSnakeCase](https://sosumi.ai/documentation/foundation/jsondecoder/keydecodingstrategy-swift.enum/convertfromsnakecase) -- snake-case conversion behavior and limitations
 - [Encoding and Decoding Custom Types](https://sosumi.ai/documentation/foundation/encoding-and-decoding-custom-types/) -- Apple guide on custom Codable conformance
-- [Using JSON with Custom Types](https://sosumi.ai/documentation/foundation/archives_and_serialization/using_json_with_custom_types/) -- Apple sample code for JSON patterns
+- [Using JSON with Custom Types](https://sosumi.ai/documentation/foundation/using-json-with-custom-types) -- Apple sample code for JSON patterns
+- [Preserving your app's model data across launches](https://sosumi.ai/documentation/swiftdata/preserving-your-apps-model-data-across-launches) -- SwiftData model property compatibility

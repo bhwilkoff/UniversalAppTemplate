@@ -5,9 +5,7 @@ description: "Build 2D games and animations using SpriteKit. Use when creating g
 
 # SpriteKit
 
-Build 2D games and interactive animations for iOS 26+ using SpriteKit and
-Swift 6.3. Covers scene lifecycle, node hierarchy, actions, physics, particles,
-camera, touch handling, and SwiftUI integration.
+Build 2D games and interactive animations for iOS 26+ using SpriteKit and Swift 6.4. Covers scene lifecycle, node hierarchy, actions, physics, particles, camera, touch handling, and SwiftUI integration.
 
 ## Contents
 
@@ -240,11 +238,14 @@ extension GameScene: SKPhysicsContactDelegate {
     func didBegin(_ contact: SKPhysicsContact) {
         let mask = contact.bodyA.categoryBitMask | contact.bodyB.categoryBitMask
         if mask == PhysicsCategory.player | PhysicsCategory.enemy {
-            handlePlayerHit(contact)
+            queuePlayerHit()
         }
     }
 }
 ```
+
+Contact callbacks run during physics simulation. Make `queuePlayerHit()` set a
+flag or append an event, then apply node/body/world mutations in `update(_:)`.
 
 ### Forces and Impulses
 
@@ -337,14 +338,16 @@ addChild(emitter)
 Set `numParticlesToEmit` for finite effects and remove after completion:
 
 ```swift
-func spawnExplosion(at position: CGPoint) {
-    guard let explosion = SKEmitterNode(fileNamed: "Explosion") else { return }
-    explosion.position = position
-    explosion.numParticlesToEmit = 100
-    addChild(explosion)
+extension SKScene {
+    func spawnExplosion(at position: CGPoint) {
+        guard let explosion = SKEmitterNode(fileNamed: "Explosion") else { return }
+        explosion.position = position
+        explosion.numParticlesToEmit = 100
+        addChild(explosion)
 
-    let wait = SKAction.wait(forDuration: TimeInterval(explosion.particleLifetime))
-    explosion.run(SKAction.sequence([wait, .removeFromParent()]))
+        let wait = SKAction.wait(forDuration: TimeInterval(explosion.particleLifetime))
+        explosion.run(SKAction.sequence([wait, .removeFromParent()]))
+    }
 }
 ```
 
@@ -470,6 +473,7 @@ Set `physicsWorld.contactDelegate = self` in `didMove(to:)`, not in
 - [ ] Physics `contactDelegate` set in `didMove(to:)`
 - [ ] Category, collision, and contact bit masks configured correctly
 - [ ] `contactTestBitMask` set for any pair needing `didBegin`/`didEnd` callbacks
+- [ ] Contact callbacks queue changes instead of mutating the physics world directly
 - [ ] Static bodies use `isDynamic = false`
 - [ ] `SKShapeNode` avoided in performance-critical paths; `SKSpriteNode` preferred
 - [ ] Actions that move nodes offscreen include `.removeFromParent()` in sequence

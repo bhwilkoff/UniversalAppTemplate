@@ -1,13 +1,20 @@
 ---
 name: swiftui-gestures
-description: "Implement, review, or improve SwiftUI gesture handling. Use when adding tap, long press, drag, magnify, or rotate gestures, composing gestures with simultaneously/sequenced/exclusively, managing transient state with @GestureState, resolving parent/child gesture conflicts with highPriorityGesture or simultaneousGesture, building custom Gesture protocol conformances, or migrating from deprecated MagnificationGesture to MagnifyGesture or using the newer RotateGesture."
+description: "Implement and review SwiftUI gesture handling. Use when adding tap, long press, drag, MagnifyGesture, or RotateGesture interactions, filtering input sources with iOS 27+ GestureInputKinds, composing simultaneous, sequenced, or exclusive gestures, managing @GestureState, resolving parent-child or selectable-text conflicts, or building custom Gesture types."
 ---
 
-# SwiftUI Gestures (iOS 26+)
+# SwiftUI Gestures
 
-Review, write, and fix SwiftUI gesture interactions. Apply modern gesture APIs
-with correct composition, state management, and conflict resolution using
-Swift 6.3 patterns.
+Review, write, and fix SwiftUI gesture interactions for iOS 26+ and iOS 27+. Apply modern gesture APIs with correct composition, input-source filtering, state management, and conflict resolution using Swift 6.4 patterns.
+
+**Scope boundary:** This skill owns SwiftUI gesture recognition, composition,
+gesture state, and gesture-specific accessibility alternatives. Broader
+SwiftUI architecture/state ownership belongs in `swiftui-patterns`; list,
+scroll, form, and control layout belongs in `swiftui-layout-components`; broad
+UIKit bridging belongs in `swiftui-uikit-interop`.
+
+When correcting Apple API availability, deprecation, or behavior claims, cite
+the relevant Sosumi or official Apple documentation URL in the response.
 
 ## Contents
 
@@ -17,8 +24,9 @@ Swift 6.3 patterns.
 - [DragGesture](#draggesture)
 - [MagnifyGesture (iOS 17+)](#magnifygesture-ios-17)
 - [RotateGesture (iOS 17+)](#rotategesture-ios-17)
+- [Gesture Input Kinds (iOS 27+)](#gesture-input-kinds-ios-27)
 - [Gesture Composition](#gesture-composition)
-- [@GestureState](#gesturestate)
+- [`@GestureState`](#gesturestate)
 - [Adding Gestures to Views](#adding-gestures-to-views)
 - [Custom Gesture Protocol](#custom-gesture-protocol)
 - [Common Mistakes](#common-mistakes)
@@ -89,6 +97,9 @@ Shorthand: `.onLongPressGesture(minimumDuration:perform:onPressingChanged:)`.
 
 Tracks finger movement. `Value` provides `startLocation`, `location`,
 `translation`, `velocity`, and `predictedEndTranslation`.
+`DragGesture.Value.velocity` is available with `DragGesture` from iOS 13+;
+do not confuse it with iOS 17+ gesture types such as `MagnifyGesture` and
+`RotateGesture`.
 
 ```swift
 @State private var offset = CGSize.zero
@@ -128,23 +139,6 @@ Image("photo")
     )
 ```
 
-With persisted scale:
-
-```swift
-@State private var currentScale = 1.0
-@GestureState private var gestureScale = 1.0
-
-Image("photo")
-    .scaleEffect(currentScale * gestureScale)
-    .gesture(
-        MagnifyGesture(minimumScaleDelta: 0.01)
-            .updating($gestureScale) { value, state, _ in state = value.magnification }
-            .onEnded { value in
-                currentScale = min(max(currentScale * value.magnification, 0.5), 5.0)
-            }
-    )
-```
-
 ## RotateGesture (iOS 17+)
 
 `RotateGesture` is the newer alternative to `RotationGesture`. Tracks two-finger rotation angle.
@@ -161,20 +155,30 @@ Rectangle()
     )
 ```
 
-With persisted rotation:
+For persisted, clamped magnification and combined rotation examples, load
+[references/gesture-patterns.md](references/gesture-patterns.md).
+
+## Gesture Input Kinds (iOS 27+)
+
+On iOS 27.0+, pass `inputKinds:` with [`GestureInputKinds`](https://sosumi.ai/documentation/swiftui/gestureinputkinds) (`OptionSet`, `Sendable`) to restrict which input sources a gesture recognizes.
+
+| Option | Matches |
+|---|---|
+| `.all` | All current and future input kinds (default) |
+| `.directTouch` | Direct finger touches on content |
+| `.indirectTouch` | Indirect touches |
+| `.pencil` | Apple Pencil or other supported pencil input |
+| `.pointer` | Mouse or trackpad button press while pointing |
+
+This parameter is supported by `DragGesture`, `LongPressGesture`, `MagnifyGesture`, `RotateGesture`, `RotateGesture3D`, `SpatialEventGesture`, `SpatialTapGesture`, `TapGesture`, and `WindowDragGesture`.
 
 ```swift
-@State private var currentAngle = Angle.zero
-@GestureState private var gestureAngle = Angle.zero
-
-Rectangle()
-    .rotationEffect(currentAngle + gestureAngle)
-    .gesture(
-        RotateGesture()
-            .updating($gestureAngle) { value, state, _ in state = value.rotation }
-            .onEnded { value in currentAngle += value.rotation }
-    )
+CanvasView()
+    .gesture(DragGesture(minimumDistance: 0, inputKinds: .pencil).onChanged { draw($0) })
+    .simultaneousGesture(DragGesture(inputKinds: [.directTouch, .pointer]).onChanged { pan($0) })
 ```
+
+For iOS 26 and earlier, gate `inputKinds:` with `#available(iOS 27.0, *)` or use `UIGestureRecognizerRepresentable` (iOS 18+) with `allowedTouchTypes` when input filtering is required.
 
 ## Gesture Composition
 
@@ -211,20 +215,18 @@ let longPressBeforeDrag = LongPressGesture(minimumDuration: 0.5)
 
 ```swift
 let doubleTapOrLongPress = TapGesture(count: 2)
-    .map { ExclusiveResult.doubleTap }
     .exclusively(before:
         LongPressGesture()
-            .map { _ in ExclusiveResult.longPress }
     )
     .onEnded { result in
         switch result {
-        case .first(let val): handleDoubleTap()
-        case .second(let val): handleLongPress()
+        case .first(_): handleDoubleTap()
+        case .second(_): handleLongPress()
         }
     }
 ```
 
-## @GestureState
+## `@GestureState`
 
 `@GestureState` is a property wrapper that **automatically resets** to its
 initial value when the gesture ends. Use for transient feedback; use `@State`
@@ -259,39 +261,36 @@ Three modifiers control gesture priority in the view hierarchy:
 
 | Modifier | Behavior |
 |---|---|
-| `.gesture()` | Default priority. Child gestures win over parent. |
-| `.highPriorityGesture()` | Parent gesture takes precedence over child. |
-| `.simultaneousGesture()` | Both parent and child gestures fire. |
+| `.gesture()` | Lower precedence than gestures already defined by the view or its children. |
+| `.highPriorityGesture()` | Added gesture takes precedence over existing gestures. |
+| `.simultaneousGesture()` | Added gesture processes at the same priority as existing gestures. |
 
 ```swift
-// Problem: parent tap swallows child tap
-VStack {
-    Button("Child") { handleChild() }  // never fires
-}
-.gesture(TapGesture().onEnded { handleParent() })
+let parentTap = TapGesture().onEnded { handleParent() }
 
-// Fix 1: Use simultaneousGesture on parent
 VStack {
-    Button("Child") { handleChild() }
+    Image(systemName: "star.fill")
+        .onTapGesture { handleChild() }
 }
-.simultaneousGesture(TapGesture().onEnded { handleParent() })
-
-// Fix 2: Give parent explicit priority
-VStack {
-    Text("Child")
-        .gesture(TapGesture().onEnded { handleChild() })
-}
-.highPriorityGesture(TapGesture().onEnded { handleParent() })
+.simultaneousGesture(parentTap) // Both handlers run on child content.
 ```
+
+Use `.gesture(parentTap)` for the default lower-precedence parent gesture, or
+`.highPriorityGesture(parentTap)` when the added parent gesture should win.
+
+Account for these iOS 27.0+ system gesture interactions.
+- On iOS and iPadOS 27+, `Text` with `.textSelection(.enabled)` installs system selection gestures. Apply `.highPriorityGesture(...)` only when the custom action should take precedence.
+- `Menu` labels cannot contain controls, views with gestures, or view representables with gesture recognizers.
 
 ### GestureMask
 
 Control which gestures participate when using `.gesture(_:including:)`:
 
 ```swift
-.gesture(drag, including: .gesture)   // only this gesture, not subviews
-.gesture(drag, including: .subviews)  // only subview gestures
-.gesture(drag, including: .all)       // default: this + subviews
+.gesture(drag, including: .gesture)   // added gesture; disables subview gestures
+.gesture(drag, including: .subviews)  // subview gestures; disables added gesture
+.gesture(drag, including: .all)       // default: added + subview gestures
+.gesture(drag, including: .none)      // disables added + subview gestures
 ```
 
 ## Custom Gesture Protocol
@@ -301,29 +300,31 @@ Create reusable gestures by conforming to `Gesture`:
 ```swift
 struct SwipeGesture: Gesture {
     enum Direction { case left, right, up, down }
-    let minimumDistance: CGFloat
-    let onSwipe: (Direction) -> Void
+    typealias Value = Direction
 
-    init(minimumDistance: CGFloat = 50, onSwipe: @escaping (Direction) -> Void) {
+    let minimumDistance: CGFloat
+
+    init(minimumDistance: CGFloat = 50) {
         self.minimumDistance = minimumDistance
-        self.onSwipe = onSwipe
     }
 
-    var body: some Gesture {
-        DragGesture(minimumDistance: minimumDistance)
-            .onEnded { value in
-                let h = value.translation.width, v = value.translation.height
-                if abs(h) > abs(v) {
-                    onSwipe(h > 0 ? .right : .left)
-                } else {
-                    onSwipe(v > 0 ? .down : .up)
+    var body: AnyGesture<Direction> {
+        AnyGesture(
+            DragGesture(minimumDistance: minimumDistance)
+                .map { value in
+                    let h = value.translation.width, v = value.translation.height
+                    if abs(h) > abs(v) {
+                        return h > 0 ? .right : .left
+                    } else {
+                        return v > 0 ? .down : .up
+                    }
                 }
-            }
+        )
     }
 }
 
 // Usage
-Rectangle().gesture(SwipeGesture { print("Swiped \($0)") })
+Rectangle().gesture(SwipeGesture().onEnded { print("Swiped \($0)") })
 ```
 
 Wrap in a `View` extension for ergonomic API:
@@ -331,47 +332,22 @@ Wrap in a `View` extension for ergonomic API:
 ```swift
 extension View {
     func onSwipe(perform action: @escaping (SwipeGesture.Direction) -> Void) -> some View {
-        gesture(SwipeGesture(onSwipe: action))
+        gesture(SwipeGesture().onEnded(action))
     }
 }
 ```
 
 ## Common Mistakes
 
-### 1. Conflicting parent/child gestures
+### 1. Misreading parent/child gesture precedence
 
-```swift
-// DON'T: Parent .gesture() conflicts with child tap
-VStack {
-    Button("Action") { doSomething() }
-}
-.gesture(TapGesture().onEnded { parentAction() })
+Do not assume a parent `.gesture()` overrides child gestures. Choose the
+relationship explicitly as shown in [Adding Gestures to Views](#adding-gestures-to-views).
 
-// DO: Use .simultaneousGesture() or .highPriorityGesture()
-VStack {
-    Button("Action") { doSomething() }
-}
-.simultaneousGesture(TapGesture().onEnded { parentAction() })
-```
+### 2. Using `@State` instead of `@GestureState` for transient state
 
-### 2. Using @State instead of @GestureState for transient state
-
-```swift
-// DON'T: @State doesn't auto-reset — view stays offset after gesture ends
-@State private var dragOffset = CGSize.zero
-
-DragGesture()
-    .onChanged { value in dragOffset = value.translation }
-    .onEnded { _ in dragOffset = .zero }  // manual reset required
-
-// DO: @GestureState auto-resets when gesture ends
-@GestureState private var dragOffset = CGSize.zero
-
-DragGesture()
-    .updating($dragOffset) { value, state, _ in
-        state = value.translation
-    }
-```
+Use `@GestureState` for values that should reset when recognition ends; keep
+persistent results in `@State`. See [`@GestureState`](#gesturestate).
 
 ### 3. Not using .updating() for intermediate feedback
 
@@ -453,20 +429,24 @@ has appropriate accessibility traits.
 - [ ] `onChanged` closures are lightweight — no heavy computation every frame
 - [ ] Composed gestures use correct combinator: `simultaneously`, `sequenced`, or `exclusively`
 - [ ] Persisted scale/rotation clamped to reasonable bounds in `onEnded`
-- [ ] Custom `Gesture` conformances use `var body: some Gesture` (not `View`)
+- [ ] Custom `Gesture` conformances return a gesture body; use `AnyGesture<Value>` when mapping to a custom `Value`
 - [ ] Gesture-driven animations use `.spring` or similar for natural deceleration
 - [ ] `GestureMask` considered when mixing gestures across view hierarchy levels
 - [ ] `onTapGesture` only used where `count > 1`, tap location, or coordinate space matters — plain single-tap actions use `Button` instead
+- [ ] `GestureInputKinds` (`inputKinds:`) gated to iOS 27.0+ when filtering touch, pencil, or pointer input, with an iOS 26 fallback if needed
+- [ ] Custom gestures that must supersede interactive `.textSelection(.enabled)` on iOS 27.0+ use `.highPriorityGesture`
 
 ## References
 
-- See [references/gesture-patterns.md](references/gesture-patterns.md) for drag-to-reorder, pinch-to-zoom, combined rotate+scale, velocity calculations, and SwiftUI/UIKit gesture interop.
+- Read [references/gesture-patterns.md](references/gesture-patterns.md) when the task needs full drag-to-reorder, pinch-to-zoom, combined rotate+scale, velocity/projection, sequenced gesture state-machine, or gesture-specific UIKit interop examples.
 - [Gesture protocol](https://sosumi.ai/documentation/swiftui/gesture)
 - [TapGesture](https://sosumi.ai/documentation/swiftui/tapgesture)
 - [LongPressGesture](https://sosumi.ai/documentation/swiftui/longpressgesture)
 - [DragGesture](https://sosumi.ai/documentation/swiftui/draggesture)
+- [DragGesture.Value.velocity](https://sosumi.ai/documentation/swiftui/draggesture/value/velocity)
 - [MagnifyGesture](https://sosumi.ai/documentation/swiftui/magnifygesture)
 - [RotateGesture](https://sosumi.ai/documentation/swiftui/rotategesture)
 - [GestureState](https://sosumi.ai/documentation/swiftui/gesturestate)
+- [GestureInputKinds](https://sosumi.ai/documentation/swiftui/gestureinputkinds)
 - [Composing SwiftUI gestures](https://sosumi.ai/documentation/swiftui/composing-swiftui-gestures)
 - [Adding interactivity with gestures](https://sosumi.ai/documentation/swiftui/adding-interactivity-with-gestures)

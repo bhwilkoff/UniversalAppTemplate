@@ -10,6 +10,43 @@ CryptoKit was introduced at WWDC 2019 (session 709, "Cryptography and Your Apps"
 
 ---
 
+## Contents
+
+- [Curve and Algorithm Selection Guide](#curve-and-algorithm-selection-guide)
+  - [Classical Curves](#classical-curves)
+  - [Post-Quantum Algorithms (iOS 26+)](#post-quantum-algorithms-ios-26)
+  - [Selection Decision Matrix](#selection-decision-matrix)
+  - [Algorithm Quick Reference](#algorithm-quick-reference)
+- [Signing and Key Agreement Are Separate Type Hierarchies](#signing-and-key-agreement-are-separate-type-hierarchies)
+  - [✅ Correct: P256 key generation, signing, and verification](#-correct-p256-key-generation-signing-and-verification)
+  - [❌ Wrong: Mixing signing and key agreement key types](#-wrong-mixing-signing-and-key-agreement-key-types)
+- [Key Agreement with HKDF Derivation](#key-agreement-with-hkdf-derivation)
+  - [✅ Correct: Curve25519 key agreement with HKDF derivation](#-correct-curve25519-key-agreement-with-hkdf-derivation)
+  - [❌ Wrong: Using SharedSecret directly as an encryption key](#-wrong-using-sharedsecret-directly-as-an-encryption-key)
+- [HPKE Simplifies Public-Key Encryption (iOS 17+)](#hpke-simplifies-public-key-encryption-ios-17)
+  - [Built-in Cipher Suites](#built-in-cipher-suites)
+  - [✅ Correct: HPKE encryption and decryption](#-correct-hpke-encryption-and-decryption)
+  - [Three Critical HPKE Details AI Generators Get Wrong](#three-critical-hpke-details-ai-generators-get-wrong)
+- [Post-Quantum Cryptography (iOS 26+)](#post-quantum-cryptography-ios-26)
+  - [✅ Correct: ML-KEM-768 key encapsulation](#-correct-ml-kem-768-key-encapsulation)
+  - [✅ Correct: ML-DSA-65 signing](#-correct-ml-dsa-65-signing)
+  - [✅ Correct: Hybrid post-quantum with HPKE (recommended migration path)](#-correct-hybrid-post-quantum-with-hpke-recommended-migration-path)
+  - [✅ Correct: Hybrid signing (ML-DSA + ECDSA) for transition period](#-correct-hybrid-signing-ml-dsa--ecdsa-for-transition-period)
+- [PEM and DER Interoperability (iOS 14+)](#pem-and-der-interoperability-ios-14)
+  - [✅ Correct: PEM key export and import](#-correct-pem-key-export-and-import)
+  - [Key Format Reference](#key-format-reference)
+  - [Keychain Storage of CryptoKit Keys](#keychain-storage-of-cryptokit-keys)
+- [Secure Enclave Integration (Brief — See `secure-enclave.md`)](#secure-enclave-integration-brief--see-secure-enclavemd)
+- [Stop Using RSA for New Apple Development](#stop-using-rsa-for-new-apple-development)
+  - [❌ Wrong: RSA when EC is available](#-wrong-rsa-when-ec-is-available)
+  - [Preferred replacement: P256 signing in CryptoKit](#preferred-replacement-p256-signing-in-cryptokit)
+- [Common AI-Generator Mistakes](#common-ai-generator-mistakes)
+- [iOS Version Requirements](#ios-version-requirements)
+- [Performance and Thread Safety](#performance-and-thread-safety)
+- [WWDC Sessions and Documentation References](#wwdc-sessions-and-documentation-references)
+- [Conclusion](#conclusion)
+- [Summary Checklist](#summary-checklist)
+
 ## Curve and Algorithm Selection Guide
 
 The single most important decision is choosing the right curve or algorithm. AI generators frequently recommend Curve25519 when Secure Enclave protection is required, or default to P-256 when modern constant-time performance matters more.
@@ -28,7 +65,7 @@ The single most important decision is choosing the right curve or algorithm. AI 
 
 **ML-DSA-65 / ML-DSA-87** — FIPS 204 lattice-based digital signatures. ML-DSA-65 targets ~AES-128 equivalent; ML-DSA-87 targets ~AES-192. Both support Secure Enclave on iOS 26+.
 
-**X-Wing (XWingMLKEM768X25519)** — Hybrid KEM combining ML-KEM-768 with X25519. Both algorithms must be broken to compromise the exchange. This is Apple's recommended migration path for custom protocols via HPKE.
+**X-Wing (`XWingMLKEM768X25519`)** — Software hybrid KEM combining ML-KEM-768 with X25519. Both algorithms must be broken to compromise the exchange. This is Apple's recommended migration path for custom protocols via HPKE.
 
 ### Selection Decision Matrix
 
@@ -53,7 +90,7 @@ The single most important decision is choosing the right curve or algorithm. AI 
 | ML-KEM-1024 | ~AES-192 | 26+ | ✅ Yes         | 1,568 bytes  | Higher-security KEM             |
 | ML-DSA-65   | ~AES-128 | 26+ | ✅ Yes         | 1,952 bytes  | Post-quantum signatures         |
 | ML-DSA-87   | ~AES-192 | 26+ | ✅ Yes         | 2,592 bytes  | Higher-security signatures      |
-| X-Wing      | Hybrid   | 26+ | ✅ Yes         | 1,216 bytes  | Hybrid PQC KEM                  |
+| X-Wing      | Hybrid   | 26+ | ❌ No          | 1,216 bytes  | Hybrid PQC HPKE                 |
 
 On Apple Silicon, both P256 and Curve25519 are heavily optimized in corecrypto with hand-tuned assembly. Performance differences are negligible for most applications — Apple's NISTZ256 optimization closes the gap that Curve25519 holds in non-Apple benchmarks.
 
@@ -213,23 +250,23 @@ let plaintext = try recipient.open(
 
 3. **Message ordering matters.** If the sender seals messages A then B, the recipient must open A before B. The internal counter must stay synchronized.
 
-> **Source discrepancy (flagged):** The parallel research source shows `seal()` returning a struct with `.encapsulatedKey` and `.ciphertext` properties. The Claude source shows `encapsulatedKey` as a property on `HPKE.Sender` and `seal()` returning `Data`. Per Apple's documentation, `encapsulatedKey` is a property of `HPKE.Sender` and `seal(_:authenticating:)` returns `Data`. The Claude source is correct.
-
 ---
 
 ## Post-Quantum Cryptography (iOS 26+)
 
 At WWDC 2025 (session 314, "Get ahead with quantum-secure cryptography"), Apple announced CryptoKit support for NIST's post-quantum standards. The threat model is "harvest now, decrypt later" — adversaries storing encrypted traffic today to decrypt once cryptographically relevant quantum computers exist. iOS 26 enables quantum-secure TLS by default for `URLSession` and `Network.framework`, advertising `X25519MLKEM768` in the TLS ClientHello.
 
-Five new types join CryptoKit, all backed by formally verified implementations proven functionally equivalent to their FIPS specifications:
+Five new types join CryptoKit. The NIST algorithms use formally verified implementations proven functionally equivalent to their FIPS specifications; X-Wing combines ML-KEM-768 and X25519 for hybrid HPKE:
 
 | Type                  | Algorithm     | Standard                      | Operation          | Secure Enclave | Key/Sig Size                     |
 | --------------------- | ------------- | ----------------------------- | ------------------ | -------------- | -------------------------------- |
 | `MLKEM768`            | ML-KEM-768    | FIPS 203                      | Key encapsulation  | ✅             | 1,184 B pub / 1,088 B ciphertext |
 | `MLKEM1024`           | ML-KEM-1024   | FIPS 203                      | Key encapsulation  | ✅             | 1,568 B pub                      |
-| `XWingMLKEM768X25519` | X-Wing hybrid | draft-connolly-cfrg-xwing-kem | Key encapsulation  | ✅             | 1,216 B pub / 1,120 B encap      |
+| `XWingMLKEM768X25519` | X-Wing hybrid | draft-connolly-cfrg-xwing-kem | Key encapsulation  | ❌             | 1,216 B pub / 1,120 B encap      |
 | `MLDSA65`             | ML-DSA-65     | FIPS 204                      | Digital signatures | ✅             | 1,952 B pub / 3,309 B sig        |
 | `MLDSA87`             | ML-DSA-87     | FIPS 204                      | Digital signatures | ✅             | 2,592 B pub / 4,627 B sig        |
+
+The software ML-KEM and ML-DSA types also have Secure Enclave counterparts under `SecureEnclave.MLKEM768/1024` and `SecureEnclave.MLDSA65/87`. `XWingMLKEM768X25519` is exposed as a software HPKE KEM; current SDKs do not provide a direct `SecureEnclave.XWing...` type.
 
 The size cost of quantum resistance is substantial — an ML-DSA-65 signature is 3,309 bytes versus 64 bytes for Ed25519; an ML-KEM-768 public key is 1,184 bytes versus 32 bytes for X25519. But computational performance is competitive with classical algorithms.
 
@@ -413,8 +450,6 @@ let signature = try signingKey.signature(for: message)
 let isValid = signingKey.publicKey.isValidSignature(signature, for: message)
 ```
 
-> **Source discrepancy (flagged):** The parallel research source shows `Insecure.RSA.PrivateKey(keySize: .bits2048)` as an anti-pattern example. This API does not exist in CryptoKit — there is no `Insecure.RSA` type. RSA is only available through the Security framework's `SecKeyCreateRandomKey` with `kSecAttrKeyTypeRSA`. The Claude source's Security framework example is the correct API.
-
 RSA-2048 provides only ~112-bit security with 256-byte keys and signatures. P256 achieves ~128-bit security with 32-byte private keys and 64-byte signatures — an 8× reduction in signature size with stronger security. Valid reasons to still use RSA: legacy server interoperability, X.509 certificates from CAs that mandate RSA, and JWT specifications locked to RS256.
 
 ---
@@ -472,11 +507,11 @@ Post-quantum operations are computationally competitive with classical algorithm
 - **WWDC 2019, Session 709** — "Cryptography and Your Apps" — CryptoKit introduction, curve selection, key management
 - **WWDC 2020** — "What's New in CryptoKit" — PEM/DER support, HKDF standalone API
 - **WWDC 2025, Session 314** — "Get ahead with quantum-secure cryptography" — ML-KEM, ML-DSA, X-Wing, formally verified implementations, quantum-secure TLS
-- [Apple CryptoKit Documentation](https://developer.apple.com/documentation/cryptokit/)
-- [SharedSecret Documentation](https://developer.apple.com/documentation/cryptokit/sharedsecret) — HKDF derivation requirement
-- [HPKE Documentation](https://developer.apple.com/documentation/cryptokit/hpke) — Sender/Recipient API
-- [Storing CryptoKit Keys in the Keychain](https://developer.apple.com/documentation/CryptoKit/storing-cryptokit-keys-in-the-keychain) — GenericPasswordConvertible pattern
-- [Protecting Keys with the Secure Enclave](https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave)
+- [Apple CryptoKit Documentation](https://sosumi.ai/documentation/cryptokit/)
+- [SharedSecret Documentation](https://sosumi.ai/documentation/cryptokit/sharedsecret) — HKDF derivation requirement
+- [HPKE Documentation](https://sosumi.ai/documentation/cryptokit/hpke) — Sender/Recipient API
+- [Storing CryptoKit Keys in the Keychain](https://sosumi.ai/documentation/cryptokit/storing-cryptokit-keys-in-the-keychain) — GenericPasswordConvertible pattern
+- [Protecting Keys with the Secure Enclave](https://sosumi.ai/documentation/security/protecting-keys-with-the-secure-enclave)
 - [Quantum-Secure Cryptography in Apple Operating Systems](https://support.apple.com/guide/security/quantum-secure-cryptography-apple-devices-secc7c82e533/web)
 
 ---

@@ -1,14 +1,12 @@
 ---
 name: core-motion
-description: "Access accelerometer, gyroscope, magnetometer, pedometer, and activity-recognition data using CoreMotion. Use when reading device sensor data, counting steps, detecting user activity (walking/running/driving), tracking altitude changes, or implementing motion-based interactions in iOS/watchOS apps."
+description: "Access motion, fitness, altitude, and submersion sensors with Core Motion. Use when reading accelerometer, gyroscope, magnetometer, or device-motion data, counting steps with CMPedometer, detecting activities, tracking altitude, using batched high-frequency workout sensors, handling AirPods headphone motion, or building watchOS depth features."
 ---
 
 # CoreMotion
 
-Read device sensor data -- accelerometer, gyroscope, magnetometer, pedometer, and
-activity recognition -- on iOS and watchOS. CoreMotion fuses raw sensor inputs into
-processed device-motion data and provides pedometer/activity APIs for fitness and
-navigation use cases. Targets Swift 6.3 / iOS 26+.
+Read device motion, pedometer/activity, altitude, headphone, batched-workout,
+and submersion sensors with Core Motion. Examples use Swift 6.4 and target iOS 26 or later.
 
 ## Contents
 
@@ -37,9 +35,12 @@ why your app needs motion data. Without this key, the app crashes on first acces
 
 ### Authorization
 
-CoreMotion uses `CMAuthorizationStatus` for pedometer and activity APIs. Sensor
-APIs (accelerometer, gyro) do not require explicit authorization but do require
-the usage description key.
+Use the matching manager's `authorizationStatus()` or `authorizationStatus`
+property when an API exposes one (`CMPedometer`, `CMMotionActivityManager`,
+`CMAltimeter`, headphone motion, batched sensors, and submersion). Raw
+`CMMotionManager` accelerometer/gyro/device-motion streams have no explicit
+authorization request API; still ship the usage string and handle errors from
+start/update callbacks.
 
 ```swift
 import CoreMotion
@@ -121,13 +122,22 @@ Device motion fuses accelerometer, gyroscope, and magnetometer into a single
 `CMDeviceMotion` object with attitude, user acceleration (gravity removed),
 rotation rate, and calibrated magnetic field.
 
+When giving device-motion guidance, show the runtime frame check in the snippet
+instead of hard-coding a corrected, magnetic-north, or true-north frame. Fall
+back to `.xArbitraryZVertical` when the preferred frame is unavailable.
+
 ```swift
 guard motionManager.isDeviceMotionAvailable else { return }
+
+let availableFrames = CMMotionManager.availableAttitudeReferenceFrames()
+let frame: CMAttitudeReferenceFrame = availableFrames.contains(.xArbitraryCorrectedZVertical)
+    ? .xArbitraryCorrectedZVertical
+    : .xArbitraryZVertical
 
 motionManager.deviceMotionUpdateInterval = 1.0 / 60.0
 
 motionManager.startDeviceMotionUpdates(
-    using: .xArbitraryZVertical,
+    using: frame,
     to: .main
 ) { motion, error in
     guard let motion else { return }
@@ -135,7 +145,7 @@ motionManager.startDeviceMotionUpdates(
     let attitude = motion.attitude       // roll, pitch, yaw
     let userAccel = motion.userAcceleration
     let gravity = motion.gravity
-    let heading = motion.heading         // 0-360 degrees (requires magnetometer)
+    let heading = motion.heading         // degrees relative to the current frame
 
     print("Pitch: \(attitude.pitch), Roll: \(attitude.roll)")
 }
@@ -144,6 +154,12 @@ motionManager.stopDeviceMotionUpdates()
 ```
 
 ### Attitude Reference Frames
+
+For simple tilt controls, use `.xArbitraryZVertical` or
+`.xArbitraryCorrectedZVertical`; they avoid magnetometer/location dependencies.
+Before requesting corrected, magnetic-north, or true-north frames, call
+`CMMotionManager.availableAttitudeReferenceFrames()` and fall back to an
+available frame.
 
 | Frame | Use Case |
 |---|---|
@@ -249,6 +265,9 @@ activityManager.queryActivityStarting(
 
 ## CMAltimeter: Altitude Data
 
+Altimeter access is covered by `NSMotionUsageDescription`; handle denied motion
+access through unavailable data and update-handler errors.
+
 ```swift
 let altimeter = CMAltimeter()
 
@@ -263,7 +282,10 @@ altimeter.startRelativeAltitudeUpdates(to: .main) { data, error in
 altimeter.stopRelativeAltitudeUpdates()
 ```
 
-For absolute altitude (GPS-based):
+Absolute altitude is altitude relative to sea level, not GPS-based altitude.
+First check availability. Absolute altitude is available only on supported
+hardware such as iPhone 12 or later and Apple Watch Series 6, Apple Watch SE, or
+later.
 
 ```swift
 guard CMAltimeter.isAbsoluteAltitudeAvailable() else { return }
@@ -285,68 +307,34 @@ altimeter.stopAbsoluteAltitudeUpdates()
 | `1.0 / 60.0` | 60 | Action games | High |
 | `1.0 / 100.0` | 100 | Max rate (iPhone) | Very High |
 
-Use the lowest frequency that meets your needs. `CMMotionManager` caps at 100 Hz
-per sample. For higher frequencies, use `CMBatchedSensorManager` on watchOS/iOS 17+.
+Use the lowest frequency that meets your needs. Do not assume a fixed maximum
+sample rate across devices. For high-frequency workout motion, use
+`CMBatchedSensorManager` where supported and read its reported
+`accelerometerDataFrequency` or `deviceMotionDataFrequency` instead of assigning
+those read-only properties.
 
 ## Common Mistakes
 
 ### DON'T: Create multiple CMMotionManager instances
 
-```swift
-// WRONG -- degrades update rates for all instances
-class ViewA { let motion = CMMotionManager() }
-class ViewB { let motion = CMMotionManager() }
-
-// CORRECT -- single instance, shared across the app
-@Observable
-final class MotionService {
-    static let shared = MotionService()
-    let manager = CMMotionManager()
-}
-```
+Retain one app-level `CMMotionManager`; competing instances can reduce update
+rates.
 
 ### DON'T: Skip sensor availability checks
 
-```swift
-// WRONG -- crashes on devices without gyroscope
-motionManager.startGyroUpdates(to: .main) { data, _ in }
-
-// CORRECT -- check first
-guard motionManager.isGyroAvailable else {
-    showUnsupportedMessage()
-    return
-}
-motionManager.startGyroUpdates(to: .main) { data, _ in }
-```
+Apply the matching `is...Available` gate immediately before starting each
+sensor stream.
 
 ### DON'T: Forget to stop updates
 
-```swift
-// WRONG -- updates keep running, draining battery
-class MotionVC: UIViewController {
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        motionManager.startAccelerometerUpdates(to: .main) { _, _ in }
-    }
-    // Missing viewDidDisappear stop!
-}
-
-// CORRECT -- stop in the counterpart lifecycle method
-override func viewDidDisappear(_ animated: Bool) {
-    super.viewDidDisappear(animated)
-    motionManager.stopAccelerometerUpdates()
-}
-```
+Pair every start with the matching stop in the counterpart lifecycle or task
+cancellation path.
 
 ### DON'T: Use unnecessarily high update rates
 
-```swift
-// WRONG -- 100 Hz for a compass display
-motionManager.deviceMotionUpdateInterval = 1.0 / 100.0
-
-// CORRECT -- 10 Hz is more than enough for a compass
-motionManager.deviceMotionUpdateInterval = 1.0 / 10.0
-```
+Choose the lowest rate that meets the interaction and use the
+[Update Intervals and Battery](#update-intervals-and-battery) table as a starting
+point.
 
 ### DON'T: Assume all CMMotionActivity properties are mutually exclusive
 
@@ -373,16 +361,21 @@ if activity.walking && activity.confidence == .high {
 - [ ] Handlers dispatched to appropriate queues (not blocking main for heavy processing)
 - [ ] `CMMotionActivity.confidence` checked before acting on activity type
 - [ ] Error parameters checked in update handlers
+- [ ] Device-motion snippets call `CMMotionManager.availableAttitudeReferenceFrames()` before requesting a specific attitude frame
 - [ ] Attitude reference frame chosen based on actual need (not defaulting to true north unnecessarily)
 
 ## References
 
-- Extended patterns (SwiftUI integration, batched sensor manager, headphone motion): [references/motion-patterns.md](references/motion-patterns.md)
+- Extended patterns (SwiftUI integration, batched sensor manager, headphone motion, water submersion): [references/motion-patterns.md](references/motion-patterns.md)
 - [CoreMotion framework](https://sosumi.ai/documentation/coremotion)
 - [CMMotionManager](https://sosumi.ai/documentation/coremotion/cmmotionmanager)
 - [CMPedometer](https://sosumi.ai/documentation/coremotion/cmpedometer)
 - [CMMotionActivityManager](https://sosumi.ai/documentation/coremotion/cmmotionactivitymanager)
 - [CMDeviceMotion](https://sosumi.ai/documentation/coremotion/cmdevicemotion)
 - [CMAltimeter](https://sosumi.ai/documentation/coremotion/cmaltimeter)
+- [CMAbsoluteAltitudeData](https://sosumi.ai/documentation/coremotion/cmabsolutealtitudedata)
 - [CMBatchedSensorManager](https://sosumi.ai/documentation/coremotion/cmbatchedsensormanager)
+- [CMHeadphoneMotionManager](https://sosumi.ai/documentation/coremotion/cmheadphonemotionmanager)
+- [CMWaterSubmersionManager](https://sosumi.ai/documentation/coremotion/cmwatersubmersionmanager)
+- [Accessing submersion data](https://sosumi.ai/documentation/coremotion/accessing-submersion-data)
 - [Getting processed device-motion data](https://sosumi.ai/documentation/coremotion/getting-processed-device-motion-data)

@@ -1,17 +1,16 @@
 ---
 name: paperkit
-description: "Add drawings, shapes, and a consistent markup experience using PaperKit. Use when integrating PaperMarkupViewController for markup editing, adding shape recognition, working with PaperMarkup data models, embedding markup tools in document editors, or building annotation features that need the system-standard markup toolbar. New in iOS 26."
+description: "Add drawings, shapes, and system-standard markup canvases on iOS 26+ using PaperKit. Use when embedding PaperMarkupViewController in document editors, enabling shape recognition and markup toolbars, serializing PaperMarkup models, or using iOS 27+ editable elements with MarkupOrderedSet, MarkupAdornment, and programmatic selection."
 ---
 
 # PaperKit
 
-> **Beta-sensitive.** PaperKit is new in iOS/iPadOS 26, macOS 26, and visionOS 26. API surface may change. Verify details against current Apple documentation before shipping.
-
-PaperKit provides a unified markup experience — the same framework powering markup in Notes, Screenshots, QuickLook, and Journal. It combines PencilKit drawing with structured markup elements (shapes, text boxes, images, lines) in a single canvas managed by `PaperMarkupViewController`. Requires Swift 6.3 and the iOS 26+ SDK.
+PaperKit combines PencilKit drawing with structured markup elements such as shapes, text, images, and lines in a canvas managed by `PaperMarkupViewController`.
 
 ## Contents
 
 - [Setup](#setup)
+- [Workflow](#workflow)
 - [PaperMarkupViewController](#papermarkupviewcontroller)
 - [PaperMarkup Data Model](#papermarkup-data-model)
 - [Insertion Controllers](#insertion-controllers)
@@ -21,6 +20,16 @@ PaperKit provides a unified markup experience — the same framework powering ma
 - [Common Mistakes](#common-mistakes)
 - [Review Checklist](#review-checklist)
 - [References](#references)
+
+## Workflow
+
+1. Choose the document bounds, supported `FeatureSet`, and persistence version before constructing UI.
+2. Create `PaperMarkup`, embed `PaperMarkupViewController`, and keep the controller, tool picker, and insertion controller alive for the view lifetime.
+3. Use the platform-appropriate insertion surface and keep PencilKit drawing inside the PaperKit document boundary.
+4. Save off the main thread, retain a thumbnail for forward-incompatible content, and test round-trip loading with the same feature set.
+5. On failure, restore the original document bytes, fix the feature-set/version/controller mismatch, and rerun edit, save, relaunch, load, thumbnail fallback, and undo checks.
+
+Load [references/paperkit-patterns.md](references/paperkit-patterns.md) for full platform setup, tool picker wiring, persistence, thumbnails, custom feature sets, programmatic construction, and migration.
 
 ## Setup
 
@@ -51,18 +60,27 @@ import PaperKit
 import PencilKit
 import UIKit
 
-class MarkupViewController: UIViewController, PaperMarkupViewController.Delegate {
-    var paperVC: PaperMarkupViewController!
-    var toolPicker: PKToolPicker!
+final class MarkupViewController: UIViewController, @MainActor PaperMarkupViewController.Delegate {
+    private let onSave: (PaperMarkup) async throws -> Void
+    private let onError: (any Error) -> Void
+    private var paperVC: PaperMarkupViewController?
+    private var toolPicker: PKToolPicker?
+    private var saveTask: Task<Void, Never>?
+
+    init(onSave: @escaping (PaperMarkup) async throws -> Void, onError: @escaping (any Error) -> Void) {
+        self.onSave = onSave
+        self.onError = onError
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { return nil }
+    isolated deinit { saveTask?.cancel() }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
-        let markup = PaperMarkup(bounds: view.bounds)
-        paperVC = PaperMarkupViewController(
-            markup: markup,
-            supportedFeatureSet: .latest
-        )
+        let pageBounds = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let paperVC = PaperMarkupViewController(markup: PaperMarkup(bounds: pageBounds), supportedFeatureSet: .latest)
         paperVC.delegate = self
 
         addChild(paperVC)
@@ -70,21 +88,35 @@ class MarkupViewController: UIViewController, PaperMarkupViewController.Delegate
         paperVC.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(paperVC.view)
         paperVC.didMove(toParent: self)
+        self.paperVC = paperVC
 
-        toolPicker = PKToolPicker()
+        let toolPicker = PKToolPicker()
         toolPicker.addObserver(paperVC)
         paperVC.pencilKitResponderState.activeToolPicker = toolPicker
         paperVC.pencilKitResponderState.toolPickerVisibility = .visible
+        self.toolPicker = toolPicker
     }
 
-    func paperMarkupViewControllerDidChangeMarkup(
-        _ controller: PaperMarkupViewController
-    ) {
+    func paperMarkupViewControllerDidChangeMarkup(_ controller: PaperMarkupViewController) {
         guard let markup = controller.markup else { return }
-        Task { try await save(markup) }
+        saveTask?.cancel()
+        saveTask = Task { [weak self, onSave] in
+            do {
+                try Task.checkCancellation()
+                try await onSave(markup)
+            } catch is CancellationError {
+                return
+            } catch {
+                if !Task.isCancelled { self?.onError(error) }
+            }
+        }
     }
 }
 ```
+
+Use a cancellation-aware save that checks for superseded work before
+writing. Flush pending changes before closing a document. See the
+[document store](references/paperkit-patterns.md#data-persistence).
 
 ### Key Properties
 
@@ -98,6 +130,9 @@ class MarkupViewController: UIViewController, PaperMarkupViewController.Delegate
 | `contentView` | `UIView?` / `NSView?` | Background view rendered beneath markup |
 | `zoomRange` | `ClosedRange<CGFloat>` | Min/max zoom scale |
 | `supportedFeatureSet` | `FeatureSet` | Enabled PaperKit features |
+| `selection` | `Set<MarkupOrderedSet.ElementID>` | Select elements and strokes by ID (iOS 27+) |
+| `adornments` | `[MarkupAdornment]` | Anchor custom handles or overlays to content (iOS 27+) |
+| `scrollConfiguration` | `PaperMarkupViewController.ScrollConfiguration` | Control scroll behavior and indicators (iOS 27+) |
 
 ### Touch Modes
 
@@ -111,10 +146,16 @@ paperVC.directTouchAutomaticallyDraws = true  // System decides based on Pencil 
 
 ### Content Background
 
-Set any view beneath the markup layer for templates, document pages, or images being annotated:
+Set any view beneath the markup layer for templates, document pages, or images being annotated. Keep the `PaperMarkup(bounds:)` coordinate space aligned to the background content, such as a PDF page or rendered image size, so saved annotations restore in the right place:
 
 ```swift
-paperVC.contentView = UIImageView(image: UIImage(named: "template"))
+let pageBounds = CGRect(origin: .zero, size: pageImage.size)
+let imageView = UIImageView(image: pageImage)
+imageView.frame = pageBounds
+
+let markup = PaperMarkup(bounds: pageBounds)
+paperVC = PaperMarkupViewController(markup: markup, supportedFeatureSet: features)
+paperVC.contentView = imageView
 ```
 
 ### Delegate Callbacks
@@ -126,6 +167,8 @@ paperVC.contentView = UIImageView(image: UIImage(named: "template"))
 | `paperMarkupViewControllerDidChangeSelection(_:)` | Selection changes |
 | `paperMarkupViewControllerDidChangeContentVisibleFrame(_:)` | Visible frame changes |
 
+On iOS 27+, handle adornment taps with `paperMarkupViewController(_:didTapAdornmentWithID:)`. Use the `willUpdateAdornmentWithID` callback to constrain a proposed anchor and `didUpdateAdornmentWithID` to persist the accepted position.
+
 ## PaperMarkup Data Model
 
 `PaperMarkup` is a `Sendable` struct that stores all markup elements and PencilKit drawing data.
@@ -133,7 +176,7 @@ paperVC.contentView = UIImageView(image: UIImage(named: "template"))
 ### Creating and Persisting
 
 ```swift
-// New empty model
+// New empty model. Bounds define the saved document coordinate space.
 let markup = PaperMarkup(bounds: CGRect(x: 0, y: 0, width: 612, height: 792))
 
 // Load from saved data
@@ -179,12 +222,30 @@ markup.insertNewLine(
 
 Shape types: `.rectangle`, `.roundedRectangle`, `.ellipse`, `.line`, `.arrowShape`, `.star`, `.chatBubble`, `.regularPolygon`.
 
+### Editing individual elements on iOS 27+
+
+`PaperMarkup.subelements` is a `MarkupOrderedSet`. Keep IDs stable so selection survives reordering. `ElementID` distinguishes `.image`, `.shape`, `.link` and `.loupe` by typed `MarkupID`, plus `.stroke(UUID)` for `PKStroke.id`. Set `allowedInteractions` on each `ImageMarkup`, `ShapeMarkup`, `LinkMarkup` or `LoupeMarkup`, then write the updated value back.
+
+```swift
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+func lockAllImages(in markup: inout PaperMarkup) {
+    for element in markup.subelements {
+        if var image = element as? ImageMarkup {
+            image.allowedInteractions = .readOnly
+            markup.subelements.updateOrAppend(image)
+        }
+    }
+}
+```
+
+For iOS 26, use the insertion methods above. Keep `insertNewTextbox` for text boxes on both versions.
+
 ### Other Operations
 
 ```swift
 markup.append(contentsOf: otherMarkup)       // Merge another PaperMarkup
 markup.append(contentsOf: pkDrawing)          // Merge a PKDrawing
-markup.transformContent(CGAffineTransform(...)) // Apply affine transform
+markup.transformContent(CGAffineTransform(translationX: 20, y: 0))
 markup.removeContentUnsupported(by: featureSet) // Strip unsupported elements
 ```
 
@@ -199,14 +260,14 @@ Use `suggestedFrameForInserting(contentInFrame:)` on the view controller to get 
 
 ## Insertion Controllers
 
-### MarkupEditViewController (iOS, iPadOS, visionOS)
+### MarkupEditViewController (iOS, iPadOS, Mac Catalyst, visionOS)
 
 Presents a popover menu for inserting shapes, text boxes, lines, and other elements.
 
 ```swift
 func showInsertionMenu(from barButtonItem: UIBarButtonItem) {
     let editVC = MarkupEditViewController(
-        supportedFeatureSet: .latest,
+        supportedFeatureSet: paperVC.supportedFeatureSet,
         additionalActions: []
     )
     editVC.delegate = paperVC  // PaperMarkupViewController conforms to the delegate
@@ -218,10 +279,10 @@ func showInsertionMenu(from barButtonItem: UIBarButtonItem) {
 
 ### MarkupToolbarViewController (macOS, Mac Catalyst)
 
-Provides a toolbar with drawing tools and insertion buttons.
+Provides a toolbar with drawing tools and insertion buttons. Use it for native macOS and for Mac Catalyst toolbar-style UI; Catalyst apps that want a UIKit popover can use `MarkupEditViewController`.
 
 ```swift
-let toolbar = MarkupToolbarViewController(supportedFeatureSet: .latest)
+let toolbar = MarkupToolbarViewController(supportedFeatureSet: paperVC.supportedFeatureSet)
 toolbar.delegate = paperVC
 addChild(toolbar)
 toolbar.view.frame = toolbarContainerView.bounds
@@ -276,7 +337,7 @@ Set `colorMaximumLinearExposure` above `1.0` on both the `FeatureSet` and `PKToo
 ```swift
 var features = FeatureSet.latest
 features.colorMaximumLinearExposure = 4.0
-toolPicker.maximumLinearExposure = features.colorMaximumLinearExposure
+toolPicker.colorMaximumLinearExposure = features.colorMaximumLinearExposure
 ```
 
 Use `view.window?.windowScene?.screen.potentialEDRHeadroom` to match the device screen's capability. Use `1.0` for SDR-only.
@@ -292,6 +353,8 @@ features.lineMarkerPositions = .all  // .single, .double, .plain, or .all
 ## Integration with PencilKit
 
 PaperKit accepts `PKTool` for drawing and can append `PKDrawing` content.
+
+PaperKit is not a drop-in replacement for a low-level `PKCanvasView` when the app depends on custom brush behavior, raw `PKDrawing` / `PKStroke` analytics, or custom lasso-centric editing. Keep those workflows owned by PencilKit, and add PaperKit beside them for structured review markup such as callouts, arrows, text boxes, labels, image stamps, and system-standard insertion UI. Migrate or duplicate existing drawings into a PaperKit annotation layer with `PaperMarkup.append(contentsOf: PKDrawing)` only when the low-level editing path no longer needs to own that content.
 
 ```swift
 import PencilKit
@@ -327,11 +390,16 @@ let pkVersion = features.contentVersion.pencilKitContentVersion
 Wrap `PaperMarkupViewController` in `UIViewControllerRepresentable`:
 
 ```swift
+import SwiftUI
+import PaperKit
+import PencilKit
+
 struct MarkupView: UIViewControllerRepresentable {
     @Binding var markup: PaperMarkup
+    let features: FeatureSet
 
     func makeUIViewController(context: Context) -> PaperMarkupViewController {
-        let vc = PaperMarkupViewController(markup: markup, supportedFeatureSet: .latest)
+        let vc = PaperMarkupViewController(markup: markup, supportedFeatureSet: features)
         vc.delegate = context.coordinator
         let toolPicker = PKToolPicker()
         toolPicker.addObserver(vc)
@@ -342,13 +410,24 @@ struct MarkupView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ vc: PaperMarkupViewController, context: Context) {
+        context.coordinator.parent = self
         if vc.markup != markup { vc.markup = markup }
+    }
+
+    static func dismantleUIViewController(
+        _ vc: PaperMarkupViewController,
+        coordinator: Coordinator
+    ) {
+        coordinator.toolPicker?.removeObserver(vc)
+        coordinator.toolPicker = nil
+        vc.delegate = nil
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
-    class Coordinator: NSObject, PaperMarkupViewController.Delegate {
-        let parent: MarkupView
+    @MainActor
+    final class Coordinator: NSObject, @MainActor PaperMarkupViewController.Delegate {
+        var parent: MarkupView
         var toolPicker: PKToolPicker?
         init(parent: MarkupView) { self.parent = parent }
 
@@ -361,77 +440,38 @@ struct MarkupView: UIViewControllerRepresentable {
 }
 ```
 
-## Common Mistakes
-
-### Mismatched FeatureSets
+Initialize the bound `PaperMarkup` from the document or page size before creating the SwiftUI bridge:
 
 ```swift
-// DON'T
-let paperVC = PaperMarkupViewController(markup: m, supportedFeatureSet: .latest)
-let editVC = MarkupEditViewController(supportedFeatureSet: .version1, additionalActions: [])
+struct DocumentMarkupScreen: View {
+    let pageSize: CGSize
+    @State private var markup: PaperMarkup
+    private let features = FeatureSet.latest
 
-// DO — use the same FeatureSet for both
-let features = FeatureSet.latest
-let paperVC = PaperMarkupViewController(markup: m, supportedFeatureSet: features)
-let editVC = MarkupEditViewController(supportedFeatureSet: features, additionalActions: [])
-```
+    init(pageSize: CGSize) {
+        self.pageSize = pageSize
+        _markup = State(
+            initialValue: PaperMarkup(
+                bounds: CGRect(origin: .zero, size: pageSize)
+            )
+        )
+    }
 
-### Ignoring Content Version on Load
-
-```swift
-// DON'T
-let markup = try PaperMarkup(dataRepresentation: data)
-paperVC.markup = markup
-
-// DO — check version compatibility
-let markup = try PaperMarkup(dataRepresentation: data)
-if markup.featureSet.isSubset(of: paperVC.supportedFeatureSet) {
-    paperVC.markup = markup
-} else {
-    showVersionMismatchAlert()
-}
-```
-
-### Blocking Main Thread with Serialization
-
-```swift
-// DON'T — dataRepresentation() is async, don't try to work around it
-
-// DO — save from an async context
-func paperMarkupViewControllerDidChangeMarkup(_ controller: PaperMarkupViewController) {
-    guard let markup = controller.markup else { return }
-    Task {
-        let data = try await markup.dataRepresentation()
-        try data.write(to: fileURL)
+    var body: some View {
+        MarkupView(markup: $markup, features: features)
     }
 }
 ```
 
-### Forgetting to Retain the Tool Picker
+## Common Mistakes
 
-```swift
-// DON'T — local variable gets deallocated
-func viewDidLoad() {
-    let toolPicker = PKToolPicker()
-    toolPicker.addObserver(paperVC)
-}
-
-// DO — store as instance property
-var toolPicker: PKToolPicker!
-```
-
-### Wrong Insertion Controller for Platform
-
-```swift
-// DON'T — MarkupEditViewController is iOS/iPadOS/visionOS only
-
-// DO
-#if os(macOS)
-let toolbar = MarkupToolbarViewController(supportedFeatureSet: features)
-#else
-let editVC = MarkupEditViewController(supportedFeatureSet: features, additionalActions: [])
-#endif
-```
+| Mistake | Fix |
+|---|---|
+| View, insertion UI, and saved document use mismatched feature sets | Choose one supported `FeatureSet` and use it across the editing session. |
+| Loaded content is assigned without a version check | Verify `markup.featureSet.isSubset(of: supportedFeatureSet)` or show the saved thumbnail/fallback. |
+| Serialization blocks UI or overlaps unsafely | Await `dataRepresentation()` off the interaction path and debounce autosaves. |
+| Tool picker is a local variable | Retain it for the controller/view lifetime. |
+| Wrong insertion surface for the platform | Use `MarkupToolbarViewController` on macOS; use `MarkupEditViewController` on UIKit, with Catalyst supporting either presentation. |
 
 ## Review Checklist
 
@@ -442,12 +482,13 @@ let editVC = MarkupEditViewController(supportedFeatureSet: features, additionalA
 - [ ] `PKToolPicker` retained as a stored property
 - [ ] Delegate set on `PaperMarkupViewController` for change callbacks
 - [ ] Content version checked when loading saved data
-- [ ] Correct insertion controller per platform (`MarkupEditViewController` vs `MarkupToolbarViewController`)
+- [ ] Correct insertion controller per platform (`MarkupToolbarViewController` for macOS/Catalyst toolbar UI; `MarkupEditViewController` for UIKit/Catalyst popovers)
 - [ ] `MarkupError` cases handled on deserialization
-- [ ] HDR: `colorMaximumLinearExposure` set on both `FeatureSet` and `PKToolPicker`
+- [ ] HDR: `colorMaximumLinearExposure` set on `FeatureSet` and `PKToolPicker.colorMaximumLinearExposure`
 
 ## References
 
+- [Editable markup elements](https://sosumi.ai/documentation/paperkit/markuporderedset) and [PaperKit updates](https://sosumi.ai/documentation/updates/paperkit)
 - [PaperKit documentation](https://sosumi.ai/documentation/paperkit)
 - [Integrating PaperKit into your app](https://sosumi.ai/documentation/paperkit/getting-started-with-paperkit)
 - [Meet PaperKit — WWDC25](https://sosumi.ai/videos/play/wwdc2025/285/)

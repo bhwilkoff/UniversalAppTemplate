@@ -8,10 +8,11 @@ code stays single-threaded by default until you choose to introduce concurrency.
 - [Core Problem Solved](#core-problem-solved)
 - [SE-0466: Default MainActor Isolation](#se-0466-default-mainactor-isolation)
 - [SE-0461: nonisolated(nonsending)](#se-0461-nonisolatednonsending)
-- [@concurrent Attribute](#concurrent-attribute)
+- [`@concurrent Attribute`](#concurrent-attribute)
 - [SE-0472: Task.immediate](#se-0472-taskimmediate)
+- [Swift 6.4 Cleanup APIs](#swift-64-cleanup-apis)
 - [Isolated Conformances](#isolated-conformances)
-- [SE-0481: weak let (Proposed)](#se-0481-weak-let-proposed--swift-62)
+- [SE-0481: weak let](#se-0481-weak-let)
 - [SE-0475: Transactional Observation (Observations)](#se-0475-transactional-observation-observations)
 - [Global and Static State](#global-and-static-state)
 - [Migration and Build Settings](#migration-and-build-settings)
@@ -62,11 +63,18 @@ final class StickerModel {
 
 ## SE-0466: Default MainActor Isolation
 
-Enable with the `-default-isolation MainActor` compiler flag or the Xcode 26
-"Approachable Concurrency" build setting.
+Enable with the `-default-isolation MainActor` compiler flag, SwiftPM
+`.defaultIsolation(MainActor.self)`, or Xcode's separate `Default Actor
+Isolation` build setting set to `MainActor`.
+
+Do not confuse this with Xcode's `Approachable Concurrency` build setting, which
+enables a bundle of upcoming-feature flags such as nonisolated-nonsending by
+default, isolated-conformance inference, inferred Sendable captures, and related
+global-actor usability changes.
 
 **What it does:**
-- All declarations in the module are implicitly `@MainActor` unless opted out.
+- Unannotated declarations in the module are inferred as `@MainActor` unless
+  opted out.
 - Global and static variables are protected by the main actor by default.
 - Protocol conformances are implicitly isolated to `@MainActor`.
 - Eliminates most annotation burden for single-threaded UI code.
@@ -101,7 +109,7 @@ the actor, eliminating data races without annotation.
 
 To explicitly opt into background execution, use `@concurrent`.
 
-## @concurrent Attribute
+## `@concurrent` Attribute
 
 Ensures a function always runs on the concurrent thread pool, freeing the
 calling actor for other work.
@@ -123,8 +131,10 @@ class PhotoProcessor {
 ```
 
 **Steps to offload a function to background:**
-1. Ensure the containing type is `nonisolated` (or the function itself).
-2. Add `@concurrent` to the function.
+1. Ensure the containing type is `nonisolated` or the function can be called
+   from a nonisolated context.
+2. Add `@concurrent` to the function. `nonisolated` alone does not move
+   CPU-heavy work off the caller's actor.
 3. Add `async` if not already asynchronous.
 4. Add `await` at call sites.
 
@@ -148,6 +158,19 @@ Task.immediate { await handleUserInput() }
 ```
 
 Use for latency-sensitive work where enqueue delay is unacceptable.
+
+## Swift 6.4 Cleanup APIs
+
+Swift 6.4 (Xcode 27+) adds async `defer` (SE-0493) and task cancellation shields (SE-0504) with distinct gating rules.
+
+| API | Compiler requirement | OS runtime requirement | Compatibility guard |
+|---|---|---|---|
+| `defer { await ... }` (SE-0493) | Swift 6.4+ | None (back-deploys to iOS 26 and earlier) | `#if compiler(>=6.4)` only if source must also build on Swift 6.3 |
+| `withTaskCancellationShield` / `Task.hasActiveCancellationShield` (SE-0504) | Swift 6.4+ | iOS/iPadOS/macOS/tvOS/watchOS/visionOS 27.0+ | `if #available(iOS 27.0, *)` when deployment target < iOS 27.0 |
+
+Use async `defer` when cleanup must call async APIs. The defer body inherits surrounding isolation and is implicitly awaited at scope exit, but it does not suppress cancellation.
+
+On iOS 27+, use `withTaskCancellationShield` only for short cleanup or rollback that must finish despite cancellation. Inside the shield `Task.isCancelled` reads false and `Task.checkCancellation()` does not throw. Cancellation becomes observable again when the shield exits.
 
 ## Isolated Conformances
 
@@ -185,11 +208,11 @@ nonisolated struct GenericExporter {
 }
 ```
 
-## SE-0481: weak let (Proposed — Swift 6.2+)
+## SE-0481: weak let
 
 Immutable weak references (`weak let`) enable `Sendable` conformance for types
-that hold weak references, since immutability guarantees thread safety. Proposed
-in SE-0481; may not yet be available in shipping toolchains.
+that hold weak references, since immutability guarantees thread safety.
+SE-0481 is implemented in Swift 6.3.
 
 ## SE-0475: Transactional Observation (Observations)
 
@@ -221,6 +244,10 @@ With default MainActor isolation (SE-0466), this annotation is implicit.
 All approachable concurrency features are opt-in via:
 - **Xcode 26:** Swift Compiler > Concurrency section in build settings.
 - **SwiftPM:** `swiftSettings` in Package.swift using the `SwiftSetting` API.
+
+For Swift 6 language mode, strict concurrency checking is complete and
+data-race diagnostics are errors. Use Targeted or Minimal only as Swift 5
+migration settings while preparing code for Swift 6.
 
 Swift 6.2 includes migration tooling to help make necessary code changes
 automatically. See swift.org/migration for details.

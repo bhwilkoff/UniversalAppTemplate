@@ -5,9 +5,8 @@ description: "Read, create, update, and pick contacts using the Contacts and Con
 
 # Contacts Framework
 
-Fetch, create, update, and pick contacts from the user's Contacts database using
-`CNContactStore`, `CNSaveRequest`, and `CNContactPickerViewController`. Targets
-Swift 6.3 / iOS 26+.
+Use `CNContactStore`, `CNSaveRequest`, and `CNContactPickerViewController` to
+fetch, create, update, or pick contacts in Swift 6.4 / iOS 26+ apps.
 
 ## Contents
 
@@ -26,15 +25,15 @@ Swift 6.3 / iOS 26+.
 
 ### Project Configuration
 
-1. Add `NSContactsUsageDescription` to Info.plist explaining why the app accesses contacts
-2. No additional capability or entitlement is required for basic Contacts access
-3. For contact notes access, add the `com.apple.developer.contacts.notes` entitlement
+1. Add `NSContactsUsageDescription` to Info.plist explaining why the app accesses contacts. The app crashes if it uses contact data APIs without this key.
+2. No additional capability or entitlement is required for ordinary Contacts access.
+3. Add `com.apple.developer.contacts.notes` only when reading or writing `CNContactNoteKey` / `CNContact.note`; this entitlement requires Apple approval before public distribution.
 
 ### Imports
 
 ```swift
-import Contacts       // CNContactStore, CNSaveRequest, CNContact
-import ContactsUI     // CNContactPickerViewController
+@preconcurrency import Contacts  // CNContactStore, CNSaveRequest, CNContact
+import ContactsUI                // CNContactPickerViewController
 ```
 
 ## Authorization
@@ -43,16 +42,19 @@ Request access before fetching or saving contacts. The picker (`CNContactPickerV
 does not require authorization -- the system grants access only to the contacts
 the user selects.
 
+Keep `CNContactStore` inside the actor. The fetch and mutation methods below belong in this actor. Return Sendable values to UI code when a contact object would cross an isolation boundary.
+
 ```swift
-let store = CNContactStore()
+actor ContactsService {
+    private let store = CNContactStore()
 
-func requestAccess() async throws -> Bool {
-    return try await store.requestAccess(for: .contacts)
-}
+    func requestAccess() async throws -> Bool {
+        try await store.requestAccess(for: .contacts)
+    }
 
-// Check current status without prompting
-func checkStatus() -> CNAuthorizationStatus {
-    CNContactStore.authorizationStatus(for: .contacts)
+    nonisolated func checkStatus() -> CNAuthorizationStatus {
+        CNContactStore.authorizationStatus(for: .contacts)
+    }
 }
 ```
 
@@ -66,10 +68,18 @@ func checkStatus() -> CNAuthorizationStatus {
 | `.restricted` | Parental controls or MDM restrict access |
 | `.limited` | iOS 18+: user granted access to selected contacts only |
 
+Treat both `.authorized` and `.limited` as usable Contacts API states. With
+`.limited`, fetch, edit, and delete operations only apply to contacts the user
+granted or the app created. Use `ContactAccessButton` or
+`contactAccessPicker(isPresented:completionHandler:)` to let users add contacts
+to the app's limited-access set.
+
 ## Fetching Contacts
 
 Use `unifiedContacts(matching:keysToFetch:)` for predicate-based queries.
 Use `enumerateContacts(with:usingBlock:)` for batch enumeration of all contacts.
+For large cached address books, first fetch identifiers, then fetch detailed
+contacts in batches by identifier.
 
 ### Fetch by Name
 
@@ -209,6 +219,20 @@ func deleteContact(identifier: String) throws {
 }
 ```
 
+### Save Result and Recovery
+
+`try store.execute(saveRequest)` returning without throwing is the save success
+checkpoint. Update an app-side cache or success UI only after that return. If it
+throws, surface or propagate the error, keep the unsaved intent available to the
+user, and correct the known cause—such as authorization, a read-only container,
+or invalid input—before building a fresh request. Serialize overlapping saves,
+do not access a request while `execute(_:)` is using it, and refetch a possibly
+stale contact before a corrected retry when access permits. Do not blindly
+repeat the same destructive request or require a universal read-back that the
+current access level may not permit. Load
+[Extended Contacts Patterns](references/contacts-patterns.md) for multi-select,
+vCard, and optimized-search workflows.
+
 ## Contact Picker
 
 `CNContactPickerViewController` lets users pick contacts without granting full
@@ -229,14 +253,17 @@ struct ContactPicker: UIViewControllerRepresentable {
         return picker
     }
 
-    func updateUIViewController(_ uiViewController: CNContactPickerViewController, context: Context) {}
+    func updateUIViewController(_ uiViewController: CNContactPickerViewController, context: Context) {
+        context.coordinator.parent = self
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
 
-    final class Coordinator: NSObject, CNContactPickerDelegate {
-        let parent: ContactPicker
+    @MainActor
+    final class Coordinator: NSObject, @MainActor CNContactPickerDelegate {
+        var parent: ContactPicker
 
         init(_ parent: ContactPicker) {
             self.parent = parent
@@ -313,13 +340,15 @@ Over-fetching wastes memory and slows queries, especially for contacts with
 large photos.
 
 ```swift
-// WRONG: Fetches everything including full-resolution photos
-let keys: [CNKeyDescriptor] = [CNContactCompleteNameKey as CNKeyDescriptor,
+// WRONG: Fetches far more than the UI displays, including full-resolution photos
+let keys: [CNKeyDescriptor] = [
+    CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
     CNContactImageDataKey as CNKeyDescriptor,
     CNContactPhoneNumbersKey as CNKeyDescriptor,
     CNContactEmailAddressesKey as CNKeyDescriptor,
     CNContactPostalAddressesKey as CNKeyDescriptor,
-    CNContactBirthdayKey as CNKeyDescriptor]
+    CNContactBirthdayKey as CNKeyDescriptor
+]
 
 // CORRECT: Fetch only what you display
 let keys: [CNKeyDescriptor] = [
@@ -362,7 +391,9 @@ mutable.givenName = "New Name"
 
 ### DON'T: Skip authorization and assume access
 
-Without calling `requestAccess(for:)`, fetch methods return empty results or throw.
+Do not let fetch or save calls be the first place the user sees authorization.
+If status is `.notDetermined`, request access; if access was denied, contact
+operations fail with an authorization error.
 
 ```swift
 // WRONG: Jump straight to fetch
@@ -377,6 +408,9 @@ let contacts = try store.unifiedContacts(matching: predicate, keysToFetch: keys)
 ### DON'T: Run heavy fetches on the main thread
 
 `enumerateContacts` performs I/O. Running it on the main thread blocks the UI.
+When strict concurrency checks complain about `CNContact` crossing task or actor
+boundaries, use `@preconcurrency import Contacts` in that file or map contacts
+into Sendable view models before returning them.
 
 ```swift
 // WRONG: Main thread enumeration
@@ -400,11 +434,15 @@ func loadContacts() async throws -> [CNContact] {
 
 - [ ] `NSContactsUsageDescription` added to Info.plist
 - [ ] `requestAccess(for: .contacts)` called before fetch or save operations
+- [ ] `.limited` treated as usable access with selected-contact caveats
+- [ ] `ContactAccessButton` or `contactAccessPicker` offered when users need to expand limited access
 - [ ] Authorization denial handled gracefully (guide user to Settings)
 - [ ] Only needed `CNKeyDescriptor` keys included in fetch requests
 - [ ] `CNContactFormatter.descriptorForRequiredKeys(for:)` used when formatting names
 - [ ] Mutable copy created via `mutableCopy()` before modifying contacts
-- [ ] `CNSaveRequest` used for all create/update/delete operations
+- [ ] Every create/update/delete uses `CNSaveRequest`; app state advances only
+      after `execute(_:)` succeeds, and failures are surfaced before a corrected
+      request is constructed
 - [ ] Heavy fetches (`enumerateContacts`) run off the main thread
 - [ ] `CNContactStoreDidChange` observed to refresh cached contacts
 - [ ] `CNContactPickerViewController` used when full Contacts access is unnecessary
@@ -423,3 +461,6 @@ func loadContacts() async throws -> [CNContact] {
 - [CNContactPickerDelegate](https://sosumi.ai/documentation/contactsui/cncontactpickerdelegate)
 - [Accessing the contact store](https://sosumi.ai/documentation/contacts/accessing-the-contact-store)
 - [NSContactsUsageDescription](https://sosumi.ai/documentation/bundleresources/information-property-list/nscontactsusagedescription)
+- [ContactAccessButton](https://sosumi.ai/documentation/contactsui/contactaccessbutton)
+- [contactAccessPicker(isPresented:completionHandler:)](https://sosumi.ai/documentation/swiftui/view/contactaccesspicker(ispresented:completionhandler:))
+- [Contact Keys](https://sosumi.ai/documentation/contacts/contact-keys)
