@@ -5064,6 +5064,19 @@ def main():
     check("a member answers it", attempt(as_user("tess"), "insert into public.survey_answers (survey_id, answers) values (%s, %s)", (ss, json.dumps({"q1": {"text": "The poll."}}))))
     check("a leader reads nothing under three answers",
           attempt(as_user("ben"), "select (public.survey_results(%s) ->> 'shown'), (public.survey_results(%s) ->> 'answered')", (ss, ss)) and last_rows == [("false", "1")])
+    # When leaders see answers (migration 20261225010000). Ben, December 17, 2026:
+    # "There is no reason why '3 people' have to respond for me to be able to see the responses."
+    check("a survey made without a choice keeps the rule it always had", attempt(as_user("ben"), "select reveal_after from public.surveys where id = %s", (ss,)) and last_rows == [(3,)])
+    mkearly = "insert into public.surveys (cohort_id, title, questions, session_id, reveal_after) values (%s, 'Early look', %s, %s, 1) returning id"
+    check("a leader can choose to see answers as they come in", attempt(as_user("ben"), mkearly, (sp_c, qs, sess[2])))
+    se = last_rows[0][0]
+    check("only 1 or 3 is allowed", not attempt(as_user("ben"), "insert into public.surveys (cohort_id, title, questions, reveal_after) values (%s, 'Odd', %s, 2)", (sp_c, qs)))
+    check("it sends like any other", attempt(as_user("ben"), "select public.send_survey(%s, 7)", (se,)))
+    check("a member answers it", attempt(as_user("tess"), "insert into public.survey_answers (survey_id, answers) values (%s, %s)", (se, json.dumps({"q1": {"text": "Soon."}}))))
+    check("the leader reads the one answer, without a name",
+          attempt(as_user("ben"), "select (public.survey_results(%s) ->> 'shown'), public.survey_results(%s) -> 'answers' -> 0 ->> 'name'", (se, se)) and last_rows == [("true", None)])
+    check("the choice cannot change once the survey is sent", not attempt(as_user("ben"), "update public.surveys set reveal_after = 3 where id = %s", (se,)))
+    check("a survey sent under the three rule still hides one answer", attempt(as_user("ben"), "select (public.survey_results(%s) ->> 'shown')", (ss,)) and last_rows == [("false",)])
     check("a leader cannot delete a survey once it is sent, as before", attempt(as_user("ben"), "delete from public.surveys where id = %s returning 1", (ss,)) and last_rows == [])
     check("deleting its session takes the survey with it", attempt(as_user("ben"), "select public.delete_session(%s)", (sess[1],))
           and (msx("select count(*) from public.surveys where id = %s", (ss,)) or su.fetchone() == (0,)))

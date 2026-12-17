@@ -51,6 +51,7 @@
     if (state === 'draft') {
       var f = $('[data-edit-form]');
       f.elements.title.value = survey.title;
+      Array.prototype.forEach.call(f.elements.reveal, function (r) { r.checked = Number(r.value) === survey.reveal_after; });
       editor = window.SurveyEditor.attach($('[data-questions]'), survey.questions);
       return;
     }
@@ -91,7 +92,7 @@
   function drawResults(results) {
     var box = $('[data-results]');
     box.replaceChildren();
-    if (!results || !results.shown) { box.appendChild(U.empty('Answers show once three have answered')); return; }
+    if (!results || !results.shown) { box.appendChild(U.empty(survey.reveal_after === 1 ? 'No answers yet' : 'Answers show once three have answered')); return; }
     S.tally(survey.questions, results.answers).forEach(function (t, i) {
       var sec = el('section', 'survey-result');
       sec.appendChild(el('h3', null, (i + 1) + '. ' + t.prompt));
@@ -112,7 +113,7 @@
     var f = $('[data-edit-form]');
     var checked = S.checkSurvey({ title: f.elements.title.value, questions: editor.get() });
     if (checked.error) return Promise.reject(new Error(checked.error));
-    return db.from('surveys').update(checked.row).eq('id', id).select('*, cohorts(id, slug, title)').single().then(function (r) {
+    return db.from('surveys').update(Object.assign({ reveal_after: Number(f.elements.reveal.value) === 3 ? 3 : 1 }, checked.row)).eq('id', id).select('*, cohorts(id, slug, title)').single().then(function (r) {
       if (r.error) throw r.error;
       survey = r.data;
     });

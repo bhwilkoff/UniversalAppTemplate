@@ -50,7 +50,7 @@
     window.UI.say(err, 'Saving');
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
-    db.from('surveys').insert(Object.assign({ cohort_id: cohort }, session ? { session_id: session.id } : {}, checked.row)).select('id').single().then(function (r) {
+    db.from('surveys').insert(Object.assign({ cohort_id: cohort, reveal_after: Number(form.elements.reveal.value) === 3 ? 3 : 1 }, session ? { session_id: session.id } : {}, checked.row)).select('id').single().then(function (r) {
       if (r.error) { window.UI.say(err, 'Not saved: ' + r.error.message, 'problem'); btn.disabled = false; return; }
       location.assign('/teach/surveys/survey/?s=' + r.data.id);
     }, function (x) {

@@ -51,3 +51,15 @@ test('a reopened survey can be sent to everyone with its own link', async () => 
   assert.match(sql, /private\.teaches\(v\.cohort_id\) or not private\.not_an_agent\(\)/, 'leaders only, never an agent');
   assert.ok(!/update public\.surveys set[^;]*questions/.test(sql), 'negative control: reopening never touches the questions');
 });
+
+test('a leader chooses when answers show, before the survey is sent, and respondents are told which', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rd = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+  const sql = rd('supabase/migrations/20261225010000_survey_when_leaders_see_answers.sql');
+  assert.match(sql, /reveal_after int not null default 3 check \(reveal_after in \(1, 3\)\)/, 'older surveys keep the rule they promised');
+  assert.match(sql, /set before a survey is sent/, 'it cannot change once sent');
+  assert.match(sql, /n >= v\.reveal_after/);
+  assert.match(rd('assets/ui.js'), /unnamedNow:[^\n]*as they come in/);
+  assert.match(rd('assets/survey.js'), /survey\.reveal_after === 1 \? 'unnamedNow' : 'unnamed'/);
+  for (const p of ['teach/surveys/new/index.html', 'teach/surveys/survey/index.html']) assert.match(rd(p), /name="reveal" value="1" checked/, p);
+});

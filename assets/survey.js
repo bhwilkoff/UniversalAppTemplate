@@ -35,7 +35,7 @@
       if (!session) return show('signed-out');
       me = session.user;
       return Promise.all([
-        db.from('surveys').select('id, title, questions, sent_at, closes_at, change_note, cohorts(slug, title)').eq('id', id).maybeSingle(),
+        db.from('surveys').select('id, title, questions, sent_at, closes_at, change_note, reveal_after, cohorts(slug, title)').eq('id', id).maybeSingle(),
         db.from('survey_answers').select('answers, follow_up, updated_at').eq('survey_id', id).eq('user_id', me.id).maybeSingle()
       ]).then(function (r) {
         if (r[0].error || r[1].error) throw r[0].error || r[1].error;
@@ -142,7 +142,7 @@
   function whoSees() {
     var line = root.querySelector('[data-survey-vis]');
     var yes = (form.querySelector('input[name="follow_up"]:checked') || {}).value === 'yes';
-    if (line) line.replaceChildren(U.visibility(yes ? 'staff' : 'unnamed', 'Your answers'));
+    if (line) line.replaceChildren(U.visibility(yes ? 'staff' : (survey && survey.reveal_after === 1 ? 'unnamedNow' : 'unnamed'), 'Your answers'));
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();

@@ -26,13 +26,13 @@
     })();
   </script>
   <script src="/assets/site.js?v=20261214eg66" defer></script>
-  <script src="/assets/ui.js?v=202612141w8v" defer></script>
+  <script src="/assets/ui.js?v=20261217pnk6" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
   <script src="/assets/survey-lib.js?v=20261209a" defer></script>
   <script src="/assets/teach-page.js?v=20261208e" defer></script>
   <script src="/assets/survey-editor.js?v=20261209a" defer></script>
-  <script src="/assets/teach-surveys-new.js?v=202612141qri" defer></script>
+  <script src="/assets/teach-surveys-new.js?v=20261217lkao" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -88,6 +88,11 @@
             <fieldset>
               <legend>Questions</legend>
               <div data-questions></div>
+            </fieldset>
+            <fieldset>
+              <legend>When can you see the answers?</legend>
+              <label class="check"><input type="radio" name="reveal" value="1" checked> As they come in</label>
+              <label class="check"><input type="radio" name="reveal" value="3"> Once three people have answered</label>
             </fieldset>
             <p class="error" role="status" data-form-error></p>
             <div class="actions">
