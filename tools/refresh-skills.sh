@@ -33,7 +33,6 @@ FRONTEND_DESIGN_SRC="$PLUGIN_CACHE/claude-plugins-official/frontend-design/unkno
 # rsync logic mirrors them into .claude/skills/. Tier-1/Tier-2 list
 # matches README.md → "Adding the Android skill stack".
 GITHUB_SKILLS=(
-  "app-store-screenshots|https://github.com/ParthJadhav/app-store-screenshots.git|skills/app-store-screenshots"
   "killer-ui|https://github.com/BigSiggis/Killer-UI.git|."
 
   # --- Android skill stack (uncomment to vendor) ---------------------

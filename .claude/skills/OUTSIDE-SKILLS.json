@@ -181,14 +181,17 @@
    "branch": "main",
    "license": "MIT",
    "license_file": "LICENSE",
-   "commit": "27ff89800ae8efecea1e54a30581e11393fa8046",
-   "license_blob": "2a186f2df95e14adb1db4dd245a91b65c8e594be",
-   "skills": {
-    "app-store-screenshots": {
-     "commit": "27ff89800ae8efecea1e54a30581e11393fa8046",
-     "path": "skills/app-store-screenshots"
-    }
-   }
+   "installed_from_author": true,
+   "status": "installed from its author, not copied; the author has no plugin marketplace file, so there is no registered marketplace",
+   "why": "The author rebuilt the skill as a full web application (a Next.js editor), and the weekly review held the update. The owner: \"Install it from its author instead.\" (DECISIONS.md 063)",
+   "install": [
+    "npx skills add ParthJadhav/app-store-screenshots -a claude-code",
+    "git clone https://github.com/ParthJadhav/app-store-screenshots ~/.claude/skills/app-store-screenshots"
+   ],
+   "last_copied_commit": "27ff89800ae8efecea1e54a30581e11393fa8046",
+   "formerly_copied": [
+    "app-store-screenshots"
+   ]
   }
  }
 }

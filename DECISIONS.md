@@ -843,3 +843,22 @@ copy nothing. Apps follow in a later change: each registers the same marketplace
 **Who was in the room, who gains, who pays:** the owner decided; the author keeps
 control of his work and updates arrive from him directly; every fresh clone
 needs one trust prompt (or the two commands) before the Apple skills appear.
+
+## 063 - The screenshots skill is installed from its author
+
+**Decision**: `app-store-screenshots` is no longer in `.claude/skills/`.
+`OUTSIDE-SKILLS.json` marks `ParthJadhav/app-store-screenshots` as
+`installed_from_author` with his two install routes. Unlike 062, no marketplace
+is registered in `.claude/settings.json`, because his repository has no
+`.claude-plugin/marketplace.json` (checked with `gh api`, 404); inventing one
+would point at nothing. The pull request the weekly watch had opened (#3) is
+closed. This amends 061 for that source.
+
+**Why**: the owner, December 17, 2026: "Install it from its author instead." The
+author rebuilt the skill as a full web application and the review held the update.
+
+**How to apply**: if the author later adds a plugin marketplace file, register it
+as in 062 and replace the manual routes.
+
+**Who was in the room, who gains, who pays:** the owner decided; the author's
+updates arrive from him; each app runs one install command when it wants the skill.

@@ -28,7 +28,7 @@ branding/
 ## Generating variants
 
 The [`app-store-screenshots`](https://github.com/ParthJadhav/app-store-screenshots)
-skill bundled in `.claude/skills/` covers the App Store side; for
+skill, installed from its author (see `.claude/skills/README.md`), covers the App Store side; for
 icons the canonical paths are:
 
 | Target | Source | Output | Tool |

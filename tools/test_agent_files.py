@@ -132,7 +132,7 @@ for entry in sorted(agents_skills.iterdir()):
 installed = set()
 for src in json.loads((SKILLS / "OUTSIDE-SKILLS.json").read_text())["sources"].values():
     if src.get("installed_from_author"):
-        installed |= set(src.get("formerly_copied", [])) | {src["plugin"]}
+        installed |= set(src.get("formerly_copied", [])) | ({src["plugin"]} if "plugin" in src else set())
 missing = set()
 for doc in [ROOT / "AGENTS.md", ROOT / "GEMINI.md", *sorted((ROOT / "docs/path").glob("*.md")),
             *sorted((ROOT / "docs/platforms").glob("*.md"))]:

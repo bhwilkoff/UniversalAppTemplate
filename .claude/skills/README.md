@@ -206,7 +206,20 @@ changes, for a person to review (`docs/maintaining/OUTSIDE-SKILLS.md`).
 | `frontend-design` | Distinctive, production-quality web interfaces. | Anthropic, `claude-plugins-official` |
 | `ui-ux-pro-max` | A large library of styles, palettes and UX guidelines. | `ui-ux-pro-max-skill` |
 | `killer-ui` | Design systems, critique and accessibility, plus the `/KUI:*` commands. | [BigSiggis/Killer-UI](https://github.com/BigSiggis/Killer-UI) |
-| `app-store-screenshots` | Marketing screenshot pages for the App Store and Google Play. | [ParthJadhav/app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) |
+
+### Store screenshots
+
+`app-store-screenshots` (marketing screenshot pages for the App Store and
+Google Play) is written by Parth Jadhav in
+[ParthJadhav/app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots),
+and is installed from him rather than copied. His repository has no plugin
+marketplace file, so there is nothing to register; his README gives two routes,
+and either one works:
+
+```
+npx skills add ParthJadhav/app-store-screenshots -a claude-code
+git clone https://github.com/ParthJadhav/app-store-screenshots ~/.claude/skills/app-store-screenshots
+```
 
 ### Apple frameworks
 

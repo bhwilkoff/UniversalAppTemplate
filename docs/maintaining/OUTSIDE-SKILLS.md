@@ -1,10 +1,11 @@
 # Keeping other people's skills current
 
-Four skills in `.claude/skills/` were written by other people:
+Three skills in `.claude/skills/` were written by other people:
 `ui-ux-pro-max` from `nextlevelbuilder/ui-ux-pro-max-skill`, `frontend-design`
-from `anthropics/claude-plugins-official`, `killer-ui` from
-`BigSiggis/Killer-UI`, and `app-store-screenshots` from
-`ParthJadhav/app-store-screenshots`. They are under permissive licenses (MIT
+from `anthropics/claude-plugins-official`, and `killer-ui` from
+`BigSiggis/Killer-UI`. (`app-store-screenshots` from
+`ParthJadhav/app-store-screenshots` was a fourth until its author rebuilt it as a
+web application; it is now installed from him, see below.) They are under permissive licenses (MIT
 and Apache-2.0) and stay as plain files so a clone has
 everything and a student can read what the agent will be told. Their authors
 keep improving them, so the template watches the sources and asks a person to
@@ -44,6 +45,13 @@ the lessons themselves already live in those two skills of the owner's own,
 so nothing was lost. `ios-security` and `metrickit-diagnostics` were older
 releases that the author has since renamed to `swift-security` and `metrickit`,
 which the plugin carries.
+
+`app-store-screenshots` followed on the same day (DECISIONS.md 063). The owner:
+"Install it from its author instead." It is MIT, but the author rebuilt it as a
+web application. His repository has no plugin marketplace file, so nothing is
+registered in `.claude/settings.json`; the record carries his two install routes
+(`npx skills add ParthJadhav/app-store-screenshots -a claude-code`, or a
+`git clone` into `~/.claude/skills/`).
 
 ## The tool
 
