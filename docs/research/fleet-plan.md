@@ -128,6 +128,17 @@ Answered December 17, 2026:
    anything changes in any app.
 5. **How promotion posts go out:** not asked yet; asked when phase 8 begins.
 
+6. **Other people's skills (December 17, 2026):** the owner: "I'd like to
+   continue to get new versions of the other skills that I've come to rely
+   upon... Is there any way to pull in and review new versions from their
+   marketplace or other sources? My plugin should always have the most up to
+   date skills from our work across all repositories." So: outside skills stay
+   as files, a scheduled watch opens a pull request in the template when an
+   outside source changes, and the reviewed update reaches apps through the
+   sync. Skills that exist only in an app, or are newer there, are listed on
+   the fleet page and the generic ones are upstreamed to the template, which
+   feeds the owner's plugin.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
