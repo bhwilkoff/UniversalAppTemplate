@@ -189,6 +189,16 @@ Answered December 17, 2026:
     requests that change shared files. The weekly reviewer is a scheduled
     Claude cloud task, Mondays at 9:00 AM Mountain, with no connectors.
 
+14. **Claude first (December 17, 2026):** the owner: "The whole reason for
+    setting up the plugin sync was so that cloud sessions and Claude Duet
+    could take advantage of the skills we've been building... I do not use
+    those other tools. So, we should make it work for Claude primarily with a
+    pathway for other people to use other tools in the template." So the
+    owner's apps take skills from the plugin and carry no copies; the
+    template keeps the skill files as the source and as the way in for
+    people using other tools. No app's copies are removed until the plugin's
+    skills have been seen loading in a cloud session.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
