@@ -575,6 +575,18 @@ credential's evidence.
   from claude.ai, Claude Code, and Gemini CLI before anything links to
   it.
 
+- **The site's own declaration and harm answer, in Ben's words.** The
+  test review found no `HUMAN-SHAPED.md` for the hub and no written
+  answer to "whom could this harm?" (principle 12). Both have to be
+  Ben's words (principle 13), so they wait for him. Verified: 2026-12-17, the site has no HUMAN-SHAPED.md and no harm answer on any page, and no entry after October 2 records one.
+
+- **Confirm the licenses:** CC BY 4.0 for the words and MIT for the code
+  (`LICENSE.md`), chosen as the open default. Verified: 2026-12-17, LICENSE.md and the footer credit stand as the default, and nothing records Ben confirming them.
+
+## Done from Needs Ben, checked 2026-12-17
+
+Word for word from the list above. What showed each was done: cohort conversation setup (its own text says cohorts have used it since October); the directory search token (the directory scan of December 17, 2026 found its candidates through code search, with no refusal warning, workflow run 50092878255 in humanshaped/directory); the session recorder test (its own text: sessions recorded and read since Week 2); authorizing "Human Shaped" on GitHub and turning on GitHub sign-in (struck as done, and sign-in is in daily use); the Google Admin and Cloud steps (done October 3 and 4, above, and the add-on listing is live, BUILDER-LOOP.md December 2).
+
 - ~~**Cohort conversation setup, once**~~ (done; cohorts have used it
   since October) (core item 2; the design and its
   sources are in `research/notes/cohort-conversation-notes.md`). Each
@@ -607,18 +619,14 @@ credential's evidence.
   `DIRECTORY_SEARCH_TOKEN` secret on humanshaped/directory. Until then
   the directory still publishes, and the scan warns instead of failing.
 
-- **The site's own declaration and harm answer, in Ben's words.** The
-  test review found no `HUMAN-SHAPED.md` for the hub and no written
-  answer to "whom could this harm?" (principle 12). Both have to be
-  Ben's words (principle 13), so they wait for him.
-- **Confirm the licenses:** CC BY 4.0 for the words and MIT for the code
-  (`LICENSE.md`), chosen as the open default.
 - ~~A real test of the session recorder~~ (sessions have been recorded
   and read since Week 2).
+
 - ~~**Authorize "Human Shaped" once on GitHub**~~ (done) (the secret is saved and
   the hand-off to GitHub is verified; the agent's browser cannot click
   Authorize for an account owner). Then the agent makes Ben the first
   teacher and tests /account/, /teach/, and /cohort/ for real.
+
 - ~~Turn on GitHub sign-in~~ (done by Ben). The GitHub sign-in app is registered under the humanshaped
   organization (client ID `Ov23li0LEW1AbQLRdNjs`). On its settings page
   (github.com/organizations/humanshaped/settings/applications/3900551),
@@ -626,6 +634,7 @@ credential's evidence.
   Authentication, Sign In / Providers, GitHub: switch it on, paste the
   client ID and the secret, and save. Then sign in once at
   humanshaped.org/account/ so the agent can make Ben the first teacher.
+
 - The Google Admin and Cloud setup steps in `tools/README.md`.
 
 ## Log
