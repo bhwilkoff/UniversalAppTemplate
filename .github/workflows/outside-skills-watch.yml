@@ -69,7 +69,11 @@ jobs:
               gh pr edit "$number" --body-file "$RUNNER_TEMP/body-$source.md"
               echo "- $source: updated pull request #$number" >> "$GITHUB_STEP_SUMMARY"
             else
-              url=$(gh pr create --base "$base" --head "$branch" --title "Outside skills: $source" --body-file "$RUNNER_TEMP/body-$source.md")
+              if ! url=$(gh pr create --base "$base" --head "$branch" --title "Outside skills: $source" --body-file "$RUNNER_TEMP/body-$source.md" 2>"$RUNNER_TEMP/pr-error.txt"); then
+                cat "$RUNNER_TEMP/pr-error.txt"
+                echo "::error::Could not open the pull request for $source. If the message says Actions may not create pull requests, turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. The branch $branch is pushed."
+                exit 1
+              fi
               echo "- $source: opened $url" >> "$GITHUB_STEP_SUMMARY"
             fi
             opened=$((opened + 1))
