@@ -11,8 +11,14 @@
     "synced": [
       {
         "patterns": ["docs/platforms/**"],
+        "exclude": ["docs/platforms/windows.md", "docs/platforms/tv.md", "docs/platforms/google-meet.md", "docs/platforms/zoom.md", "docs/platforms/in-room.md"],
         "add_missing": true,
         "why": "The platform rules every app reads before touching a platform; the template is where they are written and corrected."
+      },
+      {
+        "patterns": ["docs/platforms/windows.md", "docs/platforms/tv.md", "docs/platforms/google-meet.md", "docs/platforms/zoom.md", "docs/platforms/in-room.md"],
+        "add_missing": false,
+        "why": "The pages for optional platforms; updated where an app holds one, never added to an app that does not ship there."
       },
       {
         "patterns": ["docs/CI-FLEET.md", "docs/ENGINEERING-PROCESS.md", "docs/AUTONOMOUS-LOOPS.md"],
