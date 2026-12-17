@@ -177,6 +177,12 @@ Answered December 17, 2026:
     and reported; if it cannot stay under that share it runs less often or
     is turned off, and the owner is told.
 
+12. **The app-store-screenshots skill (December 17, 2026):** its author
+    rebuilt it as a full web application, and the review held the update.
+    The owner: "Install it from its author instead." The copy leaves the
+    template and the author's plugin is registered, as with the Apple
+    framework skills.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
