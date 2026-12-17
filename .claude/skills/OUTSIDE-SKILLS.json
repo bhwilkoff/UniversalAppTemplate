@@ -354,11 +354,11 @@
    "branch": "main",
    "license": "MIT",
    "license_file": "LICENSE",
-   "commit": "27ff89800ae8efecea1e54a30581e11393fa8046",
+   "commit": "70ead1e5a599b3d3ad5cd1e76464e7ca6034bb7f",
    "license_blob": "2a186f2df95e14adb1db4dd245a91b65c8e594be",
    "skills": {
     "app-store-screenshots": {
-     "commit": "27ff89800ae8efecea1e54a30581e11393fa8046",
+     "commit": "70ead1e5a599b3d3ad5cd1e76464e7ca6034bb7f",
      "path": "skills/app-store-screenshots"
     }
    }

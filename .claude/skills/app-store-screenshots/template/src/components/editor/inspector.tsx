@@ -1,38 +1,74 @@
 "use client";
 import * as React from "react";
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, RotateCw } from "lucide-react";
+import { Lightbulb, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { LAYOUT_HINT, LAYOUT_LABEL } from "@/lib/constants";
-import { pickText, writeLocalized } from "@/lib/locale";
-import type { ElementId, ElementTransform, Slide, SlideLayout } from "@/lib/types";
+import { DEVICES, deviceForOrientation, duoCompanion, isCreative, isDuoDevice, orientationOf } from "@/lib/devices";
+import { captureFits, duoGeometry } from "@/lib/frame-assets";
+import { elementRects, selectableLayouts, isFeatureGraphic as isBanner, layoutHint, layoutLabel, showsDevice } from "@/lib/layouts";
+import { COPY_IDEA_SLOTS } from "@/lib/copy-ideas";
+import { imgSize } from "@/lib/image-cache";
+import { pickText, resolveScreenshot, writeLocalized } from "@/lib/locale";
+import { slideColors } from "@/lib/contrast";
+import { cn } from "@/lib/utils";
+import type { Device, ElementId, Orientation, Slide, SlideLayout, Theme } from "@/lib/types";
+import { BackgroundControls } from "./background-controls";
 import { ScreenshotPicker } from "./screenshot-picker";
+import { CalloutControls } from "./callout-controls";
+import { ElementTransformControls } from "./element-controls";
+import { TypographySection } from "./typography-controls";
 
 type Props = {
   slide: Slide;
+  device: Device;
+  orientation: Orientation;
+  theme: Theme;
   locale: string;
+  appIcon?: string;
+  onAppIconChange: (src: string) => void;
+  onRemoveElement: (id: ElementId) => void;
   selectedElementId: ElementId | null;
   onChange: (patch: Partial<Slide>) => void;
+  /** Patch computed from the slide's latest state (safe after async work). */
+  onUpdate: (update: (slide: Slide) => Partial<Slide>) => void;
+  onSelectElement: (id: ElementId | null) => void;
+  onDuplicateElement: (id: ElementId) => void;
+  /** Inside the phone sheet, whose handle already carries the title. */
+  embedded?: boolean;
 };
 
-const ELEMENT_LABEL: Record<ElementId, string> = {
-  caption: "Headline",
-  device: "Device",
-  deviceSecondary: "Back device",
-};
-
-export function Inspector({ slide, locale, selectedElementId, onChange }: Props) {
-  const isFeatureGraphic = slide.layout === "feature-graphic";
-  const isNoDevice = slide.layout === "no-device";
+export function Inspector({
+  slide,
+  device,
+  orientation,
+  theme,
+  locale,
+  appIcon,
+  onAppIconChange,
+  onRemoveElement,
+  selectedElementId,
+  onChange,
+  onUpdate,
+  onSelectElement,
+  onDuplicateElement,
+  embedded,
+}: Props) {
+  const isFeatureGraphic = isBanner(slide, device);
+  const drawn = elementRects(slide, device, orientation);
+  const layoutOptions = selectableLayouts(device).map((layout) => [layout, layoutLabel(layout, device)] as const);
+  // On iPhone Duo the back device is the other display, so it needs its own capture.
+  const companion = isDuoDevice(device) ? duoCompanion(device) : null;
   const localeLabel = slide.label?.[locale] ?? "";
   const localeHeadline = slide.headline?.[locale] ?? "";
   // When the active locale is empty, surface the fallback (typically en) as
@@ -43,42 +79,57 @@ export function Inspector({ slide, locale, selectedElementId, onChange }: Props)
     ? headlineDefault
     : pickText(slide.headline, locale) || headlineDefault;
 
+  function removeButton(id: "device" | "deviceSecondary", label: string) {
+    return (
+      <Button type="button" size="sm" variant="ghost" title={label} aria-label={label}
+        className="touch-target h-7 w-7 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => onRemoveElement(id)}>
+        <Trash2 className="h-3.5 w-3.5" />
+      </Button>
+    );
+  }
+
   function setLocaleField(key: "label" | "headline", value: string) {
     onChange({ [key]: writeLocalized(slide[key], locale, value) } as Partial<Slide>);
   }
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b p-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold">Slide settings</h2>
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            editing · {locale.toUpperCase()}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground">{LAYOUT_HINT[slide.layout]}</p>
+      <div className={cn("border-b", embedded ? "px-3 pb-2" : "p-3")}>
+        {!embedded && (
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold">Screen settings</h2>
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">
+              editing · {locale.toUpperCase()}
+            </span>
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">{layoutHint(slide.layout, device)}</p>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-3">
-        <div className="space-y-1.5">
+      <div className="flex-1 stack-4 overflow-y-auto p-3">
+        <div className="stack-1.5">
           <Label className="text-xs">Layout</Label>
           <Select
             value={slide.layout}
             onValueChange={(layout) => {
               const next = layout as SlideLayout;
+              onSelectElement(null);
               onChange({
                 layout: next,
                 transforms: undefined,
                 screenshotSecondary:
-                  next === "two-devices" ? slide.screenshotSecondary || slide.screenshot : undefined,
+                  next === "two-devices" && !companion
+                    ? slide.screenshotSecondary || slide.screenshot
+                    : slide.screenshotSecondary,
               });
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-label="Layout">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.entries(LAYOUT_LABEL).map(([layout, label]) => (
+              {layoutOptions.map(([layout, label]) => (
                 <SelectItem key={layout} value={layout}>
                   {label}
                 </SelectItem>
@@ -87,10 +138,23 @@ export function Inspector({ slide, locale, selectedElementId, onChange }: Props)
           </Select>
         </div>
 
+        {isCreative(device) && (
+          <p className="rounded-md border border-green-600/30 bg-green-600/5 p-2 text-xs leading-relaxed text-muted-foreground">
+            Keep the message and focal art inside the green <span className="font-medium text-foreground">art safe area</span>
+            {device === "creative-universal"
+              ? "; the backdrop fills the rest. One universal asset is used for both the product page header and search results. The dashed crops are estimates. Check the real result with App Store Connect's Preview tool."
+              : "; the backdrop fills the rest."}{" "}
+            Write a short brand line here; don&apos;t reuse a long screenshot headline.
+          </p>
+        )}
+
+        <BackgroundControls slide={isFeatureGraphic ? { ...slide, inverted: slide.inverted ?? true } : slide} theme={theme} onChange={onChange} />
+
         {!isFeatureGraphic && (
-          <div className="space-y-1.5">
+          <div className="stack-1.5">
             <Label className="text-xs">Label</Label>
             <Input
+              aria-label="Label"
               value={localeLabel}
               onChange={(e) => setLocaleField("label", e.target.value)}
               placeholder={labelPlaceholder}
@@ -98,12 +162,16 @@ export function Inspector({ slide, locale, selectedElementId, onChange }: Props)
           </div>
         )}
 
-        <div className="space-y-1.5">
+        <div className="stack-1.5">
           <div className="flex items-baseline justify-between">
             <Label className="text-xs">{isFeatureGraphic ? "Tagline" : "Headline"}</Label>
-            <span className="text-[10px] text-muted-foreground">newline = break</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">newline = break</span>
+              <CopyIdeasMenu onPick={(formula) => setLocaleField("headline", formula)} />
+            </div>
           </div>
           <Textarea
+            aria-label={isFeatureGraphic ? "Tagline" : "Headline"}
             value={localeHeadline}
             onChange={(e) => setLocaleField("headline", e.target.value)}
             rows={3}
@@ -111,221 +179,147 @@ export function Inspector({ slide, locale, selectedElementId, onChange }: Props)
           />
         </div>
 
-        {!isFeatureGraphic && !isNoDevice && (
-          <div className="space-y-1.5">
-            <Label className="text-xs">
-              {slide.layout === "two-devices" ? "Front device screenshot" : "Screenshot"}
-            </Label>
+        <TypographySection slide={slide} isFeatureGraphic={isFeatureGraphic} onChange={onChange} />
+
+        {drawn.device && (
+          <div className="stack-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">{drawn.deviceSecondary ? "Front device screenshot" : "Screenshot"}</Label>
+              {removeButton("device", drawn.deviceSecondary ? "Remove front device" : "Remove device")}
+            </div>
             <ScreenshotPicker
               label="Primary"
               value={slide.screenshot}
+              locale={locale}
               onChange={(v) => onChange({ screenshot: v })}
             />
+            <CaptureNote device={device} src={resolveScreenshot(slide.screenshot, locale)} />
           </div>
         )}
 
-        {slide.layout === "two-devices" && (
-          <div className="space-y-1.5">
-            <Label className="text-xs">Back device screenshot</Label>
+        {drawn.deviceSecondary && (
+          <div className="stack-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">{companion ? `${DEVICES[companion].label} screenshot` : "Back device screenshot"}</Label>
+              {removeButton("deviceSecondary", "Remove back device")}
+            </div>
             <ScreenshotPicker
-              label="Secondary (back layer)"
+              label={companion ? DEVICES[companion].label : "Secondary (back layer)"}
               value={slide.screenshotSecondary || ""}
+              locale={locale}
               onChange={(v) => onChange({ screenshotSecondary: v })}
             />
+            {companion && (
+              <CaptureNote device={companion} src={resolveScreenshot(slide.screenshotSecondary, locale)} />
+            )}
           </div>
         )}
+
+        {!isFeatureGraphic && (!drawn.device || !drawn.deviceSecondary) && (
+          <Button type="button" variant="outline" size="sm" className="h-8 w-full gap-1.5 text-xs"
+            onClick={() => {
+              const pair = !!(drawn.device || drawn.deviceSecondary);
+              // A promoted back layer may still occupy the second device's
+              // default position. Recompose the pair as a single undoable edit.
+              onChange({
+                layout: pair ? "two-devices" : DEVICES[device].newSlideLayout,
+                transforms: undefined,
+              });
+              onSelectElement(drawn.device ? "deviceSecondary" : "device");
+            }}>
+            <Plus className="h-3.5 w-3.5" />
+            {drawn.device || drawn.deviceSecondary ? (companion ? "Add other display" : "Add second device") : "Add device"}
+          </Button>
+        )}
+
+        <CalloutControls
+          slide={slide}
+          device={device}
+          orientation={orientation}
+          locale={locale}
+          available={showsDevice(slide, device)}
+          onChange={onChange}
+          onSelectElement={onSelectElement}
+        />
 
         {!isFeatureGraphic && (
           <ElementTransformControls
             slide={slide}
+            defaultTextColor={slideColors(theme, slide).fg}
+            device={device}
+            orientation={orientation}
+            locale={locale}
             selectedElementId={selectedElementId}
             onChange={onChange}
+            onUpdate={onUpdate}
+            onSelectElement={onSelectElement}
+            onDuplicateElement={onDuplicateElement}
           />
         )}
 
         {isFeatureGraphic && (
-          <p className="rounded-md border bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground">
-            Shows app icon + name + tagline. Drop an icon at <span className="rounded bg-background px-1 py-0.5 font-mono text-[10px] text-foreground">/public/app-icon.png</span> (or leave blank — the app initial will be used). Name is set in the toolbar.
-          </p>
+          <div className="stack-1.5">
+            <Label className="text-xs">App icon</Label>
+            <ScreenshotPicker label="Icon (shared by every banner)" value={appIcon || ""} onChange={onAppIconChange} />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Shows app icon + name + tagline. Leave the icon blank to use the app&apos;s initial. Name is set in the toolbar.
+            </p>
+          </div>
         )}
       </div>
     </div>
   );
 }
 
-function ElementTransformControls({
-  slide,
-  selectedElementId,
-  onChange,
-}: {
-  slide: Slide;
-  selectedElementId: ElementId | null;
-  onChange: (patch: Partial<Slide>) => void;
-}) {
-  const present: ElementId[] = ["caption"];
-  if (slide.layout !== "no-device") present.push("device");
-  if (slide.layout === "two-devices") present.push("deviceSecondary");
-
-  const transforms = slide.transforms || {};
-  const activeId =
-    selectedElementId && present.includes(selectedElementId) ? selectedElementId : null;
-
-  function patchElement(id: ElementId, patch: Partial<ElementTransform>) {
-    const cur = transforms[id];
-    if (!cur) return; // can only adjust after user moves/resizes (default rect lives in slide-canvas)
-    onChange({
-      transforms: { ...transforms, [id]: { ...cur, ...patch } },
-    });
-  }
-
-  // Z-order: re-rank zIndex among present elements so they remain contiguous.
-  function reorder(id: ElementId, dir: "front" | "back" | "up" | "down") {
-    const ranked = [...present].sort((a, b) => {
-      const za = transforms[a]?.zIndex ?? defaultZ(a);
-      const zb = transforms[b]?.zIndex ?? defaultZ(b);
-      return za - zb;
-    });
-    const idx = ranked.indexOf(id);
-    if (idx === -1) return;
-    let target = idx;
-    if (dir === "front") target = ranked.length - 1;
-    else if (dir === "back") target = 0;
-    else if (dir === "up") target = Math.min(ranked.length - 1, idx + 1);
-    else if (dir === "down") target = Math.max(0, idx - 1);
-    if (target === idx) return;
-    ranked.splice(idx, 1);
-    ranked.splice(target, 0, id);
-    const next = { ...transforms };
-    ranked.forEach((eid, i) => {
-      const cur = next[eid];
-      if (!cur) return; // skip if user hasn't engaged this element yet
-      next[eid] = { ...cur, zIndex: i + 1 };
-    });
-    onChange({ transforms: next });
-  }
-
+// iPhone Duo frames show a capture uncropped only when it came from that display.
+function CaptureNote({ device, src }: { device: Device; src: string }) {
+  if (!isDuoDevice(device)) return null;
+  const { w, h } = DEVICES[device].canvas;
+  const fits = !src || captureFits(imgSize(src), duoGeometry(device).screenAspect, device);
   return (
-    <div className="space-y-3 rounded-md border bg-muted/30 p-3">
-      <div>
-        <Label className="text-xs font-semibold">Elements</Label>
-        <p className="text-[11px] text-muted-foreground">
-          {activeId
-            ? "Fine-tune the selected element's rotation and stacking."
-            : "Click an element on the canvas to fine-tune its rotation and stacking."}
-        </p>
-      </div>
-
-      {activeId ? (
-        <ActiveElementPanel
-          activeId={activeId}
-          transform={transforms[activeId]}
-          onRotate={(rotation) => patchElement(activeId, { rotation })}
-          onReorder={(dir) => reorder(activeId, dir)}
-        />
-      ) : (
-        <div className="rounded border border-dashed bg-background/40 p-4 text-center text-[11px] text-muted-foreground">
-          No element selected
-        </div>
-      )}
-    </div>
+    <p className={cn("text-xs leading-relaxed", fits ? "text-muted-foreground" : "text-amber-600 dark:text-amber-400")}>
+      {fits
+        ? `Use a ${w} × ${h} capture from the ${DEVICES[deviceForOrientation(device, "portrait")].label} display${orientationOf(device, "portrait") === "landscape" ? " in landscape" : ""}.`
+        : `This capture isn't ${w} × ${h} (${DEVICES[device].label}), so it is letterboxed, not cropped. Capture on that display.`}
+    </p>
   );
 }
 
-function ActiveElementPanel({
-  activeId,
-  transform,
-  onRotate,
-  onReorder,
-}: {
-  activeId: ElementId;
-  transform: ElementTransform | undefined;
-  onRotate: (rotation: number) => void;
-  onReorder: (dir: "front" | "back" | "up" | "down") => void;
-}) {
-  const engaged = !!transform;
-  const rotation = transform?.rotation ?? 0;
-  const label = ELEMENT_LABEL[activeId];
+function CopyIdeasMenu({ onPick }: { onPick: (formula: string) => void }) {
   return (
-    <div className="space-y-2 rounded border bg-background/60 p-2.5">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium">{label}</span>
-        {!engaged && (
-          <span className="text-[10px] text-muted-foreground">drag to enable</span>
-        )}
-      </div>
-
-      <div className="space-y-1">
-        <div className="flex items-center justify-between">
-          <Label className="flex items-center gap-1 text-[11px] text-muted-foreground">
-            <RotateCw className="h-3 w-3" /> Rotation
-          </Label>
-          <span className="text-[11px] tabular-nums text-muted-foreground">
-            {rotation}°
-          </span>
-        </div>
-        <input
-          type="range"
-          min={-180}
-          max={180}
-          step={1}
-          value={rotation}
-          disabled={!engaged}
-          onChange={(e) => onRotate(Number(e.target.value))}
-          className="w-full disabled:opacity-50"
-          aria-label={`${label} rotation`}
-        />
-      </div>
-
-      <div className="space-y-1">
-        <Label className="text-[11px] text-muted-foreground">Layer</Label>
-        <div className="grid grid-cols-4 gap-1">
-          <LayerButton disabled={!engaged} onClick={() => onReorder("back")} label="Send to back">
-            <ArrowDownToLine className="h-3.5 w-3.5" />
-          </LayerButton>
-          <LayerButton disabled={!engaged} onClick={() => onReorder("down")} label="Send backward">
-            <ChevronDown className="h-3.5 w-3.5" />
-          </LayerButton>
-          <LayerButton disabled={!engaged} onClick={() => onReorder("up")} label="Bring forward">
-            <ChevronUp className="h-3.5 w-3.5" />
-          </LayerButton>
-          <LayerButton disabled={!engaged} onClick={() => onReorder("front")} label="Bring to front">
-            <ArrowUpToLine className="h-3.5 w-3.5" />
-          </LayerButton>
-        </div>
-      </div>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="touch-target h-6 gap-1 px-1.5 text-xs text-muted-foreground"
+          title="Insert a headline formula, then replace the [bracketed] words"
+        >
+          <Lightbulb className="h-3 w-3" />
+          Copy ideas
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[420px] w-72 overflow-y-auto">
+        {COPY_IDEA_SLOTS.map((slot, i) => (
+          <React.Fragment key={slot.id}>
+            {i > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuLabel className="text-xs uppercase tracking-wide text-muted-foreground">
+              {slot.name}
+            </DropdownMenuLabel>
+            {slot.ideas.map((idea) => (
+              <DropdownMenuItem
+                key={idea.formula}
+                onSelect={() => onPick(idea.formula)}
+                className="flex-col items-start gap-0.5"
+              >
+                <span className="text-xs font-medium">{idea.formula.replace(/\n/g, " / ")}</span>
+                <span className="text-xs text-muted-foreground">{idea.example}</span>
+              </DropdownMenuItem>
+            ))}
+          </React.Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
-}
-
-function LayerButton({
-  disabled,
-  onClick,
-  label,
-  children,
-}: {
-  disabled: boolean;
-  onClick: () => void;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="h-7 px-0"
-      disabled={disabled}
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-    >
-      {children}
-    </Button>
-  );
-}
-
-function defaultZ(id: ElementId): number {
-  if (id === "deviceSecondary") return 2;
-  if (id === "device") return 3;
-  return 4; // caption on top
 }
