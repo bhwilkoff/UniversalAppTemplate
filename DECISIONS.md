@@ -790,3 +790,32 @@ screen is unchanged by host-only state. Name every move as it is at that moment.
 **Who was in the room, who gains, who pays:** leaders gain a clear path and
 attendees a calmer room; the owner pays a design pass and a device run of every
 step whenever the parts change.
+
+## 061 - Other people's skills are reviewed copies, watched weekly, never merged by a machine
+
+**Decision**: the skills written by other people stay in `.claude/skills/` as
+plain files. `.claude/skills/OUTSIDE-SKILLS.json` records each source, its
+license as the repository states it, and the upstream commit each copy
+matches (or says `modified_here` with the files that differ). A weekly
+workflow runs `tools/outside_skills.py --check` and opens or updates one pull
+request per source that changed. A person merges it.
+
+**Why**: the owner, December 17, 2026: "I'd like to continue to get new
+versions of the other skills that I've come to rely upon (especially if they
+are being regularly added to and updated). Is there any way to pull in and
+review new versions from their marketplace or other sources?" The copies had
+drifted without anyone seeing it: the Apple skills were 12 commits and 14
+skills behind, `ui-ux-pro-max` 208 commits. Skills are instructions the agent
+follows, so an automatic merge would let a stranger's change steer every app;
+a pull request keeps the review with a person, and keeps the files readable
+for students.
+
+**How to apply**: when a pull request from `outside-skills/<source>` opens,
+read its diff for new commands, downloads, and `allowed-tools`, read the
+license file if flagged, add a catalog row for any new skill, then merge. A
+skill edited here is marked `modified_here`; the tool lists its upstream
+changes and never writes over it. Never write outside `.claude/skills/<name>/`.
+
+**Who was in the room, who gains, who pays:** the owner asked; apps and
+students gain current skills they can still read; the owner pays a short
+review each week something changes.

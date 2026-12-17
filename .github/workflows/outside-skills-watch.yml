@@ -1,0 +1,83 @@
+name: Outside skills watch
+
+# Skills written by other people live in .claude/skills/ as reviewed copies
+# (.claude/skills/OUTSIDE-SKILLS.json records each source and commit). Each week
+# this looks at every source and, when one has something new, opens or updates
+# ONE pull request for it. It never merges: a person reads the diff first.
+# A run with nothing new is green and says so in its summary.
+# Red is reserved for broken: a source that cannot be fetched, a refused path.
+
+on:
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: outside-skills-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Prove the tool before trusting it
+        run: python tools/test_outside_skills.py
+
+      - name: Check every source
+        run: |
+          set -o pipefail
+          python tools/outside_skills.py --check --cache "$RUNNER_TEMP/cache" --json "$RUNNER_TEMP/report.json" | tee "$RUNNER_TEMP/check.txt"
+          {
+            echo '## Outside skills'
+            echo '```'
+            cat "$RUNNER_TEMP/check.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update one pull request per source with news
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          base=$(git rev-parse --abbrev-ref HEAD)
+          opened=0
+          for source in $(jq -r '.[] | select(.actionable) | .source' "$RUNNER_TEMP/report.json"); do
+            branch="outside-skills/$source"
+            git checkout -q -B "$branch" "origin/$base"
+            python tools/outside_skills.py --update "$source" --cache "$RUNNER_TEMP/cache" --pr-body "$RUNNER_TEMP/body-$source.md"
+            git add .claude/skills
+            if git diff --cached --quiet; then
+              echo "$source: nothing to write"; git checkout -q "$base"; continue
+            fi
+            head=$(jq -r --arg s "$source" '.[] | select(.source==$s) | .head[0:8]' "$RUNNER_TEMP/report.json")
+            git commit -q -m "Outside skills: $source updated to $head" -m "Opened by the weekly outside-skills watch for review. Not merged automatically."
+            git push -q --force origin "$branch"
+            number=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+            if [ -n "$number" ]; then
+              gh pr edit "$number" --body-file "$RUNNER_TEMP/body-$source.md"
+              echo "- $source: updated pull request #$number" >> "$GITHUB_STEP_SUMMARY"
+            else
+              url=$(gh pr create --base "$base" --head "$branch" --title "Outside skills: $source" --body-file "$RUNNER_TEMP/body-$source.md")
+              echo "- $source: opened $url" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            opened=$((opened + 1))
+            git checkout -q "$base"
+          done
+          for source in $(jq -r '.[] | select((.actionable | not) and ((.held | length) > 0)) | .source' "$RUNNER_TEMP/report.json"); do
+            echo "::warning::$source changed upstream in a skill that is modified here; a person decides"
+          done
+          if [ "$opened" -eq 0 ]; then
+            echo "Nothing new from any outside source, so no pull request was opened or changed." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

@@ -141,6 +141,7 @@ fail.
 
 | Tool | What it does |
 |---|---|
+| `outside_skills.py` | Checks other people's skills against their sources and updates them for a reviewed pull request (`docs/maintaining/OUTSIDE-SKILLS.md`). |
 | `refresh-skills.sh` | Pulls updates for the vendored skills. Skills already in the template are never overwritten. |
 | `install-android-skills.sh` | Installs the community Android skills globally. |
 

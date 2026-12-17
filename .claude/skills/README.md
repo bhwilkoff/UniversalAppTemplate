@@ -37,8 +37,10 @@ them here instead, inside the template, for three reasons:
    and see exactly what the agent will be told. In a class about building
    with AI, I think that matters a great deal.
 
-The cost is size, and a little drift from upstream. `tools/refresh-skills.sh`
-pulls updates for the vendored ones. It treats every skill already in this
+The cost is size, and a little drift from upstream. The outside ones are
+watched weekly and updated by reviewed pull request
+(`docs/maintaining/OUTSIDE-SKILLS.md`); `tools/refresh-skills.sh` still pulls
+from a local marketplace install. It treats every skill already in this
 folder as the canonical copy, copies in only skills the template does not
 have yet, and warns you when a global copy differs, so you can decide by
 hand which is newer.
@@ -189,8 +191,10 @@ them. "From" names the app where the lesson was learned.
 
 ## Skills from other people
 
-These are vendored as written by their authors, and refreshed from
-upstream with `tools/refresh-skills.sh`.
+These are vendored as written by their authors. Where each came from, its
+license, and the upstream commit each copy matches are in
+`OUTSIDE-SKILLS.json`. A weekly watch opens a pull request when a source
+changes, for a person to review (`docs/maintaining/OUTSIDE-SKILLS.md`).
 
 ### Design and store marketing
 

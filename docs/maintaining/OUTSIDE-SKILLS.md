@@ -1,0 +1,61 @@
+# Keeping other people's skills current
+
+About ninety skills in `.claude/skills/` were written by other people: the
+Apple framework skills from `dpearson2699/swift-ios-skills`,
+`ui-ux-pro-max` from `nextlevelbuilder/ui-ux-pro-max-skill`, `frontend-design`
+from `anthropics/claude-plugins-official`, `killer-ui` from
+`BigSiggis/Killer-UI`, and `app-store-screenshots` from
+`ParthJadhav/app-store-screenshots`. They stay as plain files so a clone has
+everything and a student can read what the agent will be told. Their authors
+keep improving them, so the template watches the sources and asks a person to
+review each change.
+
+## The record
+
+`.claude/skills/OUTSIDE-SKILLS.json` holds, for each source: the repository,
+the branch, the license as that repository states it, the license file and its
+blob, the commit the copies match, and for each skill its path in the source
+and its own commit. The commits were found by comparing every file against the
+source's history. A skill marked `modified_here` matches no commit exactly;
+it lists the files that differ from the closest one. Today those are
+`authentication` and `shareplay-activities` (their SKILL.md), `ui-ux-pro-max`
+(ten files, from a mixed vintage), and `killer-ui` (its SKILL.md).
+
+## The tool
+
+`tools/outside_skills.py` uses only the standard library and git.
+
+- `--check` fetches every source and reports how many commits it is ahead,
+  and which skills changed, were added, or were removed upstream, and whether
+  the license file changed. `--json FILE` writes the same as data.
+- `--update SOURCE` writes changed and new skills into `.claude/skills/<name>/`,
+  moves their recorded commits, and writes a pull request body with
+  `--pr-body FILE`. A skill marked `modified_here` is listed and left alone.
+  A skill removed upstream is listed and left in place. A name that collides
+  with a skill the template already owns is flagged and skipped.
+- It writes regular files only, under `.claude/skills/<name>/`, and refuses
+  symlinks, paths that climb out, and odd names. Nothing fetched is ever run.
+- `tools/test_outside_skills.py` proves all of this on a local fixture
+  repository, with a negative control for each refusal.
+
+## The watch
+
+`.github/workflows/outside-skills-watch.yml` runs weekly and on demand. It
+opens or updates one pull request per source that has news, on the branch
+`outside-skills/<source>`, with the changed skills, the upstream commit range
+with links, and any license change. It never merges. A run with nothing new is
+green and says so in its summary. A change to a skill modified here appears as
+a warning, not a pull request.
+
+## Reviewing a pull request
+
+Read the diff as you would a stranger's code: skills are instructions an agent
+will follow. Look at new commands, new downloads, and `allowed-tools`. Read the
+license file if the body says it changed. For a new skill, add its row to the
+catalog in `.claude/skills/README.md`. For a modified skill you decide to
+bring up to date, merge by hand, then clear `modified_here` and set its
+`commit` in the record. When the pull request merges, apps get the update
+through the template sync, and the plugin builds pick it up from here.
+
+The repository setting "Allow GitHub Actions to create and approve pull
+requests" must be on for the watch to open pull requests.

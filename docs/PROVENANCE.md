@@ -223,6 +223,7 @@ nobody rediscovers an exclusion.
 | SharePlay in production and OAuth from an installed app (moved out of the vendored `shareplay-activities` and `authentication`, where they never reached the plugins, 2026-12-07) | `shareplay-production-lessons` + `installed-app-oauth` skills |
 | An agent-drafted email through the Gmail connector (wrapped links restored and proved by read-back, send-as address, real HTML formatting; from a user-level skill, 2026-11-23) | `connector-drafted-email-links` skill |
 | A multi-clip AVFoundation editing engine (preview equals export, rebuild and swap, grade and overlay as two passes, caption-validated word timing; from Archive Watch's Creation Studio skill) | `macos-platform-patterns` Rule 11 |
+| Other people's skills kept current: a record of source, license, and matched commit, a weekly watch, one reviewed pull request per source (fleet plan decision 6, 2026-12-17) | `.claude/skills/OUTSIDE-SKILLS.json`, `tools/outside_skills.py`, `docs/maintaining/OUTSIDE-SKILLS.md` |
 
 ## Deliberate exclusions (do not "rediscover" these)
 
