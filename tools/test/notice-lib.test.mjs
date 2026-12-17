@@ -37,3 +37,17 @@ test('a message from Write to everyone is shown, not put in a hidden line', asyn
   const html = readFileSync(new URL('../../cohort/index.html', import.meta.url), 'utf8');
   assert.match(html, /data-detail-message data-leader-only hidden/, 'the line starts hidden, so say() must unhide it');
 });
+
+test('a reopened survey can be sent to everyone with its own link', async () => {
+  const { readFileSync } = await import('node:fs');
+  const N = (await import('node:module')).createRequire(import.meta.url)('../../assets/notice-lib.js');
+  const body = N.surveyBody('Looking back on the cohort', 'https://humanshaped.org/survey/?s=abc');
+  assert.match(body, /Looking back on the cohort/);
+  assert.match(body, /confidential/);
+  assert.match(body, /https:\/\/humanshaped\.org\/survey\/\?s=abc$/);
+  const js = readFileSync(new URL('../../assets/teach-survey.js', import.meta.url), 'utf8');
+  assert.match(js, /db\.rpc\('reopen_survey', \{ s: id, days: 7 \}\)/);
+  const sql = readFileSync(new URL('../../supabase/migrations/20261224010000_reopen_a_survey.sql', import.meta.url), 'utf8');
+  assert.match(sql, /private\.teaches\(v\.cohort_id\) or not private\.not_an_agent\(\)/, 'leaders only, never an agent');
+  assert.ok(!/update public\.surveys set[^;]*questions/.test(sql), 'negative control: reopening never touches the questions');
+});

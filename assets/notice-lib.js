@@ -39,7 +39,11 @@
     return 'When can you meet for ' + what + '? Please answer here:\n\n' + url;
   }
 
-  var lib = { clean: clean, message: message, inviteBody: inviteBody, pollBody: pollBody, LIMIT: LIMIT };
+  function surveyBody(title, url) {
+    return 'Please tell us what you thought of ' + title + '. It takes a few minutes, and your answers are confidential:\n\n' + url;
+  }
+
+  var lib = { clean: clean, message: message, inviteBody: inviteBody, pollBody: pollBody, surveyBody: surveyBody, LIMIT: LIMIT };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.NoticeLib = lib;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

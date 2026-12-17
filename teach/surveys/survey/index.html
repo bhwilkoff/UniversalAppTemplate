@@ -34,7 +34,9 @@
   <script src="/assets/survey-editor.js?v=20261209a" defer></script>
   <script src="/assets/delete-lib.js?v=20261215a" defer></script>
   <script src="/assets/delete-flow.js?v=20261215a" defer></script>
-  <script src="/assets/teach-survey.js?v=202612141kg6" defer></script>
+  <script src="/assets/notice-lib.js" defer></script>
+  <script src="/assets/teach-invite.js" defer></script>
+  <script src="/assets/teach-survey.js?v=20261217vvlf" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -105,6 +107,11 @@
           </div>
 
           <div data-sent hidden>
+            <div class="actions" data-reopen>
+              <button class="btn-secondary" type="button" data-reopen-button>Reopen for seven days</button>
+              <button class="btn-secondary" type="button" data-survey-write hidden>Write to everyone</button>
+              <span class="small" role="status" data-reopen-status></span>
+            </div>
             <h2>Questions</h2>
             <ol data-question-list></ol>
 

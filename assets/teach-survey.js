@@ -62,6 +62,8 @@
       qs.appendChild(li);
     });
     drawResults(results);
+    $('[data-reopen-button]').textContent = state === 'closed' ? 'Reopen for seven days' : 'Give seven more days';
+    $('[data-survey-write]').hidden = state !== 'open' || !window.TeachInvite || !window.NoticeLib;
     $('[data-change]').hidden = state !== 'closed';
     if (state === 'closed') $('[data-change-form]').elements.note.value = survey.change_note || '';
   }
@@ -134,6 +136,28 @@
         return db.rpc('send_survey', { s: id }).then(function (r) { if (r.error) throw r.error; });
       }).then(function () { U.say(say, ''); return load(); }, function (x) { U.say(say, 'Not sent: ' + P.said(x), 'problem'); });
     });
+  });
+  $('[data-reopen-button]').addEventListener('click', function () {
+    var say = $('[data-reopen-status]'), closed = S.state(survey) === 'closed';
+    U.confirm({
+      title: closed ? 'Reopen this survey?' : 'Give this survey more time?',
+      body: 'People who have not answered can answer for seven days from now. Answers already given stay, and the questions do not change.',
+      action: closed ? 'Reopen survey' : 'Give seven more days', danger: false
+    }).then(function (ok) {
+      if (!ok) return;
+      U.say(say, 'Saving');
+      db.rpc('reopen_survey', { s: id, days: 7 }).then(function (r) {
+        if (r.error) throw r.error;
+        U.say(say, ''); return load();
+      }).then(null, function (x) { U.say(say, 'Not reopened: ' + P.said(x), 'problem'); });
+    });
+  });
+  $('[data-survey-write]').addEventListener('click', function () {
+    var say = $('[data-reopen-status]'), c = survey.cohorts || {};
+    window.TeachInvite.writeToEveryone(db, { id: c.id }, {
+      subject: survey.title,
+      body: window.NoticeLib.surveyBody(survey.title, location.origin + '/survey/?s=' + encodeURIComponent(id))
+    }, function (t) { U.say(say, t); });
   });
   function deleteSurvey() {
     var F = window.DeleteFlow, say = survey && survey.sent_at ? $('[data-delete-status]') : $('[data-edit-status]');
