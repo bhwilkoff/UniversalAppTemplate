@@ -85,6 +85,7 @@ If the feature is a multi-clip video editor (AVFoundation), these engine rules h
 - **Grade and overlay are two passes.** A per-frame Core Image grade and `AVVideoCompositionCoreAnimationTool` (CALayer overlays) cannot share one video composition. Grade to a ProRes intermediate, then overlay; one owner handles the temp files, their order, and cleanup. Get it wrong and overlays vanish or the grade tints the titles.
 - **Video on two A/B tracks** that overlap only at transitions; audio on N tracks with volume ramps. Transitions are native opacity, transform, and crop ramps; a custom Metal compositor replaces the standard one for the whole composition, so use it only when a blend truly needs the GPU.
 - **Word timing comes from the recognizer, the words from the captions.** For a supercut, take per-word time ranges from on-device speech recognition, then keep only the words that agree with the held caption text and drop the rest. Never ship raw recognizer output as the transcript. Words with no match become editable gaps, never a silent splice.
+- **Use the Configuration-based AVFoundation API only**, matching the iOS engine, and confirm each symbol against the live SDK with `swift-api-digester` before relying on it.
 - **Framework work in the app, heavy media work as a subprocess** (`ffmpeg` for re-muxing, intermediates, and scene detection). On the Mac that is the advantage, not a workaround.
 
 Cross-link a project `macos-native-app-shell` skill if one exists.

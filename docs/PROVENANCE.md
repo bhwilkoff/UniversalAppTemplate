@@ -133,6 +133,25 @@ nobody rediscovers an exclusion.
   captures only). Left behind: the recordings, transcripts and build script,
   which name real people.
 
+- **2026-12-17**, the first fleet scan for skills that exist only in an app or
+  are newer there, after the owner asked that the plugin always carry the
+  most up to date skills from all repositories. Five app repositories were
+  compared against this template's main branch by content history and by the
+  date of the last commit that touched each skill. Nearly every difference
+  was the app holding an older copy, or the template having already
+  generalized the app's version. Four small lessons came across, merged by
+  hand and keeping both sides' text: the Roku signing credentials and the App
+  Store Connect key live in the login Keychain, not in files
+  (`store-submission-playbook`, `cloud-appstore-submission`); reviewer
+  credentials for a connector go in the directory form's notes, since the
+  account holds only synthetic data (`claude-connector-mcp`); and AVFoundation
+  engine code uses the Configuration-based API and checks each symbol with
+  `swift-api-digester` (`macos-platform-patterns`). Left behind on purpose:
+  an app's own docs paths, bundle and certificate identifiers, a studio-engine
+  skill whose rules already live here in general form, and twelve Apple
+  framework skills in one app that an outside author wrote. What was compared
+  is recorded in the fleet repository's `reports/upstream-candidates.md`.
+
 ## Coverage: domain → home in this template
 
 | Domain | Lives in |
