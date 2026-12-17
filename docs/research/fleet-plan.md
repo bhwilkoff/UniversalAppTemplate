@@ -1,0 +1,138 @@
+# Fleet plan: one place for every app
+
+*Written by Claude, December 17, 2026, with the owner's first four decisions
+recorded below. Nothing here is built yet. Research sources and what could not be
+verified are at the end.*
+
+The owner, December 17, 2026: "This is far too much to try and keep track of
+and manage across all of these repositories using claude code via terminal...
+I'd like to find a better 'Dashboard', 'Workspace', 'Tracker' or some other
+kind of tooling/system that will allow me to keep every app up to date with
+new features and shipping the latest version of our tooling and
+documentation. It will also help to coordinate promotion efforts and our
+ability to unify the way I share and support the apps across repositories."
+
+## What is true today (measured on the owner's computer, December 17, 2026)
+
+- Seventeen repositories are checked out; about ten were active in the last
+  thirty days. Six are apps made from this template, and one app lives on a
+  branch of the template itself.
+- **Drift is real and unmeasured.** The number of skills each app carries
+  ranges from 7 to 185 while the template has 174. Three apps have no
+  `AGENTS.md`. No repository records which version of the template it last
+  took, so nobody can say how far behind any app is.
+- **Skills are copied files.** The skills plugin repository syncs from the
+  template daily, but no app repository registers it; each app still holds
+  its own copy.
+- **Workflows are copied files.** One app has 52 workflows, another 24, the
+  template 9. A fix to a shared workflow reaches no app by itself.
+- **Product health exists for three apps only.** The Pulse dashboard (about
+  45 collectors for stores, reviews, crashes, social, mentions, GitHub, and
+  CI; one rules table that makes "Needs attention"; a static page built
+  twice a day by a free scheduled workflow) runs in three repositories.
+  It answers "how is this app doing", one app at a time. It does not answer
+  "which app is behind", "what shipped this week across everything", or
+  "which apps still need feature X".
+- There is no shared place for a piece of work that spans apps, and no
+  shared changelog, showcase, or support page built from the apps
+  themselves.
+
+## What the research found
+
+Full tables with links are in the session's research report; the short form:
+
+| Need | Best fit at $0 | Why not the others |
+|---|---|---|
+| See everything in one place | A static dashboard built by a scheduled workflow from a manifest of apps | GitHub Projects cannot show store status or template drift; developer portals (Backstage, Port) need a server or a vendor; session managers show agents, not apps |
+| Keep apps current with the template | Three channels by kind of file: skills through the plugin marketplace, workflows as reusable workflows the apps call, everything else as pull requests from a template-sync action, with a template version stamped in each app | GitHub's own template feature copies once and never updates; copier merges best but every existing app would need retrofitting; subtree and submodule cannot place files at the root paths agents read |
+| Roll a feature out to many apps | One issue per rollout in a central repository with a checklist per app; an agent works each app and opens a pull request | Per-repository task trackers duplicate the scratchpad each app already has |
+| Promote and support | The same collected data drives one changelog, one showcase, one support page per app, and posts through the free Bluesky and Mastodon interfaces | Hosted schedulers cap free use at a few posts or need a paid server |
+| Run agents across repositories | Claude Code's own scheduled cloud tasks, cross-repository projects, and the GitHub action | Third-party orchestrators solve parallel sessions in one repository, not fleet state |
+
+Two constraints shape everything: macOS build minutes are scarce on the free
+plan, so collectors run on Linux only; and anything that edits workflow files
+in another repository needs a token with that right, which is a credential
+the owner creates once.
+
+## The proposed shape
+
+One new repository, called the fleet here, plus three changes to how the
+template reaches its apps.
+
+1. **A manifest.** One file lists every app: its repository, platforms,
+   store identifiers, site address, and which fleet features it takes part
+   in. Everything else reads it. Adding an app is adding an entry.
+2. **A fleet page.** A scheduled workflow reads the manifest, asks GitHub
+   and each app's published Pulse data for facts, and writes one static
+   page. One row per app: version on each platform, last ship, store review
+   state, CI health, open work, and how far behind the template it is. One
+   "Needs attention" list across all apps, made by a rules table like
+   Pulse's. Reused from Pulse: the collector frame, the GitHub and workflow
+   collectors, the rules table, and the page's drill-down pattern. Each
+   app's own Pulse stays where it is and the fleet page links to it.
+3. **A template version in every app.** A small file records the template
+   commit the app last took. The fleet page turns that into "current",
+   "behind by N changes", and the list of what it is missing.
+4. **Three sync channels.**
+   - Skills: each app registers the skills plugin and deletes its copies.
+   - Workflows: shared workflows move to reusable workflows that each app
+     calls with a few lines, so a fix lands everywhere at once.
+   - The rest (agent instructions, tools, docs): a scheduled sync opens a
+     pull request in each app when the template changes, which an agent or
+     the owner reviews. App-specific files are listed as never touched.
+5. **Rollouts as issues.** A feature meant for several apps is one issue in
+   the fleet repository with a checkbox per app. Agents pick up a box, do
+   the work in that app, and link the pull request. The fleet page shows
+   each rollout's progress.
+6. **Promotion and support from the same data.** A changelog across apps
+   built from releases, a showcase page per app, a support page per app,
+   and draft posts for each release that the owner approves before anything
+   is sent.
+
+## Build order
+
+Each phase is useful by itself, and each ends with something the owner looks
+at before the next begins.
+
+1. **Inventory and manifest.** The fleet repository, the manifest, and a
+   first read-only page with what GitHub alone can tell: last commit, open
+   pull requests and issues, workflow health, latest release.
+2. **Drift.** The template version file in each app, the "behind by" column,
+   and a written list per app of what it is missing. No syncing yet: the
+   point is to see the size of the gap.
+3. **Skills through the plugin.** One app first, checked in a real session,
+   then the rest.
+4. **Store and product health.** Pulse's store collectors feed the fleet
+   page for every app that has store identifiers; apps without Pulse get
+   the short form.
+5. **Sync pull requests** for agent instructions, tools, and docs.
+6. **Reusable workflows**, one workflow at a time, starting with the ones
+   every app shares.
+7. **Rollout issues**, tried on one real feature.
+8. **Changelog, showcase, support pages, and post drafts.**
+9. **A weekly scheduled agent** that reads the fleet page and writes the
+   owner a short digest of what needs a decision.
+
+## Decisions for the owner
+
+Answered December 17, 2026:
+
+1. **Where it lives:** a new public repository with a public page. Nothing
+   private (revenue, personal repositories) goes on it; store credentials
+   stay in secrets.
+2. **Scope at the start:** the six active apps, the template, and the skills
+   plugin. Personal projects join later, one manifest entry each.
+3. **Sync:** three channels by kind of file (skills through the plugin,
+   shared workflows as reusable workflows, the rest as pull requests).
+4. **First:** the fleet page and the drift measure (phases 1 and 2), before
+   anything changes in any app.
+5. **How promotion posts go out:** not asked yet; asked when phase 8 begins.
+
+## What could not be verified
+
+- Whether GitHub Pages works for a private repository on the free plan (the
+  page may need a public repository or a free Cloudflare deployment).
+- Whether a fine-grained token can write workflow files for the sync action.
+- Whether Claude Code's cross-repository projects are enabled on the owner's
+  account, and whether a registered plugin loads in scheduled cloud tasks.
+- Third-party pricing not read on the vendor's own page.
