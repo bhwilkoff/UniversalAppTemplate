@@ -158,6 +158,25 @@ Answered December 17, 2026:
    of agent work per app per week (commits, pull requests, loops), and a
    weekly view of which apps have had attention and which are due.
 
+10. **Who merges (December 17, 2026):** the owner: "How can we make it so
+    that Claude reviews the pull requests and approves the merges to keep
+    everything moving?" Three tiers. Automatic: a fleet sync pull request
+    into an app that changes shared files only merges itself when the app's
+    checks pass. Reviewed by Claude: updates to outside authors' skills in
+    the template, read against a written checklist (license unchanged,
+    changes inside that skill's folder, no new scripts, hooks, or commands
+    that fetch or run things, nothing that tries to redirect an agent); a
+    clean one is merged, a doubtful one is held and shown on the fleet page.
+    The owner: anything that changes what an app does, or touches stores,
+    credentials, or settings.
+11. **The unattended reviewer (December 17, 2026):** a scheduled Claude cloud
+    task, on one condition in the owner's words: "As long as the token usage
+    is very low (under 1% of usage for the week for all reviews and merges)."
+    So it runs weekly after the watch, ends at once when nothing is open,
+    reads diffs and not whole repositories, and its first runs are measured
+    and reported; if it cannot stay under that share it runs less often or
+    is turned off, and the owner is told.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
