@@ -311,14 +311,14 @@
    "branch": "main",
    "license": "Apache-2.0",
    "license_file": "plugins/frontend-design/LICENSE",
-   "commit": "4ca561fb8532594e7a5faef945e85096fcec0616",
+   "commit": "03ee161f621d745fa84a4b88e935cebdbf446fd3",
    "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
    "exclude": [
     "LICENSE.txt"
    ],
    "skills": {
     "frontend-design": {
-     "commit": "4ca561fb8532594e7a5faef945e85096fcec0616",
+     "commit": "03ee161f621d745fa84a4b88e935cebdbf446fd3",
      "path": "plugins/frontend-design/skills/frontend-design"
     }
    }
