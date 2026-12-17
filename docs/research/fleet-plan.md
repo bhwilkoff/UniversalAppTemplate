@@ -139,6 +139,25 @@ Answered December 17, 2026:
    the fleet page and the generic ones are upstreamed to the template, which
    feeds the owner's plugin.
 
+7. **Pull requests from the watch (December 17, 2026):** the owner: "Yes.
+   Turn on the setting. I want the fleet to run by itself." Actions may open
+   pull requests in the template; it still never merges one.
+8. **The Apple framework skills (December 17, 2026):** stop copying them;
+   install from the author's marketplace. Their license (PolyForm Perimeter
+   1.0.0) is not an open-source license, so the template and the apps carry
+   no copies; each repository registers the author's plugin instead. The
+   other outside skills (MIT and Apache-2.0) stay as reviewed copies.
+9. **What the dashboard is for (December 17, 2026):** the owner: "allow me to
+   understand a global view of how all of the apps are doing and what needs
+   to be done on each one next. It should be the best action-oriented
+   dashboard. It should help in identifying features to work on next, keep
+   track of all agentic work being completed, and should help in making sure
+   that I continue to work on each app during/given each week's token
+   allowance." So the page gains three things: a next action for every app
+   (from its scratchpad, parity gaps, store state, and open work), a record
+   of agent work per app per week (commits, pull requests, loops), and a
+   weekly view of which apps have had attention and which are due.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
