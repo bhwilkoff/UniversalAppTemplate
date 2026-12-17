@@ -11,6 +11,17 @@
       }
     ]
   },
+  "extraKnownMarketplaces": {
+    "swift-ios-skills": {
+      "source": {
+        "source": "github",
+        "repo": "dpearson2699/swift-ios-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "all-ios-skills@swift-ios-skills": true
+  },
   "permissions": {
     "allow": [
       "Bash(ls *)",

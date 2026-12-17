@@ -17,9 +17,13 @@ rules that hold on every platform stayed in `AGENTS.md`.
   file that won't compile, "works on simulator"). It carries the
   cross-cutting lessons from four shipped apps. Share-sheet targets:
   `ios-share-extension`. Framework depth
-  lives in the 86 vendored Apple skills (swiftui-patterns,
-  swiftui-navigation, swiftdata, ios-networking,
-  swiftui-liquid-glass, app-intents, widgetkit, etc.).
+  lives in the 86 Apple skills of the `all-ios-skills` plugin from
+  `dpearson2699/swift-ios-skills` (swiftui-patterns, swiftui-navigation,
+  swiftdata, ios-networking, swiftui-liquid-glass, app-intents,
+  widgetkit, etc.), installed from their author and not copied here
+  (`/plugin marketplace add dpearson2699/swift-ios-skills`, then
+  `/plugin install all-ios-skills@swift-ios-skills`; this repository's
+  `.claude/settings.json` does both for you).
 - **macOS**: `macos-platform-patterns` BEFORE any Mac shell / player /
   hero / browse / window / document work. macOS shares the whole Apple
   Core, so the FEATURE set is free. But the shell is a pointer +

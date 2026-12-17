@@ -1,10 +1,12 @@
 # The skills
 
-There are 171 folders in this directory. 81 of them I wrote, one lesson
-at a time, while building BOBA Playbook, Bsky Dreams, Tidbits Trivia,
-Archive Watch, and humanshaped.org, and while running social media for
-Yes on 4A, a school-funding campaign. The other 90 came from people who wrote good skills
-before I needed them, and they are credited below.
+There are 87 folders in this directory. Four came from people who wrote
+good skills before I needed them, and they are credited below. The rest I
+wrote, one lesson at a time, while building BOBA Playbook, Bsky Dreams,
+Tidbits Trivia, Archive Watch, and humanshaped.org, and while running social
+media for Yes on 4A, a school-funding campaign. The 86 Apple framework skills
+are not in this folder; they come from their author as a plugin (see
+"Apple frameworks" below).
 
 This page says what each one is for, when it fires, and where it came
 from.
@@ -191,7 +193,8 @@ them. "From" names the app where the lesson was learned.
 
 ## Skills from other people
 
-These are vendored as written by their authors. Where each came from, its
+These four are kept as plain copies, written by their authors under
+permissive licenses. Where each came from, its
 license, and the upstream commit each copy matches are in
 `OUTSIDE-SKILLS.json`. A weekly watch opens a pull request when a source
 changes, for a person to review (`docs/maintaining/OUTSIDE-SKILLS.md`).
@@ -207,36 +210,25 @@ changes, for a person to review (`docs/maintaining/OUTSIDE-SKILLS.md`).
 
 ### Apple frameworks
 
-86 skills from the `swift-ios-skills` collection, one per Apple framework
-or topic. Reach for them when the work touches that framework directly.
-My own skills above say *what went wrong in practice*; these say *how the
-framework works*.
+The 86 Apple framework skills (SwiftUI, Swift, SwiftData, StoreKit,
+WidgetKit, App Intents, and the rest) are written by Derek Pearson in
+`dpearson2699/swift-ios-skills` under PolyForm Perimeter 1.0.0, which is
+not an open-source license, so this template does not carry copies. They
+are installed from their author. This repository's `.claude/settings.json`
+registers the marketplace and enables `all-ios-skills`, and Claude Code
+asks you to trust the folder the first time. By hand, the two commands are:
 
-| Area | Skills |
-|---|---|
-| SwiftUI | `swiftui-patterns`, `swiftui-navigation`, `swiftui-layout-components`, `swiftui-animation`, `swiftui-gestures`, `swiftui-liquid-glass`, `swiftui-performance`, `swiftui-uikit-interop`, `swiftui-webkit` |
-| Swift and tooling | `swift-language`, `swift-concurrency`, `swift-architecture`, `swift-api-design-guidelines`, `swift-codable`, `swift-formatstyle`, `swift-charts`, `swift-testing`, `swiftlint`, `debugging-instruments`, `ios-simulator` |
-| Data and sync | `swiftdata`, `core-data`, `cloudkit` |
-| System features | `app-intents`, `widgetkit`, `activitykit`, `alarmkit`, `app-clips`, `background-processing`, `push-notifications`, `tipkit`, `relevancekit`, `appmigrationkit`, `browserenginekit`, `carplay`, `focus-engine` |
-| Media and shared experiences | `avkit`, `musickit`, `shareplay-activities`, `speech-recognition`, `callkit`, `audioaccessorykit`, `photokit`, `pdfkit`, `pencilkit`, `paperkit` |
-| Graphics, AR and games | `realitykit`, `scenekit`, `spritekit`, `gamekit`, `tabletopkit` |
-| On-device intelligence | `apple-on-device-ai`, `coreml`, `natural-language`, `vision-framework` |
-| Security, identity, access | `authentication`, `swift-security`, `ios-security`, `cryptokit`, `cryptotokenkit`, `device-integrity`, `permissionkit`, `ios-accessibility`, `ios-localization`, `ios-networking` |
-| Commerce and the App Store | `storekit`, `passkit`, `financekit`, `adattributionkit`, `app-store-review`, `app-store-optimization` |
-| Hardware, sensors, home | `core-bluetooth`, `core-motion`, `core-nfc`, `accessorysetupkit`, `dockkit`, `healthkit`, `homekit`, `mapkit`, `weatherkit`, `eventkit`, `contacts-framework`, `sensorkit`, `energykit`, `metrickit`, `metrickit-diagnostics` |
+```
+/plugin marketplace add dpearson2699/swift-ios-skills
+/plugin install all-ios-skills@swift-ios-skills
+```
 
-Two pairs overlap on purpose. `ios-security` and `metrickit-diagnostics`
-are from an older release of the same collection, and their content
-still differs from `swift-security` and `metrickit`. Twelve other older
-copies were identical to their newer twins and were removed on
-2026-09-30.
-
-`shareplay-activities` and `authentication` are vendored from the
-collection. What shipping SharePlay and third-party sign-in actually
-taught Archive Watch used to be amended into them; since 2026-12-07 it
-lives in skills of my own, `shareplay-production-lessons` and
-`installed-app-oauth`, so it reaches the plugins, and the vendored copies
-point there.
+Reach for them when the work touches a framework directly. My own skills
+say *what went wrong in practice*; the plugin's skills say *how the
+framework works*. Two of my skills used to be amended copies of theirs:
+`installed-app-oauth` carries what third-party sign-in taught (it was a
+section in `authentication`), and `shareplay-production-lessons` carries
+what shipping SharePlay taught (it was a section in `shareplay-activities`).
 
 ### Android
 

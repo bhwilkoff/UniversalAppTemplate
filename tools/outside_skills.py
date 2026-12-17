@@ -5,7 +5,9 @@ The record is .claude/skills/OUTSIDE-SKILLS.json: for each outside source, the
 repository, the license as that repository states it, the commit the copies were
 last matched to, and for each skill its path inside the source and its own
 commit. A skill marked modified_here has been edited in this template, so the
-tool reports its upstream changes and never writes over it.
+tool reports its upstream changes and never writes over it. A source marked
+installed_from_author is not copied at all (its license is not one the template
+may redistribute): the tool skips it in --check and refuses to --update it.
 
     python3 tools/outside_skills.py --check [--source NAME] [--json FILE]
     python3 tools/outside_skills.py --update SOURCE [--pr-body FILE]
@@ -232,6 +234,9 @@ def main(argv=None):
 
     if a.list:
         for k, s in man["sources"].items():
+            if s.get("installed_from_author"):
+                print(f"{k}: {s['repo']}, license {s['license']}, {s['status']}")
+                continue
             held = [n for n, e in s["skills"].items() if e.get("modified_here")]
             print(f"{k}: {s['repo']} {s['commit'][:8]} {len(s['skills'])} skills, license {s['license']}"
                   + (f", modified here: {', '.join(held)}" if held else ""))
@@ -245,6 +250,9 @@ def main(argv=None):
                 print(f"unknown source {k}", file=sys.stderr)
                 return 2
             s = man["sources"][k]
+            if s.get("installed_from_author"):
+                print(f"{k} ({s['repo']}): {s['status']}; nothing to check")
+                continue
             d, head = fetch(k, s, a.remote_base, a.cache)
             r = analyze(k, s, d, head, root)
             reports.append(r)
@@ -274,6 +282,9 @@ def main(argv=None):
             print(f"unknown source {k}", file=sys.stderr)
             return 2
         s = man["sources"][k]
+        if s.get("installed_from_author"):
+            print(f"refused: {k} is {s['status']}; the template never writes its files", file=sys.stderr)
+            return 1
         d, head = fetch(k, s, a.remote_base, a.cache)
         r = analyze(k, s, d, head, root)
         body = pr_body(r, s)

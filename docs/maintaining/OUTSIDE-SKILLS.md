@@ -1,11 +1,11 @@
 # Keeping other people's skills current
 
-About ninety skills in `.claude/skills/` were written by other people: the
-Apple framework skills from `dpearson2699/swift-ios-skills`,
+Four skills in `.claude/skills/` were written by other people:
 `ui-ux-pro-max` from `nextlevelbuilder/ui-ux-pro-max-skill`, `frontend-design`
 from `anthropics/claude-plugins-official`, `killer-ui` from
 `BigSiggis/Killer-UI`, and `app-store-screenshots` from
-`ParthJadhav/app-store-screenshots`. They stay as plain files so a clone has
+`ParthJadhav/app-store-screenshots`. They are under permissive licenses (MIT
+and Apache-2.0) and stay as plain files so a clone has
 everything and a student can read what the agent will be told. Their authors
 keep improving them, so the template watches the sources and asks a person to
 review each change.
@@ -18,8 +18,32 @@ blob, the commit the copies match, and for each skill its path in the source
 and its own commit. The commits were found by comparing every file against the
 source's history. A skill marked `modified_here` matches no commit exactly;
 it lists the files that differ from the closest one. Today those are
-`authentication` and `shareplay-activities` (their SKILL.md), `ui-ux-pro-max`
-(ten files, from a mixed vintage), and `killer-ui` (its SKILL.md).
+`ui-ux-pro-max` (ten files, from a mixed vintage) and `killer-ui` (its SKILL.md).
+
+## Sources that are installed, not copied
+
+A source whose license is not open source is never copied. The 86 Apple
+framework skills from `dpearson2699/swift-ios-skills` are under PolyForm
+Perimeter 1.0.0, so on December 17, 2026 the owner decided: "Stop copying
+them; install from the author's marketplace." Their record carries
+`installed_from_author`, the two install commands, and the list of names once
+copied. The checker skips such a source and refuses to `--update` it, so the
+watch never opens a pull request for it. Claude Code gets the plugin from this
+repository's `.claude/settings.json` (`extraKnownMarketplaces` and
+`enabledPlugins`, after the person trusts the folder). By hand:
+
+```
+/plugin marketplace add dpearson2699/swift-ios-skills
+/plugin install all-ios-skills@swift-ios-skills
+```
+
+Two of the removed copies, `authentication` and `shareplay-activities`, had
+been amended here. The only additions were a one-line pointer to
+`installed-app-oauth` and a section pointing to `shareplay-production-lessons`;
+the lessons themselves already live in those two skills of the owner's own,
+so nothing was lost. `ios-security` and `metrickit-diagnostics` were older
+releases that the author has since renamed to `swift-security` and `metrickit`,
+which the plugin carries.
 
 ## The tool
 

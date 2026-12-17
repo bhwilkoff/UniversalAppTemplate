@@ -105,7 +105,7 @@ skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
 | Shutting an app down, or making sure it can end well | `app-sunset-playbook` |
 | **07 Raising the ceiling** | |
 | Video/audio streaming from hosts you don't control | `resilient-media-streaming` |
-| SharePlay / Group Activities | `shareplay-activities` + `shareplay-production-lessons` |
+| SharePlay / Group Activities | `shareplay-production-lessons` (Apple depth: plugin `shareplay-activities`) |
 | Capturing camera, mic, or another app's audio, mixing sources, or publishing live (RTMP) | `live-capture-and-broadcast` |
 | Social posts, video edits, publishing photos of people | `social-post-craft` + `short-video-editing` + `media-privacy-review` |
 | Real-time multiplayer, or a $0 watch party | `cross-platform-multiplayer` + `zero-cost-hosted-backend` |

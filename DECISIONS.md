@@ -819,3 +819,27 @@ changes and never writes over it. Never write outside `.claude/skills/<name>/`.
 **Who was in the room, who gains, who pays:** the owner asked; apps and
 students gain current skills they can still read; the owner pays a short
 review each week something changes.
+
+## 062 - Skills under a license that is not open source are installed from their author, never copied
+
+**Decision**: the 86 Apple framework skills from `dpearson2699/swift-ios-skills`
+are no longer in `.claude/skills/`. The template registers the author's
+marketplace and enables `all-ios-skills` in `.claude/settings.json`;
+`OUTSIDE-SKILLS.json` marks the source `installed_from_author`, so the checker
+skips it and the weekly watch never opens a pull request for it. This amends 061
+for that source only.
+
+**Why**: the owner, December 17, 2026: "Stop copying them; install from the
+author's marketplace." The repository's license is PolyForm Perimeter 1.0.0,
+which is not an open-source license, so the template and every app cloned from it
+should not redistribute the files. The other outside sources are MIT or
+Apache-2.0 and stay as reviewed copies.
+
+**How to apply**: before any copy of an outside skill is made, read its license.
+Permissive (MIT, Apache-2.0, BSD): copy it as in 061. Anything else, or no
+license: record it as installed from its author, with the install commands, and
+copy nothing. Apps follow in a later change: each registers the same marketplace.
+
+**Who was in the room, who gains, who pays:** the owner decided; the author keeps
+control of his work and updates arrive from him directly; every fresh clone
+needs one trust prompt (or the two commands) before the Apple skills appear.

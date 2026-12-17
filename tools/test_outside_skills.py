@@ -141,6 +141,30 @@ with tempfile.TemporaryDirectory() as tmp:
     check(run("--update", "fx") == 1 and not (skills / "alpha/trap").exists() and (skills / "alpha/SKILL.md").read_text() == snapshot,
           "update refuses an upstream symlink and writes nothing for it")
 
+    # a source installed from its author is never checked or written
+    man2 = O.load(root)
+    man2["sources"]["fx"]["installed_from_author"] = True
+    man2["sources"]["fx"]["status"] = "installed from its author's marketplace, not copied"
+    O.save(root, man2)
+    put(up, "skills/alpha/SKILL.md", "---\nname: alpha\n---\nv3\n")
+    commit(up, "third")
+    snap2 = (skills / "alpha/SKILL.md").read_text()
+    run("--check", "--json", str(out_json))
+    check(json.loads(out_json.read_text()) == [], "check skips a source installed from its author")
+    check(run("--update", "fx") == 1 and (skills / "alpha/SKILL.md").read_text() == snap2,
+          "update refuses a source installed from its author and writes nothing")
+    man2["sources"]["fx"].pop("installed_from_author")
+    O.save(root, man2)
+    run("--check", "--json", str(out_json))
+    check(len(json.loads(out_json.read_text())) == 1, "negative control: without the mark the same source is checked")
+
+# the real record: the Apple source is installed from its author, with no copy left behind
+real = O.load(O.ROOT)["sources"]["swift-ios-skills"]
+check(real.get("installed_from_author") is True and "skills" not in real,
+      "the Apple framework source is recorded as installed from its author")
+check(not [n for n in real["formerly_copied"] if (O.ROOT / ".claude/skills" / n).exists()],
+      "no formerly copied Apple skill remains in .claude/skills")
+
 if failures:
     print(f"\n{len(failures)} failed")
     sys.exit(1)

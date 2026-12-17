@@ -20,7 +20,7 @@ PLUGIN_CACHE="$USER_CLAUDE/plugins/cache"
 SOURCES="$USER_CLAUDE/sources"   # GitHub-tracked skills not in any marketplace
 
 # Marketplace skills — sourced from your installed plugin marketplaces
-SWIFT_IOS_SKILLS_SRC="$MARKETPLACES/swift-ios-skills/skills"
+# swift-ios-skills is installed from its author (PolyForm Perimeter license), never copied: DECISIONS.md 062
 UI_UX_PRO_MAX_SRC="$MARKETPLACES/ui-ux-pro-max-skill/.claude/skills/ui-ux-pro-max"
 FRONTEND_DESIGN_SRC="$PLUGIN_CACHE/claude-plugins-official/frontend-design/unknown/skills/frontend-design"
 
@@ -96,7 +96,6 @@ fail()  { printf "\033[1;31m✗\033[0m %s\n" "$*" >&2; exit 1; }
 say "Pulling marketplace updates..."
 
 for repo in \
-  "$MARKETPLACES/swift-ios-skills" \
   "$MARKETPLACES/ui-ux-pro-max-skill"
 do
   if [ -d "$repo/.git" ]; then
@@ -148,7 +147,6 @@ sync_marketplace_skill() {
   ok "$label: $count skill(s) synced"
 }
 
-sync_marketplace_skill "$SWIFT_IOS_SKILLS_SRC" "swift-ios-skills"
 sync_marketplace_skill "$UI_UX_PRO_MAX_SRC"    "ui-ux-pro-max"
 sync_marketplace_skill "$FRONTEND_DESIGN_SRC"  "frontend-design"
 

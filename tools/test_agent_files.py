@@ -127,6 +127,12 @@ for entry in sorted(agents_skills.iterdir()):
 
 # A hyphenated name in backticks, on a line about skills or in the AGENTS.md
 # skill table, is a skill name. Each must exist.
+# Skills installed from their author's plugin are not in .claude/skills/; the
+# record in OUTSIDE-SKILLS.json names them, so a doc may point at them.
+installed = set()
+for src in json.loads((SKILLS / "OUTSIDE-SKILLS.json").read_text())["sources"].values():
+    if src.get("installed_from_author"):
+        installed |= set(src.get("formerly_copied", [])) | {src["plugin"]}
 missing = set()
 for doc in [ROOT / "AGENTS.md", ROOT / "GEMINI.md", *sorted((ROOT / "docs/path").glob("*.md")),
             *sorted((ROOT / "docs/platforms").glob("*.md"))]:
@@ -140,7 +146,7 @@ for doc in [ROOT / "AGENTS.md", ROOT / "GEMINI.md", *sorted((ROOT / "docs/path")
             continue
         for m in re.finditer(r"`([a-z0-9]+(?:-[a-z0-9]+)+)`", line):
             name = m.group(1)
-            if not (SKILLS / name).is_dir() and not (agents_skills / name).is_dir():
+            if not (SKILLS / name).is_dir() and not (agents_skills / name).is_dir() and name not in installed:
                 missing.add((str(doc.relative_to(ROOT)), name))
 check(not missing, "every skill named in AGENTS.md, GEMINI.md, docs/path, and docs/platforms exists",
       ", ".join(f"{d}: {n}" for d, n in sorted(missing)))
