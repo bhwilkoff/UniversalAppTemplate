@@ -183,6 +183,12 @@ Answered December 17, 2026:
     template and the author's plugin is registered, as with the Apple
     framework skills.
 
+13. **Auto-merge (December 17, 2026):** allowed on the six app repositories
+    (Archive Watch, Ear Drama, Tidbits Trivia, Bsky Dreams, CentMemo, and the
+    template), by the owner's choice. The fleet requests it only on sync pull
+    requests that change shared files. The weekly reviewer is a scheduled
+    Claude cloud task, Mondays at 9:00 AM Mountain, with no connectors.
+
 ## What could not be verified
 
 - Whether GitHub Pages works for a private repository on the free plan (the
