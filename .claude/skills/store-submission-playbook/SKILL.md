@@ -48,6 +48,20 @@ them as an explicit OWNER list.
   subtitle/short description, full description, keywords, URLs,
   copyright, release notes. Written once, reused every release; the
   human pastes, never composes in the console.
+- **One contact address, the same in every place.** The app has one
+  support address on its own domain (`support@` the app's domain),
+  and one support URL and one privacy URL on its own site. Every
+  store listing, review contact, submission guide, config file
+  shipped to a store, and User-Agent contact string in a tool uses
+  those same values. Before each submission, read the live listing
+  back through the store's API and compare it with the listing doc
+  and the site; a difference is a defect, fixed in the same change.
+  Records of what was already sent (dated replies, logs) and notes
+  on which account owns a console are left as they are. *Incident:*
+  five apps showed five different contact addresses, some of them
+  the owner's personal one, across sites, listings and tools, and
+  two store support URLs pointed at the wrong page; the site was
+  fixed first and the listings were found to still disagree.
 - **Screenshots via env hooks** (Decision 018): drive the app to
   each screen with `APP_START_TAB`/`APP_START_ITEM`
   (`SIMCTL_CHILD_…` on Apple sims; intent extras on Android), use
