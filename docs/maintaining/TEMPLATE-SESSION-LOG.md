@@ -41,3 +41,16 @@ false cells), and the failure-class organization for whole-platform-port
 audits; tvos-platform-patterns gained the SignInWithAppleButton-in-Form
 swallowed-click gotcha; CLAUDE.md table + README tree point at the new doc.
 Left: green.
+
+**2026-12-17: the fleet system comes upstream.** Found: the fleet repository
+built and running (manifest, collector, action page, merge policy, weekly
+reviewer, sync, rollouts, digest), with its lessons only in that repository,
+and an app's `tools/test_agent_files.py` failing on `all-ios-skills` in
+`docs/platforms/apple.md` (a plugin name the test read as a skill). Done:
+`docs/FLEET.md`, the `app-fleet-stewardship` skill, its catalog row and one
+AGENTS.md row (wording tightened to stay under 24,000 bytes, recorded in
+`docs/maintaining/AGENTS-MD-MAP.md`), `docs/FLEET.md` classified in
+`tools/template_sync.json`, Decision 066, a provenance row, and the apple.md
+line rewritten so the plugin is named with its marketplace. Left: the skill
+needs its line in the plugin repository's `groups.json` (app-method); the
+fleet's unobserved items are listed in the provenance row.

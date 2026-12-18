@@ -38,14 +38,14 @@ people to play with, and their feedback drives the next round).
 ## How we build
 
 The method lives in **skills** in `.claude/skills/` (catalog:
-`.claude/skills/README.md`). Don't re-derive a pattern; invoke the skill
-when its trigger matches. This file is every agent's one source: Claude
-Code imports it in `CLAUDE.md`, Gemini CLI in `GEMINI.md`, and
-Antigravity reads it directly but cuts at 24,000 bytes, so rules and
-values stay here and platform detail lives in the docs linked below.
-`.agents/skills/` (Gemini CLI, Antigravity) holds the three skills a
-learner asks for by name and a pointer skill, `template-skills`. With no
-skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
+`.claude/skills/README.md`). Invoke a skill when its trigger matches;
+don't re-derive it. This file is every agent's one source (`CLAUDE.md`
+and `GEMINI.md` import it; Antigravity reads it but cuts at 24,000
+bytes), so rules and values stay here and platform detail lives in the
+docs linked below. `.agents/skills/` (Gemini CLI, Antigravity) holds the
+three skills learners call by name plus a pointer skill,
+`template-skills`. With no skill mechanism, open
+`.claude/skills/<name>/SKILL.md` and follow it.
 
 | When | Skill |
 |---|---|
@@ -103,6 +103,7 @@ skill mechanism, open `.claude/skills/<name>/SKILL.md` and follow it.
 | Adding/editing ANY scheduled workflow, or CI failures / alert noise | `ci-fleet-engineering` |
 | Running an unattended multi-tick development loop | `autonomous-loop-cadence` |
 | Shutting an app down, or making sure it can end well | `app-sunset-playbook` |
+| Several apps from one template: fleet page, template sync, rollouts | `app-fleet-stewardship` |
 | **07 Raising the ceiling** | |
 | Video/audio streaming from hosts you don't control | `resilient-media-streaming` |
 | SharePlay / Group Activities | `shareplay-production-lessons` (Apple depth: plugin `shareplay-activities`) |
@@ -195,8 +196,7 @@ not another implementation attempt.
    production.
 
 After 3+ iterations of "still broken," invoke `3d-feature-debug-loop`
-and reset to research agents and observable evidence. Stop trying fixes;
-start measuring.
+and reset to observable evidence: stop trying fixes; start measuring.
 
 **Simulator/emulator discipline:** boot ONE at a time; parallel-booting
 wedges both. The simulator is *lenient* where hardware is not (tvOS lets
@@ -263,8 +263,8 @@ block. Per-platform names: `docs/platforms/design-system.md`.
 
 Past ~5 views on a platform, add its binding design doc
 (`tvOS-`/`iOS-`/`macOS-`/`WEB-`/`ANDROID-DESIGN.md`), seeded from
-`docs/templates/` (start with `PLATFORM-DESIGN-template.md`). Not on day
-1; once created, binding. Quote the rule before proposing UI work; fix
+`docs/templates/` (start with `PLATFORM-DESIGN-template.md`). Once
+created, binding. Quote the rule before proposing UI work; fix
 the doc, then the feature (`binding-design-doc-discipline`). Principles
 are shared, idioms diverge, and a rule that deliberately inverts another
 doc's (tvOS auto-focuses Play on Detail; iOS never steals focus) says so,
@@ -423,5 +423,4 @@ architecture decisions. `PARITY.md`: what exists on which platform.
 went.
 
 This file is for the agent. Humans start at `docs/path/` (the stages,
-beginning with `00-why-we-build.md`) and `COURSE.md` (the course built
-on those stages).
+from `00-why-we-build.md`) and `COURSE.md` (the course on them).

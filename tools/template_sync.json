@@ -26,6 +26,11 @@
         "why": "Binding process docs named in AGENTS.md that hold no app facts."
       },
       {
+        "patterns": ["docs/FLEET.md"],
+        "add_missing": false,
+        "why": "For an owner who runs several apps from a fleet repository; updated where an app holds it, never added to one app."
+      },
+      {
         "patterns": ["docs/MEDIA-PLAYBACK.md", "docs/PRODUCT-PULSE.md", "docs/TV-PLATFORMS.md", "docs/TVOS-PLAYBOOK.md"],
         "add_missing": false,
         "why": "Binding docs for apps that stream media, publish Pulse, or ship to TV; updated where an app already holds them, never added to one that does not."

@@ -915,3 +915,35 @@ outside the automatic tier.
 
 **Who was in the room, who gains, who pays:** the owner decided; every app gains fixes with no
 pull request in it; every app accepts that a template mistake lands everywhere at once.
+
+## 066 - Several apps are run from one fleet repository, and Needs you shows only what is verified
+
+**Decision**: an owner with two or more apps made from this template runs them from one
+public fleet repository that holds a manifest, a collector, a static action page, the merge
+policy, and the tools that open pull requests in the apps. The page's Needs you lists only what
+an agent cannot do, and only what a live fact confirms or the app's notes mark `Verified:
+<date>` within 14 days. The template reaches apps by three channels (skills through plugins,
+shared files through the sync manifest, workflows as reusable workflows), pull requests merge
+by three tiers, and each app's public pages stay on its own site while the fleet only checks
+them. `docs/FLEET.md` is the binding doc and `app-fleet-stewardship` the skill.
+
+**Why**: the owner, December 17, 2026: "keep every app up to date with new features and
+shipping the latest version of our tooling and documentation", "the best action-oriented
+dashboard. It should help in identifying features to work on next, keep track of all agentic
+work being completed", "If there is something that 'needs me' we should actually verify that
+is still true", "I want the fleet to run by itself", and "We build for people. Not for machines
+or efficiency." The first count of waiting notes across four apps found sixty-five, of which
+only eleven were confirmed once checked at their source; a page that cries wolf is ignored. Privacy
+pages had drifted from the code in four of four apps checked, and one owner-written post moved
+store visits where 187 automated posts in a week drew 13 likes.
+
+**How to apply**: make a fleet only when the second app exists. Never centralize an app's
+public pages, never write the owner's lines in a promotion file, never add branch protection or
+any setting without his word, and never show an unverified owner item. The sync tool merges
+ready automatic pull requests itself because GitHub's auto-merge needs branch protection.
+`docs/FLEET.md` lists the start order that worked.
+
+**Who was in the room, who gains, who pays:** the owner decided each piece on December 17,
+2026 (fleet plan decisions 1 to 16 in `docs/research/fleet-plan.md`); the people who use the
+apps gain pages that match what the apps do and apps that do not fall behind; the owner gives
+up nothing he decides, and pays a weekly review budget he set at under 1 percent of usage.

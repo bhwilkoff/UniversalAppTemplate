@@ -149,6 +149,7 @@ them. "From" names the app where the lesson was learned.
 | `product-pulse-dashboard` | One daily page for how the app is doing, where a reader that cannot read says so. | Archive Watch |
 | `store-metrics-pipelines` | Getting downloads, installs, ratings, reviews and crashes out of each store's API, and the traps in each. | Archive Watch |
 | `ci-fleet-engineering` | Scheduled workflows that never lose work and never cry wolf. | Archive Watch |
+| `app-fleet-stewardship` | Several apps from one template, kept current from one fleet repository: a page whose Needs you is verified, three channels from the template, three merge tiers, and public pages checked but never hosted. | HumanShapedFleet |
 | `autonomous-loop-cadence` | Running an agent in timed ticks across several platforms. | BOBA Playbook |
 | `app-sunset-playbook` | Ending an app well: what to build on day one so it can end, then exports and notice, store unpublishing, teardown by project prefix, and the public record. | BOBA Playbook |
 | `secrets-without-bookkeeping` | No key for the owner to keep: remove the secret (CI-signed OIDC tokens), give each survivor one home, let agents move values only through a fixed-recipe script, fail every commit and CI run on a secret shape, and check a workflow's trigger before saying it shipped. | Ear Drama |

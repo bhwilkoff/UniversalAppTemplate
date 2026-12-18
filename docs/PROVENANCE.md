@@ -305,6 +305,20 @@ nobody rediscovers an exclusion.
   strategy and audience notes, and anything about the people in its
   photos.
 
+- **2026-12-17**, the fleet repository (HumanShapedFleet): one page and a
+  set of tools that keep six apps, the template, and the skills plugin
+  current, built and run in one day across nineteen loop ticks. It became
+  `docs/FLEET.md` and the `app-fleet-stewardship` skill, with Decision 066,
+  and fixed `docs/platforms/apple.md`, whose plugin name read as a missing
+  skill to the agent-files test in an app that takes skills from plugins.
+  Left behind on purpose: the fleet's own code, data, and manifest, which
+  live in that repository; the owner's promotion and public-surface
+  strategies with his answers; and every per-app finding (addresses, store
+  answers, and privacy wording), which went to each app as its own pull
+  request. Not yet observed when this was written: the weekly reviewer's sync
+  steps in a cloud session, the digest on its schedule, and a check that keeps
+  personal addresses off the public page.
+
 ## The upstreaming rule
 
 When a session in any app repo produces a template-worthy lesson: (1) fix

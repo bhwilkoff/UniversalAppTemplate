@@ -17,7 +17,8 @@ rules that hold on every platform stayed in `AGENTS.md`.
   file that won't compile, "works on simulator"). It carries the
   cross-cutting lessons from four shipped apps. Share-sheet targets:
   `ios-share-extension`. Framework depth
-  lives in the 86 Apple skills of the `all-ios-skills` plugin from
+  lives in the 86 Apple skills of the plugin
+  `all-ios-skills@swift-ios-skills`, from
   `dpearson2699/swift-ios-skills` (swiftui-patterns, swiftui-navigation,
   swiftdata, ios-networking, swiftui-liquid-glass, app-intents,
   widgetkit, etc.), installed from their author and not copied here
