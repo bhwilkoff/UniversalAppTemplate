@@ -188,6 +188,15 @@ The owner's condition was a budget: "under 1% of usage for the week for all
 reviews and merges". The first empty run took nine turns and thirty-nine
 seconds, and real weeks are still to be measured against that line.
 
+A reviewer that runs in a cloud session reaches GitHub through REST only.
+The first real run of this one ran the sync and then failed at every later
+step, because the cloud session refused GitHub's GraphQL endpoint and the
+`gh pr` and `gh issue` commands all use it. The tools now call `gh api` on
+REST paths, a test forbids the GraphQL subcommands, and a read that fails
+says "could not check" and is never taken for an empty queue. Run the
+scheduled task once by hand and read its log before you trust it: local runs
+could not have shown this.
+
 ## Outside skills
 
 Skills other people wrote take one of three routes, decided by their license
