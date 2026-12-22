@@ -19,6 +19,8 @@ class CommitGuard(unittest.TestCase):
         self.root, self.state = Path(tmp.name) / "app", Path(tmp.name) / "state"
         (self.root / "docs").mkdir(parents=True)
         (self.root / "docs/TESTING.md").write_text("the standard\n")
+        (self.root / "tools").mkdir()
+        (self.root / "tools/testproof.py").write_text("# the template's tool\n")
         self.git("init", "-q")
         self.git("add", ".")
         self.commit("start")
@@ -79,14 +81,35 @@ class CommitGuard(unittest.TestCase):
 
     # MEASURES (function): other commands, and repositories without the standard, are never held up
     # IF RED (3): pull the plugin release; it would stop work everywhere on the machine
-    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `not (Path(root) / "docs/TESTING.md").is_file()` -> `False`
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `not (Path(root) / "tools/testproof.py").is_file()` -> `False`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_everything_else_is_let_through(self):
         self.git("add", "app.test.js")
         self.assertEqual(self.guard("git status"), "")
         self.assertEqual(self.guard("echo about to git push"), "")
-        (self.root / "docs/TESTING.md").unlink()
+        self.assertIn("deny", self.guard("git commit -m x"))
+        (self.root / "tools/testproof.py").unlink()
+        self.assertEqual(self.guard("git commit -m x"), "", "an app's own docs/TESTING.md is not the standard")
+
+    # MEASURES (function): the owner's one switch turns this guard off with the others
+    # IF RED (3): pull the plugin release; the owner could not stop a guard that misfires
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if common.guards_off():` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_the_owners_switch_turns_it_off(self):
+        self.git("add", "app.test.js")
+        self.assertIn("guards-off", self.guard("git commit -m x"))
+        self.state.mkdir(exist_ok=True)
+        (self.state / "guards-off").write_text("")
         self.assertEqual(self.guard("git commit -m x"), "")
+
+    # MEASURES (function): the guard runs when a session commits, not only when this file calls it
+    # IF RED (2): put commit_guard.py back in fleet-plugin/hooks/hooks.json
+    # SEEN RED: fleet-plugin/hooks/hooks.json: `/scripts/commit_guard.py"` -> `/scripts/nothing.py"`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_the_plugin_runs_the_guard_on_bash(self):
+        hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
+        ran = [h["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)) for g in hooks if "Bash" in g["matcher"].split("|") for h in g["hooks"]]
+        self.assertIn(str(GUARD), ran)
 
     # MEASURES (function): a commit is checked once, by the repository's own Git hook when it has one
     # IF RED (1): fix it when the guard is next touched

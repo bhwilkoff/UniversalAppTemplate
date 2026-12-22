@@ -2,7 +2,7 @@
 """PreToolUse, Bash: a commit waits until its new tests have been given a way to fail.
 
 Runs testproof's `check` on what the commit will hold, when a session commits in a repository
-with the test standard (docs/TESTING.md), and denies with what is missing. The `git add` and
+with the test standard (it has tools/testproof.py), and denies with what is missing. The `git add` and
 `git commit -a` in the same command have not run yet, so they are replayed on a scratch copy of
 the index; the real one is never touched. It runs nothing from the repository: it uses the
 plugin's own copy of testproof.py. Where the repository's Git hook will run the same check, it
@@ -139,6 +139,9 @@ def main(data):
     command = (data.get("tool_input") or {}).get("command") or ""
     if "commit" not in command:
         return
+    import common
+    if common.guards_off():
+        return
     cwd, adds = data.get("cwd") or os.getcwd(), []
     for words in commands(command):
         if words[0] == "cd" and len(words) > 1:
@@ -153,7 +156,7 @@ def main(data):
             continue
         flags, paths = commit_options(rest)
         root = git(folder, "rev-parse", "--show-toplevel")
-        if not root or flags & {"--dry-run", "--help", "-h"} or not (Path(root) / "docs/TESTING.md").is_file():
+        if not root or flags & {"--dry-run", "--help", "-h"} or not (Path(root) / "tools/testproof.py").is_file():
             continue
         if hook_checks(root, flags, settings):
             continue
@@ -161,7 +164,7 @@ def main(data):
         if why:
             print(json.dumps({"hookSpecificOutput": {
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
-                "permissionDecisionReason": "New tests in this commit do not meet docs/TESTING.md yet:\n" + "\n".join(why.split("\n")[:12])}}))
+                "permissionDecisionReason": "New tests in this commit do not meet docs/TESTING.md yet:\n" + "\n".join(why.split("\n")[:12]) + "\n" + common.SWITCH}}))
             return
 
 
