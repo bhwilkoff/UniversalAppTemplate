@@ -146,10 +146,12 @@ shared this way. Details are in `docs/maintaining/REUSABLE-WORKFLOWS.md`.
 
 ## Who merges: three tiers
 
+Claude merges every pull request. The tiers say what it needs first.
+
 The fleet's `MERGE-POLICY.md` computes a tier from the files a pull request
 changes, against an explicit list of shared paths (skills, agent files, the
 stamp, `tools/`, `docs/`, workflow callers) and a list of marks that make a
-path the owner's even inside them (secrets, signing, settings, hooks, and the
+path ask-first even inside them (secrets, signing, settings, hooks, and the
 rules about who merges).
 
 - **Automatic:** a sync pull request the fleet opened from its own branch in
@@ -162,9 +164,10 @@ rules about who merges).
   `.claude/settings.json` confined to `hooks`, `enabledPlugins`, and
   `extraKnownMarketplaces`; and the removal of an app's old hook that the
   plugin replaces, together with its settings entry.
-- **Yours:** anything that changes what an app does, or touches stores,
+- **Ask first:** anything that changes what an app does, or touches stores,
   credentials, permissions, or any other setting. One file outside these lists
-  makes the whole pull request the owner's, and Claude never merges it.
+  puts the whole pull request here: a session asks the owner a multiple-choice
+  question, then Claude merges, changes, or closes it as they chose.
 
 A comment from the owner, a member, or a collaborator that begins "Held"
 holds a pull request, and one that begins "Released" returns it to the queue.
@@ -318,6 +321,6 @@ to merge. A summary describes what an agent intended. Read the diff.
 The fleet never changes a repository setting, adds branch protection, or turns
 on a feature in an app without the owner's word. It never hosts an app's
 public pages, never writes the owner's voice, never shows an unverified owner
-item as waiting on him, never merges a pull request in the owner's tier, and
+item as waiting on him, never merges an ask-first pull request without the owner's answer, and
 never holds a credential: anything that pushes to an app runs under the
 owner's own sign-in.
