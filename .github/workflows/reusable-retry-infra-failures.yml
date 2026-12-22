@@ -24,7 +24,7 @@ on:
       max_attempts:
         description: "Give up on a run after this many attempts"
         type: string
-        default: "3"
+        default: "4"
 
 permissions:
   contents: read
@@ -39,11 +39,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5   # the app's tree: the sweep reads its concurrency groups
+      - uses: actions/checkout@v5   # the one copy of the sweep, so no app's copy can lag
+        with:
+          repository: bhwilkoff/UniversalAppTemplate
+          ref: ${{ github.repository == 'bhwilkoff/UniversalAppTemplate' && github.sha || 'main' }}
+          path: .sweeper
+          sparse-checkout: tools
       - name: Re-run the runs that never started
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LOOKBACK_HOURS: ${{ inputs.lookback_hours }}
           DRY_RUN: ${{ inputs.dry_run }}
           MAX_ATTEMPTS: ${{ inputs.max_attempts }}
-        run: python3 tools/retry_infra_failures.py
+        run: python3 .sweeper/tools/retry_infra_failures.py

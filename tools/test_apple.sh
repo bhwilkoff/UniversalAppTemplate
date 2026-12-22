@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Apple unit tests, on the Mac itself: no simulator, nothing signed, no window.
-# CI runs this on a macOS runner (.github/workflows/tests.yml).
+# CI runs this on a macOS runner (.github/workflows/apple-tests.yml).
 set -e
 cd "$(dirname "$0")/.."
 command -v xcodegen >/dev/null || { echo "FAIL: install xcodegen (brew install xcodegen)"; exit 1; }

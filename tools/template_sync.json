@@ -113,7 +113,7 @@
         "why": "The owner's skills reach apps through the skills plugin (decision 14 in docs/research/fleet-plan.md), never as copies."
       },
       {
-        "patterns": [".github/workflows/**"],
+        "patterns": [".github/workflows/**", ".github/actions/**"],
         "why": "Workflows hold secrets names, schedules, and store steps; for now the owner moves them by hand. Reusable workflows will replace the copies (fleet plan, step 6)."
       },
       {

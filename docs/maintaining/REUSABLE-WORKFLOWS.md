@@ -28,11 +28,46 @@ template run that passed, and never put a store step, a signing step, or a secre
 Callers pin to `@main` on purpose; a caller may pin a commit to opt out of a change for a
 while, and the fleet page should list any app that does.
 
-**Rules for a reusable workflow here.** Default token only. `ubuntu-latest` only. Least
+**Rules for a reusable workflow here.** Default token only. `ubuntu-latest` only, except `reusable-apple-check.yml`. Least
 permissions, declared in the reusable file and granted again by the caller (a called
 workflow cannot hold more than its caller gives). No third-party action beyond the ones the
 original already used. Anything an app does differently is an input, or an extra job in the
 caller beside the shared one.
+
+## Apple builds: one runner, one Xcode
+
+The owner, December 22, 2026: "current public Xcode everywhere, set in one shared workflow;
+every app auto-reruns never-started jobs and builds Apple only when Apple files change."
+
+| What | Where it is owned |
+|---|---|
+| The runner label (`xcode-27`) | `.github/workflows/reusable-apple-runner.yml` |
+| The Xcode: newest on the image that is not a beta | `.github/actions/select-xcode` |
+| An unsigned compile check an app can call | `.github/workflows/reusable-apple-check.yml` |
+
+Every Apple app check and store build takes both. A check has `paths:` for the Apple files and
+itself, and `cancel-in-progress: true`. A store build is dispatched by hand, has no path filter,
+and is never cancelled by a newer run.
+
+Why this runner: on December 22, 2026 GitHub failed to provide a Mac to about 56% of Xcode 27
+jobs and 39% of Xcode 26 jobs (Intel 0%). The owner chose the current Xcode with retries.
+
+Jobs that keep another runner do not build the app; they use a Mac as a media or model machine,
+and each was set up against that image:
+
+| Job | Runner | Why it stays |
+|---|---|---|
+| Archive Watch `faststart-remux`, `verify-playback-strict` | `macos-15-intel` | Long media runs; Intel runners are the ones GitHub has kept providing. |
+| Archive Watch `cover-generation` | `macos-15` | A Vision and ffmpeg tool, run nightly; no app SDK involved. |
+| Archive Watch `auto-captions`, `probe-speech-assets` | `macos-26` | Use the Speech models installed on that image. |
+| Ear Drama `kokoro-coreml` | `macos-26` | The model conversion was measured on that image; a new one needs its own measurement. |
+
+## The retry sweep
+
+Every app with workflows calls `reusable-retry-infra-failures.yml` every 30 minutes. The script is
+read from the template's `main`, so no app's copy can lag. It re-runs only jobs in which no step
+of ours ran, at most 4 tries, resting 10, 20, then 30 minutes. When it gives up, the sweep run
+fails once and names the run.
 
 ## Survey (origin default branches; "differs" = no copy in the template's git history)
 
@@ -66,7 +101,7 @@ All three use only the default token, never sign or upload, and run on `ubuntu-l
 | Reusable file | Inputs | App differences become |
 |---|---|---|
 | `reusable-secrets-check.yml` | `check_secrets_sh` (default true) | Tidbits Trivia passes `false` until it has `tools/secrets.sh`; Archive Watch keeps its two app tests as a second job in its own caller |
-| `reusable-retry-infra-failures.yml` | `lookback_hours`, `dry_run`, `max_attempts` | each app's schedule stays in its caller; Ear Drama passes `max_attempts: '2'` |
+| `reusable-retry-infra-failures.yml` | `lookback_hours`, `dry_run`, `max_attempts` | each app's schedule stays in its caller; every app takes the default of 4 tries |
 | `reusable-workflow-health.yml` | `lookback_hours`, `no_yield_line` | each app's schedule stays in its caller; Ear Drama passes its `no_yield_line` list |
 
 The scripts these run (`tools/test_no_secrets.py`, `retry_infra_failures.py`,
