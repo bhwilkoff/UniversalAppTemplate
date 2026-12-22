@@ -246,12 +246,19 @@ def supersession_shape(repo: str, run_id: int) -> str | None:
     return None
 
 
-def healed_since(repo: str, workflow_id: int, created_at: datetime) -> bool:
-    """True when a later run of the same workflow already succeeded."""
+def healed_since(repo: str, run: dict) -> bool:
+    """True when a later run of the same workflow already succeeded.
+
+    For a push or pull request, only a success on the same branch counts: another
+    branch passing says nothing about this one.
+    """
+    created_at = parse_ts(run["created_at"])
+    branch = (f"&branch={quote(run.get('head_branch') or '')}"
+              if run.get("event") in ("push", "pull_request") else "")
     runs = gh_json(
         "api",
-        f"repos/{repo}/actions/workflows/{workflow_id}/runs"
-        "?status=success&per_page=20",
+        f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs"
+        f"?status=success&per_page=20{branch}",
     )["workflow_runs"]
     return any(parse_ts(r["created_at"]) > created_at for r in runs)
 
@@ -328,7 +335,7 @@ def main() -> int:
             continue  # never chase our own tail
         if not never_ran_our_code(repo, run["id"]):
             continue  # a real failure — leave it alone and let it be seen
-        if healed_since(repo, run["workflow_id"], created):
+        if healed_since(repo, run):
             skipped.append((run, "a later run of this workflow already succeeded"))
             continue
         if replaced(repo, run):
@@ -373,7 +380,7 @@ def main() -> int:
         if replaced(repo, run):
             continue  # cancelled on purpose by a newer push
         if run.get("run_attempt", 1) >= MAX_ATTEMPTS:
-            if not healed_since(repo, run["workflow_id"], created):
+            if not healed_since(repo, run):
                 gave_up.append(run)
             continue
         if resting(run):
@@ -383,7 +390,7 @@ def main() -> int:
         if group and group in busy:
             skipped.append((run, f"group '{group}' is busy — will retry next sweep"))
             continue
-        if healed_since(repo, run["workflow_id"], created):
+        if healed_since(repo, run):
             skipped.append((run, "a later run of this workflow already succeeded"))
             continue
         if len(reran) >= MAX_RERUNS:
