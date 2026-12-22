@@ -54,12 +54,31 @@ disagree about what the Fire TV is called:
     iphone       the test iPhone               roku        the Roku (roku-<x> more)
     mac          this Mac's window capture     windows     the Windows box
 
+The Mac itself is shared too, with the owner as well as with other sessions:
+
+    mac-browser-1, -2    agent browsers (tools/agentweb.py), about 500 MB each
+    mac-profile-<name>   a kept, signed-in agent browser profile
+    mac-input-<bundle>   driving one native app
+    mac-heavy            a build, a video encode, a big test suite
+    mac-front            anything that must come to the front: only when the owner
+                         asked to see it
+
+TAKING A LEASE IS ONE STEP. Until December 2026 this wrote a shared ".tmp" file and
+renamed it over the lease: two sessions starting at the same instant could both win
+(5 rounds in 30) or neither (6 in 30). Now every change to a lease happens under a
+lock on ~/.device-lease/.lock, which the kernel releases if the holder dies, and a
+free lease is created with link(), which fails if the file exists, so an older copy
+of this file in another repo cannot be overwritten either. Another tool that speaks
+this protocol should take the same lock.
+
     python3 tools/devlease.py              # who holds what
     python3 tools/devlease.py release-all  # release only OUR leases
 """
 import contextlib
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -71,6 +90,7 @@ DEFAULT_TTL = 900          # 15 min: longer than any single run here, short enou
 OWNER = os.environ.get("DEVICE_LEASE_OWNER",
                        Path(__file__).resolve().parent.parent.name.lower())
 # Set by a parent process (a suite) that holds leases on behalf of its children.
+# Comma-separated when a suite runs a wrapper that holds a lease of its own.
 HOLDER_ENV = "DEVICE_LEASE_HOLDER_PID"
 
 
@@ -79,13 +99,27 @@ def _ours(held):
     if not held:
         return False
     pid = held.get("pid")
-    return pid == os.getpid() or (str(pid) == os.environ.get(HOLDER_ENV, "")
-                                  and pid is not None)
+    return pid is not None and (
+        pid == os.getpid() or str(pid) in os.environ.get(HOLDER_ENV, "").split(","))
 
 
 def _path(dev):
     DIR.mkdir(parents=True, exist_ok=True)
     return DIR / f"{dev}.json"
+
+
+@contextlib.contextmanager
+def _locked():
+    """One process at a time reads and changes the lease files."""
+    try:
+        import fcntl
+    except ImportError:                 # Windows: link() alone still picks one winner
+        yield
+        return
+    DIR.mkdir(parents=True, exist_ok=True)
+    with open(DIR / ".lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)   # released by the kernel if we die here
+        yield
 
 
 def _alive(pid):
@@ -122,52 +156,78 @@ def read(dev):
     return d
 
 
+def _refusal(held):
+    left = int(held.get("expires", 0) - time.time())
+    return (f"{held.get('owner', '?')} (pid {held.get('pid')}) — "
+            f"{held.get('task') or 'unnamed work'}, {left}s left")
+
+
 def try_lease(dev, task="", ttl=DEFAULT_TTL):
     """Take `dev` if it is free. Returns (ok, holder_description)."""
-    held = read(dev)
-    if held and _ours(held) and held.get("pid") != os.getpid():
-        return True, ""                 # inherited from the suite that spawned us
-    if held and held.get("pid") != os.getpid():
-        who = held.get("owner", "?")
-        what = held.get("task") or "unnamed work"
-        left = int(held.get("expires", 0) - time.time())
-        return False, f"{who} (pid {held.get('pid')}) — {what}, {left}s left"
-
-    rec = {"owner": OWNER, "pid": os.getpid(), "task": task,
-           "acquired": time.time(), "expires": time.time() + ttl}
-    # O_EXCL so two processes racing for a free device cannot both win. Losing the
-    # race is not an error — it means someone else got there first, which is the
-    # whole point.
-    tmp = _path(dev).with_suffix(".tmp")
+    path = _path(dev)
+    tmp = DIR / f".{dev}.{os.getpid()}.{threading.get_ident()}.new"
     try:
-        with open(tmp, "w") as f:
-            json.dump(rec, f)
-        os.replace(tmp, _path(dev))
+        with _locked():
+            held = read(dev)
+            if held and held.get("pid") != os.getpid():
+                # Inherited from the suite that spawned us, or somebody else's.
+                return (True, "") if _ours(held) else (False, _refusal(held))
+            tmp.write_text(json.dumps({
+                "owner": OWNER, "pid": os.getpid(), "task": task,
+                "acquired": time.time(), "expires": time.time() + ttl}))
+            path.unlink(missing_ok=True)     # ours already, expired, or a dead holder's
+            try:
+                os.link(tmp, path)
+            except FileExistsError:          # a tool that does not take the lock
+                return False, _refusal(read(dev) or {})
     except OSError as e:
         return False, f"could not write lease: {e}"
-    back = read(dev)
-    if not back or back.get("pid") != os.getpid():
-        return False, "lost the race to another session"
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
     return True, ""
 
 
 def release(dev):
-    held = read(dev)
-    if held and held.get("pid") != os.getpid():
-        return False                    # never release someone else's
-    with contextlib.suppress(OSError):
-        _path(dev).unlink()
+    with _locked():
+        held = read(dev)
+        if held and held.get("pid") != os.getpid():
+            return False                # never release someone else's
+        with contextlib.suppress(OSError):
+            _path(dev).unlink()
     return True
 
 
 def renew(dev, ttl=DEFAULT_TTL):
     """Extend our own lease. A long run must not expire mid-flight."""
-    held = read(dev)
-    if not held or held.get("pid") != os.getpid():
-        return False
-    held["expires"] = time.time() + ttl
-    _path(dev).write_text(json.dumps(held))
+    with _locked():
+        held = read(dev)
+        if not held or held.get("pid") != os.getpid():
+            return False
+        held["expires"] = time.time() + ttl
+        tmp = DIR / f".{dev}.{os.getpid()}.{threading.get_ident()}.new"
+        tmp.write_text(json.dumps(held))
+        os.replace(tmp, _path(dev))     # whole or not at all: a reader never sees half
     return True
+
+
+def mac_busy(max_load=None, min_free=15):
+    """Why this Mac should not be given heavy work now, or "".
+
+    The owner works on it at the same time. Asked once, before the work starts:
+    asked again later it would count our own load against us."""
+    if sys.platform != "darwin" or os.environ.get("CI"):
+        return ""
+    limit = float(os.environ.get("MAC_MAX_LOAD", 8) if max_load is None else max_load)
+    now = os.getloadavg()[0]
+    if now > limit:
+        return f"load {now:.1f} is over {limit:g}"
+    try:
+        out = subprocess.run(["memory_pressure"], capture_output=True, text=True, timeout=10).stdout
+        free = int(out.split("free percentage:")[1].split("%")[0])
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError):
+        return ""
+    return f"memory {free}% free is under {min_free}%" if free < min_free else ""
 
 
 @contextlib.contextmanager
@@ -219,7 +279,7 @@ def hold(devs, task="", ttl=DEFAULT_TTL, wait=0):
 def child_env(env=None):
     """The environment a child runner needs to inherit this process's leases."""
     e = dict(os.environ if env is None else env)
-    e[HOLDER_ENV] = str(os.getpid())
+    e[HOLDER_ENV] = ",".join(p for p in (e.get(HOLDER_ENV), str(os.getpid())) if p)
     return e
 
 
@@ -251,7 +311,6 @@ def status():
 
 
 if __name__ == "__main__":
-    import sys
     if len(sys.argv) > 1 and sys.argv[1] == "release-all":
         for dev, _ in status():
             print(f"  released {dev}" if release(dev) else f"  {dev} is not ours")
