@@ -166,6 +166,13 @@ class Focus(Case):
         self.assertEqual(code, 76, err)
         self.assertEqual(pids(self.mark), [])
 
+    def test_a_job_does_not_run_on_unwatched(self):
+        """The watcher crashes: from then on nothing would stop the job taking the focus."""
+        code, _, err = self.run_job("--timeout", "20", *self.py("import time; time.sleep(60)"),
+                                    watcher="import time; print('0 -1', flush=True); time.sleep(1)")
+        self.assertEqual(code, 78, err)
+        self.assertEqual(pids(self.mark), [])
+
     def test_the_owner_changing_apps_does_not_stop_the_job(self):
         other = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep(60) #owner{self.mark[4:]}"])
         self.addCleanup(other.wait)

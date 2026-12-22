@@ -7,6 +7,7 @@ machine without Chrome for Testing (python3 tools/agentweb.py install).
 """
 import json
 import os
+import plistlib
 import re
 import signal
 import subprocess
@@ -54,7 +55,7 @@ class OwnersBrowser(unittest.TestCase):
         found = []
         for base in ("tools", ".claude/skills", "fleet-plugin/scripts"):
             for p in (ROOT / base).rglob("*"):
-                if p.suffix in (".py", ".mjs", ".js", ".sh") and p.name != Path(__file__).name \
+                if p.suffix in (".py", ".mjs", ".js", ".sh") and p.name not in (Path(__file__).name, "focus_rules.py") \
                         and "Google Chrome.app/Contents" in p.read_text(errors="replace"):
                     found.append(str(p.relative_to(ROOT)))
         self.assertEqual(found, [])
@@ -66,27 +67,55 @@ class OwnersBrowser(unittest.TestCase):
         self.assertIn("owner's own browser", r.stderr)
 
 
+BROWSER = "/x/Chrome for Testing.app/Contents/MacOS/Chrome for Testing"
+HELPER = "/x/Chrome for Testing.app/Contents/Frameworks/F.framework/Helpers/Chrome Helper.app/Contents/MacOS/Chrome Helper"
+
+
+def lulu(*rules):
+    """A rules file in LuLu's format: an archive whose values are references into one list."""
+    objects = ["$null"]
+
+    def ref(value):
+        objects.append(value)
+        return plistlib.UID(len(objects) - 1)
+    for r in rules:
+        full = {"path": HELPER, "action": 1, "endpointAddr": "*", "endpointPort": "*", "isDisabled": "$null",
+                "expiration": "$null", "pid": "$null", **r}
+        ref({k: ref(v) for k, v in full.items()})
+    return plistlib.dumps({"$objects": objects}, fmt=plistlib.FMT_BINARY)
+
+
 class Firewall(unittest.TestCase):
-    def flags(self, **env):
-        base = {k: v for k, v in os.environ.items() if k != "AGENT_BROWSER_OFFLINE"}
-        return subprocess.run([sys.executable, TOOLS / "agentweb.py", "network-flags"], capture_output=True, text=True,
-                              env={**base, "AGENT_CHROME_DIR": str(TMP / "home"), **env}).stdout
+    """If one fails: any agent page can put a firewall alert in front of the owner."""
 
-    def test_it_stays_offline_until_the_owner_has_answered_lulu(self):
-        """If this fails: any agent page can put a firewall alert in front of the owner."""
-        (TMP / "home").mkdir(exist_ok=True)
-        lulu = {"LULU_APP": str(TMP)}                 # a path that exists
-        self.assertIn("MAP * ~NOTFOUND", self.flags(**lulu))
-        (TMP / "home" / "network-allowed").touch()
-        self.assertEqual(self.flags(**lulu).strip(), "")
-        (TMP / "home" / "network-allowed").unlink()
-        self.assertEqual(self.flags(LULU_APP=str(TMP / "none")).strip(), "")
+    def test_only_lulus_own_allow_rule_for_this_browser_counts(self):
+        self.assertTrue(agentweb.lulu_allows(lulu({}), BROWSER))
+        for what, rules in {
+                "no rule": lulu(), "another app": lulu({"path": "/y/Other Helper.app/Contents/MacOS/Other Helper"}),
+                "blocked": lulu({"action": 0}), "blocked as well": lulu({}, {"action": 0, "path": BROWSER}),
+                "one address only": lulu({"endpointAddr": "1.2.3.4"}), "one port only": lulu({"endpointPort": "443"}),
+                "switched off": lulu({"isDisabled": 1}), "for one process": lulu({"pid": 77}),
+                "for a while": lulu({"expiration": 5.0}), "the app, not its helper": lulu({"path": BROWSER}),
+                "not a rules file": b"nonsense"}.items():
+            with self.subTest(what):
+                self.assertFalse(agentweb.lulu_allows(rules, BROWSER))
 
-    def test_an_agent_cannot_answer_for_the_owner(self):
-        r = subprocess.run([sys.executable, TOOLS / "agentweb.py", "allow-network"], stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, env={**os.environ, "AGENT_CHROME_DIR": str(TMP / "home2")})
-        self.assertIn("for the owner", r.stderr)
-        self.assertFalse((TMP / "home2" / "network-allowed").exists())
+    def test_an_agent_cannot_grant_it_to_itself(self):
+        """The marker file an earlier version trusted, and the variable that hid LuLu, do nothing."""
+        home = TMP / "home"
+        home.mkdir(exist_ok=True)
+        (home / "network-allowed").touch()
+        code = ("import sys, pathlib; sys.path.insert(0, %r); import agentweb; agentweb.LULU = pathlib.Path('/')\n"
+                "agentweb.LULU_RULES = pathlib.Path(%r); print(agentweb.network_flags())" % (str(TOOLS), str(TMP / "none")))
+        env = {k: v for k, v in os.environ.items() if k != "AGENT_BROWSER_OFFLINE"}
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                             env={**env, "AGENT_CHROME_DIR": str(home), "LULU_APP": "/none"}).stdout
+        self.assertIn("MAP * ~NOTFOUND", out)
+
+    def test_allow_network_refuses_under_claude(self):
+        table = {9: (8, "/usr/bin/python3"), 8: (7, "/bin/zsh"), 7: (1, "/opt/homebrew/bin/claude")}
+        self.assertTrue(agentweb.agent_above(table, 9))
+        self.assertFalse(agentweb.agent_above({**table, 7: (1, "/Applications/Terminal.app/Contents/MacOS/Terminal")}, 9))
 
 
 @needs_browser

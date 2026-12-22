@@ -882,7 +882,7 @@ python3 tools/agentweb.py http://127.0.0.1:8080/ size:375x812 wait:Home click:'#
   not a pass.
 - **It is offline on a Mac with LuLu until the owner allows it.** Chrome contacts
   Google even for a local page, and LuLu's alert took the owner's focus
-  (2026-12-22). They run `agentweb.py allow-network` once, themselves. Until then a
+  (2026-12-22). They run `agentweb.py allow-network` themselves, once per installed version. Until then a
   page's outside fonts and data do not load either.
 
 - **It waits for the page, not a clock.** Chrome is driven over CDP: a

@@ -48,7 +48,7 @@ class App: NSObject, NSApplicationDelegate, NSTextFieldDelegate, WKScriptMessage
     minimize.setEventHandler { self.window.miniaturize(nil) }
     minimize.resume()
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-      log("ready \(self.window.windowNumber) visible=\(self.window.occlusionState.contains(.visible))")
+      log("ready \(getpid()) \(self.window.windowNumber) visible=\(self.window.occlusionState.contains(.visible))")
     }
   }
 }

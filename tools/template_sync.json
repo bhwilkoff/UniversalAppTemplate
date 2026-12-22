@@ -35,7 +35,7 @@
       {
         "patterns": ["docs/TESTING.md", "docs/DESIGN-COPY-REVIEW.md", "docs/images/judge/**"],
         "add_missing": true,
-        "why": "The test standard and the design and copy review; the commit guard and the test-judge agent work in every repository that holds them."
+        "why": "The test standard and the design and copy review, for every app and for the test-judge agent."
       },
       {
         "patterns": ["docs/FLEET.md"],

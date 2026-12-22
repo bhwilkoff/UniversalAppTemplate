@@ -22,6 +22,7 @@ Exit: the job's own code, or
   75  skipped: a lease is held or the Mac is busy. Not a pass.
   76  stopped: it came to the front.
   77  stopped: it ran past --timeout.
+  78  stopped: the focus watch ended, so nothing was guarding the owner's screen.
 """
 import argparse
 import contextlib
@@ -40,7 +41,7 @@ import devlease  # noqa: E402
 
 JOBS = devlease.DIR / "jobs"
 POOLS = {"mac-browser": ["mac-browser-1", "mac-browser-2"]}
-SKIPPED, TOOK_FOCUS, TIMED_OUT = 75, 76, 77
+SKIPPED, TOOK_FOCUS, TIMED_OUT, UNWATCHED = 75, 76, 77, 78
 WATCHER = [str(HERE / "macwin"), "watch"]
 
 
@@ -175,7 +176,7 @@ def supervise(a, watcher):
     me = os.getpid()
     record = JOBS / f"{me}.json"
     job = subprocess.Popen(a.cmd, start_new_session=True, env=devlease.child_env())
-    family, took_focus, guard = Family(job.pid), threading.Event(), None
+    family, took_focus, unwatched, guard = Family(job.pid), threading.Event(), threading.Event(), None
     try:
         table = processes()
         if job.pid in table:
@@ -195,6 +196,9 @@ def supervise(a, watcher):
                     took_focus.set()
                     family.stop()
                     return
+            if job.poll() is None:           # the watcher is gone and the job is not
+                unwatched.set()
+                family.stop()
         threading.Thread(target=watch, daemon=True).start()
         end, pause = time.time() + a.timeout, 0.1
         while job.poll() is None:
@@ -208,6 +212,9 @@ def supervise(a, watcher):
         if took_focus.is_set():
             print("STOPPED: the job came to the front of the owner's screen", file=sys.stderr)
             return TOOK_FOCUS
+        if unwatched.is_set():
+            print("STOPPED: the focus watch ended while the job was running", file=sys.stderr)
+            return UNWATCHED
         return job.returncode if job.returncode >= 0 else 128 - job.returncode
     finally:
         family.stop()

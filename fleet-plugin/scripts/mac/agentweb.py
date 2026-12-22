@@ -37,6 +37,9 @@ Google by itself, even for a local page, and LuLu then puts an alert in front of
 owner's work (it took their focus on 2026-12-22). So there it reaches only this Mac's
 own addresses until the owner has run, at a moment they choose, and clicked Allow:
     python3 tools/agentweb.py allow-network
+Nothing here records that it was allowed: each run reads LuLu's own rules, which only
+root can write, so an agent cannot grant it to itself. A new Chrome version installs its
+helper at a new path, and the owner allows that one again.
 AGENT_BROWSER_OFFLINE=1 keeps a test offline anywhere.
 
 IT WAITS ITS TURN. Two agent browsers at a time on a Mac (the mac-browser-1 and -2
@@ -52,6 +55,7 @@ import contextlib
 import json
 import os
 import platform
+import plistlib
 import re
 import select
 import shutil
@@ -70,6 +74,7 @@ HOME = Path(os.environ.get("AGENT_CHROME_DIR") or Path.home() / ".cache" / "agen
 PROFILES = Path(os.environ.get("AGENT_PROFILE_DIR") or Path.home() / ".agent-profiles")
 FEED = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
 OWNERS = "/Google Chrome.app/"
+LULU, LULU_RULES = Path("/Applications/LuLu.app"), Path("/Library/Objective-See/LuLu/rules.plist")
 SKIPPED = 75
 FLAGS = ["--headless=new", "--mute-audio", "--hide-scrollbars", "--disable-gpu",
          "--no-first-run", "--no-default-browser-check",
@@ -108,7 +113,6 @@ def install():
         sys.exit("agentweb: install Chrome for Testing by hand here and set AGENT_CHROME")
     kind = ("mac-" + ("arm64" if arm else "x64")) if sys.platform == "darwin" else ("linux-arm64" if arm else "linux64")
     stable = json.loads(_fetch(FEED))["channels"]["Stable"]
-    # One fixed place, replaced on upgrade: a firewall rule belongs to a path.
     target, version = HOME / f"chrome-{kind}", HOME / "VERSION"
     if not target.exists() or not version.exists() or version.read_text() != stable["version"]:
         url = next(d["url"] for d in stable["downloads"]["chrome"] if d["platform"] == kind)
@@ -127,35 +131,74 @@ def install():
     print(chrome_path())
 
 
+def lulu_allows(rules, browser):
+    """Whether LuLu's rules let `browser` reach any address: an allow rule for its helper
+    (the part that connects), and no block rule for any part of it."""
+    app = os.path.realpath(browser).split("/Contents/MacOS/")[0] + "/"
+    try:
+        objects = plistlib.loads(rules)["$objects"]
+        get = lambda rule, key: objects[rule[key].data] if isinstance(rule.get(key), plistlib.UID) else rule.get(key)
+        found = [r for r in objects if isinstance(r, dict) and "action" in r
+                 and os.path.realpath(str(get(r, "path"))).startswith(app) and not _set(get(r, "isDisabled"))]
+        if any(get(r, "action") != 1 for r in found):
+            return False
+        return any(" Helper" in str(get(r, "path")) and get(r, "endpointAddr") == "*" and get(r, "endpointPort") == "*"
+                   and not _set(get(r, "expiration")) and not _set(get(r, "pid")) for r in found)
+    except Exception:                        # a format this does not know is not a yes
+        return False
+
+
+def _set(value):
+    return value not in (None, "$null", 0, False)
+
+
+_asking = False                              # only allow_network() sets it
+
+
 def offline():
     """Why this browser may reach only this Mac's own addresses, or ""."""
     if os.environ.get("AGENT_BROWSER_OFFLINE"):
         return "AGENT_BROWSER_OFFLINE is set"
-    if Path(os.environ.get("LULU_APP", "/Applications/LuLu.app")).exists() and not (HOME / "network-allowed").exists():
-        return ("the owner has not let it through the LuLu firewall yet. Ask them to run "
-                f"python3 {Path(__file__).resolve()} allow-network and click Allow; do not run it for them")
-    return ""
+    if not LULU.exists() or _asking:
+        return ""
+    with contextlib.suppress(OSError):
+        if find() and lulu_allows(LULU_RULES.read_bytes(), find()):
+            return ""
+    return ("the owner has not let it through the LuLu firewall. Ask them to run "
+            f"python3 {Path(__file__).resolve()} allow-network and click Allow; do not run it for them")
 
 
 def network_flags():
     return ["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost"] if offline() else []
 
 
+def agent_above(table, pid):
+    """Whether Claude Code is an ancestor of `pid`. table: {pid: (parent, program)}"""
+    for _ in range(64):
+        parent, program = table.get(pid, (0, ""))
+        if os.path.basename(program) == "claude":
+            return True
+        pid = parent
+    return False
+
+
 def allow_network():
     """For the owner to run: raises LuLu's alert while they are looking."""
-    if not sys.stdin.isatty():
+    global _asking
+    rows = (x.split(None, 2) for x in subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True,
+                                                     text=True).stdout.splitlines())
+    table = {int(r[0]): (int(r[1]), r[2]) for r in rows if len(r) == 3}
+    if os.environ.get("CLAUDECODE") or not sys.stdin.isatty() or agent_above(table, os.getpid()):
         sys.exit("agentweb: allow-network is for the owner to run in their own terminal")
     print("LuLu will ask about Google Chrome for Testing. Click Allow.")
-    HOME.mkdir(parents=True, exist_ok=True)
-    marker = HOME / "network-allowed"
-    marker.touch()
+    _asking = True
     try:
         with open_page() as page:
             page.goto("https://example.com/", timeout=120)
-    except BaseException:
-        marker.unlink(missing_ok=True)
-        raise
-    print("The agent browser can reach the internet.")
+    finally:
+        _asking = False
+    why = offline()
+    print(f"Still offline: {why}" if why else "The agent browser can reach the internet.")
 
 
 def _fetch(url, to=None):

@@ -20,12 +20,17 @@ CFT = "'/x/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testin
 
 
 def split(command):
-    """One simple command, the way device_guard.commands() hands it over."""
-    words, assigns = shlex.split(command.split("\n")[0].split("<<")[0]), {}
-    while words and "=" in words[0] and "/" not in words[0].split("=")[0]:
-        name, _, value = words.pop(0).partition("=")
-        assigns[name] = value
-    return [(words, assigns)]
+    """The programs of a simple line, the way device_guard.commands() hands them over."""
+    out = [([], {})]
+    for word in shlex.split(command.split("\n")[0].split("<<")[0].replace("; ", " ; ")):
+        argv, env = out[-1]
+        if word in ("|", "&&", ";"):
+            out.append(([], {}))
+        elif not argv and "=" in word and "/" not in word.split("=")[0]:
+            env.update([word.split("=", 1)])
+        elif word != "xargs":
+            argv.append(word)
+    return out
 
 
 def why(command, **kw):
@@ -45,16 +50,44 @@ NEVER = [
     ("open -g -a 'Google Chrome for Testing' --args --user-data-dir=/tmp/p", "Chrome window"),
     ("open -na 'Google Chrome' http://localhost:8080", "Chrome window"),
     ("npx playwright test --headed", "browser window"),
+    ("npx playwright show-report", "browser window"),
+    ("npx -y @playwright/test@1.50 show-trace t.zip", "browser window"),
+    ("npx playwright screenshot --channel=chrome http://x a.png", "owner's own browser"),
+    ("npx playwright screenshot --channel chrome http://x a.png", "owner's own browser"),
+    ("node shoot.mjs --user-data-dir='/Users/o/Library/Application Support/Google/Chrome'", "sign-ins"),
+    ("node shoot.mjs --user-data-dir '/Users/o/Library/Application Support/Google/Chrome/Default'", "sign-ins"),
+    ("osascript -e 'tell application \"Google Chrome\" to quit'", "controls the owner's own browser"),
+    ("osascript -e 'quit app \"Google Chrome\"'", "controls the owner's own browser"),
+    ("osascript -e 'tell application \"Google Chrome\" to set URL of active tab of window 1 to \"http://x\"'", "controls"),
+    ("osascript -l JavaScript -e 'Application(\"Safari\").quit()'", "controls the owner's own browser"),
+    ("pkill -f 'Google Chrome'", "ends one of the owner's own apps"),
+    ("pkill -9 -f Chrome", "ends one of the owner's own apps"),
+    ("killall 'Google Chrome'", "ends one of the owner's own apps"),
+    ("pgrep -f 'Google Chrome' | xargs kill", "to end it"),
+    ("screencapture -iWl out.png", "owner's screen"),
+    ("screencapture -iWl 4312 out.png", "owner's screen"),
+    ("screencapture -l out.png", "owner's screen"),
     ("npx playwright codegen example.com", "browser window"),
 ]
 FRONT = [
     ("open -a Safari", "-g"),
     ("open build/App.app", "-g"),
-    ("open report.html", "-g"),
+    ("open report.html", "owner's own browser"),
+    ("open report.pdf", "-g"),
     ("open -W build/App.app", "-g"),
     ("open -R build/App.app", "Finder"),
     ("open https://example.com", "owner's own browser"),
     ("open -g http://localhost:8080", "owner's own browser"),
+    ("open -g report.html", "owner's own browser"),
+    ("open -g file:///tmp/report.html", "owner's own browser"),
+    ("open -g -a Safari report.html", "owner's own browser"),
+    ("gh pr view 12 --web", "owner's own browser"),
+    ("gh issue view 3 -w", "owner's own browser"),
+    ("gh browse", "owner's own browser"),
+    ("say done", "aloud"),
+    ("afplay ding.aiff", "aloud"),
+    ("osascript <<< 'tell application \"Notes\" to activate'", "activates"),
+    ("echo 'tell application \"Notes\" to activate' | osascript", "activates"),
     ("python3 -m webbrowser http://localhost:8080", "owner's own browser"),
     ("xed Project.xcodeproj", "Xcode"),
     ("osascript -e 'tell application \"Notes\" to activate'", "activates"),
@@ -75,6 +108,14 @@ FINE = [
     "osascript -e 'output volume of (get volume settings)'",
     "osascript -e 'tell application \"System Events\" to get name of first process whose frontmost is true'",
     "osascript -e 'display notification \"done\"'", "xed --background Project.xcodeproj",
+    "source venv/bin/activate && osascript x.scpt", ". venv/bin/activate; osascript -e 'get volume settings'",
+    "osascript -e 'display notification \"activate the key, then keystroke\"'", "npx playwright test -g open",
+    "npx playwright test tests/open.spec.ts", "open -g -a TextEdit page.html", "open -g report.pdf",
+    "osascript -e 'application \"Google Chrome\" is running'", "say -o a.aiff done", "say -v '?'",
+    "echo --channel=chrome", "killall Chrome",       # killall wants the whole name, so this ends nothing
+    "gh pr view 12", "gh run list -w pulse.yml", "gh browse -n", "pgrep -f 'Google Chrome'", "kill 4312",
+    "pkill -f remote-debugging-port=9230", "node shoot.mjs --user-data-dir=/tmp/p",
+    "git commit -m 'say it with --channel=chrome'", "screencapture -x -T 2 -l 4312 out.png",
     "npx playwright test", "grep -rn 'activate' tools", "git commit -m 'open Safari and activate it'",
     "python3 tools/agentweb.py http://localhost:8080 shot:a.png", "TV_CHROME=/opt/chrome node tools/tv_glass.mjs",
 ]
