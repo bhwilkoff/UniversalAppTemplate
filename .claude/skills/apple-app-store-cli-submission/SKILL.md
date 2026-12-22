@@ -1,9 +1,13 @@
 ---
 name: apple-app-store-cli-submission
-description: "The version / release / review half of an Apple App Store ship, from the CLI, behind the generic `cloud-appstore-submission` skill (consult that first for build, sign, upload). Covers tools/asc_release.py (status + ship across IOS / TV_OS / MAC_OS; waits for VALID; refuses to submit without What's New; the three-call reviewSubmissions flow), appstore-submit.yml modes, tools/asc_submit.py (screenshot sets, --audit, --platform), the local submit-appstore.sh pathway, the ITMS-90111 / ITMS-90301 checks, per-platform SDK downloads, release type, and Mac screenshots. Invoke when creating an App Store version, attaching a build, submitting or resubmitting for review, auditing a version, uploading screenshot sets, or when App Review rejects a build for SDK/Xcode/signing reasons."
+description: "Use after cloud-appstore-submission to create an App Store version, attach a build, submit or audit from the CLI. Triggers: asc_release.py, asc_submit.py, reviewSubmissions, What's New, screenshot sets, resubmit, SDK or signing rejection."
 ---
 
 # Apple App Store submission (CLI): version, release, review
+
+## What this covers
+
+The version / release / review half of an Apple App Store ship, from the CLI, behind the generic `cloud-appstore-submission` skill (consult that first for build, sign, upload). Covers tools/asc_release.py (status + ship across IOS / TV_OS / MAC_OS; waits for VALID; refuses to submit without What's New; the three-call reviewSubmissions flow), appstore-submit.yml modes, tools/asc_submit.py (screenshot sets, --audit, --platform), the local submit-appstore.sh pathway, the ITMS-90111 / ITMS-90301 checks, per-platform SDK downloads, release type, and Mac screenshots. Invoke when creating an App Store version, attaching a build, submitting or resubmitting for review, auditing a version, uploading screenshot sets, or when App Review rejects a build for SDK/Xcode/signing reasons.
 
 Runbooks: `docs/APPLE-SUBMISSION-CLI.md` (this half) and `docs/CLOUD-SUBMISSION.md` (build, sign, upload). All Apple platforms share ONE App Store Connect record and ONE bundle id (`APPLE_BUNDLE_ID` in `tools/app_config.py`, or the `APP_BUNDLE` repo variable). Android is a separate path (`play-cli-submission`).
 

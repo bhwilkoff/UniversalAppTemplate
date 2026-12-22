@@ -1,9 +1,13 @@
 ---
 name: app-fleet-stewardship
-description: Use when one owner has several apps made from this template and wants them kept current and worked on from one place. Carries when a fleet repository is worth making (a second app, not before), the manifest and collector, the action page whose Needs you shows only what an agent cannot do and only what is verified (a `Verified:` date within 14 days), the three channels from the template (skills through plugins, shared files through the sync manifest in three classes, workflows as reusable workflows), the three merge tiers and why the sync tool merges ready pull requests itself, the weekly reviewer and its budget, outside skills by license, usage read from the status line, public pages checked and never hosted, promotion notes holding only the owner's words, rollouts as issues, and the digest written from data. Triggers on several apps, fleet, fleet page, keep apps up to date, template sync, behind the template, cross-app dashboard, needs me, what needs me, weekly reviewer, merge policy, rollout across apps, promotion across apps, support pages across apps. Depth: docs/FLEET.md.
+description: "Use when one owner keeps several template-made apps current and worked on from one place. Triggers: fleet repository, fleet page, several apps, template sync, behind the template, needs me, weekly reviewer, merge policy, cross-app rollout."
 ---
 
 # App fleet stewardship
+
+## What this covers
+
+Use when one owner has several apps made from this template and wants them kept current and worked on from one place. Carries when a fleet repository is worth making (a second app, not before), the manifest and collector, the action page whose Needs you shows only what an agent cannot do and only what is verified (a `Verified:` date within 14 days), the three channels from the template (skills through plugins, shared files through the sync manifest in three classes, workflows as reusable workflows), the three merge tiers and why the sync tool merges ready pull requests itself, the weekly reviewer and its budget, outside skills by license, usage read from the status line, public pages checked and never hosted, promotion notes holding only the owner's words, rollouts as issues, and the digest written from data. Triggers on several apps, fleet, fleet page, keep apps up to date, template sync, behind the template, cross-app dashboard, needs me, what needs me, weekly reviewer, merge policy, rollout across apps, promotion across apps, support pages across apps. Depth: docs/FLEET.md.
 
 Several apps from one template drift apart quietly: a fix lands in one and
 not the others, a waiting item stays "waiting" long after it is done, and one

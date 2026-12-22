@@ -1,9 +1,13 @@
 ---
 name: github-and-google-learning-infrastructure
-description: "Use when a learning platform (or any free community app) leans on GitHub and Google for identity, storage, notifications, and scheduling instead of running its own: GitHub sign-in through a GitHub App, an organization with a private repository per cohort, private per-person repositories for notices and feedback (GitHub has no private messages), issues as announcements, Actions as free compute; Google sign-in, Drive with drive.file for videos and recordings in each person's own Drive, video playback through a relay, Calendar events, and the OAuth consent screen. Carries the measured traps: a private GitHub App 404s for everyone outside the org, apps cannot set someone's watching, a scheduled Actions 'hourly' job ran a median of 6.2 hours apart, Drive's API key path gets blocked and its player fails on iPhone, a session title change emails every calendar guest, never store refresh tokens. Triggers on GitHub App, GitHub OAuth, org repository, GitHub notifications, issues, repository_dispatch, GitHub Actions schedule, raw.githubusercontent, Google sign-in, Google Drive, drive.file, video relay, Google Calendar, OAuth consent screen, sensitive scope, Apps Script, service account."
+description: "Use when a free or learning app leans on GitHub and Google for sign-in, storage, notices or scheduling. Triggers: GitHub App, GitHub OAuth, issues, repository_dispatch, Actions cron, Google sign-in, drive.file, Calendar, OAuth consent, Apps Script."
 ---
 
 # GitHub and Google as learning infrastructure
+
+## What this covers
+
+Use when a learning platform (or any free community app) leans on GitHub and Google for identity, storage, notifications, and scheduling instead of running its own: GitHub sign-in through a GitHub App, an organization with a private repository per cohort, private per-person repositories for notices and feedback (GitHub has no private messages), issues as announcements, Actions as free compute; Google sign-in, Drive with drive.file for videos and recordings in each person's own Drive, video playback through a relay, Calendar events, and the OAuth consent screen. Carries the measured traps: a private GitHub App 404s for everyone outside the org, apps cannot set someone's watching, a scheduled Actions 'hourly' job ran a median of 6.2 hours apart, Drive's API key path gets blocked and its player fails on iPhone, a session title change emails every calendar guest, never store refresh tokens. Triggers on GitHub App, GitHub OAuth, org repository, GitHub notifications, issues, repository_dispatch, GitHub Actions schedule, raw.githubusercontent, Google sign-in, Google Drive, drive.file, video relay, Google Calendar, OAuth consent screen, sensitive scope, Apps Script, service account.
 
 A free cohort platform (humanshaped.org) runs on GitHub (identity, shared
 space, history, notifications, compute) and Google (sign-in, Drive, Calendar,

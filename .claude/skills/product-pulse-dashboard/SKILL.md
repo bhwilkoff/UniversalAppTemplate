@@ -1,9 +1,13 @@
 ---
 name: product-pulse-dashboard
-description: Build a daily product-health dashboard that reads every channel a shipped app has — store submissions and reviews, downloads and installs, crashes, search, server-side usage tallies, social posts, mentions across the open web, CI health. Use when someone asks for "one place to see how the app is doing", a metrics or KPI page, an ops dashboard, a Needs attention list, drill-downs, or wants to track store performance and user feedback over time; also when a Pulse reading is stale, refused, or shows a suspicious zero.
+description: "Use when someone wants one place to see how an app is doing, or a Pulse reading is stale or zero. Triggers: dashboard, metrics or KPI page, ops dashboard, Needs attention list, drill-downs, store performance, user feedback."
 ---
 
 # Product Pulse: one page that knows how the product is doing
+
+## What this covers
+
+Build a daily product-health dashboard that reads every channel a shipped app has — store submissions and reviews, downloads and installs, crashes, search, server-side usage tallies, social posts, mentions across the open web, CI health. Use when someone asks for "one place to see how the app is doing", a metrics or KPI page, an ops dashboard, a Needs attention list, drill-downs, or wants to track store performance and user feedback over time; also when a Pulse reading is stale, refused, or shows a suspicious zero.
 
 A shipped app scatters its signals: reviews in App Store Connect, installs in a
 Cloud Storage bucket, crashes in Play Console, engagement in five social APIs,

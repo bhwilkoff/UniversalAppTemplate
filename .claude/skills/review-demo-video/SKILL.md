@@ -1,9 +1,13 @@
 ---
 name: review-demo-video
-description: Use before recording ANY screencast or demo video that a reviewer or a viewer will judge, such as a Google OAuth verification video, a Google Workspace Marketplace review screencast, an App Store or Play review video, or a product demo. Carries the process that works on the first upload (checklist first, storyboard with one caption per scene, revoke the test account's grants, one continuous take per part, window-only capture, pop-ups shown over their own page, the agent's browser overlay removed, one continuous range and one fixed crop per scene joined by crossfades, a frame-difference review gate) and the six ways a video failed before it. Tools in tools/ record one window, photograph pop-ups, and build the whole video from a storyboard file, and run the frame-difference gate. Triggers on demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, consent screen video, "show all services", YouTube unlisted, Data Access YouTube link, app review video, "record the flow".
+description: "Use before recording any screencast or demo video a reviewer or viewer will judge. Triggers: demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, app review video, YouTube unlisted, \"record the flow\"."
 ---
 
 # Review and demo videos
+
+## What this covers
+
+Use before recording ANY screencast or demo video that a reviewer or a viewer will judge, such as a Google OAuth verification video, a Google Workspace Marketplace review screencast, an App Store or Play review video, or a product demo. Carries the process that works on the first upload (checklist first, storyboard with one caption per scene, revoke the test account's grants, one continuous take per part, window-only capture, pop-ups shown over their own page, the agent's browser overlay removed, one continuous range and one fixed crop per scene joined by crossfades, a frame-difference review gate) and the six ways a video failed before it. Tools in tools/ record one window, photograph pop-ups, and build the whole video from a storyboard file, and run the frame-difference gate. Triggers on demo video, review video, screencast, OAuth verification video, scope demo, Marketplace review, consent screen video, "show all services", YouTube unlisted, Data Access YouTube link, app review video, "record the flow".
 
 A reviewer watches a demo video once, with a checklist beside it, and
 fails it for the first item they can't see. Learned making a Google OAuth

@@ -1,9 +1,13 @@
 ---
 name: mobile-first-density-design
-description: Use when designing or reviewing any UI — the principle is that visual density comes from REMOVING chrome, not adding decoration. Three weights × two sizes give six hierarchy levels with zero added pixels. Mobile-first means testing at 375px before 1440px. Apply the Tufte / Things 3 / Reeder lineage of dense-but-readable design. Triggers on UI design, density, layout, visual hierarchy, screen design, "design this view", "looks busy", "feels cluttered", caption copy, explanatory text, spelling locale.
+description: "Use when designing or reviewing any UI for density and hierarchy. Triggers: UI design, layout, visual hierarchy, screen design, \"design this view\", \"looks busy\", \"feels cluttered\", caption copy, explanatory text, spelling locale."
 ---
 
 # Mobile-First Density Design
+
+## What this covers
+
+Use when designing or reviewing any UI — the principle is that visual density comes from REMOVING chrome, not adding decoration. Three weights × two sizes give six hierarchy levels with zero added pixels. Mobile-first means testing at 375px before 1440px. Apply the Tufte / Things 3 / Reeder lineage of dense-but-readable design. Triggers on UI design, density, layout, visual hierarchy, screen design, "design this view", "looks busy", "feels cluttered", caption copy, explanatory text, spelling locale.
 
 ## The core principle
 

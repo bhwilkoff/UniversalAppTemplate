@@ -1,9 +1,13 @@
 ---
 name: two-agent-handoff
-description: Use when TWO AI agent surfaces with different capabilities collaborate on one project — a repo-access coding agent paired with a research/data-authoring agent that has no repo access, or any asymmetric pair — and their work must hand off cleanly without silent overwrites or lost context. Carries the single-handoff-file protocol, directional outboxes, exclusive-ownership lists, provenance-cited deliveries, and the audit-each-other pattern. Triggers on two agents, handoff file, outbox, Cowork, agent collaboration, second AI surface, "the other instance", agent-to-agent handoff.
+description: "Use when two AI agents with different access work on one project and hand off without silent overwrites. Triggers: handoff file, outbox, Cowork, agent collaboration, second AI surface, \"the other instance\", agent-to-agent."
 ---
 
 # Two-Agent Handoff Protocol
+
+## What this covers
+
+Use when TWO AI agent surfaces with different capabilities collaborate on one project — a repo-access coding agent paired with a research/data-authoring agent that has no repo access, or any asymmetric pair — and their work must hand off cleanly without silent overwrites or lost context. Carries the single-handoff-file protocol, directional outboxes, exclusive-ownership lists, provenance-cited deliveries, and the audit-each-other pattern. Triggers on two agents, handoff file, outbox, Cowork, agent collaboration, second AI surface, "the other instance", agent-to-agent handoff.
 
 How two AI agent surfaces with asymmetric capabilities collaborate on one
 project through a single markdown file. Distilled from BOBA Playbook's

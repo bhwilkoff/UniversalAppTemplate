@@ -62,7 +62,8 @@ rung can be fooled.
 
 1. **Doors.** Environment-gated entry points that open any screen directly
    and do nothing in production (section 3).
-2. **Simulators, emulators and headless browsers.** Fast and free. Fine
+2. **Headless browsers, and simulators and emulators in cloud CI.** Never
+   run a simulator or emulator on the owner's computer. Fast and free. Fine
    for layout and logic, lenient about the filesystem, entitlements, sync,
    speech models and store billing.
 3. **Real devices on a bench.** Screenshots of the glass, read by OCR,
@@ -341,6 +342,11 @@ and the role says what the reason is.
 | `os-control` | Held on a different OS on purpose, so an OS-specific claim can be tested instead of inferred. |
 | `owner-watches` | A device somebody actually uses. Refused unless the run passes `--owner-ok` or sets `BENCH_OWNER_OK=1`. Ask before waking a television in someone's room. |
 | `owner-personal-never-touch` | Refused by every runner, every time, with no override, even when handed its raw UDID. A personal phone is on the bench because it is paired, not because it is available. |
+
+A personal phone that is also the only device of its kind is marked `"use": "app-only"`,
+beside its role. The tools install this app on it, open it, take a screenshot, and stop
+it. `bench.require()` refuses it to every runner but `ios_run.py`, `qa_suite.py` leaves it
+out, and `apple_device.py` refuses any other call to it, a reboot included.
 
 `bench.require()` enforces this in every runner, and it also refuses a
 device of the wrong platform (an Apple TV handed to the iPhone runner).

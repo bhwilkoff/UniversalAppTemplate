@@ -1,9 +1,13 @@
 ---
 name: values-based-feed-ranking
-description: Use when building any algorithmic content surface — a feed, a discovery tab, a "for you" ranking, a multi-source merge — especially over a third-party social/content API. Carries the hybrid multi-source merge pattern (parallel fetch, silent-fail secondaries, dedup, trending score), the values-based ranking rebuild (honor the user's OWN moderation settings, personalize only from the user's own visible signals, weight conversation over virality, penalize reposts, show "why you're seeing this"), seen-item dedup with a session bypass, the flat-tabs IA lesson, and the never-recommended-always-findable data flag. Triggers on feed ranking, discovery feed, for-you, algorithm, multi-source merge, trending score, engagement ranking, recommendation surface, seen posts, moderation preferences, filter bubble.
+description: "Use when building a feed, discovery tab, for-you ranking or multi-source merge. Triggers: feed ranking, algorithm, trending score, engagement ranking, recommendations, seen posts, moderation preferences, filter bubble."
 ---
 
 # Values-Based Feed Ranking
+
+## What this covers
+
+Use when building any algorithmic content surface — a feed, a discovery tab, a "for you" ranking, a multi-source merge — especially over a third-party social/content API. Carries the hybrid multi-source merge pattern (parallel fetch, silent-fail secondaries, dedup, trending score), the values-based ranking rebuild (honor the user's OWN moderation settings, personalize only from the user's own visible signals, weight conversation over virality, penalize reposts, show "why you're seeing this"), seen-item dedup with a session bypass, the flat-tabs IA lesson, and the never-recommended-always-findable data flag. Triggers on feed ranking, discovery feed, for-you, algorithm, multi-source merge, trending score, engagement ranking, recommendation surface, seen posts, moderation preferences, filter bubble.
 
 Lessons from rebuilding a production discovery feed twice. The first
 build merged three engagement-ranked global sources and sorted by

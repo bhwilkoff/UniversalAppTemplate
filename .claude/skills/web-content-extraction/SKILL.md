@@ -1,9 +1,13 @@
 ---
 name: web-content-extraction
-description: Use when an app needs to fetch and render THIRD-PARTY page content the app doesn't control — a reader mode, article extraction, OG/link-preview cards — from a static-hosted web app (CORS wall) or a native app (no CORS, different traps). Carries the multi-proxy CORS fallback chain with per-proxy timeouts and user-visible progress, the OG-metadata silent-skip rule, the iOS analog (URLSession fetch + off-screen WKWebView extraction with external resources STRIPPED first), and content-language detection done on the article's own text rather than metadata tags. Triggers on CORS proxy, allorigins, corsproxy, reader mode, readability, article extraction, link preview, OG metadata, open graph card, WKWebView extraction, "fetch blocked by CORS".
+description: "Use when an app fetches and renders third-party pages: reader mode, article extraction or link previews. Triggers: CORS proxy, allorigins, readability, OG metadata, open graph card, WKWebView extraction, \"fetch blocked by CORS\"."
 ---
 
 # Web Content Extraction
+
+## What this covers
+
+Use when an app needs to fetch and render THIRD-PARTY page content the app doesn't control — a reader mode, article extraction, OG/link-preview cards — from a static-hosted web app (CORS wall) or a native app (no CORS, different traps). Carries the multi-proxy CORS fallback chain with per-proxy timeouts and user-visible progress, the OG-metadata silent-skip rule, the iOS analog (URLSession fetch + off-screen WKWebView extraction with external resources STRIPPED first), and content-language detection done on the article's own text rather than metadata tags. Triggers on CORS proxy, allorigins, corsproxy, reader mode, readability, article extraction, link preview, OG metadata, open graph card, WKWebView extraction, "fetch blocked by CORS".
 
 Patterns from shipping a reader mode + link previews in a production
 client app on both web (static host, full CORS wall) and iOS (no

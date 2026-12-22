@@ -1,9 +1,13 @@
 ---
 name: media-privacy-review
-description: Use before publishing any photo or video with people, homes, handwriting or documents in it, whether that's a social post, a Reel, a public media archive, a repository made public, or a template that carries an earlier project's media. Carries deciding the rule first (children judged by their age today), what to look for (faces, handwriting, addresses, plates, marked ballots, hidden GPS), a Vision face-and-text scan as a pointer and never a verdict, contact sheets and a person's final call, blurred versions over raw originals, an allowlist build, metadata stripped and verified by parsing, a rescan of the finished set, a scanner that can lie, and why permission to post is not permission to republish. Triggers on publish photos, public archive, media archive, faces, kids in photos, blur, redact, EXIF, GPS metadata, Live Photo, PII, personal information, release form, "make the repo public", orphan branch, allowlist.
+description: "Use before publishing any photo or video showing people, homes, handwriting or documents. Triggers: publish photos, public media archive, kids in photos, faces, blur, redact, EXIF or GPS metadata, PII, release form, \"make the repo public\"."
 ---
 
 # Media Privacy Review
+
+## What this covers
+
+Use before publishing any photo or video with people, homes, handwriting or documents in it, whether that's a social post, a Reel, a public media archive, a repository made public, or a template that carries an earlier project's media. Carries deciding the rule first (children judged by their age today), what to look for (faces, handwriting, addresses, plates, marked ballots, hidden GPS), a Vision face-and-text scan as a pointer and never a verdict, contact sheets and a person's final call, blurred versions over raw originals, an allowlist build, metadata stripped and verified by parsing, a rescan of the finished set, a scanner that can lie, and why permission to post is not permission to republish. Triggers on publish photos, public archive, media archive, faces, kids in photos, blur, redact, EXIF, GPS metadata, Live Photo, PII, personal information, release form, "make the repo public", orphan branch, allowlist.
 
 Learned closing out a volunteer campaign whose photos and video went
 into a public archive branch after the election. Publishing cannot

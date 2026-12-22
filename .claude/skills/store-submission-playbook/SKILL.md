@@ -1,9 +1,13 @@
 ---
 name: store-submission-playbook
-description: "Use when preparing ANY store submission (App Store iOS/iPadOS/tvOS/macOS, Google Play, Amazon Appstore, Roku, Samsung Tizen, Microsoft Store): TestFlight/internal tracks, listings, screenshots, signing, review prep, IAP launches, post-approval follow-ups. Carries the cloud-and-CLI default pathway, floors chosen by hardware, layered tvOS icons, Play App Signing vs upload-key fingerprints, AASA/assetlinks serving, the 12-tester rule, screenshot env hooks, privacy manifests, account deletion, one-submission-per-IAP-product and Ready-to-Submit traps, pre-launch report = Test Lab, driving a store console in a browser, and the Roku / Amazon / Fire TV / Tizen traps. Triggers on Guideline 4.1, Copycats, iPad rejection, App Store submission, Play Console, TestFlight, app review, store listing, screenshots, signing, assetlinks, AASA, privacy manifest, release prep, IAP, paywall empty, Ready to Submit, Roku dashboard, certification, Amazon Appstore, Fire TV, Tizen."
+description: "Use when preparing any store submission: Apple, Google Play, Amazon, Roku, Samsung or Microsoft. Triggers: app review, TestFlight, Play Console, listing, screenshots, signing, assetlinks/AASA, privacy manifest, IAP, rejection, certification."
 ---
 
 # Store Submission Playbook
+
+## What this covers
+
+Use when preparing ANY store submission (App Store iOS/iPadOS/tvOS/macOS, Google Play, Amazon Appstore, Roku, Samsung Tizen, Microsoft Store): TestFlight/internal tracks, listings, screenshots, signing, review prep, IAP launches, post-approval follow-ups. Carries the cloud-and-CLI default pathway, floors chosen by hardware, layered tvOS icons, Play App Signing vs upload-key fingerprints, AASA/assetlinks serving, the 12-tester rule, screenshot env hooks, privacy manifests, account deletion, one-submission-per-IAP-product and Ready-to-Submit traps, pre-launch report = Test Lab, driving a store console in a browser, and the Roku / Amazon / Fire TV / Tizen traps. Triggers on Guideline 4.1, Copycats, iPad rejection, App Store submission, Play Console, TestFlight, app review, store listing, screenshots, signing, assetlinks, AASA, privacy manifest, release prep, IAP, paywall empty, Ready to Submit, Roku dashboard, certification, Amazon Appstore, Fire TV, Tizen.
 
 The end-to-end path to both stores, with the gotchas that cost real
 days already paid. Three app lineages shipped through this:
@@ -157,8 +161,8 @@ them as an explicit OWNER list.
   partially open, open) are Device Hub's own buttons and ignore
   accessibility presses, so click each button's frame. "Data Migration
   Failed" on every boot meant a corrupt runtime (downloaded with little
-  disk free): delete and re-download. On an 8 GB Mac, run one simulator
-  at a time.
+  disk free): delete and re-download. Never run it on
+  the owner's computer: use a real Duo, or cloud CI.
 - **Show the catalog at its best by rule, not by hand.** A DEBUG showcase
   door that ranks the strongest items by a stated rule (professional art,
   clear rights, most voted) makes store screenshots repeatable without

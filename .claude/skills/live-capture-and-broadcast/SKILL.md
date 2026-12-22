@@ -1,9 +1,13 @@
 ---
 name: live-capture-and-broadcast
-description: "Use when an app captures a camera, microphone, another app's audio, or a window, mixes it with media it plays, or publishes live (RTMP/RTMPS to YouTube or Twitch, or records several sources to a file). Carries what Archive Watch's on-device broadcast studio learned on macOS, iOS, tvOS, and Android: own the small protocol and prove it against a local server with a wrong-key control; composite from the decoder, never the screen; every buffer carries its capture time and each voice is held to its own picture; steer bitrate by what the link carried; the host must be in the show; capture only what a call runs in; stream keys never typed or stored; OAuth traps; ask before an audible run. Triggers on RTMP, live stream, go live, encoder, VideoToolbox, MediaCodec, AVCaptureSession, process tap, ScreenCaptureKit, A/V sync, lip sync, audio drift, bitrate adaptation, dropped frames, stream key, YouTube Live API, multi-track recording, remote voices."
+description: "Use when an app captures camera, mic, app audio or a window, mixes it, streams it live or records it. Triggers: RTMP, go live, encoder, VideoToolbox, MediaCodec, ScreenCaptureKit, A/V sync, audio drift, bitrate, stream key, YouTube Live API."
 ---
 
 # Live capture and broadcast
+
+## What this covers
+
+Use when an app captures a camera, microphone, another app's audio, or a window, mixes it with media it plays, or publishes live (RTMP/RTMPS to YouTube or Twitch, or records several sources to a file). Carries what Archive Watch's on-device broadcast studio learned on macOS, iOS, tvOS, and Android: own the small protocol and prove it against a local server with a wrong-key control; composite from the decoder, never the screen; every buffer carries its capture time and each voice is held to its own picture; steer bitrate by what the link carried; the host must be in the show; capture only what a call runs in; stream keys never typed or stored; OAuth traps; ask before an audible run. Triggers on RTMP, live stream, go live, encoder, VideoToolbox, MediaCodec, AVCaptureSession, process tap, ScreenCaptureKit, A/V sync, lip sync, audio drift, bitrate adaptation, dropped frames, stream key, YouTube Live API, multi-track recording, remote voices.
 
 Archive Watch's owner wanted people to watch a public-domain film
 together with the whole internet, with the host on camera beside it,

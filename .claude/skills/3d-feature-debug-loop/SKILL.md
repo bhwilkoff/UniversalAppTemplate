@@ -1,9 +1,13 @@
 ---
 name: 3d-feature-debug-loop
-description: Use when iterating on a complex visual / 3D feature where user feedback keeps surfacing the same kind of bug after several "fix" attempts. The methodology is diagnostic-first — read the actual code paths, spawn research agents for ground truth, sim-validate before shipping, never claim "fixed" without observed evidence. Triggers on 3D bug iteration, visual feature stuck, user keeps reporting same issue, iteration discipline.
+description: "Use when a visual or 3D feature keeps drawing the same bug report after several fix attempts. Triggers: 3D bug iteration, visual feature stuck, user keeps reporting the same issue, iteration discipline."
 ---
 
 # 3D Feature Debug Loop — Diagnostic-First Discipline
+
+## What this covers
+
+Use when iterating on a complex visual / 3D feature where user feedback keeps surfacing the same kind of bug after several "fix" attempts. The methodology is diagnostic-first — read the actual code paths, spawn research agents for ground truth, sim-validate before shipping, never claim "fixed" without observed evidence. Triggers on 3D bug iteration, visual feature stuck, user keeps reporting same issue, iteration discipline.
 
 ## The pattern this skill prevents
 

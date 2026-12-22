@@ -1,9 +1,13 @@
 ---
 name: content-corpus-derivation
-description: Use when the app ships a CORPUS derived from a messy external source — extracting facts, cards, questions, entries, or any structured content from Wikipedia/an API/a dump/scraped text. Carries the precision-over-recall funnel, build-time-not-runtime, stdlib-only-rule-based extraction, overgenerate-then-rank, an oracle source that gates risky derived data, type-bucketed distractors from a rank window, and answer-leak stripping. The corpus is the FILTER, not the fetch. Triggers on corpus, dataset build, fact extraction, content pipeline, "generate questions/cards from", scraping, distractors, data derivation, seed data.
+description: "Use when an app ships a corpus derived from a messy external source: facts, cards, questions or entries. Triggers: corpus, dataset build, fact extraction, content pipeline, \"generate questions from\", scraping, distractors, seed data."
 ---
 
 # Content-Corpus Derivation
+
+## What this covers
+
+Use when the app ships a CORPUS derived from a messy external source — extracting facts, cards, questions, entries, or any structured content from Wikipedia/an API/a dump/scraped text. Carries the precision-over-recall funnel, build-time-not-runtime, stdlib-only-rule-based extraction, overgenerate-then-rank, an oracle source that gates risky derived data, type-bucketed distractors from a rank window, and answer-leak stripping. The corpus is the FILTER, not the fetch. Triggers on corpus, dataset build, fact extraction, content pipeline, "generate questions/cards from", scraping, distractors, data derivation, seed data.
 
 Any app that ships a body of content derived from a messy source (an encyclopedia,
 an API, a public dump, scraped pages) faces the same problem: the source is vast

@@ -1,9 +1,13 @@
 ---
 name: image-cdn-discipline
-description: Use when an app serves a large image catalog (hundreds to tens of thousands of images), when choosing where image bytes live, when grids scroll slowly or detail views load blurry art, or when standing up or migrating an image CDN (R2, Cloudinary, S3+CloudFront). Carries the two-tier thumbs/full layout, the one-helper-per-platform URL rule, images-never-in-git, the dev-domain-is-not-production caching trap, thumb-while-full-loads, image-first sorting, and client cache sizing. Triggers on image CDN, R2, thumbnails, image tiers, slow image loading, blurry images, cache miss, custom domain CDN, image hosting, "images in git", grid images.
+description: "Use when an app serves a large image catalog, picks where images live, or grids and details load slowly or blurry. Triggers: image CDN, R2, thumbnails, image tiers, cache miss, custom CDN domain, image hosting, images in git."
 ---
 
 # Image CDN Discipline
+
+## What this covers
+
+Use when an app serves a large image catalog (hundreds to tens of thousands of images), when choosing where image bytes live, when grids scroll slowly or detail views load blurry art, or when standing up or migrating an image CDN (R2, Cloudinary, S3+CloudFront). Carries the two-tier thumbs/full layout, the one-helper-per-platform URL rule, images-never-in-git, the dev-domain-is-not-production caching trap, thumb-while-full-loads, image-first sorting, and client cache sizing. Triggers on image CDN, R2, thumbnails, image tiers, slow image loading, blurry images, cache miss, custom domain CDN, image hosting, "images in git", grid images.
 
 How a multi-platform app serves a large image catalog without slow
 grids, blurry detail views, or a bloated repo. Distilled from serving

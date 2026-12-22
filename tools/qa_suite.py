@@ -7,7 +7,9 @@ the whole sweep down with it.
 
 The device list is the BENCH (tools/bench.py): every device, with its role. A
 never-touch device is listed as SKIP with its role, not silently dropped; an
-owner-watches device is skipped unless --owner-ok.
+owner-watches device is skipped unless --owner-ok. The owner's app-only phone is not
+suite hardware: skipped in a whole-bench run, and naming it in --devices stops the run
+before any device is touched (tools/ios_run.py is its runner).
 
 LEASES ARE HELD HERE, for each device's whole block of scenarios, and handed down
 to the runners (DEVICE_LEASE_HOLDER_PID). A lease per runner invocation would leave
@@ -159,6 +161,11 @@ def main():
 
     bench_all = bench.load()
     want = a.devices.split(",") if a.devices else list(bench_all)
+    if a.devices:
+        for name in want:
+            e = bench.get(name, bench_all)
+            if e and bench.is_app_only(e):
+                bench.require(name, bench=bench_all)        # raises, naming the runner to use
     tag = f"suite{int(time.time())}"
     outdir = app_config.QA_ROOT / f"suite-{time.strftime('%Y-%m-%d')}" / tag
     outdir.mkdir(parents=True, exist_ok=True)

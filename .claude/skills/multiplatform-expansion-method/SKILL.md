@@ -1,9 +1,13 @@
 ---
 name: multiplatform-expansion-method
-description: "Use when planning to add a platform to an existing app (iOS app going to web/Android/tvOS, etc.), sequencing a multi-platform buildout, or scoping how much of an existing codebase a new platform can reuse. Carries the find-the-seam analysis (data plane vs platform layer), platform sequencing by reuse leverage, the hard-ports checklist, choosing platform floors by hardware reach (test-build, CI-held floor, capability tiers), per-platform stack table, and when to author design docs and contracts. Triggers on 'port to Android', 'add a web version', 'Apple TV version', multiplatform plan, platform expansion, 'how much can we reuse', buildout sequencing, deployment target, minSdk, 'support older devices', platform floor, capability tiers, pure-function rule seam."
+description: "Use when planning to add a platform to an existing app or to set platform floors. Triggers: port to Android, add a web or Apple TV version, multiplatform plan, how much can we reuse, buildout order, minSdk, deployment target, capability tiers."
 ---
 
 # Multiplatform Expansion Method
+
+## What this covers
+
+Use when planning to add a platform to an existing app (iOS app going to web/Android/tvOS, etc.), sequencing a multi-platform buildout, or scoping how much of an existing codebase a new platform can reuse. Carries the find-the-seam analysis (data plane vs platform layer), platform sequencing by reuse leverage, the hard-ports checklist, choosing platform floors by hardware reach (test-build, CI-held floor, capability tiers), per-platform stack table, and when to author design docs and contracts. Triggers on 'port to Android', 'add a web version', 'Apple TV version', multiplatform plan, platform expansion, 'how much can we reuse', buildout sequencing, deployment target, minSdk, 'support older devices', platform floor, capability tiers, pure-function rule seam.
 
 How to take an app from one platform to several without rewriting it
 several times — distilled from expanding a shipped tvOS app to

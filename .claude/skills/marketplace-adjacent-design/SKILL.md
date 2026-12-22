@@ -1,9 +1,13 @@
 ---
 name: marketplace-adjacent-design
-description: Use when adding ANY user-to-user trading, selling, matching, or classifieds feature to an app — before writing the first table or view. Carries the pure-introduction architecture (match users, deep-link them off-platform, never host the transaction), the never-touch-money hard rule (marketplace-facilitator law avoidance), Apple guideline 1.2 minimum-viable UGC controls (filter / mailto report / bilateral block / published contact), the passive-matching §230 posture, EU DSA geo-blocking, the 12-clause ToS checklist with the 3 trading-specific clauses templates miss, and the documented risk-acceptance table. Triggers on trading, marketplace, P2P, user-to-user selling, buy/sell/trade, escrow, per-trade fee, match alerts, §1.2, UGC controls, "let users trade with each other", classifieds, want list matching.
+description: "Use before adding any user-to-user trading, selling, matching or classifieds feature. Triggers: marketplace, P2P, buy/sell/trade, escrow, per-trade fee, match alerts, guideline 1.2 UGC controls, want-list matching."
 ---
 
 # Marketplace-adjacent design — introduce users, never broker them
+
+## What this covers
+
+Use when adding ANY user-to-user trading, selling, matching, or classifieds feature to an app — before writing the first table or view. Carries the pure-introduction architecture (match users, deep-link them off-platform, never host the transaction), the never-touch-money hard rule (marketplace-facilitator law avoidance), Apple guideline 1.2 minimum-viable UGC controls (filter / mailto report / bilateral block / published contact), the passive-matching §230 posture, EU DSA geo-blocking, the 12-clause ToS checklist with the 3 trading-specific clauses templates miss, and the documented risk-acceptance table. Triggers on trading, marketplace, P2P, user-to-user selling, buy/sell/trade, escrow, per-trade fee, match alerts, §1.2, UGC controls, "let users trade with each other", classifieds, want list matching.
 
 Distilled from BOBA Playbook's TRADE-DESIGN.md (ratified 2026-05-05):
 a solo-dev collectibles app that added trading-match features under a

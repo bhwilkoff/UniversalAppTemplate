@@ -1,9 +1,13 @@
 ---
 name: cross-platform-determinism
-description: Use whenever a value must come out IDENTICAL on every platform — a "daily" content pick, a shared shuffle, a deterministic match plan, a hash used as a key. Carries Rule 0 (if a pipeline can compute it, publish the result; mirror only what must run on device), the order-independent hash-rank pattern (never a seeded shuffle), the one-algorithm-N-mirrors rule, the golden-parity test that runs the REAL code on every stack and diffs, and the concrete language gotchas (Kotlin signed-Byte, JS 53-bit ints, locale/timezone). Triggers on "daily", deterministic, seed, shuffle, hash, "same on all platforms", golden test, parity test, FNV, cross-platform selection.
+description: "Use when a value must come out identical on every platform. Triggers: daily pick, deterministic, seed, shuffle, hash, FNV, \"same on all platforms\", golden test, parity test, cross-platform selection."
 ---
 
 # Cross-Platform Determinism
+
+## What this covers
+
+Use whenever a value must come out IDENTICAL on every platform — a "daily" content pick, a shared shuffle, a deterministic match plan, a hash used as a key. Carries Rule 0 (if a pipeline can compute it, publish the result; mirror only what must run on device), the order-independent hash-rank pattern (never a seeded shuffle), the one-algorithm-N-mirrors rule, the golden-parity test that runs the REAL code on every stack and diffs, and the concrete language gotchas (Kotlin signed-Byte, JS 53-bit ints, locale/timezone). Triggers on "daily", deterministic, seed, shuffle, hash, "same on all platforms", golden test, parity test, FNV, cross-platform selection.
 
 When web (JS), Apple (Swift), and Android (Kotlin) must independently compute the
 *same* answer — the same "Daily 7", the same match order, the same key — a shared

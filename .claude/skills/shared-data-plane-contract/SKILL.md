@@ -1,9 +1,13 @@
 ---
 name: shared-data-plane-contract
-description: Use when multiple clients consume the same content/data (a catalog, feed, corpus, or library), when designing how published data reaches the apps, when a browser client needs the shared data (CORS/Range realities), or when changing the published schema. Carries the consumers-only rule, the contract doc, hosting trade-offs (GitHub Releases vs Pages vs git), verified CORS/Range matrix, ETag refresh, raw-DEFLATE on-device decompression, additive schema evolution, merge-guarded mutations, contract tests over the real artifact, the projection ladder with one gatekeeper index, field tiers by use, named filter clauses, pipeline-side policy flags (never recommended, always findable), stricter outbound tiers, and small extension files. Triggers on data plane, shared catalog, published database, sqlite over http, data contract, CORS, range requests, ETag, schema version, "where should the data live".
+description: "Use when several clients read the same published data, or its schema or hosting changes. Triggers: data plane, shared catalog, published database, SQLite over HTTP, data contract, CORS, range requests, ETag, schema version, \"where should data live\"."
 ---
 
 # Shared Data Plane Contract
+
+## What this covers
+
+Use when multiple clients consume the same content/data (a catalog, feed, corpus, or library), when designing how published data reaches the apps, when a browser client needs the shared data (CORS/Range realities), or when changing the published schema. Carries the consumers-only rule, the contract doc, hosting trade-offs (GitHub Releases vs Pages vs git), verified CORS/Range matrix, ETag refresh, raw-DEFLATE on-device decompression, additive schema evolution, merge-guarded mutations, contract tests over the real artifact, the projection ladder with one gatekeeper index, field tiers by use, named filter clauses, pipeline-side policy flags (never recommended, always findable), stricter outbound tiers, and small extension files. Triggers on data plane, shared catalog, published database, sqlite over http, data contract, CORS, range requests, ETag, schema version, "where should the data live".
 
 When several clients (iOS, tvOS, macOS, Android, web) consume the same
 content, build the data ONCE as a published plane and make every

@@ -1,9 +1,13 @@
 ---
 name: shared-canvas-editing
-description: "Use when many people edit one canvas, board, or document of elements at the same time (an Excalidraw whiteboard, sticky notes, votes, a shared diagram) on a broadcast channel plus a saved copy. Carries the merge rules that cost a class its work (restoreElements with a local copy raises an older element above newer work; equal versions with different nonces are never re-sent, so screens stay apart for good; a save must mark the versions it sent, not the ones it finds afterward; two people adding in the same second take the same layer index and the same spot), one card as one element instead of a group, votes as one element per person, names that leave when an account does, running Excalidraw inside a small frame (its phone layout, keys, blocked downloads), and the suites that found each one: two people with a real mouse, twelve at once, touch, and a pencil. Triggers on Excalidraw, whiteboard, shared board, sticky notes, collaborative editing, real-time collaboration, reconcileElements, restoreElements, versionNonce, fractional index, cursors, follow, sync drift, 'resizing is broken', 'my change came back', 'screens don't match'."
+description: "Use when many people edit one canvas, whiteboard or board at once. Triggers: Excalidraw, sticky notes, real-time collaboration, reconcileElements, restoreElements, versionNonce, cursors, sync drift, \"my change came back\", \"screens don't match\"."
 ---
 
 # Shared canvas editing
+
+## What this covers
+
+Use when many people edit one canvas, board, or document of elements at the same time (an Excalidraw whiteboard, sticky notes, votes, a shared diagram) on a broadcast channel plus a saved copy. Carries the merge rules that cost a class its work (restoreElements with a local copy raises an older element above newer work; equal versions with different nonces are never re-sent, so screens stay apart for good; a save must mark the versions it sent, not the ones it finds afterward; two people adding in the same second take the same layer index and the same spot), one card as one element instead of a group, votes as one element per person, names that leave when an account does, running Excalidraw inside a small frame (its phone layout, keys, blocked downloads), and the suites that found each one: two people with a real mouse, twelve at once, touch, and a pencil. Triggers on Excalidraw, whiteboard, shared board, sticky notes, collaborative editing, real-time collaboration, reconcileElements, restoreElements, versionNonce, fractional index, cursors, follow, sync drift, 'resizing is broken', 'my change came back', 'screens don't match'.
 
 What a live class board (Excalidraw 0.18.1 on a Supabase broadcast channel,
 saved in Postgres) measured in November 2026. The board looked finished and

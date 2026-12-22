@@ -1,9 +1,13 @@
 ---
 name: shareplay-production-lessons
-description: "Use with shareplay-activities whenever you build, debug, or verify SharePlay (Group Activities) in a shipped tvOS, iOS, or macOS app, especially coordinated playback. Carries what shipping it on three platforms broke: the coordinator's item identity is a stable content id, never the URL; observe sessions from launch, because a call moved to Apple TV cold-launches the app; a stalled participant suspends from one shared attach point; Watch Together with no call never silently plays alone; the sharing controller differs by kit and is missing on tvOS; never coordinate a secondary player; NSSupportsGroupActivities is unverified; verify on two devices with two Apple IDs. Triggers on SharePlay, Group Activities, GroupSession, AVPlayerPlaybackCoordinator, identifierFor, Watch Together, beginSuspension, stallRecovery, GroupActivitySharingController, prepareForActivation, activationDisabled, move to Apple TV."
+description: "Use with shareplay-activities when building, debugging or verifying SharePlay in a shipped app. Triggers: Group Activities, GroupSession, AVPlayerPlaybackCoordinator, identifierFor, Watch Together, GroupActivitySharingController, move to Apple TV."
 ---
 
 # SharePlay production lessons
+
+## What this covers
+
+Use with shareplay-activities whenever you build, debug, or verify SharePlay (Group Activities) in a shipped tvOS, iOS, or macOS app, especially coordinated playback. Carries what shipping it on three platforms broke: the coordinator's item identity is a stable content id, never the URL; observe sessions from launch, because a call moved to Apple TV cold-launches the app; a stalled participant suspends from one shared attach point; Watch Together with no call never silently plays alone; the sharing controller differs by kit and is missing on tvOS; never coordinate a secondary player; NSSupportsGroupActivities is unverified; verify on two devices with two Apple IDs. Triggers on SharePlay, Group Activities, GroupSession, AVPlayerPlaybackCoordinator, identifierFor, Watch Together, beginSuspension, stallRecovery, GroupActivitySharingController, prepareForActivation, activationDisabled, move to Apple TV.
 
 Shipped by Archive Watch on tvOS, iOS, and macOS (2026-09). The
 `shareplay-activities` skill is the API; read it first. The first four

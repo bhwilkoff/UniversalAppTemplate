@@ -1,9 +1,13 @@
 ---
 name: ten-foot-detail-design
-description: The reusable design of a Detail/hero page and its neighbours (Series, Search) on a ten-foot TV screen, distilled from building the same patterns twice — Roku (SceneGraph) then Android TV (Compose) — where they came out identical because they are platform-agnostic. Covers the ambient-blur backdrop that never crops a poster, the category eyebrow that states the kind once, the meta line (canonical genres, a vote-floored rating), episode-name derivation and monogram placeholders, true-count-not-render-cap, empty/error states as doors, the one-lit-thing focus rule, and the discipline that a binding design doc beats a backlog note. Triggers on TV Detail screen, hero, backdrop, poster crop, series screen, season chips, episode list, ten-foot UI, search count, empty state.
+description: "Use when designing a Detail, Series or Search screen for a TV. Triggers: TV detail screen, hero, backdrop, poster crop, series screen, season chips, episode list, ten-foot UI, search count, empty state."
 ---
 
 # Ten-foot Detail design (platform-agnostic)
+
+## What this covers
+
+The reusable design of a Detail/hero page and its neighbours (Series, Search) on a ten-foot TV screen, distilled from building the same patterns twice — Roku (SceneGraph) then Android TV (Compose) — where they came out identical because they are platform-agnostic. Covers the ambient-blur backdrop that never crops a poster, the category eyebrow that states the kind once, the meta line (canonical genres, a vote-floored rating), episode-name derivation and monogram placeholders, true-count-not-render-cap, empty/error states as doors, the one-lit-thing focus rule, and the discipline that a binding design doc beats a backlog note. Triggers on TV Detail screen, hero, backdrop, poster crop, series screen, season chips, episode list, ten-foot UI, search count, empty state.
 
 These patterns were built on Roku in SceneGraph, then applied to Android TV in
 Compose during a "apply what you learned across platforms" pass — and they came

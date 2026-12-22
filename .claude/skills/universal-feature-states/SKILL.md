@@ -1,9 +1,13 @@
 ---
 name: universal-feature-states
-description: Use when designing any list, grid, search, sheet, or feature with content that loads. Every such surface must define behavior for FOUR states beyond happy path — loading, empty, error, offline. Plus understand the distinction between EmptyState (structural), ErrorBanner (attention), HintBanner (first-run tip), and Walkthrough (multi-step tutorial). Also the Unavailable state for a capability, sign-in, permission or credential this device lacks (never a silently missing button). Triggers on empty state, loading state, error handling, offline support, ContentUnavailableView, 'what happens if no data?', capability gate, missing credential, unconfigured sign-in.
+description: "Use when designing any list, grid, search, sheet or feature whose content loads. Triggers: empty state, loading, error handling, offline, ContentUnavailableView, \"what if no data?\", capability gate, missing credential, unconfigured sign-in."
 ---
 
 # Universal Feature States
+
+## What this covers
+
+Use when designing any list, grid, search, sheet, or feature with content that loads. Every such surface must define behavior for FOUR states beyond happy path — loading, empty, error, offline. Plus understand the distinction between EmptyState (structural), ErrorBanner (attention), HintBanner (first-run tip), and Walkthrough (multi-step tutorial). Also the Unavailable state for a capability, sign-in, permission or credential this device lacks (never a silently missing button). Triggers on empty state, loading state, error handling, offline support, ContentUnavailableView, 'what happens if no data?', capability gate, missing credential, unconfigured sign-in.
 
 ## The rule
 

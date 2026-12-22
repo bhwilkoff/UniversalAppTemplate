@@ -1,9 +1,13 @@
 ---
 name: concurrent-agent-device-leases
-description: "Use when more than one agent session drives the same physical test devices (two Claude Code sessions in different repos sharing a bench of phones and TVs), or any runner that force-stops apps and resets device state. Carries the cooperative lease protocol (~/.device-lease, tools/devlease.py), hold-for-the-whole-run with hold() and child_env(), dead-pid reclaim, SKIP-not-pass when leased elsewhere, and the tell that you are fighting a peer rather than a bug. Triggers on device contention, another session, app keeps closing, force-stop, shared test devices, adb/devicectl conflicts, 'the app was in the foreground and I did not put it there'."
+description: "Use when more than one agent session shares physical test devices. Triggers: device contention, devlease.py, ~/.device-lease, app keeps closing, force-stop, shared devices, adb or devicectl conflicts, \"I did not open that app\"."
 ---
 
 # Sharing a device bench between concurrent agent sessions
+
+## What this covers
+
+Use when more than one agent session drives the same physical test devices (two Claude Code sessions in different repos sharing a bench of phones and TVs), or any runner that force-stops apps and resets device state. Carries the cooperative lease protocol (~/.device-lease, tools/devlease.py), hold-for-the-whole-run with hold() and child_env(), dead-pid reclaim, SKIP-not-pass when leased elsewhere, and the tell that you are fighting a peer rather than a bug. Triggers on device contention, another session, app keeps closing, force-stop, shared test devices, adb/devicectl conflicts, 'the app was in the foreground and I did not put it there'.
 
 Protocol and rationale for people: `docs/AUTONOMOUS-FLEET-TESTING.md`
 section 6. Reference implementation: `tools/devlease.py`.

@@ -1,9 +1,13 @@
 ---
 name: feature-shipping-discipline
-description: Use as the end-to-end workflow for shipping any feature change. The sequence is read docs → propose with rule quote → build → validate (sim/test/build-verify) → bump version → commit message quotes user request → push (only on explicit authorization). Each step prevents a specific failure mode. Triggers on "ship a feature", "implement X", end-to-end workflow, before committing.
+description: "Use when shipping any feature change, end to end, from reading docs to commit and push. Triggers: \"ship a feature\", \"implement X\", end-to-end workflow, before committing, version bump."
 ---
 
 # Feature Shipping Discipline
+
+## What this covers
+
+Use as the end-to-end workflow for shipping any feature change. The sequence is read docs → propose with rule quote → build → validate (sim/test/build-verify) → bump version → commit message quotes user request → push (only on explicit authorization). Each step prevents a specific failure mode. Triggers on "ship a feature", "implement X", end-to-end workflow, before committing.
 
 ## The sequence
 
@@ -74,7 +78,7 @@ Validation depends on the feature type:
 | Feature type | Validation |
 |---|---|
 | 3D / RealityKit render | macOS RealityFoundation sim → PNG → Read tool (see [[3d-feature-sim-validation]]) |
-| iOS UI | `xcodebuild build` on iPhone 17 Pro simulator, plus device test for non-trivial UI |
+| iOS UI | `xcodebuild build` for a generic iOS device, then seen on a real device (simulators run only in cloud CI) |
 | Web UI | Open in browser, check at 375px AND 1280px breakpoints |
 | Backend / Worker | Run locally with test inputs, hit endpoints with curl |
 | Data pipeline | Run on a sample, diff outputs against expected |

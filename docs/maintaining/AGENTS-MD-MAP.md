@@ -1,5 +1,42 @@
 # Where each rule in AGENTS.md went
 
+`AGENTS.md` was cut twice. This page is the record of both, so no rule is
+lost: the December 2026 split first, then the October 2026 move.
+
+## December 22, 2026: the shared method left for `docs/AGENT-RULES.md`
+
+`AGENTS.md` was 23,971 bytes, most of it the same in every app. Now
+`AGENTS.md` holds only what is true of one app, `docs/AGENT-RULES.md` holds
+the method and is synced to every app, and `tools/test_agent_rules.py` keeps
+the first under 8,000 bytes and keeps the two from repeating each other.
+
+| Section of the old file | Now |
+|---|---|
+| A fresh copy; Why we build; What this app does | `AGENTS.md` |
+| Run `learning-orientation-design` first; write, play, publish; propose, don't decide | `docs/AGENT-RULES.md`, "The order of a change" |
+| The skill table | Each skill's own description, and `.claude/skills/README.md`, which lists every one by stage |
+| Where each platform's rules live | `AGENTS.md`, "Platforms", and `docs/AGENT-RULES.md` for `design-system.md` and `shared-data.md` |
+| Hard rules on every platform | `docs/AGENT-RULES.md`, "Hard rules in the code"; the version file is in `AGENTS.md` |
+| Debugging philosophy | `docs/AGENT-RULES.md`, "When something is broken"; the door files are in `docs/AUTONOMOUS-FLEET-TESTING.md` section 3; Compose previews and Roborazzi moved to `docs/platforms/android.md` |
+| One simulator or emulator at a time | Replaced. The owner, December 22, 2026: none on their computer; cloud CI may run them |
+| Platform set; when tvOS and macOS earn their place | `AGENTS.md`, "Platforms" |
+| Feature parity, not design consistency; `PARITY.md` | `docs/AGENT-RULES.md`, "Design"; the ledger, the guard, and the floors row are in `cross-platform-parity-discipline` and `docs/templates/PORT-PARITY-LEDGER-template.md` |
+| Shared design system | `docs/platforms/design-system.md` in full; the rules in `docs/AGENT-RULES.md`, "Design"; the generator in `AGENTS.md` |
+| Binding design docs | `docs/AGENT-RULES.md`, "Design"; the workflow is in `binding-design-doc-discipline`; the iPad and feature docs are in `docs/templates/` |
+| Shared data | `docs/platforms/shared-data.md` in full; the rule in `docs/AGENT-RULES.md` |
+| Automation, CI, and verification | `docs/AGENT-RULES.md`, "Data and unattended work"; cloud submission and media playback are named in `AGENTS.md` |
+| How we collaborate | `docs/AGENT-RULES.md`, "What to write down" and "The order of a change" |
+| Standing instructions | `docs/AGENT-RULES.md`, by subject; the size rule is in `AGENTS.md` |
+| Current state | `AGENTS.md` |
+
+The test paragraph in `docs/AGENT-RULES.md` is new, from the owner's words
+the same day.
+
+## October 3, 2026: the platform detail left for `docs/platforms/`
+
+What follows is that day's record as it was written. Where it says a rule was
+"kept" in `AGENTS.md`, the table above says where it is now.
+
 On October 3, 2026, `AGENTS.md` was 49,871 bytes, and Antigravity, which
 stops reading any rule file at 24,000 bytes, saw only its first half
 (`docs/research/gemini-and-other-agents.md`). Ben decided that day that
@@ -223,7 +260,7 @@ grows past 4,000 bytes or stops pointing to `AGENTS.md`.
 
 ## When you add a rule
 
-Ask whether it holds on every platform. If it does, it belongs in
-`AGENTS.md`, and the byte count is the cost to weigh. If it holds on one
-platform, it belongs in that platform's page in `docs/platforms/`, and
-`AGENTS.md` already points there.
+A rule for every app goes in `docs/AGENT-RULES.md`, and the byte count is the
+cost to weigh, because every session in every app loads it. A rule for one
+platform goes in that platform's page in `docs/platforms/`. A rule true of
+one app goes in that app's `AGENTS.md`.

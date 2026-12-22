@@ -1,9 +1,13 @@
 ---
 name: ios-production-gotchas
-description: "Use FIRST when building or debugging iOS/iPadOS SwiftUI features and a symptom matches: the production lessons from four shipped App Store apps that no framework skill covers. Presentation races (fullScreenCover(item:)), sheet-in-popover no-op, matchedTransitionSource outermost, dark-mode AccentColor legibility, fill-image layout blowups, background audio, size classes not UIDevice, Equatable render mismatches, new-file build gotcha, recycled-cell wrong image, offline + SwiftData resilience, gesture capture, MainActor isolation, haptics taxonomy, camera traps, simulator recipes. Triggers on fullScreenCover, black modal, zoom transition, unreadable button, background audio, PiP, iPad layout, works on simulator, cannot find in scope new file, wrong image in cell, ModelContainer crash, haptics, type-check timeout."
+description: "Use first when an iOS/iPadOS SwiftUI feature is being built or misbehaves. Triggers: black fullScreenCover, zoom transition, unreadable button, background audio, PiP, iPad layout, works on simulator, wrong cell image, ModelContainer crash, haptics."
 ---
 
 # iOS Production Gotchas
+
+## What this covers
+
+Use FIRST when building or debugging iOS/iPadOS SwiftUI features and a symptom matches: the production lessons from four shipped App Store apps that no framework skill covers. Presentation races (fullScreenCover(item:)), sheet-in-popover no-op, matchedTransitionSource outermost, dark-mode AccentColor legibility, fill-image layout blowups, background audio, size classes not UIDevice, Equatable render mismatches, new-file build gotcha, recycled-cell wrong image, offline + SwiftData resilience, gesture capture, MainActor isolation, haptics taxonomy, camera traps, simulator recipes. Triggers on fullScreenCover, black modal, zoom transition, unreadable button, background audio, PiP, iPad layout, works on simulator, cannot find in scope new file, wrong image in cell, ModelContainer crash, haptics, type-check timeout.
 
 The cross-cutting lessons from shipping four iOS apps to the App
 Store. The vendored framework skills (swiftui-*, avkit, etc.) carry
@@ -314,12 +318,14 @@ safe.
 
 ## Verification recipes
 
-- Sim screenshots: `xcrun simctl io booted screenshot shot.png`;
+- Screenshots come from a real device. In cloud CI only, a simulator can
+  take them: `xcrun simctl io booted screenshot shot.png`;
   drive the app to a known screen with launch-env hooks
   (`SIMCTL_CHILD_APP_START_ITEM=… xcrun simctl launch …` — Decision
   018); cold start needs ~20–25 s before the shot.
-- Boot ONE simulator at a time (parallel boots wedge in "Waiting on
-  System App").
+- Never boot a simulator on the owner's computer; it takes the memory and
+  disk they are working with. In CI, one per job (parallel boots wedge in
+  "Waiting on System App").
 - The simulator lies about: filesystem permissions (tvOS), real
   network conditions, background-mode behavior, and CloudKit
   environment — those four classes need a device check before
