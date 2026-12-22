@@ -16,11 +16,11 @@
   "enabledPlugins": {
     "app-method@universal-app-skills": true,
     "app-platforms@universal-app-skills": true,
-    "app-tv@universal-app-skills": true,
+    "app-tv@universal-app-skills": false,
     "app-data@universal-app-skills": true,
     "app-shipping@universal-app-skills": true,
     "app-learning@universal-app-skills": true,
-    "app-social@universal-app-skills": true,
-    "all-ios-skills@swift-ios-skills": true
+    "app-social@universal-app-skills": false,
+    "all-ios-skills@swift-ios-skills": false
   }
 }
