@@ -15,7 +15,7 @@ problems here were solved once already.
 
 The app's claim is never evidence; the screen is. Drive the real app,
 photograph the glass, OCR it, grade explicit assertions. The agent is
-never the tester. Climb the ladder (doors, simulator, real bench, person)
+never the tester. Climb the ladder (doors, cloud CI simulator, real bench, person)
 only as far as needed to see the bug.
 
 ## Before a run

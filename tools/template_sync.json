@@ -28,9 +28,14 @@
         "why": "The pages for optional platforms; updated where an app holds one, never added to an app that does not ship there."
       },
       {
+        "patterns": ["docs/AGENT-RULES.md", "tools/test_agent_rules.py"],
+        "add_missing": true,
+        "why": "The method every agent reads in every app, and the check that AGENTS.md stays short and repeats none of it. Its text is written and corrected only in the template."
+      },
+      {
         "patterns": ["docs/CI-FLEET.md", "docs/ENGINEERING-PROCESS.md", "docs/AUTONOMOUS-LOOPS.md"],
         "add_missing": true,
-        "why": "Binding process docs named in AGENTS.md that hold no app facts."
+        "why": "Binding process docs named in docs/AGENT-RULES.md that hold no app facts."
       },
       {
         "patterns": ["docs/FLEET.md"],
@@ -58,7 +63,7 @@
           "tools/asc*.py", "tools/test_asc_key.py", "tools/with_asc.sh", "tools/submit-*.sh", "tools/play-publish.py", "tools/play_promote.py", "tools/ci_make_signing_p12.py",
           "tools/app_config.py", "tools/set_app_identity.py", "tools/test_app_identity.py", "tools/render-app-icon.py", "tools/make_tv_banner.py",
           "tools/*secret*", "tools/cf.sh", "tools/refresh-skills.sh",
-          "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_version_contract.py",
+          "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_agent_rules.py", "tools/test_version_contract.py",
           "tools/pulse_*.py", "tools/test_pulse_*", "tools/teaching_tables.py", "tools/test_runs_of_show.py",
           "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py"
         ],
@@ -125,6 +130,8 @@
   },
   "examples": [
     {"path": "docs/platforms/apple.md", "class": "synced"},
+    {"path": "docs/AGENT-RULES.md", "class": "synced"},
+    {"path": "tools/test_agent_rules.py", "class": "synced"},
     {"path": "docs/CI-FLEET.md", "class": "synced"},
     {"path": "tools/devserve.py", "class": "synced"},
     {"path": "tools/test_us_english.py", "class": "synced"},

@@ -221,10 +221,10 @@ until proven otherwise.
 
 ## Verification recipes
 
-- `./gradlew :app:assembleDebug` is the gate; emulator-verify
-  user-facing claims (a green build is not a working feature).
-- Boot ONE emulator at a time, and never alongside an iOS simulator
-  — parallel boots wedge both.
+- `./gradlew :app:assembleDebug` is the gate; verify user-facing claims
+  on a real device (a green build is not a working feature).
+- Never boot an emulator on the owner's computer. An emulator runs in
+  cloud CI, one per job.
 - Screenshots: SystemUI demo mode for a clean status bar; drive
   screens via deep links (`adb shell am start -d appname://…`);
   screenshot IDs must come from LIVE data, not stale seeds.

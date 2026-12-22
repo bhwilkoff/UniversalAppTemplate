@@ -22,7 +22,7 @@ The pattern is: **macOS offline RealityFoundation sim â†’ render frames to PNG â
 
 ## When NOT to invoke
 
-- UI bugs that don't involve 3D rendering (use the iOS Simulator directly via `simctl`)
+- UI bugs that don't involve 3D rendering (look at them on a real device)
 - Backend / data bugs
 - Anything where you can already directly observe the output (e.g., logs, plain text rendering)
 

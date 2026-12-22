@@ -167,7 +167,7 @@ because the shortcuts rendered; they pushed into a completely inert grid.
 - Inspect the **merged** manifest (`app/build/intermediates/merged_manifest/…`),
   not the source one — merger rules can drop or alter `uses-feature` entries.
 - `python3 tools/audit_tv_g6.py` and `python3 tools/audit_fire_tv_gms.py`.
-- Emulator: `system-images;android-36;android-tv;arm64-v8a` + the `tv_1080p`
+- Emulator (cloud CI only, never the owner's computer): `system-images;android-36;android-tv;arm64-v8a` + the `tv_1080p`
   device profile. **Needs real free disk** — the AVD silently hangs in QEMU
   before opening its console ports when the disk is near-full, which looks like
   a boot failure rather than a space problem.

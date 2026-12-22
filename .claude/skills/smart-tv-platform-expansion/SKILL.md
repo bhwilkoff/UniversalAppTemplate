@@ -258,7 +258,8 @@ source, no packaged SW) in the same test.
 
 ## 8. Verification recipes
 
-**Android TV emulator on a small Mac.** The default AVD wants 5 GB free and
+**Android TV emulator, in cloud CI only.** Never run one on the owner's
+computer; use a real TV device there. The default AVD wants 5 GB free and
 simply hangs if it can't get it. Use
 `system-images;android-<N>;android-tv;arm64-v8a`, set `hw.ramSize=2048` in the
 AVD's `config.ini`, and launch:

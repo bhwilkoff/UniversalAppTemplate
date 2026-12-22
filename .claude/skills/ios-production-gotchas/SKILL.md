@@ -314,12 +314,14 @@ safe.
 
 ## Verification recipes
 
-- Sim screenshots: `xcrun simctl io booted screenshot shot.png`;
+- Screenshots come from a real device. In cloud CI only, a simulator can
+  take them: `xcrun simctl io booted screenshot shot.png`;
   drive the app to a known screen with launch-env hooks
   (`SIMCTL_CHILD_APP_START_ITEM=… xcrun simctl launch …` — Decision
   018); cold start needs ~20–25 s before the shot.
-- Boot ONE simulator at a time (parallel boots wedge in "Waiting on
-  System App").
+- Never boot a simulator on the owner's computer; it takes the memory and
+  disk they are working with. In CI, one per job (parallel boots wedge in
+  "Waiting on System App").
 - The simulator lies about: filesystem permissions (tvOS), real
   network conditions, background-mode behavior, and CloudKit
   environment — those four classes need a device check before

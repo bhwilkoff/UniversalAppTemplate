@@ -98,4 +98,4 @@ fits.
 `maintaining/` holds the writing guide (`WRITING.md`), the plan and
 record of the September 2026 reorganization, the audits it was built
 from, and `AGENTS-MD-MAP.md`, which says where each rule went when
-`AGENTS.md` was cut below 24,000 bytes.
+`AGENTS.md` was cut, in October and again in December 2026.
