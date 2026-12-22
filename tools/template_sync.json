@@ -7,6 +7,13 @@
     "files": ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".template-version"],
     "owner_marks": [".env", "secret", "credential", "keychain", "token", "password", "entitlements", ".p8", ".p12", ".pem", ".mobileprovision", "fastlane", "settings.json", "settings.local", "approvals.yml", "codeowners", "/hooks/", "/classifiers/"]
   },
+  "guards": {
+    "about": "The second half of the mirror: the files MERGE-POLICY.md gives to a Claude review and never merges unread. The plugin folder is the template's only and reaches apps through the plugin build, never the sync. The settings file is Claude's only when nothing but these keys changes; permissions stay the owner's. A replaced hook may only be removed, with its settings entry.",
+    "plugin_folder": "fleet-plugin/",
+    "settings_file": ".claude/settings.json",
+    "settings_keys": ["hooks", "enabledPlugins", "extraKnownMarketplaces"],
+    "replaced_hooks": [".claude/hooks/session-start.sh", ".claude/hooks/device-guard.py"]
+  },
   "classes": {
     "synced": [
       {
