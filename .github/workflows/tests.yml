@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: site
+      - name: The template branch, which some tests read through git
+        run: git fetch --depth=1 origin main:refs/remotes/origin/main
+        working-directory: site
       # The pages built from the template are also tested against its real
       # files (tools/test/sheet-lib.test.mjs looks for this folder).
       - uses: actions/checkout@v4
