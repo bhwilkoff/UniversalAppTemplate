@@ -41,30 +41,42 @@ def clock(t: float, now: float | None = None) -> str:
         else f"{when.strftime('%a %b')} {when.day}, {text}"
 
 
+DEADLINE = [float("inf")]     # one clock for the whole brief (time.monotonic)
+
+
+def left() -> float:
+    return DEADLINE[0] - time.monotonic()
+
+
 def run(args, timeout: float, cwd=None, env=None) -> str | None:
-    """Standard output, or None on failure. At the limit the whole process group is
-    asked to stop and then killed, so no helper outlives the hook."""
+    """Standard output, or None when it failed or there was no time: never a guess.
+    At the limit the whole process group is asked to stop and then killed, so no
+    helper outlives the hook."""
+    timeout = min(timeout, left())
+    if timeout <= 0.02:
+        return None
     try:
         p = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, text=True, errors="replace", start_new_session=True)
     except OSError:
         return None
     try:
-        out, _ = p.communicate(timeout=max(timeout, 0.05))
+        out, _ = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        for sig in (signal.SIGTERM, signal.SIGKILL):
+        # TERM lets git remove its lock files; KILL then takes whatever ignored it.
+        for sig, grace in ((signal.SIGTERM, 0.2), (signal.SIGKILL, 0.2)):
             try:
                 os.killpg(p.pid, sig)
-                p.communicate(timeout=0.2)
-                break
+                p.communicate(timeout=grace)
             except (subprocess.TimeoutExpired, OSError):
-                continue
+                pass
         return None
     return out if p.returncode == 0 else None
 
 
 def git(root, *args, timeout: float = 2.0) -> str | None:
-    return run(["git", "-C", str(root), *args], timeout)
+    # No background maintenance: nothing git starts may outlive the brief.
+    return run(["git", "-C", str(root), "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args], timeout)
 
 
 # ------------------------------------------------------------------- registry
@@ -95,7 +107,7 @@ def slug(url: str) -> str:
     return m[1] if m else ""
 
 
-def fetch(root: Path, deadline: float, force: bool) -> tuple[bool, float | None]:
+def fetch(root: Path, force: bool) -> tuple[bool, float | None]:
     """(whether the refs are as of the last fetch that worked and it is recent, its time)."""
     common_dir = (git(root, "rev-parse", "--path-format=absolute", "--git-common-dir") or "").strip()
     mark = common.state_dir() / "fetched" / (hashlib.sha1(common_dir.encode()).hexdigest()[:16] + ".json")
@@ -107,27 +119,29 @@ def fetch(root: Path, deadline: float, force: bool) -> tuple[bool, float | None]
         return True, last
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "true",
            "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=3"}
-    limit = min(FETCH_LIMIT, deadline - time.monotonic() - 0.8)
-    if run(["git", "-C", str(root), "fetch", "--quiet", "origin"], limit, env=env) is None:
+    limit = min(FETCH_LIMIT, left() - 1.0)          # leave time to say what was found
+    if run(["git", "-C", str(root), "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet",
+            "origin"], limit, env=env) is None:
         return False, last
     common.write_json(mark, {"at": time.time()})
     return True, time.time()
 
 
-def checkout(cwd: str, deadline: float, force: bool, app_branches) -> dict | None:
-    """Fetch, fast-forward when safe, and describe the checkout."""
+def checkout(cwd: str, force: bool, app_branches, may_move: str | None) -> dict | None:
+    """Fetch, fast-forward when safe, and describe the checkout. `may_move` is None
+    when it may be moved, else why not. What git did not answer stays unknown, and
+    nothing moves on an unknown."""
     top = git(cwd, "rev-parse", "--show-toplevel")
     if not top:
         return None
     root = Path(top.strip())
-    c = {"root": root, "repo": slug(git(root, "config", "--get", "remote.origin.url") or ""),
-         "name": root.name, "branch": (git(root, "branch", "--show-current") or "").strip(),
-         "online": True, "fetched": None, "moved": 0, "ahead": 0, "behind": 0, "base": None}
-    if git(root, "remote", "get-url", "origin") is None:
-        c["origin"] = False
-    else:
-        c["origin"] = True
-        c["online"], c["fetched"] = fetch(root, deadline, force)
+    url = git(root, "config", "--get", "remote.origin.url")
+    branch = git(root, "branch", "--show-current")
+    c = {"root": root, "repo": slug(url or ""), "name": root.name, "branch": (branch or "").strip(),
+         "online": True, "fetched": None, "moved": 0, "ahead": None, "behind": None, "base": None,
+         "origin": bool(url), "uncommitted": None, "changed": None, "why": may_move, "cut": False}
+    if url:
+        c["online"], c["fetched"] = fetch(root, force)
     head = git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     default = head.strip().split("/", 1)[1] if head else next(
         (b for b in ("main", "master") if git(root, "rev-parse", "--verify", "-q", f"origin/{b}")), "main")
@@ -135,30 +149,38 @@ def checkout(cwd: str, deadline: float, force: bool, app_branches) -> dict | Non
     base = c["branch"] if c["branch"] in app_branches(c["repo"]) else default
     if git(root, "rev-parse", "--verify", "-q", f"origin/{base}") is not None:
         c["base"] = base
-    status = [l for l in (git(root, "status", "--porcelain", timeout=2.0) or "").splitlines() if l]
-    c["uncommitted"] = len(status)
-    changed = any(not l.startswith("??") for l in status)
+    status = git(root, "status", "--porcelain")
+    if status is not None:
+        rows = [l for l in status.splitlines() if l]
+        c["uncommitted"], c["changed"] = len(rows), any(not l.startswith("??") for l in rows)
     if c["base"]:
         counts = git(root, "rev-list", "--left-right", "--count", f"HEAD...origin/{base}")
         if counts:
             c["ahead"], c["behind"] = (int(x) for x in counts.split())
-    on_base = c["branch"] == c["base"]
-    if on_base and not changed and c["behind"] and not c["ahead"]:
+    on_base = branch is not None and c["base"] is not None and c["branch"] == c["base"]
+    if c["why"] is None and on_base and c["changed"] is False and c["ahead"] == 0 and c["behind"]:
+        incoming = git(root, "diff", "--name-only", "HEAD", f"origin/{base}")
+        if incoming is None or len(incoming.splitlines()) > 500 or left() < 1.5:
+            c["why"] = "too little time to do it safely; `git merge --ff-only` by hand"
         # Hooks are off: nothing just fetched runs merely because a session opened.
-        if git(root, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", "-q", f"origin/{base}",
-               timeout=15.0) is not None:
+        elif git(root, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", "-q", f"origin/{base}",
+                 timeout=left()) is not None:
             c["moved"], c["behind"] = c["behind"], 0
-    c["changed"] = changed
-    c["ref"] = "HEAD" if on_base and not changed and not c["behind"] else (f"origin/{base}" if c["base"] else "HEAD")
+        else:
+            c["cut"] = True
+    current = on_base and c["changed"] is False and c["behind"] == 0
+    c["ref"] = "HEAD" if current or not c["base"] else f"origin/{c['base']}"
     return c
 
 
 def checkout_lines(c: dict) -> list[str]:
-    bits = [c["repo"] or c["name"], f"branch {c['branch'] or '(detached)'}"]
+    bits = [c["repo"] or c["name"], f"branch {c['branch'] or '(unknown or detached)'}"]
     where = [f"ahead {c['ahead']}"] if c["ahead"] else []
     where += [f"behind {c['base']} by {c['behind']}"] if c["behind"] else []
-    bits.append(", ".join(where) or ("up to date" if c["base"] else "no remote branch"))
-    bits.append(f"{c['uncommitted']} uncommitted")
+    known = c["behind"] is not None
+    bits.append(", ".join(where) or ("up to date" if known else "ahead/behind not read" if c["base"]
+                                     else "no remote branch"))
+    bits.append("changes not read" if c["uncommitted"] is None else f"{c['uncommitted']} uncommitted")
     if c["origin"] and c["online"] and c["fetched"]:
         bits.append(f"fetched {clock(c['fetched'])}")
     lines = [" · ".join(bits)]
@@ -169,9 +191,13 @@ def checkout_lines(c: dict) -> list[str]:
         lines.append(f"Offline: {since} (the fetch did not finish). /fleet:brief tries again.")
     if c["moved"]:
         lines.append(f"Fast-forwarded {c['moved']} commit(s) to origin/{c['base']}.")
+    elif c["cut"]:
+        lines.append("The fast-forward did not finish. Check `git status` before doing anything else.")
+    elif c["uncommitted"] is None:
+        lines.append("Git did not answer in time, so nothing was moved. Check `git status` yourself.")
     elif c["behind"]:
         why = "uncommitted changes" if c["changed"] else "local commits" if c["ahead"] else \
-            f"on {c['branch'] or 'a detached head'}" if c["branch"] != c["base"] else "the fast-forward failed"
+            f"on {c['branch'] or 'a detached head'}" if c["branch"] != c["base"] else c["why"] or "unknown state"
         lines.append(f"Not moved ({why}): behind {c['base']} by {c['behind']}. State below is read from origin/{c['base']}.")
     return lines
 
@@ -205,7 +231,7 @@ def session_lines(c: dict | None, session_id: str) -> list[str]:
     return lines
 
 
-def lease_lines() -> list[str]:
+def lease_lines(cwd: str) -> list[str]:
     lines, held = [], set()
     for path in sorted(common.lease_dir().glob("*.json")) if common.lease_dir().is_dir() else []:
         lease = common.live_lease(path.stem)
@@ -213,7 +239,7 @@ def lease_lines() -> list[str]:
             held.add(path.stem)
             lines.append(f"Leased: {path.stem} by {lease.get('owner', '?')} ({lease.get('task') or 'unnamed work'}) "
                          f"until {clock(lease['expires'])}")
-    free = [n for n, e in common.bench().items() if not common.is_never(e) and (e.get("lease") or n) not in held]
+    free = [g["name"] for g in common.device_groups(cwd) if not (g["never"] or g["app_only"] or g["names"] & held)]
     if free:
         lines.append("Free bench devices (yours to lease): " + ", ".join(free))
     return lines
@@ -290,7 +316,7 @@ def current_state(root: Path, ref: str) -> list[str]:
     return []
 
 
-def work_lines(c: dict | None, fleet: Path | None, deadline: float) -> list[str]:
+def work_lines(c: dict | None, fleet: Path | None) -> list[str]:
     if not c:
         return []
     if not fleet:
@@ -307,9 +333,8 @@ def work_lines(c: dict | None, fleet: Path | None, deadline: float) -> list[str]
         args += ["--all"]
     else:
         return current_state(c["root"], c["ref"])
-    left = deadline - time.monotonic()
-    args += ["--brief", "--budget", f"{max(left - 0.3, 0):.2f}"] + ([] if c["online"] else ["--offline"])
-    out = run(args, left)
+    args += ["--brief", "--budget", f"{max(left() - 0.3, 0):.2f}"] + ([] if c["online"] else ["--offline"])
+    out = run(args, left())
     if out is None:
         common.log_error("brief", "live.py failed or ran out of time")
         return current_state(c["root"], c["ref"])
@@ -331,7 +356,7 @@ def fit(sections: list[tuple[int, list[str]]], max_lines: int) -> str:
 
 
 def brief(data: dict, force: bool = False) -> str:
-    deadline = time.monotonic() + (8.0 if force else BUDGET)
+    DEADLINE[0] = time.monotonic() + (8.0 if force else BUDGET)
     session_id = data.get("session_id") or ""
     cwd = data.get("cwd") or os.getcwd()
     source = data.get("source")
@@ -345,13 +370,24 @@ def brief(data: dict, force: bool = False) -> str:
                       branch=(git(top, "branch", "--show-current") or "").strip())
     common.write_json(f"{record_path(session_id)}.json", record)   # first, so a slow fetch cannot hide it
 
-    c = checkout(cwd, deadline, force, app_branches_in(fleet))
-    head = checkout_lines(c) if c else [f"{Path(cwd).name}: not a git repository."]
-    work = work_lines(c, fleet, deadline)
+    # Only a new session moves files: after a compaction, resume, or fork the session
+    # has already read them, and another session in the folder is using them.
+    may_move = None
+    if source != "startup":
+        may_move = f"only a new session moves files, and this is {source or 'a refresh'}"
+    elif top and any(os.path.realpath(r.get("root") or "") == os.path.realpath(top) for r in live_sessions(session_id)):
+        may_move = "another session is in this folder"
+    c = checkout(cwd, force, app_branches_in(fleet), may_move)
+    none = f"{Path(cwd).name}: not a git repository." if top or left() > 0 else \
+        f"{Path(cwd).name}: git did not answer in time; nothing was read or moved."
+    head = checkout_lines(c) if c else [none]
+    if common.guards_off():
+        head.append("Fleet guards are OFF (~/.humanshaped/fleet/guards-off exists).")
+    work = work_lines(c, fleet)
     if work:
         work = ["Next:" if fleet else "Current state:"] + work
     compact = source == "compact"
-    sections = [(0, head), (2, session_lines(c, session_id)), (3, lease_lines()), (4, usage_line()),
+    sections = [(0, head), (2, session_lines(c, session_id)), (3, lease_lines(cwd)), (4, usage_line()),
                 (3, model_line(record["model"])), (1, work[:4] if compact else work[:12]),
                 (2, error_lines(session_id))]
     if compact:

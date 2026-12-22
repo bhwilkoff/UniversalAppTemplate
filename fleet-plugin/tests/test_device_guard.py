@@ -1,4 +1,5 @@
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -63,6 +64,219 @@ class Simulators(Guard):
                         "xcodebuild -destination generic/platform=iOS build",
                         "ssh ci@example.com 'xcrun simctl boot x'"):
             self.assertIsNone(self.denied(command), command)
+
+
+class Slips(Guard):
+    def test_wrapped_and_sdk_forms_of_starting_a_simulator(self):
+        for command in ("arch -arm64 xcrun simctl boot x", "arch -arch arm64 xcrun simctl boot x",
+                        "/usr/bin/time xcrun simctl boot x", "/usr/bin/time -o t.txt emulator -avd x",
+                        "find . -name a -exec xcrun simctl boot {} \\;", "find . -execdir emulator -avd x +",
+                        "xcodebuild -scheme A -sdk iphonesimulator", "xcodebuild test -sdk=appletvsimulator"):
+            self.assertIsNotNone(self.denied(command), command)
+        for command in ("xcodebuild -sdk iphonesimulator -showBuildSettings", "xcodebuild -sdk iphoneos build"):
+            self.assertIsNone(self.denied(command), command)
+
+    def test_adb_with_no_device_named_is_denied(self):
+        self.lease("pixel", session="s1")
+        for command in ("adb shell input keyevent 3", "adb install app.apk", "adb -d logcat -d",
+                        "~/Library/Android/sdk/platform-tools/adb reboot"):
+            self.assertIn("adb -s", self.denied(command) or "", command)
+        for command in ("adb devices", "adb version", "adb kill-server", f"adb -s {SERIAL} shell ls",
+                        f"export ANDROID_SERIAL={SERIAL}; adb shell ls", f"env ANDROID_SERIAL={SERIAL} adb shell ls",
+                        f"S={SERIAL}; adb -s $S shell ls"):
+            self.assertIsNone(self.denied(command), command)
+
+    def test_an_exported_serial_still_needs_its_lease(self):
+        for command in (f"export ANDROID_SERIAL={SERIAL}; adb shell ls", f"export ANDROID_SERIAL={SERIAL} && adb shell ls",
+                        f"env ANDROID_SERIAL={SERIAL} adb shell ls"):
+            self.assertIn("take pixel", self.denied(command) or "", command)
+
+    def test_a_device_named_instead_of_numbered(self):
+        self.bench(atv={"platform": "tvos", "udid": "00000000-CCCCCCCCCCCCCCCC", "names": ["Ben Bedroom"]})
+        for command in ("xcrun devicectl device info apps --device 'Ben Bedroom'",
+                        "xcodebuild test -scheme A -destination 'platform=tvOS,name=Ben Bedroom'",
+                        "atvremote -n 'Ben Bedroom' menu", "xcrun devicectl device info apps --device atv"):
+            self.assertIn("take atv", self.denied(command) or "", command)
+        self.assertIn("not a device on the bench",
+                      self.denied("xcrun devicectl device info apps --device 'Somebody Phone'"))
+        self.lease("atv", session="s1")
+        self.assertIsNone(self.denied("xcrun devicectl device info apps --device 'Ben Bedroom'"))
+
+
+class RepoBench(Guard):
+    def repo(self, **devices):
+        (self.tmp / "tools").mkdir()
+        (self.tmp / "tools" / "bench.json").write_text(json.dumps({"devices": devices}))
+
+    def test_the_repositorys_bench_counts_too(self):
+        self.repo(gtv={"platform": "androidtv", "serial": "REPOSERIAL99"})
+        self.assertIn("take gtv", self.denied("adb -s REPOSERIAL99 shell ls"))
+        self.assertIn("take ipad", self.denied(f"xcrun devicectl device info apps --device {UDID}"))
+
+    def test_one_device_under_two_names_is_one_lease(self):
+        self.repo(android={"platform": "android", "serial": SERIAL})
+        peer = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(lambda: (peer.kill(), peer.wait()))
+        self.env["FLEET_SESSION_PID"] = "1999999"
+        for name in ("android", "pixel"):
+            self.lease(name, pid=peer.pid, owner="other-repo")
+            self.assertIn("other-repo", self.denied(f"adb -s {SERIAL} shell ls"), name)
+            r = subprocess.run([sys.executable, str(SCRIPTS / "lease.py"), "take", "pixel"], env=self.env,
+                               cwd=self.tmp, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, name)
+            (self.leases / f"{name}.json").unlink()
+
+    def test_aliases_join_two_names(self):
+        self.bench(gtv={"platform": "androidtv", "serial": "GTVSERIAL99", "aliases": ["androidtv"]})
+        self.lease("androidtv", session="s1")
+        self.assertIsNone(self.denied("adb -s GTVSERIAL99 shell ls"))
+
+
+class AppOnly(Guard):
+    """The owner's personal phone, on the bench for its own layout only."""
+    DUO = "00000000-EEEEEEEEEEEEEEEE"
+
+    def setUp(self):
+        super().setUp()
+        self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only", "apps": ["app.example"]})
+        self.lease("duo", session="s1")
+
+    def test_the_four_things_it_is_for(self):
+        d = f"--device {self.DUO}"
+        for command in (f"xcrun devicectl device install app {d} build/A.app",
+                        f"xcrun devicectl device process launch {d} --terminate-existing app.example",
+                        f"xcrun devicectl device process launch --device duo app.example",
+                        f"xcrun devicectl device capture screenshot {d} --destination a.png",
+                        f"xcrun devicectl device info processes {d}",
+                        f"xcrun devicectl device process terminate {d} --pid 4",
+                        f"xcodebuild build -scheme A -destination id={self.DUO}",
+                        f"python3 tools/ios_run.py --device duo"):
+            self.assertIsNone(self.denied(command), command)
+
+    def test_no_other_apps_data_or_settings(self):
+        d = f"--device {self.DUO}"
+        for command in (f"xcrun devicectl device process launch {d} com.apple.mobilesafari",
+                        f"xcrun devicectl device info apps {d}",
+                        f"xcrun devicectl device copy from {d} --source Documents",
+                        f"xcrun devicectl device uninstall app {d} app.example",
+                        f"xcrun devicectl device info files {d}",
+                        f"xcodebuild test -scheme A -destination id={self.DUO}",
+                        f"python3 tools/ios_uitest.py --device duo",
+                        f"python3 tools/anything.py --udid {self.DUO}",
+                        f"ios-deploy --id {self.DUO} --list",
+                        f"idevicebackup2 -u {self.DUO} backup x"):
+            self.assertIn("personal phone", self.denied(command) or "", command)
+
+    def test_the_apps_bundle_id_is_read_from_the_repository(self):
+        self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only"})
+        (self.tmp / "tools").mkdir()
+        (self.tmp / "tools" / "app_config.py").write_text('APPLE_BUNDLE_ID = "app.mine"  # x\n')
+        launch = f"xcrun devicectl device process launch --device {self.DUO} "
+        self.assertIsNone(self.denied(launch + "app.mine"))
+        self.assertIsNotNone(self.denied(launch + "app.other"))
+
+    def test_it_needs_a_lease_that_says_what_for(self):
+        (self.leases / "duo.json").unlink()
+        shot = f"xcrun devicectl device capture screenshot --device {self.DUO} --destination a.png"
+        self.assertIn("lease", self.denied(shot))
+        r = subprocess.run([sys.executable, str(SCRIPTS / "lease.py"), "take", "duo"], env=self.env, cwd=self.tmp,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+
+
+class FalseDenials(Guard):
+    def test_quoting_is_read_as_a_shell_reads_it(self):
+        for command in ("echo \"it's\" 'run $(xcrun simctl boot x) later'",
+                        "git commit -m \"don't\" -m 'the `xcrun simctl boot` rule'",
+                        "ls # don't $(xcrun simctl boot x)",
+                        "git commit -m \"$(cat <<'EOF'\nDon't run `xcrun simctl boot x` here.\nEOF\n)\""):
+            self.assertIsNone(self.denied(command), command)
+        for command in ("echo \"it's $(xcrun simctl boot x)\"", "echo \"don't\"; X=`xcrun simctl boot x`"):
+            self.assertIsNotNone(self.denied(command), command)
+
+    def test_a_program_that_reaches_no_device_may_be_handed_its_id(self):
+        for command in (f"mkdir -p build/{UDID}", f"python3 tools/report.py --udid {UDID}",
+                        f"sqlite3 runs.db \"select * from r where udid='{UDID}'\"", "ping -c1 192.0.2.5",
+                        f"touch {SERIAL}.log"):
+            self.assertIsNone(self.denied(command), command)
+
+    def test_a_script_that_only_has_chrome_in_its_name_is_not_a_browser(self):
+        for command in ("tools/chrome_shot.sh --headless", "./chrome-profile.py --user-data-dir=/tmp/x",
+                        "bash chrome_tabs.sh --screenshot"):
+            self.assertIsNone(self.denied(command), command)
+
+
+class KillSwitch(Guard):
+    def test_the_refusal_says_how_and_the_switch_lets_everything_pass(self):
+        self.assertIn("guards-off", self.denied("xcrun simctl boot x"))
+        (self.state / "guards-off").write_text("")
+        for command in ("xcrun simctl boot x", f"adb -s {SERIAL} shell ls"):
+            self.assertIsNone(self.denied(command), command)
+
+    def test_an_agent_cannot_flip_it(self):
+        for command in ("touch ~/.humanshaped/fleet/guards-off", "echo x > ~/.humanshaped/fleet/guards-off",
+                        "cp a ~/.humanshaped/fleet/guards-off"):
+            self.assertIn("owner's to flip", self.denied(command) or "", command)
+        out = self.script("device_guard.py", {"session_id": "s1", "tool_name": "Write",
+                                              "tool_input": {"file_path": "/x/fleet/guards-off"}})
+        self.assertIsNotNone(decision(out)[0])
+        self.assertIsNone(self.denied("rm ~/.humanshaped/fleet/guards-off"))
+
+
+class SharedLock(Guard):
+    def test_taking_and_releasing_wait_for_devleases_lock(self):
+        import fcntl
+        env = {**self.env, "CLAUDE_CODE_SESSION_ID": "s1"}
+        tool = [sys.executable, str(SCRIPTS / "lease.py")]
+        lease = self.leases / "ipad.json"
+        for action, exists_before in (("take", False), ("release", True)):
+            self.leases.mkdir(exist_ok=True)
+            with open(self.leases / ".lock", "w") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)          # as tools/devlease.py holds it
+                p = subprocess.Popen(tool + [action, "ipad"], env=env, cwd=self.tmp, stdout=subprocess.PIPE)
+                with self.assertRaises(subprocess.TimeoutExpired, msg=action):
+                    p.wait(timeout=1.5)
+                self.assertEqual(lease.exists(), exists_before, action)
+            p.communicate(timeout=10)
+            self.assertEqual(lease.exists(), not exists_before, action)
+
+
+class MacFocus(Guard):
+    """The focus rules live in scripts/mac/; a stand-in shows what the guard hands them."""
+
+    def guard(self, command, rules=True):
+        scripts = self.tmp / ("with" if rules else "without")
+        if not scripts.exists():
+            shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("mac", "__pycache__"))
+            if rules:
+                (scripts / "mac").mkdir()
+                (scripts / "mac" / "focus_rules.py").write_text(
+                    "def reason(cmds, command='', front_held=False):\n"
+                    "    if not front_held and any(argv and argv[0] == 'cliclick' for argv, _ in cmds):\n"
+                    "        return 'Blocked: moves the pointer in ' + command\n")
+        r = subprocess.run([sys.executable, str(scripts / "device_guard.py")], env=self.env, cwd=self.tmp,
+                           input=json.dumps({"session_id": "s1", "tool_name": "Bash",
+                                             "tool_input": {"command": command}}), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return decision(r.stdout)[0]
+
+    def test_the_rules_apply_where_the_config_says_never(self):
+        self.config(mac_focus="never")
+        why = self.guard("bash -c 'cliclick c:1,1'")
+        self.assertIn("moves the pointer in bash -c", why or "")
+        self.assertIn("guards-off", why)
+        self.assertIsNone(self.guard("ls"))
+        self.lease("mac-front", session="s1")
+        self.assertIsNone(self.guard("cliclick c:1,1"))
+        self.config()
+        (self.leases / "mac-front.json").unlink()
+        self.assertIsNone(self.guard("cliclick c:1,1"))
+
+    def test_a_plugin_without_the_rules_still_works(self):
+        self.config(mac_focus="never", simulators="never")
+        self.assertIsNone(self.guard("cliclick c:1,1", rules=False))
+        self.assertIsNotNone(self.guard("xcrun simctl boot x", rules=False))
+        self.assertEqual(self.errors(), "")
 
 
 class Browser(Guard):
@@ -177,9 +391,14 @@ class Runbook(Guard):
 class Safety(Guard):
     def test_broken_input_or_config_exits_zero_and_logs(self):
         self.assertEqual(self.script("device_guard.py", "nope"), "")
-        (self.state / "config.json").write_text("{")
-        self.assertEqual(self.denied("xcrun simctl boot x"), None)
-        self.assertEqual(self.errors().count("device_guard"), 2)
+        self.assertEqual(self.errors().count("device_guard"), 1)
+
+    def test_a_broken_config_keeps_the_strict_rules(self):
+        for text in ("{", "[]"):
+            (self.state / "config.json").write_text(text)
+            self.assertIsNotNone(self.denied("xcrun simctl boot x"))
+            self.assertIsNotNone(self.denied("chromium --headless x"))
+        self.assertIn("unreadable", self.errors())
 
     def test_it_is_quick(self):
         start = time.monotonic()

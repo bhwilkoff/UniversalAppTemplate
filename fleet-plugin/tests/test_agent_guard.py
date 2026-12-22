@@ -141,6 +141,38 @@ class Launch(Case):
             self.assertIn("launches no agents", self.launch("fleet:builder", **extra))
         self.assertIsNone(self.launch("fleet:builder", agent_id="a", agent_type="fleet:builder"))
 
+    def test_names_that_say_no_model_are_denied(self):
+        for model in ("best", "default", "opusplan", "claude-latest"):
+            self.assertIn("does not say which model", self.launch(model=model) or "", model)
+        for model in ("sonnet", "opus", "haiku", "claude-sonnet-5-6", "claude-opus-5-6[1m]"):
+            self.assertIsNone(self.launch(model=model, tool_use_id=model), model)
+
+    def test_a_fable_session_is_the_one_fable_task(self):
+        self.assertIn("Fable session", self.launch("fleet:deep", session_model="claude-fable-5-2"))
+        self.assertIsNone(self.launch("fleet:builder", session_model="claude-fable-5-2"))
+
+    def test_another_sessions_fable_counts_while_it_lives(self):
+        (self.state / "sessions").mkdir()
+        rec = {"session_id": "other", "model": "claude-fable-5-2", "pid": os.getpid()}
+        (self.state / "sessions" / "other.json").write_text(json.dumps(rec))
+        self.assertIsNotNone(self.launch("fleet:deep", tool_use_id="a"))
+        rec["pid"] = 1999999
+        (self.state / "sessions" / "other.json").write_text(json.dumps(rec))
+        self.assertIsNone(self.launch("fleet:deep", tool_use_id="b"))
+
+    def test_broken_config_keeps_the_default_limits(self):
+        for text in ("{", "[1]", '{"limits": 5}', '{"limits": {"fable": "no"}}'):
+            (self.state / "config.json").write_text(text)
+            self.assertIsNone(self.launch("fleet:deep", tool_use_id="a"), text)
+            self.assertIsNotNone(self.launch("fleet:deep", tool_use_id="b"), text)
+            self.event("PostToolUseFailure", tool_use_id="a", tool_name="Agent")
+        self.assertIn("config.json", self.errors())
+
+    def test_kill_switch(self):
+        self.assertIn("guards-off", self.launch())
+        (self.state / "guards-off").write_text("")
+        self.assertIsNone(self.launch())
+
     # never stops all work
     def test_malformed_input_exits_zero_and_logs(self):
         for bad in ("not json", "[1]", '{"tool_name": "Agent", "tool_input": 5}'):

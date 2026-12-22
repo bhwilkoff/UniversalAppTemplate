@@ -94,6 +94,43 @@ def definition_model(agent_type: str, cwd: str) -> str | None:
     return None if model in (None, "", "inherit") else model
 
 
+def named_model(model: str) -> bool:
+    """An alias or a full id that says which model runs. best, default, and opusplan
+    do not: what they run on changes, so they cannot be counted."""
+    m = model.lower().split("[")[0]
+    return m in ("sonnet", "opus", "haiku", "fable") or (("claude-" in m) and family(m) is not None)
+
+
+def fable_sessions(data: dict) -> int:
+    """Sessions whose main conversation is on Fable: each is a Fable task itself."""
+    mine = data.get("session_id")
+    found = set()
+    if not data.get("agent_id") and family(data.get("model")) == "fable":
+        found.add(mine)
+    folder = common.state_dir() / "sessions"
+    for path in folder.glob("*.json") if folder.is_dir() else []:
+        rec = common.read_json(path, {}) or {}
+        if family(rec.get("model")) == "fable" and common.pid_alive(rec.get("pid")):
+            sid = rec.get("session_id")
+            if not (sid == mine and data.get("model") and not data.get("agent_id")):
+                found.add(sid)
+    return len(found)
+
+
+def limits() -> dict:
+    out = dict(DEFAULT_LIMITS)
+    given = common.config().get("limits")
+    if isinstance(given, dict):
+        for k, v in given.items():
+            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+                out[k] = v
+            else:
+                common.log_error("config.json", f"limit {k} is not a count; the default applies")
+    elif given is not None:
+        common.log_error("config.json", "limits is not an object; the defaults apply")
+    return out
+
+
 def agents_dir() -> Path:
     return common.state_dir() / "agents"
 
@@ -123,7 +160,7 @@ def session_model(data: dict) -> str | None:
 
 
 def check(data: dict) -> None:
-    if data.get("tool_name") != "Agent":
+    if data.get("tool_name") != "Agent" or common.guards_off():
         return
     ti = data.get("tool_input") or {}
     agent_type = ti.get("subagent_type") or "general-purpose"
@@ -133,29 +170,34 @@ def check(data: dict) -> None:
             family(data.get("model")) == "fable"
             or any(e.get("agent_id") == caller and e.get("family") == "fable" for e in entries().values()))):
         return common.deny("Blocked by the fleet model guard: a Fable agent launches no agents. "
-                           "Do this part yourself.")
+                           f"Do this part yourself. {common.SWITCH}")
 
+    deny = lambda why: common.deny(f"Blocked by the fleet model guard: {why} {common.SWITCH}")
     if agent_type == "fork":
         model = session_model(data)
         if family(model) not in ("sonnet", "haiku"):
-            return common.deny(f"Blocked by the fleet model guard: a fork always inherits the model, and this "
-                               f"one would run on {model or 'an unknown model'}. {FIX}")
+            return deny(f"a fork always inherits the model, and this one would run on "
+                        f"{model or 'an unknown model'}. {FIX}")
     else:
         model = ti.get("model")
         if not model or model == "inherit":
             model = definition_model(agent_type, data.get("cwd") or "")
         if not model:
-            return common.deny(f"Blocked by the fleet model guard: the launch of {agent_type} names no model. {FIX}")
+            return deny(f"the launch of {agent_type} names no model. {FIX}")
+        if not named_model(model):
+            return deny(f"'{model}' does not say which model runs. {FIX}")
 
     fam = family(model)
-    limits = {**DEFAULT_LIMITS, **(common.config().get("limits") or {})}
+    allowed = limits()
     with common.locked("agents"):
-        if fam in limits:
+        if fam in allowed:
             running = sum(1 for e in entries().values() if e.get("live") and e.get("family") == fam)
-            if running >= limits[fam]:
-                return common.deny(f"Blocked by the fleet model guard: {running} {fam.title()} agent(s) are "
-                                   f"already running on this Mac and the limit is {limits[fam]}. Wait for one "
-                                   f"to finish, or use a cheaper model.")
+            sessions = fable_sessions(data) if fam == "fable" else 0
+            if running + sessions >= allowed[fam]:
+                what = f"{running} {fam.title()} agent(s)"
+                what += f" and {sessions} Fable session(s)" if sessions else ""
+                return deny(f"{what} are already running on this Mac and the limit is {allowed[fam]}. "
+                            "Wait for one to finish, or use a cheaper model.")
         key = re.sub(r"[^A-Za-z0-9_-]", "", data.get("tool_use_id") or "") or f"claim-{time.time_ns()}"
         common.write_json(agents_dir() / f"{key}.json", {
             "session_id": data.get("session_id"), "session_pid": common.session_pid(),

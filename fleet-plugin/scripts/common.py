@@ -38,25 +38,87 @@ def write_json(path, data) -> None:
     os.replace(tmp, path)
 
 
+# A config that exists but cannot be read keeps the strict rules of the machine it is on.
+STRICT = {"simulators": "never", "browser_sound": "muted", "mac_focus": "never"}
+
+
+def guards_off() -> bool:
+    """The owner's kill switch: while this file exists every fleet guard allows."""
+    return (state_dir() / "guards-off").exists()
+
+
+SWITCH = ("The owner can turn every fleet guard off with `touch ~/.humanshaped/fleet/guards-off` in their "
+          "own terminal, and back on by removing that file.")
+
+
 def config() -> dict:
     """~/.humanshaped/fleet/config.json: this machine's facts. Absent means none
-    of the machine rules apply. Present and unreadable is an error worth seeing."""
+    of the machine rules apply. Broken is logged and read as the strict rules with
+    default limits, never as no rules."""
     path = state_dir() / "config.json"
     if not path.exists():
         return {}
-    data = json.loads(path.read_text())
-    if not isinstance(data, dict):
-        raise ValueError("config.json is not an object")
+    try:
+        data = json.loads(path.read_text())
+        if not isinstance(data, dict):
+            raise ValueError("it is not an object")
+    except (OSError, ValueError) as err:
+        log_error("config.json", f"unreadable, strict rules and default limits apply: {err}")
+        return dict(STRICT)
     return data
 
 
-def bench() -> dict:
-    """{lease name: entry} from the machine's bench manifest (tools/bench.py's format)."""
-    path = Path(os.environ.get("DEVICE_BENCH") or Path.home() / ".device-bench.json")
-    if not path.exists():
-        return {}
-    data = json.loads(path.read_text())
-    return {k: v for k, v in data.get("devices", data).items() if isinstance(v, dict)}
+def bench(cwd: str = "") -> list:
+    """[(name, entry)] from the machine's bench (~/.device-bench.json) and from the
+    repository's tools/bench.json above `cwd` (both in tools/bench.py's format). Both
+    count: a repository's file never hides a device the machine knows."""
+    paths = [Path(os.environ.get("DEVICE_BENCH") or Path.home() / ".device-bench.json")]
+    here = Path(cwd or ".")
+    paths += [p / "tools" / "bench.json" for p in (here, *here.parents) if (p / "tools" / "bench.json").is_file()][:1]
+    out = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text())
+            out += [(k, v) for k, v in data.get("devices", data).items() if isinstance(v, dict)]
+        except (OSError, ValueError, AttributeError) as err:
+            log_error("bench", f"{path.name} unreadable: {err}")
+    return out
+
+
+def identifiers(entry: dict) -> list:
+    """(identifier, whether it is only the start of one)."""
+    out = [(str(entry[k]), False) for k in ("udid", "serial", "address", "pyatv_id") if entry.get(k)]
+    out += [(str(x), False) for x in entry.get("identifiers") or []]
+    starts = [entry.get("mdns_prefix"), *(entry.get("identifier_prefixes") or [])]
+    out += [(str(x), True) for x in starts if x]
+    return [(i, p) for i, p in out if len(i) >= 7]
+
+
+def device_groups(cwd: str = "") -> list:
+    """One record per physical device. Rows are the same device when they share a
+    lease name, an alias, or an identifier, whichever file they come from."""
+    groups: list = []
+    rows = bench(cwd)
+    for name, entry in rows:
+        g = {"names": {name, entry.get("lease") or name, *(entry.get("aliases") or [])},
+             "ids": set(identifiers(entry)), "entries": [entry]}
+        g["names"] |= {{"atv": "appletv", "appletv": "atv"}.get(n, n) for n in g["names"]}
+        for other in [o for o in groups if o["names"] & g["names"] or o["ids"] & g["ids"]]:
+            groups.remove(other)
+            g = {"names": g["names"] | other["names"], "ids": g["ids"] | other["ids"],
+                 "entries": other["entries"] + g["entries"]}
+        g["name"] = next((n for n, _ in rows if n in g["names"]), name)
+        groups.append(g)
+    for g in groups:
+        g["never"] = any(is_never(e) for e in g["entries"])
+        g["app_only"] = any(e.get("use") == "app-only" for e in g["entries"])
+        g["apps"] = [a for e in g["entries"] for a in e.get("apps") or []]
+        g["platforms"] = {e.get("platform") for e in g["entries"]}
+        g["called"] = {str(x).lower() for x in g["names"]} | {
+            str(x).lower() for e in g["entries"] for x in [*(e.get("names") or []), e.get("model")] if x}
+    return groups
 
 
 def is_never(entry: dict) -> bool:
@@ -106,9 +168,9 @@ def pid_alive(pid) -> bool:
     return True
 
 
-def process_table() -> dict:
+def process_table(timeout: float = 2) -> dict:
     """{pid: (parent pid, command name)}."""
-    out = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=2).stdout
+    out = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=timeout).stdout
     table = {}
     for line in out.splitlines():
         parts = line.split(None, 2)
@@ -122,7 +184,10 @@ def session_pid() -> int:
     for var in ("FLEET_SESSION_PID", "CLAUDE_PID"):
         if (os.environ.get(var) or "").isdigit():
             return int(os.environ[var])
-    table, pid = process_table(), os.getppid()
+    try:
+        table, pid = process_table(1), os.getppid()
+    except subprocess.TimeoutExpired:
+        return os.getppid()
     while pid in table:
         parent, name = table[pid]
         if os.path.basename(name) == "claude":
@@ -157,11 +222,12 @@ def live_lease(name: str) -> dict | None:
 
 
 @contextlib.contextmanager
-def locked(name: str):
+def locked(name: str, folder: Path | None = None):
     """One writer at a time: parallel tool calls run their hooks in parallel."""
     import fcntl
-    state_dir().mkdir(parents=True, exist_ok=True)
-    with open(state_dir() / f".{name}.lock", "w") as f:
+    folder = folder or state_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / (f".{name}.lock" if name else ".lock"), "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             yield

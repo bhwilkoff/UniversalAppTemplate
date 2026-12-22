@@ -26,14 +26,22 @@ def mine(lease: dict, session: str, pid: int) -> bool:
     return (bool(session) and lease.get("session") == session) or lease.get("pid") == pid
 
 
+def lease_lock():
+    """The lock every tool that writes these files takes (tools/devlease.py)."""
+    return common.locked("", common.lease_dir())
+
+
 def take(name: str, task: str, minutes: int, session: str, pid: int) -> tuple[bool, str]:
-    with common.locked("lease"):
-        held = common.live_lease(name)
-        if held and not mine(held, session, pid):
-            return False, f"{name} is held by {held.get('owner', '?')}: {held.get('task') or 'unnamed work'}"
-        devices = common.bench()
-        if name in devices and common.is_never(devices[name]):
+    with lease_lock():
+        group = next((g for g in common.device_groups(os.getcwd()) if name in g["names"]), None)
+        for other in sorted(group["names"] if group else {name}):    # one device, whatever it is called
+            held = common.live_lease(other)
+            if held and not mine(held, session, pid):
+                return False, f"{name} is held by {held.get('owner', '?')}: {held.get('task') or 'unnamed work'}"
+        if group and group["never"]:
             return False, f"{name} is a personal device that is never touched"
+        if group and group["app_only"] and not task.strip():
+            return False, f"{name} is the owner's personal phone: say what {name}-specific work it is for (--task)"
         common.lease_dir().mkdir(parents=True, exist_ok=True)
         common.write_json(common.lease_dir() / f"{name}.json", {
             "owner": os.environ.get("DEVICE_LEASE_OWNER") or Path.cwd().name.lower(), "pid": pid,
@@ -58,9 +66,12 @@ def main(argv=None) -> int:
     if a.action == "release":
         names = a.names or ([p.stem for p in common.lease_dir().glob("*.json")] if a.all else [])
         for name in names:
-            held = common.live_lease(name)
-            if held and mine(held, session, pid):
-                (common.lease_dir() / f"{name}.json").unlink(missing_ok=True)
+            with lease_lock():          # read and removed in one step
+                held = common.live_lease(name)
+                ours = bool(held) and mine(held, session, pid)
+                if ours:
+                    (common.lease_dir() / f"{name}.json").unlink(missing_ok=True)
+            if ours:
                 print(f"released {name}")
             elif not a.all:
                 print(f"{name} is not held by this session")

@@ -63,6 +63,78 @@ class Checkout(Repo):
         self.assertIn("New item from the remote.", out)
         self.assertEqual((self.work / "SCRATCHPAD.md").read_text(), "local edit\n")
 
+    def fake_git(self, body):
+        """Put a `git` first on PATH that runs `body` and then the real one."""
+        import shutil
+        real = shutil.which("git")
+        folder = self.tmp / "fakebin"
+        folder.mkdir(exist_ok=True)
+        (folder / "git").write_text(f"#!/bin/sh\n{body}\nexec {real} \"$@\"\n")
+        (folder / "git").chmod(0o755)
+        self.env["PATH"] = f"{folder}:{self.env['PATH']}"
+
+    def test_a_status_that_never_answers_moves_nothing(self):
+        self.advance()
+        before = self.head()
+        (self.work / "SCRATCHPAD.md").write_text("local edit\n")
+        self.fake_git('case "$*" in *" status "*) sleep 30;; esac')
+        out = self.brief()
+        self.assertEqual(self.head(), before)
+        self.assertIn("nothing was moved", out)
+
+    def test_a_status_that_fails_moves_nothing(self):
+        self.advance()
+        before = self.head()
+        self.fake_git('case "$*" in *" status "*) exit 128;; esac')
+        self.assertIn("nothing was moved", self.brief())
+        self.assertEqual(self.head(), before)
+
+    def test_only_a_new_session_moves_files(self):
+        self.advance()
+        before = self.head()
+        for source in ("compact", "resume", "fork", "clear"):
+            self.brief(source=source)
+            self.assertEqual(self.head(), before, source)
+        self.script("brief.py", {"session_id": "s1", "cwd": str(self.work)}, "--refresh")
+        self.assertEqual(self.head(), before)
+        self.brief()
+        self.assertNotEqual(self.head(), before)
+
+    def test_another_session_in_the_folder_stops_the_fast_forward(self):
+        self.brief("first")
+        self.advance()
+        (self.state / "fetched").rename(self.state / "fetched-old")
+        (self.work / ".git" / "FETCH_HEAD").unlink(missing_ok=True)
+        before = self.head()
+        out = self.brief("second")
+        self.assertEqual(self.head(), before)
+        self.assertIn("another session is in this folder", out)
+
+    def stuck(self, pattern):
+        """git that ignores TERM and hangs, with its helper, on commands matching pattern."""
+        pids = self.tmp / "pids"
+        self.fake_git(f'case "$*" in {pattern}) trap "" TERM; sleep 30 & echo $! >> {pids}; '
+                      f'echo $$ >> {pids}; wait;; esac')
+        start = time.monotonic()
+        out = self.brief()
+        self.assertLess(time.monotonic() - start, 5.5, out)
+        time.sleep(0.3)
+        for pid in pids.read_text().split():
+            alive = subprocess.run(["ps", "-o", "stat=", "-p", pid], capture_output=True, text=True).stdout.strip()
+            self.assertIn(alive[:1], ("", "Z"), f"process {pid} outlived the brief")
+        return out
+
+    def test_every_git_call_hanging_still_ends_in_time(self):
+        self.assertIn("did not answer in time", self.stuck("*"))
+
+    def test_slow_later_calls_print_what_was_read(self):
+        out = self.stuck('*" status "*|*" worktree "*|*" show "*|*" rev-list "*')
+        self.assertIn("branch main", out)
+
+    def test_a_hung_fetch_and_merge_leave_nothing_running(self):
+        self.advance()
+        self.assertIn("Offline", self.stuck('*" fetch "*'))
+
     def test_another_branch_is_not_moved(self):
         self.git("checkout", "-qb", "feature", cwd=self.work)
         self.advance()
@@ -197,7 +269,7 @@ class Wiring(unittest.TestCase):
                       "PostToolUse", "PostModelSwitch"):
             self.assertIn(event, hooks)
         matchers = {g["matcher"]: g["hooks"][0]["args"][0] for g in hooks["PreToolUse"]}
-        self.assertEqual(sorted(matchers), ["Agent", "Bash"])
+        self.assertEqual(sorted(matchers), ["Agent", "Bash|Write|Edit"])
         for groups in hooks.values():
             for g in groups:
                 for h in g["hooks"]:
