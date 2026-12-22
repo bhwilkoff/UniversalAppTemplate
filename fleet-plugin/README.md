@@ -19,6 +19,8 @@ Machine facts stay on the machine, in no repository:
 - `~/.device-bench.json`: the bench, in the format of the template's `tools/bench.py`. Add `"never": true` to a device agents must not touch. A repository's `tools/bench.json` counts too; rows that share a name, an alias (`"aliases"`), or an identifier are one device with one lease.
 - A personal phone that is also a test device gets `"use": "app-only"`: under a lease (`lease.py take <name> --task '<what for>'`) it can only be installed to, have this app opened (`"apps"`, or `APPLE_BUNDLE_ID`), be screenshotted, and have the app stopped.
 
+Session leases follow `scripts/mac/devlease.py`, the same file as the template's `tools/devlease.py`: one lock, and a sleeping Mac does not free a device.
+
 **Kill switch:** `touch ~/.humanshaped/fleet/guards-off` in your own terminal turns every guard off; remove the file to turn them on again. Agents are refused when they try to create it.
 
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.

@@ -241,15 +241,72 @@ class SharedLock(Guard):
             self.assertEqual(lease.exists(), not exists_before, action)
 
 
+class SameAsDevlease(Guard):
+    """One set of lease rules: the plugin's copy, the repositories', and lease.py."""
+    REPO = SCRIPTS.parent.parent / "tools" / "devlease.py"
+
+    @unittest.skipUnless(REPO.is_file(), "not inside the template")
+    def test_the_plugins_copy_is_the_templates(self):
+        self.assertEqual((SCRIPTS / "mac" / "devlease.py").read_bytes(), self.REPO.read_bytes())
+
+    def run_tool(self, script, *args, **env):
+        r = subprocess.run([sys.executable, str(script), *args], cwd=self.tmp, capture_output=True, text=True,
+                           env={**self.env, "CLAUDE_CODE_SESSION_ID": "s1", **env})
+        return r.returncode, r.stdout + r.stderr
+
+    def devlease_says(self, script):
+        code = ("import importlib.util as u,sys;s=u.spec_from_file_location('d',sys.argv[1]);m=u.module_from_spec(s);"
+                "s.loader.exec_module(m);print(m.try_lease('ipad')[0], m.read('ipad') is not None)")
+        r = subprocess.run([sys.executable, "-c", code, str(script)], env=self.env, capture_output=True, text=True)
+        return r.stdout.split()
+
+    def test_both_copies_and_the_guard_agree_about_every_kind_of_lease(self):
+        now, path = time.time(), self.leases / "ipad.json"
+        clock = getattr(time, "CLOCK_UPTIME_RAW", time.CLOCK_MONOTONIC)
+        awake = time.clock_gettime(clock)
+        cases = {                                   # name: (lease fields, still held)
+            "live": ({"expires": now + 600}, True),
+            "expired": ({"expires": now - 5}, False),
+            "slept": ({"expires": now - 5, "awake": [awake - 1, awake + 600]}, True),
+            "restarted": ({"expires": now - 5, "awake": [awake + 10**7, awake + 10**8]}, False),
+            "dead": ({"expires": now + 600, "pid": 1999999}, False),
+        }
+        for name, (fields, held) in cases.items():
+            for script in [SCRIPTS / "mac" / "devlease.py", *([self.REPO] if self.REPO.is_file() else [])]:
+                path.write_text(json.dumps({"owner": "peer", "pid": os.getpid(), **fields}))
+                self.assertEqual(self.devlease_says(script)[0], str(not held), f"{name} {script}")
+            path.write_text(json.dumps({"owner": "peer", "pid": os.getpid(), **fields}))
+            code, out = self.run_tool(SCRIPTS / "lease.py", "take", "ipad", FLEET_SESSION_PID="1999998")
+            self.assertEqual(code, 1 if held else 0, f"{name}: {out}")
+
+    def test_a_session_lease_survives_sleep_in_devleases_eyes(self):
+        self.assertEqual(self.run_tool(SCRIPTS / "lease.py", "take", "ipad")[0], 0)
+        path = self.leases / "ipad.json"
+        rec = json.loads(path.read_text())
+        rec["expires"] = time.time() - 5            # what waking a sleeping Mac looks like
+        path.write_text(json.dumps(rec))
+        self.assertEqual(self.devlease_says(SCRIPTS / "mac" / "devlease.py")[0], "False")
+
+    def test_a_stuck_lock_is_reported_not_waited_on_forever(self):
+        import fcntl
+        with open(self.leases / ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            start = time.monotonic()
+            code, out = self.run_tool(SCRIPTS / "lease.py", "take", "ipad")
+        self.assertLess(time.monotonic() - start, 9)
+        self.assertEqual(code, 1)
+        self.assertIn("could not take ipad", out)
+
+
 class MacFocus(Guard):
     """The focus rules live in scripts/mac/; a stand-in shows what the guard hands them."""
 
     def guard(self, command, rules=True):
         scripts = self.tmp / ("with" if rules else "without")
         if not scripts.exists():
-            shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("mac", "__pycache__"))
+            shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("focus_rules.py", "__pycache__"))
             if rules:
-                (scripts / "mac").mkdir()
+                (scripts / "mac").mkdir(exist_ok=True)
                 (scripts / "mac" / "focus_rules.py").write_text(
                     "def reason(cmds, command='', front_held=False):\n"
                     "    if not front_held and any(argv and argv[0] == 'cliclick' for argv, _ in cmds):\n"

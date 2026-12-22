@@ -15,7 +15,6 @@ import argparse
 import json
 import os
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -26,13 +25,25 @@ def mine(lease: dict, session: str, pid: int) -> bool:
     return (bool(session) and lease.get("session") == session) or lease.get("pid") == pid
 
 
-def lease_lock():
-    """The lock every tool that writes these files takes (tools/devlease.py)."""
-    return common.locked("", common.lease_dir())
+def write(rules, name: str, record: dict) -> bool:
+    """Create the lease as devlease.py does: link() fails if a tool that takes no lock
+    got there first. Call under rules._locked()."""
+    path, tmp = common.lease_dir() / f"{name}.json", common.lease_dir() / f".{name}.{os.getpid()}.new"
+    try:
+        tmp.write_text(json.dumps(record))
+        path.unlink(missing_ok=True)        # ours already, expired, or a dead holder's
+        os.link(tmp, path)
+        return True
+    except FileExistsError:
+        return False
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def take(name: str, task: str, minutes: int, session: str, pid: int) -> tuple[bool, str]:
-    with lease_lock():
+    rules = common.devlease()
+    common.lease_dir().mkdir(parents=True, exist_ok=True)
+    with rules._locked():
         group = next((g for g in common.device_groups(os.getcwd()) if name in g["names"]), None)
         for other in sorted(group["names"] if group else {name}):    # one device, whatever it is called
             held = common.live_lease(other)
@@ -42,10 +53,11 @@ def take(name: str, task: str, minutes: int, session: str, pid: int) -> tuple[bo
             return False, f"{name} is a personal device that is never touched"
         if group and group["app_only"] and not task.strip():
             return False, f"{name} is the owner's personal phone: say what {name}-specific work it is for (--task)"
-        common.lease_dir().mkdir(parents=True, exist_ok=True)
-        common.write_json(common.lease_dir() / f"{name}.json", {
-            "owner": os.environ.get("DEVICE_LEASE_OWNER") or Path.cwd().name.lower(), "pid": pid,
-            "session": session, "task": task, "acquired": time.time(), "expires": time.time() + minutes * 60})
+        record = rules._record(task, minutes * 60)     # both clocks: sleep does not free it
+        record.update(owner=os.environ.get("DEVICE_LEASE_OWNER") or Path.cwd().name.lower(), pid=pid,
+                      session=session)
+        if not write(rules, name, record):
+            return False, f"{name} was taken just now by another tool"
     return True, f"{name} is yours for {minutes} minutes"
 
 
@@ -66,7 +78,7 @@ def main(argv=None) -> int:
     if a.action == "release":
         names = a.names or ([p.stem for p in common.lease_dir().glob("*.json")] if a.all else [])
         for name in names:
-            with lease_lock():          # read and removed in one step
+            with common.devlease()._locked():          # read and removed in one step
                 held = common.live_lease(name)
                 ours = bool(held) and mine(held, session, pid)
                 if ours:
@@ -78,7 +90,10 @@ def main(argv=None) -> int:
         return 0
     code = 0
     for name in a.names:
-        ok, message = take(name, a.task, a.minutes, session, pid)
+        try:
+            ok, message = take(name, a.task, a.minutes, session, pid)
+        except OSError as err:                  # a stuck lock, or a folder that cannot be written
+            ok, message = False, f"could not take {name}: {err}"
         print(message)
         code = code if ok else 1
     if code == 0 and a.names:

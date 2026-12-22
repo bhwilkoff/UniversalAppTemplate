@@ -213,21 +213,29 @@ def descends_from(pid, ancestor) -> bool:
     return False
 
 
+def devlease():
+    """The lease rules, one copy for the plugin and the repositories (tools/devlease.py)."""
+    from mac import devlease as module
+    module.DIR = lease_dir()
+    return module
+
+
 def live_lease(name: str) -> dict | None:
     """The lease on a device, or None when free, expired, or its holder is gone."""
-    data = read_json(lease_dir() / f"{name}.json")
-    if not isinstance(data, dict) or data.get("expires", 0) < time.time() or not pid_alive(data.get("pid")):
+    if not (lease_dir() / f"{name}.json").is_file():
         return None
-    return data
+    try:
+        return devlease().read(name)
+    except (AttributeError, TypeError, ValueError):     # not a lease
+        return None
 
 
 @contextlib.contextmanager
-def locked(name: str, folder: Path | None = None):
+def locked(name: str):
     """One writer at a time: parallel tool calls run their hooks in parallel."""
     import fcntl
-    folder = folder or state_dir()
-    folder.mkdir(parents=True, exist_ok=True)
-    with open(folder / (f".{name}.lock" if name else ".lock"), "w") as f:
+    state_dir().mkdir(parents=True, exist_ok=True)
+    with open(state_dir() / f".{name}.lock", "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             yield
