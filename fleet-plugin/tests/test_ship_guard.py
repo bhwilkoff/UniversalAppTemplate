@@ -92,16 +92,88 @@ class Submissions(Ship):
                         "msstore publish --flightId 5", "msstore publish --noCommit"):
             self.assertIsNone(self.denied(command), command)
 
-    # MEASURES (function): git, gh, and text that only mentions a submission are never stopped
+    # MEASURES (function): git, ordinary gh, and text that only mentions a submission are never stopped
     # IF RED (3): hold; commits and pull requests would be refused
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `rule = SUBMITS.get(os.path.basename(script)) if ran else msstore_submits if prog == "msstore" else None` -> `rule = (lambda a: any(n in " ".join(argv) for n in ("submit", "promote")))`
     def test_git_gh_and_text_that_mentions_a_submission_are_allowed(self):
-        for command in (f"git commit -m '{SUBMIT}'", "gh workflow run appstore-submit.yml -f mode=ship -f submit=true",
-                        "gh workflow run play-release.yml -f promote=57", "git push origin main",
+        for command in (f"git commit -m '{SUBMIT}'", "gh run list --workflow appstore-submit.yml",
+                        "gh workflow view appstore-submit.yml", "gh workflow run tests.yml -f submit=true",
+                        "gh pr comment 5 --body 'gh workflow run play-release.yml -f promote=57'", "git push origin main",
                         f"gh pr create --body \"$(cat <<'X'\n{SUBMIT}\nX\n)\"", f"echo '{SUBMIT}'",
                         "grep -n submit tools/asc_release.py", f"cat > n.md <<X\n{SUBMIT}\nX", f"# {SUBMIT}\nls",
                         "python3 -m py_compile tools/asc_release.py ship --submit"):
             self.assertIsNone(self.denied(command), command)
+
+    # A shortened copy of what the apps' own workflow files declare.
+    FILES = {"appstore-build.yml": ("App Store build", "submit: true", "notes:"),
+             "appstore-submit.yml": ("App Store submit (cloud)", "mode: status", "submit: false", "dry_run: false", "version:"),
+             "play-release.yml": ("Play release", "track: internal", "promote: \"\"", "promote_to: production"),
+             "windows-store.yml": ("Windows Store", "submit: false", "commit: false", "flight: ''")}
+
+    def workflows(self, root):
+        folder = root / ".github" / "workflows"
+        folder.mkdir(parents=True)
+        for file, (name, *inputs) in self.FILES.items():
+            text = f"name: {name}\non:\n  workflow_dispatch:\n    inputs:\n"
+            for key, default in (i.split(":", 1) for i in inputs):
+                text += f"      {key}:\n        description: 'x: y'\n" + (f"        default:{default}\n" if default else "")
+            (folder / file).write_text(text + "jobs:\n  build:\n    default: nothing\n")
+
+    # MEASURES (function): starting a workflow that submits or releases waits for the owner, and goes ahead once they say so
+    # IF RED (2): hold; most versions ship this way, so one could go out unasked
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if submits(inputs):` -> `if False:`
+    def test_a_workflow_that_submits_or_releases_is_denied_without_a_record(self):
+        self.workflows(self.app)
+        commands = ("gh workflow run appstore-build.yml -f platform=all -f notes='New art'",
+                    "gh workflow run appstore-build.yml --ref main -f submit=true -f notes=\"$(cat n.txt)\"",
+                    "gh workflow run appstore-submit.yml -f mode=ship -f submit=true -f release_notes=x",
+                    "gh workflow run 'App Store submit (cloud)' -f mode=ship --raw-field=submit=true",
+                    "gh workflow run play-release.yml -f promote=57", "gh workflow run play-release.yml -fpromote=57 -F rollout=0.1",
+                    "gh workflow run play-release.yml -f track=production -f notes=x",
+                    "gh workflow run windows-store.yml -f submit=true -f commit=true",
+                    "git push && gh workflow run play-release.yml -f promote=$VC")
+        for command in commands:
+            self.assertIn("Some-App 1.2.3", self.denied(command) or "", command)
+        self.assertIn("1.2.4", self.denied("gh workflow run appstore-submit.yml -f mode=ship -f submit=true -f version=1.2.4") or "")
+        self.reply()
+        for command in commands:
+            self.assertIsNone(self.denied(command), command)
+
+    # MEASURES (function): workflow runs that build, test, prepare, or report are never stopped
+    # IF RED (3): hold; no session could send a build to TestFlight or Play's internal track
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if submits(inputs):` -> `if True:`
+    def test_a_workflow_that_builds_tests_or_prepares_is_allowed(self):
+        self.workflows(self.app)
+        for command in ("gh workflow run appstore-build.yml -f platform=all -f submit=false -f notes=x",
+                        "gh workflow run appstore-build.yml -f platform=all", "gh workflow run appstore-submit.yml",
+                        "gh workflow run appstore-submit.yml -f mode=audit -f submit=true",
+                        "gh workflow run appstore-submit.yml -f mode=ship -f release_notes=x",
+                        "gh workflow run appstore-submit.yml -f mode=ship -f submit=true -f dry_run=true",
+                        "gh workflow run play-release.yml", "gh workflow run play-release.yml -f track=internal -f notes=production",
+                        "gh workflow run play-release.yml -f promote=57 -f promote_to=alpha",
+                        "gh workflow run windows-store.yml", "gh workflow run windows-store.yml -f submit=true",
+                        "gh workflow run windows-store.yml -f submit=true -f commit=true -f flight=5"):
+            self.assertIsNone(self.denied(command), command)
+
+    # MEASURES (function): the defaults in an app's own workflow file decide what a bare run does
+    # IF RED (3): hold; an app whose build never submits would have its test uploads refused
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `(input_defaults(files[wanted]) if wanted in files else unknown)` -> `unknown`
+    def test_a_build_workflow_that_does_not_submit_by_default_is_allowed(self):
+        self.workflows(self.app)
+        file = self.app / ".github/workflows/appstore-build.yml"
+        file.write_text(file.read_text().replace("default: true", "default: false"))
+        self.assertIsNone(self.denied("gh workflow run appstore-build.yml -f notes=x"))
+
+    # MEASURES (function): a run started in another repository needs that app's record, not this one's
+    # IF RED (2): hold; one app's answer could release another app
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if repo and app_and_version(root)[0] != repo:` -> `if False:`
+    def test_a_run_in_another_repository_needs_that_apps_record(self):
+        self.reply()
+        self.workflows(self.repo("Other", "4.0"))
+        run = "gh workflow run play-release.yml -f promote=57"
+        self.assertIsNone(self.denied(run + " -R someone/Some-App"))
+        self.assertIn("Other 4.0", self.denied(run + " -R someone/Other") or "")
+        self.assertIn("Elsewhere", self.denied(run + " --repo=someone/Elsewhere") or "")
 
     # MEASURES (function): a bare submit-play.sh is a test upload in the apps whose copy says so
     # IF RED (2): fix; Archive Watch's internal upload would be refused

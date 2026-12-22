@@ -13,9 +13,10 @@ The checks stop accidents: a dialog that timed out, a subagent, a `claude -p` ru
 other words. An agent that sets out to fake the answer can (a hook on disk before the session
 began, a key press in a terminal it started, a record written in a way this does not read).
 
-What counts as submission is a short list of the fleet's own tools, read as commands and not as
-text. Anything else is allowed: builds, uploads to TestFlight, Play's test tracks, git, and gh.
-So a workflow started with `gh workflow run` that submits is NOT seen here.
+What counts as submission is a short list: the fleet's own store tools, and `gh workflow run` of
+the workflows that call them, with inputs that submit or release. Both are read as commands and not
+as text. Anything else is allowed: builds, uploads to TestFlight, Play's test tracks, git, and the
+rest of gh. Not seen: a workflow started another way (`gh api`, a tag), or inputs given as --json.
 """
 from __future__ import annotations
 
@@ -69,13 +70,80 @@ SUBMITS = {
     "submit-amazon.py": lambda a: has(a, "--commit") and has(a, "--apk") and not has(a, "--status", "--check"),
 }
 # The only commands worth parsing; every other one returns at once.
-WORTH_READING = re.compile("|".join(map(re.escape, SUBMITS)) + r"|msstore|fleet/ship|ship_guard")
+WORTH_READING = re.compile("|".join(map(re.escape, SUBMITS)) + r"|msstore|workflow\s+run|fleet/ship|ship_guard")
 
 
 def msstore_submits(args: list) -> bool:
     words = [a for a in args if not a.startswith("-")]
     return (words[:1] == ["publish"] or words[:2] == ["submission", "publish"]) and not has(
         args, "-nc", "--noCommit", "-f", "--flightId")
+
+
+def released_by_play(i: dict) -> bool:
+    return (i.get("promote_to") or "production" if i.get("promote") else i.get("track")) == "production"
+
+
+# Workflow file -> whether these inputs submit or release, and its defaults when the file is not here.
+WORKFLOWS = [
+    # With no What's New, a build run only uploads, whatever `submit` says.
+    (r"appstore-build[\w-]*", lambda i: i.get("submit") == "true" and bool(i.get("notes")), {"submit": "true"}),
+    (r"appstore-submit", lambda i: i.get("submit") == "true" and i.get("dry_run") != "true"
+     and i.get("mode") not in ("status", "audit", "list", "dry-run"), {}),
+    (r"play-release", released_by_play, {}),
+    (r"windows-store", lambda i: i.get("submit") == i.get("commit") == "true" and not i.get("flight"), {}),
+]
+
+
+def input_defaults(text: str) -> dict:
+    """The default of each workflow_dispatch input, as written."""
+    out, name, depth = {}, "", None
+    for line in text.partition("\n    inputs:\n")[2].splitlines():
+        m = re.match(r"( *)([\w-]+):\s*(.*)$", line)
+        if not m:
+            continue
+        depth = len(m[1]) if depth is None else depth
+        if len(m[1]) < depth:
+            break
+        if len(m[1]) == depth:
+            name = m[2]
+        elif m[2] == "default":
+            out[name] = re.sub(r"\s+#.*", "", m[3]).strip("'\"")
+    return out
+
+
+def workflow_submission(args: list, cwd: str):
+    """(folder, version, repository) when `gh workflow run` starts a store submission or release."""
+    given, plain, repo, i = {}, [], "", 0
+    while i < len(args):
+        flag, eq, value = args[i].partition("=")
+        if re.match(r"-[fFrR]", flag) and len(flag) > 2 and not flag.startswith("--"):   # -fname=value
+            flag, value, eq = flag[:2], args[i][2:], "="
+        if flag in ("-f", "-F", "--field", "--raw-field", "-r", "--ref", "-R", "--repo"):
+            if not eq:
+                i += 1
+                value = args[i] if i < len(args) else ""
+            if flag in ("-R", "--repo"):
+                repo = value.rstrip("/").split("/")[-1]
+            elif flag not in ("-r", "--ref"):
+                given.update([value.partition("=")[::2]])
+        elif not flag.startswith("-"):
+            plain.append(args[i])
+        i += 1
+    if plain[:2] != ["workflow", "run"] or len(plain) < 3:
+        return None
+    root = git(cwd, "rev-parse", "--show-toplevel") or cwd
+    if repo and app_and_version(root)[0] != repo:        # a checkout beside this one, when there is one
+        root = str(Path(root).parent / repo)
+        root = root if Path(root).is_dir() and app_and_version(root)[0] == repo else ""
+    files = {f.name: f.read_text(errors="replace") for f in Path(root, ".github/workflows").glob("*.y*ml")} if root else {}
+    wanted = os.path.basename(plain[2])                  # gh takes the workflow's name too
+    wanted = next((n for n, text in files.items() if re.search(rf"^name:\s*['\"]?{re.escape(plain[2])}['\"]?\s*$", text, re.M)), wanted)
+    for name, submits, unknown in WORKFLOWS:
+        if re.fullmatch(name + r"\.ya?ml", wanted):
+            inputs = {**(input_defaults(files[wanted]) if wanted in files else unknown), **given}
+            if submits(inputs):
+                return root, inputs.get("version") or inputs.get("create_version") or "", repo
+    return None
 
 
 def runs(command: str):
@@ -94,7 +162,7 @@ def runs(command: str):
 
 
 def submission(command: str, cwd: str):
-    """(folder of the app, version named on the command line) of the first submission."""
+    """(folder of the app, version named on the command line, repository named) of the first submission."""
     for argv, ran in runs(command):
         prog = os.path.basename(argv[0])
         if prog == "cd":
@@ -106,13 +174,18 @@ def submission(command: str, cwd: str):
             continue
         if ran and prog in ("sh", "bash", "zsh", "dash") and "-n" in argv[1:argv.index(script)]:
             continue                                     # a syntax check runs nothing
+        if prog == "gh":
+            found = workflow_submission(args, cwd)
+            if found:
+                return found
+            continue
         rule = SUBMITS.get(os.path.basename(script)) if ran else msstore_submits if prog == "msstore" else None
         path = Path(cwd) / os.path.expanduser(script)
         if rule and os.path.basename(script) == "submit-play.sh" and path.is_file():
             m = re.search(r'^TRACK="(\w+)"', path.read_text(errors="replace"), re.M)   # some apps' copies say internal
             args = args if not m or has(args, "--track") else [*args, "--track", m[1]]
         if rule and rule(args):
-            return (str(path.resolve().parent) if ran and path.is_file() else cwd), last(args, "--version", "")
+            return (str(path.resolve().parent) if ran and path.is_file() else cwd), last(args, "--version", ""), ""
     return None
 
 
@@ -190,12 +263,12 @@ def guard(data: dict) -> None:
     found = submission(command, data.get("cwd") or os.getcwd()) if tool == "Bash" else None
     if not found:
         return
-    folder, named = found
-    app, version = app_and_version(folder)
+    folder, named, repo = found
+    app, version = app_and_version(folder) if folder else (repo, "")
     version = named or version
     if version and recorded(app, version):
         return
-    what = f"{app} {version}" if version else f"an app whose version cannot be read ({VERSION_FILE} in {folder})"
+    what = f"{app} {version}" if version else f"an app whose version cannot be read ({VERSION_FILE} in {folder or repo})"
     deny(f"this command submits or releases {what} on a store, and the owner has not said to ship it. Run "
          "/fleet:ship in that repository, which asks them. Preparing a version without submitting it, a dry "
          "run, TestFlight, and Play's test tracks need no record.")
