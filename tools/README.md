@@ -49,7 +49,7 @@ recipes are in `docs/DEVICE-HARNESSES.md`.
 |---|---|
 | `qa_suite.py` | Runs the whole fleet: walks the bench, holds each device's lease, calls each platform's runner, and prints pass, fail and skip. |
 | `devharness.py` | What every runner shares: fresh-file screenshot capture, OCR, clipping checks, and the report format. |
-| `devlease.py` | One agent session holds a device for a whole run, so two sessions never drive the same TV. |
+| `devlease.py` | One agent session holds a device for a whole run, so two sessions never drive the same TV. Also names the Mac's own shared parts, such as the two agent browser turns. |
 | `devreset.py` | Puts devices back the way the run found them, and checks that it did. |
 | `hook_coverage.py` | Reports which screens each app can be opened to directly by a launch door. A screen without one cannot be tested. |
 | `apple_device.py` | Apple device plumbing: verified app termination, TV power, wake, warmed remote presses, guarded launch. |
@@ -68,7 +68,7 @@ recipes are in `docs/DEVICE-HARNESSES.md`.
 | Android phone | `adb_run.py` (scenario runner), `testlab-android.sh` (Firebase Test Lab on real devices) |
 | Google TV and Fire TV | `gtv_scenario.py` (navigates by reading the focus tree after every press), `verify_tv_focus.sh` (focus lands on real content) |
 | Roku | `roku_run.py` (deploy, keys, screenshots, console), `roku_playback_audit.py` (does it actually play), `roku_sweep.py` (press Select on every screen), `roku_design_lint.py` (the design rules as a lint) |
-| Web | `web_run.py` (every route at 375 and 1440 pixels wide), `webdrive.py` (drives Chrome for interactive flows), `devserve.py` (a no-cache local server) |
+| Web | `agentweb.py` (the agent's own headless browser, never yours: opens a page, clicks, types, takes a picture; run `agentweb.py install` once), `web_run.py` (every route at 375 and 1440 pixels wide), `webdrive.py` (the older driver, now on the same browser), `devserve.py` (a no-cache local server) |
 | TV web (LG, Samsung) | `tv_glass.mjs` (a true 1920 by 1080 screen with real key presses), `tv_reachability.mjs` (can every control be reached with a remote), `tv_follow_focus.mjs` (does focus stay on screen), `tv_audit_sizes.mjs` (are targets big enough at ten feet), `tv_browser_tests.js` (in-browser focus checks), `_tv_cdp.mjs` (their shared Chrome driver), `test_tv_compat.py` (the TV code stays inside Chromium 85, Samsung's 2022 floor; the package build refuses otherwise). On a retail Samsung set, through the Chii inspector: `tv_inspect.mjs` (read anything in the page), `tv_press.mjs` (press remote keys, report focus), `tv_walk.mjs` (walk every route), `tv_chii.mjs` (their shared connection) |
 | Windows | `win_run.py` (scenario runner), `winbox.py` (drives a Windows machine over SSH) |
 

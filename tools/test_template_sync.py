@@ -47,6 +47,17 @@ check(not none, "every tracked file is named by a class (decide new files when t
 leaks = [p for p in paths if ts.classify(m, p) == "synced" and not ts.is_shared(m, p)]
 check(not leaks, "every synced path is a shared file with no owner mark", str(leaks[:5]))
 
+
+def synced_guards(manifest, candidates):
+    """Guard files some synced pattern names. Read from the patterns, so a file not made yet counts too."""
+    return [p for p in candidates if ts.is_guard(manifest, p) and any(ts.entry_matches(e, p) for e in manifest["classes"]["synced"])]
+
+
+g = m["guards"]
+guard_paths = paths + [g["plugin_folder"] + "hooks/hooks.json", g["plugin_folder"] + "scripts/agent_guard.py", g["settings_file"], *g["replaced_hooks"]]
+check(not synced_guards(m, guard_paths), "no guard file is synced: each is read by a Claude review first", str(synced_guards(m, guard_paths)[:5]))
+check("permissions" not in g["settings_keys"], "permission settings stay the owner's")
+
 for p in paths:
     if ts.classify(m, p) == "synced":
         low = p.lower()
@@ -72,6 +83,11 @@ bad = copy.deepcopy(m)
 bad["classes"]["synced"].append({"patterns": [".claude/hooks/**"], "why": "x"})
 check(any(ts.classify(m, p) != "synced" and not ts.is_shared(bad, p) and ts.entry_matches(bad["classes"]["synced"][-1], p) for p in paths),
       "control: a hook added to synced would be caught as not shared")
+
+for pat in ("fleet-plugin/**", ".claude/settings.json", ".claude/hooks/*"):
+    bad = copy.deepcopy(m)
+    bad["classes"]["synced"].append({"patterns": [pat], "why": "x"})
+    check(bool(synced_guards(bad, guard_paths)), f"control: {pat} added to synced would be caught")
 
 check(not ts.glob_regex("docs/nothing-like-this/**").match(next(iter(tracked))), "control: a pattern that matches nothing is detectable")
 check(ts.classify(m, "somewhere/unlisted/file.txt") == "never", "a path no pattern names is never")
