@@ -32,7 +32,7 @@ def run(**over):
     return {**base, **over}
 
 
-def sweep(failed, job, newer=(), sweeps=()):
+def sweep(failed, job, newer=(), sweeps=(), passed=()):
     """Run the sweep; return (exit code, what was re-run, what was printed)."""
     posted = []
 
@@ -48,6 +48,9 @@ def sweep(failed, job, newer=(), sweeps=()):
             return {"jobs": [job]}
         if R.SWEEP_FILE in path:
             return {"workflow_runs": list(sweeps)}
+        if "?status=success" in path:   # passed: (branch, run) pairs
+            return {"workflow_runs": [r for b, r in passed
+                                      if "&branch=" not in path or path.endswith(f"&branch={b}")]}
         if "?branch=" in path:
             return {"workflow_runs": [failed, *newer]}
         return {"workflow_runs": []}
@@ -112,6 +115,15 @@ class Sweep(unittest.TestCase):
     def test_a_replaced_push_is_left_alone(self):
         newer = [run(id=2, created_at=ago(60))]
         self.assertEqual(sweep(run(), NEVER, newer=newer)[1], [])
+
+    # MEASURES (function): a dropped build on main is re-run even when another branch passed
+    # IF RED (2): fix the healed check; main would stay unbuilt with nobody told
+    # SEEN RED: tools/retry_infra_failures.py: `if run.get("event") in ("push", "pull_request") else ""` -> `if False else ""`
+    def test_another_branch_passing_does_not_heal_this_one(self):
+        other = [("feature", run(id=3, head_branch="feature", created_at=ago(60)))]
+        same = [("main", run(id=4, created_at=ago(60)))]
+        self.assertEqual(len(sweep(run(), NEVER, passed=other)[1]), 1)
+        self.assertEqual(sweep(run(), NEVER, passed=same)[1], [])
 
 
 if __name__ == "__main__":
