@@ -183,6 +183,7 @@ class Launch(Case):
 class Definitions(unittest.TestCase):
     def test_each_agent_has_the_owners_model_and_effort(self):
         want = {"builder": ("sonnet", "medium"), "device": ("sonnet", "medium"), "reviewer": ("sonnet", "high"),
+                "test-judge": ("sonnet", "high"),
                 "designer": ("opus", "high"), "debugger": ("opus", "high"), "deep": ("fable", "high"),
                 "logs": ("haiku", "low")}
         found = {}

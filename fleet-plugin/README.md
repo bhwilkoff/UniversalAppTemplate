@@ -9,9 +9,10 @@ claude plugin install fleet@universal-app-skills
 | Piece | What it does |
 |---|---|
 | Session brief (`SessionStart`) | Fetches, fast-forwards a clean checkout (new sessions only, and only with no other session in the folder), and says who else is here, what is leased, and what is next. `/fleet:brief` runs it again |
-| `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs` | Agents with a fixed model and effort |
+| `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs`, `fleet:test-judge` | Agents with a fixed model and effort |
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
+| Commit guard | In a repository with `tools/testproof.py`, denies a commit whose new tests have no card or cannot fail (the template's `docs/TESTING.md`) |
 
 Machine facts stay on the machine, in no repository:
 

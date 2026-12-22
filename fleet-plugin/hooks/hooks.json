@@ -1,5 +1,5 @@
 {
-  "description": "Session brief, model guard, and device guard.",
+  "description": "Session brief, model guard, device guard, and commit guard.",
   "hooks": {
     "SessionStart": [
       {
@@ -67,6 +67,19 @@
             "command": "python3",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/device_guard.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/commit_guard.py"
             ],
             "timeout": 10
           }

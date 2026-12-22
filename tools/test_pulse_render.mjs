@@ -11,6 +11,11 @@
 
      node tools/test_pulse_render.mjs
      node tools/test_pulse_render.mjs ops/pulse.json
+
+   MEASURES (feature): the owner sees every store's numbers, and what needs them is in Needs attention
+   IF RED (2): hold the merge; a low review or a crash would go unseen on the page made to show it
+   SEEN RED: pulse/pulse.js: `threshold: { stars: 3, days: 60 }` -> `threshold: { stars: 0, days: 60 }`
+   SOURCE RULE: which section contains which in index.html is the thing that once broke
 */
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -108,6 +113,15 @@ const html = readFileSync(join(root, "pulse", "index.html"), "utf8");
 
 /* ── load the real files against the reading ─────────────────────────── */
 const DATA = JSON.parse(readFileSync(readingPath, "utf8"));
+/* The page asks how old each review is. On the fixture, "now" is the day the fixture was
+   written; on the real clock this test began failing by itself 60 days later. */
+if (isFixture) {
+  const RealDate = Date, now = Date.parse(DATA.generatedAt);
+  g.Date = class extends RealDate {
+    constructor(...a) { super(...(a.length ? a : [now])); }
+    static now() { return now; }
+  };
+}
 let byId = freshDom();
 let api;
 try {

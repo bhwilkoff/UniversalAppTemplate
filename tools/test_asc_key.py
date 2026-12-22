@@ -2,7 +2,13 @@
 """tools/asc_key.py and tools/with_asc.sh read the ASC key from the login Keychain: this app's own items first,
 then the shared chunked items of SHARED_ASC_KEYCHAIN_ACCOUNT (app_config; empty = none), with the environment ahead.
 The checks run against a temp copy of tools/ whose app_config names OWN and a shared account. `security` is a stand-in on PATH
-holding planted items; no real value is read. Run: python3 tools/test_asc_key.py"""
+holding planted items; no real value is read. Run: python3 tools/test_asc_key.py
+
+MEASURES (function): the App Store signing key is never left on disk or printed, and the right app's key is used
+IF RED (3): stop the release and look for a key left behind
+SEEN RED: tools/with_asc.sh: `trap 'rm -rf "$dir"' EXIT` -> `true`
+SOURCE RULE: the last check breaks a copy of asc_key.py, so it first makes sure the line it breaks is there
+"""
 import base64
 import os
 import stat
@@ -91,7 +97,7 @@ def main():
     # 5. with_asc.sh: the exported key id, issuer and a private .p8 that is gone after the command
     for label, e, want_kid, want_pem in [("shared", env, "SHAREDKID1", PEM), ("own", env2, "OWNKID0001", OWN_PEM)]:
         probe = os.path.join(e["HOME"], "probe.txt")
-        cmd = ('echo "$ASC_KEY_ID $ASC_ISSUER_ID" > "%s"; stat -f %%Lp "$ASC_KEY_PATH" >> "%s"; cat "$ASC_KEY_PATH" >> "%s"; '
+        cmd = ('echo "$ASC_KEY_ID $ASC_ISSUER_ID" > "%s"; python3 -c "import os,sys; print(oct(os.stat(sys.argv[1]).st_mode)[-3:])" "$ASC_KEY_PATH" >> "%s"; cat "$ASC_KEY_PATH" >> "%s"; '
                'echo "$ASC_KEY_PATH" >> "%s"' % ((probe,) * 4))
         r = subprocess.run(["bash", os.path.join(HERE, "with_asc.sh"), "bash", "-c", cmd], env=e, capture_output=True, text=True)
         lines = open(probe).read().split("\n") if os.path.exists(probe) else []

@@ -121,11 +121,14 @@ The runbooks are `docs/CLOUD-SUBMISSION.md` (build, sign, upload) and
 ## Tests
 
 Every `test_*` file runs with no devices and no network. The rule for
-adding one: before you trust it, break the code on purpose and watch it
+adding one is `docs/TESTING.md`: a card above it, and a break that made it
 fail.
 
 | Test | Holds |
 |---|---|
+| `testproof.py`, `test_testproof.py` | A new test has its card and fails when its feature is broken. `audit` lists the tests that look unable to fail. |
+| `test_web_screen.py` | The drawn website: nothing runs off a phone, controls fit a thumb, the words follow the writing guide. |
+| `test_tools.sh`, `test_apple.sh` | Every `tools/test_*.py` in one command; the Apple unit tests on the Mac itself, no simulator. |
 | `test_workflow_health.py`, `test_workflow_health_gate.py` | The auditor never goes blind to a failure, and never cries wolf. |
 | `test_reel_kit.py` | Cuts land in pauses, segments keep audio exactly as long as video, a lost audio track and text in the app's bands are refused, and "could not check" a caption is never a pass. Skips without ffmpeg or Pillow. |
 | `test_pulse_collect.py`, `test_pulse_charts.mjs`, `test_pulse_render.mjs` | Pulse never draws a zero it did not read, and its charts mean what they show. |

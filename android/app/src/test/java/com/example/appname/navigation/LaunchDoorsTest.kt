@@ -11,6 +11,9 @@ class LaunchDoorsTest {
         LaunchDoors.EXTRA_DOOR_SECONDS to 180,
     )
 
+    // MEASURES (feature): in a store build no other app can open screens or silence the sound through the test doors
+    // IF RED (3): stop the release; the doors are for our own test runs only
+    // SEEN RED: android/app/src/main/java/com/example/appname/navigation/LaunchDoors.kt: `if (!debug) return LaunchDoors()` -> `if (false) return LaunchDoors()`
     @Test
     fun releaseBuildIgnoresEveryDoor() {
         assertEquals(LaunchDoors(), LaunchDoors.from(extras, debug = false))
