@@ -1,5 +1,5 @@
 {
-  "description": "Session brief, model guard, device guard, commit guard, and ship guard.",
+  "description": "Session brief, leftovers, and the model, device, wait, commit, and ship guards.",
   "hooks": {
     "SessionStart": [
       {
@@ -26,6 +26,19 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
+              "--start"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -36,6 +49,19 @@
             "command": "python3",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/brief.py",
+              "--end"
+            ],
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
               "--end"
             ],
             "timeout": 3
@@ -110,6 +136,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/wait_guard.py"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -140,6 +179,20 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
+              "--ran"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -152,6 +205,20 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/agent_guard.py",
               "--count"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
+              "--ran"
             ],
             "timeout": 10
           }
@@ -187,6 +254,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
+              "--agent-start"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SubagentStop": [
@@ -202,6 +282,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
+              "--agent-stop"
+            ],
+            "timeout": 15
+          }
+        ]
       }
     ],
     "ConfigChange": [
@@ -214,6 +307,21 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/ship_guard.py",
               "--settings"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
+              "--turn"
             ],
             "timeout": 5
           }

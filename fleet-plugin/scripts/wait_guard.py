@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""PreToolUse guard for Bash: every wait has a deadline.
+
+In a session somebody has open, Claude Code puts no time limit on a background command,
+and a foreground one that reaches its timeout moves to the background (tools reference,
+"Background commands"). So a wait that is never answered runs until the session ends.
+Denied, in the foreground or the background:
+
+  * a while/until loop that sleeps and has no counter, clock, or `timeout`;
+  * a loop, a sleep, or a `timeout` that can wait longer than LIMIT;
+  * a command that only ends when it is stopped (a dev server, `tail -f`, a watcher),
+    unless `timeout` ends it or the same command line stops it with `kill`.
+
+It reads what a command runs, not what it mentions, and a script it runs when that script
+is in a temporary folder, where agents write theirs. A loop it cannot measure is allowed.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common  # noqa: E402
+import device_guard as shell  # noqa: E402  the plugin's one shell reader
+
+LIMIT = 2 * 3600            # what Claude Code itself allows a background command in a session nobody watches
+UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
+OPENERS = {"while", "until", "for", "select"}
+COMPARE = {"-lt", "-le", "-gt", "-ge"}
+CLOCK = re.compile(r"\b(SECONDS|EPOCHSECONDS|EPOCHREALTIME)\b|__DATE__")
+NEXT_IS_COMMAND = shell.KEYWORDS | {"("}
+
+PACKAGE_RUNNERS = {"npm", "pnpm", "yarn", "bun", "npx", "bunx"}
+SERVERS = {"http-server", "live-server", "browser-sync", "uvicorn", "gunicorn", "hypercorn", "ngrok", "webpack-dev-server"}
+# program -> subcommands that serve until stopped
+SERVE_WORDS = {"wrangler": {"dev"}, "next": {"dev", "start"}, "astro": {"dev", "preview"}, "nuxt": {"dev"},
+               "jekyll": {"serve", "server", "s"}, "hugo": {"server", "serve"}, "flask": {"run"},
+               "rails": {"server", "s"}, "mkdocs": {"serve"}, "firebase": {"serve", "emulators:start"},
+               "supabase": {"functions serve"}, "netlify": {"dev"}, "vercel": {"dev"}, "expo": {"start"}}
+
+
+def seconds(word: str) -> float | None:
+    m = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)([smhd]?)", word or "")
+    return float(m[1]) * UNITS[m[2]] if m else float("inf") if word in ("infinity", "inf") else None
+
+
+def spoken(secs: float) -> str:
+    return "without end" if secs == float("inf") else f"{secs / 3600:.3g} hours"
+
+
+# ---------------------------------------------------------------- never-ending programs
+
+def endless(argv: list[str]) -> tuple[str, str] | None:
+    """("serves" or "watches", its name) for a program that ends only when stopped."""
+    prog, args = shell.program(argv)
+    words = [a for a in args if not a.startswith("-")]
+    if {"--help", "-h", "--version"} & set(args):
+        return None
+    if prog in PACKAGE_RUNNERS and words:
+        if words[0] in ("run", "exec", "x", "dlx"):
+            words = words[1:]
+        if prog in ("npx", "bunx") or (words and words[0] in SERVE_WORDS):
+            return endless(words + [a for a in args if a.startswith("-")]) if words else None
+        return ("serves", f"{prog} run {words[0]}") if words and re.fullmatch(r"(dev|serve|preview)(:\S+)?", words[0]) else None
+    if re.fullmatch(r"python[\d.]*", prog):
+        module = shell.values(args, "-m")
+        if module[:1] == ["http.server"]:
+            return "serves", "python3 -m http.server"
+        if words and os.path.basename(words[0]) == "devserve.py":
+            return "serves", "devserve.py"
+        if words[1:2] == ["runserver"]:
+            return "serves", "manage.py runserver"
+        return None
+    if prog == "devserve.py" or prog in SERVERS or (prog == "serve" and argv[0] == "serve"):
+        return "serves", prog
+    if prog in SERVE_WORDS and (words[:1] and words[0] in SERVE_WORDS[prog] or " ".join(words[:2]) in SERVE_WORDS[prog]):
+        return "serves", f"{prog} {words[0]}"
+    if prog == "wrangler" and words[:2] == ["pages", "dev"]:
+        return "serves", "wrangler pages dev"
+    if prog == "vite" and (not words or words[0] in ("dev", "serve", "preview")):
+        return "serves", "vite"
+    if prog == "php" and "-S" in args:
+        return "serves", "php -S"
+    if prog.lower() in shell.BROWSERS and any(a.startswith("--remote-debugging") for a in args):
+        return "serves", "a browser with a debugging port"
+    if prog == "tail" and any(re.fullmatch(r"-[a-zA-Z]*[fF]\d*|--follow(=.*)?|--retry", a) for a in args) \
+            and not any(a.startswith("--pid") for a in args):
+        return "watches", "tail -f"
+    if prog == "log" and words[:1] == ["stream"] and not shell.values(args, "--timeout"):
+        return "watches", "log stream"
+    if prog == "gh":
+        if words[:2] == ["run", "watch"] or (words[:2] == ["pr", "checks"] and "--watch" in args):
+            return "watches", " ".join(["gh", *words[:2]])
+        if words[:2] == ["event", "listen"] and not shell.values(args, "--timeout"):
+            return "watches", "gh event listen"
+    return None
+
+
+# ------------------------------------------------------------------------------- loops
+
+def spans(toks: list[str]) -> list[tuple[int, int]]:
+    """(first, last) token of each outermost loop."""
+    out, stack, command = [], [], True
+    for i, t in enumerate(toks):
+        if command and t in OPENERS:
+            stack.append(i)
+        elif command and t == "done" and stack:
+            start = stack.pop()
+            if not stack:
+                out.append((start, i))
+        command = t in NEXT_IS_COMMAND or (bool(t) and all(c in shell.PUNCT for c in t))
+    return out
+
+
+def measure(toks: list[str]) -> float | None:
+    """How long one loop can wait, in seconds: inf when nothing ends it but the thing it
+    waits for, 0 when it does not sleep, None when that cannot be read from the text."""
+    try:
+        body = toks.index("do", 1) + 1
+    except ValueError:
+        return None
+    inner, rest, at = [], [], 1
+    for a, b in spans(toks[1:-1]):
+        inner.append(measure(toks[1 + a:2 + b]))
+        rest += toks[at:1 + a]
+        at = 2 + b
+    rest += toks[at:-1]
+    naps, unknown = 0.0, None in inner
+    for i, t in enumerate(rest):
+        if t == "sleep" and (i == 0 or rest[i - 1] in NEXT_IS_COMMAND or all(c in shell.PUNCT for c in rest[i - 1])):
+            s = seconds(rest[i + 1]) if i + 1 < len(rest) else None
+            unknown |= s is None
+            naps += s or 0
+    naps += sum(x for x in inner if x)
+    if not naps and not unknown:
+        return 0
+    head = toks[:body - 1]
+    if toks[0] == "for":
+        turns = for_turns(head)
+        return None if turns is None or unknown else turns * naps
+    if toks[0] == "select" or "read" in head:
+        return None                          # ends with its input
+    # What the loop asks the outside world for is not a counter: `until [ $(…) -gt 0 ]`.
+    asked = {m[1] for t in toks if (m := re.fullmatch(r"(\w+)=.*__SUB__.*", t, re.S))}
+    text, counted, turns = " ".join(toks), False, None
+    if CLOCK.search(text):
+        limits = [int(b) for a, op, b in zip(toks, toks[1:], toks[2:])
+                  if op in COMPARE and re.search(r"SECONDS", a) and b.isdigit()]
+        return min(limits) if limits else None
+    for a, op, b in zip(toks, toks[1:], toks[2:]):
+        if op in COMPARE and "__SUB__" not in a + b and not {re.sub(r"\W", "", a), re.sub(r"\W", "", b)} & asked:
+            counted = True
+            turns = int(b) if b.isdigit() and turns is None else turns
+    steps = re.search(r"\w\s*(\+\+|--|\+=|-=)|(\+\+|--)\w|=\$ ?\(\(", text)
+    if not counted and steps and (re.search(r"[<>]", text) or {"=", "==", "-eq", "-ne"} & set(toks)):
+        counted = True
+    if not counted:
+        return float("inf")
+    return None if turns is None or unknown else turns * naps
+
+
+def for_turns(head: list[str]) -> float | None:
+    text = " ".join(head)
+    m = re.search(r"__SEQ_(\d+)_(\d+)__|\{(\d+)\.\.(\d+)\}", text)
+    if m:
+        a, b = (int(x) for x in m.groups() if x is not None)
+        return abs(b - a) + 1
+    if len(head) > 1 and head[1].startswith("("):          # for ((i = 0; i < N; i++))
+        parts = re.sub(r"\s+", "", text).split(";")
+        if len(parts) > 2 and not parts[1]:
+            return float("inf")
+        m = re.search(r"<\s*=?\s*(\d+)", text)
+        return int(m[1]) if m else None
+    if "in" in head[:3]:
+        words = [w for w in head[head.index("in") + 1:] if not all(c in shell.PUNCT for c in w)]
+        return None if any(re.search(r"[$*?\[]|__SUB__", w) for w in words) else len(words)
+    return None
+
+
+# ----------------------------------------------------------------------- the whole line
+
+def prepared(command: str) -> str:
+    command = command.replace("\\\n", " ")
+    command = re.sub(r"\$\(\s*seq\s+(\d+)\s*\)", r"__SEQ_1_\1__", command)
+    command = re.sub(r"\$\(\s*seq\s+(\d+)\s+(\d+)\s*\)", r"__SEQ_\1_\2__", command)
+    return re.sub(r"\$\(\s*date\s+[^()]*%s[^()]*\)|`date\s+[^`]*%s[^`]*`", "__DATE__", command)
+
+
+def deadline(words: list[str]) -> tuple[list[str], float | None]:
+    """The program under assignments, keywords, and wrappers, and the time limit they set."""
+    limit = None
+    while words:
+        name = os.path.basename(words[0])
+        if shell.ASSIGN.match(words[0]) or words[0] in shell.KEYWORDS:
+            words = words[1:]
+        elif name in ("timeout", "gtimeout"):
+            words = words[1:]
+            while words and words[0].startswith("-"):
+                words = words[2 if words[0] in ("-k", "-s", "--kill-after", "--signal") else 1:]
+            limit = seconds(words[0]) if words else None
+            limit = float("inf") if limit == 0 else -1 if limit is None else limit     # -1: a limit in a variable
+            words = words[1:]
+        elif name in shell.WRAPPERS and name != "xargs":
+            words = words[1:]
+            while words and (words[0].startswith("-") or shell.ASSIGN.match(words[0])):
+                words = words[2 if words[0] in shell.WRAPPER_VALUE_FLAGS else 1:]
+        elif shell.tool_runner(words):
+            words = shell.tool_runner(words)
+        elif name == "perl" and any(re.search(r"\balarm\b", w) for w in words[1:4]):
+            return words, -1
+        else:
+            break
+    return words, limit
+
+
+def temporary(path: str, cwd: str) -> Path | None:
+    p = Path(os.path.realpath(os.path.join(cwd or ".", os.path.expanduser(path))))
+    roots = {os.path.realpath(r) for r in ("/tmp", "/private/tmp", tempfile.gettempdir())}
+    try:
+        return p if any(str(p).startswith(r + os.sep) for r in roots) and p.is_file() and p.stat().st_size < 65536 else None
+    except OSError:
+        return None
+
+
+def problem(command: str, cwd: str = "", depth: int = 0) -> tuple[str, str] | None:
+    """("loop" | "long" | "serves" | "watches", what) for the first wait with no fair deadline."""
+    text, bodies = shell.heredocs(prepared(command))
+    text, nested = shell.scan(text)
+    runs = [shell.segments(opener) for opener, _ in bodies]
+    nested += [body for (_, body), segs in zip(bodies, runs)
+               if any((w := deadline(s)[0]) and os.path.basename(w[0]) in shell.SHELLS and deadline(s)[1] is None
+                      for s in segs)]
+    toks = shell.tokens(text)
+    for a, b in spans(toks):
+        wait = measure(toks[a:b + 1])
+        if wait == float("inf"):
+            return "loop", " ".join(toks[a:b + 1]).replace("\n", ";")[:90]
+        if wait and wait > LIMIT:
+            return "long", f"this loop can wait {spoken(wait)}"
+    segs = [deadline(s) for s in shell.segments(text)]
+    stops = any(w and (os.path.basename(w[0]) in ("pkill", "killall", "trap") or
+                       (os.path.basename(w[0]) == "kill" and "-0" not in w)) for w, _ in segs)
+    for words, limit in segs:
+        if not words:
+            continue
+        prog = os.path.basename(words[0])
+        runs_shell = prog in shell.SHELLS or prog == "eval"
+        never = endless(words)
+        if limit is not None:
+            if limit > LIMIT and (runs_shell or prog == "sleep" or (never and never[0] == "watches")):
+                return "long", f"`timeout` lets this wait {spoken(limit)}"
+            if limit != float("inf"):
+                continue                     # ended by its own deadline
+        if prog == "sleep" and len(words) > 1 and (seconds(words[1]) or 0) > LIMIT:
+            return "long", f"this sleeps {spoken(seconds(words[1]))}"
+        if never and not stops:
+            return never
+        if runs_shell:
+            code = next((words[k + 1] for k, w in enumerate(words[:-1]) if k and re.fullmatch(r"-[a-z]*c", w)), None)
+            if prog == "eval":
+                nested.append(" ".join(words[1:]))
+            elif code is not None:
+                nested.append(code)
+            elif script := next((w for w in words[1:] if not w.startswith("-")), None):
+                nested += read(script, cwd)
+        elif "/" in words[0]:
+            nested += [body for body in read(words[0], cwd) if re.match(r"#!.*\b(ba|z|da)?sh\b", body)]
+    if depth < 3:
+        for body in nested:
+            found = problem(body, cwd, depth + 1)
+            if found:
+                return found
+    return None
+
+
+def read(script: str, cwd: str) -> list[str]:
+    path = temporary(script, cwd)
+    return [path.read_text(errors="replace")] if path else []
+
+
+def limiter(secs: int) -> str:
+    """How this machine puts a deadline on a command."""
+    name = next((n for n in ("timeout", "gtimeout") if shutil.which(n)), None)
+    return f"{name} {secs}" if name else f"perl -e 'alarm shift; exec @ARGV' {secs}"
+
+
+def advice(kind: str, what: str) -> str:
+    after = "If the deadline passes, stop, and report what is pending instead of waiting again."
+    waits = (f"Bound it: `{limiter(1200)} bash -c '<the loop>'`, or `for i in $(seq 40); do <check> && break; sleep 30; done`. "
+             "For a pull request, `gh event listen --resource <its address> --event "
+             "com.github.pull_request.check_suite.status.changed.v1 --timeout 20m` waits without polling. "
+             f"The Monitor tool also ends by itself. {after}")
+    if kind == "loop":
+        return f"this loop has no deadline and runs until what it waits for happens, if ever: `{what}`. {waits}"
+    if kind == "long":
+        return f"{what}; the most is {spoken(LIMIT)}. {waits}"
+    if kind == "watches":
+        return f"`{what}` has no deadline. Start it with one: `{limiter(1200)} {what} ...`. {after}"
+    return (f"`{what}` runs until something stops it, and has outlived sessions by days. Start it with a deadline: "
+            f"`{limiter(3600)} {what} ...`, or stop it with `kill` in the same command line.")
+
+
+def main(data: dict) -> None:
+    if data.get("tool_name") != "Bash" or common.guards_off():
+        return
+    found = problem(str((data.get("tool_input") or {}).get("command") or ""), data.get("cwd") or "")
+    if found:
+        common.deny(f"Blocked by the fleet wait guard: {advice(*found)} {common.SWITCH}")
+
+
+if __name__ == "__main__":
+    common.run_guard("wait_guard", main)

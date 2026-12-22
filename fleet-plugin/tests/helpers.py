@@ -26,6 +26,7 @@ class Case(unittest.TestCase):
                     if not k.startswith(("CLAUDE", "GIT_", "FLEET_", "DEVICE_", "GH_", "GITHUB_"))}
         self.env.update(HOME=str(self.home), FLEET_STATE_DIR=str(self.state), DEVICE_LEASE_DIR=str(self.leases),
                         DEVICE_BENCH=str(self.tmp / "bench.json"), FLEET_SESSION_PID=str(os.getpid()),
+                        FLEET_ONLY_SESSIONS="none",       # never this machine's own leftovers
                         GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                         GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
                         GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")

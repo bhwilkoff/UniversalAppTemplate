@@ -2,7 +2,7 @@
   "name": "fleet",
   "displayName": "Fleet",
   "version": "1.0.0",
-  "description": "What must happen the same way in every repository: the session brief, fixed-model agents, and the model, device, commit, and ship guards.",
+  "description": "What must happen the same way in every repository: the session brief, fixed-model agents, cleanup of what sessions leave running, and the model, device, wait, commit, and ship guards.",
   "author": {
     "name": "Ben Wilkoff",
     "url": "https://learningischange.com"
