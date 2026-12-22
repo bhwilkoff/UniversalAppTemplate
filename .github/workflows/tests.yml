@@ -37,7 +37,14 @@ jobs:
         with:
           node-version: '22'
       - name: What the tools' tests need
-        run: pip install --quiet pyyaml pillow && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        # A package mirror sometimes stalls, so each try has a limit.
+        run: |
+          pip install --quiet pyyaml pillow
+          for try in 1 2 3; do
+            sudo timeout -k 5 90 apt-get update -qq && sudo timeout -k 5 120 apt-get install -y -qq --no-install-recommends ffmpeg && break
+            echo "try $try did not finish"
+          done
+          command -v ffmpeg
       - run: bash tools/test_web.sh
       - run: bash tools/test_tools.sh
 
