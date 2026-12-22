@@ -102,7 +102,8 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: .
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          # A pull request is checked out merged; its first parent is the base as it is now.
+          BASE: HEAD^1
         run: python3 tools/testproof.py prove --base "$BASE" --runner "sh android/gradlew"
 
       - name: Keep the debug APK with this run
