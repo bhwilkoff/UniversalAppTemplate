@@ -22,10 +22,11 @@
  *   TV_BASE    a base URL; ?tv=1 is appended. Honoured because it is the obvious
  *              guess, and getting it wrong is SILENT: the tool happily measures
  *              PRODUCTION while you believe you are testing your edit.
- *   TV_PORT    the DevTools port        TV_CHROME  the Chrome binary
+ *   TV_PORT    the DevTools port        TV_CHROME  the Chrome binary (default: the
+ *              agent's own, from tools/agentweb.py; never the owner's Chrome)
  *   TV_OUT     output directory (default build/qa/tv-glass-<date>/<tool>-<epoch>)
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,8 +67,14 @@ export function outDir(tool) {
   return dir;
 }
 
-const CHROME = process.env.TV_CHROME
-  || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+/** Ask tools/agentweb.py, the one place that knows the agent's browser. */
+function agentweb(question) {
+  const env = { ...process.env, ...(process.env.TV_CHROME && { AGENT_CHROME: process.env.TV_CHROME }) };
+  try {
+    return execFileSync("python3", [path.join(ROOT, "tools", "agentweb.py"), question],
+                        { env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+  } catch { process.exit(1); }     // it has said why, and how to install the browser
+}
 
 /**
  * Start a fresh headless Chrome and attach to its page. Returns a session:
@@ -97,14 +104,15 @@ export async function openTv(tool, { defaultPort = 9230 } = {}) {
     }
   } catch { /* nothing listening — good */ }
 
-  if (!fs.existsSync(CHROME)) {
-    console.log(`FAIL  no Chrome at ${CHROME} (set TV_CHROME)`);
-    process.exit(1);
-  }
-
-  const chrome = spawn(CHROME, [
+  const chrome = spawn(agentweb("path"), [
     "--headless=new",
+    "--mute-audio",
+    "--use-mock-keychain", "--password-store=basic",   // no keychain dialog
+    // Chrome exits when this pipe closes, which the kernel does even on kill -9.
+    "--remote-debugging-pipe",
     `--remote-debugging-port=${PORT}`,
+    // Offline until the owner has let this browser through their firewall.
+    ...agentweb("network-flags").split("\n").filter(Boolean),
     "--window-size=1920,1080",
     "--force-device-scale-factor=1",
     "--hide-scrollbars",
@@ -114,7 +122,8 @@ export async function openTv(tool, { defaultPort = 9230 } = {}) {
     // reports the OLD layout as the current one.
     `--user-data-dir=${path.join(out, "profile-" + process.pid)}`,
     "about:blank",
-  ], { stdio: ["ignore", "ignore", "pipe"] });
+  ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  for (const end of [chrome.stdio[3], chrome.stdio[4]]) end.on("error", () => {});   // it is exiting
 
   let closed = false;
   const close = () => {

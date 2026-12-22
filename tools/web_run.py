@@ -9,8 +9,9 @@ clip detector reads the narrow frame, which is where clipping actually happens.
     python3 tools/web_run.py --only home,item
     python3 tools/web_run.py --base https://example.com       # a deployed site
 
-No device lease: the browser is a private headless instance with its own profile,
-so nothing here is shared with another session.
+The browser is the agent's own (tools/agentweb.py): headless, its own profile, and
+never the owner's Chrome. It takes a mac-browser lease by itself, and exits 75
+(skipped, not passed) when the Mac is too busy to give it a turn.
 
 The capture waits for the PAGE, not for a clock. It used to be
 `--virtual-time-budget=9000 --screenshot`, which shoots when virtual time runs
@@ -26,22 +27,18 @@ from app_config import *  # app identity + calibrated thresholds
 
 import argparse
 import base64
-import json
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 import time
-import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agentweb  # noqa: E402
 from devharness import Grader, ocr, qa_dir  # noqa: E402
 from webdrive import WS  # noqa: E402
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME = agentweb.find()  # app-specific checks read this name
 # The local dev server by default: a sweep of production while you believe you are
 # testing your edit is a silent wrong answer. Pass --base for a deployed site.
 BASE = WEB_URL
@@ -109,40 +106,13 @@ class CDP(WS):
 
 
 def _launch(profile):
-    """Headless Chrome on a fresh profile. Port 0 lets Chrome pick a free port and
-    write it to DevToolsActivePort, so two sweeps can never collide on one."""
-    proc = subprocess.Popen(
-        [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio",
-         "--no-first-run", "--no-default-browser-check",
-         "--disable-features=Translate,MediaRouter",
-         "--remote-debugging-port=0", f"--user-data-dir={profile}", "about:blank"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    port_file = Path(profile) / "DevToolsActivePort"
-    deadline = time.time() + 20
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"Chrome exited at launch (rc={proc.returncode})")
-        try:
-            port = int(port_file.read_text().split()[0])
-            pages = json.loads(urllib.request.urlopen(
-                f"http://127.0.0.1:{port}/json/list", timeout=3).read())
-            page = next((p for p in pages if p.get("type") == "page"), None)
-            if page:
-                return proc, page["webSocketDebuggerUrl"]
-        except (OSError, ValueError, IndexError):
-            pass
-        time.sleep(0.1)
-    _kill(proc)
-    raise RuntimeError("Chrome never exposed a debuggable page")
+    """The agent's own headless browser (never the owner's Chrome) on a fresh profile."""
+    proc = agentweb.spawn(profile)
+    return proc, agentweb.page_url(proc)
 
 
 def _kill(proc):
-    proc.terminate()
-    try:
-        proc.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=5)
+    agentweb.stop(proc)
 
 
 def shoot(url, w, h, path, ready_rx, deadline_s=READY_DEADLINE_S):
@@ -156,7 +126,7 @@ def shoot(url, w, h, path, ready_rx, deadline_s=READY_DEADLINE_S):
     rec = {"ok": False, "ready_ms": None, "timed_out": False, "failed_loads": []}
     # A fresh profile per shot, so no route inherits another's service worker or
     # storage; removed every time, whatever happened.
-    profile = tempfile.mkdtemp(prefix="web_run-")
+    profile = agentweb.temp_profile()
     proc = None
     try:
         proc, ws_url = _launch(profile)
@@ -203,8 +173,7 @@ def shoot(url, w, h, path, ready_rx, deadline_s=READY_DEADLINE_S):
         rec["error"] = f"{type(e).__name__}: {e}"
     finally:
         if proc:
-            _kill(proc)
-        shutil.rmtree(profile, ignore_errors=True)
+            _kill(proc)                      # and its profile
     return rec
 
 

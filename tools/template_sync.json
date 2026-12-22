@@ -66,9 +66,9 @@
         "why": "Generic device, TV, test, and CI tools, updated where an app already holds one. Left out: anything that names an app, a store, a signing key, a secret, or the design tokens, because every app edits those."
       },
       {
-        "patterns": ["tools/test_us_english.py", "tools/gh_retry.sh", "tools/gh_dispatch.sh", "tools/sqlite_publish_guard.py", "tools/throttled_range_server.py"],
+        "patterns": ["tools/test_us_english.py", "tools/gh_retry.sh", "tools/gh_dispatch.sh", "tools/sqlite_publish_guard.py", "tools/throttled_range_server.py", "tools/agentweb.py", "tools/devlease.py"],
         "add_missing": true,
-        "why": "Small tools every app can use and that name nothing of its own; the only tools that are added to an app that lacks them."
+        "why": "Small tools every app can use and that name nothing of its own; the only tools that are added to an app that lacks them. The synced browser scripts import agentweb.py, which imports devlease.py."
       },
       {
         "patterns": [".claude/skills/ui-ux-pro-max/**", ".claude/skills/frontend-design/**", ".claude/skills/killer-ui/**", ".claude/skills/OUTSIDE-SKILLS.json", "docs/maintaining/OUTSIDE-SKILLS.md"],
@@ -112,6 +112,10 @@
       {
         "patterns": [".well-known/**", "LICENSE"],
         "why": "Domain identity and the app's own license."
+      },
+      {
+        "patterns": ["fleet-plugin/**"],
+        "why": "The source of the fleet plugin; it reaches every repository through the plugin marketplace, never as a copy."
       },
       {
         "patterns": ["docs/research/**"],

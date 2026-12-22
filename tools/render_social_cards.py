@@ -20,14 +20,14 @@ Headless Chrome, because the masters use the campaign's real webfonts
 
 import pathlib
 import re
-import subprocess
 import sys
-import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import agentweb  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "branding" / "social"
 OUT = ROOT / "assets" / "social"
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 FORMATS = {
     "square": (1080, 1080),
@@ -60,38 +60,13 @@ def formats_for(master):
     return names
 
 
-def render(master, fmt, size, out_path):
-    w, h = size
-    before = out_path.stat().st_mtime if out_path.exists() else 0
-    with tempfile.TemporaryDirectory() as profile:
-        proc = subprocess.Popen(
-            [
-                CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                f"--user-data-dir={profile}",
-                f"--window-size={w},{h}",
-                "--force-device-scale-factor=1",
-                # Webfonts must finish loading before the shot; the default
-                # virtual-time budget fires early and ships Georgia.
-                "--virtual-time-budget=9000",
-                f"--screenshot={out_path}",
-                f"{master.as_uri()}?format={fmt}",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        # Chrome writes the PNG and then routinely fails to exit headless.
-        try:
-            proc.wait(timeout=60)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-    if not out_path.exists() or out_path.stat().st_mtime == before:
-        sys.exit(f"Chrome produced no screenshot for {out_path.name}")
+def render(page, master, fmt, size, out_path):
+    page.size(*size)
+    page.goto(f"{master.as_uri()}?format={fmt}")     # returns once its webfonts are in
+    page.shot(out_path)
 
 
 def main(argv):
-    if not pathlib.Path(CHROME).exists():
-        sys.exit(f"Chrome not found at {CHROME}")
     if not SRC.is_dir():
         sys.exit(f"missing {SRC.relative_to(ROOT)}")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -103,12 +78,13 @@ def main(argv):
         if not masters:
             sys.exit(f"no master matches {', '.join(sorted(wanted))}")
 
-    for master in masters:
-        for fmt in formats_for(master):
-            size = FORMATS[fmt]
-            out_path = OUT / f"{master.stem}-{fmt}.png"
-            render(master, fmt, size, out_path)
-            print(f"  wrote assets/social/{out_path.name}  {size[0]}x{size[1]}")
+    with agentweb.open_page() as page:
+        for master in masters:
+            for fmt in formats_for(master):
+                size = FORMATS[fmt]
+                out_path = OUT / f"{master.stem}-{fmt}.png"
+                render(page, master, fmt, size, out_path)
+                print(f"  wrote assets/social/{out_path.name}  {size[0]}x{size[1]}")
     return 0
 
 

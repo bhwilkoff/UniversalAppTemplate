@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds macwin_src once per version of the source, then runs it. See macwin_src/main.swift.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)/macwin_src
+home=${MACWIN_DIR:-$HOME/.cache/agent-mac}
+bin=$home/macwin-$(cat "$here/main.swift" "$here/rules.swift" | shasum | cut -c1-12)
+if [ ! -x "$bin" ]; then
+  mkdir -p "$home"
+  swiftc -O "$here/main.swift" "$here/rules.swift" -o "$bin.$$"
+  mv "$bin.$$" "$bin"      # whole or not at all
+fi
+exec "$bin" "$@"

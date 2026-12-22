@@ -25,12 +25,13 @@ it does instead:
   and writes starts.json (each clip's start in the final video) for gate.py
   and a 1 fps contact sheet.
 
-Needs ffmpeg/ffprobe and Google Chrome (to render cards and captions).
+Needs ffmpeg/ffprobe and agentweb.py (to render cards and captions in the agent's
+own headless browser, never the owner's Chrome). It is in the template's tools/ and
+in the fleet plugin; set AGENTWEB to its path if it is somewhere else.
 See storyboard.example.json for every field.
 """
-import html, json, os, re, subprocess, sys
+import glob, html, json, os, re, subprocess, sys
 
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 W, H, CAP = 1920, 1080, 150
 BOX = H - CAP
 FPS = 30
@@ -43,6 +44,14 @@ def run(args):
     r = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if r.returncode:
         sys.exit('failed: ' + ' '.join(args[:6]) + '\n' + r.stderr[-1500:])
+
+
+def agentweb():
+    here, home = os.path.dirname(os.path.abspath(__file__)), os.path.expanduser('~')
+    places = [os.environ.get('AGENTWEB', ''), 'tools/agentweb.py', os.path.join(here, '../../../../tools/agentweb.py'),
+              *sorted(glob.glob(home + '/.claude/plugins/cache/*/fleet/*/scripts/mac/agentweb.py'), reverse=True)]
+    found = next((os.path.abspath(p) for p in places if p and os.path.isfile(p)), None)
+    return found or sys.exit('agentweb.py not found: copy it from the template\'s tools/, or set AGENTWEB')
 
 
 def duration(path):
@@ -138,9 +147,9 @@ class Build:
                 f'height:{h}px;color:#fff;font-family:{self.font},system-ui,sans-serif}}{css}</style>{body_html}')
         f = os.path.join(self.work, name + '.html')
         open(f, 'w').write(page)
-        run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--window-size={w},{h}',
-             '--virtual-time-budget=4000', f'--screenshot={os.path.join(self.work, name + ".png")}', 'file://' + f])
-        return os.path.join(self.work, name + '.png')
+        png = os.path.join(self.work, name + '.png')
+        run([sys.executable, agentweb(), 'file://' + os.path.abspath(f), f'size:{w}x{h}', 'shot:' + png])
+        return png
 
     def caption(self, name, kicker, text):
         css = (f'body{{background:{self.band}}}main{{box-sizing:border-box;height:{CAP}px;padding:22px 80px;display:flex;'
