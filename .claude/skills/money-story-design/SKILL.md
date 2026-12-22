@@ -1,9 +1,13 @@
 ---
 name: money-story-design
-description: "Use when designing how people look at, write about, and share their own spending: a ledger, a purchase detail, memos or notes on transactions, budgets, categories, values or tags, monthly reviews, photos attached to purchases, sharing a money story, or an AI assistant that talks about someone's money. Carries CentMemo's frame (every purchase is a moment in a life; the person writes its memo), the unexamined queue as home, values the person names, story views, attachments by reference, opt-in sharing, and the anti-patterns that make money apps shaming or passive (scores, streaks, red numbers, AI-written summaries, auto-categorized 'insights'). Triggers on spending, budget, transactions list, ledger, memo, money story, values, categories, monthly review, receipts, attach photo to purchase, financial wellness, 'insights', money journal."
+description: "Use when designing how people view, write about and share their own spending. Triggers: spending, budget, transaction list, ledger, memo, money story, categories, monthly review, receipts, financial wellness, \"insights\", money journal."
 ---
 
 # Money story design
+
+## What this covers
+
+Use when designing how people look at, write about, and share their own spending: a ledger, a purchase detail, memos or notes on transactions, budgets, categories, values or tags, monthly reviews, photos attached to purchases, sharing a money story, or an AI assistant that talks about someone's money. Carries CentMemo's frame (every purchase is a moment in a life; the person writes its memo), the unexamined queue as home, values the person names, story views, attachments by reference, opt-in sharing, and the anti-patterns that make money apps shaming or passive (scores, streaks, red numbers, AI-written summaries, auto-categorized 'insights'). Triggers on spending, budget, transactions list, ledger, memo, money story, values, categories, monthly review, receipts, attach photo to purchase, financial wellness, 'insights', money journal.
 
 From CentMemo, in the owner's words: "Each purchase made on the apple
 card was done with intention. It is a marker of something that happened

@@ -1,9 +1,13 @@
 ---
 name: learning-orientation-design
-description: "Use before implementing any new feature, and when starting a new app. The test is whether it is human-shaped: it serves human learning and growth, not replacement. First three questions of the idea (should it exist, who does it touch including people outside the screen, what will people learn or stop learning), then four questions: Does it deepen understanding? Invite participation? Support human agency? Pass the clarity-over-cleverness check? Features that fail these tests get refactored or rejected at proposal stage, not after shipping. Triggers on new feature proposal, building a tool, \"should we add X?\", AI feature, automation, learning product, AI-written copy, generated lists, MCP/feed surfaces in the app."
+description: "Use before implementing any new feature or starting a new app, to test that it is human-shaped. Triggers: new feature proposal, building a tool, \"should we add X?\", AI feature, automation, learning product, AI-written copy, generated lists, MCP or feed surfaces."
 ---
 
 # Learning-Orientation Feature Design
+
+## What this covers
+
+Use before implementing any new feature, and when starting a new app. The test is whether it is human-shaped: it serves human learning and growth, not replacement. First three questions of the idea (should it exist, who does it touch including people outside the screen, what will people learn or stop learning), then four questions: Does it deepen understanding? Invite participation? Support human agency? Pass the clarity-over-cleverness check? Features that fail these tests get refactored or rejected at proposal stage, not after shipping. Triggers on new feature proposal, building a tool, "should we add X?", AI feature, automation, learning product, AI-written copy, generated lists, MCP/feed surfaces in the app.
 
 ## The "why" frame
 

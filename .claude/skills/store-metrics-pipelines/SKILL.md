@@ -1,9 +1,13 @@
 ---
 name: store-metrics-pipelines
-description: Read downloads, installs, active devices, ratings, reviews and crash clusters out of App Store Connect, Google Play, the Amazon Appstore and Roku, plus Google Search Console and Cloud Monitoring. Use when wiring store analytics into a dashboard or report, when a store API returns 403/406/400/invalid_scope, when a platform reads zero or an export looks "broken", or when someone says a store "has no API" for the numbers they need.
+description: "Use when reading downloads, installs, ratings, reviews or crashes from app stores or Search Console. Triggers: store analytics, App Store Connect or Play reports, 403/406/invalid_scope, a platform reads zero, \"the store has no API\"."
 ---
 
 # Getting the numbers out of the stores
+
+## What this covers
+
+Read downloads, installs, active devices, ratings, reviews and crash clusters out of App Store Connect, Google Play, the Amazon Appstore and Roku, plus Google Search Console and Cloud Monitoring. Use when wiring store analytics into a dashboard or report, when a store API returns 403/406/400/invalid_scope, when a platform reads zero or an export looks "broken", or when someone says a store "has no API" for the numbers they need.
 
 Every store exposes its data differently and **none of them the way you would
 guess**. Each entry below cost a debugging round; the traps matter more than the

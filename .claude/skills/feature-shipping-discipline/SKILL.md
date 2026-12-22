@@ -1,9 +1,13 @@
 ---
 name: feature-shipping-discipline
-description: Use as the end-to-end workflow for shipping any feature change. The sequence is read docs → propose with rule quote → build → validate (sim/test/build-verify) → bump version → commit message quotes user request → push (only on explicit authorization). Each step prevents a specific failure mode. Triggers on "ship a feature", "implement X", end-to-end workflow, before committing.
+description: "Use when shipping any feature change, end to end, from reading docs to commit and push. Triggers: \"ship a feature\", \"implement X\", end-to-end workflow, before committing, version bump."
 ---
 
 # Feature Shipping Discipline
+
+## What this covers
+
+Use as the end-to-end workflow for shipping any feature change. The sequence is read docs → propose with rule quote → build → validate (sim/test/build-verify) → bump version → commit message quotes user request → push (only on explicit authorization). Each step prevents a specific failure mode. Triggers on "ship a feature", "implement X", end-to-end workflow, before committing.
 
 ## The sequence
 

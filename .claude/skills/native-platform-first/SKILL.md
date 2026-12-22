@@ -1,9 +1,13 @@
 ---
 name: native-platform-first
-description: Use before building any custom UI component, animation, gesture, modal, dropdown, or interaction. The rule is exhaust the native platform APIs first — built-in iOS/tvOS/web/Android/macOS APIs before custom code. Maintenance cost of custom compounds every OS update; the platform's primitives are designed for the affordances users already understand. Triggers on custom widget, build a [dropdown/modal/menu], "I'll write a", reaching for a custom implementation.
+description: "Use before building any custom UI component, animation, gesture, modal, dropdown or interaction. Triggers: custom widget, build a dropdown/modal/menu, \"I'll write a\", reaching for a custom implementation."
 ---
 
 # Native Platform First
+
+## What this covers
+
+Use before building any custom UI component, animation, gesture, modal, dropdown, or interaction. The rule is exhaust the native platform APIs first — built-in iOS/tvOS/web/Android/macOS APIs before custom code. Maintenance cost of custom compounds every OS update; the platform's primitives are designed for the affordances users already understand. Triggers on custom widget, build a [dropdown/modal/menu], "I'll write a", reaching for a custom implementation.
 
 ## The principle
 

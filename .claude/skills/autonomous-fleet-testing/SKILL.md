@@ -1,9 +1,13 @@
 ---
 name: autonomous-fleet-testing
-description: "Build, extend or run automation that drives REAL devices (iOS, iPadOS, tvOS, macOS, Android, Google TV, Fire TV, Roku, web TV, Windows, web) and grades the app from the screen rather than its own logs. Invoke when setting up a device bench (bench.json, roles, app_config.py), writing a runner or scenario, adding launch doors, when a suite passes while the product is visibly broken, when a check might be blind, when a verdict is flaky, when a surface cannot be reached, or when calibrating OCR thresholds. Carries the doctrine, the bench roles, leave-as-found, and the verdict rules (determinism, instrument-fault taxonomy, skip is not pass, see it fail)."
+description: "Use when building or running automation that drives real devices and grades the app from the screen. Triggers: device bench, bench.json, runner or scenario, launch doors, suite passes but app is broken, flaky verdict, blind check, OCR threshold."
 ---
 
 # Autonomous testing across a fleet of real devices
+
+## What this covers
+
+Build, extend or run automation that drives REAL devices (iOS, iPadOS, tvOS, macOS, Android, Google TV, Fire TV, Roku, web TV, Windows, web) and grades the app from the screen rather than its own logs. Invoke when setting up a device bench (bench.json, roles, app_config.py), writing a runner or scenario, adding launch doors, when a suite passes while the product is visibly broken, when a check might be blind, when a verdict is flaky, when a surface cannot be reached, or when calibrating OCR thresholds. Carries the doctrine, the bench roles, leave-as-found, and the verdict rules (determinism, instrument-fault taxonomy, skip is not pass, see it fail).
 
 **Read the runbook before planning device work.** The method is
 `docs/AUTONOMOUS-FLEET-TESTING.md` (section numbers below refer to it). The

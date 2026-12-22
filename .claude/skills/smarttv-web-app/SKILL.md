@@ -1,9 +1,13 @@
 ---
 name: smarttv-web-app
-description: REFERENCE IMPLEMENTATION (Archive Watch) behind the generic `smart-tv-platform-expansion` skill — consult AFTER it, for the worked example. Smart-TV web patterns for Archive Watch's LG webOS / Samsung Tizen / VIDAA build — the additive tv.js+tv.css layer over the vanilla PWA (never a fork, no React so Norigin is out), the vanilla spatial-navigation engine and its misalignment-weight scoring, per-platform key/lifecycle/packaging shims only, Magic Remote pointer coexistence, .ipk/.wgt packaging from the shared root files, and the Node DOM-shim verification. Invoke before building or changing ANY web-TV surface, focus behavior, remote-key handling, or TV packaging.
+description: "Use after smart-tv-platform-expansion when changing a web-TV build for LG webOS, Samsung Tizen or VIDAA. Triggers: tv.js, tv.css, spatial navigation, remote keys, Magic Remote, .ipk or .wgt packaging, web-TV focus."
 ---
 
 # Smart-TV web app — focus, remotes, packaging
+
+## What this covers
+
+REFERENCE IMPLEMENTATION (Archive Watch) behind the generic `smart-tv-platform-expansion` skill — consult AFTER it, for the worked example. Smart-TV web patterns for Archive Watch's LG webOS / Samsung Tizen / VIDAA build — the additive tv.js+tv.css layer over the vanilla PWA (never a fork, no React so Norigin is out), the vanilla spatial-navigation engine and its misalignment-weight scoring, per-platform key/lifecycle/packaging shims only, Magic Remote pointer coexistence, .ipk/.wgt packaging from the shared root files, and the Node DOM-shim verification. Invoke before building or changing ANY web-TV surface, focus behavior, remote-key handling, or TV packaging.
 
 Binding spec: `docs/templates/TV-DESIGN-template.md (copy to docs/TV-DESIGN.md when adopted)` §7. Strategy: **Decision 047**.
 Backlog: `docs/templates/TV-PLATFORM-BACKLOG-template.md` Phase 3.

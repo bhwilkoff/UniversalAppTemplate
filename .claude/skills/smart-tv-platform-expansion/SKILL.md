@@ -1,9 +1,13 @@
 ---
 name: smart-tv-platform-expansion
-description: Take an existing app to the living room — Android TV / Google TV / Fire TV, Samsung Tizen, LG webOS, VIDAA, Roku, and the Cast/AirPlay routes. Covers the four-runtime-families map (two builds reach five stores), the ten-foot focus contract, the platform compliance gates that actually bite (TV-ML/MT/LB/BN/PS/G6/G1, TV-NP), the vanilla spatial-navigation engine for web-TV, per-platform key/lifecycle/packaging shims, store economics and the owner-gated steps, the verification recipes (low-RAM headless TV emulator, no-cache dev server, in-browser acceptance suite), and capability tiers for one listing spanning a decade of hardware (named capabilities, gate the affordance, never a silently missing button). Triggers on Android TV, Google TV, Fire TV, leanback, Tizen, webOS, VIDAA, Roku, BrightScript, SceneGraph, Chromecast, Cast receiver, AirPlay, smart TV, 10-foot UI, D-pad, remote control, TV app store, legacy tier, old Roku, capability tier.
+description: "Use when taking an existing app to the living room on any TV platform. Triggers: Android TV, Google TV, Fire TV, Tizen, webOS, VIDAA, Roku, Chromecast, Cast receiver, AirPlay, leanback, D-pad, 10-foot UI, TV app store."
 ---
 
 # Smart-TV platform expansion
+
+## What this covers
+
+Take an existing app to the living room — Android TV / Google TV / Fire TV, Samsung Tizen, LG webOS, VIDAA, Roku, and the Cast/AirPlay routes. Covers the four-runtime-families map (two builds reach five stores), the ten-foot focus contract, the platform compliance gates that actually bite (TV-ML/MT/LB/BN/PS/G6/G1, TV-NP), the vanilla spatial-navigation engine for web-TV, per-platform key/lifecycle/packaging shims, store economics and the owner-gated steps, the verification recipes (low-RAM headless TV emulator, no-cache dev server, in-browser acceptance suite), and capability tiers for one listing spanning a decade of hardware (named capabilities, gate the affordance, never a silently missing button). Triggers on Android TV, Google TV, Fire TV, leanback, Tizen, webOS, VIDAA, Roku, BrightScript, SceneGraph, Chromecast, Cast receiver, AirPlay, smart TV, 10-foot UI, D-pad, remote control, TV app store, legacy tier, old Roku, capability tier.
 
 Taking an app to TV. Written from shipping a real catalog app to Android TV and
 the web-TV family; every rule here cost something to learn.

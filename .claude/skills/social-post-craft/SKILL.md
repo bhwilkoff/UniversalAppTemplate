@@ -1,9 +1,13 @@
 ---
 name: social-post-craft
-description: Use when making social posts that a person will post by hand (feed images, carousels, Stories, Reels captions) for a campaign, a launch, an app or a cause, or when writing the posting plan a busy volunteer works from. Carries the one-list posting document, native posts over links, the line under a photo that asks or says something rather than describing it, nostalgia that carries the ask on the image, no repeated subjects, claims checked at the source, naming a thing in full the first time a cold reader meets it, whose mark goes on what (speech vs. identity), the organic vs. paid disclaimer, accessibility, and multi-format graphics rendered from one HTML master. Triggers on Instagram, Facebook post, carousel, Story, posting plan, content calendar, caption, alt text, hashtag, throwback post, nostalgia, yearbook, "what should we post", share card, social graphic, Facebook cover, link sticker.
+description: "Use when making social posts a person will publish by hand, or a posting plan for a volunteer. Triggers: Instagram, Facebook post, carousel, Story, posting plan, content calendar, caption, alt text, hashtag, throwback, \"what should we post\", share card."
 ---
 
 # Social Post Craft
+
+## What this covers
+
+Use when making social posts that a person will post by hand (feed images, carousels, Stories, Reels captions) for a campaign, a launch, an app or a cause, or when writing the posting plan a busy volunteer works from. Carries the one-list posting document, native posts over links, the line under a photo that asks or says something rather than describing it, nostalgia that carries the ask on the image, no repeated subjects, claims checked at the source, naming a thing in full the first time a cold reader meets it, whose mark goes on what (speech vs. identity), the organic vs. paid disclaimer, accessibility, and multi-format graphics rendered from one HTML master. Triggers on Instagram, Facebook post, carousel, Story, posting plan, content calendar, caption, alt text, hashtag, throwback post, nostalgia, yearbook, "what should we post", share card, social graphic, Facebook cover, link sticker.
 
 Learned running the social team for a volunteer school-funding campaign
 in 2026: a Facebook page with history, an Instagram account started from

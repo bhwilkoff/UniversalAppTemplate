@@ -1,0 +1,24 @@
+name: Skill descriptions
+
+on:
+  pull_request:
+    paths:
+      - '.claude/skills/**'
+      - 'tools/test_skill_descriptions.py'
+      - '.github/workflows/skill-descriptions.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.claude/skills/**'
+      - 'tools/test_skill_descriptions.py'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/test_skill_descriptions.py

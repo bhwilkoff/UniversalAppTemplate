@@ -1,9 +1,13 @@
 ---
 name: learner-experience-design
-description: Use when designing what a person sees once they are signed in, enrolled, or otherwise "in" (a home, dashboard, account page, header, or role-based view), and whenever an app serves learners and the people who teach them. Covers switching the home for members, ordering by what needs the person now, one page for several roles, empty states that teach, teacher "what needs me" lists, account pages for rare jobs, the signed-in header, moving a feature without breaking old links, and checking it as a real person at phone width. Triggers on dashboard, signed-in home, logged-in experience, member view, my account, student view, teacher view, roles, personalized home, "stop marketing to members".
+description: "Use when designing what a signed-in or enrolled person sees: home, dashboard, account page, header or role view. Triggers: signed-in home, member view, my account, student view, teacher view, roles, \"stop marketing to members\"."
 ---
 
 # Learner experience design
+
+## What this covers
+
+Use when designing what a person sees once they are signed in, enrolled, or otherwise "in" (a home, dashboard, account page, header, or role-based view), and whenever an app serves learners and the people who teach them. Covers switching the home for members, ordering by what needs the person now, one page for several roles, empty states that teach, teacher "what needs me" lists, account pages for rare jobs, the signed-in header, moving a feature without breaking old links, and checking it as a real person at phone width. Triggers on dashboard, signed-in home, logged-in experience, member view, my account, student view, teacher view, roles, personalized home, "stop marketing to members".
 
 People who have joined came to do something: learn, teach, build, answer.
 Once they are in, every screen is theirs, not the product's. This skill is

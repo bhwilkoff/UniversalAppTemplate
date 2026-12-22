@@ -1,9 +1,13 @@
 ---
 name: provenance-honest-market-data
-description: Use when an app displays prices, valuations, comps, or any market signal (collectibles, resale, tickets, real-estate comps, marketplace data), when the sold-data API you wanted doesn't exist or won't grant access, when matching third-party listings to your own catalog entities, or when building/auditing a price estimator. Carries the provenance contract (transacted vs asking vs derived — never conflated), the Listed Range honest fallback, vanish-inference for generating your own sold history from live-only listings, match-precision gates, estimator honesty floors, the three durable data layers (snapshots/events/audits), pattern-based auditing with CI regression gates, and the dead-affordance UI rule. Triggers on pricing, market value, comps, sold data, asking price, price estimate, valuations, listings, "what's it worth", vanish inference, price tracker, comp matching, market est.
+description: "Use when an app shows prices, valuations, comps or market signals, or matches listings to its catalog. Triggers: pricing, market value, sold data, asking price, price estimate, \"what's it worth\", vanish inference, price tracker."
 ---
 
 # Provenance-Honest Market Data
+
+## What this covers
+
+Use when an app displays prices, valuations, comps, or any market signal (collectibles, resale, tickets, real-estate comps, marketplace data), when the sold-data API you wanted doesn't exist or won't grant access, when matching third-party listings to your own catalog entities, or when building/auditing a price estimator. Carries the provenance contract (transacted vs asking vs derived — never conflated), the Listed Range honest fallback, vanish-inference for generating your own sold history from live-only listings, match-precision gates, estimator honesty floors, the three durable data layers (snapshots/events/audits), pattern-based auditing with CI regression gates, and the dead-affordance UI rule. Triggers on pricing, market value, comps, sold data, asking price, price estimate, valuations, listings, "what's it worth", vanish inference, price tracker, comp matching, market est.
 
 How to show users what things are worth without lying to them — and how
 to build the sold-history dataset you need when no API will sell it to

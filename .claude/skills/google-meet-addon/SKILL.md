@@ -1,9 +1,13 @@
 ---
 name: google-meet-addon
-description: "Use when building, testing, or debugging a Google Meet add-on (Meet Add-ons SDK: side panel + main stage, activities, frame-to-frame messages) or any web app meant to run inside Meet. Carries what was MEASURED in real calls, not what the docs imply: panel and stage share no storage and no sign-in, Storage Access is refused, the frames get no camera/mic/display-capture, a joiner opens only the frames startActivity names, the host closing the panel ends the activity for everyone, learners get no prompt to rejoin, Meet caches pages 10 minutes per top-site partition, the stage takes clicks and frames github.io apps, createCoDoingClient is refused, and the honest multi-profile test recipe (two tabs are not Meet). Also the Workspace Marketplace review (trademark rule, scope screencast) and fitting stage content to any screen. Triggers on Meet add-on, Google Meet, side panel, main stage, meet.addons.js, createAddonSession, startActivity, notifyMainStage, notifySidePanel, frameToFrameMessage, endActivity, Workspace Marketplace, co-doing, live classroom in Meet."
+description: "Use when building or debugging a Google Meet add-on or a web app that runs inside Meet. Triggers: Meet add-on, side panel, main stage, createAddonSession, startActivity, frameToFrameMessage, Workspace Marketplace, co-doing, classroom in Meet."
 ---
 
 # Google Meet add-on
+
+## What this covers
+
+Use when building, testing, or debugging a Google Meet add-on (Meet Add-ons SDK: side panel + main stage, activities, frame-to-frame messages) or any web app meant to run inside Meet. Carries what was MEASURED in real calls, not what the docs imply: panel and stage share no storage and no sign-in, Storage Access is refused, the frames get no camera/mic/display-capture, a joiner opens only the frames startActivity names, the host closing the panel ends the activity for everyone, learners get no prompt to rejoin, Meet caches pages 10 minutes per top-site partition, the stage takes clicks and frames github.io apps, createCoDoingClient is refused, and the honest multi-profile test recipe (two tabs are not Meet). Also the Workspace Marketplace review (trademark rule, scope screencast) and fitting stage content to any screen. Triggers on Meet add-on, Google Meet, side panel, main stage, meet.addons.js, createAddonSession, startActivity, notifyMainStage, notifySidePanel, frameToFrameMessage, endActivity, Workspace Marketplace, co-doing, live classroom in Meet.
 
 A Meet add-on is two web pages Meet frames for each person: a **side panel**
 (narrow, one per person) and a **main stage** (large, opened as an "activity"

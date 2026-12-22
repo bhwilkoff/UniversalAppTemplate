@@ -1,9 +1,13 @@
 ---
 name: zero-cost-hosted-backend
-description: "Use when an app needs SHARED user data — accounts, public profiles, cross-user features (shared collections, moderation, matching, social rows) — the case per-ecosystem-sync-islands explicitly does not cover. Carries the three-way split (hosted Postgres for auth + user data ONLY; catalog as static published artifacts; media on a zero-egress CDN), the one-worker-per-job serverless seam (API proxy, account deletion, media upload, push dispatcher with two transports), proxy cache-key discipline, RLS role gating, the single-field username rule with the two-layer banned-words gate, and UI-ahead-of-backend shipping. Also static-first adapters on one free Worker (D1 rooms, /live 302, stateless MCP, tallies). Triggers on Supabase, hosted backend, user accounts, public profiles, shared collections, moderation, RLS, Cloudflare Worker, API proxy, account deletion, avatar upload, push dispatcher, username, banned words, \"do we need a backend\", D1, rate limit, cron sweep."
+description: "Use when an app needs shared user data: accounts, profiles, shared collections, moderation or social features. Triggers: Supabase, hosted backend, RLS, Cloudflare Worker, D1, API proxy, account deletion, avatar upload, push, username, \"need a backend?\"."
 ---
 
 # Zero-cost hosted backend
+
+## What this covers
+
+Use when an app needs SHARED user data — accounts, public profiles, cross-user features (shared collections, moderation, matching, social rows) — the case per-ecosystem-sync-islands explicitly does not cover. Carries the three-way split (hosted Postgres for auth + user data ONLY; catalog as static published artifacts; media on a zero-egress CDN), the one-worker-per-job serverless seam (API proxy, account deletion, media upload, push dispatcher with two transports), proxy cache-key discipline, RLS role gating, the single-field username rule with the two-layer banned-words gate, and UI-ahead-of-backend shipping. Also static-first adapters on one free Worker (D1 rooms, /live 302, stateless MCP, tallies). Triggers on Supabase, hosted backend, user accounts, public profiles, shared collections, moderation, RLS, Cloudflare Worker, API proxy, account deletion, avatar upload, push dispatcher, username, banned words, "do we need a backend", D1, rate limit, cron sweep.
 
 How to run a multi-platform app with real shared user data on free
 tiers, without a server you administer. Distilled from a production

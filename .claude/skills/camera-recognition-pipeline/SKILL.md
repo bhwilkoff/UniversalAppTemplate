@@ -1,9 +1,13 @@
 ---
 name: camera-recognition-pipeline
-description: Use when building or debugging any feature that identifies physical objects with a live camera — trading cards, labels, tickets, book spines, receipts, product packaging. Carries the on-device-first rule, the silent-wrong-beats-all failure-mode principle (fingerprint primary / OCR confirm / guarded veto), confidence-AND-margin floors, cross-frame evidence aggregation, layered recovery paths instead of loosened thresholds, the desktop CLI mirror harness with byte-identical pixel parity, and the camera-layer gotchas (EXIF orientation, multi-camera contention, rectangle under-detection). Triggers on OCR, live scan, camera scan, Vision framework, VNRecognizeTextRequest, ML Kit text recognition, image fingerprint matching, embedding match, "scanner identifies the wrong item", "scan commits the wrong record", camera pipeline, scan queue.
+description: "Use when a live camera must identify physical objects such as cards, labels, tickets, books or receipts. Triggers: OCR, live or camera scan, Vision, VNRecognizeTextRequest, ML Kit, image fingerprint match, \"scanner gets the wrong item\", scan queue."
 ---
 
 # Camera Recognition Pipeline
+
+## What this covers
+
+Use when building or debugging any feature that identifies physical objects with a live camera — trading cards, labels, tickets, book spines, receipts, product packaging. Carries the on-device-first rule, the silent-wrong-beats-all failure-mode principle (fingerprint primary / OCR confirm / guarded veto), confidence-AND-margin floors, cross-frame evidence aggregation, layered recovery paths instead of loosened thresholds, the desktop CLI mirror harness with byte-identical pixel parity, and the camera-layer gotchas (EXIF orientation, multi-camera contention, rectangle under-detection). Triggers on OCR, live scan, camera scan, Vision framework, VNRecognizeTextRequest, ML Kit text recognition, image fingerprint matching, embedding match, "scanner identifies the wrong item", "scan commits the wrong record", camera pipeline, scan queue.
 
 How to identify physical objects from a live camera feed without ever
 silently committing the wrong answer. Distilled from a shipped scanner

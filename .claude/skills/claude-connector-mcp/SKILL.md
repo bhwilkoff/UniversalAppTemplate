@@ -1,9 +1,13 @@
 ---
 name: claude-connector-mcp
-description: "Use when an app should let a person's own Claude (claude.ai, Claude Duet, Cowork, Claude Code, Claude mobile) read their data in the app through a remote MCP server, and when preparing that server for Anthropic's Connectors Directory. Carries the house shape proven twice (Human Shaped, CentMemo): a Supabase Edge Function behind Supabase's OAuth 2.1 server, a static consent page on GitHub Pages, read-only tools that run as the person under row-level security, agent writes refused in SQL by the token's client_id claim; plus tool design (titles, readOnlyHint, sized structured results, untrusted text), the directory submission checklist, and the Duet test protocol for scheduled runs. Triggers on MCP server, connector, custom connector, Connectors Directory, Claude Duet, remote MCP, OAuth for Claude, consent page, readOnlyHint, 'let Claude read my app', agent access, DCR, CIMD, mcp-review."
+description: "Use when a person's own Claude should read their app data through a remote MCP server, or for directory review. Triggers: MCP server, custom connector, Connectors Directory, Claude Duet, OAuth for Claude, consent page, readOnlyHint, DCR, CIMD."
 ---
 
 # A Claude connector for your app
+
+## What this covers
+
+Use when an app should let a person's own Claude (claude.ai, Claude Duet, Cowork, Claude Code, Claude mobile) read their data in the app through a remote MCP server, and when preparing that server for Anthropic's Connectors Directory. Carries the house shape proven twice (Human Shaped, CentMemo): a Supabase Edge Function behind Supabase's OAuth 2.1 server, a static consent page on GitHub Pages, read-only tools that run as the person under row-level security, agent writes refused in SQL by the token's client_id claim; plus tool design (titles, readOnlyHint, sized structured results, untrusted text), the directory submission checklist, and the Duet test protocol for scheduled runs. Triggers on MCP server, connector, custom connector, Connectors Directory, Claude Duet, remote MCP, OAuth for Claude, consent page, readOnlyHint, 'let Claude read my app', agent access, DCR, CIMD, mcp-review.
 
 The goal: a person adds your app to their own Claude once, signs in as
 themselves, and Claude can read what they could read in the app, and

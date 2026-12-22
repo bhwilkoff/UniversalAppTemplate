@@ -1,9 +1,13 @@
 ---
 name: installed-app-oauth
-description: "Use when an installed app (iOS, iPadOS, macOS, tvOS, Android, or a TV) signs a person in to a third-party provider such as Google, YouTube, or Twitch, or when a sign-in button, token refresh, or redirect breaks. An installed app is a public client and holds no secret. Carries picking the flow the provider really offers a public client (code plus PKCE, else the Device Code Grant, never implicit), the redirect scheme as the bundle identifier, clients bound to their platform, proving request shapes against the real endpoints before credentials exist, persisting every refreshed token, a missing credential as a state with a sentence, and the public client id that carries a shared quota. Triggers on OAuth, PKCE, Device Code, device flow, ASWebAuthenticationSession, redirect URI, custom scheme, refresh token, sign in with Google, YouTube sign-in, Twitch sign-in, invalid_client, client id, public client."
+description: "Use when an installed or TV app signs someone in to Google, YouTube, Twitch or similar, or sign-in breaks. Triggers: OAuth, PKCE, device flow, ASWebAuthenticationSession, redirect URI, custom scheme, refresh token, invalid_client, public client."
 ---
 
 # OAuth from an installed app
+
+## What this covers
+
+Use when an installed app (iOS, iPadOS, macOS, tvOS, Android, or a TV) signs a person in to a third-party provider such as Google, YouTube, or Twitch, or when a sign-in button, token refresh, or redirect breaks. An installed app is a public client and holds no secret. Carries picking the flow the provider really offers a public client (code plus PKCE, else the Device Code Grant, never implicit), the redirect scheme as the bundle identifier, clients bound to their platform, proving request shapes against the real endpoints before credentials exist, persisting every refreshed token, a missing credential as a state with a sentence, and the public client id that carries a shared quota. Triggers on OAuth, PKCE, Device Code, device flow, ASWebAuthenticationSession, redirect URI, custom scheme, refresh token, sign in with Google, YouTube sign-in, Twitch sign-in, invalid_client, client id, public client.
 
 Production lessons from Archive Watch, signing in to YouTube and Twitch
 from iOS, macOS, tvOS, and Android (2026-09). An installed app is a

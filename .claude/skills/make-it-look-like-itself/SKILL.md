@@ -1,9 +1,13 @@
 ---
 name: make-it-look-like-itself
-description: "Use when an app built from this template still wears the template's look (its placeholder colors, type, and icon), when the builder says 'it looks like every other app', 'make it ours', 'give it a look', 'design the brand', 'pick colors/fonts/icon', or at the stage 03 'make it look like itself' step. Researches real references first, proposes three distinct directions drawn from the app's own why, lets the builder choose or mix, then applies the chosen look to every platform at once by changing design-tokens.json and running tools/design_tokens.mjs, while keeping each platform's native idiom. Also the answer to store rejections for look-alike apps."
+description: "Use when an app still wears the template's look and needs its own colors, type and icon. Triggers: \"it looks like every other app\", \"make it ours\", \"give it a look\", design the brand, pick colors/fonts/icon, look-alike store rejection."
 ---
 
 # Make it look like itself
+
+## What this covers
+
+Use when an app built from this template still wears the template's look (its placeholder colors, type, and icon), when the builder says 'it looks like every other app', 'make it ours', 'give it a look', 'design the brand', 'pick colors/fonts/icon', or at the stage 03 'make it look like itself' step. Researches real references first, proposes three distinct directions drawn from the app's own why, lets the builder choose or mix, then applies the chosen look to every platform at once by changing design-tokens.json and running tools/design_tokens.mjs, while keeping each platform's native idiom. Also the answer to store rejections for look-alike apps.
 
 Every app built from this template starts out looking like the template:
 a quiet slate on neutral gray, the system typeface, and an empty app

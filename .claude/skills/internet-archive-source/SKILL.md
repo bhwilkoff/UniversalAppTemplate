@@ -1,9 +1,13 @@
 ---
 name: internet-archive-source
-description: "Use when an app or pipeline reads archive.org (the Internet Archive): enumerating collections, fetching item metadata, picking a playable file, streaming audio or video, harvesting reviews/views/lists, or building a catalog from it. Carries what Archive Watch measured over six months and ~27,000 items, plus the 2026-10 audio-corpus measurements: scrape vs advancedsearch, throttled-is-not-empty, the main-host connection limit, honest User-Agent, upload date is not the work's date, item ids lie about content, private and history files, asynchronous derivatives, storage-node redirects and pinning, CORS facts, per-item vs per-file signals, and the archive's own collections as evidence. Triggers on archive.org, Internet Archive, advancedsearch, scrape API, /metadata, /download, storage node, ia_lib, archive_lib, pick_video, OTR, public-domain media source, 'nothing found' from archive.org."
+description: "Use when an app or pipeline reads archive.org, for metadata, files, streaming or catalog building. Triggers: Internet Archive, advancedsearch, scrape API, /metadata, /download, storage node, pick_video, OTR, public-domain media, \"nothing found\"."
 ---
 
 # Reading archive.org
+
+## What this covers
+
+Use when an app or pipeline reads archive.org (the Internet Archive): enumerating collections, fetching item metadata, picking a playable file, streaming audio or video, harvesting reviews/views/lists, or building a catalog from it. Carries what Archive Watch measured over six months and ~27,000 items, plus the 2026-10 audio-corpus measurements: scrape vs advancedsearch, throttled-is-not-empty, the main-host connection limit, honest User-Agent, upload date is not the work's date, item ids lie about content, private and history files, asynchronous derivatives, storage-node redirects and pinning, CORS facts, per-item vs per-file signals, and the archive's own collections as evidence. Triggers on archive.org, Internet Archive, advancedsearch, scrape API, /metadata, /download, storage node, ia_lib, archive_lib, pick_video, OTR, public-domain media source, 'nothing found' from archive.org.
 
 Archive Watch built its whole catalog from archive.org, and an audio
 sister app is about to do the same. archive.org is generous and free,

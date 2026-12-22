@@ -1,9 +1,13 @@
 ---
 name: tvos-platform-patterns
-description: Use before any tvOS UI / focus / layout / animation / image-pipeline / persistence work. Captures the load-bearing patterns that the generic SwiftUI / iOS skills do NOT cover — focus engine API decision tree, sidebar / hero / shelf / detail / search / playback recipes, ten-foot type & color rules, the writable-directory trap (Caches + App Group only; the simulator won't warn you), and the gotchas that cost real iteration time (`buttonStyle(.plain)` destroying focus, stacked-banner carousels trapping focus, `@Query` cascading "Cannot find X in scope" errors, defaultFocus vs. onAppear racing). Triggers on tvOS, Apple TV, Siri Remote, focus engine, hero carousel, shelf row, ten-foot UI, "the focus is wrong", focusable, defaultFocus, prefersDefaultFocus, focusSection, hoverEffect, .card button style, Top Shelf, NSUserActivity, AVPlayerViewController, ten-foot, 10ft, dark-first, 29pt.
+description: "Use before any tvOS UI, focus, layout, animation, image or persistence work. Triggers: Apple TV, Siri Remote, focus engine, \"the focus is wrong\", defaultFocus, focusSection, hero carousel, shelf row, .card style, Top Shelf, ten-foot UI."
 ---
 
 # tvOS Platform Patterns
+
+## What this covers
+
+Use before any tvOS UI / focus / layout / animation / image-pipeline / persistence work. Captures the load-bearing patterns that the generic SwiftUI / iOS skills do NOT cover — focus engine API decision tree, sidebar / hero / shelf / detail / search / playback recipes, ten-foot type & color rules, the writable-directory trap (Caches + App Group only; the simulator won't warn you), and the gotchas that cost real iteration time (`buttonStyle(.plain)` destroying focus, stacked-banner carousels trapping focus, `@Query` cascading "Cannot find X in scope" errors, defaultFocus vs. onAppear racing). Triggers on tvOS, Apple TV, Siri Remote, focus engine, hero carousel, shelf row, ten-foot UI, "the focus is wrong", focusable, defaultFocus, prefersDefaultFocus, focusSection, hoverEffect, .card button style, Top Shelf, NSUserActivity, AVPlayerViewController, ten-foot, 10ft, dark-first, 29pt.
 
 A compact reference for building tvOS 17+ apps. Captures the rules that don't fit anywhere else — most of the generic SwiftUI/iOS skill content applies on tvOS, but **focus, the Siri Remote, ten-foot typography, the image pipeline at 4K, persistence, and the sidebar/hero/shelf/detail/search/playback shape** are tvOS-specific and have to be learned the hard way otherwise.
 

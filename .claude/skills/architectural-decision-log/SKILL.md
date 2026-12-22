@@ -1,9 +1,13 @@
 ---
 name: architectural-decision-log
-description: Use when a project has a DECISIONS.md (or ADR log) capturing architecture choices. Write entries that explain the WHY behind a decision — not the WHAT (which the code already shows). Each entry should answer "what would the next developer get wrong if they didn't know this?" Lead with the decision, then **Why:** + **How to apply:** Triggers on DECISIONS.md, ADR, architecture decision record, decision log, why-did-we-do-this.
+description: "Use when a project keeps a DECISIONS.md or ADR log and a choice needs recording with its why. Triggers: DECISIONS.md, ADR, architecture decision record, decision log, why did we do this."
 ---
 
 # Architectural Decision Log Discipline
+
+## What this covers
+
+Use when a project has a DECISIONS.md (or ADR log) capturing architecture choices. Write entries that explain the WHY behind a decision — not the WHAT (which the code already shows). Each entry should answer "what would the next developer get wrong if they didn't know this?" Lead with the decision, then **Why:** + **How to apply:** Triggers on DECISIONS.md, ADR, architecture decision record, decision log, why-did-we-do-this.
 
 ## When to invoke
 
