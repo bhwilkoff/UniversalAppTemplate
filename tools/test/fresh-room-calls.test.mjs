@@ -88,19 +88,6 @@ test('the leader panel has no switch, always makes calls, and falls back to the 
   assert.equal(lib.SAVED_LINKS, 'The rooms used the saved links.');
 });
 
-test('open rooms make the calls on the press and show the paste box only when Google cannot', () => {
-  const src = read('assets/open-room.js');
-  assert.doesNotMatch(src, /meet\.new|Make a Meet link/);
-  assert.match(src, /B\.callsFor\(window\.MyDrive, n, /);
-  // The box starts hidden and opens only when Google cannot; its state
-  // outlives the card's redraws (open-room-relaunch.test.mjs drives it).
-  assert.match(src, /\{ open: false, text: '', said: '', busy: false, view: null, missed: false \}/);
-  assert.match(src, /v\.paste\.hidden = !st\.open/);
-  assert.match(src, /st\.open = true; st\.said = B \? B\.NO_CALLS/);
-  assert.match(read('room/index.html'), /breakouts-lib\.js\?v=[^"]+" defer><\/script>\s*<script src="\/assets\/open-room\.js/);
-  assert.equal(lib.NO_CALLS, 'Google could not make the calls. Paste a Meet link for each room.');
-});
-
 test('an open room\'s open tool sits in the one box the shared frame shows', () => {
   assert.match(read('assets/open-room.js'), /var box = el\('div', 'is-tool open-tool'\);[\s\S]{0,1200}\[tool\]\(box, line\)/);
   assert.match(read('assets/site.css'), /\[data-pane="tools"\]\[data-tool\] > :not\(\.p2-toolback\):not\(\.is-tool\)/);

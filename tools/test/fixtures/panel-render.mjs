@@ -29,7 +29,7 @@ const PROBE_FILE = opt('--probe', '');
 const PROBE = PROBE_FILE ? readFileSync(PROBE_FILE, 'utf8') : '';
 const DARK =(() => { const i = args.indexOf('--dark'); if (i < 0) return false; args.splice(i, 1); return true; })();
 const SCENES = args.length ? args : ['room:slides'];
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 
 // addon/index.html, with Supabase and Meet's SDK swapped for the stand-in.

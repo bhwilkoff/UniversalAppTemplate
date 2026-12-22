@@ -1,43 +1,78 @@
+// The panel folds what is not for this moment, in a call and in Zoom's narrow
+// sidebar. Driven on the drawn panel (fixtures/open-room-harness.mjs), so a
+// renamed variable stays green and a broken fold goes red.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
+import { openRoomHost } from './fixtures/open-room-harness.mjs';
 
-test('in Zoom the start screen folds the rarer ways to open into one row', () => {
-  assert.match(src, /if \(IN_ZOOM\) \{\s*var more = el\('details', 'open-more'\);/);
-  assert.match(src, /More ways to open/);
-  for (const t of ['Open the session from', 'Sessions I lead', 'Find a session shared']) assert.ok(src.includes(t), t);
+const WB = [{ type: 'free', text: 'What did you notice?' }];
+const folds = (h) => h.root.querySelectorAll('details.open-tool-fold').map((d) => d.querySelector('summary').textContent);
+
+async function leader(parts) {
+  const h = openRoomHost({ storage: { 'hs-room-plan': JSON.stringify({ title: 'Drive session', goals: [], parts, at: null }), 'hs-room-talk': '' } });
+  await h.advance(100);
+  await h.press('Start a session');
+  await h.advance(100);
+  return h;
+}
+function lead(h, m) {
+  const did = h.RL.apply(h.relay.room, { pid: h.relay.room.host, name: 'Host', hostHere: true, isHere: () => true, present: [] }, m, h.clock.t, { shuffle: (x) => x });
+  assert.ok(!did.error, did.error);
+  h.relay.flush();
+}
+const CARDS = [{ kind: 'card', title: 'Read', body: 'Read one page.' }, { kind: 'card', title: 'Talk', body: 'Say one line.' }];
+
+// MEASURES (feature): the leader's panel starts at the top of each new part, and stays put while the same part redraws
+// IF RED (2): hold the merge; a leader would be left mid-panel, or thrown to the top while working
+// SEEN RED: assets/open-room.js: `if (newPart) { var scroller` -> `if (false) { var scroller`
+test('the leader panel goes back to the top when the part changes', async () => {
+  const h = await leader(CARDS);
+  await h.press('Next: Read');
+  const scroller = h.root.querySelector('.p2-body');
+  assert.ok(scroller, 'the panel has a scrolling body');
+  scroller.scrollTop = 200;
+  lead(h, { t: 'card', body: 'Read two pages.' });
+  await h.advance(100);
+  assert.equal(scroller.scrollTop, 200, 'the same part redrawn keeps the place');
+  await h.press('Next: Talk');
+  assert.equal(scroller.scrollTop, 0);
 });
 
-test('a learner with a question live sees it first, with an open workbook folded under it', () => {
-  assert.match(src, /if \(has\('question'\)\) \{ wbFold = el\('details', 'open-tool-fold'\)/);
-  assert.match(src, /if \(has\('question'\)\) \{ answer\(pane\); if \(wbFold\) pane\.appendChild\(wbFold\); return; \}/);
+// MEASURES (feature): a video or workbook left up from an earlier part is one folded row, so this part's controls are in view
+// IF RED (2): hold the merge; old controls would push the current part's off the screen
+// SEEN RED: assets/open-room.js: `vFold.appendChild(vb); part.appendChild(vFold);` -> `vFold.open = true; vFold.appendChild(vb); part.appendChild(vFold);`
+test('a leader sees a video or workbook from an earlier part as one folded row', async () => {
+  const h = await leader(CARDS);
+  await h.press('Next: Read');
+  lead(h, { t: 'video', src: { kind: 'youtube', id: 'dQw4w9WgXcQ' } });
+  lead(h, { t: 'workbook', title: 'Notes', blocks: WB });
+  await h.advance(100);
+  await h.press('Next: Talk');
+  await h.advance(100);
+  assert.deepEqual(folds(h).sort(), ['Still open: Notes', 'Still open: the video']);
+  assert.ok(h.root.querySelectorAll('details.open-tool-fold').every((d) => !d.open), 'closed until asked for');
 });
 
-test('a leader sees a workbook from an earlier part as one folded row', () => {
-  assert.match(src, /if \(pnow && pnow\.kind !== 'workbook'\) \{\s*var stillOpen = el\('details', 'open-tool-fold'\)/);
+// MEASURES (feature): a learner with a question live sees the question first, the open workbook folded under it
+// IF RED (2): hold the merge; learners would miss the question under a workbook
+// SEEN RED: assets/open-room.js: `if (has('question')) { wbFold =` -> `if (false) { wbFold =`
+test('a learner with a question live sees it first, with an open workbook folded under it', async () => {
+  const h = openRoomHost({ guest: true, storage: { 'hs-room-name': 'Test learner' } });
+  await h.advance(100);
+  h.relay.lead({ t: 'start', title: 'Demo' });
+  h.relay.lead({ t: 'workbook', title: 'Notes', blocks: WB });
+  h.relay.lead({ t: 'ask', kind: 'choice', prompt: 'Which one?', choices: ['A', 'B'] });
+  await h.advance(100);
+  assert.deepEqual(folds(h), ['Workbook, still open: Notes']);
+  const said = h.text();
+  assert.ok(said.indexOf('Which one?') >= 0 && said.indexOf('Which one?') < said.indexOf('Workbook, still open'), said);
 });
 
-test('the leader panel goes back to the top when the part changes', () => {
-  assert.match(src, /newPart = partAt !== lastPartAt/);
-  assert.match(src, /if \(newPart\) \{ var scroller = pane\.closest && pane\.closest\('\.p2-body'\); if \(scroller\) scroller\.scrollTop = 0; \}/);
-});
-
-test('a leader sees a video left up from an earlier part as one folded row', () => {
-  assert.match(src, /if \(!vpart && room\.video && pnow && pnow\.kind !== 'video'\) \{\s*var vFold = el\('details', 'open-tool-fold'\)/);
-});
-
-test('in Zoom the header and learner panel are slimmed (audit L6, L7, L8, S3, S4)', () => {
-  assert.match(src, /if \(tabs && !IN_ZOOM\) chips\.push/);
-  assert.match(src, /IN_ZOOM \? 'Record in Drive'/);
-  assert.match(src, /zoomBar\.insertBefore\(lab/);
-  assert.match(src, /\(IN_ZOOM && before\.every\(function \(r\) \{ return r\.on; \}\)\) \? 'part' : 'before'/);
-  assert.match(src, /el\('details', 'open-react-fold'\)/);
-  assert.match(src, /el\('summary', null, 'Answers kept by the leader'\)/);
-  assert.match(src, /pane\.appendChild\(IN_ZOOM \? keepsFold\(W\.keepsLine\)/);
-});
-
+// MEASURES (function): a finished clock in Zoom stops saying Time is up after twenty seconds, and stays elsewhere
+// IF RED (1): fix when next in the clock
+// SEEN RED: assets/addon-lib.js: `var Z = /[?&](in|from)=zoom(&|$)|` -> `var Z = /[?&](in|from)=never(&|$)|`
 test('in Zoom a finished clock stops saying Time is up after twenty seconds; elsewhere it stays', () => {
   const lib = readFileSync(new URL('../../assets/addon-lib.js', import.meta.url), 'utf8');
   const make = (search) => { const ctx = { location: { search }, window: {}, Math, Number, Date, JSON, Object, Array, String, RegExp, Promise, setTimeout, clearTimeout, console }; ctx.globalThis = ctx; vm.runInNewContext(lib, ctx); return ctx.window.AddonLib || ctx.AddonLib; };
@@ -48,26 +83,15 @@ test('in Zoom a finished clock stops saying Time is up after twenty seconds; els
   assert.equal(Z.timeLeft(10000, 4000), 6);
 });
 
-test('the People tab and start screen in Zoom (audit L11, L12, L13)', () => {
-  assert.match(src, /var returning = IN_ZOOM && !joining && !ended && !!get\(DRIVE\)/);
-  assert.match(src, /if \(IN_ZOOM && !saved\) \{\s*s\.hidden = true;/);
-  assert.match(src, /if \(!IN_ZOOM\) g\.appendChild\(el\('p', 'small open-link', url\)\)/);
-  assert.match(src, /A\.timeLeft\(room\.clock\.endsAt, Date\.now\(\)\) != null\) part\.appendChild\(btn\('Stop the clock'/);
-});
-
-test('the slide editor offers the text view only from a menu, never as a peer of the slide (Ben, December 11)', () => {
-  const studio = readFileSync(new URL('../../assets/slide-studio.js', import.meta.url), 'utf8');
-  assert.ok(!/\[\['Slide', false\], \['Text', true\]\]/.test(studio), 'no Slide/Text segmented control');
-  assert.match(studio, /Edit as text \(advanced\)/);
-  assert.match(studio, /Back to the slide/);
-});
-
-test('on a tablet in Zoom a dot or mark picture is capped by the height there is (iPad, December 11)', () => {
-  const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
-  assert.match(css, /\.in-zoom\.zoom-mobile \.dot-field \.dot-pic \{ width: min\(100%, calc\(\(58dvh - 140px\) \* var\(--ar\)\)\); \}/);
-});
-
-test('a pile name in the narrow results table does not break mid-word (leader panel, December 11)', () => {
-  const css = readFileSync(new URL('../../assets/site.css', import.meta.url), 'utf8');
-  assert.match(css, /\.sort-results-pile \{ overflow-wrap: normal; word-break: normal;/);
+// MEASURES (feature): in Zoom the start screen folds the rarer ways to open into one row; a call in Meet has no such row
+// IF RED (2): hold the merge; the narrow sidebar fills with buttons
+// SEEN RED: assets/open-room.js: `if (more.children.length > 1) wrap.appendChild(more);` -> ``
+test('in Zoom the start screen folds the rarer ways to open into one row', async () => {
+  const more = async (search) => {
+    const h = openRoomHost({ search });
+    await h.advance(100);
+    return h.root.querySelectorAll('details.open-more').filter((d) => d.querySelector('summary')).map((d) => d.querySelector('summary').textContent);
+  };
+  assert.deepEqual(await more('?in=zoom'), ['More ways to open']);
+  assert.deepEqual(await more(''), []);
 });

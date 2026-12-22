@@ -142,8 +142,11 @@ test('the fallback is the published plan: same board, rooms, note, and questions
   }
 });
 
+// MEASURES (function): a cohort with hour-long sessions gets the hour's plan, with no groups for a small one
+// IF RED (2): hold the merge; a leader's session would run long
+// SEEN RED: assets/curriculum-lib.js: `entry.lengths[String(minutes)] : null` -> `null : null`
 test('a week carries a plan for each session length, and an hour-long cohort gets the hour', () => {
-  const published = JSON.parse(readFileSync(new URL('../../../UniversalAppTemplate/docs/teaching/runs-of-show.json', import.meta.url), 'utf8'));
+  const published = JSON.parse(readFileSync(new URL('./fixtures-runs-of-show-main.json', import.meta.url), 'utf8'));
   const hour = K.fromPublished(published, K.weekOf(0), S, 60);
   assert.ok(K.fromPublished(published, 'prep', S), 'the prep session is found by the key the seed asks with');
   assert.ok(hour, 'the prep session has a 60-minute plan that passes the hub’s own scene rules');
