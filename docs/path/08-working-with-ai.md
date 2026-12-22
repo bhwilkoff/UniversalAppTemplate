@@ -55,7 +55,7 @@ the agent to keep them, and to notice when it has not.
 
 | File | Its job | Read |
 |---|---|---|
-| `AGENTS.md` (`CLAUDE.md` and `GEMINI.md` import it) | Who the app is for, the rules, and the table of which skill to use when. | At the start of every session |
+| `AGENTS.md` (`CLAUDE.md` and `GEMINI.md` import it) | Who the app is for, and the rules true only here. `docs/AGENT-RULES.md`, read with it, holds the method every app shares. | At the start of every session |
 | `SCRATCHPAD.md` | The current state, the next actions, and the last two session-log entries (state found, work done, state left). Older entries move, word for word, to `docs/SESSION-LOG.md`. | At the start of every session |
 | `DECISIONS.md` | Why the app is built the way it is. Each entry leads with the rule, then why, then how to apply it. | Before changing anything it covers |
 | `PARITY.md` | What exists on which platform, honestly. | Before and after any feature |
@@ -112,7 +112,7 @@ Not every value can climb all the way. "Only essential words on screen"
 needs a person's judgment, and probably always will. But, when a rule is
 specific enough to test, test it. "One spelling locale" climbed from a
 word I noticed on a label to a test that reads every string in the app.
-In `AGENTS.md`, each value rule says what holds it: a check, or "no check
+In `AGENTS.md` and `docs/AGENT-RULES.md`, each value rule says what holds it: a check, or "no check
 yet."
 
 ## Honesty in the log
@@ -327,7 +327,7 @@ waiting for the next one. The next app starts at stage 00 again, with a
 new note and a new why. It will go faster, because this time the
 repository remembers.
 
-**Go deeper.** Pick one rule from your `AGENTS.md` that says "no check
+**Go deeper.** Pick one rule from your `AGENTS.md` or `docs/AGENT-RULES.md` that says "no check
 yet", and ask the agent to make it a check: a test or a hook that fails
 when the line is crossed. It is never required, and it is never counted.
 

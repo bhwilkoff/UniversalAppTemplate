@@ -157,8 +157,8 @@ them as an explicit OWNER list.
   partially open, open) are Device Hub's own buttons and ignore
   accessibility presses, so click each button's frame. "Data Migration
   Failed" on every boot meant a corrupt runtime (downloaded with little
-  disk free): delete and re-download. On an 8 GB Mac, run one simulator
-  at a time.
+  disk free): delete and re-download. Never run it on
+  the owner's computer: use a real Duo, or cloud CI.
 - **Show the catalog at its best by rule, not by hand.** A DEBUG showcase
   door that ranks the strongest items by a stated rule (professional art,
   clear rights, most voted) makes store screenshots repeatable without

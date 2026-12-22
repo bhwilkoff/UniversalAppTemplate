@@ -62,7 +62,8 @@ rung can be fooled.
 
 1. **Doors.** Environment-gated entry points that open any screen directly
    and do nothing in production (section 3).
-2. **Simulators, emulators and headless browsers.** Fast and free. Fine
+2. **Headless browsers, and simulators and emulators in cloud CI.** Never
+   run a simulator or emulator on the owner's computer. Fast and free. Fine
    for layout and logic, lenient about the filesystem, entitlements, sync,
    speech models and store billing.
 3. **Real devices on a bench.** Screenshots of the glass, read by OCR,

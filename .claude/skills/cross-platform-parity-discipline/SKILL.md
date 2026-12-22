@@ -47,8 +47,8 @@ In the SAME change set (not a follow-up):
 ## Cell honesty rules
 
 - ✅ means *live and verified on that platform* — not "code merged."
-  If you haven't seen it work (sim screenshot, emulator run, browser
-  check), it's 🚧.
+  If you haven't seen it work (a device screenshot, a CI emulator run, a
+  browser check), it's 🚧.
 - A **deliberate defer is a healthy cell**: "⏳ Google Cast — needs
   Cast SDK + device-tested receiver, deferred to player wave" is
   good engineering. The reason in Notes is mandatory; it's what lets
