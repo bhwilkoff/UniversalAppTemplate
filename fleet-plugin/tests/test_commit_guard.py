@@ -21,11 +21,14 @@ class CommitGuard(unittest.TestCase):
         (self.root / "docs/TESTING.md").write_text("the standard\n")
         self.git("init", "-q")
         self.git("add", ".")
-        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start")
+        self.commit("start")
         (self.root / "app.test.js").write_text(EMPTY_TEST)
 
     def git(self, *args):
         subprocess.run(["git", *args], cwd=self.root, check=True)
+
+    def commit(self, message):
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message)
 
     def guard(self, command, cwd=None):
         r = subprocess.run([sys.executable, str(GUARD)], capture_output=True, text=True,
@@ -36,19 +39,50 @@ class CommitGuard(unittest.TestCase):
 
     # MEASURES (function): a session is told at the commit, not an hour later in CI, that its test checks nothing
     # IF RED (2): hold the plugin release; empty tests reach pull requests again
-    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `    if code:` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `        if why:` -> `        if False:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_a_commit_with_an_empty_test_is_denied(self):
-        for command in ("git add -A && git commit -m 'x'", f"git -C {self.root} commit -m x"):
+        for command in ("git add -A && git commit -m 'x'", "git add app.test.js\ngit commit -m \"$(cat <<'EOF'\ndon't\nEOF\n)\"",
+                        f"git -C {self.root} add . ; git -C {self.root} commit -m x 2>&1 | tail -1"):
             out = self.guard(command)
             self.assertIn('"permissionDecision": "deny"', out, command)
             self.assertIn("checks nothing", out)
+
+    # MEASURES (function): a commit is held for the tests in it, not for a draft lying in the folder
+    # IF RED (3): pull the plugin release; an unfinished test would stop every other commit
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `"check", "--staged"]` -> `"check"]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_only_what_the_commit_holds_is_judged(self):
+        (self.root / "README.md").write_text("words\n")
+        self.git("add", "README.md")
+        self.assertEqual(self.guard("git commit -m x"), "", "an untracked test stopped a README commit")
+        self.git("add", "app.test.js")
+        self.assertIn("deny", self.guard("git commit -m x"))
+        self.assertEqual(self.guard("git commit -m x README.md"), "", "only README.md is in this commit")
+        self.commit("old tests")
+        (self.root / "app.test.js").write_text(EMPTY_TEST + EMPTY_TEST.split("\n")[1].replace("opens", "shuts"))
+        self.assertEqual(self.guard("git commit --allow-empty -m x"), "", "an unstaged edit was judged")
+        self.assertIn("deny", self.guard("git commit -am x"))
+        staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(staged.stdout, "", "the guard changed the real index")
+
+    # MEASURES (function): writing about a commit, or running another git command, is not a commit
+    # IF RED (3): pull the plugin release; pull requests and notes would be refused for no reason
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `yield kept` -> `yield kept[kept.index("git"):] if "git" in kept else kept`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_words_about_a_commit_are_not_a_commit(self):
+        self.git("add", "app.test.js")
+        for command in ('gh pr create --body "then git commit -m x"', "echo git commit", "git commit-graph write",
+                        "gh pr create --body 'a\ngit commit -m x\nb'", "cat > n.md <<'EOF'\ngit commit -m x\nEOF", "git log --grep commit"):
+            self.assertEqual(self.guard(command), "", command)
+        self.assertIn("deny", self.guard("git commit -m x"))
 
     # MEASURES (function): other commands, and repositories without the standard, are never held up
     # IF RED (3): pull the plugin release; it would stop work everywhere on the machine
     # SEEN RED: fleet-plugin/scripts/commit_guard.py: `not (Path(root) / "docs/TESTING.md").is_file()` -> `False`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_everything_else_is_let_through(self):
+        self.git("add", "app.test.js")
         self.assertEqual(self.guard("git status"), "")
         self.assertEqual(self.guard("echo about to git push"), "")
         (self.root / "docs/TESTING.md").unlink()
@@ -56,12 +90,14 @@ class CommitGuard(unittest.TestCase):
 
     # MEASURES (function): a commit is checked once, by the repository's own Git hook when it has one
     # IF RED (1): fix it when the guard is next touched
-    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `and not re.search(r"--no-verify|\s-[a-z]*n", m[2].split("-m")[0])` -> ``
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if flags & {"-n", "--no-verify"} or` -> `if`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_the_git_hook_is_trusted_unless_it_is_skipped(self):
         (self.root / ".githooks").mkdir()
         (self.root / ".githooks/pre-commit").write_text("python3 tools/testproof.py check --staged\n")
+        (self.root / ".githooks/pre-commit").chmod(0o755)
         self.git("config", "core.hooksPath", ".githooks")
+        self.git("add", "app.test.js")
         self.assertEqual(self.guard("git commit -m x"), "")
         self.assertIn("deny", self.guard("git commit --no-verify -m x"))
 

@@ -8,10 +8,11 @@
     python3 tools/testproof.py prove --base origin/main --runner node,python3
     python3 tools/testproof.py audit [--json]        # every test in the repository; judges nothing
 
-`check` reads and runs nothing: each new or changed test has its card, the break on the card
-still applies, and the test is not one of the shapes that cannot fail. `prove` copies the
-repository to a scratch folder, sees the test pass, makes the break, and requires the test to
-fail on its own check. The checkout is never edited.
+`check` reads and runs nothing: each new test has its card, the break on the card applies, and
+the test is not one of the shapes that cannot fail. A test that was here before, moved or edited,
+needs no card; an edit may not leave it unable to fail. `prove` copies the repository to a scratch
+folder, sees the test pass, makes the break, and requires one of the test's own assertions to
+fail: an error thrown on the way there proves nothing. The checkout is never edited.
 
 The card, in the comment above the test:
 
@@ -302,7 +303,7 @@ def shapes(test, src, card=None):
     if "SOURCE RULE" not in (card or {}):
         held = [m[1] for m in re.finditer(rf"\b(\w+)\s*(?::\s*\w+\s*)?=\s*[^\n;]*{READS}[^\n]*", src) if SOURCE.search(m[0])]
         for name, args, tail in states:
-            text = args + tail
+            text = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'", "''", args + tail)
             if any(re.search(rf"\b{re.escape(v)}\b", text) for v in held) and re.search(MATCHES, name + "(" + text):
                 out.append(("source-text", "it matches source text, so a rename breaks it and a real break may not"))
                 break
@@ -330,8 +331,8 @@ class Repo:
     def files(self):
         return sorted(set((self.git("ls-files", "-co", "--exclude-standard") or "").split("\n")) - {""})
 
-    def changed(self, base):
-        args = ["diff", "--name-only", "--diff-filter=d"] + (["--cached"] if self.staged else [])
+    def changed(self, base, gone=False):
+        args = ["diff", "--name-only", "--no-renames"] + ([] if gone else ["--diff-filter=d"]) + (["--cached"] if self.staged else [])
         names = self.git(*args, base)
         if names is None:
             raise SystemExit(f"testproof: git cannot read {base}")
@@ -352,28 +353,37 @@ def without_card(test):
 
 
 def changed_tests(repo, base):
+    """[(path, source, test, the test it was at base or None)] for every test whose body is new here."""
+    names = repo.changed(base, gone=True)
+    now = {p: tests_in(p, repo.read(p) or "") for p in names if PurePosixPath(p).suffix in LANGS}
+    was = {}
+    for p in now:
+        src = repo.read(p, base) or ""
+        was[p] = [{**t, "source": src} for t in tests_in(p, src)]
+    # A moved test is not a new one: what left one file may turn up in another.
+    left = [t for p in was for t in was[p] if without_card(t) not in {without_card(n) for n in now[p]}]
     out = []
-    for path in repo.changed(base):
-        if not is_test_file(path):
-            continue
-        src = repo.read(path)
-        if src is None:
-            continue
-        old = {(t["name"], without_card(t)) for t in tests_in(path, repo.read(path, base) or "")}
-        out += [(path, src, t) for t in tests_in(path, src) if (t["name"], without_card(t)) not in old]
+    for path in filter(is_test_file, now):
+        for t in now[path]:
+            same = [o for o in was[path] + left if without_card(o) == without_card(t) and (t["whole"] or o["name"] == t["name"])]
+            if not same:
+                out.append((path, repo.read(path), t, next((o for o in was[path] + left if o["name"] == t["name"]), None)))
     return out
 
 
-def problems(repo, path, src, test):
+def problems(repo, src, test, before):
     card, out = card_of(test), []
-    out += [f"{why}" for _, why in shapes(test, src, card)]
+    found = shapes(test, src, card)
+    if before and not card_of(before) and not card:
+        # Here before the standard: only what this edit made worse counts.
+        had = {code for code, _ in shapes(before, before["source"])}
+        return [why for code, why in found if code not in had]
+    out += [why for _, why in found]
 
     head, text = card.get("MEASURES", ("", ""))
     kind = re.search(r"\((\w+)\)", head)
     if not text or not kind or kind[1] not in KINDS:
         out.append(f"needs `MEASURES ({'|'.join(KINDS)}):` and what a person would see, hear, lose, or be told")
-    elif len(text) < 20:
-        out.append("MEASURES is too short to say what a person would notice")
 
     head, text = card.get("IF RED", ("", ""))
     level = re.search(r"\((\d)\)", head)
@@ -381,8 +391,6 @@ def problems(repo, path, src, test):
         out.append("needs `IF RED (1|2|3):` and what we would do")
     elif level[1] == "0":
         out.append("is level 0: nobody would act on it, so delete it")
-    elif len(text) < 12 or re.fullmatch(r"fix (it|this|the (bug|test|code))\.?", text, re.I):
-        out.append("IF RED must say what we would do, not that we would fix it")
 
     br = seen_red(card)
     if not br:
@@ -416,22 +424,31 @@ def problems(repo, path, src, test):
 def cmd_check(repo, base):
     tests = changed_tests(repo, base)
     bad = 0
-    for path, src, test in tests:
-        found = problems(repo, path, src, test)
+    for path, src, test, before in tests:
+        found = problems(repo, src, test, before)
         bad += bool(found)
         for p in found:
             print(f"FAIL {path}:{test['line']} \"{test['name']}\" {p}")
     if bad:
         print(f"\n{bad} of {len(tests)} new or changed tests do not count yet. The standard: docs/TESTING.md")
         return 1
-    print(f"testproof: {len(tests)} new or changed tests, every card holds" if tests else "testproof: no new or changed tests")
+    print(f"testproof: {len(tests)} new or changed tests, none refused" if tests else "testproof: no new or changed tests")
     return 0
 
 
 # ── the proof ─────────────────────────────────────────────────────────────
 
-FAIL_MARK = re.compile(r"\bfail(?:ed|ure)?\b|✗|✘|✖|❌|\bnot ok\b", re.I)
-CRASH = re.compile(r"\b(?:Syntax|Reference|Type|Name|Attribute|Import|ModuleNotFound|Indentation)Error\b")
+FAIL_MARK = re.compile(r"\bfail(?:ed|ure)?\b|✗|✕|✘|✖|❌|\bnot ok\b", re.I)
+CRASH = re.compile(r"\b(?:Syntax|Reference|Type|Range|Name|Attribute|Import|ModuleNotFound|Indentation)Error\b")
+# How each language's runners print an assertion that failed. Any other error is a crash.
+OWN = {
+    "js": re.compile(r"ERR_ASSERTION|\bAssertionError\b|^\s*(?:Error: )?expect\(", re.M),
+    "py": re.compile(r"\bAssertionError\b|^E\s+assert\b| - assert\b", re.M),
+    "swift": re.compile(r"Expectation failed|Issue recorded|\bXCT\w+ failed|error: .* : failed - "),
+    "kt": re.compile(r"\bAssertionError\b|\bAssertionFailedError\b|\bComparisonFailure\b|\bMultipleFailure"),
+}
+NO_THROW = re.compile(r"Got unwanted exception|XCTAssertNoThrow failed|Unexpected exception thrown|Assert\.DoesNotThrow")
+NEXT_TEST = re.compile(r"^\s*(?:[✖✔✘✗✕◇]|not ok \d|ok \d|(?:FAIL|ERROR): |={20}|Ran \d|Failed \S+ \[|Passed \S+ \[|\[xUnit|.* > .* (?:FAILED|PASSED)$)")
 NOT_BUILT = re.compile(r"SyntaxError|IndentationError|Cannot find module|ModuleNotFoundError|\*\* BUILD FAILED \*\*|Testing cancelled because the build failed"
                        r"|^e: file:|Compilation error|error CS\d+|\.swift:\d+:\d+: error: (?!Expectation failed|Issue recorded)", re.M)
 
@@ -459,7 +476,8 @@ def copy_repo(repo, dest, link):
 def run(cmd, cwd, limit):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     p = subprocess.Popen(shlex.split(cmd), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         errors="replace", env={**env, "TESTPROOF": "1", "NO_COLOR": "1"}, start_new_session=True)
+                         errors="replace", env={**env, "TESTPROOF": "1", "NO_COLOR": "1",
+                                               "PYTHONDONTWRITEBYTECODE": "1"}, start_new_session=True)
     try:
         out, _ = p.communicate(timeout=limit)
         return p.returncode, re.sub(r"\x1b\[[0-9;]*m", "", out)
@@ -476,7 +494,41 @@ def failing_lines(out, test):
     return [i for i, l in enumerate(lines) if test["name"] in l and FAIL_MARK.search(l.replace(test["name"], ""))]
 
 
-def prove(test, br, cmd, tree, limit, green):
+def own_check(out, test, path, broken=""):
+    """Did an assertion of this test fail, or did something throw before it was reached?"""
+    lines, lang, name = out.split("\n"), test["lang"], PurePosixPath(path).name
+    if test["whole"]:
+        runner = re.search(r"^Ran \d+ tests? in |^TAP version|failing tests:$", out, re.M)
+        died = re.search(r"^Traceback \(most recent|^Node\.js v\d", out, re.M)
+        said = re.search(r"^[\s\[*-]*(?:FAIL(?:ED)?\b|[✗✘✖✕❌]|not ok\b)", out, re.M)
+        if not runner and (said or not died):
+            return True
+        text = out
+    else:
+        text = ""
+        for i in failing_lines(out, test):
+            j = i + 1
+            while j < len(lines) and not NEXT_TEST.match(lines[j]):
+                j += 1
+            text += "\n".join(lines[i:j]) + "\n"
+    if NO_THROW.search(text):
+        return False
+    if lang == "cs":  # xUnit prints only the message a test gave, so look for the exception instead
+        return not re.search(r"^\s*(?!Xunit\.)(?:\w+\.)*\w*Exception\s*:", text, re.M)
+    said = OWN[lang].search(text)
+    frames = re.findall(r'^\s*File "([^"]+)", line \d+.*\n\s*(.*)', text[:said.start()] if said else text, re.M)
+    if said:  # an `assert` inside the product is not the test's
+        return not (frames and broken and frames[-1][0].endswith("/" + broken))
+    # A test may also say no with its own throw or raise.
+    if lang == "js" and not CRASH.search(text):
+        frame = re.search(r"^\s+at (.*)|^\s+stack: \|-\n(.*)", text, re.M)  # the line that threw, in either report
+        return bool(frame and re.search(rf"[/\\]{re.escape(name)}:\d+", frame[1] or frame[2]))
+    if lang == "py":
+        return bool(frames and PurePosixPath(frames[-1][0]).name == name and frames[-1][1].startswith("raise "))
+    return False
+
+
+def prove(path, test, br, cmd, tree, limit, green):
     """(True, the failing line) or (False, why it is not a proof)."""
     if cmd not in green:
         green[cmd] = run(cmd, tree, limit)
@@ -497,15 +549,15 @@ def prove(test, br, cmd, tree, limit, green):
         target.write_text(kept)
     if code is None:
         return False, f"took longer than {limit} s after the break"
-    if NOT_BUILT.search(out):
+    own = own_check(out, test, path, br["file"])
+    if NOT_BUILT.search(out) and (test["whole"] or not own):
         return False, "stopped on code that does not build, not on its own check:\n" + tail(out)
     lines, hits = out.split("\n"), failing_lines(out, test)
     if not hits:
         return False, ("SURVIVED: still passes with the break in place" if code == 0
                        else "the run failed, but not at this test:\n" + tail(out))
-    near = "\n".join(lines[hits[0]:hits[0] + 6])
-    if CRASH.search(near):
-        return False, "crashed instead of failing its own check:\n" + near
+    if not own:
+        return False, "an error was thrown before any assertion of this test failed; break what it asserts instead:\n" + "\n".join(lines[hits[-1]:hits[-1] + 8])
     return True, lines[hits[0]].strip()[:200]
 
 
@@ -518,13 +570,14 @@ def cmd_prove(repo, args):
         src = repo.read(args.file)
         if src is None:
             raise SystemExit(f"testproof: no file {args.file}")
+        fresh = None
         picked = [(args.file, src, t) for t in tests_in(args.file, src) if not args.name or t["name"] == args.name]
         if not picked:
             raise SystemExit(f"testproof: no test named {args.name!r} in {args.file}")
     else:
         # A changed product file re-proves every card that breaks it: the tests that guard this change.
         touched, picked = set(repo.changed(args.base)), []
-        fresh = {(p, t["name"]) for p, _, t in changed_tests(repo, args.base)}
+        fresh = {(p, t["name"]) for p, _, t, _ in changed_tests(repo, args.base)}
         for path in filter(is_test_file, repo.files()):
             src = repo.read(path) or ""
             if "SEEN RED:" not in src:
@@ -534,7 +587,7 @@ def cmd_prove(repo, args):
                 if br and ((path, t["name"]) in fresh or br["file"] in touched):
                     picked.append((path, src, t))
     runners = args.runner.split(",") if args.runner else None
-    failed, proved, left, green = 0, 0, [], {}
+    failed, proved, left, stale, green = 0, 0, {}, [], {}
     with tempfile.TemporaryDirectory(prefix="testproof-") as tmp:
         tree = Path(tmp).resolve() / repo.root.name
         tree.mkdir()
@@ -548,8 +601,11 @@ def cmd_prove(repo, args):
                 print(f"FAIL {label}: no SEEN RED line to prove")
                 failed += 1
                 continue
+            if fresh is not None and (path, test["name"]) not in fresh and (repo.read(br["file"]) or "").count(br["old"]) != 1:
+                stale.append(f"{label}: {br['file']} no longer holds `{br['old']}`")
+                continue
             if runners and not any(r in cmd.split()[:2] or cmd.startswith(r) for r in runners):
-                left.append(f"{label} ({cmd})")
+                left.setdefault(cmd, []).append(f'{path} "{test["name"]}"')
                 continue
             if not copied:
                 copy_repo(repo, tree, args.link)
@@ -557,13 +613,15 @@ def cmd_prove(repo, args):
             if not (tree / br["file"]).is_file():
                 ok, note = False, f"the break names {br['file']}, which does not exist"
             else:
-                ok, note = prove(test, br, cmd, tree, args.timeout, green)
+                ok, note = prove(path, test, br, cmd, tree, args.timeout, green)
             print(f"{'RED ' if ok else 'FAIL'} {label}\n      {note}")
             proved += ok
             failed += not ok
-    print(f"\ntestproof: {proved} seen red, {failed} not proved, {len(left)} not tried here")
-    for l in left:
-        print(f"  not tried: {l}")
+    print(f"\ntestproof: {proved} seen red, {failed} FAILED, {sum(map(len, left.values()))} NOT PROVED HERE, {len(stale)} with an old break")
+    notes = [("Not proved in this job", f"{len(t)} need `{cmd}`: {'; '.join(t[:5])}{' and more' if t[5:] else ''}", not cmd.startswith(("node", "python3"))) for cmd, t in left.items()]
+    notes += [("SEEN RED is out of date; update it when you next touch the test", s, True) for s in stale]
+    for title, text, loud in notes:
+        print(f"::warning title={title}::{text}" if loud and os.environ.get("GITHUB_ACTIONS") else f"  {title}: {text}")
     return 1 if failed else 0
 
 

@@ -8,7 +8,7 @@ The audit that day broke code on purpose in seven apps. Tests noticed 75 percent
 
 ## The card
 
-Every new or changed test carries three lines in the comment above it.
+Every new test carries three lines in the comment above it. A test that was here before the standard may be moved or edited without them, as long as the edit does not leave it unable to fail.
 
 ```js
 // MEASURES (feature): Share still works where the browser has no share sheet: the link is copied
@@ -48,9 +48,9 @@ python3 tools/testproof.py check     # the cards of every test changed since the
 python3 tools/testproof.py audit     # every test in the repository that looks unable to fail
 ```
 
-`prove` copies the repository to a scratch folder, sees the test pass, makes the break, and requires the test to fail at its own check. A break that stops the code from loading proves nothing, and it says so. The checkout is never edited. Tests in JavaScript, Python, Swift, Kotlin, and C# work the same way; a `RUN:` line on the card names the command when the usual one is wrong.
+`prove` copies the repository to a scratch folder, sees the test pass, makes the break, and requires one of the test's own assertions to fail. A break that throws, or that stops the code from loading, proves nothing, and it says so. The checkout is never edited. Tests in JavaScript, Python, Swift, Kotlin, and C# work the same way; a `RUN:` line on the card names the command when the usual one is wrong.
 
-`check` runs in the Git pre-commit hook, in the fleet plugin's commit guard, and in CI. CI also runs `prove` on every changed test, and on every test whose SEEN RED file changed, so a card cannot claim what it did not see.
+`check` runs in the Git pre-commit hook, in the fleet plugin's commit guard, and in CI. CI also runs `prove` on every new test, and on every test whose SEEN RED file changed. If the quoted line itself changed, that is a warning, not a failure. The shared workflow proves JavaScript and Python; it names the Swift, Kotlin, and C# tests it could not prove, and an app proves those in its own build job.
 
 ## Design and copy
 
@@ -64,4 +64,4 @@ A loop or a pull request reports in this order: what a person can now see or do;
 
 ## What the tools cannot see
 
-`check` and `audit` read text. They miss a weak check that looks strong, and they can name a good test by mistake, so read a test before deleting it. One break proves a test can fail, not that it catches every break. Tests from before the standard are left alone until someone changes them.
+`check` and `audit` read text. They miss a weak check that looks strong, and they can name a good test by mistake, so read a test before deleting it. One break proves a test can fail, not that it catches every break. The commit guard cannot see a file the same command is about to write; CI does.

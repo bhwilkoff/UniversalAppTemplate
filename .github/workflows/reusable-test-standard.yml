@@ -2,7 +2,7 @@ name: Test standard (reusable)
 
 # Every new or changed test has its card, and is seen to fail with its feature broken
 # (docs/TESTING.md). Runs the calling repository's own tools/testproof.py. Tests that need a
-# Mac or an Android build are listed as not tried here; prove those in a job of the caller.
+# Mac or an Android build are named in a warning as not proved; prove those in a job of the caller.
 on:
   workflow_call:
     inputs:

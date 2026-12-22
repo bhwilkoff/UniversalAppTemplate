@@ -103,7 +103,7 @@ class TestProof(unittest.TestCase):
 
     # MEASURES (function): an old test nobody touched does not stop a commit
     # IF RED (2): hold the merge; no app could adopt the standard without rewriting every test first
-    # SEEN RED: tools/testproof.py: `if (t["name"], without_card(t)) not in old]` -> `if True]`
+    # SEEN RED: tools/testproof.py: `            if not same:` -> `            if True:`
     def test_an_untouched_test_is_left_alone(self):
         root = self.repo(HEAD + GOOD)
         subprocess.run(["git", "add", "."], cwd=root, check=True)
@@ -111,6 +111,44 @@ class TestProof(unittest.TestCase):
         (root / "shop.test.js").write_text(HEAD + GOOD + "// a note\n")
         code, out = self.tool(root, "check")
         self.assertEqual(code, 0, out)
+        self.assertIn("no new or changed tests", out)
+
+    def committed(self, test):
+        root = self.repo(test)
+        self.save(root)
+        return root
+
+    def save(self, root):
+        subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "old"], cwd=root, check=True)
+
+    # MEASURES (function): moving old tests, one file or a folder, asks nobody for cards
+    # IF RED (2): hold the merge; tidying a folder would cost a card for every test in it
+    # SEEN RED: tools/testproof.py: `for o in was[path] + left if without_card(o)` -> `for o in was[path] if without_card(o)`
+    def test_a_moved_test_is_not_a_new_test(self):
+        root = self.committed(HEAD + GOOD)
+        (root / "tests").mkdir()
+        subprocess.run(["git", "mv", "shop.test.js", "tests/basket.test.js"], cwd=root, check=True)
+        for how in ([], ["--staged"]):
+            code, out = self.tool(root, "check", *how)
+            self.assertEqual(code, 0, out)
+            self.assertIn("no new or changed tests", out)
+        self.save(root)
+        code, out = self.tool(root, "check", "--base", "HEAD~1")
+        self.assertIn("no new or changed tests", out)
+
+    # MEASURES (function): editing an old test asks for no card, but may not empty it
+    # IF RED (2): hold the merge; old tests would cost paperwork, or be hollowed out unseen
+    # SEEN RED: tools/testproof.py: `return [why for code, why in found if code not in had]` -> `return []`
+    def test_an_old_test_may_change_but_not_go_hollow(self):
+        root = self.committed(HEAD + GOOD)
+        (root / "shop.test.js").write_text(HEAD + GOOD.replace("2, 3), 5", "2, 4), 6"))
+        code, out = self.tool(root, "check")
+        self.assertEqual(code, 0, out)
+        (root / "shop.test.js").write_text(HEAD + "test('adds the prices', () => { shop.total(2, 3); });\n")
+        code, out = self.tool(root, "check")
+        self.assertEqual(code, 1, out)
+        self.assertIn("checks nothing", out)
 
     # MEASURES (function): a proof means the test failed at its own check with the feature broken
     # IF RED (3): stop trusting every proof made since; the standard rests on this
@@ -130,9 +168,78 @@ class TestProof(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("SURVIVED", out)
 
+    # MEASURES (function): a test that only notices a crash is not proved, in JavaScript or Python
+    # IF RED (3): stop trusting every proof made since; "it does not throw" would count as a test
+    # SEEN RED: tools/testproof.py: `    if not own:` -> `if False:`
+    def test_a_thrown_error_is_not_a_proof(self):
+        card = CARD.replace("`a - b`", "`{ throw new Error('it failed') }`").replace("`a + b`", "`a + b;`")
+        thrown = card.replace("{ throw new Error('it failed') }", "(() => { throw new Error('it failed') })();")
+        for body in ("const sum = shop.total(2, 3); assert.ok(sum);", "assert.doesNotThrow(() => shop.total(2, 3)); assert.ok(shop.name);"):
+            code, out = self.tool(self.repo(HEAD + thrown + "test('adds', () => { %s });\n" % body), "prove", "shop.test.js")
+            self.assertEqual(code, 1, out)
+            self.assertIn("thrown before any assertion", out)
+        for body in ("assert.ok(shop.total(2, -1) > 0)", "if (shop.total(2, 3) !== 5) throw new Error('wrong sum')"):
+            code, out = self.tool(self.repo(HEAD + CARD.replace("a - b", "a * b") + "test('adds', () => { %s });\n" % body), "prove", "shop.test.js")
+            self.assertEqual(code, 0, out)
+        # The product loaded through a sandbox, so the error comes from no file at all.
+        loaded = HEAD.replace("require('./shop.js')", "{}") + "require('node:vm').runInNewContext(require('node:fs').readFileSync('shop.js', 'utf8'), { exports: shop });\n"
+        test = loaded + thrown + "test('adds', async () => { const sum = await shop.total(2, 3); assert.ok(sum); });\n"
+        for reporter in ("spec", "tap"):
+            run = f"// RUN: node --test-reporter={reporter} shop.test.js\n"
+            code, out = self.tool(self.repo(test.replace("test('adds'", run + "test('adds'")), "prove", "shop.test.js")
+            self.assertEqual(code, 1, out)
+            self.assertIn("thrown before any assertion", out)
+            own = HEAD + CARD + run + "test('adds', () => { if (shop.total(2, 3) !== 5) throw new Error('wrong sum'); });\n"
+            code, out = self.tool(self.repo(own), "prove", "shop.test.js")
+            self.assertEqual(code, 0, out)
+        python = "import unittest, shop\nclass T(unittest.TestCase):\n%s    def test_adds(self):\n        self.assertEqual(shop.total(2, 3), 5)\nunittest.main()\n"
+        for broken, want in (("a - b", 0), ("int('failed')", 1), ("a + b; assert False", 1)):
+            mark = "".join("    " + l + "\n" for l in CARD.replace("//", "#").replace("shop.js", "shop.py").replace("a - b", broken).splitlines())
+            root = self.repo(python % mark, name="test_shop.py")
+            (root / "shop.py").write_text("def total(a, b):\n    sum = a + b\n    return sum\n")
+            code, out = self.tool(root, "prove", "test_shop.py")
+            self.assertEqual(code, want, out)
+
+    # MEASURES (function): each runner's own words for a failed assertion are known from those for a crash
+    # IF RED (3): stop trusting Swift, Kotlin, and C# proofs made since
+    # SEEN RED: tools/testproof.py: `return not re.search(r"^\s*(?!Xunit` -> `return True or not re.search(r"^\s*(?!Xunit`
+    def test_swift_kotlin_and_csharp_crashes_are_told_apart(self):
+        sys.path.insert(0, str(TOOL.parent))
+        import testproof
+        for lang, asserted, crashed in (
+            ("swift", "✘ Test opens() recorded an issue at A.swift:9:9: Expectation failed: a == b\n✘ Test opens() failed after 0.1 seconds.",
+                      "✘ Test opens() recorded an issue at A.swift:9:9: Caught error: boom\n✘ Test opens() failed after 0.1 seconds."),
+            ("swift", "/A.swift:9: error: -[T.A opens] : XCTAssertEqual failed: (1) is not equal to (2)\nTest Case '-[T.A opens]' failed",
+                      "/A.swift:9: error: -[T.A opens] : failed: caught error: boom\nTest Case '-[T.A opens]' failed"),
+            ("kt", "A > opens FAILED\n    java.lang.AssertionError at A.kt:9", "A > opens FAILED\n    java.lang.IllegalStateException at P.kt:3\n\nA > shuts FAILED\n    java.lang.AssertionError at A.kt:12"),
+            ("cs", "  Failed A.opens [1 s]\n  Error Message:\n   the title is cut off", "  Failed A.opens [1 s]\n  Error Message:\n   System.InvalidOperationException : boom"),
+        ):
+            test = {"name": "opens", "lang": lang, "whole": False}
+            self.assertTrue(testproof.own_check(asserted, test, "A"), asserted)
+            self.assertFalse(testproof.own_check(crashed, test, "A"), crashed)
+
+    # MEASURES (function): changing a line that an old card quotes does not turn CI red, and is said
+    # IF RED (2): hold the merge; product edits would be blocked by a comment in a test
+    # SEEN RED: tools/testproof.py: `if fresh is not None and (path, test["name"]) not in fresh and` -> `if False and`
+    def test_an_old_break_is_a_warning(self):
+        root = self.committed(HEAD + CARD + GOOD)
+        (root / "shop.js").write_text(PRODUCT.replace("a + b", "b + a"))
+        code, out = self.tool(root, "prove")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 with an old break", out)
+
+    # MEASURES (function): a test this machine cannot prove is named, not passed over
+    # IF RED (2): hold the merge; Swift and Kotlin tests would look proved when nothing ran them
+    # SEEN RED: tools/testproof.py: `{sum(map(len, left.values()))} NOT PROVED HERE` -> `all good`
+    def test_what_was_not_proved_is_said(self):
+        code, out = self.tool(self.repo(HEAD + CARD + GOOD), "prove", "--runner", "python3")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 NOT PROVED HERE", out)
+        self.assertIn("need `node shop.test.js`", out)
+
     # MEASURES (function): code that no longer loads is not taken for a test that noticed
     # IF RED (3): stop trusting every proof made since; any typo would count as a proof
-    # SEEN RED: tools/testproof.py: `if NOT_BUILT.search(out):` -> `if False:`
+    # SEEN RED: tools/testproof.py: `if NOT_BUILT.search(out) and (test["whole"] or not own):` -> `if False:`
     def test_a_break_that_does_not_load_is_not_a_proof(self):
         card = CARD.replace("`a - b`", "`a +* b`")
         test = "test('adds the prices', () => { const s = require('./shop.js'); assert.strictEqual(s.total(2, 3), 5); });\n"
