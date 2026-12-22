@@ -1,10 +1,9 @@
 name: Retry infrastructure failures
 
-# DORMANT BY DEFAULT: uncomment the schedule once this repo has scheduled
-# workflows of its own to guard (docs/CI-FLEET.md).
+# On for every app with workflows: GitHub sometimes never starts a job, on any trigger.
 on:
-  # schedule:
-  # - cron: "*/30 * * * *"
+  schedule:
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       lookback_hours:

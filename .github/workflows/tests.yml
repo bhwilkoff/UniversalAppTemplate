@@ -1,4 +1,5 @@
-# Every test in the repository runs here, except the Android ones (android-build.yml).
+# Every test in the repository runs here, except the Android ones (android-build.yml) and the
+# Apple ones (apple-tests.yml, which runs only when Apple files change).
 # A test no workflow runs does not count (docs/TESTING.md), so a new suite needs no entry:
 # the scripts below find their own files.
 name: Tests
@@ -48,17 +49,6 @@ jobs:
           command -v ffmpeg
       - run: bash tools/test_web.sh
       - run: bash tools/test_tools.sh
-
-  apple:
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - run: command -v xcodegen || brew install xcodegen
-      - run: sh tools/test_apple.sh
-      - run: python3 tools/testproof.py prove --base "$BASE" --runner "sh tools/test_apple.sh"
 
   windows-shell:
     runs-on: ubuntu-latest

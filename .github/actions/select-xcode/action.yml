@@ -1,0 +1,7 @@
+name: Select the current public Xcode
+description: Newest Xcode on the runner that is not a beta. Owned here so every app builds with the same one.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/select-xcode.sh"

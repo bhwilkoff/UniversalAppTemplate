@@ -1,0 +1,55 @@
+# Compiles an app's Apple targets on the shared runner. Nothing is signed or uploaded.
+# The caller owns the triggers, the path filters, and the concurrency group.
+name: Apple build check (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      builds:
+        description: 'JSON list of {"name", "scheme", "destination"}'
+        type: string
+        required: true
+      project:
+        description: ".xcodeproj path (after `prepare` has run)"
+        type: string
+        required: true
+      prepare:
+        description: "Shell run before the build, such as xcodegen or writing an empty config"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  runner:
+    uses: ./.github/workflows/reusable-apple-runner.yml
+
+  build:
+    needs: runner
+    name: ${{ matrix.name }}
+    runs-on: ${{ needs.runner.outputs.label }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.builds) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: bhwilkoff/UniversalAppTemplate/.github/actions/select-xcode@main
+      - name: Prepare the project
+        if: inputs.prepare != ''
+        env:
+          PREPARE: ${{ inputs.prepare }}
+        run: bash -euo pipefail -c "$PREPARE"
+      - name: Build
+        env:
+          PROJECT: ${{ inputs.project }}
+          SCHEME: ${{ matrix.scheme }}
+          DESTINATION: ${{ matrix.destination }}
+        run: |
+          set -o pipefail
+          xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -destination "$DESTINATION" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
+            | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || { tail -40 build.log; exit 1; }
+          grep -q "BUILD SUCCEEDED" build.log || { tail -40 build.log; exit 1; }

@@ -1,0 +1,55 @@
+# The Apple unit tests, only when Apple files change. A newer push cancels an older run.
+name: Apple tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apple/**'
+      - 'project.yml'
+      - 'AppVersion.xcconfig'
+      - 'design-tokens.json'
+      - 'tools/test_apple.sh'
+      - 'tools/testproof.py'
+      - '.github/workflows/apple-tests.yml'
+      - '.github/workflows/reusable-apple-runner.yml'
+      - '.github/actions/select-xcode/**'
+  pull_request:
+    paths:
+      - 'apple/**'
+      - 'project.yml'
+      - 'AppVersion.xcconfig'
+      - 'design-tokens.json'
+      - 'tools/test_apple.sh'
+      - 'tools/testproof.py'
+      - '.github/workflows/apple-tests.yml'
+      - '.github/workflows/reusable-apple-runner.yml'
+      - '.github/actions/select-xcode/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runner:
+    uses: ./.github/workflows/reusable-apple-runner.yml
+
+  apple:
+    needs: runner
+    runs-on: ${{ needs.runner.outputs.label }}
+    timeout-minutes: 40
+    env:
+      # A pull request is checked out merged; its first parent is the base as it is now.
+      BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before || 'HEAD~1' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/select-xcode
+      - run: command -v xcodegen || brew install xcodegen
+      - run: sh tools/test_apple.sh
+      - run: python3 tools/testproof.py prove --base "$BASE" --runner "sh tools/test_apple.sh"
