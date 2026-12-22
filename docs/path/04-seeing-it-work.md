@@ -92,6 +92,10 @@ you connect each device. Every device on it has a **role**:
 - **owner-personal-never-touch**: your own phone. The agent refuses it
   every time, even when handed its raw ID.
 
+If your own phone is the only one of its kind you have, mark it
+`"use": "app-only"`. The agent may then install your app on it, open it,
+take a screenshot, and close it, and nothing else.
+
 The last two roles exist because of what happened next.
 
 ## Leave the room as you found it

@@ -1,0 +1,33 @@
+name: Fleet plugin
+
+# The guards' own tests. Every deny rule has one that fails when the rule is removed.
+
+on:
+  push:
+    branches: [main]
+    paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
+  pull_request:
+    paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+        working-directory: fleet-plugin/tests
+      - run: python tools/test_app_only_device.py       # what the tools may do to the owner's phone

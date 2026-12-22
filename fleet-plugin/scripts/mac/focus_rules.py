@@ -36,6 +36,21 @@ OWNERS_APPS = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                "/Applications/Safari.app/Contents/MacOS/Safari",
                "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
                "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"]
+# A Mac app's own program, run by its path. Unlike `open -g`, it comes to the front.
+APP_PROGRAM = re.compile(r"(^|/)Contents/MacOS/[^/]+$")
+# Asked for this, such a program shows no window: Chrome, Blender, LibreOffice, Godot.
+NO_WINDOW = re.compile(r"--(headless(=.*)?|background|version|help|convert-to)|-[bh]")
+# Dev servers, and what runs one from a package. --open (or -o) shows the page in the default browser.
+JS_RUNNERS = {"npx", "npm", "pnpm", "yarn", "bun", "bunx", "pnpx", "node", "deno", "corepack"}
+INSTALLS = {"install", "i", "ci", "add", "remove", "uninstall", "rm", "update", "up", "why", "view", "info", "ls"}
+DEV_SERVERS = {"vite", "vitest", "webpack", "webpack-dev-server", "ng", "nx", "astro", "nuxt", "nuxi", "vue-cli-service",
+               "parcel", "rsbuild", "rspack", "svelte-kit", "gatsby", "http-server", "docusaurus", "slidev", "farm", "wmr"}
+SHORT_O = {"ng", "http-server", "slidev", "nuxt", "nuxi"}
+# These open it unless told not to: what tells them.
+OPENS_BY_DEFAULT = {"live-server": {"--no-browser"}, "browser-sync": {"--no-open"}, "storybook": {"--no-open", "--ci"},
+                    "jupyter": {"--no-browser"}, "jupyter-lab": {"--no-browser"}, "jupyter-notebook": {"--no-browser"}}
+OPENING_VERBS = {"live-server": None, "browser-sync": {"start"}, "storybook": {"dev"}, "jupyter": {"lab", "notebook"},
+                 "jupyter-lab": None, "jupyter-notebook": None}
 TEXT_PROGRAMS = {"echo", "printf", "grep", "egrep", "rg", "git", "cat", "sed", "awk"}
 TELLS_A_BROWSER = re.compile(
     r"\b(application|app|process)\s*\(?\s*(id\s+)?[\"'](Google Chrome|Safari|Firefox|Arc|Microsoft Edge|Brave Browser|"
@@ -193,6 +208,24 @@ def _playwright_window(argv: list[str]) -> bool:
     return verb in ("codegen", "open", "show-report", "show-trace") or bool({"--headed", "--ui", "--debug"} & set(rest))
 
 
+def _server_opens_page(argv: list[str], env: dict) -> bool:
+    if env.get("BROWSER") == "none" or (os.path.basename(argv[0]) in JS_RUNNERS and INSTALLS & set(argv[1:3])):
+        return False                                 # BROWSER is what these tools read
+    # The server's own name: the program, or a word in the runner's first few.
+    first = os.path.basename(argv[0])
+    words = argv[:1] if first not in JS_RUNNERS else argv[:5]
+    names = {re.sub(r"(?<=.)@.*$", "", os.path.basename(w)).removesuffix(".js") for w in words}
+    if not names & (JS_RUNNERS | DEV_SERVERS | set(OPENS_BY_DEFAULT)):
+        return False
+    for name in names & set(OPENS_BY_DEFAULT):
+        verbs = OPENING_VERBS[name]
+        if (verbs is None or verbs & set(argv)) and not (OPENS_BY_DEFAULT[name] | {"--help", "--version"}) & set(argv):
+            return True
+    asked = [a for i, a in enumerate(argv) if a == "--open" and argv[i + 1:i + 2] != ["false"]
+             or a.startswith("--open=") and a != "--open=false"]
+    return bool(asked) or bool(names & SHORT_O and "-o" in argv)
+
+
 def _owners_profile(argv: list[str], env: dict) -> bool:
     given = [b if a == "--user-data-dir" else a.split("=", 1)[1]
              for a, b in zip(argv, argv[1:] + [""]) if a == "--user-data-dir" or a.startswith("--user-data-dir=")]
@@ -227,6 +260,10 @@ def _one(argv: list[str], env: dict, command: str, before: list[str]) -> tuple[s
     if not argv:
         return None
     prog, args = os.path.basename(argv[0]), argv[1:]
+    if APP_PROGRAM.search(argv[0]) and "/Python.app/" not in argv[0] and not any(NO_WINDOW.fullmatch(a) for a in args):
+        return "starts a Mac app by its program, which brings it to the front. Use: open -g APP --args ...", True
+    if _server_opens_page(argv, env):
+        return f"opens a page in the owner's own browser. Leave out the open option, then use: {WEB}", True
     if prog == "cliclick":
         return f"moves the owner's pointer. Use: {WIN} press PID LABEL, or {WIN} click PID WINDOW X Y", False
     if prog == "osascript":

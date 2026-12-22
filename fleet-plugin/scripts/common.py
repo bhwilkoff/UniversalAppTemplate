@@ -1,0 +1,243 @@
+"""Shared by every script in the fleet plugin. Standard library only, no network.
+
+State lives under ~/.humanshaped/fleet (FLEET_STATE_DIR overrides it, for tests).
+A guard built on run_guard() can add context or deny; if it crashes it exits 0,
+logs one line, and the next session brief reports it.
+"""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def state_dir() -> Path:
+    return Path(os.environ.get("FLEET_STATE_DIR") or Path.home() / ".humanshaped" / "fleet")
+
+
+def lease_dir() -> Path:
+    return Path(os.environ.get("DEVICE_LEASE_DIR") or Path.home() / ".device-lease")
+
+
+def read_json(path, default=None):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, path)
+
+
+# A config that exists but cannot be read keeps the strict rules of the machine it is on.
+STRICT = {"simulators": "never", "browser_sound": "muted", "mac_focus": "never"}
+
+
+def guards_off() -> bool:
+    """The owner's kill switch: while this file exists every fleet guard allows."""
+    return (state_dir() / "guards-off").exists()
+
+
+SWITCH = ("The owner can turn every fleet guard off with `touch ~/.humanshaped/fleet/guards-off` in their "
+          "own terminal, and back on by removing that file.")
+
+
+def config() -> dict:
+    """~/.humanshaped/fleet/config.json: this machine's facts. Absent means none
+    of the machine rules apply. Broken is logged and read as the strict rules with
+    default limits, never as no rules."""
+    path = state_dir() / "config.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+        if not isinstance(data, dict):
+            raise ValueError("it is not an object")
+    except (OSError, ValueError) as err:
+        log_error("config.json", f"unreadable, strict rules and default limits apply: {err}")
+        return dict(STRICT)
+    return data
+
+
+def bench(cwd: str = "") -> list:
+    """[(name, entry)] from the machine's bench (~/.device-bench.json) and from the
+    repository's tools/bench.json above `cwd` (both in tools/bench.py's format). Both
+    count: a repository's file never hides a device the machine knows."""
+    paths = [Path(os.environ.get("DEVICE_BENCH") or Path.home() / ".device-bench.json")]
+    here = Path(cwd or ".")
+    paths += [p / "tools" / "bench.json" for p in (here, *here.parents) if (p / "tools" / "bench.json").is_file()][:1]
+    out = []
+    for path in paths:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text())
+            out += [(k, v) for k, v in data.get("devices", data).items() if isinstance(v, dict)]
+        except (OSError, ValueError, AttributeError) as err:
+            log_error("bench", f"{path.name} unreadable: {err}")
+    return out
+
+
+def identifiers(entry: dict) -> list:
+    """(identifier, whether it is only the start of one)."""
+    out = [(str(entry[k]), False) for k in ("udid", "serial", "address", "pyatv_id") if entry.get(k)]
+    out += [(str(x), False) for x in entry.get("identifiers") or []]
+    starts = [entry.get("mdns_prefix"), *(entry.get("identifier_prefixes") or [])]
+    out += [(str(x), True) for x in starts if x]
+    return [(i, p) for i, p in out if len(i) >= 7]
+
+
+def device_groups(cwd: str = "") -> list:
+    """One record per physical device. Rows are the same device when they share a
+    lease name, an alias, or an identifier, whichever file they come from."""
+    groups: list = []
+    rows = bench(cwd)
+    for name, entry in rows:
+        g = {"names": {name, entry.get("lease") or name, *(entry.get("aliases") or [])},
+             "ids": set(identifiers(entry)), "entries": [entry]}
+        g["names"] |= {{"atv": "appletv", "appletv": "atv"}.get(n, n) for n in g["names"]}
+        for other in [o for o in groups if o["names"] & g["names"] or o["ids"] & g["ids"]]:
+            groups.remove(other)
+            g = {"names": g["names"] | other["names"], "ids": g["ids"] | other["ids"],
+                 "entries": other["entries"] + g["entries"]}
+        g["name"] = next((n for n, _ in rows if n in g["names"]), name)
+        groups.append(g)
+    for g in groups:
+        g["never"] = any(is_never(e) for e in g["entries"])
+        g["app_only"] = any(e.get("use") == "app-only" for e in g["entries"])
+        g["apps"] = [a for e in g["entries"] for a in e.get("apps") or []]
+        g["platforms"] = {e.get("platform") for e in g["entries"]}
+        g["called"] = {str(x).lower() for x in g["names"]} | {
+            str(x).lower() for e in g["entries"] for x in [*(e.get("names") or []), e.get("model")] if x}
+    return groups
+
+
+def is_never(entry: dict) -> bool:
+    return bool(entry.get("never")) or entry.get("role") == "owner-personal-never-touch"
+
+
+def log_error(where: str, message: str) -> None:
+    with contextlib.suppress(OSError):
+        state_dir().mkdir(parents=True, exist_ok=True)
+        line = f"{int(time.time())}\t{where}\t{' '.join(str(message).split())[:300]}\n"
+        with open(state_dir() / "guard-errors.log", "a") as f:
+            f.write(line)
+
+
+def deny(reason: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny",
+        "permissionDecisionReason": reason}}))
+
+
+def add_context(text: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "additionalContext": text}}))
+
+
+def run_guard(name: str, main) -> None:
+    """Run main(input). Never exits non-zero, so a broken guard never stops work."""
+    try:
+        data = json.load(sys.stdin)
+        if not isinstance(data, dict):
+            raise ValueError("hook input is not an object")
+        main(data)
+    except Exception as err:  # noqa: BLE001
+        log_error(name, f"{type(err).__name__}: {err}")
+    sys.exit(0)
+
+
+def pid_alive(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OSError):
+        return True
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def process_table(timeout: float = 2) -> dict:
+    """{pid: (parent pid, command name)}."""
+    out = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=timeout).stdout
+    table = {}
+    for line in out.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) == 3:
+            table[int(parts[0])] = (int(parts[1]), parts[2])
+    return table
+
+
+def session_pid() -> int:
+    """The Claude Code process this script runs under."""
+    for var in ("FLEET_SESSION_PID", "CLAUDE_PID"):
+        if (os.environ.get(var) or "").isdigit():
+            return int(os.environ[var])
+    try:
+        table, pid = process_table(1), os.getppid()
+    except subprocess.TimeoutExpired:
+        return os.getppid()
+    while pid in table:
+        parent, name = table[pid]
+        if os.path.basename(name) == "claude":
+            return pid
+        pid = parent
+    return os.getppid()
+
+
+def descends_from(pid, ancestor) -> bool:
+    try:
+        pid, ancestor = int(pid), int(ancestor)
+    except (TypeError, ValueError):
+        return False
+    if pid == ancestor:
+        return True
+    table = process_table()
+    for _ in range(64):
+        if pid not in table:
+            return False
+        pid = table[pid][0]
+        if pid == ancestor:
+            return True
+    return False
+
+
+def devlease():
+    """The lease rules, one copy for the plugin and the repositories (tools/devlease.py)."""
+    from mac import devlease as module
+    module.DIR = lease_dir()
+    return module
+
+
+def live_lease(name: str) -> dict | None:
+    """The lease on a device, or None when free, expired, or its holder is gone."""
+    if not (lease_dir() / f"{name}.json").is_file():
+        return None
+    try:
+        return devlease().read(name)
+    except (AttributeError, TypeError, ValueError):     # not a lease
+        return None
+
+
+@contextlib.contextmanager
+def locked(name: str):
+    """One writer at a time: parallel tool calls run their hooks in parallel."""
+    import fcntl
+    state_dir().mkdir(parents=True, exist_ok=True)
+    with open(state_dir() / f".{name}.lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
