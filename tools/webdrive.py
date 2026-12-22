@@ -20,11 +20,13 @@ import json
 import os
 import socket
 import struct
-import subprocess
+import sys
 import time
-import urllib.request
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import agentweb  # noqa: E402
+
+CHROME = agentweb.find()  # app-specific checks read this name
 
 
 class WS:
@@ -99,36 +101,17 @@ class WS:
 
 
 class Browser:
-    """A headed Chrome on a private profile, driven over CDP.
+    """The agent's own headless Chrome (tools/agentweb.py), driven over CDP.
 
-    HEADED, not headless: the site is a PWA whose service worker and IndexedDB
-    behave differently under `--headless`, and the point of this harness is to
-    exercise what a person's browser does.
+    Always headless and muted: a real window takes the owner's focus. New code should
+    use agentweb.open_page(), which also waits for text and says why a click failed.
     """
 
-    def __init__(self, port=9333, profile="/tmp/appname-cdp-profile", headless=True):
-        self.proc = subprocess.Popen(
-            [CHROME, f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
-             "--no-first-run", "--no-default-browser-check",
-             "--disable-features=Translate,MediaRouter",
-             *(["--headless=new", "--disable-gpu"] if headless else []),
-             "--window-size=390,844", "about:blank"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.port = port
-        target = None
-        deadline = time.time() + 25
-        while time.time() < deadline and target is None:
-            time.sleep(0.4)
-            try:
-                pages = json.loads(urllib.request.urlopen(
-                    f"http://127.0.0.1:{port}/json/list", timeout=3).read())
-                target = next((p for p in pages if p.get("type") == "page"), None)
-            except Exception:                       # noqa: BLE001
-                continue
-        if target is None:
-            self.close()
-            raise RuntimeError("Chrome never exposed a debuggable page")
-        self.ws = WS(target["webSocketDebuggerUrl"])
+    def __init__(self, port=0, profile=None):
+        self.proc = agentweb.spawn(profile or agentweb.temp_profile(), "--window-size=390,844", port=port)
+        url = agentweb.page_url(self.proc)
+        self.port = int(url.split(":")[2].split("/")[0])
+        self.ws = WS(url)
         self.ws.call("Page.enable")
         self.ws.call("Runtime.enable")
 
@@ -157,8 +140,4 @@ class Browser:
         return os.path.exists(path)
 
     def close(self):
-        try:
-            self.proc.terminate()
-            self.proc.wait(timeout=5)
-        except Exception:                            # noqa: BLE001
-            self.proc.kill()
+        agentweb.stop(self.proc)
