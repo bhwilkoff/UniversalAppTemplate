@@ -107,6 +107,10 @@
         "why": "Domain identity and the app's own license."
       },
       {
+        "patterns": ["fleet-plugin/**"],
+        "why": "The source of the fleet plugin; it reaches every repository through the plugin marketplace, never as a copy."
+      },
+      {
         "patterns": ["docs/research/**"],
         "why": "The template's own research notes, such as the fleet plan; they say nothing about an app."
       }

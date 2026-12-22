@@ -1,0 +1,30 @@
+name: Fleet plugin
+
+# The guards' own tests. Every deny rule has one that fails when the rule is removed.
+
+on:
+  push:
+    branches: [main]
+    paths: ['fleet-plugin/**', '.github/workflows/fleet-plugin.yml']
+  pull_request:
+    paths: ['fleet-plugin/**', '.github/workflows/fleet-plugin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+        working-directory: fleet-plugin/tests
