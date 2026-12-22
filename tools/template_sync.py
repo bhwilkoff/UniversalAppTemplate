@@ -71,6 +71,12 @@ def is_shared(manifest: dict, path: str) -> bool:
     return path in s["files"] or path.startswith(tuple(s["folders"]))
 
 
+def is_guard(manifest: dict, path: str) -> bool:
+    """A file the merge policy always has read before it merges, so the sync never carries it."""
+    g = manifest["guards"]
+    return path.startswith(g["plugin_folder"]) or path == g["settings_file"] or path in g["replaced_hooks"]
+
+
 def tracked(root: Path = ROOT) -> list[str]:
     return subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
 

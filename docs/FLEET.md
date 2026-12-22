@@ -157,10 +157,14 @@ rules about who merges).
   check has finished green.
 - **Claude reviews:** a shared-files pull request that is not automatic, such
   as an outside author's skill update, is read against a numbered checklist
-  and merged if clean or held if not.
+  and merged if clean or held if not. Three kinds of guard file are here too
+  and never merge unread: the template's `fleet-plugin/` folder; a change to
+  `.claude/settings.json` confined to `hooks`, `enabledPlugins`, and
+  `extraKnownMarketplaces`; and the removal of an app's old hook that the
+  plugin replaces, together with its settings entry.
 - **Yours:** anything that changes what an app does, or touches stores,
-  credentials, or settings. One file outside the shared list makes the whole
-  pull request the owner's, and Claude never merges it.
+  credentials, permissions, or any other setting. One file outside these lists
+  makes the whole pull request the owner's, and Claude never merges it.
 
 A comment from the owner, a member, or a collaborator that begins "Held"
 holds a pull request, and one that begins "Released" returns it to the queue.
