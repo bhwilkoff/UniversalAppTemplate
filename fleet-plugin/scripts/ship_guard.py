@@ -62,7 +62,8 @@ def to_production(args: list, flag: str, default: str) -> bool:
 
 # Script name -> whether these arguments submit or release. The defaults are the scripts' own.
 SUBMITS = {
-    "asc_release.py": lambda a: "ship" in a and has(a, "--submit"),
+    "asc_release.py": lambda a: "ship" in a and has(a, "--submit") and not has(a, "--dry-run"),
+    # Its --dry-run only skips the screenshots: it still submits.
     "asc_submit.py": lambda a: has(a, "--submit") and not has(a, "--status", "--audit", "--list"),
     "play_promote.py": lambda a: to_production(a, "--to", "production"),
     "play-publish.py": lambda a: to_production(a, "--track", "production"),
@@ -88,7 +89,7 @@ WORKFLOWS = [
     # With no What's New, a build run only uploads, whatever `submit` says.
     (r"appstore-build[\w-]*", lambda i: i.get("submit") == "true" and bool(i.get("notes")), {"submit": "true"}),
     (r"appstore-submit", lambda i: i.get("submit") == "true" and i.get("dry_run") != "true"
-     and i.get("mode") not in ("status", "audit", "list", "dry-run"), {}),
+     and i.get("mode") not in ("status", "audit", "list"), {}),
     (r"play-release", released_by_play, {}),
     (r"windows-store", lambda i: i.get("submit") == i.get("commit") == "true" and not i.get("flight"), {}),
 ]
@@ -170,7 +171,7 @@ def submission(command: str, cwd: str):
             cwd = str(to) if to.is_dir() else cwd
             continue
         script, args = ran or (prog, argv[1:])
-        if {"-h", "--help"} & set(args) or has(args, "--dry-run"):
+        if {"-h", "--help"} & set(args):
             continue
         if ran and prog in ("sh", "bash", "zsh", "dash") and "-n" in argv[1:argv.index(script)]:
             continue                                     # a syntax check runs nothing
