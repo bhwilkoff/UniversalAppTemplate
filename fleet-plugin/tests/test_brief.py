@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -134,6 +135,61 @@ class Checkout(Repo):
     def test_a_hung_fetch_and_merge_leave_nothing_running(self):
         self.advance()
         self.assertIn("Offline", self.stuck('*" fetch "*'))
+
+    def test_a_merge_past_the_deadline_is_left_to_finish(self):
+        """Fails when: opening a session can leave half the files new and half old."""
+        self.advance()
+        before, stopped = self.head(), self.tmp / "stopped"
+        self.fake_git(f"""case "$*" in *" merge "*) trap 'touch {stopped}; exit 1' TERM INT HUP; sleep 5;; esac""")
+        start = time.monotonic()
+        out = self.brief()
+        self.assertLess(time.monotonic() - start, 4.5)
+        self.assertIn("Still updating", out)
+        self.assertNotIn("Fast-forwarded", out)
+        self.assertIn("New item from the remote.", out)      # read from origin, not the folder
+        self.assertEqual(self.head(), before)
+        pid = out.split("kill -0 ")[1].split()[0]
+        wait = subprocess.run(["sh", "-c", f"while kill -0 {pid} 2>/dev/null; do sleep 0.1; done"], timeout=20)
+        self.assertEqual(wait.returncode, 0)
+        self.assertFalse(stopped.exists(), "the merge was signalled")
+        self.assertNotEqual(self.head(), before)
+        self.assertEqual(self.git("status", "--porcelain", cwd=self.work), "")
+
+    def test_files_that_go_through_a_filter_are_left_to_the_person(self):
+        """Fails when: Git LFS downloads run inside a four-second hook."""
+        ran = self.tmp / "filter-ran"
+        self.git("config", "filter.big.smudge", f"sh -c 'touch {ran}; cat'", cwd=self.work)
+        self.advance()
+        self.assertIn("Fast-forwarded", self.brief())        # a filter nothing uses is no reason to stop
+        for arriving in (True, False):                       # the rule comes with the update, then is here already
+            if arriving:
+                (self.other / ".gitattributes").write_text("*.bin filter=big\n")
+            (self.other / "a.bin").write_text(f"{arriving}\n")
+            self.commit(self.other, f"Binary {arriving}.")
+            before = self.head()
+            out = self.script("brief.py", {"session_id": "s1", "cwd": str(self.work)}, "--refresh")
+            self.assertIn("behind main by 1", out)
+            self.assertIn("filter", self.brief())
+            self.assertEqual(self.head(), before)
+            self.assertFalse(ran.exists())
+            self.git("merge", "-q", "--ff-only", "origin/main", cwd=self.work)
+            ran.unlink()
+
+    def test_a_partial_clone_missing_the_new_files_is_not_moved(self):
+        """Fails when: git runs out of files half way, or goes to the network for them."""
+        self.git("config", "uploadpack.allowFilter", "true", cwd=self.remote)
+        shutil.rmtree(self.work)
+        self.git("clone", "-q", "--filter=blob:none", f"file://{self.remote}", str(self.work), cwd=self.tmp)
+        self.advance()
+        before = self.head()
+        out = self.brief()
+        self.assertIn("partial clone", out)
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.git("status", "--porcelain", cwd=self.work), "")
+        new = self.git("rev-parse", "origin/main:SCRATCHPAD.md", cwd=self.work)
+        self.env["GIT_NO_LAZY_FETCH"] = "1"
+        have = subprocess.run(["git", "-C", str(self.work), "cat-file", "-e", new], env=self.env, capture_output=True)
+        self.assertNotEqual(have.returncode, 0, "the brief downloaded it")
 
     def test_another_branch_is_not_moved(self):
         self.git("checkout", "-qb", "feature", cwd=self.work)

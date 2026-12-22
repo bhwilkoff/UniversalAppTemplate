@@ -9,13 +9,19 @@ mentions a simulator or a device is not a command that uses one.
     emulator, and no xcodebuild aimed at a simulator.
   * config.json "browser_sound": "muted" -> no automated browser without --mute-audio.
   * A command that addresses a device in ~/.device-bench.json needs this session's
-    lease; a device marked never-touch is always refused.
+    lease; a device marked never-touch is always refused. A device the guard cannot
+    read out of the command (a variable, a transport number, an id not on the bench)
+    is refused too: it may be one of those.
+  * An app-only device (the owner's phone) may be installed to, have this app opened,
+    be screenshotted, and have this app stopped. The template's tools/apple_device.py
+    enforces the same list, for what happens inside a script.
   * Before a device command, the matching section of the app's
     docs/DEVICE-HARNESSES.md is added as context, once per section per session.
 """
 from __future__ import annotations
 
 import os
+import plistlib
 import re
 import shlex
 import sys
@@ -29,8 +35,15 @@ SHELLS = {"sh", "bash", "zsh", "dash"}
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "time", "done", "fi"}
 # Programs that run another program; the value is how many leading operands are theirs.
 WRAPPERS = {"sudo": 0, "env": 0, "nohup": 0, "nice": 0, "command": 0, "exec": 0, "xargs": 0, "arch": 0,
-            "time": 0, "caffeinate": 0, "stdbuf": 0, "timeout": 1, "gtimeout": 1}
-WRAPPER_VALUE_FLAGS = {"-n", "-u", "-I", "-P", "-s", "-k", "-t", "-w", "-o", "-arch"}
+            "time": 0, "caffeinate": 0, "stdbuf": 0, "sandbox-exec": 0, "timeout": 1, "gtimeout": 1}
+WRAPPER_VALUE_FLAGS = {"-f", "-n", "-u", "-I", "-P", "-s", "-k", "-t", "-w", "-o", "-arch"}
+# Python tools that run another program: `uv run [flags] CMD`. uvx has no verb.
+TOOL_RUNNERS = {"uv": "run", "poetry": "run", "pipenv": "run", "pdm": "run", "hatch": "run", "pipx": "run", "uvx": ""}
+TOOL_RUNNER_VALUES = {"--with", "--with-editable", "--with-requirements", "--python", "-p", "--project", "-P",
+                      "--directory", "-C", "--extra", "--group", "--only-group", "--no-group", "--env-file", "--index",
+                      "--index-url", "-i", "--default-index", "--extra-index-url", "--find-links", "-f",
+                      "--package", "--from", "--spec", "--cache-dir", "--config-file", "--color", "-e", "--env",
+                      "--refresh-package", "--upgrade-package", "--reinstall-package", "--no-extra", "-w"}
 # Programs that only carry text: what they are handed is not run.
 TEXT_PROGRAMS = {"echo", "printf", "grep", "egrep", "rg", "git", "gh", "cat", "ls", "sed", "awk",
                  "head", "tail", "less", "jq", "wc", "find", "diff", "tee", "cp", "mv", "code",
@@ -41,14 +54,23 @@ BROWSER_AUTOMATION = ("--remote-debugging", "--headless", "--screenshot", "--use
 # Programs that can reach a device when handed its identifier or address.
 DRIVERS = {"adb", "fastboot", "devicectl", "xcodebuild", "xctrace", "atvremote", "atvscript", "ios-deploy",
            "cfgutil", "scrcpy", "ssh", "scp", "rsync", "sftp", "curl", "wget", "nc", "telnet", "open",
-           "pymobiledevice3", "ideviceinstaller", "idevicescreenshot", "idevicedebug", "idevicebackup2",
-           "idevicesyslog", "idevicediagnostics"}
-ADB_DEVICE_COMMANDS = {"shell", "install", "install-multiple", "uninstall", "logcat", "push", "pull", "reboot",
-                       "exec-out", "exec-in", "forward", "reverse", "root", "remount", "sideload", "emu",
-                       "bugreport", "tcpip", "sync", "backup", "restore", "jdwp"}
+           "pymobiledevice3", "tidevice", "ios"}
+# adb's own verbs, which drive no device. Every other one does.
+ADB_HOST_COMMANDS = {"", "devices", "version", "help", "start-server", "kill-server", "connect", "disconnect",
+                     "pair", "mdns", "keygen", "host-features", "server-status", "reconnect"}
 # All an app-only device may be asked to do: install, open the app, screenshot, stop.
 APP_ONLY = {("device", "install", "app"), ("device", "process", "launch"), ("device", "process", "terminate"),
             ("device", "capture", "screenshot"), ("device", "info", "processes"), ("device", "info", "displays")}
+# Its options with a value, and those without. One not listed here is refused, because
+# the guard could not tell the option's value from the app the command opens.
+VALUE_FLAGS = {"--device", "-d", "--timeout", "-t", "--json-output", "-j", "--log-output", "-l", "-e",
+               "--environment-variables", "--payload-url", "--destination", "--display-unique-id"}
+BARE_FLAGS = {"--terminate-existing", "--activate", "--no-activate", "--console", "--start-stopped", "-q",
+              "--quiet", "-v", "--verbose"}
+# Harness scripts an app-only device may be handed, and tools that only read or write a list.
+APP_ONLY_SCRIPTS = {"ios_run.py", "apple_device.py", "atv_shot.sh"}
+LIST_TOOLS = {"lease.py", "devlease.py", "bench.py"}
+ENFORCES = "APP_ONLY_VERBS"      # in a tools/apple_device.py that itself keeps to that list
 MAX_SECTION, MAX_TOTAL = 3500, 9000
 
 
@@ -142,6 +164,30 @@ def segments(command: str) -> list[list[str]]:
     return out
 
 
+def tool_runner(words: list[str]) -> list[str] | None:
+    """What `uv run ...` and its like run; None when this is not one."""
+    verb = TOOL_RUNNERS.get(os.path.basename(words[0]))
+    if verb is None:
+        return None
+    rest = words[1:]
+
+    def flags():
+        while rest and rest[0].startswith("-"):
+            flag = rest.pop(0)
+            if flag in ("-m", "--module"):
+                rest[:0] = ["python3", "-m"]
+                return
+            if flag in TOOL_RUNNER_VALUES and rest:
+                rest.pop(0)
+    flags()
+    if verb:
+        if rest[:1] != [verb]:
+            return None
+        rest.pop(0)
+        flags()
+    return rest
+
+
 ASSIGN = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
 
 
@@ -179,6 +225,8 @@ def commands(command: str, env: dict | None = None, depth: int = 0) -> list[tupl
                     elif flag in WRAPPER_VALUE_FLAGS and words:
                         words.pop(0)
                 del words[:operands]
+            elif tool_runner(words) is not None:
+                words = tool_runner(words)
             else:
                 break
         if not words:
@@ -273,19 +321,28 @@ def called(groups: list, name: str) -> list:
 
 
 def adb_parts(args: list[str]):
-    """(serial named, subcommand)."""
-    serial, i = None, 0
+    """(serial named, whether by transport number, subcommand after any wait-for-...)."""
+    serial, transport, i = None, False, 0
     while i < len(args) and args[i].startswith("-"):
-        if args[i] == "-s" and i + 1 < len(args):
-            serial = args[i + 1]
-        i += 2 if args[i] in ("-s", "-t", "-H", "-P", "-L") else 1
-        if args[i - 2:i - 1] == ["-t"]:
-            serial = "transport"
-    return serial, args[i] if i < len(args) else ""
+        flag, value = args[i][:2], args[i][2:]
+        if flag in ("-s", "-t", "-H", "-P", "-L") and not args[i].startswith("--"):
+            if not value:
+                i += 1
+                value = args[i] if i < len(args) else ""
+            serial = value if flag == "-s" else serial
+            transport = transport or flag == "-t"
+        i += 1
+    while i < len(args) and args[i].startswith("wait-for"):
+        i += 1
+    return serial, transport, args[i] if i < len(args) else ""
 
 
-def looks_like_id(value: str) -> bool:
-    return bool(re.fullmatch(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{8,}|[0-9A-Fa-f]{40}|__SUB__|.*\$.*", value))
+def unread(value: str) -> bool:
+    """A value only the shell will know: an unset variable or a command's output."""
+    return "$" in value or "__SUB__" in value
+
+
+XCTEST = {"test", "test-without-building"}
 
 
 def targets(prog: str, args: list[str], env: dict, groups: list):
@@ -294,18 +351,27 @@ def targets(prog: str, args: list[str], env: dict, groups: list):
     hit = [g for g in groups if mentions(g, words)]
     names, refusal = [], None
     if prog == "adb":
-        serial, sub = adb_parts(args)
+        serial, transport, sub = adb_parts(args)
+        serial = serial or env.get("ANDROID_SERIAL") or ""
         android = [g for g in groups if g["platforms"] & {"android", "androidtv", "firetv"}]
-        if sub in ADB_DEVICE_COMMANDS and not (serial or env.get("ANDROID_SERIAL")) and android:
-            refusal = ("adb names no device, so it would drive whichever one is connected. "
-                       "Name the leased one: adb -s <serial>.")
+        why = None
+        if transport:
+            why = "a transport number (-t) does not say which device it is"
+        elif not serial:
+            why = "adb names no device, so it would drive whichever one is connected"
+        elif unread(serial):
+            why = f"the guard cannot read which device {serial.replace('__SUB__', 'a command substitution')} is"
+        elif not mentions_any(android, serial):
+            why = f"'{serial}' is not a device on the bench, so no lease can be checked"
+        if why and android and sub not in ADB_HOST_COMMANDS:
+            refusal = f"{why}. Name the leased one, written out: adb -s <serial>."
     elif prog == "devicectl":
         names = values(args, "--device", "-d")
     elif prog == "xcodebuild":
         for dest in values(args, "-destination"):
-            m = re.search(r"(?:^|,)\s*name=([^,]+)", dest)
-            if m and not re.search(r"generic/|platform=(macOS|[^,]*Simulator)", dest, re.I):
-                names.append(m[1])
+            if not re.search(r"generic/|platform=(macOS|[^,]*Simulator)", dest, re.I):
+                names += re.findall(r"(?:^|,)\s*(?:name|id)=([^,]+)", dest) or (
+                    [dest] if unread(dest) and XCTEST & set(args) else [])
     elif prog in ("atvremote", "atvscript"):
         names = values(args, "-n", "--name")
     elif prog in ("xctrace", "ios-deploy", "cfgutil"):
@@ -313,9 +379,11 @@ def targets(prog: str, args: list[str], env: dict, groups: list):
     for name in names:
         found = called(groups, name)
         hit += [g for g in found if g not in hit]
-        if not found and not mentions_any(groups, name) and not looks_like_id(name) and groups:
-            refusal = (f"'{name}' is not a device on the bench, so no lease can be checked. "
-                       "Use the UDID or a bench name.")
+        if not found and not mentions_any(groups, name) and groups:
+            refusal = ("the guard cannot read which device this is. Write its UDID or bench name out."
+                       if unread(name) else
+                       f"'{name}' is not a device on the bench, so no lease can be checked. Use the UDID or a "
+                       "bench name; if this is another id of a bench device, add it to that row's identifiers.")
     return hit, refusal
 
 
@@ -323,36 +391,129 @@ def mentions_any(groups: list, word: str) -> bool:
     return any(mentions(g, [word]) for g in groups)
 
 
-def runner(argv: list[str], groups: list):
-    """A python or node harness handed a restricted device: (script, groups)."""
-    prog = os.path.basename(argv[0])
-    if not re.match(r"(python[\d.]*|node)$", prog) and not prog.endswith((".py", ".mjs")):
-        return None, []
-    script = os.path.basename(argv[0] if prog.endswith((".py", ".mjs")) else
-                              next((a for a in argv[1:] if not a.startswith("-")), ""))
-    hit = [g for g in groups if (g["never"] or g["app_only"]) and script != "lease.py" and (
-        mentions(g, argv[1:]) or any(g in called(groups, v) for v in values(argv[1:], "--device")))]
-    return script, hit
+def harness(argv: list[str]) -> tuple[str, list[str]] | None:
+    """(script, its arguments) for a Python, node, or shell script; None for anything else.
+    The script is "" when the code is on the command line or standard input."""
+    prog, args = os.path.basename(argv[0]), argv[1:]
+    if prog.endswith((".py", ".mjs", ".sh")):
+        return argv[0], args
+    if prog in SHELLS:                       # what -c runs is listed on its own
+        at = next((i for i, a in enumerate(args) if not a.startswith("-")), None)
+        return (args[at], args[at + 1:]) if at is not None and args[at].endswith(".sh") else None
+    if not re.match(r"(python[\d.]*|node)$", prog):
+        return None
+    for i, a in enumerate(args):
+        if a == "-m" and args[i + 1:]:
+            return args[i + 1].replace(".", "/") + ".py", args[i + 2:]
+        if a in ("-c", "-e", "-"):
+            break
+        if a.endswith((".py", ".mjs", ".js")):
+            return a, args[i + 1:]
+    return "", args
+
+
+def device_words(args: list[str]) -> tuple[list[str], list[str]]:
+    """(what a script's --device or --devices was given, its words that follow no option).
+    argparse takes any beginning of an option's name."""
+    given, plain, i = [], [], 0
+    while i < len(args):
+        name, eq, value = args[i].partition("=")
+        if len(name) > 2 and "--devices".startswith(name):
+            if not eq:
+                i += 1
+                value = args[i] if i < len(args) else ""
+            given += [v.strip() for v in value.split(",") if v.strip()]
+        elif not name.startswith("-") and (i == 0 or not args[i - 1].startswith("-")):
+            plain.append(args[i])
+        i += 1
+    return given, plain
+
+
+def restricted_script(script: str, args: list[str], env: dict, groups: list, cwd: str):
+    """(restricted groups this script is handed, why it may not be, or None)."""
+    name = os.path.basename(script)
+    limited = [g for g in groups if g["never"] or g["app_only"]]
+    if name in LIST_TOOLS or not limited:
+        return [], None
+    given, plain = device_words(args)
+    lent = [g for g in limited if g["app_only"]]
+    if name == "qa_suite.py" and lent and not given and not {"-h", "--help"} & set(args):
+        others = ",".join(sorted(g["name"] for g in groups if g not in limited)) or "<names>"
+        return [], (f"with no --devices, qa_suite.py takes the whole bench, and {lent[0]['name']} on it is the "
+                    f"owner's personal phone. Name the ones to run: --devices {others}.")
+    hit = [g for g in limited if mentions(g, [*args, *env.values()])
+           or any(g in called(limited, w) for w in given + plain)]
+    if lent and not hit and any(unread(w) for w in given) and not self_limiting(script, cwd):
+        return [], (f"the guard cannot read which device {name or 'this script'} is given, and it may be "
+                    "the owner's personal phone. Write the bench name out.")
+    return hit, None
+
+
+def self_limiting(script: str, cwd: str) -> bool:
+    """Whether this script's own copy of the device code keeps to what the phone is for.
+    A repository that has not had the template's update would reboot it after two crashes."""
+    try:
+        return ENFORCES in (Path(cwd or ".") / os.path.expanduser(script)).with_name("apple_device.py").read_text()
+    except (OSError, ValueError):
+        return False
+
+
+def script_refusal(script: str, args: list[str], cwd: str) -> str | None:
+    """Why this script may not be handed an app-only device."""
+    name = os.path.basename(script)
+    if name not in APP_ONLY_SCRIPTS:
+        return f"{name or 'an inline script'} does more than that"
+    if name == "apple_device.py" and not {"teardown", "processes"} & set(args[:1] + args[-1:]):
+        return "of apple_device.py, only teardown and processes are for it"
+    if name != "atv_shot.sh" and not self_limiting(script, cwd):
+        return (f"the apple_device.py beside {script} is missing or older than this rule and could reboot the "
+                "phone. Update the repository's tools/ from the template first")
+    return None
 
 
 def app_only_refusal(prog: str, args: list[str], group: dict, cwd: str) -> str | None:
     """Why this command is more than install, open the app, screenshot, or stop."""
     if prog == "xcodebuild":
-        return "XCUITest can drive any app on it" if {"test", "test-without-building"} & set(args) else None
+        return "XCUITest can drive any app on it" if XCTEST & set(args) else None
     if prog != "devicectl":
         return f"{prog} is not one of the four things it is for"
-    plain, skip = [], False
-    for a in args:
-        if not skip and not a.startswith("-"):
-            plain.append(a)
-        skip = a in ("--device", "-d", "--timeout", "-t", "--json-output", "-j", "--log-output", "-l")
-    if tuple(plain[:3]) not in APP_ONLY:
-        return f"devicectl {' '.join(plain[:3])} is not one of them"
-    if tuple(plain[:3]) == ("device", "process", "launch"):
-        apps = set(group["apps"]) or set(filter(None, [repo_bundle(cwd)]))
-        if not apps & set(plain[3:]):
-            return f"only this app may be opened on it ({', '.join(sorted(apps)) or 'none is named'})"
+    verb, words, i = tuple(args[:3]), [], 3
+    if verb not in APP_ONLY:
+        return f"devicectl {' '.join(verb)} is not one of them"
+    if verb[2] == "terminate":           # a number does not say whose process it is
+        return ("a process number does not say which app it is. To stop this app: "
+                f"python3 tools/apple_device.py teardown --device {group['name']}")
+    while i < len(args):
+        flag, eq, _ = args[i].partition("=")
+        if not flag.startswith("-"):
+            words.append(args[i])
+        elif flag in VALUE_FLAGS:
+            i += not eq
+        elif flag not in BARE_FLAGS:
+            return f"the guard does not know the option {flag}"
+        i += 1
+    apps = set(group["apps"]) or set(filter(None, [repo_bundle(cwd)]))
+    ours = ", ".join(sorted(apps)) or "none is named"
+    # Only the first word is the app; the rest are handed to it.
+    if verb[2] == "launch" and not (words and words[0] in apps):
+        return f"only this app may be opened on it ({ours})"
+    if verb[2] == "app":
+        for path in words or [""]:
+            found = app_bundle(path, cwd)
+            if found not in apps:
+                return (f"only this app may be installed on it ({ours}), and {path or 'no path'} "
+                        + (f"is {found}" if found else "cannot be read as a built .app yet; build it in a "
+                                                       "command of its own first"))
     return None
+
+
+def app_bundle(path: str, cwd: str) -> str | None:
+    """The bundle identifier inside a built .app."""
+    try:
+        info = Path(cwd or ".") / os.path.expanduser(path) / "Info.plist"
+        return plistlib.loads(info.read_bytes()).get("CFBundleIdentifier")
+    except (OSError, ValueError, AttributeError, plistlib.InvalidFileException):
+        return None
 
 
 def repo_bundle(cwd: str) -> str | None:
@@ -384,26 +545,28 @@ def device_rules(data: dict, cmds) -> str | None:
     """The refusal for the first bench-device rule a command breaks."""
     cwd = data.get("cwd") or ""
     groups = common.device_groups(cwd)
-    if not groups:
-        return None
     lease_tool = Path(__file__).resolve().parent / "lease.py"
     for argv, env in cmds:
         if not argv:
             continue
         prog, args = program(argv)
-        script, hit = runner(argv, groups)
-        refusal = None
-        if script is None:
-            if prog not in DRIVERS:
-                continue
+        if prog == "cd":                         # what follows is read from there
+            cwd = str(Path(cwd or ".") / os.path.expanduser(next((a for a in args if a != "--"), "~")))
+            groups = common.device_groups(cwd)
+            continue
+        ran = harness(argv)
+        if ran:
+            hit, refusal = restricted_script(*ran, env, groups, cwd)
+        elif prog in DRIVERS or prog.startswith("idevice"):
             hit, refusal = targets(prog, args, env, groups)
+        else:
+            continue
         for g in hit:
             name = g["name"]
             if g["never"]:
                 return f"{name} is a personal device that is never touched. There is no override."
             if g["app_only"]:
-                why = (None if script == "ios_run.py" else f"{script} does more than that") if script is not None \
-                    else app_only_refusal(prog, args, g, cwd)
+                why = script_refusal(*ran, cwd) if ran else app_only_refusal(prog, args, g, cwd)
                 if why:
                     return (f"{name} is the owner's personal phone, on the bench only for its own layout and "
                             f"features: install, open the app, screenshot, stop. No other apps, data, or "

@@ -17,7 +17,10 @@ Machine facts stay on the machine, in no repository:
 
 - `~/.humanshaped/fleet/config.json`: `fleet_checkout` (a folder whose `tools/live.py` gives the brief its next work), `simulators: "never"`, `browser_sound: "muted"`, `mac_focus: "never"`, `limits: {"fable": 1, "opus": 3}`. Without the file, no machine rule applies and the brief shows the state file's current state. A file that cannot be read counts as all three rules and the default limits.
 - `~/.device-bench.json`: the bench, in the format of the template's `tools/bench.py`. Add `"never": true` to a device agents must not touch. A repository's `tools/bench.json` counts too; rows that share a name, an alias (`"aliases"`), or an identifier are one device with one lease.
-- A personal phone that is also a test device gets `"use": "app-only"`: under a lease (`lease.py take <name> --task '<what for>'`) it can only be installed to, have this app opened (`"apps"`, or `APPLE_BUNDLE_ID`), be screenshotted, and have the app stopped.
+- A personal phone that is also a test device gets `"use": "app-only"`: under a lease (`lease.py take <name> --task '<what for>'`) it can only be installed to, have this app opened (`"apps"`, or `APPLE_BUNDLE_ID`), be screenshotted, and have the app stopped. The repository's own `tools/apple_device.py` keeps to the same list, so a script cannot reboot it either; a repository whose copy predates that rule is refused until it is updated. Give the row `"role": "owner-watches"` as well, so older tools do not treat it as a test device.
+- A command must name its device in full. A variable, an adb transport number, or an id that is not on the bench is refused; add a device's other ids to its row as `"identifiers"`.
+
+A fast-forward that has started is never stopped. If it outlasts the brief, the brief says "Still updating" and gives the command that waits for it. It is not started at all when the files go through a filter (Git LFS) or a partial clone does not have them.
 
 Session leases follow `scripts/mac/devlease.py`, the same file as the template's `tools/devlease.py`: one lock, and a sleeping Mac does not free a device.
 

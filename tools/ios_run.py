@@ -126,7 +126,11 @@ def main():
     if a.minutes:
         spec["minutes"] = a.minutes
 
-    entry = bench.require(a.device, allow_owner=a.owner_ok, platforms=("ios", "ipados"))
+    entry = bench.require(a.device, allow_owner=a.owner_ok, platforms=("ios", "ipados"),
+                          app_only_ok=True)
+    if bench.is_app_only(entry) and a.leave_running:
+        raise SystemExit(f"REFUSED: {entry['name']} is the owner's personal phone; "
+                         "the app is always stopped on it. Drop --leave-running.")
     udid = entry.get("udid")
     if not udid:
         raise SystemExit(f"{entry['name']} has no udid in the bench manifest")

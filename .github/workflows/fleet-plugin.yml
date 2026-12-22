@@ -5,9 +5,11 @@ name: Fleet plugin
 on:
   push:
     branches: [main]
-    paths: ['fleet-plugin/**', '.github/workflows/fleet-plugin.yml']
+    paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
   pull_request:
-    paths: ['fleet-plugin/**', '.github/workflows/fleet-plugin.yml']
+    paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,3 +30,4 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest -v
         working-directory: fleet-plugin/tests
+      - run: python tools/test_app_only_device.py       # what the tools may do to the owner's phone

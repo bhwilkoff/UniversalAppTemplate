@@ -1,6 +1,7 @@
 import json
-import shutil
 import os
+import plistlib
+import shutil
 import subprocess
 import sys
 import time
@@ -81,6 +82,12 @@ class Slips(Guard):
         for command in ("adb shell input keyevent 3", "adb install app.apk", "adb -d logcat -d",
                         "~/Library/Android/sdk/platform-tools/adb reboot"):
             self.assertIn("adb -s", self.denied(command) or "", command)
+        for command in ('adb -s "$SERIAL" shell ls', "adb -s $(tools/pick.sh) shell ls", "adb -t 3 shell ls", "adb -t3 reboot",
+                        "adb wait-for-device shell ls", "adb wait-for-usb-device reboot", "ANDROID_SERIAL=$X adb shell ls",
+                        "adb -s NOTONBENCH1 shell ls", "adb get-state", "uv run adb shell ls"):
+            self.assertIn("adb -s", self.denied(command) or "", command)
+        for command in (f"adb -s{SERIAL} wait-for-device shell ls", "adb -P 5038 devices", "adb wait-for-device; adb devices"):
+            self.assertIsNone(self.denied(command), command)
         for command in ("adb devices", "adb version", "adb kill-server", f"adb -s {SERIAL} shell ls",
                         f"export ANDROID_SERIAL={SERIAL}; adb shell ls", f"env ANDROID_SERIAL={SERIAL} adb shell ls",
                         f"S={SERIAL}; adb -s $S shell ls"):
@@ -90,6 +97,21 @@ class Slips(Guard):
         for command in (f"export ANDROID_SERIAL={SERIAL}; adb shell ls", f"export ANDROID_SERIAL={SERIAL} && adb shell ls",
                         f"env ANDROID_SERIAL={SERIAL} adb shell ls"):
             self.assertIn("take pixel", self.denied(command) or "", command)
+
+    def test_python_tool_runners_are_looked_through(self):
+        for command in ("uv run xcrun simctl boot x", "uv --directory a run --with rich -p 3.12 xcrun simctl boot x",
+                        "uvx --from pkg emulator -avd x", "poetry run xcrun simctl boot x", "uv run -- xcrun simctl boot x"):
+            self.assertIsNotNone(self.denied(command), command)
+        self.assertIn("take ipad", self.denied(f"uv run xcrun devicectl device info apps --device {UDID}"))
+        for command in ("uv run pytest", "uv sync", "uv pip install run", "uv run --with x python -m unittest"):
+            self.assertIsNone(self.denied(command), command)
+
+    def test_a_device_the_guard_cannot_read_is_refused(self):
+        for command in ('xcrun devicectl device reboot --device "$D"', "xcrun devicectl device reboot --device $(cat id)",
+                        "xcrun devicectl device reboot --device 11111111-2222-3333-4444-555555555555",
+                        "xcodebuild test -scheme A -destination \"id=$D\"", 'xcodebuild test -scheme A -destination "$DEST"'):
+            self.assertIsNotNone(self.denied(command), command)
+        self.assertIsNone(self.denied('xcodebuild build -scheme A -destination "$DEST"'))
 
     def test_a_device_named_instead_of_numbered(self):
         self.bench(atv={"platform": "tvos", "udid": "00000000-CCCCCCCCCCCCCCCC", "names": ["Ben Bedroom"]})
@@ -140,15 +162,32 @@ class AppOnly(Guard):
         super().setUp()
         self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only", "apps": ["app.example"]})
         self.lease("duo", session="s1")
+        self.app("build/A.app", "app.example")
+        self.app("build/B.app", "com.other")
+
+    def app(self, path, bundle):
+        folder = self.tmp / path
+        folder.mkdir(parents=True)
+        (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": bundle}, fmt=plistlib.FMT_BINARY))
+
+    def tools(self, device_code, folder="tools"):
+        (self.tmp / folder).mkdir(parents=True, exist_ok=True)
+        (self.tmp / folder / "apple_device.py").write_text(device_code)
 
     def test_the_four_things_it_is_for(self):
         d = f"--device {self.DUO}"
+        self.tools("APP_ONLY_VERBS = {}")
         for command in (f"xcrun devicectl device install app {d} build/A.app",
+                        f"cd build && xcrun devicectl device install app {d} A.app",
+                        f"xcrun devicectl device process launch {d} -e '{{\"APP_MUTE\":\"1\"}}' --payload-url app://x app.example",
+                        "python3 tools/apple_device.py teardown --device duo",
+                        "python3 tools/apple_device.py --device duo processes",
+                        "bash tools/atv_shot.sh duo a.png", "uv run tools/ios_run.py --device=duo",
+                        "python3 tools/bench.py get duo udid",
                         f"xcrun devicectl device process launch {d} --terminate-existing app.example",
                         f"xcrun devicectl device process launch --device duo app.example",
                         f"xcrun devicectl device capture screenshot {d} --destination a.png",
                         f"xcrun devicectl device info processes {d}",
-                        f"xcrun devicectl device process terminate {d} --pid 4",
                         f"xcodebuild build -scheme A -destination id={self.DUO}",
                         f"python3 tools/ios_run.py --device duo"):
             self.assertIsNone(self.denied(command), command)
@@ -156,6 +195,17 @@ class AppOnly(Guard):
     def test_no_other_apps_data_or_settings(self):
         d = f"--device {self.DUO}"
         for command in (f"xcrun devicectl device process launch {d} com.apple.mobilesafari",
+                        f"xcrun devicectl device process launch {d} com.apple.MobileSMS app.example",
+                        f"xcrun devicectl device process launch {d} --new-flag app.example com.apple.MobileSMS",
+                        f"xcrun devicectl device install app {d} build/B.app",
+                        f"xcrun devicectl device install app {d} build/A.app build/B.app",
+                        f"xcrun devicectl device install app {d} build/missing.app",
+                        f"xcrun devicectl device process terminate {d} --pid 4",
+                        f"xcrun devicectl device reboot {d}",
+                        "python3 tools/apple_device.py wake --device duo",
+                        "python3 tools/ios_scenario.py duo", "python3 tools/ios_scenario.py --dev duo",
+                        f"APP_DEVICE={self.DUO} tools/measure_start_times.sh x",
+                        f"python3 -c 'import apple_device as a; a.reboot(\"{self.DUO}\")'",
                         f"xcrun devicectl device info apps {d}",
                         f"xcrun devicectl device copy from {d} --source Documents",
                         f"xcrun devicectl device uninstall app {d} app.example",
@@ -166,6 +216,35 @@ class AppOnly(Guard):
                         f"ios-deploy --id {self.DUO} --list",
                         f"idevicebackup2 -u {self.DUO} backup x"):
             self.assertIn("personal phone", self.denied(command) or "", command)
+
+    def test_a_runner_whose_device_code_does_not_know_the_rule_is_refused(self):
+        """Fails when: an app that has not had the template's update can reboot the phone."""
+        self.tools("def reboot(): ...")
+        self.tools("APP_ONLY_VERBS = {}", "new/tools")
+        for command in ("python3 tools/ios_run.py --device duo", "python3 -m tools.ios_run --device duo",
+                        "python3 elsewhere/ios_run.py --device duo"):
+            self.assertIn("could reboot", self.denied(command) or "", command)
+        self.assertIsNone(self.denied("cd new && python3 tools/ios_run.py --device duo"))
+        self.assertIsNotNone(self.denied('python3 tools/ios_run.py --device "$D"'))
+        self.assertIsNone(self.denied('cd new; python3 tools/ios_run.py --device "$D"'))
+        self.assertIsNone(self.denied("python3 tools/ios_run.py --device ipad"))
+
+    @unittest.skipUnless((SCRIPTS.parent.parent / "tools" / "apple_device.py").is_file(), "not inside the template")
+    def test_the_templates_own_runner_is_allowed(self):
+        self.assertIsNone(self.denied(f"python3 {SCRIPTS.parent.parent}/tools/ios_run.py --device duo"))
+
+    def test_the_suite_may_not_take_the_whole_bench(self):
+        self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only"}, ipad={"platform": "ipados", "udid": UDID})
+        for command in ("python3 tools/qa_suite.py", "python3 tools/qa_suite.py --full", "python3 -m tools.qa_suite",
+                        "uv run tools/qa_suite.py", "tools/qa_suite.py --devices ''"):
+            self.assertIn("--devices ipad", self.denied(command) or "", command)
+        for command in ("python3 tools/qa_suite.py --devices duo", "python3 tools/qa_suite.py --devices=ipad,duo",
+                        "python3 tools/qa_suite.py --dev ipad,Duo"):
+            self.assertIn("personal phone", self.denied(command) or "", command)
+        for command in ("python3 tools/qa_suite.py --devices ipad", "python3 tools/qa_suite.py --help"):
+            self.assertIsNone(self.denied(command), command)
+        self.bench(ipad={"platform": "ipados", "udid": UDID})
+        self.assertIsNone(self.denied("python3 tools/qa_suite.py"))
 
     def test_the_apps_bundle_id_is_read_from_the_repository(self):
         self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only"})

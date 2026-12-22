@@ -27,6 +27,7 @@ Every function here exists because the obvious one-liner lied at least once:
 import argparse
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -43,7 +44,60 @@ def sh(cmd, timeout=90, env=None):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
 
 
+# All an app-only device (tools/bench.py) may be asked. The fleet plugin's guard looks for
+# this name in a repository's copy before it lets a runner near the owner's phone.
+APP_ONLY_VERBS = {("device", "install", "app"), ("device", "process", "launch"),
+                  ("device", "process", "terminate"), ("device", "capture", "screenshot"),
+                  ("device", "info", "processes"), ("device", "info", "displays")}
+VALUE_FLAGS = {"--device", "-e", "--environment-variables", "--payload-url", "--pid", "--destination",
+               "--display-unique-id", "--timeout", "-t", "--json-output", "-j", "--log-output", "-l"}
+
+
+def bundle_id(app):
+    """CFBundleIdentifier of a built .app, or None."""
+    try:
+        return plistlib.loads((Path(app) / "Info.plist").read_bytes()).get("CFBundleIdentifier")
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return None
+
+
+def check_allowed(args):
+    """Raise RefusedDevice when this devicectl call is more than its device allows. Every
+    call goes through here, so no runner, flag, or retry can get past it."""
+    args = [str(a) for a in args]
+    dev = next((b for a, b in zip(args, args[1:]) if a == "--device"), None)
+    if dev is None:
+        return
+    e = bench.get(dev)
+    if e is None or bench.is_never(e):
+        if e or any(bench.is_app_only(r) for r in bench.restricted()):
+            bench.require(dev)                  # says why, and raises
+        return
+    if not bench.is_app_only(e):
+        return
+    verb, words, skip = tuple(args[:3]), [], False
+    for a in args[3:]:
+        if not skip and not a.startswith("-"):
+            words.append(a)
+        skip = a in VALUE_FLAGS
+    ours, why = app_config.APPLE_BUNDLE_ID, None
+    if verb not in APP_ONLY_VERBS:
+        why = f"devicectl {' '.join(verb)} is not one of them"
+    elif verb[2] == "launch" and words[:1] != [ours]:
+        why = f"{words[:1]} is not this app ({ours})"
+    elif verb[2] == "app" and (len(words) != 1 or bundle_id(words[0]) != ours):
+        why = f"{words} is not a build of this app ({ours})"
+    elif verb[2] == "terminate":
+        pid = next((b for a, b in zip(args, args[1:]) if a == "--pid"), "")
+        if pid not in [str(p) for p in app_pids(dev) or []]:
+            why = f"process {pid or '?'} is not this app"
+    if why:
+        raise bench.RefusedDevice(f"REFUSED: {e['name']} is the owner's personal phone: install this app, "
+                                  f"open it, screenshot, stop. {why}.")
+
+
 def devicectl(*args, timeout=90):
+    check_allowed(args)
     env = dict(os.environ)
     if app_config.DEVELOPER_DIR:
         env["DEVELOPER_DIR"] = app_config.DEVELOPER_DIR
@@ -253,7 +307,7 @@ def launch_guarded(entry, bundle, env, outdir, settle=6, executable=None,
        about 2 in 10 times, around the screenshot daemon being jetsammed — the
        observer perturbs the system. One relaunch keeps the scenario about the APP;
        a SECOND death escalates to a device reboot (the proven cure for a degraded
-       capture daemon) — only on a device whose role allows it."""
+       capture daemon) — only on a device bench.may_reboot() allows."""
     udid = entry["udid"]
     is_tv = entry.get("platform") == "tvos"
     atv = ATV(entry) if is_tv else None
@@ -311,8 +365,8 @@ def launch_guarded(entry, bundle, env, outdir, settle=6, executable=None,
         deaths += 1
         events.append(f"death {deaths} in the launch window")
         if deaths >= 2:
-            if not allow_reboot or entry.get("role") not in ("test", "floor", "os-control"):
-                log("[launch] died AGAIN — not rebooting (role or flag forbids it)")
+            if not allow_reboot or not bench.may_reboot(entry):
+                log("[launch] died AGAIN — not rebooting (the bench or a flag forbids it)")
                 break
             log("[launch] died AGAIN — rebooting the device (capture-daemon "
                 "degradation; the proven cure)")
@@ -397,7 +451,7 @@ def _main():
                     help="teardown: also power an Apple TV off (default: only if "
                          "--found-off)")
     a = ap.parse_args()
-    e = bench.require(a.device, allow_owner=a.owner_ok)
+    e = bench.require(a.device, allow_owner=a.owner_ok, app_only_ok=a.action in ("teardown", "processes"))
     if a.action == "power":
         print(ATV(e).power_state() or "unknown")
         return 0

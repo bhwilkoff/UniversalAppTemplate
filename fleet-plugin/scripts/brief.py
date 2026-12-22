@@ -48,7 +48,7 @@ def left() -> float:
     return DEADLINE[0] - time.monotonic()
 
 
-def run(args, timeout: float, cwd=None, env=None) -> str | None:
+def run(args, timeout: float, cwd=None, env=None, text: str | None = None) -> str | None:
     """Standard output, or None when it failed or there was no time: never a guess.
     At the limit the whole process group is asked to stop and then killed, so no
     helper outlives the hook."""
@@ -56,12 +56,13 @@ def run(args, timeout: float, cwd=None, env=None) -> str | None:
     if timeout <= 0.02:
         return None
     try:
-        p = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        p = subprocess.Popen(args, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                             stdin=subprocess.DEVNULL if text is None else subprocess.PIPE,
                              stderr=subprocess.DEVNULL, text=True, errors="replace", start_new_session=True)
     except OSError:
         return None
     try:
-        out, _ = p.communicate(timeout=timeout)
+        out, _ = p.communicate(text, timeout=timeout)
     except subprocess.TimeoutExpired:
         # TERM lets git remove its lock files; KILL then takes whatever ignored it.
         for sig, grace in ((signal.SIGTERM, 0.2), (signal.SIGKILL, 0.2)):
@@ -74,9 +75,62 @@ def run(args, timeout: float, cwd=None, env=None) -> str | None:
     return out if p.returncode == 0 else None
 
 
-def git(root, *args, timeout: float = 2.0) -> str | None:
-    # No background maintenance: nothing git starts may outlive the brief.
-    return run(["git", "-C", str(root), "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args], timeout)
+def git(root, *args, timeout: float = 2.0, text: str | None = None) -> str | None:
+    # No background maintenance: nothing git starts may outlive the brief. No lazy fetch:
+    # only fetch() uses the network, and reading a partial clone must not.
+    return run(["git", "-C", str(root), "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args], timeout,
+               env={**os.environ, "GIT_NO_LAZY_FETCH": "1"}, text=text)
+
+
+# ------------------------------------------------------------ the fast-forward
+
+def cannot_move(root: Path, target: str) -> str | None:
+    """Why this update might not run straight through once started, or None. Everything
+    that could stop it half way is looked for here, before the first file changes."""
+    slow = "too little time to do it safely; `git merge --ff-only` by hand"
+    raw = git(root, "diff-tree", "-r", "--raw", "-z", "--no-abbrev", "--no-renames", "HEAD", target)
+    if raw is None:
+        return slow
+    fields = raw.split("\0")
+    rows = list(zip(fields[::2], fields[1::2]))      # ":oldmode newmode oldid newid status", path
+    if len(rows) > 500:
+        return slow
+    blobs = [r[0].split()[3] for r in rows if r[0].split()[1] not in ("000000", "160000")]
+    have = git(root, "cat-file", "--batch-check", text="".join(b + "\n" for b in blobs)) if blobs else ""
+    if have is None:
+        return slow
+    if any(l.endswith(" missing") for l in have.splitlines()):
+        return "this partial clone does not have the new files yet; `git merge --ff-only` by hand"
+    # A smudge filter (Git LFS) runs a program for each file, and may download it.
+    paths = "".join(r[1] + "\0" for r in rows)
+    for source in ([], ["--source", target]):        # the rules now, and the ones arriving
+        found = git(root, "check-attr", "-z", "--stdin", *source, "filter", text=paths)
+        if found is None:
+            return slow
+        if set(found.split("\0")[2::3]) - {"unspecified", "unset"}:
+            return "it changes files that go through a filter such as Git LFS; `git merge --ff-only` by hand"
+    return slow if left() < 1.5 else None
+
+
+def fast_forward(root: Path, target: str) -> tuple[bool | None, int]:
+    """(moved, git's process number). None: still running when the time was up. A merge
+    is never signalled: stopped half way it leaves some files new and some old. It has its
+    own process group and holds none of our pipes, so it also outlives the hook."""
+    try:
+        # Hooks are off: nothing just fetched runs merely because a session opened.
+        p = subprocess.Popen(["git", "-C", str(root), "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+                              "-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false",
+                              "merge", "--ff-only", "-q", target],
+                             env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"},
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+    except OSError:
+        return False, 0
+    try:
+        return p.wait(timeout=max(left() - 0.5, 0.1)) == 0, p.pid
+    except subprocess.TimeoutExpired:
+        p.returncode = 0            # ours no longer; keeps Popen from warning about it
+        return None, p.pid
 
 
 # ------------------------------------------------------------------- registry
@@ -139,7 +193,8 @@ def checkout(cwd: str, force: bool, app_branches, may_move: str | None) -> dict 
     branch = git(root, "branch", "--show-current")
     c = {"root": root, "repo": slug(url or ""), "name": root.name, "branch": (branch or "").strip(),
          "online": True, "fetched": None, "moved": 0, "ahead": None, "behind": None, "base": None,
-         "origin": bool(url), "uncommitted": None, "changed": None, "why": may_move, "cut": False}
+         "origin": bool(url), "uncommitted": None, "changed": None, "why": may_move, "cut": False,
+         "updating": 0}
     if url:
         c["online"], c["fetched"] = fetch(root, force)
     head = git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
@@ -159,15 +214,15 @@ def checkout(cwd: str, force: bool, app_branches, may_move: str | None) -> dict 
             c["ahead"], c["behind"] = (int(x) for x in counts.split())
     on_base = branch is not None and c["base"] is not None and c["branch"] == c["base"]
     if c["why"] is None and on_base and c["changed"] is False and c["ahead"] == 0 and c["behind"]:
-        incoming = git(root, "diff", "--name-only", "HEAD", f"origin/{base}")
-        if incoming is None or len(incoming.splitlines()) > 500 or left() < 1.5:
-            c["why"] = "too little time to do it safely; `git merge --ff-only` by hand"
-        # Hooks are off: nothing just fetched runs merely because a session opened.
-        elif git(root, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", "-q", f"origin/{base}",
-                 timeout=left()) is not None:
-            c["moved"], c["behind"] = c["behind"], 0
-        else:
-            c["cut"] = True
+        c["why"] = cannot_move(root, f"origin/{base}")
+        if c["why"] is None:
+            moved, pid = fast_forward(root, f"origin/{base}")
+            if moved:
+                c["moved"], c["behind"] = c["behind"], 0
+            elif moved is None:
+                c["updating"] = pid
+            else:
+                c["cut"] = True
     current = on_base and c["changed"] is False and c["behind"] == 0
     c["ref"] = "HEAD" if current or not c["base"] else f"origin/{c['base']}"
     return c
@@ -191,8 +246,12 @@ def checkout_lines(c: dict) -> list[str]:
         lines.append(f"Offline: {since} (the fetch did not finish). /fleet:brief tries again.")
     if c["moved"]:
         lines.append(f"Fast-forwarded {c['moved']} commit(s) to origin/{c['base']}.")
+    elif c["updating"]:
+        lines.append(f"Still updating: git is bringing in {c['behind']} commit(s) and was left to finish. Read and change "
+                     f"nothing here until it ends: while kill -0 {c['updating']} 2>/dev/null; do sleep 1; done")
+        lines.append(f"State below is read from origin/{c['base']}.")
     elif c["cut"]:
-        lines.append("The fast-forward did not finish. Check `git status` before doing anything else.")
+        lines.append("Git refused the fast-forward. Check `git status` before doing anything else.")
     elif c["uncommitted"] is None:
         lines.append("Git did not answer in time, so nothing was moved. Check `git status` yourself.")
     elif c["behind"]:
