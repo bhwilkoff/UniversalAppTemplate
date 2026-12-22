@@ -1,9 +1,13 @@
 ---
 name: human-shaped-review
-description: "Use when the builder asks for feedback on their app the human-shaped way: 'review my app', 'is this human-shaped?', 'give me feedback before I share it', 'check my declaration', before a cohort show-and-tell, or before filling in HUMAN-SHAPED.md. Walks the fifteen Human-Shaped Principles as questions, looks for evidence in the repository and the running app, says plainly what it could not see, never scores or grades, labels itself as AI feedback, and writes a review file the builder decides whether to share. Works in any agent (Claude, Gemini, others) on the builder's own plan."
+description: "Use when the builder asks for human-shaped feedback on their app. Triggers: \"review my app\", \"is this human-shaped?\", \"give me feedback before I share it\", \"check my declaration\", cohort show-and-tell, HUMAN-SHAPED.md."
 ---
 
 # A human-shaped review
+
+## What this covers
+
+Use when the builder asks for feedback on their app the human-shaped way: 'review my app', 'is this human-shaped?', 'give me feedback before I share it', 'check my declaration', before a cohort show-and-tell, or before filling in HUMAN-SHAPED.md. Walks the fifteen Human-Shaped Principles as questions, looks for evidence in the repository and the running app, says plainly what it could not see, never scores or grades, labels itself as AI feedback, and writes a review file the builder decides whether to share. Works in any agent (Claude, Gemini, others) on the builder's own plan.
 
 The builder asked for feedback, and the feedback is theirs. Your job is
 to help them see their own app more clearly against the Human-Shaped

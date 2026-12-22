@@ -1,9 +1,13 @@
 ---
 name: evidence-gated-catalog-curation
-description: "Use when an app serves a catalog it did not author (public-domain media, an archive, user uploads, third-party metadata) and must decide what to show, hide, recommend, or say about each item. Carries the rules Archive Watch paid for across ~30 decisions: a hide needs a claim a reader can open, and not knowing is not a claim; an uploader's word is not evidence; restore by adding evidence, never by loosening a rule; never recommended, always findable; date lines computed from the calendar; provenance on every field, and accuracy checked, not form; a cleared match scrubs what it filled; an alternate edition is a version, never the default; judge per work; the reconcile trap; owner-reserved content calls. Triggers on rights audit, public domain, copyright, license check, takedown, hide/exclude flag, wrong match, metadata quality, synopsis source, catalog review, propaganda, version picker, 'why is this title showing'."
+description: "Use when deciding what to show, hide, recommend or say about items in a catalog you did not author. Triggers: rights audit, public domain, copyright, takedown, hide flag, wrong match, metadata quality, propaganda, \"why is this title showing\"."
 ---
 
 # Evidence-gated catalog curation
+
+## What this covers
+
+Use when an app serves a catalog it did not author (public-domain media, an archive, user uploads, third-party metadata) and must decide what to show, hide, recommend, or say about each item. Carries the rules Archive Watch paid for across ~30 decisions: a hide needs a claim a reader can open, and not knowing is not a claim; an uploader's word is not evidence; restore by adding evidence, never by loosening a rule; never recommended, always findable; date lines computed from the calendar; provenance on every field, and accuracy checked, not form; a cleared match scrubs what it filled; an alternate edition is a version, never the default; judge per work; the reconcile trap; owner-reserved content calls. Triggers on rights audit, public domain, copyright, license check, takedown, hide/exclude flag, wrong match, metadata quality, synopsis source, catalog review, propaganda, version picker, 'why is this title showing'.
 
 Archive Watch serves about 27,000 films and episodes that other people
 uploaded to archive.org, with metadata stitched together from TMDb,

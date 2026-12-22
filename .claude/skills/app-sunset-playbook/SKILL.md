@@ -1,9 +1,13 @@
 ---
 name: app-sunset-playbook
-description: "Use when shutting an app down, unpublishing it from a store, winding down its backend, or archiving its repository, and when designing a new app so that it CAN end well. Carries the sunset-readiness rules for day one (project-prefixed cloud resources, an export path, static legal pages, a registrations inventory), the inventory-before-deletion step, the Day 0 order (stop automation, shutdown page, per-person exports and notice, pause not delete), the store traps (Play unpublish vs delete and the registration-fee transaction ID, TestFlight expiry, App Store Connect refusing to remove a Rejected app), Sign in with Apple revocation before deleting the key, deleting only by prefix on a shared cloud account, emptying R2 with an expire-all lifecycle rule, keeping the data-deletion URL live, and the public record (IP out of the tree, a code-only license, redacted and rotated keys, a post mortem, an archived repo). Triggers on sunset, shut down, shutdown, wind down, retire the app, decommission, unpublish, delete the app, remove from sale, teardown, archive the repo, delete user data, post mortem, end of life."
+description: "Use when shutting down or unpublishing an app, or designing a new one so it can end well. Triggers: sunset, shut down, retire, decommission, unpublish, remove from sale, teardown, archive the repo, delete user data, end of life."
 ---
 
 # App Sunset Playbook
+
+## What this covers
+
+Use when shutting an app down, unpublishing it from a store, winding down its backend, or archiving its repository, and when designing a new app so that it CAN end well. Carries the sunset-readiness rules for day one (project-prefixed cloud resources, an export path, static legal pages, a registrations inventory), the inventory-before-deletion step, the Day 0 order (stop automation, shutdown page, per-person exports and notice, pause not delete), the store traps (Play unpublish vs delete and the registration-fee transaction ID, TestFlight expiry, App Store Connect refusing to remove a Rejected app), Sign in with Apple revocation before deleting the key, deleting only by prefix on a shared cloud account, emptying R2 with an expire-all lifecycle rule, keeping the data-deletion URL live, and the public record (IP out of the tree, a code-only license, redacted and rotated keys, a post mortem, an archived repo). Triggers on sunset, shut down, shutdown, wind down, retire the app, decommission, unpublish, delete the app, remove from sale, teardown, archive the repo, delete user data, post mortem, end of life.
 
 Every app ends. Ending one well is part of respecting the people who
 trusted it with their time and their data: they get their work back,

@@ -1,9 +1,13 @@
 ---
 name: windows-production-gotchas
-description: Use when building or debugging the Windows (Avalonia + FluentAvalonia + .NET) app — the cross-cutting production lessons from shipping an Avalonia MSIX to the Microsoft Store from a Mac with zero Windows hardware. Covers the CI-is-the-Windows-machine doctrine, headless-Skia PNG observability, the visual-baseline gate and the CopyPixels RGBA/BGRA trap, the platform-TFM-in-its-own-library rule (MSB4062), FluentAvalonia FA-prefix and xunit-v3 version traps, DPAPI secret storage, pure-function + thin-Win32-edge structure, RID-conditioned natives, PublishSingleFile-vs-MSIX, and the Store submission silent stalls. Triggers on Avalonia, FluentAvalonia, FANavigationView, MSIX, msstore, windows-latest, Avalonia.Headless, headless PNG, visual baseline, CopyPixels, MSB4062, ExpandPriContent, NETSDK1083, net10.0-windows, DPAPI, ProtectedData, Win32 interop, taskbar progress, global hotkey, Mica, AppxManifest, runFullTrust, "renders on the Mac", windows-repl, windows-store.yml.
+description: "Use when building or debugging the Windows app (Avalonia, FluentAvalonia, .NET), even from a Mac. Triggers: Avalonia, MSIX, msstore, windows-latest, headless PNG, visual baseline, MSB4062, DPAPI, Win32 interop, AppxManifest, windows-store.yml."
 ---
 
 # Windows Production Gotchas
+
+## What this covers
+
+Use when building or debugging the Windows (Avalonia + FluentAvalonia + .NET) app — the cross-cutting production lessons from shipping an Avalonia MSIX to the Microsoft Store from a Mac with zero Windows hardware. Covers the CI-is-the-Windows-machine doctrine, headless-Skia PNG observability, the visual-baseline gate and the CopyPixels RGBA/BGRA trap, the platform-TFM-in-its-own-library rule (MSB4062), FluentAvalonia FA-prefix and xunit-v3 version traps, DPAPI secret storage, pure-function + thin-Win32-edge structure, RID-conditioned natives, PublishSingleFile-vs-MSIX, and the Store submission silent stalls. Triggers on Avalonia, FluentAvalonia, FANavigationView, MSIX, msstore, windows-latest, Avalonia.Headless, headless PNG, visual baseline, CopyPixels, MSB4062, ExpandPriContent, NETSDK1083, net10.0-windows, DPAPI, ProtectedData, Win32 interop, taskbar progress, global hotkey, Mica, AppxManifest, runFullTrust, "renders on the Mac", windows-repl, windows-store.yml.
 
 Cross-cutting lessons from shipping an Avalonia 12 + FluentAvaloniaUI 3 +
 .NET 10 app to the Microsoft Store — built and verified **entirely from an

@@ -1,9 +1,13 @@
 ---
 name: live-learning-sessions
-description: "Use when building or running live class sessions on a shared backend (cohorts, workshops, a classroom in a video call): a run of show everyone follows, questions answered live, guests who join by link, breakout rooms, re-running a session for someone who missed it, replaying a session beside its recording, private feedback, and writing the session itself (slides, questions, exchanges, titles). Carries the data model (one show-state row per session, parts as validated rows, speaker notes split server-side), the realtime rule (broadcast nudge first, database change events as fallback), the guest rule (anyone with the link takes part, and every feature must work for guests), the data-loss traps (cascades that delete a room's work, a test that moves a live class), the values (never a score, a ranking, or a comparison; leaders see all, learners their own; say only what the system knows), and the content rules a real teacher enforced. Triggers on cohort, class session, run of show, live question, poll, breakout, rerun, makeup session, replay, session recording, speaker notes, feedback, exchange, session title, learner, leader, guest."
+description: "Use when building or running live class sessions on a shared backend, or writing their content. Triggers: cohort, run of show, live question, poll, breakout, makeup session, replay, speaker notes, feedback, session title, learner, leader, guest."
 ---
 
 # Live learning sessions
+
+## What this covers
+
+Use when building or running live class sessions on a shared backend (cohorts, workshops, a classroom in a video call): a run of show everyone follows, questions answered live, guests who join by link, breakout rooms, re-running a session for someone who missed it, replaying a session beside its recording, private feedback, and writing the session itself (slides, questions, exchanges, titles). Carries the data model (one show-state row per session, parts as validated rows, speaker notes split server-side), the realtime rule (broadcast nudge first, database change events as fallback), the guest rule (anyone with the link takes part, and every feature must work for guests), the data-loss traps (cascades that delete a room's work, a test that moves a live class), the values (never a score, a ranking, or a comparison; leaders see all, learners their own; say only what the system knows), and the content rules a real teacher enforced. Triggers on cohort, class session, run of show, live question, poll, breakout, rerun, makeup session, replay, session recording, speaker notes, feedback, exchange, session title, learner, leader, guest.
 
 How to build a live class that runs inside a video call and keeps what
 happened, distilled from a free cohort platform (humanshaped.org) whose

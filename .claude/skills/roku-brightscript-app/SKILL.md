@@ -1,9 +1,13 @@
 ---
 name: roku-brightscript-app
-description: Build a real Roku channel in BrightScript + SceneGraph and drive it autonomously over the network. Covers the language traps that compile clean and die at runtime, the SceneGraph focus and rendering model, a from-scratch design system (real fonts, a light focus ring, rounded corners, pills, scene-based Detail/Series) because Roku ships almost no design primitives, the ECP control+screenshot harness and its silent failure modes, deep-linking as the test door, and the certification limits that are decisions rather than bugs. Triggers on Roku, BrightScript, SceneGraph, .brs, roSGNode, ECP, RowList, MarkupGrid, Roku channel, sideload, trick play, BIF, Roku Search.
+description: "Use when building or debugging a Roku channel in BrightScript and SceneGraph. Triggers: Roku, BrightScript, SceneGraph, .brs, roSGNode, ECP, RowList, MarkupGrid, sideload, trick play, BIF, Roku Search, certification."
 ---
 
 # Roku channel in BrightScript + SceneGraph
+
+## What this covers
+
+Build a real Roku channel in BrightScript + SceneGraph and drive it autonomously over the network. Covers the language traps that compile clean and die at runtime, the SceneGraph focus and rendering model, a from-scratch design system (real fonts, a light focus ring, rounded corners, pills, scene-based Detail/Series) because Roku ships almost no design primitives, the ECP control+screenshot harness and its silent failure modes, deep-linking as the test door, and the certification limits that are decisions rather than bugs. Triggers on Roku, BrightScript, SceneGraph, .brs, roSGNode, ECP, RowList, MarkupGrid, Roku channel, sideload, trick play, BIF, Roku Search.
 
 Written from taking a 27,000-title catalog app to Roku end to end — shell, Home,
 Browse, Detail, Series, Channels/EPG, Search, Player — and driving it on real

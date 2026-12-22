@@ -1,9 +1,13 @@
 ---
 name: 3d-feature-sim-validation
-description: Use when iterating on 3D / RealityKit / video-render features where you cannot directly see the on-device output. The pattern is to build a tiny offline macOS simulator that mirrors the iOS scene graph, render keyframes to PNG, and inspect them via the Read tool BEFORE shipping anything to the device. Triggers on RealityKit, RealityRenderer, 3D card animation, hero shot video, offline render, video feature iteration.
+description: "Use when 3D or video rendering work can't be seen on the device as you iterate, so render it offline first. Triggers: RealityKit, RealityRenderer, 3D card animation, hero shot video, offline render, keyframe PNG check."
 ---
 
 # 3D Feature Sim Validation Loop
+
+## What this covers
+
+Use when iterating on 3D / RealityKit / video-render features where you cannot directly see the on-device output. The pattern is to build a tiny offline macOS simulator that mirrors the iOS scene graph, render keyframes to PNG, and inspect them via the Read tool BEFORE shipping anything to the device. Triggers on RealityKit, RealityRenderer, 3D card animation, hero shot video, offline render, video feature iteration.
 
 ## The principle
 

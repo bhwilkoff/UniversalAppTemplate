@@ -1,9 +1,13 @@
 ---
 name: autonomous-loop-cadence
-description: "Use when running an autonomous /loop on a multi-platform codebase, or picking one up after compaction. Governs what goes IN each tick: platform rotation with an opt tick every fifth, mining real user requests before inventing work, audit-before-ship, one version convention (commits bump PATCH; MINOR only when a release carries something new), verified vs fixed vs shipped, announcing the next tick in the owner's local time BEFORE scheduling it, the owner/agent split (the whole store ship is CLI; accounts, payments, agreements, privacy answers, console-only declarations and demo videos stay human), working-style rules (read the runbook first, audits fix what they find, warnings are defects, commit -F with a quoted heredoc), context hygiene (two scratchpad entries, ship state from Pulse, DECISIONS rolls at ~50 KB), and stop conditions. Triggers on /loop with no interval, 'keep iterating', 'loop all night', AUTONOMOUS_PROGRESS.md, resuming a loop. Depth: docs/AUTONOMOUS-LOOPS.md and docs/ENGINEERING-PROCESS.md."
+description: "Use when running an autonomous /loop, or resuming one after compaction. Triggers: /loop with no interval, \"keep iterating\", \"loop all night\", AUTONOMOUS_PROGRESS.md, resuming a loop, what goes in each tick, stop conditions."
 ---
 
 # Autonomous loop cadence (multi-platform)
+
+## What this covers
+
+Use when running an autonomous /loop on a multi-platform codebase, or picking one up after compaction. Governs what goes IN each tick: platform rotation with an opt tick every fifth, mining real user requests before inventing work, audit-before-ship, one version convention (commits bump PATCH; MINOR only when a release carries something new), verified vs fixed vs shipped, announcing the next tick in the owner's local time BEFORE scheduling it, the owner/agent split (the whole store ship is CLI; accounts, payments, agreements, privacy answers, console-only declarations and demo videos stay human), working-style rules (read the runbook first, audits fix what they find, warnings are defects, commit -F with a quoted heredoc), context hygiene (two scratchpad entries, ship state from Pulse, DECISIONS rolls at ~50 KB), and stop conditions. Triggers on /loop with no interval, 'keep iterating', 'loop all night', AUTONOMOUS_PROGRESS.md, resuming a loop. Depth: docs/AUTONOMOUS-LOOPS.md and docs/ENGINEERING-PROCESS.md.
 
 The `/loop` skill schedules the next tick. This skill governs what goes
 in each tick. Read `docs/AUTONOMOUS-LOOPS.md` (verification, the

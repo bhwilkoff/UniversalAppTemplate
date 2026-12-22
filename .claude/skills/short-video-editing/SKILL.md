@@ -1,9 +1,13 @@
 ---
 name: short-video-editing
-description: Use when cutting a short vertical video (a Reel, Short, TikTok or story) by hand from real footage with ffmpeg and Pillow, such as a montage of old footage under building text, a supercut of film clips, a narrated recut of an archive film, or a photo and Live Photo reel. Carries the script-per-batch pipeline, frame geometry and safe bands, clean cuts in pauses, whole-frame and PCM joins, shot-boundary hygiene, dissolves that keep caption timing, the silent-montage and kept-dialogue sound modes, caption verification by re-hearing, storytelling rules the owner enforced (one premise, fixed roles, play the whole sentence), sourcing from Photos and archive.org, and the check sheet. Triggers on Reel, montage, supercut, recut, video yearbook, Live Photo video, ffmpeg concat, cut on a pause, word clipped at a join, A/V drift, dissolve, cropdetect, burned caption, whisper, end card, check sheet, "the cut feels abrupt".
+description: "Use when hand-cutting a short vertical video from real footage with ffmpeg and Pillow. Triggers: Reel, montage, supercut, recut, video yearbook, Live Photo video, ffmpeg concat, clipped word at a join, A/V drift, dissolve, end card, check sheet."
 ---
 
 # Short Video Editing
+
+## What this covers
+
+Use when cutting a short vertical video (a Reel, Short, TikTok or story) by hand from real footage with ffmpeg and Pillow, such as a montage of old footage under building text, a supercut of film clips, a narrated recut of an archive film, or a photo and Live Photo reel. Carries the script-per-batch pipeline, frame geometry and safe bands, clean cuts in pauses, whole-frame and PCM joins, shot-boundary hygiene, dissolves that keep caption timing, the silent-montage and kept-dialogue sound modes, caption verification by re-hearing, storytelling rules the owner enforced (one premise, fixed roles, play the whole sentence), sourcing from Photos and archive.org, and the check sheet. Triggers on Reel, montage, supercut, recut, video yearbook, Live Photo video, ffmpeg concat, cut on a pause, word clipped at a join, A/V drift, dissolve, cropdetect, burned caption, whisper, end card, check sheet, "the cut feels abrupt".
 
 Learned on a volunteer campaign that built its Reels from the
 organizer's phone, alumni-uploaded video yearbooks, public-domain

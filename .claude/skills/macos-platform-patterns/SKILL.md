@@ -1,9 +1,13 @@
 ---
 name: macos-platform-patterns
-description: "Use before any macOS app shell / player / hero / browse / window / document / image work. The macOS umbrella skill — the pointer+keyboard+menu+resizable-multi-window rebuild of a shared app (never the iOS app resized), the NavigationSplitView shell, when to drop to AppKit, player-as-window-root, the no-externalMetadata trap, the full-width hero + fill-image layout trap, the ImagePipeline + grayscale-decode fix, structured-concurrency-not-Combine-timers, NSWorkspace companion deep links, Mac App Store sandbox/TCC requirements, and the Library≠Project frame for a heavy Mac-exclusive feature. Triggers on macOS, Mac app, NavigationSplitView, .commands, WindowGroup, DocumentGroup, NSView, NSCollectionView, AVPlayerView, NSWorkspace, App Sandbox, hardened runtime, macOS hero, \"the player bleeds through\", \"hero doesn't extend\", grayscale poster, \"resized iOS app\", menu bar, truncated button, ViewThatFits, More menu, slider, scrollWheel, .offset hit-test, window close stops playback."
+description: "Use before any macOS shell, player, hero, browse, window, document or image work. Triggers: Mac app, NavigationSplitView, .commands, WindowGroup, DocumentGroup, NSView, AVPlayerView, sandbox, menu bar, \"resized iOS app\", grayscale poster."
 ---
 
 # macOS Platform Patterns
+
+## What this covers
+
+Use before any macOS app shell / player / hero / browse / window / document / image work. The macOS umbrella skill — the pointer+keyboard+menu+resizable-multi-window rebuild of a shared app (never the iOS app resized), the NavigationSplitView shell, when to drop to AppKit, player-as-window-root, the no-externalMetadata trap, the full-width hero + fill-image layout trap, the ImagePipeline + grayscale-decode fix, structured-concurrency-not-Combine-timers, NSWorkspace companion deep links, Mac App Store sandbox/TCC requirements, and the Library≠Project frame for a heavy Mac-exclusive feature. Triggers on macOS, Mac app, NavigationSplitView, .commands, WindowGroup, DocumentGroup, NSView, NSCollectionView, AVPlayerView, NSWorkspace, App Sandbox, hardened runtime, macOS hero, "the player bleeds through", "hero doesn't extend", grayscale poster, "resized iOS app", menu bar, truncated button, ViewThatFits, More menu, slider, scrollWheel, .offset hit-test, window close stops playback.
 
 A compact reference for building a native **macOS** face of a multi-platform app. Most generic SwiftUI/iOS skill content applies — but the **shell, windowing, menu bar, pointer+keyboard interaction, the player, the hero, the image pipeline, and the AppKit escape hatches** are macOS-specific and have to be learned the hard way otherwise.
 

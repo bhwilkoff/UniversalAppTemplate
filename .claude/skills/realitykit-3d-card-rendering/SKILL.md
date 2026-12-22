@@ -1,9 +1,13 @@
 ---
 name: realitykit-3d-card-rendering
-description: Use when building or debugging 3D card-rendering features in iOS RealityKit / RealityFoundation — premium card animations, hero-shot videos, trading-card 3D views, etc. Captures hard-learned patterns about material choice (Unlit vs PBR vs Custom), card geometry (front + back + edge box), lighting traps, premultiplied-alpha gotchas, texture pipeline for source-pixel crispness. Triggers on RealityKit, card rendering, card 3D, trading card animation, 3D card video.
+description: "Use when building or debugging 3D card rendering in iOS RealityKit. Triggers: RealityKit, card rendering, 3D card, trading card animation, hero-shot, 3D card video, Unlit vs PBR, premultiplied alpha."
 ---
 
 # RealityKit 3D Card Rendering Patterns
+
+## What this covers
+
+Use when building or debugging 3D card-rendering features in iOS RealityKit / RealityFoundation — premium card animations, hero-shot videos, trading-card 3D views, etc. Captures hard-learned patterns about material choice (Unlit vs PBR vs Custom), card geometry (front + back + edge box), lighting traps, premultiplied-alpha gotchas, texture pipeline for source-pixel crispness. Triggers on RealityKit, card rendering, card 3D, trading card animation, 3D card video.
 
 ## What this skill covers
 

@@ -1,9 +1,13 @@
 ---
 name: cross-platform-parity-discipline
-description: "Use when shipping ANY user-facing feature in a multi-platform repo, when asked to check parity or audit features, or before a launch wave on any platform. Carries the PARITY.md workflow (same verb / native idiom, same-change-set updates, deliberate-defer cells with reasons, capability tiers not effort tiers), the periodic parity AUDIT that catches missing rows and silently-false cells, mechanical parity guards (extract constants/ORDER BY/refusal sentences from each platform and diff, with a negative control), port ledgers at three levels, the PARITY.md maintenance protocol, and doc-layer parity. Triggers on PARITY.md, feature parity, parity matrix, ship on all platforms, does Android have, parity audit, parity test, parity guard, port ledger, platform port audit, cross-platform feature, launch readiness, degenerate state, capability tier."
+description: "Use when shipping any user-facing feature in a multi-platform repo, or auditing parity. Triggers: PARITY.md, feature parity, ship on all platforms, \"does Android have it\", parity audit or guard, port ledger, launch readiness, capability tier."
 ---
 
 # Cross-Platform Parity Discipline
+
+## What this covers
+
+Use when shipping ANY user-facing feature in a multi-platform repo, when asked to check parity or audit features, or before a launch wave on any platform. Carries the PARITY.md workflow (same verb / native idiom, same-change-set updates, deliberate-defer cells with reasons, capability tiers not effort tiers), the periodic parity AUDIT that catches missing rows and silently-false cells, mechanical parity guards (extract constants/ORDER BY/refusal sentences from each platform and diff, with a negative control), port ledgers at three levels, the PARITY.md maintenance protocol, and doc-layer parity. Triggers on PARITY.md, feature parity, parity matrix, ship on all platforms, does Android have, parity audit, parity test, parity guard, port ledger, platform port audit, cross-platform feature, launch readiness, degenerate state, capability tier.
 
 The single source of truth for "what ships where" is `PARITY.md`.
 This skill is the workflow that keeps it true. It was battle-tested

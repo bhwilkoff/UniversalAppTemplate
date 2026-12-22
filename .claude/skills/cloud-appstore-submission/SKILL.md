@@ -1,9 +1,13 @@
 ---
 name: cloud-appstore-submission
-description: "Use when building, signing, uploading or submitting any Apple App Store build (iOS / iPadOS / tvOS / macOS), especially from a dev Mac running a beta OS. The DEFAULT venue is a cloud CI runner (released macOS + GA Xcode) because a beta-OS/beta-Xcode dev box is rejected AFTER upload (ITMS-90301, ITMS-90111) while TestFlight still accepts it. Carries appstore-build.yml (Secrets.xcconfig gate, cert prune/revoke, duplicate-build refusal, floor tests, submit after VALID), manual .p12 signing (cloud/automatic signing fails for a team ASC API key), the CI secret set, the ES256 ASC-API JWT, the two cert gotchas (raw-PEM CSR, -legacy .p12 PBE), the certificate-cap trap, the floor-by-hardware rule, the compile-guard traps on the GA toolchain, and the bump-both-version-numbers rule. Triggers on App Store submission, ITMS-90301, ITMS-90111, appstore-build.yml, ASC API key, .p12 signing, \"maximum number of certificates\", \"beta OS can't submit\", cloud build, deployment target, App Review rejection SDK/Xcode."
+description: "Use when building, signing, uploading or submitting an Apple App Store build, especially from a beta-OS Mac. Triggers: ITMS-90301, ITMS-90111, appstore-build.yml, ASC API key, .p12 signing, \"maximum number of certificates\", cloud build."
 ---
 
 # Cloud App Store Submission
+
+## What this covers
+
+Use when building, signing, uploading or submitting any Apple App Store build (iOS / iPadOS / tvOS / macOS), especially from a dev Mac running a beta OS. The DEFAULT venue is a cloud CI runner (released macOS + GA Xcode) because a beta-OS/beta-Xcode dev box is rejected AFTER upload (ITMS-90301, ITMS-90111) while TestFlight still accepts it. Carries appstore-build.yml (Secrets.xcconfig gate, cert prune/revoke, duplicate-build refusal, floor tests, submit after VALID), manual .p12 signing (cloud/automatic signing fails for a team ASC API key), the CI secret set, the ES256 ASC-API JWT, the two cert gotchas (raw-PEM CSR, -legacy .p12 PBE), the certificate-cap trap, the floor-by-hardware rule, the compile-guard traps on the GA toolchain, and the bump-both-version-numbers rule. Triggers on App Store submission, ITMS-90301, ITMS-90111, appstore-build.yml, ASC API key, .p12 signing, "maximum number of certificates", "beta OS can't submit", cloud build, deployment target, App Review rejection SDK/Xcode.
 
 Build, sign and upload an Apple App Store build **from CI**, then submit it, with no Xcode GUI and no App Store Connect UI. Runbooks: `docs/CLOUD-SUBMISSION.md` (build, sign, upload) and `docs/APPLE-SUBMISSION-CLI.md` (version, release, review). Pairs with `apple-app-store-cli-submission` (the version/review mechanics) and `store-submission-playbook` (listing, screenshots, review prep).
 

@@ -1,9 +1,13 @@
 ---
 name: canonical-entity-identity
-description: Use when a catalog/corpus needs stable per-entity identifiers, when designing or evolving a composite ID formula, when two records collide on the current ID, when migrating IDs across bundles + databases, or when an asset pipeline must guarantee one-asset-per-entity. Carries the one-formula-one-source rule, append-only formula evolution, read-don't-recompute, lockstep ID migration, the never-reverse-parse rule, and the md5 byte-collision guard for asset tiers. Triggers on canonical ID, composite ID, entity identity, ID collision, ID migration, primary key for catalog, dedupe, "same card different variant", one image per item, asset collision, stable identifiers.
+description: "Use when a catalog needs stable per-item IDs, IDs collide, or IDs must migrate. Triggers: canonical or composite ID, ID collision, ID migration, primary key, dedupe, \"same card different variant\", one image per item, asset collision."
 ---
 
 # Canonical Entity Identity
+
+## What this covers
+
+Use when a catalog/corpus needs stable per-entity identifiers, when designing or evolving a composite ID formula, when two records collide on the current ID, when migrating IDs across bundles + databases, or when an asset pipeline must guarantee one-asset-per-entity. Carries the one-formula-one-source rule, append-only formula evolution, read-don't-recompute, lockstep ID migration, the never-reverse-parse rule, and the md5 byte-collision guard for asset tiers. Triggers on canonical ID, composite ID, entity identity, ID collision, ID migration, primary key for catalog, dedupe, "same card different variant", one image per item, asset collision, stable identifiers.
 
 **One ID per entity. One asset per entity.** Every unique entity in a
 shipped catalog gets exactly one canonical identifier and exactly one

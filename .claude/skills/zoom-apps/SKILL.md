@@ -1,9 +1,13 @@
 ---
 name: zoom-apps
-description: "Use when building, testing, or shipping a Zoom App (the Zoom Apps SDK: an embedded web page in a meeting's right panel, Collaborate, Guest Mode) or any web app meant to run inside a Zoom meeting, including the Zoom App Marketplace (Request to Share, Technical Design, the domain allow list, the EU fields). Carries what was MEASURED in real meetings on a free Basic account, not what the docs imply: Home URL needs four security headers that static hosting cannot send (a free Worker adds them), two layers block resources (the Marketplace allow list and your own CSP), Production refuses public CDNs and raw-file hosts so libraries are self-hosted as free static assets, Guest Mode gates learners who have not added the app, Zoom has native breakout rooms Meet lacks, the embedded browser refuses the clipboard, windows, and downloads, the room code comes from the meeting UUID, the Request to Share button submits at once, and the test harness quirks (menus close when a screenshot hides other apps, the first click is swallowed). Pairs with google-meet-addon, live-learning-sessions, and store-submission-playbook."
+description: "Use when building, testing or shipping a Zoom App or any web app that runs inside a Zoom meeting. Triggers: Zoom Apps SDK, meeting side panel, Collaborate, Guest Mode, Zoom Marketplace, domain allow list, breakout rooms, Request to Share."
 ---
 
 # Zoom apps
+
+## What this covers
+
+Use when building, testing, or shipping a Zoom App (the Zoom Apps SDK: an embedded web page in a meeting's right panel, Collaborate, Guest Mode) or any web app meant to run inside a Zoom meeting, including the Zoom App Marketplace (Request to Share, Technical Design, the domain allow list, the EU fields). Carries what was MEASURED in real meetings on a free Basic account, not what the docs imply: Home URL needs four security headers that static hosting cannot send (a free Worker adds them), two layers block resources (the Marketplace allow list and your own CSP), Production refuses public CDNs and raw-file hosts so libraries are self-hosted as free static assets, Guest Mode gates learners who have not added the app, Zoom has native breakout rooms Meet lacks, the embedded browser refuses the clipboard, windows, and downloads, the room code comes from the meeting UUID, the Request to Share button submits at once, and the test harness quirks (menus close when a screenshot hides other apps, the first click is swallowed). Pairs with google-meet-addon, live-learning-sessions, and store-submission-playbook.
 
 A Zoom App is a web page Zoom loads in its own embedded browser inside a
 meeting, using the Apps SDK (`@zoom/appssdk`, 0.16.x in December 2026). One

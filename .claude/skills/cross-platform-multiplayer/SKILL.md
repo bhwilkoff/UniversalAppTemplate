@@ -1,9 +1,13 @@
 ---
 name: cross-platform-multiplayer
-description: "Use when building any real-time multiplayer that must span native (iOS/macOS/tvOS/Android) AND the web — same-room local play over the LAN, or online play across the internet. Carries the transport-seam abstraction, the \"protocol + arbiter live in Core with no networking import\" rule, ship-IDs-not-payloads, the mDNS+TCP+AES-GCM serverless local path, the canonical-wire-schema + golden-parity test method, host-paced everyone-plays coordination with a friendly-game trust model, leader election, the online reality (GameKit is Apple-only, Google killed Play Games real-time multiplayer in 2020) + neutral-backend and believable-bot fallbacks. Also the $0 cross-platform watch party. Triggers on multiplayer, peer-to-peer, matchmaking, same-room, Bonjour/mDNS, Wi-Fi Aware, GameKit, Firebase rooms, \"play with a friend\", online match, wire protocol, cross-platform sync of live state, watch party, synced playback."
+description: "Use when building real-time multiplayer across native and web, on the LAN or online. Triggers: peer-to-peer, matchmaking, same-room, Bonjour/mDNS, GameKit, Firebase rooms, \"play with a friend\", wire protocol, watch party, synced playback."
 ---
 
 # Cross-Platform Multiplayer
+
+## What this covers
+
+Use when building any real-time multiplayer that must span native (iOS/macOS/tvOS/Android) AND the web — same-room local play over the LAN, or online play across the internet. Carries the transport-seam abstraction, the "protocol + arbiter live in Core with no networking import" rule, ship-IDs-not-payloads, the mDNS+TCP+AES-GCM serverless local path, the canonical-wire-schema + golden-parity test method, host-paced everyone-plays coordination with a friendly-game trust model, leader election, the online reality (GameKit is Apple-only, Google killed Play Games real-time multiplayer in 2020) + neutral-backend and believable-bot fallbacks. Also the $0 cross-platform watch party. Triggers on multiplayer, peer-to-peer, matchmaking, same-room, Bonjour/mDNS, Wi-Fi Aware, GameKit, Firebase rooms, "play with a friend", online match, wire protocol, cross-platform sync of live state, watch party, synced playback.
 
 Multiplayer that spans native + web is where "same verb, native idiom" gets
 hardest: the *wire* must be identical across stacks even though every client is

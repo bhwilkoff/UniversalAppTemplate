@@ -1,9 +1,13 @@
 ---
 name: play-cli-submission
-description: "Use when shipping an Android build (AAB) to Google Play without the Play Console GUI, from CI (play-release.yml builds to internal; promote the SAME versionCode with play_promote.py) or the CLI (submit-play.sh). Carries the Play Developer API v3 edits transaction, service-account JSON auth, versionCode +1 on every upload, versionName read from AppVersion.xcconfig, the 500-character release-notes cap (check before the bump), applicationId vs namespace, staged rollout, changesNotSentForReview and the refused-to-auto-submit stall, inputs as env in workflows, and the org-policy key block. Triggers on Google Play, Play Console, AAB upload, submit-play, play-release.yml, androidpublisher, service account, versionCode, staged rollout, promote, internal track, org policy key block, refused to auto-submit, changesNotSentForReview, pre-launch report, Test Lab."
+description: "Use when shipping an Android AAB to Google Play from CI or the CLI. Triggers: Play Console, AAB upload, submit-play, play-release.yml, androidpublisher, service account, versionCode, staged rollout, promote, internal track, pre-launch report."
 ---
 
 # Play CLI Submission
+
+## What this covers
+
+Use when shipping an Android build (AAB) to Google Play without the Play Console GUI, from CI (play-release.yml builds to internal; promote the SAME versionCode with play_promote.py) or the CLI (submit-play.sh). Carries the Play Developer API v3 edits transaction, service-account JSON auth, versionCode +1 on every upload, versionName read from AppVersion.xcconfig, the 500-character release-notes cap (check before the bump), applicationId vs namespace, staged rollout, changesNotSentForReview and the refused-to-auto-submit stall, inputs as env in workflows, and the org-policy key block. Triggers on Google Play, Play Console, AAB upload, submit-play, play-release.yml, androidpublisher, service account, versionCode, staged rollout, promote, internal track, org policy key block, refused to auto-submit, changesNotSentForReview, pre-launch report, Test Lab.
 
 Ship an Android App Bundle to Google Play entirely from the CLI, via the **Play Developer API v3**. Pairs with `store-submission-playbook` (listing / Data Safety / screenshots) and `android-production-gotchas` (building the signed AAB) — this skill is the **upload+release transaction** and its auth gotchas.
 

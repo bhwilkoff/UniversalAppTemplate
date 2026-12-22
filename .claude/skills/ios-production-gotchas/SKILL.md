@@ -1,9 +1,13 @@
 ---
 name: ios-production-gotchas
-description: "Use FIRST when building or debugging iOS/iPadOS SwiftUI features and a symptom matches: the production lessons from four shipped App Store apps that no framework skill covers. Presentation races (fullScreenCover(item:)), sheet-in-popover no-op, matchedTransitionSource outermost, dark-mode AccentColor legibility, fill-image layout blowups, background audio, size classes not UIDevice, Equatable render mismatches, new-file build gotcha, recycled-cell wrong image, offline + SwiftData resilience, gesture capture, MainActor isolation, haptics taxonomy, camera traps, simulator recipes. Triggers on fullScreenCover, black modal, zoom transition, unreadable button, background audio, PiP, iPad layout, works on simulator, cannot find in scope new file, wrong image in cell, ModelContainer crash, haptics, type-check timeout."
+description: "Use first when an iOS/iPadOS SwiftUI feature is being built or misbehaves. Triggers: black fullScreenCover, zoom transition, unreadable button, background audio, PiP, iPad layout, works on simulator, wrong cell image, ModelContainer crash, haptics."
 ---
 
 # iOS Production Gotchas
+
+## What this covers
+
+Use FIRST when building or debugging iOS/iPadOS SwiftUI features and a symptom matches: the production lessons from four shipped App Store apps that no framework skill covers. Presentation races (fullScreenCover(item:)), sheet-in-popover no-op, matchedTransitionSource outermost, dark-mode AccentColor legibility, fill-image layout blowups, background audio, size classes not UIDevice, Equatable render mismatches, new-file build gotcha, recycled-cell wrong image, offline + SwiftData resilience, gesture capture, MainActor isolation, haptics taxonomy, camera traps, simulator recipes. Triggers on fullScreenCover, black modal, zoom transition, unreadable button, background audio, PiP, iPad layout, works on simulator, cannot find in scope new file, wrong image in cell, ModelContainer crash, haptics, type-check timeout.
 
 The cross-cutting lessons from shipping four iOS apps to the App
 Store. The vendored framework skills (swiftui-*, avkit, etc.) carry

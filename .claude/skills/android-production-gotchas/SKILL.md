@@ -1,9 +1,13 @@
 ---
 name: android-production-gotchas
-description: "Use FIRST when building or debugging the Android (Kotlin + Compose + M3) app: production lessons from shipping Compose apps to Google Play that the framework docs don't carry. Data-layer invalidation keying (dbVersion on every produceState), BundledSQLiteDriver for FTS5, the atomic DB swap, the contradictory-WHERE silent-empty class, sealed routes with a deep-link inbox, SF Symbol to Material icon parity, Media3 queue flags, state-from-prop remember trap, ViewModel reset on auth change, native debug symbols in the AAB, ML Kit bundling, device verification. Triggers on Compose, Room, FTS5, produceState, LaunchedEffect key, BackHandler, deep link, assembleDebug, Media3, empty grid, zero items, Play build, debug symbols, ML Kit."
+description: "Use first when building or debugging an Android app in Kotlin, Compose and Material 3. Triggers: Compose, Room, FTS5, produceState, LaunchedEffect key, BackHandler, deep link, assembleDebug, Media3, empty grid, Play build, debug symbols, ML Kit."
 ---
 
 # Android Production Gotchas
+
+## What this covers
+
+Use FIRST when building or debugging the Android (Kotlin + Compose + M3) app: production lessons from shipping Compose apps to Google Play that the framework docs don't carry. Data-layer invalidation keying (dbVersion on every produceState), BundledSQLiteDriver for FTS5, the atomic DB swap, the contradictory-WHERE silent-empty class, sealed routes with a deep-link inbox, SF Symbol to Material icon parity, Media3 queue flags, state-from-prop remember trap, ViewModel reset on auth change, native debug symbols in the AAB, ML Kit bundling, device verification. Triggers on Compose, Room, FTS5, produceState, LaunchedEffect key, BackHandler, deep link, assembleDebug, Media3, empty grid, zero items, Play build, debug symbols, ML Kit.
 
 Cross-cutting lessons from shipping a Kotlin + Compose + Material 3
 app to Google Play in parallel with iOS/tvOS/web siblings. The

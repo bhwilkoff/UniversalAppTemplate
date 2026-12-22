@@ -1,9 +1,13 @@
 ---
 name: wikipedia-fact-extraction
-description: Use when an app turns Wikipedia or Wikidata into checked facts, cards, or questions at build time. Carries the MediaWiki and Wikimedia API surface to build on (full-body extracts, parse wikitext, morelike search, page assessments, pageviews, on-this-day, distinguish hatnotes, Wikidata SPARQL), the rate-limit and User-Agent rules, a stdlib precision-first extraction pipeline (depth-counting infobox scanner as the verification oracle, protect-then-split sentence segmentation, lead-definition parsing, title-as-anaphora coreference, coordinator splitting, precision-tagged dates and numbers), question construction by answer type, distractor sourcing by answer type (morelike, typed siblings, distinguish confusables, numeric ratio bands, era-tiered dates), the cheapest-first reject funnel that keeps a wrong fact from shipping, and count-based difficulty. Triggers on Wikipedia parsing, MediaWiki API, Wikidata, SPARQL, infobox parsing, article extraction, fact extraction, fact triple, question generation, quiz from Wikipedia, trivia corpus, distractors, morelike, pageviews difficulty, on this day, answer leakage, "make better questions".
+description: "Use when turning Wikipedia or Wikidata into checked facts, cards or questions at build time. Triggers: MediaWiki API, SPARQL, infobox parsing, question generation, trivia corpus, distractors, pageviews, on this day, answer leakage."
 ---
 
 # Wikipedia fact extraction
+
+## What this covers
+
+Use when an app turns Wikipedia or Wikidata into checked facts, cards, or questions at build time. Carries the MediaWiki and Wikimedia API surface to build on (full-body extracts, parse wikitext, morelike search, page assessments, pageviews, on-this-day, distinguish hatnotes, Wikidata SPARQL), the rate-limit and User-Agent rules, a stdlib precision-first extraction pipeline (depth-counting infobox scanner as the verification oracle, protect-then-split sentence segmentation, lead-definition parsing, title-as-anaphora coreference, coordinator splitting, precision-tagged dates and numbers), question construction by answer type, distractor sourcing by answer type (morelike, typed siblings, distinguish confusables, numeric ratio bands, era-tiered dates), the cheapest-first reject funnel that keeps a wrong fact from shipping, and count-based difficulty. Triggers on Wikipedia parsing, MediaWiki API, Wikidata, SPARQL, infobox parsing, article extraction, fact extraction, fact triple, question generation, quiz from Wikipedia, trivia corpus, distractors, morelike, pageviews difficulty, on this day, answer leakage, "make better questions".
 
 A method for turning Wikipedia (the MediaWiki API, the Wikimedia REST
 API, and Wikidata) into facts a person can trust, and from those facts

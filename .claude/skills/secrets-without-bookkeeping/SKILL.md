@@ -1,9 +1,13 @@
 ---
 name: secrets-without-bookkeeping
-description: "Use when an app needs any key, token, password, certificate or signing identity, when an agent is blocked on a credential, when the owner says they do not want to keep track of keys, or before claiming a CI workflow shipped something. Eliminate the secret first (a CI-signed OIDC token for owner-only actions), give each remaining secret one home (GitHub Actions secrets for CI, the platform's secret store for the server, the macOS Keychain for local agents), keep every value out of git and out of cleartext files, let agents move values only through a fixed-recipe script, and fail the commit and the CI run on anything shaped like a secret. Also the auto-mode classifier facts, the owner's one-time steps, and the lesson that a workflow's trigger must be checked before saying it shipped. Triggers on secret, API key, token, password, .env, .p8, .p12, keystore, service account, Keychain, wrangler secret, gh secret set, OIDC, operator route, id-token, secrets.sh, pre-commit, push protection."
+description: "Use when an app needs a key, token, password, certificate or signing identity, or an agent is blocked on one. Triggers: secret, API key, .env, .p8, keystore, Keychain, wrangler secret, gh secret set, OIDC, secrets.sh, push protection."
 ---
 
 # Secrets without bookkeeping
+
+## What this covers
+
+Use when an app needs any key, token, password, certificate or signing identity, when an agent is blocked on a credential, when the owner says they do not want to keep track of keys, or before claiming a CI workflow shipped something. Eliminate the secret first (a CI-signed OIDC token for owner-only actions), give each remaining secret one home (GitHub Actions secrets for CI, the platform's secret store for the server, the macOS Keychain for local agents), keep every value out of git and out of cleartext files, let agents move values only through a fixed-recipe script, and fail the commit and the CI run on anything shaped like a secret. Also the auto-mode classifier facts, the owner's one-time steps, and the lesson that a workflow's trigger must be checked before saying it shipped. Triggers on secret, API key, token, password, .env, .p8, .p12, keystore, service account, Keychain, wrangler secret, gh secret set, OIDC, operator route, id-token, secrets.sh, pre-commit, push protection.
 
 The owner's rule (Ear Drama, 2026-11-22): *"I do not want to set or keep
 track of keys and passwords for this repo."* The aim is a repo where no

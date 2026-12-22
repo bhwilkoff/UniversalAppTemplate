@@ -1,9 +1,13 @@
 ---
 name: binding-design-doc-discipline
-description: "Use when a project has a binding design doc (DESIGN.md, WEB-DESIGN.md, STYLE_GUIDE.md, etc.) that governs UI/IA decisions. The workflow is: before proposing any new view/sheet/picker/nav level, quote the rule that justifies it. If no rule fits, the proposal needs a NEW rule (and discussion) before it ships. The doc is the source of truth; fix the doc first, then fix the feature. Triggers on design doc, binding spec, DESIGN.md, design rule, \"follow the design system.\""
+description: "Use when a binding design doc (DESIGN.md, a style guide) governs UI, before proposing any new view, sheet, picker or nav level. Triggers: design doc, binding spec, DESIGN.md, design rule, \"follow the design system\"."
 ---
 
 # Binding Design Doc Discipline
+
+## What this covers
+
+Use when a project has a binding design doc (DESIGN.md, WEB-DESIGN.md, STYLE_GUIDE.md, etc.) that governs UI/IA decisions. The workflow is: before proposing any new view/sheet/picker/nav level, quote the rule that justifies it. If no rule fits, the proposal needs a NEW rule (and discussion) before it ships. The doc is the source of truth; fix the doc first, then fix the feature. Triggers on design doc, binding spec, DESIGN.md, design rule, "follow the design system."
 
 ## When to invoke
 

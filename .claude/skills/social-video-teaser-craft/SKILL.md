@@ -1,9 +1,13 @@
 ---
 name: social-video-teaser-craft
-description: Use when building an automated social-media programme that posts VIDEO — vertical teasers for Reels, Shorts, TikTok, Bluesky or Threads — or when shaping captions per platform. Carries the safe-area geometry that platform chrome imposes, the rule that a burned caption must be verified against the audio, per-platform cadence and caption ORDER, and the measurement instrument. Triggers on vertical video, Reels, Shorts, TikTok, teaser clip, burned captions, ffmpeg drawtext, social cadence, hashtag policy, engagement metrics.
+description: "Use when automating social posting of vertical video teasers, or shaping captions per platform. Triggers: vertical video, Reels, Shorts, TikTok, teaser clip, burned captions, ffmpeg drawtext, cadence, hashtags, engagement metrics."
 ---
 
 # Social Video Teaser Craft
+
+## What this covers
+
+Use when building an automated social-media programme that posts VIDEO — vertical teasers for Reels, Shorts, TikTok, Bluesky or Threads — or when shaping captions per platform. Carries the safe-area geometry that platform chrome imposes, the rule that a burned caption must be verified against the audio, per-platform cadence and caption ORDER, and the measurement instrument. Triggers on vertical video, Reels, Shorts, TikTok, teaser clip, burned captions, ffmpeg drawtext, social cadence, hashtag policy, engagement metrics.
 
 Hard-won on an automated daily programme posting to five platforms.
 Every rule below replaced something that shipped and was wrong.

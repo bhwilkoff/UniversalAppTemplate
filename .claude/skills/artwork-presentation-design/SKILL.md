@@ -1,9 +1,13 @@
 ---
 name: artwork-presentation-design
-description: Use when designing how images of MIXED, unknown, or uncontrolled aspect ratios appear in one slot (a page header, a hero band, Now Playing art, a detail figure, a tile, an avatar), on any platform. Carries the rule that the slot takes the image's shape rather than the image the slot's, the decision tree by aspect ratio and slot, when a crop is allowed and where its focal point is computed (once in the pipeline, never per device), matting and framing as an archival print, dominant-color fields, the data-drawn mark (a label from the item's own facts) as default art, and the anti-patterns (blur-and-bars, center crops of faces, filled boxes on light pages). Triggers on aspect ratio, portrait vs landscape, hero image, header image, artwork slot, letterbox, pillarbox, blurred background, "black bars", object-fit, ContentScale, crop, focal point, face crop, smart crop, Now Playing art, artist page, poster, photo caption, image credit, "make it more visual".
+description: "Use when images of mixed or unknown aspect ratios share one slot: header, hero, Now Playing art, tile, avatar. Triggers: aspect ratio, letterbox, black bars, blurred background, object-fit, crop, focal point, face crop, poster, photo caption."
 ---
 
 # Artwork Presentation Design
+
+## What this covers
+
+Use when designing how images of MIXED, unknown, or uncontrolled aspect ratios appear in one slot (a page header, a hero band, Now Playing art, a detail figure, a tile, an avatar), on any platform. Carries the rule that the slot takes the image's shape rather than the image the slot's, the decision tree by aspect ratio and slot, when a crop is allowed and where its focal point is computed (once in the pipeline, never per device), matting and framing as an archival print, dominant-color fields, the data-drawn mark (a label from the item's own facts) as default art, and the anti-patterns (blur-and-bars, center crops of faces, filled boxes on light pages). Triggers on aspect ratio, portrait vs landscape, hero image, header image, artwork slot, letterbox, pillarbox, blurred background, "black bars", object-fit, ContentScale, crop, focal point, face crop, smart crop, Now Playing art, artist page, poster, photo caption, image credit, "make it more visual".
 
 How to show images you did not compose (archival photographs, user
 uploads, a public catalog's art) when one slot must take a portrait, a

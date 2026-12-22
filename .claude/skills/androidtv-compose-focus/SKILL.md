@@ -1,9 +1,13 @@
 ---
 name: androidtv-compose-focus
-description: REFERENCE IMPLEMENTATION (Archive Watch) behind the generic `smart-tv-platform-expansion` skill — consult AFTER it, for the worked example. Compose-for-TV patterns for Archive Watch's Android TV / Google TV / Fire TV build — the tv-material-only dependency rule (TvLazy* was REMOVED), the runtime UiModeManager branch (never a fork or flavor), the focus contract (scale+ring+lift, imperative initial focus, multi-keycode select), the Google quality gates (TV-ML/MT/LB/BN/PS/G6/G1), the TV-NP conflict that forces MediaSession off on TV, and the Fire TV zero-GMS rule. Invoke before building or changing ANY Android TV surface, focus behavior, manifest declaration, or TV playback path.
+description: "Use after smart-tv-platform-expansion when changing any Android TV, Google TV or Fire TV screen, focus, manifest or playback path. Triggers: Compose for TV, tv-material, TvLazy, UiModeManager, TV quality gates, Fire TV without GMS."
 ---
 
 # Android TV (Compose) — focus, compliance, and the traps
+
+## What this covers
+
+REFERENCE IMPLEMENTATION (Archive Watch) behind the generic `smart-tv-platform-expansion` skill — consult AFTER it, for the worked example. Compose-for-TV patterns for Archive Watch's Android TV / Google TV / Fire TV build — the tv-material-only dependency rule (TvLazy* was REMOVED), the runtime UiModeManager branch (never a fork or flavor), the focus contract (scale+ring+lift, imperative initial focus, multi-keycode select), the Google quality gates (TV-ML/MT/LB/BN/PS/G6/G1), the TV-NP conflict that forces MediaSession off on TV, and the Fire TV zero-GMS rule. Invoke before building or changing ANY Android TV surface, focus behavior, manifest declaration, or TV playback path.
 
 Binding spec: `docs/templates/TV-DESIGN-template.md (copy to docs/TV-DESIGN.md when adopted)` §6 (mechanics) + §3 (focus contract).
 Strategy: **Decision 047**. Backlog: `docs/templates/TV-PLATFORM-BACKLOG-template.md` Phase 2.

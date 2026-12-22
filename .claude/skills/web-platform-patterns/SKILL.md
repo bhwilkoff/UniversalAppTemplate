@@ -1,9 +1,13 @@
 ---
 name: web-platform-patterns
-description: "Use before any web (vanilla HTML/CSS/JS, no build step, static hosting) UI / routing / data / offline / image work. The web umbrella skill — view-system architecture, URL-driven state + canonical share URLs, the 404-forwarder, image fallback chains with jittered retry, service-worker versioning discipline, IndexedDB schema migration, the CSS gotchas that cost real iteration (sticky containing-box, scroll-snap rails, container-query heroes), bounded fetches, and the headless verification protocol (Node DOM shim, CDN cache-bust). Triggers on vanilla JS, hash router, showView, service worker, PWA, IndexedDB, share link, share button, clipboard, window.open, playlist link, [hidden], facet chips, native video controls, node --check, GitHub Pages, scroll-snap, position sticky, image fallback, 404.html, URL params, AbortSignal, \"works locally but not deployed\"."
+description: "Use before any vanilla web UI, routing, data, offline or image work. Triggers: hash router, service worker, PWA, IndexedDB, share link, clipboard, GitHub Pages, scroll-snap, sticky, image fallback, 404.html, \"works locally but not deployed\"."
 ---
 
 # Web Platform Patterns
+
+## What this covers
+
+Use before any web (vanilla HTML/CSS/JS, no build step, static hosting) UI / routing / data / offline / image work. The web umbrella skill — view-system architecture, URL-driven state + canonical share URLs, the 404-forwarder, image fallback chains with jittered retry, service-worker versioning discipline, IndexedDB schema migration, the CSS gotchas that cost real iteration (sticky containing-box, scroll-snap rails, container-query heroes), bounded fetches, and the headless verification protocol (Node DOM shim, CDN cache-bust). Triggers on vanilla JS, hash router, showView, service worker, PWA, IndexedDB, share link, share button, clipboard, window.open, playlist link, [hidden], facet chips, native video controls, node --check, GitHub Pages, scroll-snap, position sticky, image fallback, 404.html, URL params, AbortSignal, "works locally but not deployed".
 
 The umbrella skill for the framework-free web app — the patterns that
 shipped three production web apps (two as PWAs) on GitHub Pages with

@@ -1,9 +1,13 @@
 ---
 name: resilient-media-streaming
-description: Use when streaming video/audio from hosts you don't control (archives, CDNs with idle-connection resets, redirect-heavy origins), when playback "stalls every minute or two" despite good bandwidth, or when porting playback to a new platform. Carries the diagnose-first protocol (measure buffer + connection behavior before touching code), the own-the-connection pattern (AVAssetResourceLoaderDelegate with resume-from-byte-offset), streaming delivery + origin pinning, and the Media3 / web analogs. Triggers on AVPlayer stalls, buffering, playback stalls, ResourceLoader, ExoPlayer retry, LoadErrorHandlingPolicy, video reconnect, "video keeps pausing", progressive MP4, range requests.
+description: "Use when streaming video or audio from hosts you don't control, or playback keeps stalling. Triggers: AVPlayer stalls, buffering, \"video keeps pausing\", ResourceLoader, ExoPlayer retry, LoadErrorHandlingPolicy, range requests, progressive MP4."
 ---
 
 # Resilient Media Streaming
+
+## What this covers
+
+Use when streaming video/audio from hosts you don't control (archives, CDNs with idle-connection resets, redirect-heavy origins), when playback "stalls every minute or two" despite good bandwidth, or when porting playback to a new platform. Carries the diagnose-first protocol (measure buffer + connection behavior before touching code), the own-the-connection pattern (AVAssetResourceLoaderDelegate with resume-from-byte-offset), streaming delivery + origin pinning, and the Media3 / web analogs. Triggers on AVPlayer stalls, buffering, playback stalls, ResourceLoader, ExoPlayer retry, LoadErrorHandlingPolicy, video reconnect, "video keeps pausing", progressive MP4, range requests.
 
 Patterns for reliable playback from origins you don't control —
 distilled from eliminating per-film stalls against an archive host

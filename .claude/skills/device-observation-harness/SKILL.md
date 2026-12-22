@@ -1,9 +1,13 @@
 ---
 name: device-observation-harness
-description: "Use when a fix cannot be verified from the app's own logs or a simulator: Apple TV behavior, iPhone/iPad on real hardware, the Mac app's window, D-pad focus on Google TV / Fire TV, Roku channels, web TV on webOS/Tizen, Windows, playback and caption sync, or any bug reported as still broken after fixes that looked verified. Picks the right tool per platform and names the trap to check first (sleeping Apple TV returns black PNGs, CoreDeviceError 4016, locked iPhone FBS error 7, adb_allowed_connection_time 0, KEYCODE_ENTER not DPAD_CENTER, Roku ECP Permissive, headless Chrome for true 1080p, SSH session 0). Triggers on devicectl, pyatv, paired device, OCR, screenshot verification, adb keyevent, ECP, focus unreachable, throttled network, scenario runner."
+description: "Use when a fix can't be verified from logs or a simulator and needs real hardware or a screen. Triggers: devicectl, pyatv, OCR, screenshot verification, adb keyevent, ECP, focus unreachable, throttled network, \"still broken\"."
 ---
 
 # Device observation harness
+
+## What this covers
+
+Use when a fix cannot be verified from the app's own logs or a simulator: Apple TV behavior, iPhone/iPad on real hardware, the Mac app's window, D-pad focus on Google TV / Fire TV, Roku channels, web TV on webOS/Tizen, Windows, playback and caption sync, or any bug reported as still broken after fixes that looked verified. Picks the right tool per platform and names the trap to check first (sleeping Apple TV returns black PNGs, CoreDeviceError 4016, locked iPhone FBS error 7, adb_allowed_connection_time 0, KEYCODE_ENTER not DPAD_CENTER, Roku ECP Permissive, headless Chrome for true 1080p, SSH session 0). Triggers on devicectl, pyatv, paired device, OCR, screenshot verification, adb keyevent, ECP, focus unreachable, throttled network, scenario runner.
 
 Catalog with exact commands: `docs/DEVICE-HARNESSES.md`. Method and
 verdict rules: `docs/AUTONOMOUS-FLEET-TESTING.md`.

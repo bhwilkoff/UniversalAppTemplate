@@ -1,9 +1,13 @@
 ---
 name: macos-native-app-shell
-description: REFERENCE IMPLEMENTATION (Archive Watch) behind the generic `macos-platform-patterns` skill — consult AFTER it, for the worked example. Native macOS patterns for Archive Watch — the multi-scene shell (WindowGroup browse + DocumentGroup .archiveproj editor), Library≠Project, shared-Core reuse, AND the parity-face runtime gotchas (player-as-window-root, NO externalMetadata on macOS, full-width-16:9 hero, the fill-image layout trap, no-archive-thumbnail posters, the ImagePipeline + grayscale-decode fix, the fixed-window Channels EPG, structured-concurrency-not-Combine-timers, Callsheet via NSWorkspace). Invoke before building or changing ANY macOS shell, window, document, player, hero, image, or browse/play/library surface.
+description: "Use after macos-platform-patterns when you need its worked example, Archive Watch's native Mac app. Triggers: macOS shell, multi-scene window, DocumentGroup editor, player as window root, Mac hero, fill-image layout trap, Channels EPG."
 ---
 
 # macOS App Shell — native structure for Archive Watch
+
+## What this covers
+
+REFERENCE IMPLEMENTATION (Archive Watch) behind the generic `macos-platform-patterns` skill — consult AFTER it, for the worked example. Native macOS patterns for Archive Watch — the multi-scene shell (WindowGroup browse + DocumentGroup .archiveproj editor), Library≠Project, shared-Core reuse, AND the parity-face runtime gotchas (player-as-window-root, NO externalMetadata on macOS, full-width-16:9 hero, the fill-image layout trap, no-archive-thumbnail posters, the ImagePipeline + grayscale-decode fix, the fixed-window Channels EPG, structured-concurrency-not-Combine-timers, Callsheet via NSWorkspace). Invoke before building or changing ANY macOS shell, window, document, player, hero, image, or browse/play/library surface.
 
 Binding spec: `docs/templates/MACOS-DESIGN-template.md (copy to docs/macOS-DESIGN.md when adopted)` §1–§2, §7. Evidence:
 `docs/research/creation-studio-{macos-architecture-parity,nle-ux-teardown}.md`.

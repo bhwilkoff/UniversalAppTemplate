@@ -1,9 +1,13 @@
 ---
 name: web-catalog-data-layer
-description: Use when touching the web viewer's data access (/watch/), adding a web feature that needs catalog data, or considering SQLite-over-HTTP for the browser. Captures the verified CORS/Range matrix and the shipped index + metadata-API pattern (Decision 029) so it isn't re-derived or violated.
+description: "Use when touching the web viewer's data access (/watch/) or adding a web feature that needs catalog data. Triggers: web catalog, SQLite over HTTP in the browser, CORS, range requests, index plus metadata API."
 ---
 
 # Web catalog data layer
+
+## What this covers
+
+Use when touching the web viewer's data access (/watch/), adding a web feature that needs catalog data, or considering SQLite-over-HTTP for the browser. Captures the verified CORS/Range matrix and the shipped index + metadata-API pattern (Decision 029) so it isn't re-derived or violated.
 
 ## The verified host matrix (measured 2026-06-09 — re-verify only if a host changes)
 

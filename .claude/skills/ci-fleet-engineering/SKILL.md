@@ -1,9 +1,13 @@
 ---
 name: ci-fleet-engineering
-description: "Use when adding, editing, or debugging ANY GitHub Actions workflow that mutates shared data, publishes an artifact, reports, or runs on a cron, and when diagnosing CI failures, cancelled runs, lock contention, lost work, or alert noise. Carries the fleet doctrine: the compute/apply lock split, budgets that publish vs timeouts that kill, restore/publish guards, the never-started/displaced-run sweeper, the health auditor that never fails (findings go to one self-closing issue), the static gate checker (apply gating, GH_TOKEN in scope, reporter-may-fail), a red X reserved for broken, and the shell/scheduler traps (pipefail with tee, the [ -n x ] && ARGS+= trap, inputs as env, late crons, [skip ci] vs workflow_run). Triggers on workflow yml, cron, concurrency group, timeout-minutes, gh release upload, cancelled run, CI alert, lock, publish step skipped, GH_TOKEN, reporter, health issue, skip ci."
+description: "Use when adding or debugging a GitHub Actions workflow that changes shared data, publishes, reports or runs on cron. Triggers: workflow yml, concurrency group, timeout-minutes, cancelled run, lock contention, CI alert, GH_TOKEN, skip ci."
 ---
 
 # CI Fleet Engineering
+
+## What this covers
+
+Use when adding, editing, or debugging ANY GitHub Actions workflow that mutates shared data, publishes an artifact, reports, or runs on a cron, and when diagnosing CI failures, cancelled runs, lock contention, lost work, or alert noise. Carries the fleet doctrine: the compute/apply lock split, budgets that publish vs timeouts that kill, restore/publish guards, the never-started/displaced-run sweeper, the health auditor that never fails (findings go to one self-closing issue), the static gate checker (apply gating, GH_TOKEN in scope, reporter-may-fail), a red X reserved for broken, and the shell/scheduler traps (pipefail with tee, the [ -n x ] && ARGS+= trap, inputs as env, late crons, [skip ci] vs workflow_run). Triggers on workflow yml, cron, concurrency group, timeout-minutes, gh release upload, cancelled run, CI alert, lock, publish step skipped, GH_TOKEN, reporter, health issue, skip ci.
 
 The full doctrine with incident write-ups: `docs/CI-FLEET.md`. The one-sentence
 version: **a green run must have done something, a red run must mean something,

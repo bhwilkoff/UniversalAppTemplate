@@ -1,9 +1,13 @@
 ---
 name: third-party-revocation-resilience
-description: "Use when the app depends on a third party's data, images, or API (a price guide, a metadata provider, a scraping target, a partner feed) — both BEFORE the dependency becomes load-bearing (design the exit path) and the day a partner revokes authorization (execute a compliant removal without losing the product). Carries the independence posture, the prohibition-list-first removal protocol, the replacement-architecture table, frozen-legacy-data vs live-automation split, grep-verified compliance, and the backfill methodology. Also shared per-app API quotas (price each call, never retry quota errors, degrade, keep a no-API path). Triggers on revocation, cease and desist, takedown, \"they pulled our access\", data partner, third-party dependency, remove the integration, backfill, provenance flip, compliance removal, quota, quotaExceeded, per-app quota, API units."
+description: "Use when an app depends on a third party's data, images or API, before it is load-bearing or when access is revoked. Triggers: revocation, cease and desist, takedown, \"they pulled our access\", remove the integration, backfill, quotaExceeded, API units."
 ---
 
 # Third-Party Revocation Resilience
+
+## What this covers
+
+Use when the app depends on a third party's data, images, or API (a price guide, a metadata provider, a scraping target, a partner feed) — both BEFORE the dependency becomes load-bearing (design the exit path) and the day a partner revokes authorization (execute a compliant removal without losing the product). Carries the independence posture, the prohibition-list-first removal protocol, the replacement-architecture table, frozen-legacy-data vs live-automation split, grep-verified compliance, and the backfill methodology. Also shared per-app API quotas (price each call, never retry quota errors, degrade, keep a no-API path). Triggers on revocation, cease and desist, takedown, "they pulled our access", data partner, third-party dependency, remove the integration, backfill, provenance flip, compliance removal, quota, quotaExceeded, per-app quota, API units.
 
 A data/image/API partner can revoke authorization at any time — by
 email, with no notice, often the moment they decide you're a

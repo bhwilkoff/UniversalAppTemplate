@@ -1,9 +1,13 @@
 ---
 name: per-ecosystem-sync-islands
-description: "Use when adding sync of user state (favorites, progress, playlists, preferences) across devices, when adding sign-in, or when tempted to stand up a sync backend. Carries the sync-islands architecture (CloudKit private DB for Apple, Google Drive App Data for Android+Web — the user's own cloud, no server to run), the query-free CloudKit record pattern that replaced a never-worked CKQuery design, tombstones + last-writer-wins merge, optional sign-in gating only sync, and user-visible sync status. Also the web bridging both islands (CloudKit JS + Drive, one merge, tombstones both ways, per-environment CloudKit JS tokens). Triggers on CloudKit, sync, iCloud, Drive App Data, sign in with Apple, sign in with Google, favorites sync, cross-device, \"needs a backend\", tombstone, last writer wins, CloudKit JS, web sign in with Apple, Android OAuth client SHA-1."
+description: "Use when syncing a person's favorites, progress, playlists or settings across devices, or adding sign-in. Triggers: CloudKit, iCloud, Drive App Data, cross-device sync, \"needs a backend\", tombstone, last writer wins, CloudKit JS."
 ---
 
 # Per-Ecosystem Sync Islands
+
+## What this covers
+
+Use when adding sync of user state (favorites, progress, playlists, preferences) across devices, when adding sign-in, or when tempted to stand up a sync backend. Carries the sync-islands architecture (CloudKit private DB for Apple, Google Drive App Data for Android+Web — the user's own cloud, no server to run), the query-free CloudKit record pattern that replaced a never-worked CKQuery design, tombstones + last-writer-wins merge, optional sign-in gating only sync, and user-visible sync status. Also the web bridging both islands (CloudKit JS + Drive, one merge, tombstones both ways, per-environment CloudKit JS tokens). Triggers on CloudKit, sync, iCloud, Drive App Data, sign in with Apple, sign in with Google, favorites sync, cross-device, "needs a backend", tombstone, last writer wins, CloudKit JS, web sign in with Apple, Android OAuth client SHA-1.
 
 Sync user state per ecosystem, each island on the **user's own free
 cloud**. No custom backend — nothing to provision, pay for, secure,

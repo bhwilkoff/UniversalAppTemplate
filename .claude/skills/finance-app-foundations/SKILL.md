@@ -1,9 +1,13 @@
 ---
 name: finance-app-foundations
-description: "Use when building any app that reads or stores people's financial data: Apple FinanceKit (Apple Card, Apple Cash, Savings), bank or card CSV/OFX imports, transactions, balances, budgets. Carries what the framework docs don't: the FinanceKit entitlement path and its blind spots (organization account, Finance category, no data at all before the grant, iPhone only), money as signed integer minor units, idempotent ingestion keyed on the source's id, CSV-to-FinanceKit reconciliation so user writing survives the switch, the App Review rules finance apps trip (5.1.1(ix), 5.1.2(i) third-party AI consent, in-app deletion incl. anonymous accounts, the DPLA ban on transaction details in notifications), privacy manifest/labels/policy kept in lockstep, RLS tested against production, and issuer changes as a revocation risk. Triggers on FinanceKit, Apple Card, transactions, finance app, budgeting, money, cents, currency, CSV import, OFX, bank export, Finance category, financial data entitlement, NSFinancialDataUsageDescription, Plaid, ledger."
+description: "Use when building an app that reads or stores people's financial data. Triggers: FinanceKit, Apple Card, transactions, budgeting, currency, CSV or OFX import, financial data entitlement, NSFinancialDataUsageDescription, Plaid, ledger."
 ---
 
 # Finance app foundations
+
+## What this covers
+
+Use when building any app that reads or stores people's financial data: Apple FinanceKit (Apple Card, Apple Cash, Savings), bank or card CSV/OFX imports, transactions, balances, budgets. Carries what the framework docs don't: the FinanceKit entitlement path and its blind spots (organization account, Finance category, no data at all before the grant, iPhone only), money as signed integer minor units, idempotent ingestion keyed on the source's id, CSV-to-FinanceKit reconciliation so user writing survives the switch, the App Review rules finance apps trip (5.1.1(ix), 5.1.2(i) third-party AI consent, in-app deletion incl. anonymous accounts, the DPLA ban on transaction details in notifications), privacy manifest/labels/policy kept in lockstep, RLS tested against production, and issuer changes as a revocation risk. Triggers on FinanceKit, Apple Card, transactions, finance app, budgeting, money, cents, currency, CSV import, OFX, bank export, Finance category, financial data entitlement, NSFinancialDataUsageDescription, Plaid, ledger.
 
 Read with `financekit` (the API) and `learning-orientation-design` (why
 the app exists). This skill is what bit, or would have bitten, CentMemo,

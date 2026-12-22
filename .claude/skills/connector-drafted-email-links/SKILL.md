@@ -1,9 +1,13 @@
 ---
 name: connector-drafted-email-links
-description: "Use whenever an agent writes or edits a Gmail draft through the claude.ai Gmail connector (create_draft, update_draft) and the email holds any link or web address: a reviewer reply, an invitation, a support answer, a launch note. The connector rewrites every link into a google.com/url redirect, and the wrapped link is what gets sent. Carries the fix (write with the connector in htmlBody, restore the real targets in Gmail's own compose window, make Gmail save, prove it by reading the stored draft back), the lost first line of a plain-text body, the send-as address a draft takes by default, and email formatting in real HTML rather than Markdown marks. Triggers on Gmail draft, draft a reply, email with a link, google.com/url, wrapped links, redirect links in email, create_draft, update_draft."
+description: "Use when writing or editing a Gmail draft through the claude.ai connector that holds any link. Triggers: Gmail draft, draft a reply, email with a link, google.com/url, wrapped or redirect links, create_draft, update_draft."
 ---
 
 # Links that survive a connector-drafted email
+
+## What this covers
+
+Use whenever an agent writes or edits a Gmail draft through the claude.ai Gmail connector (create_draft, update_draft) and the email holds any link or web address: a reviewer reply, an invitation, a support answer, a launch note. The connector rewrites every link into a google.com/url redirect, and the wrapped link is what gets sent. Carries the fix (write with the connector in htmlBody, restore the real targets in Gmail's own compose window, make Gmail save, prove it by reading the stored draft back), the lost first line of a plain-text body, the send-as address a draft takes by default, and email formatting in real HTML rather than Markdown marks. Triggers on Gmail draft, draft a reply, email with a link, google.com/url, wrapped links, redirect links in email, create_draft, update_draft.
 
 ## The rule
 

@@ -1,9 +1,13 @@
 ---
 name: third-party-ip-monetization
-description: Use BEFORE building an app on IP or content you don't own (secure permission first; the licensing conversation is milestone one), and when planning to monetize an app built around IP or content you don't own — a fan app, a companion app, a catalog/collection app for someone else's game, cards, shows, or music — or when choosing between seeking a license, restructuring what's paid, and accepting gray-zone risk. Carries the takedown-asymmetry principle, the verbatim-policy discipline, the three paths (license / monetize-only-your-own-work / status-quo), the FREE-TIER-PAID surface audit, single-SKU launch with numeric triggers, the entitlement architecture, and the pre-committed decision gates. Triggers on building on someone else's IP, licensing first, permission, publisher approval, Guideline 4.1, Copycats, monetization, subscription, paywall, fan app, companion app, licensing, IP risk, rights holder, cease and desist risk, pricing tier, entitlements, "can we charge for this".
+description: "Use before building or charging for an app on IP or content you don't own. Triggers: licensing, permission, fan app, companion app, paywall, subscription, \"can we charge for this\", Guideline 4.1 Copycats, rights holder, IP risk, entitlements."
 ---
 
 # Third-Party IP Monetization
+
+## What this covers
+
+Use BEFORE building an app on IP or content you don't own (secure permission first; the licensing conversation is milestone one), and when planning to monetize an app built around IP or content you don't own — a fan app, a companion app, a catalog/collection app for someone else's game, cards, shows, or music — or when choosing between seeking a license, restructuring what's paid, and accepting gray-zone risk. Carries the takedown-asymmetry principle, the verbatim-policy discipline, the three paths (license / monetize-only-your-own-work / status-quo), the FREE-TIER-PAID surface audit, single-SKU launch with numeric triggers, the entitlement architecture, and the pre-committed decision gates. Triggers on building on someone else's IP, licensing first, permission, publisher approval, Guideline 4.1, Copycats, monetization, subscription, paywall, fan app, companion app, licensing, IP risk, rights holder, cease and desist risk, pricing tier, entitlements, "can we charge for this".
 
 The decision framework for making money from an app whose subject
 matter — the cards, the game, the catalog, the universe — belongs to
