@@ -396,7 +396,7 @@ State section first, then work.
   write the check and update the mark.
 - **Only essential words on screen.** A caption must be a refusal, a
   warning, or a fact the person cannot discover by looking
-  (`mobile-first-density-design` rule 7). *No check yet.*
+  (`mobile-first-density-design` rule 7). *Check: `docs/TESTING.md`.*
 - **No AI-written lists or copy in the product.** Lists and blurbs come
   from data or a human editor (`learning-orientation-design`). *No check
   yet.*

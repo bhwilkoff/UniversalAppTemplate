@@ -916,7 +916,7 @@ Two rigs cover that, and both are needed.
    real.
 2. **`windows-latest` CI is the actual box.** Mica, window chrome, DPAPI,
    Win32 interop and native media libraries are Windows-only. Gate on CI,
-   and capture visual baselines on Windows. The full doctrine is in
+   and capture the pictures on Windows. The full doctrine is in
    `docs/windows/WINDOWS-PLAYBOOK.md`.
 
 A real Windows machine on the network speeds up iteration. CI stays the

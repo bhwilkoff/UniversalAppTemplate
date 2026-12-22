@@ -16,7 +16,7 @@ for t in js/api.test.js \
          tools/test_pulse_render.mjs \
          tools/test_design_tokens.mjs; do
   out=$(node "$t" 2>&1); rc=$?
-  last=$(printf '%s\n' "$out" | tail -1)
+  last=$(printf '%s\n' "$out" | grep -E '^ℹ pass ' || printf '%s\n' "$out" | tail -1)
   if [ $rc -ne 0 ] || printf '%s' "$out" | grep -q FAIL; then
     printf '  FAIL  %-32s %s\n' "$(basename "$t")" "$last"
     printf '%s\n' "$out" | grep FAIL | sed 's/^/          /'

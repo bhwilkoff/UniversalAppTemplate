@@ -1,0 +1,46 @@
+name: Test standard (reusable)
+
+# Every new or changed test has its card, and is seen to fail with its feature broken
+# (docs/TESTING.md). Runs the calling repository's own tools/testproof.py. Tests that need a
+# Mac or an Android build are listed as not tried here; prove those in a job of the caller.
+on:
+  workflow_call:
+    inputs:
+      setup:
+        description: 'A command the tests need first, such as npm ci'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  cards-and-proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+      AGENT_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Every new or changed test has its card
+        run: python3 tools/testproof.py check --base "$BASE"
+      - name: Set up what the tests need
+        if: inputs.setup != ''
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: bash -c "$SETUP"
+      - name: Each is seen to fail with its feature broken
+        run: python3 tools/testproof.py prove --base "$BASE" --runner node,python3

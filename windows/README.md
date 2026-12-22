@@ -23,7 +23,7 @@ windows/
 │                               card tokens in App.axaml, DPAPI secret store,
 │                               the ONE Win32 seam (Win32HostInterop)
 ├── AppName.HeadlessTests/    ← xUnit v3 + Avalonia.Headless: PNG snapshots,
-│                               the visual-baseline gate, golden vectors
+│                               measured layout checks, golden vectors
 └── AppName.Windows/          ← the ONLY project on a net10.0-windows TFM.
                                 Content-free WinRT edge (Store IAP etc.), loaded
                                 reflectively. NEVER put this TFM on AppName.App
@@ -50,14 +50,8 @@ cd windows && dotnet build AppName.slnx && dotnet test AppName.HeadlessTests
 # → artifacts/*.png (Read them to see the UI)
 
 # Gate on real Windows (~2–4 min round trip):
-gh workflow run windows-repl.yml
+gh workflow run windows-repl.yml   # after you copy the workflows, step 3 above
 gh run download <id>            # → PNGs rendered ON Windows
-
-# First Windows run / intended visual change: arm or refresh the baseline gate
-# (the workflows run from .github/workflows/ once you copy them there, step 3 above):
-gh workflow run windows-repl.yml -f update_baselines=true
-# download the baselines artifact → commit to AppName.HeadlessTests/Baselines/windows/
-# (that directory does not exist until you commit the first baselines)
 
 # Cross-build the real Windows binary from the Mac:
 dotnet publish AppName.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/win-x64
@@ -82,12 +76,8 @@ AvaloniaHeadlessPlatform.ForceRenderTimerTick();   // deterministic frame timing
 
 ## Rules that keep this pipeline alive
 
-- **Baseline-gated renders must be deterministic:** fixed fixtures, never live or
-  random data.
-- **Normalize both images through ONE decode path before comparing** (see
-  `VisualBaseline.Normalize` in `AppName.HeadlessTests/VisualBaseline.cs`).
-  `CopyPixels` returns each bitmap's native channel
-  order, and comparing a captured frame to a PNG-decoded file reads R against B.
+- **Measure the drawing; do not compare it with a saved picture** (`docs/TESTING.md`).
+  Draw from fixed data, never live or random.
 - **`PublishSingleFile` is incompatible with MSIX.** `windows-store.yml` publishes
   multi-file; `windows-build.yml` keeps single-file for the direct-download `.exe`.
   Don't unify them.

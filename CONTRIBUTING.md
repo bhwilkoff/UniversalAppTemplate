@@ -20,7 +20,7 @@ Reject PRs that ship a user-facing change without touching PARITY.
 
 | | Web | iOS / macOS / tvOS (one target) | Android |
 |---|---|---|---|
-| Tests pass | `node js/api.test.js` | `⌘U` in Xcode | `./gradlew :app:testDebugUnitTest` |
+| Tests pass | `bash tools/test_web.sh` | `⌘U` in Xcode | `./gradlew :app:testDebugUnitTest` |
 | Build clean | open in any browser | `xcodebuild build` against the iOS, macOS, AND tvOS destinations. A shared `Core/` change that breaks any Apple platform is not done. | `./gradlew :app:assembleDebug` |
 | Version bumped (if shipping) | n/a (GitHub Pages) | `AppVersion.xcconfig` | `app/build.gradle.kts` `versionCode` + `versionName` |
 | Docs touched | `WEB-DESIGN.md` if UI/IA changed | `iOS-DESIGN.md` / `macOS-DESIGN.md` / `tvOS-DESIGN.md` if UI/IA changed | `ANDROID-DESIGN.md` if UI/IA changed |

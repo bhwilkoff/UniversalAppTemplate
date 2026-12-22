@@ -33,6 +33,11 @@
         "why": "Binding process docs named in AGENTS.md that hold no app facts."
       },
       {
+        "patterns": ["docs/TESTING.md", "docs/DESIGN-COPY-REVIEW.md", "docs/images/judge/**"],
+        "add_missing": true,
+        "why": "The test standard and the design and copy review; the commit guard and the test-judge agent work in every repository that holds them."
+      },
+      {
         "patterns": ["docs/FLEET.md"],
         "add_missing": false,
         "why": "For an owner who runs several apps from a fleet repository; updated where an app holds it, never added to one app."
@@ -49,6 +54,7 @@
       },
       {
         "patterns": ["docs/store/**", "docs/windows/**", "docs/images/**", "docs/human-shaped/**"],
+        "exclude": ["docs/images/judge/**"],
         "add_missing": false,
         "why": "Store, Windows, picture, and method documents; updated where an app already holds them."
       },
@@ -66,7 +72,7 @@
         "why": "Generic device, TV, test, and CI tools, updated where an app already holds one. Left out: anything that names an app, a store, a signing key, a secret, or the design tokens, because every app edits those."
       },
       {
-        "patterns": ["tools/test_us_english.py", "tools/gh_retry.sh", "tools/gh_dispatch.sh", "tools/sqlite_publish_guard.py", "tools/throttled_range_server.py", "tools/agentweb.py", "tools/devlease.py"],
+        "patterns": ["tools/test_us_english.py", "tools/gh_retry.sh", "tools/gh_dispatch.sh", "tools/sqlite_publish_guard.py", "tools/throttled_range_server.py", "tools/agentweb.py", "tools/devlease.py", "tools/testproof.py"],
         "add_missing": true,
         "why": "Small tools every app can use and that name nothing of its own; the only tools that are added to an app that lacks them. The synced browser scripts import agentweb.py, which imports devlease.py."
       },

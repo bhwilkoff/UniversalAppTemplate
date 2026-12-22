@@ -1,0 +1,66 @@
+# Every test in the repository runs here, except the Android ones (android-build.yml).
+# A test no workflow runs does not count (docs/TESTING.md), so a new suite needs no entry:
+# the scripts below find their own files.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+
+jobs:
+  standard:
+    uses: ./.github/workflows/reusable-test-standard.yml
+
+  web-and-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AGENT_CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: What the tools' tests need
+        run: pip install --quiet pyyaml pillow && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: bash tools/test_web.sh
+      - run: bash tools/test_tools.sh
+
+  apple:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: command -v xcodegen || brew install xcodegen
+      - run: sh tools/test_apple.sh
+      - run: python3 tools/testproof.py prove --base "$BASE" --runner "sh tools/test_apple.sh"
+
+  windows-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test windows/AppName.HeadlessTests
+      - run: python3 tools/testproof.py prove --base "$BASE" --runner dotnet

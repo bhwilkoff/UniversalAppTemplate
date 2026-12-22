@@ -533,7 +533,8 @@ new runner, give it a `--strict` mode that fails on any skip.
 **A test is not a test until you have seen it fail.** Write the check,
 break the code on purpose, confirm the check catches it, then restore the
 code. Record the failure count in the commit. Where you can, plant a
-control that must fail on every run: `TV_PLANT=1` on the reachability
+control that must fail on every run (`docs/TESTING.md` has the card and the
+tool): `TV_PLANT=1` on the reachability
 tool, `--expect-captions no` on the playback runner, the negative control
 in the Fire TV services audit.
 

@@ -1,77 +1,64 @@
 /**
- * Vanilla test harness — no framework, no build step.
- *
- * Run in a browser:
- *   1. python3 -m http.server 8080
- *   2. open http://localhost:8080/js/api.test.html
- *      (or load this file from a <script> tag in an HTML page)
- * Run in node 22+:
- *   node js/api.test.js
- *
- * Pattern: every `test(...)` runs synchronously or as a Promise; results
- * print to console + (in the browser) the page. Add more tests as the
- * api.js surface grows. Mirrors the iOS Swift Testing + Android JUnit
- * + Turbine pattern — same shape, native tools.
+ * The web app's rules, tested without a browser. Run: node js/api.test.js
+ * What a person sees is tested in tools/test_web_screen.py. The card above
+ * each test is explained in docs/TESTING.md.
  */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const vm = require('node:vm');
 
-// Node fallback: api.js is a browser IIFE that attaches `API` to its
-// closure. When run under node, we eval the script into the current
-// context so the IIFE exports `API` and `shareTarget` as globals.
-if (typeof window === 'undefined' && typeof API === 'undefined') {
-  const fs = require('node:fs');
-  const vm = require('node:vm');
-  const src = fs.readFileSync(__dirname + '/api.js', 'utf-8');
-  vm.runInThisContext(src);
+/** The shipped file, loaded into a page that records what it was asked to do. */
+function load({ reply = { ok: true, json: async () => ({}) }, share } = {}) {
+  const page = { calls: [], copied: [], URL };
+  page.window = { location: { href: 'https://app.example/' } };
+  page.fetch = async (url, options) => { page.calls.push({ url: String(url), ...options }); return reply; };
+  page.navigator = { share, clipboard: { writeText: async (text) => { page.copied.push(text); } } };
+  vm.createContext(page);
+  vm.runInContext(fs.readFileSync(`${__dirname}/api.js`, 'utf-8') + '\nthis.API = API; this.shareTarget = shareTarget;', page);
+  return page;
 }
 
-const tests = [];
-function test(name, fn) { tests.push({ name, fn }); }
-function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
-function assertEq(a, b, msg) {
-  if (a !== b) throw new Error(msg || `expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
-}
-
-// --- TESTS -----------------------------------------------------------
-
-test('API exposes the core surface', () => {
-  assert(typeof API === 'object', 'API should be an object');
-  assert(typeof API.get === 'function', 'API.get should be a function');
-  assert(typeof API.post === 'function', 'API.post should be a function');
-  assert(typeof API.refreshIfNeeded === 'function', 'API.refreshIfNeeded should be a function');
+// MEASURES (function): when the server refuses, a person is told so instead of seeing an empty screen
+// IF RED (2): hold the merge; every failure would look like "nothing here"
+// SEEN RED: js/api.js: `await fetch(url, { headers: getAuthHeaders() })` -> `{ ...await fetch(url), ok: true }`
+test('a refused request is an error, not an empty answer', async () => {
+  const { API } = load({ reply: { ok: false, status: 503, statusText: 'Service Unavailable', json: async () => ({}) } });
+  await assert.rejects(API.get('/shows'), /503/);
 });
 
-test('shareTarget is exposed as an async function', () => {
-  assert(typeof shareTarget === 'function', 'shareTarget should be a function');
-  assert(shareTarget.constructor.name === 'AsyncFunction', 'shareTarget should be async');
+// MEASURES (function): when signing in or saving is refused, a person is told so instead of believing it worked
+// IF RED (3): stop the release; people would lose work they think is saved
+// SEEN RED: js/api.js: `await fetch(BASE_URL + endpoint, { method: 'POST', headers, body: fetchBody })` -> `{ json: async () => ({}), ok: true }`
+test('a refused save is an error, not a success', async () => {
+  const { API } = load({ reply: { ok: false, status: 401, statusText: 'Unauthorized', json: async () => ({}) } });
+  await assert.rejects(API.post('/notes', { text: 'hello' }), /401/);
 });
 
-// --- RUNNER ----------------------------------------------------------
+// MEASURES (function): a search with no filter chosen returns everything, not things filed under "undefined"
+// IF RED (2): hold the merge; lists would come back empty for no visible reason
+// SEEN RED: js/api.js: `v !== undefined && v !== null` -> `true`
+test('a choice nobody made is left out of the request', async () => {
+  const page = load();
+  await page.API.get('/shows', { query: 'radio', decade: undefined, page: null });
+  assert.strictEqual(page.calls[0].url, 'https://app.example/shows?query=radio');
+});
 
-async function run() {
-  let passed = 0, failed = 0;
-  for (const { name, fn } of tests) {
-    try {
-      await fn();
-      console.log(`✓ ${name}`);
-      passed++;
-    } catch (e) {
-      console.error(`✗ ${name}: ${e.message}`);
-      failed++;
-    }
-  }
-  const summary = `${passed} passed, ${failed} failed`;
-  console.log(summary);
-  if (typeof document !== 'undefined') {
-    const el = document.createElement('pre');
-    el.textContent = summary;
-    document.body.appendChild(el);
-  }
-  if (typeof process !== 'undefined' && failed > 0) process.exit(1);
-}
+// MEASURES (feature): Share still works where the browser has no share sheet: the link is copied
+// IF RED (2): hold the merge; Share would do nothing on most computers
+// SEEN RED: js/api.js: `await navigator.clipboard.writeText(url)` -> `await null`
+test('Share copies the link when there is no share sheet', async () => {
+  const page = load();
+  await page.shareTarget({ title: 'A show', url: 'https://app.example/?item=42' });
+  assert.deepStrictEqual(page.copied, ['https://app.example/?item=42']);
+});
 
-// Auto-run in browser; explicit invocation in node.
-if (typeof window !== 'undefined') {
-  window.addEventListener('load', run);
-} else {
-  run();
-}
+// MEASURES (feature): closing the share sheet leaves the clipboard alone, so what a person copied is not lost
+// IF RED (2): hold the merge; canceling would replace what they had copied
+// SEEN RED: js/api.js: `e.name === 'AbortError'` -> `false`
+test('closing the share sheet does not copy anything', async () => {
+  const canceled = Object.assign(new Error('canceled'), { name: 'AbortError' });
+  const page = load({ share: async () => { throw canceled; } });
+  await page.shareTarget({ title: 'A show', url: 'https://app.example/?item=42' });
+  assert.deepStrictEqual(page.copied, []);
+});
