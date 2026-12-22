@@ -765,6 +765,9 @@ node tools/test_packaged_origin.mjs                  # the packaged file:// app
 node tools/test_tv_ua.mjs                            # platform detection per vendor UA
 ```
 
+The browser is the agent's own, found by `tools/agentweb.py` (see Web).
+`TV_CHROME` picks another, but never the owner's Chrome.
+
 Every glass tool reads `TV_URL` (default `http://127.0.0.1:8080/?tv=1`),
 `TV_BASE`, `TV_PORT`, `TV_CHROME` and `TV_OUT`. Most also read
 `TV_ROUTES` (a comma list of hash routes) and `TV_KEYS` (a comma list of
@@ -863,9 +866,24 @@ python3 tools/web_run.py --base https://example.com     # a deployed site, on pu
 `web_run.py` captures every route at 375px and 1440px, because a layout
 that is fine wide and clipped narrow is the failure the density rule
 exists to catch. It defaults to `WEB_URL` (your local server) and deletes
-each target file before the shot. It takes no lease: the browser is a
-private headless instance. `tools/webdrive.py` is a stdlib-only CDP
-driver for typing and clicking when a flow needs input.
+each target file before the shot. The browser is `tools/agentweb.py`, which
+also drives one page from the command line when a flow needs input:
+
+```bash
+python3 tools/agentweb.py install                    # once per Mac: Chrome for Testing
+python3 tools/agentweb.py http://127.0.0.1:8080/ size:375x812 wait:Home click:'#join' shot:joined.png
+```
+
+- **Never run the owner's Chrome, even headless.** macOS counts a headless copy
+  as a second running Google Chrome. One left behind on 2026-12-21 is the likely
+  reason the owner could not open theirs.
+- **Two agent browsers at a time**, and none while the Mac is loaded: the script
+  waits for a `mac-browser` lease and exits 75 when it gets none. That is a skip,
+  not a pass.
+- **It is offline on a Mac with LuLu until the owner allows it.** Chrome contacts
+  Google even for a local page, and LuLu's alert took the owner's focus
+  (2026-12-22). They run `agentweb.py allow-network` once, themselves. Until then a
+  page's outside fonts and data do not load either.
 
 - **It waits for the page, not a clock.** Chrome is driven over CDP: a
   fresh profile, `--remote-debugging-port=0`, the viewport set with
