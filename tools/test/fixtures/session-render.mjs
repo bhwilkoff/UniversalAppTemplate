@@ -24,7 +24,7 @@ const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v 
 const OUT = opt('--out', join(tmpdir(), 'hs-session-render'));
 const ONLY = opt('--only', '');
 const EXTRA = opt('--extra', '') === '1';
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 
 function sessionPage() {

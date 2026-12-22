@@ -41,6 +41,8 @@ export function openRoomHost(o) {
   const vvl = {};
   w.visualViewport = { scale: 1, offsetTop: 0, addEventListener: (t, f) => { (vvl[t] = vvl[t] || []).push(f); }, fire: (t) => (vvl[t] || []).forEach((f) => f()) };
   w.location = Object.assign(w.location, { hostname: 'humanshaped.org', pathname: '/addon/', hash: '' });
+  // o.search: the page's query, read once as each script loads (?in=zoom).
+  if (o.search) w.location.search = o.search;
   w.history = { replaceState() {} };
   w.fetch = () => Promise.reject(new Error('no network in the test'));
   w.document.hidden = false;

@@ -1,0 +1,51 @@
+# The site's tests, on every change to the branch that serves humanshaped.org.
+# Nothing here deploys or reads a secret. Chrome runs headless.
+name: tests (site)
+on:
+  pull_request:
+    branches: [site]
+  push:
+    branches: [site]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: site
+      - name: The template branch, which some tests read through git
+        run: git fetch --depth=1 origin main:refs/remotes/origin/main
+        working-directory: site
+      # The pages built from the template are also tested against its real
+      # files (tools/test/sheet-lib.test.mjs looks for this folder).
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: UniversalAppTemplate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Libraries the credential tests sign with
+        run: npm ci --no-audit --no-fund
+        working-directory: site/tools/credential
+      - name: Playwright, for the projector layout tests (uses the runner's Chrome)
+        run: npm ci --no-audit --no-fund
+        working-directory: site/tools/board
+      - name: Run every test
+        shell: bash
+        working-directory: site
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            tools/test/*.test.mjs tools/credential/test/*.test.mjs \
+            tools/meet-events/test/*.test.mjs tools/session-recorder/test/*.test.mjs \
+            | tee "$RUNNER_TEMP/tests.txt"
+          # A skipped test is not a pass.
+          grep -qx 'ℹ skipped 0' "$RUNNER_TEMP/tests.txt" || { echo 'A test was skipped.'; grep -E '﹣|# SKIP' "$RUNNER_TEMP/tests.txt"; exit 1; }
+      - name: Session recorder loads
+        run: npm run check
+        working-directory: site/tools/session-recorder
