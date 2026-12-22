@@ -1,5 +1,5 @@
 {
-  "description": "Session brief, model guard, device guard, and commit guard.",
+  "description": "Session brief, model guard, device guard, commit guard, and ship guard.",
   "hooks": {
     "SessionStart": [
       {
@@ -11,6 +11,19 @@
               "${CLAUDE_PLUGIN_ROOT}/scripts/brief.py"
             ],
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ship_guard.py",
+              "--settings"
+            ],
+            "timeout": 5
           }
         ]
       }
@@ -84,6 +97,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ship_guard.py"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -96,6 +122,20 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/agent_guard.py",
               "--count"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ship_guard.py",
+              "--answer"
             ],
             "timeout": 10
           }
@@ -160,6 +200,22 @@
               "--count"
             ],
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "ConfigChange": [
+      {
+        "matcher": "user_settings|project_settings|local_settings",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/ship_guard.py",
+              "--settings"
+            ],
+            "timeout": 5
           }
         ]
       }

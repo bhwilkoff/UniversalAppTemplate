@@ -13,6 +13,7 @@ claude plugin install fleet@universal-app-skills
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
 | Commit guard | In a repository with `tools/testproof.py`, denies a commit whose new tests have no card or cannot fail (the template's `docs/TESTING.md`) |
+| Ship guard, `/fleet:ship` | Denies a store submission or release until the owner has answered "Ship <version>" in the dialog `/fleet:ship` opens. One answer covers that version on every store. That includes `gh workflow run` of a workflow that submits or releases. Builds, TestFlight, Play's test tracks, `git`, and the rest of `gh` are never denied |
 
 Machine facts stay on the machine, in no repository:
 
@@ -28,6 +29,15 @@ Session leases follow `scripts/mac/devlease.py`, the same file as the template's
 **Kill switch:** `touch ~/.humanshaped/fleet/guards-off` in your own terminal turns every guard off; remove the file to turn them on again. Agents are refused when they try to create it.
 
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.
+
+## The ship record
+
+`/fleet:ship` asks one multiple-choice question that names the version. The answer is written to `~/.humanshaped/fleet/ship/` only when the main session asked it, not a `claude -p` run, the dialog did not time out, the wording was the guard's own, and the answer was exactly "Ship <version>".
+
+This prevents accidents. It is not proof that the owner answered: an agent that sets out to fake it can.
+
+- **Workflows are read by name and inputs:** `appstore-build*.yml`, `appstore-submit.yml`, `play-release.yml`, and `windows-store.yml`, with the defaults in the repository's own copy. One with another name, or started another way (`gh api`, a tag, `--json`), is not seen.
+- **Hooks do not change mid-session.** If a settings file's `hooks` or `disableAllHooks` changes, the session keeps its current settings and the whole file takes effect in the next one. Claude Code shows no message when this happens. Other settings changes load as usual.
 
 ## Not covered
 
