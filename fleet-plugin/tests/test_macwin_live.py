@@ -21,6 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MACWIN = HERE.parent / "scripts" / "mac" / "macwin"
+MACJOB = MACWIN.with_name("macjob.py")
 
 
 @unittest.skipUnless(os.environ.get("MACWIN_LIVE") and sys.platform == "darwin", "set MACWIN_LIVE=1 on a Mac")
@@ -32,25 +33,28 @@ class CoveredWindow(unittest.TestCase):
         subprocess.run(["swiftc", str(HERE / "macwin_probe.swift"), "-o", str(cls.tmp / "probe")], check=True)
         subprocess.run([str(MACWIN), "perms"], check=True, capture_output=True)
         cls.watch = subprocess.Popen([str(MACWIN), "watch", "90"], stdout=subprocess.PIPE, text=True)
-        cls.app = subprocess.Popen([str(cls.tmp / "probe")], stdout=subprocess.PIPE, text=True)
+        # macwin drives only what a macjob started.
+        cls.app = subprocess.Popen([sys.executable, str(MACJOB), "run", "--wait", "60", "--timeout", "120", "--",
+                                    str(cls.tmp / "probe")], stdout=subprocess.PIPE, text=True)
         cls.addClassCleanup(cls.app.stdout.close)
         cls.addClassCleanup(cls.app.wait)
-        cls.addClassCleanup(cls.app.kill)
+        cls.addClassCleanup(cls.app.terminate)
         cls.log, cls.all = queue.Queue(), []
         threading.Thread(target=lambda: [(cls.log.put(x.strip()), cls.all.append(x.strip())) for x in cls.app.stdout],
                          daemon=True).start()
-        ready = cls.log.get(timeout=20)
+        ready = cls.log.get(timeout=90)
         assert ready.startswith("ready"), ready
-        cls.window, cls.covered = ready.split()[1], ready.endswith("visible=false")
+        cls.pid, cls.window = map(int, ready.split()[1:3])
+        cls.covered = ready.endswith("visible=false")
 
     @classmethod
     def tearDownClass(cls):
         cls.watch.kill()
         fronts = {line.split()[1] for line in cls.watch.communicate()[0].splitlines()}
-        assert str(cls.app.pid) not in fronts and "BECAME ACTIVE" not in cls.all, "THE TEST APP TOOK FOCUS"
+        assert str(cls.pid) not in fronts and "BECAME ACTIVE" not in cls.all, "THE TEST APP TOOK FOCUS"
 
     def macwin(self, *args, code=0, env=None):
-        r = subprocess.run([str(MACWIN), args[0], str(self.app.pid), *map(str, args[1:])],
+        r = subprocess.run([str(MACWIN), args[0], str(self.pid), *map(str, args[1:])],
                            capture_output=True, text=True, timeout=40, env={**os.environ, **(env or {})})
         self.assertEqual(r.returncode, code, r.stdout + r.stderr)
         return r.stdout + r.stderr
@@ -101,7 +105,7 @@ class CoveredWindow(unittest.TestCase):
         self.assertEqual(self.all[before:], [])
 
     def test_nothing_is_sent_to_an_app_the_owner_is_using(self):
-        before, front = len(self.all), {"MACWIN_TEST_FRONT": str(self.app.pid)}
+        before, front = len(self.all), {"MACWIN_TEST_FRONT": str(self.pid)}
         for command in (["press", "Probe Button"], ["set", "Probe Field", "x"], ["focus", "Probe Field"],
                         ["type", "x"], ["click", self.window, 60, 150], ["scroll", self.window, 60, 150, 5]):
             self.assertIn("REFUSED", self.macwin(*command, code=3, env=front))
@@ -119,7 +123,7 @@ class CoveredWindow(unittest.TestCase):
                 time.sleep(0.4)
             self.assertNotEqual(files[0].read_bytes(), files[1].read_bytes(), f"{name}: the picture is stale")
         two("covered")
-        self.app.send_signal(signal.SIGUSR1)
+        os.kill(self.pid, signal.SIGUSR1)
         time.sleep(1.5)
         two("minimized")
         self.macwin("press", "Probe Button")
