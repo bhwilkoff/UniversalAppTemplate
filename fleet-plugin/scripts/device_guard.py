@@ -71,6 +71,9 @@ BARE_FLAGS = {"--terminate-existing", "--activate", "--no-activate", "--console"
 APP_ONLY_SCRIPTS = {"ios_run.py", "apple_device.py", "atv_shot.sh"}
 LIST_TOOLS = {"lease.py", "devlease.py", "bench.py"}
 ENFORCES = "APP_ONLY_VERBS"      # in a tools/apple_device.py that itself keeps to that list
+DEVICE_CODE = re.compile(r"devicectl|apple_device|idevice|xcodebuild|xctrace|mobiledevice|subprocess|os\.system|child_process")
+# Tools for iPhones that take whichever one is plugged in when no id is given.
+NAMELESS = re.compile(r"idevice(?!_id$).*|tidevice|pymobiledevice3|ios-deploy")
 MAX_SECTION, MAX_TOTAL = 3500, 9000
 
 
@@ -205,7 +208,9 @@ def commands(command: str, env: dict | None = None, depth: int = 0) -> list[tupl
     text, nested = scan(text)
     nested += [body for opener, body in bodies
                if any(s and os.path.basename(s[0]) in SHELLS for s in segments(opener))]
-    out = []
+    # Code fed to Python or node that reaches for a device is read as an inline script.
+    out = [(["python3", "-c", body], env) for opener, body in bodies
+           if re.search(r"(^|[\s/;&|])(python[\d.]*|node)\b[^;&|]*$", opener.split("<<")[0]) and DEVICE_CODE.search(body)]
     for words in segments(text):
         local = {}
         while words:
@@ -363,10 +368,12 @@ def targets(prog: str, args: list[str], env: dict, groups: list):
             why = f"the guard cannot read which device {serial.replace('__SUB__', 'a command substitution')} is"
         elif not mentions_any(android, serial):
             why = f"'{serial}' is not a device on the bench, so no lease can be checked"
-        if why and android and sub not in ADB_HOST_COMMANDS:
+        if why and android and (sub not in ADB_HOST_COMMANDS or args[-1:] == ["-s"]):    # xargs adds the rest
             refusal = f"{why}. Name the leased one, written out: adb -s <serial>."
     elif prog == "devicectl":
         names = values(args, "--device", "-d")
+        if groups and not names and (args[:1] == ["device"] or args[-1:] == ["--device"]) and not {"-h", "--help"} & set(args):
+            refusal = "this devicectl command names no device the guard can read. Write it out: --device <UDID>."
     elif prog == "xcodebuild":
         for dest in values(args, "-destination"):
             if not re.search(r"generic/|platform=(macOS|[^,]*Simulator)", dest, re.I):
@@ -374,8 +381,14 @@ def targets(prog: str, args: list[str], env: dict, groups: list):
                     [dest] if unread(dest) and XCTEST & set(args) else [])
     elif prog in ("atvremote", "atvscript"):
         names = values(args, "-n", "--name")
-    elif prog in ("xctrace", "ios-deploy", "cfgutil"):
+    elif prog in ("xctrace", "cfgutil"):
         names = values(args, "--device", "--id", "-i")
+    elif NAMELESS.fullmatch(prog):
+        apple = any(g["platforms"] & {"ios", "ipados"} for g in groups)
+        names = values(args, "-u", "--udid", *(("-i", "--id") if prog == "ios-deploy" else ()))
+        if apple and not names and not hit and not {"-h", "--help", "-v", "--version"} & set(args):
+            refusal = (f"{prog} names no device, so it would act on whichever iPhone is connected, and that may be "
+                       "the owner's. Name the leased one, written out: -u <UDID>.")
     for name in names:
         found = called(groups, name)
         hit += [g for g in found if g not in hit]
@@ -421,7 +434,7 @@ def device_words(args: list[str]) -> tuple[list[str], list[str]]:
         if len(name) > 2 and "--devices".startswith(name):
             if not eq:
                 i += 1
-                value = args[i] if i < len(args) else ""
+                value = args[i] if i < len(args) else "$"      # xargs adds it
             given += [v.strip() for v in value.split(",") if v.strip()]
         elif not name.startswith("-") and (i == 0 or not args[i - 1].startswith("-")):
             plain.append(args[i])

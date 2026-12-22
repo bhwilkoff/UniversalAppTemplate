@@ -98,6 +98,20 @@ class Slips(Guard):
                         f"env ANDROID_SERIAL={SERIAL} adb shell ls"):
             self.assertIn("take pixel", self.denied(command) or "", command)
 
+    def test_a_tool_that_takes_whichever_iphone_is_connected_must_name_one(self):
+        """Fails when: a restart meant for the iPad reaches the owner's phone."""
+        for command in ("idevicediagnostics restart", "idevicescreenshot a.png", "ideviceinstaller -i a.ipa",
+                        "tidevice reboot", "pymobiledevice3 diagnostics restart", "ios-deploy --bundle a.app",
+                        "idevicediagnostics -u $D restart", "echo x | xargs idevicediagnostics restart -u",
+                        "echo x | xargs xcrun devicectl device reboot --device", "echo x | xargs adb -s"):
+            self.assertIsNotNone(self.denied(command), command)
+        self.assertIn("take ipad", self.denied(f"idevicediagnostics -u {UDID} restart"))
+        self.lease("ipad", session="s1")
+        for command in (f"idevicediagnostics -u {UDID} restart", f"ideviceinstaller -u {UDID} -i a.ipa", "idevice_id -l",
+                        "xcrun devicectl manage ddis list", "idevicediagnostics --help",
+                        "xcrun devicectl device reboot --help", "xcrun devicectl list devices"):
+            self.assertIsNone(self.denied(command), command)
+
     def test_python_tool_runners_are_looked_through(self):
         for command in ("uv run xcrun simctl boot x", "uv --directory a run --with rich -p 3.12 xcrun simctl boot x",
                         "uvx --from pkg emulator -avd x", "poetry run xcrun simctl boot x", "uv run -- xcrun simctl boot x"):
@@ -232,6 +246,13 @@ class AppOnly(Guard):
     @unittest.skipUnless((SCRIPTS.parent.parent / "tools" / "apple_device.py").is_file(), "not inside the template")
     def test_the_templates_own_runner_is_allowed(self):
         self.assertIsNone(self.denied(f"python3 {SCRIPTS.parent.parent}/tools/ios_run.py --device duo"))
+
+    def test_code_fed_to_python_that_drives_it_is_refused(self):
+        code = f"import subprocess\nsubprocess.run(['xcrun', 'devicectl', 'device', 'reboot', '--device', '{self.DUO}'])"
+        for opener in ("python3 - <<'E'", "cd x && uv run python3 <<E"):
+            self.assertIn("personal phone", self.denied(f"{opener}\n{code}\nE") or "", opener)
+        self.assertIsNone(self.denied(f"python3 - <<E\nprint('{self.DUO}')\nE"))
+        self.assertIsNone(self.denied(f"cat > notes.md <<E\n{code}\nE"))
 
     def test_the_suite_may_not_take_the_whole_bench(self):
         self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only"}, ipad={"platform": "ipados", "udid": UDID})
