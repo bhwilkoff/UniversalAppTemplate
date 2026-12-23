@@ -186,6 +186,7 @@ role you hold and the role named on the page, never a switcher.
 | `/apps/`, `/apps/app/?…` | Apps built this way; one app | Read, open the app |
 | `/events/`, `/start/…` | Events; kits for running one | Read, add an event |
 | `/showcase/?c=` | One cohort's public showing | Read, come to it |
+| `/press/` | Facts for someone writing about Human Shaped: what it is, its facts, screenshots, icon, and Ben's words once he writes them (`tools/press_page.py` builds it from `press/`) | Read; save the icon |
 | `/credential/?id=` | One credential | Check it |
 | `/times/#<link>` | One poll, for the person answering. A session's poll (dates, not weekdays) opened by someone signed in shows the account chip and the Named badge, takes no name or email, and keeps their one answer by account; signed out, the page is as it always was | Answer, change or take back an answer; join the cohort if invited |
 | `/survey/?s=` | One end-of-cohort survey, for the person answering (signed in, a member of its cohort); until they answer or it closes, it is in their Waiting for you and on the cohort's This week | Answer it; change your answers until it closes; choose whether your leader may follow up; once it closes, read What will change |

@@ -1,0 +1,137 @@
+{
+  "name": "Human Shaped",
+  "home": "/",
+  "icon": "icon.png",
+  "line": "Human-shaped software starts with a person and a problem only people can solve.",
+  "line_source": {
+    "file": "index.html",
+    "says": "Human-shaped software starts with a person and a problem only people can solve"
+  },
+  "theme": {
+    "display": "\"Commissioner\", system-ui, sans-serif",
+    "body": "\"Commissioner\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+    "stylesheets": [
+      "https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap"
+    ],
+    "light": {
+      "bg": "#FFFFFF",
+      "ink": "#162019",
+      "muted": "#4E5B55",
+      "rule": "#DDE3E0",
+      "accent": "#1F4D3A"
+    },
+    "dark": {
+      "bg": "#131916",
+      "ink": "#E8EDEA",
+      "muted": "#C1CAC5",
+      "rule": "#28302C",
+      "accent": "#DCC4F0"
+    },
+    "radius": "8px"
+  },
+  "links": [
+    {
+      "label": "humanshaped.org",
+      "url": "/",
+      "source": {
+        "file": "CNAME",
+        "says": "humanshaped.org"
+      }
+    },
+    {
+      "label": "Google Meet add-on",
+      "url": "https://workspace.google.com/marketplace/app/human_shaped/1086485459450",
+      "source": {
+        "file": "PROMOTION.md",
+        "says": "https://workspace.google.com/marketplace/app/human_shaped/1086485459450"
+      }
+    }
+  ],
+  "about_from": "From humanshaped.org and the add-on's Google Workspace Marketplace listing.",
+  "about": [
+    {
+      "text": "Human Shaped started as a place to learn by building, in free cohorts where each person makes one real app of their own, and anyone can lead one.",
+      "source": {
+        "file": "about/index.html",
+        "says": [
+          "It started as a place to learn by building, in free <a href=\"/cohorts/\">cohorts</a>",
+          "where each person makes one real app of their own, and anyone can lead one"
+        ]
+      }
+    },
+    {
+      "text": "Run a Human Shaped cohort session inside Google Meet: this week's plan and timers, work people want to show, and questions for everyone, in the side panel and on the main stage.",
+      "source": {
+        "file": "PROMOTION.md",
+        "says": "Run a Human Shaped cohort session inside Google Meet: this week's plan and timers, work people want to show, and questions for everyone, in the side panel and on the main stage."
+      },
+      "heading": "The Google Meet add-on"
+    },
+    {
+      "text": "It never joins the call as a participant, and it never gives anyone a score or compares people. It asks Google for nothing beyond signing you in, and the only thing it reads from Google Meet™ is the call's meeting code.",
+      "source": {
+        "file": "PROMOTION.md",
+        "says": "It never joins the call as a participant, and it never gives anyone a score or compares people. It asks Google for nothing beyond signing you in, and the only thing it reads from Google Meet(TM) is the call's meeting code."
+      }
+    }
+  ],
+  "shot_shape": "wide",
+  "facts": [
+    {
+      "label": "Platforms",
+      "value": "Web, and an add-on for Google Meet™",
+      "source": {
+        "file": "PROMOTION.md",
+        "says": "https://workspace.google.com/marketplace/app/human_shaped/1086485459450"
+      }
+    },
+    {
+      "label": "Price",
+      "value": "Free",
+      "source": {
+        "file": "meet/index.html",
+        "says": "Human Shaped is free, and it stays free."
+      }
+    },
+    {
+      "label": "Made by",
+      "value": "Ben Wilkoff, offered by Learning is Change, Inc.",
+      "source": {
+        "file": "about/index.html",
+        "says": "Ben Wilkoff</a> and offered by Learning is Change, Inc."
+      }
+    },
+    {
+      "label": "Website",
+      "value": "humanshaped.org",
+      "source": {
+        "file": "CNAME",
+        "says": "humanshaped.org"
+      },
+      "url": "https://humanshaped.org/"
+    },
+    {
+      "label": "Contact",
+      "value": "meet@humanshaped.org",
+      "source": {
+        "file": "support/index.html",
+        "says": "meet@humanshaped.org"
+      },
+      "url": "mailto:meet@humanshaped.org"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "shots/welcome.jpg",
+      "alt": "The add-on's welcome on the Meet main stage, with the session plan beside it (sample data)"
+    },
+    {
+      "src": "shots/question.jpg",
+      "alt": "A question for everyone with its answers counted, without names (sample data)"
+    },
+    {
+      "src": "shots/showing-work.jpg",
+      "alt": "A person showing their work on the main stage (sample data)"
+    }
+  ]
+}
