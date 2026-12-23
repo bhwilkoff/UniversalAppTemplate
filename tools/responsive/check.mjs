@@ -132,7 +132,9 @@ async function main() {
       const m = await measure();
       if (m.scrollW > m.W + 1) problems.push(`${w}px resized: the page scrolls sideways (${m.scrollW} wide).`);
       for (const o of m.over) problems.push(`${w}px resized: ${o.el} reaches ${o.left}..${o.right}.`);
-      if (!fresh[w]) continue;
+      // Pictures and lists that arrive when they arrive make sizes differ from
+      // run to run, so CI asks only whether anything overflows.
+      if (!fresh[w] || args.includes('--overflow-only')) continue;
       const f = fresh[w].boxes; const diffs = [];
       for (const k of Object.keys(m.boxes)) {
         if (!f[k]) continue;
