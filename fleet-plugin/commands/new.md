@@ -1,6 +1,6 @@
 ---
 description: Make your own fleet, a public page that shows all your apps in one place. Use when someone with two or more public apps wants a fleet repository or a fleet page.
-allowed-tools: Bash(python3 *new_fleet.py*) AskUserQuestion
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/kit/new_fleet.py" list) AskUserQuestion
 ---
 
 Run the kit's generator; it does the work and checks itself.

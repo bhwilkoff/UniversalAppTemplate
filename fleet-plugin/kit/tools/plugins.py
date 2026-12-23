@@ -48,7 +48,8 @@ def change(settings: dict, wanted: list[str], cfg: dict) -> dict:
     enabled.update({n: False for n in managed(cfg) - set(wanted) if now.get(n) is True})
     known = settings.get("extraKnownMarketplaces") or {}
     markets = {cfg["marketplace"]: cfg["repo"], cfg["apple_marketplace"]: cfg["apple_repo"]}
-    register = {name: {"source": {"source": "github", "repo": repo}}
+    refs = {cfg["marketplace"]: {"ref": cfg["ref"]}} if cfg.get("ref") else {}
+    register = {name: {"source": {"source": "github", "repo": repo, **refs.get(name, {})}}
                 for name, repo in markets.items()
                 if name not in known and any(n.endswith(f"@{name}") for n in wanted)}
     return {"enabledPlugins": dict(sorted(enabled.items())), "extraKnownMarketplaces": register}

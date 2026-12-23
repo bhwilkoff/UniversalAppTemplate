@@ -61,7 +61,7 @@ env:
 
 jobs:
   runner:
-    uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-runner.yml@main
+    uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-runner.yml@v1
 
   build:
     needs: runner
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: bhwilkoff/UniversalAppTemplate/.github/actions/select-xcode@main
+      - uses: bhwilkoff/UniversalAppTemplate/.github/actions/select-xcode@v1
 
       - uses: actions/setup-python@v6
         with:

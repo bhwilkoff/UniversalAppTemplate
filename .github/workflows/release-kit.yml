@@ -1,0 +1,25 @@
+# Moves v1, which other people's fleets and new copies follow, to what the owner's
+# fleet has run for a day without a failure (tools/release_kit.py). Template only.
+name: Release the kit
+
+on:
+  schedule: [{ cron: "41 5,17 * * *" }]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-kit
+  cancel-in-progress: false
+
+jobs:
+  release-kit:
+    if: github.repository == 'bhwilkoff/UniversalAppTemplate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release_kit.py | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}

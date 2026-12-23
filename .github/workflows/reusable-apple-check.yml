@@ -40,7 +40,14 @@ jobs:
         include: ${{ fromJSON(inputs.builds) }}
     steps:
       - uses: actions/checkout@v5
-      - uses: bhwilkoff/UniversalAppTemplate/.github/actions/select-xcode@main
+      - uses: actions/checkout@v5   # the action at the same commit as this file
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .kit
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - uses: ./.kit/.github/actions/select-xcode
       - name: Prepare the project
         if: inputs.prepare != ''
         env:

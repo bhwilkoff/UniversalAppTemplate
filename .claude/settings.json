@@ -9,7 +9,8 @@
     "universal-app-skills": {
       "source": {
         "source": "github",
-        "repo": "bhwilkoff/universal-app-skills"
+        "repo": "bhwilkoff/universal-app-skills",
+        "ref": "v1"
       }
     }
   },

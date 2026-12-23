@@ -1,6 +1,8 @@
 """kit/new_fleet.py on a made-up GitHub: a fake `gh` that logs what it is asked."""
+import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -27,8 +29,32 @@ elif args[:2] == ["repo", "create"]:
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
 elif args[:2] == ["repo", "clone"]:
     subprocess.run(["git", "clone", "-q", str(bare), args[3]], check=True, capture_output=True)
-elif args[0] == "api" and args[1].startswith("repos/") and "-X" not in args:
-    sys.exit(0 if bare.exists() else 1)
+elif args[0] == "api" and "-X" in args:
+    if not (home / "no-pages").exists():
+        (home / "pages").write_text("on")
+    else:
+        sys.exit(1)
+elif args[0] == "api":
+    path = args[1]
+    def has(spec):
+        return bare.exists() and subprocess.run(["git", "-C", str(bare), "cat-file", "-e", spec],
+                                                capture_output=True).returncode == 0
+    if "reusable-fleet.yml?ref=" in path:
+        sys.exit(1 if (home / "unreleased").exists() else 0)
+    if path == "repos/other/fleet":
+        print(json.dumps({"owner": {"login": "other", "type": "User"}, "permissions": {"admin": True}}))
+    elif path.endswith("/contents/fleet.json"):
+        sys.exit(0 if has("main:fleet.json") else 1)
+    elif path.endswith("/commits?per_page=1"):
+        if not has("main"):
+            print("gh: Git Repository is empty. (HTTP 409)", file=sys.stderr)
+            sys.exit(1)
+    elif path.endswith("/pages"):
+        sys.exit(0 if (home / "pages").exists() else 1)
+    elif bare.exists():
+        print(json.dumps({"owner": {"login": "someone", "type": "User"}}))
+    else:
+        sys.exit(1)
 elif args[:2] == ["run", "list"]:
     print(json.dumps([{"status": "completed", "conclusion": "success", "url": "u"}]))
 '''
@@ -47,7 +73,9 @@ class NewFleet(unittest.TestCase):
         self.gh, self.state, self.folder = t, t / "state", t / "my fleet"
         self.env = {**os.environ, "PATH": f"{t / 'bin'}{os.pathsep}{os.environ['PATH']}", "FAKE_GH": str(t),
                     "FLEET_STATE_DIR": str(self.state), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org",
-                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.org"}
+                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.org", "FLEET_KIT_REF": "",
+                    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{t / 'remote.git'}.insteadOf",
+                    "GIT_CONFIG_VALUE_0": "https://github.com/someone/fleet.git"}
 
     def fleet(self, *args):
         return subprocess.run([sys.executable, str(KIT / "new_fleet.py"), *args, "--folder", str(self.folder),
@@ -106,6 +134,76 @@ class NewFleet(unittest.TestCase):
         r = self.fleet("create", "--app", "someone/first-app", "--yes")
         self.assertIn("second app", r.stdout, r.stdout + r.stderr)
         self.assertEqual(self.changes(), [])
+
+    # MEASURES (feature): a new fleet follows the released kit, never the template's main
+    # IF RED (3): stop the release; an unreviewed push would run in a stranger's repository
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `os.environ.get("FLEET_KIT_REF") or "v1"` -> `os.environ.get("FLEET_KIT_REF") or "main"`
+    def test_the_callers_follow_v1(self):
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for name in ("collect.yml", "weekly.yml"):
+            self.assertIn(".yml@v1\n", (self.folder / ".github/workflows" / name).read_text())
+
+    # MEASURES (function): before the first release nobody is left with a fleet whose page cannot run
+    # IF RED (2): fix before merging
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `reusable-fleet.yml?ref={REF}") is None:` -> `reusable-fleet.yml?ref={REF}") == 0:`
+    def test_nothing_is_made_before_the_kit_is_released(self):
+        (self.gh / "unreleased").write_text("")
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertIn("not released", r.stdout, r.stdout + r.stderr)
+        self.assertEqual(self.changes(), [])
+
+    # MEASURES (feature): without the yes, a fleet that already exists changes nothing on the machine either
+    # IF RED (3): stop the release
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `print("Nothing was changed. Add --yes to set it up.")\n            return 2` -> `print("Nothing was changed. Add --yes to set it up.")`
+    def test_an_existing_fleet_is_not_set_up_without_the_yes(self):
+        self.assertEqual(self.fleet(*self.APPS, "--yes").returncode, 0)
+        (self.state / "config.json").unlink()
+        r = self.fleet(*self.APPS)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertFalse((self.state / "config.json").exists())
+
+    # MEASURES (feature): a repository that is someone else's is never set up as yours
+    # IF RED (3): stop the release
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if there is not None and not ours(there, login):` -> `if False:`
+    def test_someone_elses_repository_is_refused(self):
+        r = self.fleet(*self.APPS, "--repo", "other/fleet", "--yes")
+        self.assertIn("someone else", r.stdout, r.stdout + r.stderr)
+        self.assertEqual(self.changes(), [])
+
+    # MEASURES (feature): a commit that cannot be made leaves nothing behind on GitHub
+    # IF RED (2): fix before merging; the person is left with an empty repository
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder)` -> `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder, check=False)`
+    def test_a_failed_commit_creates_nothing(self):
+        self.env["GIT_COMMITTER_NAME"] = ""
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.changes(), [])
+        self.assertFalse(self.folder.exists())
+
+    # MEASURES (feature): a page that could not be turned on is said so, and running again finishes the fleet
+    # IF RED (2): fix before merging
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `        raise Stop(f"{repo} is made, but GitHub Pages` -> `        print(f"{repo} is made, but GitHub Pages`
+    def test_a_failed_pages_step_is_not_silent(self):
+        (self.gh / "no-pages").write_text("")
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Run this again", r.stdout)
+        (self.gh / "no-pages").unlink()
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.gh / "pages").exists())
+
+    # MEASURES (function): the command runs unasked only to list, never to create or to run other Python
+    # IF RED (3): hold the merge; a public repository could be made with no one asked
+    # SEEN RED: fleet-plugin/commands/new.md: `/kit/new_fleet.py" list)` -> `/kit/new_fleet.py"*)`
+    def test_only_the_list_is_preapproved(self):
+        text = (KIT.parent / "commands/new.md").read_text()
+        rules = re.findall(r"Bash\(((?:[^()]|\([^()]*\))*)\)", text.split("---")[1])
+        self.assertTrue(rules)
+        base = 'python3 "${CLAUDE_PLUGIN_ROOT}/kit/new_fleet.py"'
+        for command in (base + " create --app a/b --app a/c --yes", base + " list --yes", "python3 x_new_fleet.py"):
+            self.assertFalse([p for p in rules if fnmatch.fnmatchcase(command, p)], command)
 
 
 if __name__ == "__main__":
