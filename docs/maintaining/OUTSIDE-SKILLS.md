@@ -70,6 +70,12 @@ registered in `.claude/settings.json`; the record carries his two install routes
 - `tools/test_outside_skills.py` proves all of this on a local fixture
   repository, with a negative control for each refusal.
 
+Each copied skill folder holds its author's license text (`LICENSE` or
+`LICENSE.txt`), and `tools/test_skill_licenses.py` compares it with the blob
+recorded in `OUTSIDE-SKILLS.json`. When a license changes upstream, the test
+stays red until the new text is read and copied in. A source with no license
+file upstream has none to copy.
+
 ## The watch
 
 `.github/workflows/outside-skills-watch.yml` runs weekly and on demand. It
