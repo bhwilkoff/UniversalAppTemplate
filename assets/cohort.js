@@ -355,7 +355,10 @@
           // Read on its own: before the table exists, this fails quietly and
           // the ready marks simply do not show.
           db.from('share_confirmations').select('share_id, user_id').eq('cohort_id', cohort.id),
-          db.from('teachers').select('*').eq('user_id', me.id).maybeSingle()
+          db.from('teachers').select('*').eq('user_id', me.id).maybeSingle(),
+          // Which sessions a leader ended, so this page stops saying one is
+          // on. Fails quietly before the table has the column.
+          db.from('show_state').select('*').eq('cohort_id', cohort.id)
         ]).then(function (res) {
           var bad = res.slice(0, 7).filter(function (r) { return r.error; })[0];
           if (bad) return fail('This cohort could not be loaded: ' + bad.error.message);
@@ -371,6 +374,8 @@
           partnerIds = lib.partnersOf(me.id, res[2].data);
           noGitHub = !!(mine && mine.profiles && !mine.profiles.github_login);
           drawChip(mine);
+          var shows = (!res[9].error && res[9].data) || [];
+          res[1].data.forEach(function (s) { s.ended = lib.sessionEnded(s, shows.filter(function (x) { return x.session_id === s.id; })[0]); });
           draw(people, mine, res[1].data, res[2].data, res[3].data, res[4].data, res[5].data);
           drawTalk(res[6].data);
           if (window.Announcements) window.Announcements.draw({ db: db, mount: $('[data-announcements]'), cohort: cohort, me: me, leading: teaching });
@@ -815,7 +820,7 @@
       var acts = [];
       var live = t.live && s.number === nextNo;
       if (s.number === nextNo && s.mode !== 'own' && safe(s.meet_url)) { var j = window.UI.link('Join the call', s.meet_url, live ? 'btn-primary small' : 'btn-secondary small'); j.target = '_blank'; j.rel = 'noopener'; acts.push(j); }
-      var past = s.starts_at && new Date(s.starts_at) < new Date() && !live;
+      var past = s.ended || (s.starts_at && new Date(s.starts_at) < new Date() && !live);
       var undated = !s.starts_at && cohort.schedule === 'custom';
       if (undated && leading) {
         var p = polls[s.id];
