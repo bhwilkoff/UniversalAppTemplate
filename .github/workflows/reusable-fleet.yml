@@ -1,0 +1,125 @@
+name: Reusable fleet
+
+# A fleet repository's collect, commit, and publish. It holds data only (fleet.json,
+# handoffs/, data/); the code is this repository's fleet-plugin/kit/, checked out at
+# the same commit as this file.
+#
+# A caller:
+#
+#   on:
+#     schedule: [{ cron: "17 6,18 * * *" }]
+#     workflow_dispatch:
+#   permissions:
+#     contents: write
+#     pages: write
+#     id-token: write
+#   concurrency: { group: fleet, cancel-in-progress: false }
+#   jobs:
+#     fleet:
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-fleet.yml@main
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .kit
+          sparse-checkout: fleet-plugin/kit
+          persist-credentials: false
+      - name: Collect
+        id: collect
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FLEET_ROOT: ${{ github.workspace }}
+        run: |
+          set +e
+          python3 .kit/fleet-plugin/kit/tools/collect.py
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Commit data when it changed
+        id: commit
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, subprocess
+          def strip(t):
+              d = json.loads(t); d.pop("collected_at", None); d.pop("api_calls", None); return d
+          try:
+              old = strip(subprocess.check_output(["git", "show", "HEAD:data/fleet.json"], text=True))
+          except Exception:
+              old = None
+          try:
+              new = strip(open("data/fleet.json").read())
+          except OSError:
+              new = old
+          print("changed=" + ("true" if old != new else "false"))
+          PY
+          if grep -q "changed=true" "$GITHUB_OUTPUT"; then
+            git config user.name "hsFleet"
+            git config user.email "actions@users.noreply.github.com"
+            git add data/fleet.json
+            git commit -m "Fleet data collected" -q
+            git pull --rebase -q
+            git push -q
+          fi
+      - name: Summary
+        env:
+          COLLECTED: ${{ steps.collect.outputs.code }}
+          CHANGED: ${{ steps.commit.outputs.changed }}
+        run: |
+          {
+            echo "### Fleet"
+            if [ "$COLLECTED" != "0" ]; then
+              echo "Nothing could be collected. The published page keeps the last good data."
+            else
+              python3 - <<'PY'
+          import json
+          d = json.load(open("data/fleet.json"))
+          print(f"Collected {len(d['apps'])} entries at {d['collected_at']} with {d['api_calls']} API calls and {len(d['errors'])} source errors.")
+          for a in d["apps"]:
+              m = (a.get("drift") or {}).get("measure", "no drift measure")
+              print(f"- {a['name']}: {m}")
+          for e in d["errors"]:
+              print(f"- could not read {e['source']} for {e['app']}: {e['message']}")
+          PY
+              if [ "$CHANGED" = "true" ]; then echo "Data changed and was committed."; else echo "Data did not change; nothing committed."; fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail only when nothing could be collected
+        if: steps.collect.outputs.code != '0'
+        run: exit 1
+      - uses: actions/configure-pages@v6
+      - name: Assemble the page
+        run: |
+          mkdir _site
+          cp .kit/fleet-plugin/kit/page/* _site/
+          cp -r data _site/data
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          # v5 leaves dotfiles out unless asked.
+          include-hidden-files: true
+          path: _site
+
+  deploy:
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
