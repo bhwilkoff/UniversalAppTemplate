@@ -603,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="hssync-"))
     code, plans = 0, []
     try:
-        template = Template(clone(fleet["template"], tmp / "template", "main"))
+        template = Template(clone(fleet["template"], tmp / "template", fleet.get("template_ref") or "v1"))
         for e in entries:
             try:
                 work = clone(e["repository"], tmp / e["id"], e["branch"])

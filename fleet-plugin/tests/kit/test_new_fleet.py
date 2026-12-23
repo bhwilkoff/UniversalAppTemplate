@@ -43,6 +43,8 @@ elif args[0] == "api":
         sys.exit(1 if (home / "unreleased").exists() else 0)
     if path == "repos/other/fleet":
         print(json.dumps({"owner": {"login": "other", "type": "User"}, "permissions": {"admin": True}}))
+    elif path.endswith("/contents/data/fleet.json"):
+        sys.exit(0 if (home / "collected").exists() else 1)
     elif path.endswith("/contents/fleet.json"):
         sys.exit(0 if has("main:fleet.json") else 1)
     elif path.endswith("/commits?per_page=1"):
@@ -55,6 +57,8 @@ elif args[0] == "api":
         print(json.dumps({"owner": {"login": "someone", "type": "User"}}))
     else:
         sys.exit(1)
+elif args[:2] == ["workflow", "run"]:
+    (home / "collected").write_text("yes")
 elif args[:2] == ["run", "list"]:
     print(json.dumps([{"status": "completed", "conclusion": "success", "url": "u"}]))
 '''
@@ -204,6 +208,26 @@ class NewFleet(unittest.TestCase):
         base = 'python3 "${CLAUDE_PLUGIN_ROOT}/kit/new_fleet.py"'
         for command in (base + " create --app a/b --app a/c --yes", base + " list --yes", "python3 x_new_fleet.py"):
             self.assertFalse([p for p in rules if fnmatch.fnmatchcase(command, p)], command)
+
+    # MEASURES (feature): only the apps the person just confirmed are ever published
+    # IF RED (3): stop the release; an app they left out would be made public
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if not written_for(folder, repo, chosen):` -> `if not (folder / "fleet.json").is_file():`
+    def test_a_retry_with_other_apps_does_not_push_the_old_list(self):
+        self.env["GIT_CONFIG_VALUE_0"] = "https://elsewhere.invalid/x.git"
+        self.env["GIT_ALLOW_PROTOCOL"] = "file"
+        self.assertEqual(self.fleet(*self.APPS, "--yes").returncode, 1)
+        r = self.fleet("create", "--app", "someone/second-app", "--app", "someone/first-app", "--yes")
+        self.assertIn("already has files", r.stdout, r.stdout + r.stderr)
+
+    # MEASURES (feature): running again after a page that would not turn on also starts the first collection
+    # IF RED (2): fix before merging; the page would stay empty for hours
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if api(f"repos/{repo}/contents/data/fleet.json") is None:` -> `if False:`
+    def test_a_finishing_run_collects(self):
+        (self.gh / "no-pages").write_text("")
+        self.fleet(*self.APPS, "--yes")
+        (self.gh / "no-pages").unlink()
+        self.assertEqual(self.fleet(*self.APPS, "--yes").returncode, 0)
+        self.assertIn(["workflow", "run", "collect.yml", "--repo", "someone/fleet"], self.asked())
 
 
 if __name__ == "__main__":

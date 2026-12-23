@@ -196,11 +196,13 @@ def write_fleet(folder: Path, repo: str, chosen: list[dict]) -> None:
         raise Stop(f"Nothing was created on GitHub. {why}") from None
 
 
-def written_for(folder: Path, repo: str) -> bool:
-    """A folder an earlier run wrote for this repository and could not push."""
+def written_for(folder: Path, repo: str, chosen: list[dict]) -> bool:
+    """A folder an earlier run wrote for this repository and these apps, and could not push."""
     try:
-        return json.loads((folder / "fleet.json").read_text()).get("fleet_repository", "").lower() == repo.lower()
-    except (OSError, ValueError):
+        found = json.loads((folder / "fleet.json").read_text())
+        return found.get("fleet_repository", "").lower() == repo.lower() and \
+            [a["repository"].lower() for a in found["apps"]] == [a["repository"].lower() for a in chosen]
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
         return False
 
 
@@ -254,6 +256,8 @@ def create(login: str, apps: list[str], repo: str | None, folder: Path | None, y
             run(["gh", "repo", "clone", repo, str(folder)], timeout=300)
         set_checkout(folder)
         install_plugins()
+        if api(f"repos/{repo}/contents/data/fleet.json") is None:     # an earlier run stopped before this
+            print(first_run(repo, wait))
         print(page)
         return 0
     if there is not None and not empty(repo):
@@ -275,7 +279,7 @@ def create(login: str, apps: list[str], repo: str | None, folder: Path | None, y
     if not yes:
         print("Nothing was created. Add --yes to make it.")
         return 2
-    if not written_for(folder, repo):
+    if not written_for(folder, repo, chosen):
         if folder.exists() and any(folder.iterdir()):
             raise Stop(f"{folder} already has files. Name another with --folder.")
         write_fleet(folder, repo, chosen)

@@ -67,6 +67,16 @@ class Release(unittest.TestCase):
         self.assertEqual(self.release([run(NEW, 30)], check="failure"), [])
 
 
+class Rerun(unittest.TestCase):
+    # MEASURES (feature): re-running an old run of the owner's fleet does not release today's code at once
+    # IF RED (3): stop releases
+    # SEEN RED: tools/release_kit.py: `run.get("run_started_at") or run["created_at"]` -> `run["created_at"]`
+    def test_age_is_counted_from_the_attempt(self):
+        again = dict(run(NEW, 100), run_started_at=(NOW - dt.timedelta(hours=1)).isoformat())
+        self.assertIsNone(release_kit.proven([again], NOW))
+        self.assertEqual(release_kit.proven([run(NEW, 100)], NOW), NEW)
+
+
 class WhatACopyRuns(unittest.TestCase):
     # MEASURES (feature): nothing a copy of the template runs follows the template's main, where any push lands
     # IF RED (3): hold the merge; an unreviewed push could run beside a stranger's signing keys

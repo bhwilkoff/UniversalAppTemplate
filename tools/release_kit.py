@@ -45,15 +45,20 @@ def kit_sha(run):
     return None
 
 
+def ran_at(run):
+    """When this attempt started: a re-run of an old run takes today's code."""
+    return run.get("run_started_at") or run["created_at"]
+
+
 def proven(runs, now):
     """The newest commit a fleet ran successfully a day ago or more, with no failure since."""
-    done = sorted((r for r in runs if r.get("status") == "completed"), key=lambda r: r["created_at"], reverse=True)
+    done = sorted((r for r in runs if r.get("status") == "completed"), key=ran_at, reverse=True)
     broke = {kit_sha(r) for r in done if r.get("conclusion") in FAILED}
     for run in done:
         if run.get("conclusion") in FAILED:
             return None
         sha = kit_sha(run)
-        age = now - dt.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))
+        age = now - dt.datetime.fromisoformat(ran_at(run).replace("Z", "+00:00"))
         if run.get("conclusion") == "success" and sha and sha not in broke and age >= SOAK:
             return sha
     return None
