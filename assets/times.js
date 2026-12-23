@@ -247,7 +247,7 @@
   $('[data-retry]').addEventListener('click', load);
   $('[data-copy-keep]').addEventListener('click', function (e) {
     var input = $('[data-keep-link]');
-    var done = function () { e.target.textContent = 'Copied'; };
+    var copy = e.target, done = function () { window.UI.copied(copy); };
     if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(done, function () { input.select(); });
     else input.select();
   });

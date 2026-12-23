@@ -31,7 +31,7 @@
         li.appendChild(el('p', 'small', (a.sent_at ? 'Posted ' : 'Posts ') + when.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
         li.appendChild(el('p', 'announcement-body', a.body));
         var acts = el('div', 'actions');
-        if (a.issue_url) { var g = el('a', 'btn-secondary small', 'On GitHub'); g.href = a.issue_url; g.target = '_blank'; g.rel = 'noopener'; acts.appendChild(g); }
+        if (a.issue_url) { var g = el('a', 'btn-secondary small', 'On GitHub'); g.href = a.issue_url; window.UI.external(g); acts.appendChild(g); }
         if (o.leading && !a.sent_at) {
           var rm = el('button', 'btn-secondary small', 'Remove'); rm.type = 'button';
           rm.addEventListener('click', function () {

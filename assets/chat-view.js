@@ -163,11 +163,11 @@
       return f;
     }
 
-    // A teacher's quick poll: a question of the run of show, asked at once
+    // A leader's question: a question of the run of show, asked at once
     // with its count shown, and a line in the chat saying so.
     function pollForm() {
       var d = el('details', 'chat-poll');
-      d.appendChild(el('summary', null, 'Quick poll'));
+      d.appendChild(el('summary', null, 'Ask a question'));
       var p = el('input'); p.type = 'text'; p.placeholder = 'The question'; p.setAttribute('aria-label', 'The question');
       var c = el('textarea'); c.rows = 3; c.placeholder = 'One choice on each line'; c.setAttribute('aria-label', 'The choices');
       var status = el('p', 'small');
@@ -178,7 +178,7 @@
         o.onPoll(p.value.trim(), choices).then(function (err) {
           if (err) { status.textContent = 'Not asked: ' + err; return; }
           status.textContent = 'Asked. Everyone answers in the panel, and the count shows as answers come in.';
-          post('📊 Quick poll: ' + p.value.trim() + '\n' + choices.map(function (x) { return '• ' + x; }).join('\n'));
+          post('Question: ' + p.value.trim() + '\n' + choices.map(function (x) { return '• ' + x; }).join('\n'));
           p.value = ''; c.value = '';
         });
       }));
@@ -216,7 +216,7 @@
       if (!chat.locked) box.appendChild(composer(null));
       if (o.teaching && o.onPoll) box.appendChild(pollForm());
       var foot = el('p', 'small chat-foot');
-      var a = el('a', null, 'The chat on GitHub'); a.href = chat.url; a.target = '_blank'; a.rel = 'noopener';
+      var a = el('a', null, 'The chat on GitHub'); a.href = chat.url; window.UI.external(a);
       foot.appendChild(a);
       box.appendChild(foot);
     }

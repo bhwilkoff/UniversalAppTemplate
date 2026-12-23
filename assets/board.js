@@ -44,6 +44,7 @@
     root.querySelector('.board-states').hidden = state === 'ready';
   }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function status(m) { $('[data-say]').textContent = m; }
 
   function theme() {
@@ -71,7 +72,7 @@
   }
 
   function load() {
-    if (!P.slug) return fail('This page needs to know which cohort’s board to open. Open it from the session page.');
+    if (!P.slug) return nowhere();
     show('loading');
     db.auth.getSession().then(function (s) {
       if ((!s.data || !s.data.session) && P.stage) return stageSignIn().then(function (got) { return got ? db.auth.getSession() : s; });

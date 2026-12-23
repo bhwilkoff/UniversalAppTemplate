@@ -85,8 +85,8 @@
       // December 10, 2026), so the older copy command is tried next, and if
       // that fails too the link sits selected in a box for Cmd+C.
       copyLink: function (button) {
-        var url = 'https://humanshaped.org/room/?' + code + '&from=zoom', label = button.textContent;
-        var done = function () { button.textContent = 'Link copied'; setTimeout(function () { button.textContent = label; }, 2500); };
+        var url = 'https://humanshaped.org/room/?' + code + '&from=zoom';
+        var done = function () { window.UI.copied(button); };
         var legacy = function () {
           var box = document.createElement('input');
           box.value = url; box.readOnly = true; box.className = 'room-share-box'; box.setAttribute('aria-label', 'Link for browser guests');

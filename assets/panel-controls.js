@@ -376,6 +376,7 @@
         if (it.off) { r.disabled = true; r.setAttribute('aria-disabled', 'true'); }
         g.appendChild(r);
       });
+      if (window.UI && window.UI.roving) window.UI.roving(g);
       return g;
     };
     // One filled button in view (rule 12): the highest rank stays filled and

@@ -193,6 +193,7 @@
         item('Move down', 'arrow-down', function () { move(i, 1, true); }, i === scenes.length - 1);
         item('Delete this part', 'trash', function () { confirmRemove(s); });
         wrap.appendChild(m);
+        window.UI.roving(m);
         b.setAttribute('aria-expanded', 'true');
         var first = m.querySelector('button:not(:disabled)'); if (first) first.focus();
         function close(e) { if (e && e.type === 'click' && wrap.contains(e.target)) return; m.remove(); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', close, true); }
@@ -237,6 +238,7 @@
         starters.forEach(function (x) { item('copy', 'say', x[0], x[1], x[2]); });
       }
       anchor.after(menu);
+      window.UI.roving(menu);
       var firstItem = menu.querySelector('button'); if (firstItem) firstItem.focus();
       anchor.setAttribute('aria-expanded', 'true');
       function close(e) {

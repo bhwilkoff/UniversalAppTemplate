@@ -3746,7 +3746,7 @@
       if (!IN_ZOOM) g.appendChild(el('p', 'small open-link', url));
       var copy = btn('Copy the link', 'outline', function () {
         if (IN_ZOOM && window.HSZoomRoom) return window.HSZoomRoom.copyLink(copy);
-        Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Select the link above to copy it'; });
+        Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { window.UI.copied(copy); }, function () { window.UI.copied(copy, 'Select the link above to copy it.', 'problem'); });
       });
       g.appendChild(copy);
       pane.appendChild(g);

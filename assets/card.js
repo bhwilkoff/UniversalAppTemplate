@@ -12,8 +12,9 @@
   function $(s) { return root.querySelector(s); }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
 
-  if (!slug) return fail('This page needs to know which cohort’s cards to show. Open it from the live session page.');
+  if (!slug) return nowhere();
   db.auth.getSession().then(function (s) {
     if (!s.data || !s.data.session) return show('signed-out');
     var me = s.data.session.user;

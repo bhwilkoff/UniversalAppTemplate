@@ -618,7 +618,7 @@
   // ---- the maker's tools ------------------------------------------------
   function copyLink(btn) {
     var url = location.origin + location.pathname + '#' + token;
-    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy the link'; }, 2000); };
+    var done = function () { window.UI.copied(btn); };
     var shown = function () { $('[data-x-status]').textContent = url; };
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, shown);
     else shown();

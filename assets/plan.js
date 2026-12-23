@@ -427,7 +427,7 @@
     rail.appendChild(list);
     var add = U.button('', 'plan-add', function () { openAdd(add); });
     add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a part'));
-    add.setAttribute('aria-haspopup', 'true');
+    add.setAttribute('aria-haspopup', 'menu'); add.setAttribute('aria-expanded', 'false');
     rail.appendChild(add);
     // Past runs: each time the session was run in Meet, as the host's panel
     // kept it in this file (PLAN-DESIGN.md, The file). Only once there is one.
@@ -514,6 +514,10 @@
       menu.appendChild(gs);
     }
     anchor.after(menu);
+    U.roving(menu);
+    anchor.setAttribute('aria-expanded', 'true');
+    var gone = new MutationObserver(function () { if (!menu.isConnected) { anchor.setAttribute('aria-expanded', 'false'); gone.disconnect(); } });
+    gone.observe(anchor.parentNode, { childList: true });
     var first = menu.querySelector('button'); if (first) first.focus();
     function close(e) { if (!menu.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { menu.remove(); document.removeEventListener('click', close, true); } }
     setTimeout(function () { document.addEventListener('click', close, true); });

@@ -88,7 +88,7 @@
   }
 
   if (!slug) { status('Each cohort’s showing has its own page, linked from its invitation.', true); return; }
-  if (!HUB || !HUB.url) { status('The hub could not be reached just now.', false); return; }
+  if (!HUB || !HUB.url) { status('This could not load just now.', false); return; }
 
   fetch(HUB.url + '/rest/v1/rpc/public_showcases', {
     method: 'POST',
