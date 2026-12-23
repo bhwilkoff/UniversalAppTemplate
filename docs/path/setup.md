@@ -75,7 +75,9 @@ them is a conversation.
 2. **Make your own copy of this template.** On the template's page on
    GitHub, click "Use this template," then "Create a new repository."
    Give it your app's name, and keep it public, which is what lets
-   GitHub Pages put it on the web for free.
+   GitHub Pages put it on the web for free. Then ask your agent to run
+   `python3 tools/new_app.py` once, which removes what only the template
+   needs.
 3. **Get your agent.** For Claude, subscribe to Claude Pro at claude.ai,
    then install the Claude desktop app on your computer and sign in. Its
    Code tab is Claude Code. For Gemini, download Antigravity from
