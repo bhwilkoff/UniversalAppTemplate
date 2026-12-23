@@ -16,7 +16,7 @@ name: Reusable fleet
 #   concurrency: { group: fleet, cancel-in-progress: false }
 #   jobs:
 #     fleet:
-#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-fleet.yml@main
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-fleet.yml@v1
 
 on:
   workflow_call:

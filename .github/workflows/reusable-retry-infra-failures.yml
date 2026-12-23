@@ -47,8 +47,8 @@ jobs:
       - uses: actions/checkout@v5   # the app's tree: the sweep reads its concurrency groups
       - uses: actions/checkout@v5   # the one copy of the sweep, so no app's copy can lag
         with:
-          repository: bhwilkoff/UniversalAppTemplate
-          ref: ${{ github.repository == 'bhwilkoff/UniversalAppTemplate' && github.sha || 'main' }}
+          repository: ${{ job.workflow_repository }}   # the same commit as this file
+          ref: ${{ job.workflow_sha }}
           path: .sweeper
           sparse-checkout: tools
       - name: Re-run the runs that never started

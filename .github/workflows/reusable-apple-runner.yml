@@ -5,13 +5,13 @@
 #
 #   jobs:
 #     runner:
-#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-runner.yml@main
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-runner.yml@v1
 #     build:
 #       needs: runner
 #       runs-on: ${{ needs.runner.outputs.label }}
 #       steps:
 #         - uses: actions/checkout@v5
-#         - uses: bhwilkoff/UniversalAppTemplate/.github/actions/select-xcode@main
+#         - uses: bhwilkoff/UniversalAppTemplate/.github/actions/select-xcode@v1
 name: Apple runner (reusable)
 
 on:

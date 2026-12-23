@@ -586,6 +586,12 @@ def main(argv: list[str] | None = None) -> int:
     COMMIT_EXTRA.update(fleet.get("sync_commit") or {})
     only = set(args.only.split(",")) if args.only else None
     entries = [e for e in syncable(fleet["apps"]) if not only or e["id"] in only]
+    # A sync pull request puts the template's code in an app. A fleet merges it unread only when
+    # its own fleet.json asks to; a person made by /fleet:new reads and merges their own.
+    if args.merge_ready and fleet.get("auto_merge_syncs") is not True:
+        print("This fleet does not merge template syncs by itself. Read each \"Template sync\" pull "
+              "request and merge it yourself.")
+        return 0
     gh = None
     if args.merge_ready or not args.dry_run:
         gh = find_gh()
@@ -597,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
     tmp = Path(tempfile.mkdtemp(prefix="hssync-"))
     code, plans = 0, []
     try:
-        template = Template(clone(fleet["template"], tmp / "template", "main"))
+        template = Template(clone(fleet["template"], tmp / "template", fleet.get("template_ref") or "v1"))
         for e in entries:
             try:
                 work = clone(e["repository"], tmp / e["id"], e["branch"])

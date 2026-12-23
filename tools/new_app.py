@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = "bhwilkoff/universalapptemplate"
 ONLINE = "https://github.com/bhwilkoff/UniversalAppTemplate/blob/main/"
 REMOVE = ["fleet-plugin", ".github/workflows/fleet-plugin.yml", "docs/research", "docs/maintaining",
+          ".github/workflows/release-kit.yml", "tools/release_kit.py", "tools/test_release_kit.py",
           "tools/new_app.py", "tools/test_new_app.py"]
 # Working documents in docs/maintaining that an app still uses.
 KEEP = ["docs/maintaining/WRITING.md", "docs/maintaining/OUTSIDE-SKILLS.md"]
