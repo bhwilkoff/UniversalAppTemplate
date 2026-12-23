@@ -222,9 +222,54 @@ def leftovers(table: dict[int, Proc] | None = None) -> list[Proc]:
                    if not still_open(o, table[pid].start, table)), key=lambda p: p.start)
 
 
+MOST = 40                     # more than this at once means a rule is wrong, not that much was left
+PLATFORM = ("/System/", "/usr/", "/bin/", "/sbin/", "/Library/")
+
+
+def system_jobs() -> set[int] | None:
+    """Processes macOS's own launchd runs as services, or None when it cannot say."""
+    if sys.platform != "darwin":
+        return set()
+    try:
+        r = subprocess.run(["launchctl", "list"], capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    pids = {int(l.split()[0]) for l in r.stdout.splitlines() if l.split()[:1] and l.split()[0].isdigit()}
+    return pids if r.returncode == 0 and pids else None
+
+
+def may_stop(targets: list[Proc]) -> list[Proc]:
+    """The last check before any signal. It shares nothing with the proof above, so one wrong
+    rule there cannot reach the rest of the machine (on December 22, 2026, a test that broke the
+    proof on purpose stopped 247 of this Mac's own services)."""
+    jobs = system_jobs()
+    if jobs is None or len(targets) > MOST:
+        common.log_error("leftovers", f"stopped nothing: {len(targets)} processes named, and "
+                         + ("launchd did not answer" if jobs is None else f"the most at once is {MOST}"))
+        return []
+    recorded = {int(pid): r.get("start") for book in ledgers() for pid, r in (book.get("procs") or {}).items()}
+    out, passed, size = [], set(), -1
+    while size != len(passed):               # again, until no child is added to a parent that passed
+        size = len(passed)
+        for p in targets:
+            # Not Apple's own programs, unless a session's command was seen to leave them.
+            ours = p.parent in passed or (p.pid in recorded and same(p.start, recorded[p.pid]))
+            if p.pid > 1 and p.pid not in jobs and p.pid not in passed and (
+                    ours or p.session or not p.line.startswith(PLATFORM)):
+                passed.add(p.pid)
+                out.append(p)
+    listed = os.environ.get("FLEET_MAY_STOP")            # the tests' own processes, and no others
+    if listed is not None:
+        allowed = set(Path(listed).read_text().split()) if Path(listed).is_file() else set()
+        out = [p for p in out if str(p.pid) in allowed]
+    return out
+
+
 def stop(targets: list[Proc]) -> list[Proc]:
     """Ask each to stop, then make it. Each is checked again right before each signal.
     Returns the ones still running."""
+    named, targets = targets, may_stop(targets)
+    held = [p for p in named if p not in targets]
     for sig, patience in ((signal.SIGTERM, 3.0), (signal.SIGKILL, 1.0)):
         end = time.time() + patience
         table = processes()
@@ -237,7 +282,7 @@ def stop(targets: list[Proc]) -> list[Proc]:
         while targets and time.time() < end:
             time.sleep(0.1)
             targets = [p for p in targets if common.pid_alive(p.pid)]
-    return targets
+    return held + targets
 
 
 # ------------------------------------------------------------------------------- hooks

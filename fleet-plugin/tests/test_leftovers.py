@@ -1,6 +1,7 @@
 """What sessions leave running. A stand-in for Claude Code (a plain process) runs commands the
 way it does: each in its own process group, with its marks in the environment. Every real
-process these tests stop is one they started: FLEET_ONLY_SESSIONS hides the machine's own."""
+process these tests stop is one they started: FLEET_ONLY_SESSIONS hides the machine's own, and
+FLEET_MAY_STOP lists the only ones that can be signalled, whatever rule is broken."""
 import json
 import os
 import pty
@@ -33,7 +34,17 @@ class Session(Case):
         p = subprocess.Popen(args, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, **kw)
         self.addCleanup(self.finish, p)
+        self.own(p.pid)
         return p
+
+    def own(self, pid):
+        """This process and what it started are the test's to stop."""
+        rows = [r.split() for r in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines()]
+        mine = [str(pid)]
+        for one in mine:
+            mine += [child for child, parent in rows if parent == one]
+        with open(self.env["FLEET_MAY_STOP"], "a") as f:
+            f.write(" ".join(mine) + "\n")
 
     @staticmethod
     def finish(p):
@@ -54,6 +65,7 @@ class Session(Case):
         self.addCleanup(self.kill, pid)
         time.sleep(0.3)
         self.assertTrue(self.alive(pid), "the command did not stay")
+        self.own(pid)
         return pid
 
     def server(self, **kw):
@@ -70,6 +82,7 @@ class Session(Case):
         self.addCleanup(self.kill, pid)
         time.sleep(0.4)
         self.assertTrue(self.alive(pid))
+        self.own(pid)
         return pid
 
     @staticmethod
@@ -107,7 +120,7 @@ class Session(Case):
 class Proof(Session):
     # MEASURES (feature): a server an ended session left is stopped, and the same program started by somebody else is not
     # IF RED (3): hold; the owner's own programs could be stopped, or leftovers never
-    # SEEN RED: fleet-plugin/scripts/leftovers.py: `session[1] if session and claude else ""` -> `session[1] if session and claude else os.environ.get("FLEET_ONLY_SESSIONS", "")`
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `session[1] if session and claude else ""` -> `""`
     def test_an_orphan_is_found_and_stopped_after_its_session_is_gone_and_a_twin_is_not(self):
         mine, twin = self.server(), self.server(marks=False, note=False)
         self.end_claude()
@@ -167,6 +180,7 @@ class Proof(Session):
         table = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.split("\n")
         grandchild = next(int(r.split()[0]) for r in table if r.split()[1:] == [str(child)])
         self.addCleanup(self.kill, grandchild)
+        self.own(child)
         self.end_claude()
         self.clean()
         self.assertTrue(self.gone(child))
@@ -204,6 +218,20 @@ class Proof(Session):
         self.end_claude()
         self.assertNotIn(str(pid), self.clean())
         self.assertTrue(self.alive(pid))
+
+    # MEASURES (function): a wrong rule cannot stop the owner's Mac: past a limit, nothing is stopped
+    # IF RED (3): hold; one mistake could stop the whole machine's services
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `if jobs is None or len(targets) > MOST:` -> `if jobs is None:`
+    def test_a_rule_that_names_too_much_stops_nothing(self):
+        pids = [self.server() for _ in range(3)]
+        self.end_claude()
+        script = self.tmp / "few.py"
+        script.write_text(f"import sys; sys.path.insert(0, {str(PLUGIN / 'scripts')!r})\nimport leftovers\n"
+                          "leftovers.MOST = 2\nleftovers.stop(leftovers.leftovers())\n")
+        subprocess.run([sys.executable, str(script)], env=self.env, check=True, timeout=30)
+        self.assertIn("stopped nothing: 3 processes named", self.errors())
+        for pid in pids:
+            self.assertTrue(self.alive(pid))
 
     # MEASURES (function): a session moved to the background keeps its servers
     # IF RED (3): hold; moved sessions would lose running work

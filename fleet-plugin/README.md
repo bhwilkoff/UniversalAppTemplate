@@ -38,6 +38,8 @@ Claude Code stops its own background tasks when it exits. A program a finished c
 
 **Proof.** A process is a session's only if its environment holds the session's `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, if it was recorded in the process group of a command the session ran, or if it is a child of one of those. The start time must still match. Anything in a terminal, an installed app with a window, a shared daemon (adb, Gradle, tmux, databases), Git, Claude, and whatever was started from one of them is never touched.
 
+A second check right before the signal shares nothing with the proof: it refuses macOS's own services and programs, and stops nothing at all when more than 40 processes are named. The tests can signal only processes they started (`FLEET_MAY_STOP`), so breaking a rule on purpose is safe on a Mac in use.
+
 | When | What happens |
 |---|---|
 | A subagent starts | It is told, in three sentences, not to wait idle and to hand back "pending:" |
