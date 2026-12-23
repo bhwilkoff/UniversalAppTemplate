@@ -364,7 +364,7 @@ test('text at 200 percent reflows: type is in rem, controls grow instead of clip
 });
 
 // SOURCE RULE: design: no state is shown by color alone; no layout engine runs here.
-test('no state is color alone: every pressed control also gets a ring and heavier type, chips and votes a check, groups a letter and a shape', () => {
+test('no state is color alone: every pressed control also gets a ring and heavier type, chips and votes a check', () => {
   const general = inRoom.find((r) => r.sel.trim() === '.in-room [aria-pressed="true"]');
   assert.ok(general, 'one rule for every pressed control');
   assert.match(general.decls['box-shadow'], /inset 0 0 0 2px currentColor/);

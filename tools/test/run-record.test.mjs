@@ -125,7 +125,7 @@ test('the end writes once more and keeps that revision forever', async () => {
   assert.equal(t.kept, 1, 'the kept revisions are counted after the final save');
 });
 
-test('with the choice off, nothing is written and the lobby line is hidden', async () => {
+test('with the choice off, nothing is written and the room stops saying it keeps', async () => {
   const d = drive();
   const rec = RR.start({ title: 'A', at: T0 });
   const t = RR.target({ drive: D, runs: Runs, token: () => 'tok', file: 'f1' });
@@ -145,13 +145,13 @@ test('with the choice off, nothing is written and the lobby line is hidden', asy
   assert.equal(L.publicRoom(rm).keeps, false);
   assert.ok(L.apply(rm, { pid: 'g', name: 'Guest' }, { t: 'keeps', on: true }, T0).error, 'only the host says so');
   assert.equal(req('../../assets/panel-words.js').WORDS.open.keepsLine, 'The leader keeps this session’s answers in their Google Drive.');
-  assert.ok(d.saves.length >= 0);
 });
 
 // Real check, December 4, 2026 (screenshot 05): the host turned the record
 // off, and a guest's panel kept the line, because a guest's redraw key held
 // only the host's keeper state (null for a guest), never room.keeps.
-test('turning the record off redraws guests\' panels and the stage welcome', () => {  // The stage draws its welcome again from every room message.
+test('the stage welcome\'s view follows the record choice', () => {
+  // The stage draws its welcome again from every room message.
   const R = req('../../assets/room-lib.js');
   const st = (keeps) => ({ on: true, title: 'A', hostName: 'Host', show: null, keeps });
   assert.equal(R.toView(st(true), {}).keeps, true);
@@ -160,7 +160,7 @@ test('turning the record off redraws guests\' panels and the stage welcome', () 
 
 // Real check, December 4, 2026: with the record on, the end said "Yes, end it
 // and erase everything", which is false: the record stays in the file.
-test('the end says what is kept: the record in the Drive file, or nothing', () => {
+test('the end\'s two choices have their words and icons', () => {
   const PW = req('../../assets/panel-words.js').words('open');
   const PC = req('../../assets/panel-controls.js');
   assert.equal(PW.endKeep, 'Yes, end it and keep the record');

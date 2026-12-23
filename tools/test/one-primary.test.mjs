@@ -369,7 +369,8 @@ test('at thirty seconds left, Call everyone back now comes on a line of its own,
 // A ranked primary on a part card keeps its fill (December 4, 2026: an open
 // room's In groups card drew Send to breakouts outlined under the old
 // card rule, settle drew Last part tonal, and the view had no filled button).
-test('an open room’s In groups card: Send to breakouts is the one filled button as drawn, and Last part yields', () => {  const { w, root, ready } = panel();
+test('an open room’s In groups card: Send to breakouts is the one filled button as drawn, and Last part yields', () => {
+  const { w, root, ready } = panel();
   const F = w.PanelFrame.mount({ root: ready.parentNode, into: ready, teaching: true });
   F.draw({ title: 'Duck and Cover, together', step: 'Part 3 of 3', chips: [], next: { label: 'Last part' }, canBack: true });
   const pc = w.PartCard.mount(F.pane('now'));

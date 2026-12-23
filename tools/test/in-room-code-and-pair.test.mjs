@@ -325,7 +325,7 @@ test('the projector never receives the host key or a pairing token, and cannot a
 
 // ---- the pages
 
-test('the link, the token in the address bar, and the screen kept awake', async () => {
+test('the pairing link, and the screen kept awake', async () => {
   const token = 'a1'.repeat(16);
   assert.equal(RL.pairLink('https://humanshaped.org', 'abc-defg-hij', token), 'https://humanshaped.org/room/?abc-defg-hij&in=room#pair=' + token);
   assert.equal(RL.pairOf('#pair=' + token), token);

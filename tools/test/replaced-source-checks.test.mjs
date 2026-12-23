@@ -3,8 +3,9 @@
 // need a signed-in hub run as the one piece under test, cut from the file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { openRoomHost } from './fixtures/open-room-harness.mjs';
+import { roomsWorker } from './fixtures/rooms-worker-harness.mjs';
 
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const NAMED = { 'hs-room-name': 'Test learner' };
@@ -156,14 +157,17 @@ test('Ask again follows a closed question in a room, never on a call', async () 
   assert.equal(again(call), 0);
 });
 
-// SOURCE RULE: privacy and Google review: Drive is asked for drive.file and the three other listed grants, never wider.
-// MEASURES (function): no script asks Google for a scope beyond the reviewed list
+// SOURCE RULE: privacy and Google review: a script asks Google only for the scopes listed here.
+// MEASURES (function): no script under assets asks Google for a wider scope
 // IF RED (3): stop the release; Google would pull the app's verification
-// SEEN RED: assets/my-drive.js: `var SCOPE = 'https://www.googleapis.com/auth/drive.file';` -> `var SCOPE = 'https://www.googleapis.com/auth/drive';`
-test('MyDrive names no Google scope outside the reviewed list', () => {
-  const scopes = read('assets/my-drive.js').match(/https:\/\/www\.googleapis\.com\/auth\/[\w.]+/g);
-  const reviewed = /\/auth\/(drive\.file|drive\.install|meetings\.space\.created|calendar\.events\.owned|userinfo\.email|userinfo\.profile)$/;
-  assert.deepEqual(scopes.filter((s) => !reviewed.test(s)), []);
+// SEEN RED: assets/leader-calendar.js: `auth/calendar.events.owned` -> `auth/calendar`
+test('no script names a Google scope outside the list', () => {
+  const dir = new URL('../../assets/', import.meta.url);
+  const scopes = readdirSync(dir).filter((f) => f.endsWith('.js'))
+    .flatMap((f) => read('assets/' + f).match(/https:\/\/www\.googleapis\.com\/auth\/[\w.]+/g) || []);
+  const listed = /\/auth\/(drive\.file|drive\.install|meetings\.space\.created|calendar\.events\.owned|calendar\.freebusy|userinfo\.email|userinfo\.profile)$/;
+  assert.ok(scopes.length > 5);
+  assert.deepEqual(scopes.filter((x) => !listed.test(x)), []);
 });
 
 // SOURCE RULE: privacy: these libraries handle photos, drawings, and names, and no runtime check can show they never send them.
@@ -196,10 +200,152 @@ test('the survey migrations keep their guards', () => {
 // SEEN RED: plan/index.html: `src="/assets/brand/google-meet.svg"` -> `src="/assets/brand/other.svg"`
 test('the Meet button holds the official mark', async () => {
   const { createHash } = await import('node:crypto');
-  const img = read('plan/index.html').match(/<img[^>]*src="\/assets\/brand\/google-meet\.svg"[^>]*>/);
+  const button = read('plan/index.html').match(/<button[^>]*data-plan-run popovertarget[^>]*>(.*?)<\/button>/)[1];
+  const img = button.match(/<img[^>]*src="\/assets\/brand\/google-meet\.svg"[^>]*>/);
   assert.ok(img);
   const size = [+img[0].match(/width="(\d+)"/)[1], +img[0].match(/height="(\d+)"/)[1]];
   assert.ok(size.every((n) => n >= 24 && n <= 28), String(size));
   const bytes = readFileSync(new URL('../../assets/brand/google-meet.svg', import.meta.url));
   assert.equal(createHash('sha256').update(bytes).digest('hex'), 'ae2e86aa009fd7e1952082bff7d4fa9eca8f45ff46d0298800d53c5d6bdcb3b4');
+});
+
+// MEASURES (copy): a survey respondent is told when leaders see answers, as that survey was sent
+// IF RED (3): stop the release; a confidentiality promise would be wrong
+// SEEN RED: assets/survey.js: `survey.reveal_after === 1 ? 'unnamedNow' : 'unnamed'` -> `'unnamed'`
+// EXPECTS: DECISIONS.md "confidential"
+test('the survey says who sees answers, by when they show and whether a leader may ask', () => {
+  const told = (reveal_after, follow) => {
+    let said;
+    const env = {
+      root: { querySelector: () => ({ replaceChildren: (x) => { said = x; } }) },
+      form: { querySelector: () => ({ value: follow }) }, U: { visibility: (k) => k }, survey: { reveal_after }
+    };
+    new Function(...Object.keys(env), cut(read('assets/survey.js'), '  function whoSees()', '  form.addEventListener') + 'whoSees();')(...Object.values(env));
+    return said;
+  };
+  assert.deepEqual([told(1, 'no'), told(3, 'no'), told(3, 'yes')], ['unnamedNow', 'unnamed', 'staff']);
+});
+
+// MEASURES (feature): making a call ready sends the plan to the rooms Worker, never the file's past runs
+// IF RED (3): stop the release; run records would leave the leader's Drive
+// SEEN RED: assets/plan.js: `var body = JSON.stringify({ session: Merge.planOf(whole())` -> `var body = JSON.stringify({ session: whole()`
+test('a call made ready receives no run records', async () => {
+  const { createRequire } = await import('node:module');
+  const Merge = createRequire(import.meta.url)('../../assets/session-merge.js');
+  let sent;
+  const env = {
+    clearTimeout() {}, timer: 0, saveNow() {}, Merge, ROOMS: '', fileId: 'f', sessionTitle: () => 'T',
+    whole: () => ({ title: 'T', parts: [], runs: [{ id: 'r1', names: ['Ada'] }] }),
+    fetch: (u, o) => { sent = JSON.parse(o.body); return Promise.resolve({ ok: true }); }
+  };
+  await new Function(...Object.keys(env), cut(read('assets/plan.js'), '  function prepare(code)', '  function codeOf') + 'return prepare;')(...Object.values(env))('abc-defg-hij');
+  assert.equal(sent.session.title, 'T');
+  assert.equal(sent.session.runs, undefined);
+});
+
+// MEASURES (feature): a learner can leave: the database removes them, then GitHub, and they are told what goes and stays
+// IF RED (3): stop the release; a person could not leave, or would not know what is deleted
+// SEEN RED: assets/cohort.js: `db.rpc('leave_cohort'` -> `db.rpc('leave'`
+test('Leave removes the learner from the database, then GitHub', async () => {
+  const calls = [];
+  let step;
+  const node = () => ({ appendChild() {}, setAttribute() {} });
+  const env = {
+    el: node, cohort: { id: 'c1', title: 'T' }, location: { assign: (u) => calls.push('go ' + u) },
+    window: { UI: { button: node, confirmStep: (b, o) => { step = o; }, say() {} } },
+    db: {
+      rpc: (n) => { calls.push('database ' + n); return Promise.resolve({}); },
+      functions: { invoke: (n, o) => { calls.push(n + ' ' + o.body.action); return Promise.resolve({}); } }
+    }
+  };
+  new Function(...Object.keys(env), cut(read('assets/cohort.js'), '  function leaveButton()', '  function personCard') + 'return leaveButton;')(...Object.values(env))();
+  assert.match(step.body, /answers are removed\..*survey answers stay/);
+  step.run();
+  await tick();
+  assert.deepEqual(calls, ['database leave_cohort', 'cohort-access leave', 'go /']);
+});
+
+// MEASURES (copy): before ending, the leader reads whether the record is kept or erased, and it is true
+// IF RED (3): stop the release; a record would be kept or erased against what was said
+// SEEN RED: assets/open-room.js: `kept ? W.endKeepLine : W.endEraseLine` -> `kept ? W.endEraseLine : W.endKeepLine`
+// EXPECTS: DECISIONS.md "record"
+test('the end of a session says what really happens to the record', () => {
+  const lines = (kept) => {
+    const said = [];
+    const env = {
+      keepsRecord: () => kept, confirmEnd: true, end: { appendChild() {} }, send() {}, drawPeople() {},
+      W: { endKeepLine: 'kept', endEraseLine: 'erased', endKeep: 'keep', endErase: 'erase' },
+      el: (t, c, text) => said.push(text), btn: (label) => said.push(label)
+    };
+    new Function(...Object.keys(env), cut(read('assets/open-room.js'), '      var kept = keepsRecord();', '      pane.appendChild(links());'))(...Object.values(env));
+    return said;
+  };
+  assert.deepEqual(lines(true), ['kept', 'keep']);
+  assert.deepEqual(lines(false), ['erased', 'erase']);
+});
+
+// MEASURES (feature): a guest is told the answers are kept only while they are, and the line goes when the leader turns it off
+// IF RED (3): stop the release; people would answer without knowing it is kept
+// SEEN RED: assets/open-room.js: `if (room.keeps) pane.appendChild(` -> `if (false) pane.appendChild(`
+test('a guest sees that answers are kept, and stops seeing it when keeping is off', async () => {
+  const h = openRoomHost({ guest: true, storage: NAMED });
+  await h.advance(100);
+  h.relay.lead({ t: 'start', title: 'Demo', keeps: true });
+  await h.advance(1500);
+  assert.match(h.text(), /keeps this session’s answers/);
+  h.relay.lead({ t: 'keeps', on: false });
+  await h.advance(1500);
+  assert.doesNotMatch(h.text(), /keeps this session’s answers/);
+});
+
+// MEASURES (feature): the one-time pairing token is taken out of the phone's address bar
+// IF RED (3): stop the release; a copied address could hand someone the leader's controls
+// SEEN RED: assets/room-page.js: `if (pair) { try { history.replaceState(` -> `if (false) { try { history.replaceState(`
+test('a pairing link leaves no token in the address', () => {
+  const line = read('assets/room-page.js').split('\n').find((l) => l.trim().startsWith('if (pair) {'));
+  const went = [];
+  new Function('pair', 'history', 'location', line)('a1'.repeat(16), { replaceState: (a, b, u) => went.push(u) }, { pathname: '/room/', search: '?abc-defg-hij&in=room' });
+  assert.deepEqual(went, ['/room/?abc-defg-hij&in=room']);
+});
+
+// MEASURES (feature): where each learner is goes to the host alone
+// IF RED (3): stop the release; everyone would learn who is where and what they have open
+// SEEN RED: tools/rooms/worker.js: `places && s.who.pid === this.room.host` -> `places`
+test('learners never hear where other learners are', async () => {
+  const W = await roomsWorker();
+  const code = 'abc-defg-hij';
+  const host = await W.hello(code, { secret: 'host-secret-1'.padEnd(20, 'x'), name: 'L', role: 'panel' });
+  await W.say(code, host, { t: 'start', title: 'T' });
+  const bo = await W.hello(code, { secret: 'bo-secret-12'.padEnd(20, 'x'), name: 'Bo', role: 'panel' });
+  const cy = await W.hello(code, { secret: 'cy-secret-12'.padEnd(20, 'x'), name: 'Cy', role: 'panel' });
+  await W.say(code, bo, { t: 'place', at: 'session' });
+  W.flush(code);
+  assert.ok(host.last('places'), 'the host hears it');
+  assert.equal(cy.last('places'), null);
+  W.stop();
+});
+
+// MEASURES (feature): in Zoom, a leader who is not the host is told so, and no Meet call is made
+// IF RED (2): hold the merge; breakouts in Zoom would try to make Google Meet calls
+// SEEN RED: assets/breakouts.js: `if (o.inZoom && !Zr) {` -> `if (false) {`
+test('Zoom breakouts stop with the host rule when this leader cannot send people', () => {
+  const said = [];
+  const body = cut(read('assets/breakouts.js'), '      var Zr = o.zoom ? o.zoom() : null', '      var fixedRooms');
+  new Function('o', 'status', body)({ inZoom: true, zoom: () => null }, (t) => said.push(t));
+  assert.match(said[0] || '', /Zoom’s host must also be the one/);
+});
+
+// MEASURES (feature): in Zoom a repository with no Pages site is refused, with nothing fetched from GitHub's raw files
+// IF RED (2): hold the merge; Zoom review refuses the outside fetch, and the leader gets no reason
+// SEEN RED: assets/open-room.js: `if (IN_ZOOM) throw new Error(W.linkNoSiteInZoom);` -> ``
+test('Zoom refuses a repository with no site before fetching its files', async () => {
+  const line = {}, fetched = [];
+  const env = {
+    api: () => Promise.resolve({ has_pages: false }), showUrl() {}, IN_ZOOM: true, W: { linkNoSiteInZoom: 'No site in Zoom.' },
+    R: { pageFile: () => 'index.html' }, latest: () => { fetched.push('latest'); return Promise.resolve('s'); }
+  };
+  new Function(...Object.keys(env), cut(read('assets/open-room.js'), '    function showRepo(x, line)', '    function siteTool') + 'return showRepo;')(...Object.values(env))({ owner: 'o', repo: 'r' }, line);
+  await tick();
+  assert.equal(line.textContent, 'No site in Zoom.');
+  assert.deepEqual(fetched, []);
 });

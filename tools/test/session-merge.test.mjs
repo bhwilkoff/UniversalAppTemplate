@@ -77,7 +77,8 @@ test('runs merge by id: the later updatedAt wins, and a run on one side is kept'
   assert.equal(M.samePlan(mine, s('B', [])), false);
 });
 
-test('the rooms Worker gets the plan alone, never the runs', async () => {  const M = globalThis.SessionMerge || (await import('node:module')).createRequire(import.meta.url)('../../assets/session-merge.js');
+test('planOf drops the runs', async () => {
+  const M = globalThis.SessionMerge || (await import('node:module')).createRequire(import.meta.url)('../../assets/session-merge.js');
   const out = M.planOf({ kind: 'k', version: 1, title: 't', length: 60, about: '', parts: [], runs: [{ id: 'r1' }] });
   assert.equal(out.runs, undefined);
   assert.equal(out.title, 't');

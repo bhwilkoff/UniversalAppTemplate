@@ -100,7 +100,8 @@ test('Mark this moment leaves every video card, the learner’s, the leader’s,
   assert.doesNotMatch(read('assets/addon-lib.js'), /'video-mark'/);
 });
 
-test('a room calls its leader one way, and the leader reads both signals', () => {  const B = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
+test('a room calls its leader one way, and the leader reads both signals', () => {
+  const B = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
   const groups = [
     { id: 'g1', name: 'Room 1', group_members: [{ user_id: 'u1' }] },
     { id: 'g2', name: 'Room 2', group_members: [{ user_id: 'u2' }] },

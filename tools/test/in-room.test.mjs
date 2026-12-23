@@ -71,7 +71,8 @@ test('a projector on the host’s own computer does not hear host messages', asy
   assert.equal(proj.last('rooms'), null);
 });
 
-test('only the in-person link reads as in the room', () => {  assert.ok(RL.inRoom('?123456&in=room'));
+test('only the in-person link reads as in the room', () => {
+  assert.ok(RL.inRoom('?123456&in=room'));
   assert.ok(!RL.inRoom('?abc-defg-hij'), 'a call’s room page is unchanged');
 });
 
