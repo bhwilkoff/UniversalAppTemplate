@@ -7,21 +7,8 @@
   var L = window.DeleteLib, U = window.UI;
   if (!L || !U) return;
 
-  function removeBoardFiles(db, column, value) {
-    var store = db.storage.from('board-files');
-    return db.from('boards').select('id, cohort_id').eq(column, value).then(function (b) {
-      return Promise.all(((b && b.data) || []).map(function (board) {
-        var folder = board.cohort_id + '/' + board.id;
-        return store.list(folder, { limit: 1000 }).then(function (l) {
-          var names = ((l && l.data) || []).map(function (f) { return folder + '/' + f.name; });
-          return names.length ? store.remove(names) : null;
-        });
-      }));
-    }).catch(function () {});
-  }
-
   function cohortRow(db, id) {
-    return db.from('cohorts').select('github_repo, status').eq('id', id).maybeSingle().then(function (r) { return r.data || null; });
+    return db.from('cohorts').select('github_repo').eq('id', id).maybeSingle().then(function (r) { return r.data || null; });
   }
 
   function preview(db, kind, id) {
@@ -41,34 +28,16 @@
     });
   }
 
-  function archive(db, id, row) {
-    var finished = row.status === 'finished' ? Promise.resolve() : db.from('cohorts').update({ status: 'finished' }).eq('id', id).then(function (r) { if (r.error) throw r.error; });
-    return finished.then(function () {
-      return db.functions.invoke('cohort-access', { body: { action: 'archive', cohort_id: id } });
-    }).then(function (a) { return a && a.error ? 'The repository was not archived.' : null; }, function () { return 'The repository was not archived.'; });
-  }
-
-  // Deletes. Resolves { counts, note }, note being anything that did not go
-  // as asked (the repository not archived).
+  // Deletes. The database writes down what is left to do outside it (files,
+  // the repository, calendar events) as the rows go, so nothing is touched
+  // unless the deletion happened. Resolves { counts }.
   function run(db, kind, id) {
     var rpc = L.RPC[kind];
-    return preview(db, kind, id).then(function () {
-      if (kind === 'cohort') {
-        return Promise.all([
-          cohortRow(db, id),
-          window.DeckPictures ? window.DeckPictures.forgetCohort(db, id) : null,
-          removeBoardFiles(db, 'cohort_id', id)
-        ]).then(function (x) { return x[0] && x[0].github_repo ? archive(db, id, x[0]) : null; });
-      }
-      if (kind === 'session') return removeBoardFiles(db, 'session_id', id).then(function () { return null; });
-      return null;
-    }).then(function (note) {
-      var args = {}; args[rpc.arg] = id;
-      return db.rpc(rpc.fn, args).then(function (r) {
-        if (r.error) throw r.error;
-        if (kind === 'cohort' && window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
-        return { counts: r.data, note: note || null };
-      });
+    var args = {}; args[rpc.arg] = id;
+    return db.rpc(rpc.fn, args).then(function (r) {
+      if (r.error) throw r.error;
+      if (kind === 'cohort' && window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
+      return { counts: r.data, note: null };
     });
   }
 

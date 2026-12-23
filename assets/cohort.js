@@ -103,9 +103,11 @@
         b.disabled = true;
         db.rpc('leave_cohort', { c: cohort.id }).then(function (r) {
           if (r.error) { b.disabled = false; window.UI.say(msg, 'You could not leave just now: ' + r.error.message, 'problem'); return; }
-          db.functions.invoke('cohort-access', { body: { action: 'leave', cohort_id: cohort.id } }).catch(function () {});
           if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
-          location.assign('/');
+          // Waited for, because going at once can cancel it. If it fails, the
+          // server's cleanup list takes the GitHub access away.
+          db.functions.invoke('cohort-access', { body: { action: 'leave', cohort_id: cohort.id } })
+            .catch(function () {}).then(function () { location.assign('/'); });
         });
       }
     });
