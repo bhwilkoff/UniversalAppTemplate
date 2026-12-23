@@ -778,7 +778,18 @@ function fleetSummary(data) {
     forYou: fy.cards.length, collected: data.collected_at || null };
 }
 
-if (typeof module !== "undefined") module.exports = { pathwayRows, STANDARDS, STATE_WORDS, KIND_GROUPS, CARD_LIMIT, standardOf, gridRows, standardCounts, timeWords, forYouCards, groupCards, fleetSummary, surfaceFacts, unannouncedRelease, rolloutsBehind, currentWeek, usageThisWeek, candidates, nextFor, needsYou, dueOrder, dueScore, DUE, barScale, promptFor, featuresFor, acceptedReport, evaluate, fmtTime, fmtDay, fmtDayTime, shortDay, nothingKnown, storesLine, pulseLines, takesPlugins, syncLine, upstreamSummary, pullSummary, TIER_NAMES, RULES, THRESHOLDS, attention, staleness, versionLike, versionTag, commitCount, storeLinks, platformName };
+/* "Get your own": only a fleet whose fleet.json says "offer_kit" has it. The way in is a copy
+   of the template; these are the two things to run in the copy. */
+const OFFER = {
+  template: "https://github.com/bhwilkoff/UniversalAppTemplate/generate",
+  steps: [
+    { label: "Make it yours", command: "python3 tools/new_app.py" },
+    { label: "With a second app, make your fleet", command: "/fleet:new" },
+  ],
+};
+const offersKit = (data) => Boolean(data && data.offer_kit === true);
+
+if (typeof module !== "undefined") module.exports = { OFFER, offersKit, pathwayRows, STANDARDS, STATE_WORDS, KIND_GROUPS, CARD_LIMIT, standardOf, gridRows, standardCounts, timeWords, forYouCards, groupCards, fleetSummary, surfaceFacts, unannouncedRelease, rolloutsBehind, currentWeek, usageThisWeek, candidates, nextFor, needsYou, dueOrder, dueScore, DUE, barScale, promptFor, featuresFor, acceptedReport, evaluate, fmtTime, fmtDay, fmtDayTime, shortDay, nothingKnown, storesLine, pulseLines, takesPlugins, syncLine, upstreamSummary, pullSummary, TIER_NAMES, RULES, THRESHOLDS, attention, staleness, versionLike, versionTag, commitCount, storeLinks, platformName };
 
 /* ------------------------------------------------------------------ page */
 
@@ -796,6 +807,7 @@ if (typeof document !== "undefined") (function () {
     { id: "apps", label: "Apps", path: "#/apps", test: (h) => /^#\/apps?(\/|$)/.test(h) },
     { id: "prs", label: "Pull requests", path: "#/prs", test: (h) => /^#\/prs$/.test(h) },
     { id: "template", label: "Template", path: "#/template", test: (h) => /^#\/template$/.test(h) },
+    { id: "yours", label: "Get your own", path: "#/yours", test: (h) => /^#\/yours$/.test(h), when: offersKit },
   ];
   const tz = () => (data && data.week_config && data.week_config.time_zone) || TZ;
 
@@ -866,7 +878,7 @@ if (typeof document !== "undefined") (function () {
   }
 
   function tabs(active) {
-    tabsEl.replaceChildren(...VIEWS.map((v) => h("a", { href: v.path, class: v.id === active ? "on" : null, "aria-current": v.id === active ? "page" : null }, v.label)));
+    tabsEl.replaceChildren(...VIEWS.filter((v) => !v.when || v.when(data)).map((v) => h("a", { href: v.path, class: v.id === active ? "on" : null, "aria-current": v.id === active ? "page" : null }, v.label)));
   }
 
   /* ------------------------------------------------------------------- pieces */
@@ -916,16 +928,20 @@ if (typeof document !== "undefined") (function () {
   const mark = (state) => svgEl("svg", { class: "mark", width: 14, height: 14, viewBox: "0 0 14 14", "aria-hidden": "true", focusable: "false" }, ...(MARKS[state] || MARKS.unknown)());
 
   function copyButton(app) {
-    const btn = h("button", { type: "button", class: "copy" }, "Copy prompt");
+    return copyText("Copy prompt", () => promptFor(app), 14);
+  }
+
+  function copyText(label, textOf, rows) {
+    const btn = h("button", { type: "button", class: "copy" }, label);
     btn.addEventListener("click", async () => {
-      const text = promptFor(app);
+      const text = textOf();
       try {
         await navigator.clipboard.writeText(text);
         btn.textContent = "Copied";
-        setTimeout(() => (btn.textContent = "Copy prompt"), 2000);
+        setTimeout(() => (btn.textContent = label), 2000);
       } catch (e) {
         const dlg = dialogHost();
-        const ta = h("textarea", { readonly: true, rows: 14, "aria-label": "Prompt to copy" }, text);
+        const ta = h("textarea", { readonly: true, rows, "aria-label": "Text to copy" }, text);
         dlg.replaceChildren(h("p", { text: "The clipboard was refused. Select this text and copy it." }), ta,
           h("form", { method: "dialog" }, h("button", { text: "Close" })));
         dlg.showModal();
@@ -1564,6 +1580,15 @@ if (typeof document !== "undefined") (function () {
             return h("td", {}, it ? [h("span", { class: it.done ? "good" : "warn", text: it.done ? "Done" : "Open" }), it.link ? [" ", link(it.link, "link")] : null] : h("span", { class: "muted", text: "None" })); })))))) : null);
   }
 
+  function viewYours() {
+    return h("div", {},
+      h("h1", { text: "Get your own" }),
+      h("ol", { class: "yours" },
+        h("li", {}, h("a", { class: "go", href: OFFER.template }, "Use the template")),
+        OFFER.steps.map((s) => h("li", {}, h("p", { text: s.label }),
+          h("div", { class: "cmd" }, h("code", { text: s.command }), copyText("Copy", () => s.command, 2))))));
+  }
+
   function viewTemplate() {
     const ev = evaluate(data, new Date(), THRESHOLDS);
     const fleetItems = ev.shown.filter((i) => i.scope === "fleet");
@@ -1600,7 +1625,7 @@ if (typeof document !== "undefined") (function () {
 
   function parseHash() {
     const hash = location.hash || "#/";
-    const view = VIEWS.find((v) => v.test(hash));
+    const view = VIEWS.find((v) => v.test(hash) && (!v.when || v.when(data)));
     const m = hash.match(/^#\/app\/([\w-]+)/);
     if (m) return { view: "apps", app: m[1] };
     const w = hash.match(/^#\/work\/([\d-]+)/);
@@ -1643,6 +1668,7 @@ if (typeof document !== "undefined") (function () {
       else if (r.view === "apps") { body = viewApps(); title = `Apps - ${brand}`; }
       else if (r.view === "prs") { body = viewPrs(); title = `Pull requests - ${brand}`; }
       else if (r.view === "template") { body = viewTemplate(); title = `Template - ${brand}`; }
+      else if (r.view === "yours") { body = viewYours(); title = `Get your own - ${brand}`; }
       else body = h("div", {}, h("h1", { text: "Not found" }), h("p", {}, "There is no page at that address. ", link("#/", "Go to Fleet")));
       main.replaceChildren(banners(), body);
     } catch (e) {

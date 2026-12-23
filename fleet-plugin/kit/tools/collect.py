@@ -1191,6 +1191,7 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
             "digest": latest_digest(root, fleet_repo) if fleet_repo else None,
             "accepted": manifest.get("accepted", []), "owner_words": owner_words,
             **({"name": manifest["name"]} if manifest.get("name") else {}),
+            **({"offer_kit": True} if manifest.get("offer_kit") is True else {}),
             "standard_columns": [{"key": k, "name": n} for k, n in standards.COLUMNS],
             "handoff_series": handoffs.load_series(root, errors)}
 
