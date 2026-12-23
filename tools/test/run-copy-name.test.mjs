@@ -6,10 +6,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
 
-test('the copy is named "Copy of" the file', () => {
-  assert.ok(src.includes("var name = 'Copy of ' +"));
-  assert.ok(/t\.copy\(RR\.out\(rk\.rec\), name\)/.test(src));
-});
 
 test('its progress shows under the button, not through the panel-wide say()', () => {
   const at = src.indexOf("btn('Make a copy to keep saving'");

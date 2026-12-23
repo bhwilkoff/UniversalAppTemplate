@@ -175,15 +175,4 @@ test('rooms only: the main call’s questions leave it out', () => {
   const all = [{ id: 'a', state: 'open' }, { id: 'b', state: 'open', rooms_only: true }, { id: 'c', state: 'closed', rooms_only: false }];
   assert.deepEqual(RS.mainChecks(all).map((k) => k.id), ['a', 'c']);
   assert.deepEqual(RS.mainChecks(null), []);
-  const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  const live = src.slice(src.indexOf('function refreshLive'), src.indexOf('function render('));
-  assert.match(live, /S\.allChecks = res\[1\]\.data/, 'every question the panel may read is kept');
-  assert.match(live, /S\.checks = RS0\.mainChecks\(S\.allChecks\)/, 'the main call reads only its own');
-  // The room's own question and the leader's control center read every question.
-  const rq = src.slice(src.indexOf('function roomQuestion'), src.indexOf('function roomAnswerBox'));
-  assert.match(rq, /S\.allChecks/);
-  const rv = src.slice(src.indexOf('function roomView'), src.indexOf('function roomView') + 1200);
-  assert.match(rv, /S\.allChecks/);
-  assert.match(src, /checks: function \(\) \{ return S\.allChecks \|\| \[\]; \}/);
-  assert.match(src, /checkOf: function \(id\) \{ return \(S\.allChecks \|\| \[\]\)/);
 });

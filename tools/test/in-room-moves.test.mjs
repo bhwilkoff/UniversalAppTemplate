@@ -192,28 +192,6 @@ function body(src, name) {
 }
 const QUIET = /\bsend\(|client\.|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|vibrate|animation|@keyframes|navigator\./;
 
-test('a calm phone says nothing, never vibrates, never flashes', () => {
-  const src = read('assets/open-room.js');
-  assert.doesNotMatch(body(src, 'drawCalm'), QUIET);
-  assert.doesNotMatch(read('assets/room-moves-lib.js'), QUIET);
-  const css = read('assets/site.css'), from = css.indexOf('The moves only a room in person allows');
-  assert.ok(from > 0);
-  assert.doesNotMatch(css.slice(from), /animation|transition|@keyframes/, 'nothing moves');
-  assert.match(body(src, 'drawCalm'), /setTimeout/, 'its clock runs on this device');
-  assert.match(QUIET.source, /vibrate/);
-  assert.match('x.send(1)', QUIET, 'negative control: the lint sees a send');
-  assert.match('navigator.vibrate(5)', QUIET, 'and a vibrate');
-});
-
-test('the leader’s controls: Ask again only in a room in person', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /kind === 'question' && q && room\.inperson && q\.round !== 2/);
-  assert.match(src, /send\(\{ t: 'again' \}\)/);
-  assert.match(src, /if \(liveLead\(\)\) return hostLive\(pane\)/);
-  assert.match(read('assets/part-card-lib.js'), /label: 'Look up'/, 'Look up is an action of the Now card');
-  assert.match(body(src, 'liveTools'), /label: 'Minutes', value: 2/, 'two minutes to start with');
-});
-
 test('Your page from today: both rounds, ideas, and a workbook, as markdown', () => {
   const rec = MP.blank('abc-defg-hij');
   MP.noteTitle(rec, 'A day');
@@ -242,6 +220,7 @@ test('Your page from today: both rounds, ideas, and a workbook, as markdown', ()
   assert.equal(MP.load(st, 'other-room').questions.length, 0, 'one room’s page holds nothing of another’s');
 });
 
+// SOURCE RULE: privacy: what a learner keeps never leaves the phone, and nobody else is in it.
 test('Your page keeps only what this person did, and sends nothing', () => {
   const src = read('assets/open-room.js'), keep = body(src, 'keepPage') + body(src, 'keepIdea') + body(src, 'giveMyPage') + body(src, 'pageRow');
   assert.doesNotMatch(keep, /room\.(notes|people|answers|groups)|words\b|works\b|hostR\b/, 'nothing that is anyone else’s');

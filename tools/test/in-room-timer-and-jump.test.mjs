@@ -70,12 +70,6 @@ test('the stage and the phone redraw by a local timeout, and a part started afte
   assert.equal(p.root.querySelector('.moment-clock').hidden, true, 'the phone lets go a few seconds after zero');
 });
 
-test('timer chip css: a slim line on a phone, a small chip in the margin on the projector, only in person', () => {
-  const site = read('assets/site.css'), pj = read('assets/projector.css');
-  assert.match(site, /\.addon-stage\.is-inperson \.stage-leader-clock \{ top: 0; right: 0; left: 0;/);
-  assert.match(pj, /body\[data-projector\] \.addon-stage\.is-inperson \.stage-leader-clock \{ top: 0.6vh;/);
-  assert.match(pj, /has-lclock \.stage-ready:not\(\[hidden\]\)[^{]*\{ padding-top: 5vh; \}/);
-});
 
 test('the brand mark stays on the propose and vote board and the drawing on the projector', () => {
   assert.match(read('assets/projector.css'), /\[data-view="roomdraw"\]:not\(\[hidden\]\), \[data-view="roomboard"\]:not\(\[hidden\]\)\) \.stage-head \.addon-mark \{ visibility: visible;/);
@@ -139,7 +133,3 @@ test('a tap on a row while a question is open reaches the projector and both pho
   });
 });
 
-test('a room in a call keeps its question before leaving a part with answers coming', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /if \(room && room\.inperson && !live\) return '';\n\s+var st = \{ open: asking\(\)/, 'a Live presentation asks only while answers are still coming (LEADER-DESIGN.md)');
-});

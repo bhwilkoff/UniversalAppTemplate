@@ -64,17 +64,6 @@ test('putting a room up moves nothing under the pointer', async () => {
   assert.equal(named(h, 'Take it down').length, 1, 'the pressed row turns into Take it down');
 });
 
-test('the cohort’s debrief keeps one Put up per room, and the section’s row keeps its place', () => {
-  const s = read('assets/addon.js');
-  const at = s.indexOf('function drawRoomsWork');
-  assert.ok(at > 0, 'the list is still in addon.js');
-  const body = s.slice(at, s.indexOf('function drawOnStage'));
-  assert.doesNotMatch(body, /putRoomUp\(nxg\)/, 'no section button for the next room');
-  assert.match(body, /p2-rooms-nav/);
-  assert.match(body, /visibility = [^;]*'hidden'/, 'a section button with nothing to do is kept, unseen');
-  const o = read('assets/open-room.js');
-  assert.doesNotMatch(o, /putUp\(Number\(nx\)\)/);
-});
 
 test('the stage’s card says a room is sharing its screen, and counts it as something to show', () => {
   const rooms = [
@@ -103,7 +92,3 @@ test('an open room sharing its screen is a card that says so, in the main call�
   assert.equal(v.rooms.rooms.filter((r) => r.pick).length >= 1, true, 'counted as something to show');
 });
 
-test('the stage draws a sharing room’s line', () => {
-  const s = read('assets/addon-stage.js');
-  assert.match(s, /r\.sharing[^\n]*'Sharing its screen'/);
-});

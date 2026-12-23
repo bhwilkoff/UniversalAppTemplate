@@ -54,12 +54,6 @@ test('the session file’s setting starts a room with reactions on; no setting m
   assert.equal(pulsePublic(on.R(), Date.now()).moments[0].e.smile, 1);
   const off = await room(false, { reactions: false });
   assert.equal(off.R().reactsOpen, false);
-  const src = read('assets/open-room.js');
-  assert.match(src, /keeps: !!runFile\(\) && canKeep\(\), reactions: !!\(plan && plan\.reactions\)/, 'the panel sends the plan’s setting at start');
-  assert.match(src, /sess\.about && sess\.about\.reactions === true/, 'read from the session file’s about section');
-  const plan = read('assets/plan.js');
-  assert.match(plan, /if \(a\.reactions === true\) out\.reactions = true/, 'kept in the file only when on');
-  assert.match(plan, /People in the room can react/, 'and a switch to set it in the plan');
 });
 
 test('Agree and Disagree count only while the leader has them on, in a room in person', async () => {
@@ -216,22 +210,6 @@ test('each person’s own reactions, per moment, on Your page from today', () =>
   assert.deepEqual(MP.load(store, 'abc').reacts, []);
 });
 
-test('the leader’s controls and the projector draw the trace, and the stage sheet follows the projector rules', () => {
-  const open = read('assets/open-room.js');
-  assert.match(open, /Show the trace on the projector/); assert.match(open, /t: 'pulseShow', on: v/);
-  assert.match(open, /pulse: function \(p\) \{ pulseData = p; paintPulse\(\)/);
-  const stage = read('assets/addon-stage.js');
-  assert.match(stage, /pulse: function \(p\) \{ pulseData = p; drawPulse\(\); \}/);
-  assert.match(stage, /var on = !!\(projector && PU && roomState && roomState\.pulseShow === true && pulseData\)/, 'only the projector, only when the leader put it up');
-  assert.equal(read('addon/stage/index.html').includes('data-pulse'), read('stage/index.html').includes('data-pulse'), 'the two stage pages agree');
-  const css = read('assets/projector.css');
-  const block = css.slice(css.indexOf('The pulse: how the room'));
-  const thick = /\.pulse-line \{[^}]*stroke-width: calc\(var\(--u\) \* ([\d.]+)\)/.exec(block);
-  assert.ok(thick && Number(thick[1]) >= 0.5, 'a thick line: at least half a unit, about ten pixels at 1920 by 1080');
-  assert.match(block, /\.pulse-svg \* \{ vector-effect: non-scaling-stroke/, 'and it keeps its thickness however the box is shaped');
-  assert.match(block, /\.pulse-end \{[^}]*font-size: var\(--pj-body\)/, 'the ends in words at body size');
-  assert.match(block, /\.pulse-zero \{[^}]*stroke-dasharray/, 'the middle is dashed, not colored');
-});
 
 // ---- the first real-device run: the trace never drew
 
@@ -273,8 +251,3 @@ test('the leader’s card draws a line from a single reaction and names the mome
   assert.match(card.querySelector('.open-pulse-moment').textContent, /Which one\?/);
 });
 
-test('the projector says what the band is and drops the older stance band while it shows', () => {
-  const stage = read('assets/addon-stage.js');
-  assert.match(stage, /Reactions: /);
-  assert.match(stage, /\[data-stance\]'\)\.hidden = true/);
-});

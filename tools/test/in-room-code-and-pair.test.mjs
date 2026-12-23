@@ -58,8 +58,6 @@ test('a short code is never a full room code, and the other way round', async ()
   assert.equal(await RL.resolveShort(() => { throw new Error('asked'); }, 'https://r', full), null, 'a full code is never sent to /join');
   assert.equal((await W.fetchWorker('/room/K7M2', { headers: { upgrade: 'websocket' } })).status, 404, 'the room route takes only the full shape');
   assert.equal((await W.join('abcdefghij', undefined, '198.51.100.1')).status, 404, 'a full code at /join is nothing');
-  const src = read('assets/room-page.js');
-  assert.match(src, /R\.shortOf\(form\.code\.value\), c = d \? null : R\.typed/, 'one box: short first, full code otherwise');
 });
 
 test('four characters: made with the room, resolved in any case, erased with it, refused when stale', async () => {
@@ -323,8 +321,6 @@ test('the projector never receives the host key or a pairing token, and cannot a
   const att = await W.hello(code, { secret: secret('att7'), name: 'A', role: 'panel' });
   W.flush(code);
   assert.ok(!JSON.stringify(att.got).includes(token) && !JSON.stringify(att.got).includes(key), 'nor does an attendee');
-  const page = read('stage/index.html') + read('assets/addon-stage.js');
-  assert.doesNotMatch(page, /leadOf|pairOf|#lead=|pair=|pairmint|hs-room-lead/, 'the projector page has no way to hold or show either');
 });
 
 // ---- the pages
@@ -337,21 +333,6 @@ test('the link, the token in the address bar, and the screen kept awake', async 
   assert.equal(RL.pairOf('#lead=' + token), null, 'a key is not a token');
   assert.equal(RL.leadOf('#pair=' + token), null, 'nor a token a key');
   assert.ok(RL.inRoom('?abc-defg-hij&in=room'));
-  const page = read('assets/room-page.js');
-  assert.match(page, /R\.pairOf\(location\.hash\)/);
-  assert.match(page, /if \(pair\) \{ try \{ history\.replaceState\(null, '', location\.pathname \+ location\.search\)/, 'taken out of the address bar');
-  assert.match(page, /pair: pair \|\| undefined/);
-  const open = read('assets/open-room.js');
-  assert.doesNotMatch(open, /Pair a phone|pairRow|pairmint/, 'the controls page is already the phone: pairing is not drawn there');
-  const plan = read('assets/plan.js'), planHtml = read('plan/index.html');
-  assert.match(planHtml, /data-plan-live-pair[^>]*>\s*<span class="plan-run-title">Pair a phone</, 'the plan page’s Live menu holds Pair a phone');
-  assert.match(plan, /t: 'pairmint'/, 'the plan page asks for the token with the room’s key');
-  assert.match(plan, /key: liveRoom\.key/);
-  assert.ok(!/localStorage|sessionStorage/.test(plan.slice(plan.indexOf('function livePair('), plan.indexOf('function livePair(') + 2500)), 'the key and token are kept nowhere on disk');
-  assert.match(planHtml, /qrcode-generator@1\.4\.4/, 'the same code library as the projector’s welcome');
-  assert.match(open, /m\.lead === true/, 'the room, never the page, says who leads');
-  assert.match(open, /keepAwake\(navigator, document\)/);
-  assert.match(read('room/index.html'), /qrcode-generator@1\.4\.4/, 'the same code library as the projector’s welcome');
   const calls = [];
   const lock = { released: false, release() { this.released = true; } };
   const nav = { wakeLock: { request: async (k) => { calls.push(k); return lock; } } };

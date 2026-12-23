@@ -63,6 +63,7 @@ test('a note taken back leaves the page, only the person’s own notes are kept,
   assert.deepEqual(old.notes, []); assert.deepEqual(old.reacts, []);
 });
 
+// SOURCE RULE: privacy: what a learner keeps never leaves the phone.
 test('the page is built on the phone and goes nowhere: no network, no address field', () => {
   const lib = read('assets/my-page-lib.js');
   assert.doesNotMatch(lib, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|mailto:|\bemail\b|type="email"/i);

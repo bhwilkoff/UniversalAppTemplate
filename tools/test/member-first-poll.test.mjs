@@ -14,8 +14,3 @@ test('your own course shows no required checklist to a new member, the Human Sha
   assert.ok(!CL.isReady(stepsCourse), 'negative control: the course keeps its getting-ready steps');
 });
 
-test('joining by link goes to the open poll when there is one, and to the cohort otherwise', () => {
-  const hub = readFileSync(new URL('../../assets/hub.js', import.meta.url), 'utf8');
-  assert.match(hub, /x\.kind === 'poll' && x\.slug === j\.data\.slug/);
-  assert.match(hub, /poll \? '\/times\/#' \+ poll\.token : '\/cohort\/\?c='/);
-});

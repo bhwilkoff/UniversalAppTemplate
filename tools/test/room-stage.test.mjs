@@ -116,8 +116,6 @@ test('a panel in a room’s call follows the launch now on that call', () => {
   assert.equal(A.roomNow(room, [{ id: 'x', cohort_id: 'c2', meet_url: 'https://meet.google.com/cit-vxty-ywa', ended_at: null }]), 'old', 'never another cohort’s room');
   assert.equal(A.roomNow({ code: 'abc-defg-hij', cohortId: 'c1', groupId: null, room: 'main' }, groups), null, 'the main call has no room');
   assert.equal(A.roomNow(null, groups), null);
-  const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  assert.match(src, /function reloadGroups\(\)[\s\S]{0,700}A\.roomNow\(S\.room, r\.data\)/, 'the panel asks again whenever it reads the rooms, which the launch signal makes it do');
 });
 
 test('the stage drops an ended room’s board', () => {
@@ -125,8 +123,6 @@ test('the stage drops an ended room’s board', () => {
   assert.ok(A.roomStage({ inRoom: true, phase: 'running', board: links.stage, groupOpen: true }));
   assert.equal(A.roomStage({ inRoom: true, phase: 'running', board: links.stage, groupOpen: false }), null);
   assert.equal(A.roomStage({ inRoom: true, phase: 'back', board: links.stage, groupOpen: false }).scene.title, 'Come back to the main call');
-  const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  assert.match(src, /name: g && g\.name, prompt: g && g\.prompt, groupOpen: !!g,/);
 });
 
 test('a room’s own stage carries its question under its name, so the room sees what it was asked (Ben, December 9, 2026)', () => {

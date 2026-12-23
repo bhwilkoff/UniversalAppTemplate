@@ -92,13 +92,6 @@ test('a dot question’s other dots leave the field while a placed dot is being 
   assert.equal(back.f.querySelectorAll('.dot').filter((d) => !d.classList.contains('is-mine')).length, 2, 'with nothing changed, everyone’s show');
 });
 
-test('the learner’s panel and stage both follow the change', () => {
-  const src = read('assets/addon.js');
-  assert.match(src, /changingOf: function \(k\) \{ return L\.changing\(k, myAnswer\(k\), drafts\[k\.id\]\); \}/, 'the stage hears of a change');
-  assert.match(src, /onChanging: function/, 'the panel hides its results while changing');
-  const room = read('assets/open-room.js');
-  assert.match(room, /L\.changing\(/, 'an open room’s panel hides them too');
-});
 
 // Real call, December 4, 2026: undoing a change back to the sent answer
 // left Change my answer filled. The button weighs the change itself

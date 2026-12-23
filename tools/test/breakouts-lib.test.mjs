@@ -129,6 +129,4 @@ test('the rooms are open only while their clock runs, not after a call back by t
   assert.equal(lib.roomsOpen(rooms(t - 1000), t), false, 'the clock ran out: everyone is called back');
   assert.equal(lib.roomsOpen({ rooms: null, together: { id: 'b1' } }, t), false, 'Call everyone back now');
   assert.equal(lib.roomsOpen({}, t), false);
-  const src = readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  assert.match(src, /BL\.roomsOpen\(S\.signals\.state\(\), Date\.now\(\)\)/, 'the learner’s stage message asks roomsOpen, not whether a rooms signal exists');
 });

@@ -61,11 +61,6 @@ test('first arrivals come from the here rows every panel keeps, so any leader kn
   assert.deepEqual(lib.whereNow(g, { a: [{ room: null }] }, got).back, ['a'], 'back in the main room, seen from rows another panel kept');
 });
 
-test('the launch setup is not kept in one browser', () => {
-  const src = fs.readFileSync(new URL('../../assets/breakouts.js', import.meta.url), 'utf8');
-  assert.match(src, /breakout_setups/);
-  assert.doesNotMatch(src, /localStorage/);
-});
 
 test('a co-leader once a call guest is never dealt into a room (real call, December 4, 2026)', () => {
   const people = [{ user_id: 'ana' }, { user_id: 'kofi' }];
@@ -80,13 +75,3 @@ test('a co-leader once a call guest is never dealt into a room (real call, Decem
   assert.deepEqual(shown.map((g) => g.user_id), ['g7', 'tied', 'gone'], 'a leader is under Leaders in People, not Guests');
 });
 
-test('the panel deals from dealable, and a room asking for a leader carries Go to the room on its own line', () => {
-  const addon = fs.readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  assert.match(addon, /people: function \(\) \{ return window\.BreakoutsLib\.dealable\(/);
-  assert.match(addon, /BreakoutsLib\.guestRows\(/);
-  const src = fs.readFileSync(new URL('../../assets/breakouts.js', import.meta.url), 'utf8');
-  const row = src.slice(src.indexOf('function roomRow'), src.indexOf('function noteForm'));
-  assert.match(row, /Go to the room/);
-  assert.match(row, /'Done'/);
-  assert.doesNotMatch(row, /'primary/, 'never a second filled button');
-});

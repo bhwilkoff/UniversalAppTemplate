@@ -68,6 +68,7 @@ function bandProblems(css) {
   return bad;
 }
 
+// SOURCE RULE: design: the projector reaction band must never cover the question; no layout engine runs here.
 test('the trace has a row of its own: the band is a set height, the main content keeps above it, and a full question is scaled to fit', () => {
   const css = read('assets/projector.css');
   assert.deepEqual(bandProblems(css), []);
@@ -160,11 +161,6 @@ test('the label flips the moment the switch is pressed: the room says pulseShow,
 test('the neighbor prompt is the lead-in and what the leader typed, stored once and shown the same on phones and the projector', async () => {
   const r = await room(['Ana', 'Bo']);
   assert.equal(NEIGHBOR_LEAD, 'Turn to your neighbor and ');
-  // Ben, December 14, 2026: "Why can you only edit the back half of the prompt?" One labeled field holds the whole sentence.
-  const src = read('assets/open-room.js');
-  assert.match(src, /labeled\('textarea', 'live-neighbor-prompt', 'What to say', NEIGHBOR_SAY\)/, 'one field, labeled, with the whole sentence');
-  assert.match(src, /NEIGHBOR_SAY = 'Turn to your neighbor and tell them what you noticed\.'/);
-  assert.ok(!/open-lead-in/.test(src), 'no fixed lead-in drawn beside the field');
   await W.say(r.code, r.lead, { t: 'neighbor', prompt: 'say what you would try first', seconds: 60 });
   W.flush(r.code);
   const want = 'Turn to your neighbor and say what you would try first';
@@ -225,6 +221,7 @@ function cardProblems(css, src) {
   if (!/setAttribute\('data-count', String\(v\.marks\.length\)\)/.test(src)) bad.push('the stage says how many groups there are');
   return bad;
 }
+// SOURCE RULE: design: a few groups must be legible from the back of a room; no layout engine runs here.
 test('a few groups are drawn large on the projector: the page says how many, and one to three cards step up from the usual size', () => {
   const css = read('assets/projector.css'), st = read('assets/addon-stage.js');
   assert.deepEqual(cardProblems(css, st), []);

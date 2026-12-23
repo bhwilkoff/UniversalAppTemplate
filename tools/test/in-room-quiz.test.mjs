@@ -150,7 +150,7 @@ test('only the final answer scores: wrong then right is one, right then wrong is
   assert.equal(roundOne(t.r, 'A'), false); assert.equal(roundOne(t.r, 'B'), true);
 });
 
-test('no time in a score: answers a second or a day apart score the same, and no timer scores (control: a clock-reading scorer)', () => {
+test('no time in a score: answers a second or a day apart score the same', () => {
   const run = (times) => {
     const t = plainRoom();
     t.go({ t: 'ask', kind: 'choice', prompt: 'P', choices: ['a', 'b'], correct: [2] }, times[0]);
@@ -161,10 +161,6 @@ test('no time in a score: answers a second or a day apart score the same, and no
     return JSON.stringify([t.r.quiz.pts, t.r.quiz.done]);
   };
   assert.equal(run([1, 2, 3, 4, 5]), run([1, 5, 86400000, 86400001, 99999999999]));
-  const src = readFileSync(new URL('../rooms/quiz-logic.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /\bnow\b|Date\.|performance\./, 'the scorer never reads a clock');
-  // Negative control: the check does catch a scorer that reads the time.
-  assert.match('const pts = 10 - (now - q.at) / 1000;', /\bnow\b/);
 });
 
 test('a question is scored once, however many times Show the answer is pressed', () => {

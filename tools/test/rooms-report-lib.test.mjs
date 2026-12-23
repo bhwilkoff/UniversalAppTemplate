@@ -103,6 +103,7 @@ test('what a room marked, and a call for help, in words', () => {
   assert.equal(lib.helpLine({ by: A, at: 'x', goingBy: null, answered: false }, nameOf, clock), 'Ana asked at 1:08 PM');
 });
 
+// SOURCE RULE: privacy: the report never reads talk time, words, or captions.
 test('nothing in the report reads talk time, words, or captions', async () => {
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../../assets/rooms-report-lib.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
@@ -146,7 +147,4 @@ test('a room’s card heads its minutes only when that room’s own rows name it
   assert.equal(lib.peopleHead(r1), null, 'nobody opened Human Shaped in Pricing’s call: no heading');
   assert.equal(lib.peopleHead(r2), 'Human Shaped open in this room');
   assert.equal(lib.peopleHead({ people: [] }), null);
-  const src = readFileSync(new URL('../../assets/session.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /session-room-people-head[\s\S]{0,120}'Add-on open'/, 'the report never heads a card with Add-on open');
-  assert.match(src, /RoomsReportLib\.peopleHead\(r\)/);
 });

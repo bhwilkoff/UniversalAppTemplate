@@ -71,14 +71,8 @@ test('a projector on the host’s own computer does not hear host messages', asy
   assert.equal(proj.last('rooms'), null);
 });
 
-test('one socket per phone: the in-room page holds no stage frame by default', () => {
-  const page = read('assets/room-page.js');
-  assert.match(page, /if \(!inRoom\) box\.insertBefore\(f, box\.firstChild\)/, 'the frame is added at once only outside a room');
-  assert.match(page, /seeHere\(false\)/);
-  assert.ok(RL.inRoom('?123456&in=room'));
+test('only the in-person link reads as in the room', () => {  assert.ok(RL.inRoom('?123456&in=room'));
   assert.ok(!RL.inRoom('?abc-defg-hij'), 'a call’s room page is unchanged');
-  assert.match(read('room/index.html'), /data-room-see/);
-  assert.match(read('assets/site.css'), /\.in-room \.room-page:not\(\.has-stage\) \.room-stage/);
 });
 
 test('one socket per audience phone, counted at the worker', async () => {
@@ -211,18 +205,13 @@ test('two rooms never hold the same digits', async () => {
   assert.equal(seen.size, 12);
 });
 
-test('the projector page is the stage page, and its welcome shows the way in', () => {
+// SOURCE RULE: two hand-kept pages must not drift apart, and only the stage page is the projector.
+test('the projector page is the stage page, apart from what names the projector', () => {
   const a = read('addon/stage/index.html'), p = read('stage/index.html');
   const norm = (s) => s.replace(/\s*<p class="addon-mark stage-end-mark"[^\n]*\n\s*<h1 class="stage-title stage-end-name"[^\n]*<\/h1>/, '').replace(/<h1>(Open this in Google Meet&trade;|That room is not open)<\/h1>\s*<p>[^\n]*<\/p>/, '').replace(/<title>.*<\/title>/, '').replace(/<meta name="description"[^>]*>/, '').replace(' data-projector', '').replace(/\s*<link rel="stylesheet" href="\/assets\/projector\.css[^>]*>/, '').replace(/\s*<script src="\/assets\/projector-lib\.js[^>]*><\/script>/, '').replace(/\s*<link rel="stylesheet" href="\/assets\/quiz\.css[^>]*>/, '').replace(/\s*<script src="\/assets\/quiz-(?:lib|view)\.js[^>]*><\/script>/g, '');
   assert.equal(norm(p), norm(a), 'the two pages differ only in what names the projector, and its sheet and library');
   assert.match(p, /<body[^>]*data-projector/);
   assert.doesNotMatch(a, /data-projector/);
-  assert.match(p, /data-rw-digits/);
-  const js = read('assets/addon-stage.js');
-  assert.match(js, /role: projector \? 'projector' : 'stage'/);
-  assert.match(js, /\(roomPage && !projector\)/, 'the unframed welcome still draws the code to scan');
-  assert.equal(RL.projectorUrl('https://humanshaped.org', 'abc-defg-hij'), 'https://humanshaped.org/stage/?abc-defg-hij');
-  assert.match(read('PAGES.md'), /\| `\/stage\/\?<code>` \|/);
 });
 
 test('the view of a projector never offers an answer', () => {

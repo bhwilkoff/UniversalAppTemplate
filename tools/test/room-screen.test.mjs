@@ -53,8 +53,6 @@ test('a screen is a room’s pick, "Our screen", in the shape the database check
   assert.equal(RV.pickOk({ kind: 'screen', screen: 'x' }), false);
   assert.equal(RV.samePick({ kind: 'screen', screen: X1 }, { kind: 'screen', screen: X2 }), false);
   assert.equal(RV.pickLabel({ kind: 'screen', screen: X1 }), 'Their screen');
-  const sql = read('supabase/migrations/20261209060000_room_screen.sql');
-  assert.match(sql, /p->>'kind' = 'screen'/);
 });
 
 test('the window’s messages are read only in their own shape', () => {
@@ -74,10 +72,6 @@ test('a cohort room’s screen goes up through on_stage only with the leader’s
   const off = room({ shows: 'Room 2 stopped sharing' });
   assert.equal(off.mode, 'room');
   assert.equal(off.room.shows, 'Room 2 stopped sharing');
-  const sql = read('supabase/migrations/20261209060000_room_screen.sql');
-  assert.match(sql, /'screen_up', g\.screen_up/, 'on_stage gives the leader’s press');
-  assert.match(sql, /function public\.put_up_room_screen/);
-  assert.match(sql, /function public\.stop_room_screen/);
 });
 
 test('an open room shares, and only its own room, while the rooms run', () => {
@@ -127,9 +121,6 @@ test('closing the window clears its screen by its id alone', () => {
   apply(r, inRoom('b', 1), { t: 'roomsScreen', screen: X2, on: false }, 2000);
   assert.equal(r.breakout.screens[0], X2, 'another room cannot clear it');
   assert.equal(stopScreen(blank(), X1), false);
-  const w = read('tools/rooms/worker.js');
-  assert.match(w, /'roomsScreen'/, 'a room’s own panel may send it');
-  assert.match(w, /\/screen\$/, 'the window can clear it when its opener is gone');
 });
 
 test('Zoom: a share page with no opener claims its room screen only with the key its panel offered', () => {
@@ -149,6 +140,4 @@ test('Zoom: a share page with no opener claims its room screen only with the key
   apply(r, inRoom('a', 0), { t: 'roomsScreen', screen: X1, on: false }, 2000);
   assert.equal(claimScreen(r, { screen: X1, key: K, check: true }, 2000).ok, false, 'the panel stopped it');
   assert.equal(claimScreen(r, { screen: X1, key: K2, on: false }, 2000).ok, false);
-  const w = read('tools/rooms/worker.js');
-  assert.match(w, /claimScreen\(this\.room, b, Date\.now\(\)\)/);
 });

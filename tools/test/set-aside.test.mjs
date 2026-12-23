@@ -72,6 +72,7 @@ test('Set aside calls the database and Undo brings the row back', async () => {
   assert.ok(h.box.querySelector('li') === row, 'the same row is back');
 });
 
+// SOURCE RULE: security: no database runs in CI, and these guards keep other people and agents out.
 test('the database refuses any kind but undated, to agents, and to other people', () => {
   assert.match(sql, /kind is distinct from 'undated'/);
   assert.match(sql, /not private\.not_an_agent\(\)/);

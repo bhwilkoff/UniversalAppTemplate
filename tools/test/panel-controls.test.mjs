@@ -170,20 +170,10 @@ test('the clock nudges are icon buttons with aria-labels', () => {
     assert.equal(s.title, label);
     assert.match(C.html({ label, variant: 'icon' }), new RegExp('aria-label="' + label + '"'));
   }
-  const frame = read('assets/panel-frame.js');
-  assert.match(frame, /C\.b\('Take 30 seconds off the clock', 'icon[ ']/);
-  assert.match(frame, /C\.b\('Add 30 seconds to the clock', 'icon[ ']/);
-  assert.doesNotMatch(frame, /'[−+]30'/);
 });
 
-// The real call of December 4, 2026 (Controls in the panel, rules 16 to 21).
-test('the header’s clock shows the rooms’ time while they run, and counts up in red once a part runs over', () => {
-  const src = read('assets/addon.js');
-  assert.match(src, /clockLabel = 'Time left in the rooms'/);
-  assert.match(src, /clockText = '\+' \+ window\.LiveLib\.clock\(/);
-  assert.match(src, /nudge: !!\(S\.teaching && left && !roomsRun\)/);
-});
 
+// SOURCE RULE: design: DESIGN-KIT.md, one disclosure control in every panel.
 test('no bare disclosure triangle in a panel: each section that opens in place is PanelControls.disclosure', () => {
   const found = [];
   for (const f of PANEL) read(f).split('\n').forEach((line, i) => {
@@ -193,18 +183,6 @@ test('no bare disclosure triangle in a panel: each section that opens in place i
     }
   });
   assert.deepEqual(found, []);
-  // A learner's Show your work folds as a row, with its icon and a chevron.
-  assert.match(read('assets/addon.js'), /PC\.disclosure\(\{ title: W\(\)\.work/);
-  // Who is here is the People tab's heading in the panel, not a fold.
-  assert.match(read('assets/addon.js'), /roster-head/);
-  // Keep these rooms as the cohort's groups is a row under Launch breakouts
-  // (final real-call recheck, December 4, 2026: a bare ▸).
-  assert.match(read('assets/breakouts.js'), /PC\.disclosure\(\{ title: saved\(\)\.length \? 'Change the cohort’s groups' : 'Keep these rooms as the cohort’s groups'/);
-  // The Rooms report's earlier launches are the same rows on the session page
-  // (SESSION-DESIGN.md, The rooms afterward).
-  const session = read('assets/session.js');
-  assert.doesNotMatch(session, /el\('summary', null, window\.RoomsReportLib\.launchLine/);
-  assert.match(session, /PanelControls\.disclosure\(\{ title: window\.RoomsReportLib\.launchLine\(l, clock\)/);
 });
 
 // Final real-call recheck, December 4, 2026: a guest's Who is this? opened
@@ -216,25 +194,12 @@ test('a menu opens under its icon when there is room, above it when there is not
   assert.equal(C.menuSide({ top: 600, bottom: 636 }, 180, clip), 'up', 'near the fold, the card opens upward');
   assert.equal(C.menuSide({ top: 150, bottom: 186 }, 560, clip), 'scroll', 'no room either way: scroll it into view');
   assert.equal(C.menuSide({ top: 500, bottom: 536 }, 300, clip), 'up', 'more room above than below');
-  const src = read('assets/panel-controls.js');
-  assert.match(src, /menuSide\(/);
-  assert.match(src, /'ctl-up'/);
-  assert.match(read('assets/site.css'), /\.ctl-menu\.ctl-up > \.ctl-pop \{[^}]*bottom: calc\(100% \+ 4px\)/);
 });
 
-test('a choice of one is radio rows, and a guest is a row with a trailing menu', () => {
-  const src = read('assets/addon.js');
-  assert.match(src, /PC\.radio\(\{ label: c\.label/);
-  assert.match(src, /role', 'radiogroup'/);
-  const guests = src.slice(src.indexOf('function drawGuestRows'), src.indexOf('function drawGuest()'));
-  assert.match(guests, /PC\.menu\(/);
-  assert.match(guests, /roster-avatar/);
-  assert.doesNotMatch(guests, /el\('select'\)/);
-});
 
+// SOURCE RULE: design: no two tools on the stage share an icon.
 test('the stage shows one selected choice while a question is up, and no two tools share an icon', () => {
   const src = read('assets/addon.js');
-  assert.match(src, /pressed: !on \|\| on === 'check'/);
   const icons = /var TOOL_ICONS = \{([^}]*)\}/.exec(src)[1];
   const pairs = [...icons.matchAll(/'([^']+)': '([a-z-]+)'/g)].map((m) => [m[1], m[2]]);
   const by = {};

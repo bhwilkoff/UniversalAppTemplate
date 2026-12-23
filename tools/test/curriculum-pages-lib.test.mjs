@@ -43,6 +43,7 @@ test('"The question." is recognized as written, and nothing else is', () => {
   for (const t of ['The question is', 'Question.', 'The questions.', '', null]) assert.ok(!L.isQuestionLabel(t), String(t));
 });
 
+// SOURCE RULE: two hand-written maps of stuck pages must agree, or a library link lands on the wrong page.
 test('render.js sends every stuck library file to its page here, and only there', () => {
   const src = readFileSync(join(ROOT, 'assets', 'render.js'), 'utf8');
   const map = L.stuckSiteMap();

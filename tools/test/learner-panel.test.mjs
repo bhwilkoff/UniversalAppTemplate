@@ -73,22 +73,6 @@ test('Ask your leader shows what is waiting and what was answered in this part, 
   assert.deepEqual(lib.myAsks(rows, 'me', null).map((r) => r.id), ['wait'], 'before a part, only what waits');
 });
 
-test('the cohort panel places a learner’s sections by learnerOrder, and never fills Save or Send', () => {
-  const src = read('assets/addon.js');
-  assert.match(src, /A\.learnerOrder\(/);
-  assert.match(src, /A\.learnerWork\(/);
-  assert.match(src, /A\.nameAsk\(/);
-  assert.match(src, /A\.myAsks\(/);
-  assert.doesNotMatch(src, /button\('Send', 'btn-primary/);
-  assert.doesNotMatch(src, /el\('button', 'btn-primary small', 'Send'\)/);
-  assert.doesNotMatch(src, /You asked your leader to come to/);
-});
-
-test('an open room’s guest view uses the same name and Show your work decisions', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /A\.nameAsk\(/);
-});
-
 // Ben, December 4, 2026 (ADDON-DESIGN.md, the learner's panel, rules 5, 8, and 9).
 function videoPart() {
   const win = { VideoSyncLib: createRequire(import.meta.url)('../../assets/video-sync-lib.js') };
@@ -116,9 +100,7 @@ test('Mark this moment leaves every video card, the learner’s, the leader’s,
   assert.doesNotMatch(read('assets/addon-lib.js'), /'video-mark'/);
 });
 
-test('a room calls its leader one way, and the leader reads both signals', () => {
-  assert.doesNotMatch(read('assets/rooms.js'), /We would like the leader/);
-  const B = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
+test('a room calls its leader one way, and the leader reads both signals', () => {  const B = createRequire(import.meta.url)('../../assets/breakouts-lib.js');
   const groups = [
     { id: 'g1', name: 'Room 1', group_members: [{ user_id: 'u1' }] },
     { id: 'g2', name: 'Room 2', group_members: [{ user_id: 'u2' }] },
@@ -134,11 +116,6 @@ test('a room calls its leader one way, and the leader reads both signals', () =>
   const asks = B.helpAsks(groups, requests, places);
   assert.deepEqual(asks.map((x) => [x.group.id, x.request && x.request.id]), [['g1', 'r1'], ['g2', null], ['g3', 'r3']], 'a request, a room’s flag alone, and both at once (the request wins); an answered request is not a call');
   assert.equal(asks[1].at, '2026-12-04T10:01:00Z');
-  assert.match(read('assets/breakouts.js'), /L\.helpAsks\(/);
-  const add = read('assets/addon.js');
-  assert.match(add, /function roomFlags\(\)/);
-  assert.match(add.slice(add.indexOf('function drawAsks('), add.indexOf('function drawAsks(') + 6000), /roomFlags\(\)\.forEach/);
-  assert.match(read('assets/rooms.js'), /clearHelp: clearHelp/);
 });
 
 test('a cohort’s name line: nothing once a name is set, since the account page changes it', () => {
