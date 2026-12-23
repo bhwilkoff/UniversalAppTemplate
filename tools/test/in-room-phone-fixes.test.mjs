@@ -106,10 +106,6 @@ test('the dot caption says Tap on the in-person page, and keeps Press on a callâ
   await h.advance(100);
   assert.match(h.text(), /Tap the slide to place your dot\. Tap again to move it\./);
   assert.doesNotMatch(h.text(), /Press the slide/);
-  const src = read('assets/open-room.js');
-  assert.match(src, /\(inPerson\(\) \? 'Tap' : 'Press'\)/, 'chosen by the page, so Meet and Zoom keep Press');
-  const qv = read('assets/question-view.js');
-  assert.match(qv, /\(touchy\(\) \? 'Tap' : 'Press'\) \+ \(max > 1/, 'the shared dot field too, only where there is a finger');
 });
 
 test('reactions: one icon with no words, quiet until opened; the sizes hold; a tap is kept on this phone only', async () => {

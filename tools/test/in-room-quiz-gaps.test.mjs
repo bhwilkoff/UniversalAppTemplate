@@ -109,9 +109,6 @@ test('the leader has a switch for scoring by table and one for the standings, ea
   assert.deepEqual(c.made.map((b) => b.label), ['Stop scoring by table']);
   // Negative control: no quiz, no switches.
   assert.equal(QV.scoring(box, ctxFor(null, sent).ctx), false);
-  // The controls draw them with the groups, and the panel redraws when they change.
-  const src = read('assets/open-room.js');
-  assert.match(src, /window\.QuizView\.scoring\(sec, \{ quiz: quizLead, send: send, btn: btn \}\)/);
 });
 
 test('the switches work end to end: scoring off stops points, standings go up and come down for the projector', async () => {

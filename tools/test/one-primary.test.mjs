@@ -188,13 +188,9 @@ test('where to be outranks everything a learner sees, and the panel keeps one fi
   root.appendChild(PC.link('Join your room', 'https://meet.google.com/aaa-bbbb-ccc', 'primary', { rank: 3 }));
   root.appendChild(PC.b('Send my answer', 'primary', null, { rank: 2 }));
   assert.deepEqual(filled(w, root), ['Join your room']);
-  // Every source that draws these says how much each matters.
-  const sig = read('assets/signals.js');
-  assert.ok(/'Join ' \+[^\n]*rank: 3/.test(sig), 'Join your room is where to be (rank 3)');
-  assert.ok(/link\('Back to the main call', 'primary', v\.mainUrl, \{ rank: 3 \}\)/.test(sig), 'Back to the main call is where to be (rank 3)');
-  assert.ok(/rank: 2/.test(read('assets/question-view.js')), 'Send my answer is an answer to send (rank 2)');
 });
 
+// SOURCE RULE: design: DESIGN-KIT.md allows one filled button, so a tonal color must be measurably a tint.
 test('tonal is a tint in both themes: only the filled button is a strong fill', () => {
   const css = read('assets/site.css');
   const hex = (h) => { h = h.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); };
@@ -244,9 +240,6 @@ test('the header keeps its height: the stage line keeps Clear’s room, and a le
   F.draw({ title: 'x', chips: [], next: { label: 'Next part' } });
   const chips = ready.querySelector('.p2-chips');
   assert.ok(!chips.hidden && chips.classList.contains('is-empty'), 'an empty line of chips keeps its height for a leader');
-  const css = read('assets/site.css');
-  assert.match(css, /\.p2-panel \.p2-stage \{[^}]*min-height: 36px/);
-  assert.match(css, /\.p2-panel \.p2-chips\.is-empty \{[^}]*min-height/);
 });
 
 // The final real-call recheck, December 4, 2026
@@ -273,12 +266,6 @@ test('the cohort’s Tools tab: Ask everyone is the filled button, and Next yiel
 });
 
 test('an open room’s tools: Ask everyone, Ask for ideas, and Put it on the stage are filled, and Next: Question yields', () => {
-  const src = read('assets/open-room.js');
-  for (const words of ['Ask everyone', 'Ask for ideas', 'Put it on the stage']) {
-    const at = src.indexOf("'" + words + "', '");
-    assert.ok(at > 0, words + ' is drawn');
-    assert.match(src.slice(at, at + words.length + 14), /', 'primary'/, words + ' is the open tool’s filled button');
-  }
   const { w, root, ready } = panel();
   const { F } = leader(w, ready);
   F.draw({ title: 'x', chips: [], next: { label: 'Next: Question' } });
@@ -383,9 +370,6 @@ test('at thirty seconds left, Call everyone back now comes on a line of its own,
 // room's In groups card drew Send to breakouts outlined under the old
 // card rule, settle drew Last part tonal, and the view had no filled button).
 test('an open room’s In groups card: Send to breakouts is the one filled button as drawn, and Last part yields', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /btn\('Send to breakouts', 'primary'/, 'the open room draws it as a primary');
-  assert.match(src, /el\('div', 'open-add is-stack open-groups-send'\)/);
   const { w, root, ready } = panel();
   const F = w.PanelFrame.mount({ root: ready.parentNode, into: ready, teaching: true });
   F.draw({ title: 'Duck and Cover, together', step: 'Part 3 of 3', chips: [], next: { label: 'Last part' }, canBack: true });

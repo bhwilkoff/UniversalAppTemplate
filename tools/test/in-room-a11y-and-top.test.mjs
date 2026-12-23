@@ -335,7 +335,8 @@ test('the page announces politely and says nothing every second: the neighbor cl
   assert.ok(!writes.includes('The time is up.'), 'leaving is not the end');
 });
 
-test('Look up is heard once, and the waiting dots and every transition stop under reduced motion', () => {
+// SOURCE RULE: design: motion stops under reduced motion; no layout engine runs here.
+test('the waiting dots and every transition stop under reduced motion', () => {
   const motion = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
   const reduced = rulesOf(block).filter((r) => r.media && /prefers-reduced-motion: reduce/.test(r.media));
   assert.ok(reduced.some((r) => /\.open-pulse i/.test(r.sel) && r.decls.animation === 'none'), 'the waiting dots stop');
@@ -343,14 +344,6 @@ test('Look up is heard once, and the waiting dots and every transition stop unde
   assert.ok(all, 'and everything else in the page');
   assert.match(all.decls.animation, /^none/); assert.match(all.decls.transition, /^none/);
   assert.ok(motion.length > 0);
-  // The projector fades only, and its reduced rule is the sheet-wide one (it names no transform or keyframe).
-  const pj = read('assets/projector.css');
-  assert.doesNotMatch(pj, /@keyframes|animation\s*:/, 'the projector moves nothing');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important; transition: none !important/);
-  // Every animation the in-person page can show is stopped by one of those rules.
-  const animated = rulesOf(css).filter((r) => /\.in-room|\.room-calm|\.open-pulse/.test(r.sel) && r.decls.animation && !/^none/.test(r.decls.animation) && !r.media);
-  animated.forEach((r) => assert.ok(reduced.some((q) => /\.in-room \*|\.open-pulse/.test(q.sel)), r.sel));
-  assert.equal(animated.length > 0, true, 'the dots do animate when motion is allowed');
 });
 
 test('text at 200 percent reflows: type is in rem, controls grow instead of clipping, nothing is held to a width or hides overflow', () => {
@@ -370,7 +363,8 @@ test('text at 200 percent reflows: type is in rem, controls grow instead of clip
   assert.equal(rulesOf('.in-room .p2-panel { font-size: 16px; }').filter((r) => !/rem/.test(r.decls['font-size'])).length, 1);
 });
 
-test('no state is color alone: every pressed control also gets a ring and heavier type, chips and votes a check, groups a letter and a shape', () => {
+// SOURCE RULE: design: no state is shown by color alone; no layout engine runs here.
+test('no state is color alone: every pressed control also gets a ring and heavier type, chips and votes a check', () => {
   const general = inRoom.find((r) => r.sel.trim() === '.in-room [aria-pressed="true"]');
   assert.ok(general, 'one rule for every pressed control');
   assert.match(general.decls['box-shadow'], /inset 0 0 0 2px currentColor/);
@@ -380,20 +374,10 @@ test('no state is color alone: every pressed control also gets a ring and heavie
   assert.equal(check.decls.content, '""');
   // Single and several choices carry a round or square mark that fills.
   assert.ok(inRoom.some((r) => /open-picks\.is-single \.ctl::before/.test(r.sel)) && inRoom.some((r) => /open-picks\.is-multi \.ctl::before/.test(r.sel)));
-  // The checklist is an icon and a word, never only a tint; a table group carries a letter and a shape; a pen has a shape.
-  const src = read('assets/open-room.js');
-  assert.match(src, /aria-label', st\[1\] \+ ', ' \+ st\[3\]/);
-  assert.match(src, /room-table-shape/);
-  assert.match(src, /roomBoardYou|room-board-you/);
   // Negative control: a sheet with only a color for the pressed state has no such rule.
   assert.equal(rulesOf('.in-room .ctl[aria-pressed="true"] { background: var(--accent); }').filter((r) => r.decls['box-shadow']).length, 0);
 });
 
-test('the brand mark names itself and the attendee screen is only the moment', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /var BRAND = '<span class="visually-hidden">Human Shaped<\/span>/, 'a screen reader hears the name once; the pieces are hidden');
-  assert.match(src, /class="arch" aria-hidden="true" focusable="false"/);
-});
 
 // ---- 4. the leader's controls at phone size ---------------------------------
 

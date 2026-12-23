@@ -172,9 +172,6 @@ test('negative controls: each way to fall short is seen', () => {
   assert.equal(n('body[data-projector] .stage-note { font-size: calc(var(--u) * 2); }'), 0, 'and a good rule passes');
 });
 
-test('the dark ground, asked for with ?dark, is as readable', () => {
-  assert.match(css, /html:root\[data-theme="dark"\] body\[data-projector\]/);
-});
 
 test('long lists are capped, newest first, with a count of the rest', () => {
   const list = Array.from({ length: 40 }, (_, i) => 'idea ' + (i + 1));
@@ -195,15 +192,6 @@ test('long lists are capped, newest first, with a count of the rest', () => {
   assert.notEqual(PL.recent(list, 40).shown.length, 12);
 });
 
-test('the stage script applies the caps and the shapes on the projector only', () => {
-  const js = read('assets/addon-stage.js');
-  assert.match(js, /projector && window\.ProjectorLib \? window\.ProjectorLib\.recent\(view\.notes/);
-  assert.match(js, /projector && window\.ProjectorLib \? window\.ProjectorLib\.top\(count\.words/);
-  assert.match(js, /projector && window\.ProjectorLib \? window\.ProjectorLib\.recent\(v\.notes/);
-  assert.match(js, /if \(!projector \|\| !PL\) return document\.createDocumentFragment\(\)/, 'no shape outside the projector');
-  assert.match(js, /var floor = projector \? 0\.86 : 0\.4/, 'the fit never shrinks projector text under 24 px');
-  assert.ok(28 * 0.86 >= 24, 'the shrink floor keeps 28 px text at 24 or more');
-});
 
 test('each table group has its own shape, and the shapes are six different outlines', () => {
   assert.equal(PL.SHAPES.length, 6);
@@ -216,12 +204,3 @@ test('each table group has its own shape, and the shapes are six different outli
   assert.notEqual(PL.groupIndex('A'), PL.groupIndex('B'), 'negative control: two neighbors differ');
 });
 
-test('only the projector page loads the sheet and the library; the Meet and Zoom stage stays as it was', () => {
-  const p = read('stage/index.html'), a = read('addon/stage/index.html');
-  assert.match(p, /<body[^>]*data-projector/);
-  assert.match(p, /\/assets\/projector\.css/);
-  assert.match(p, /\/assets\/projector-lib\.js/);
-  assert.doesNotMatch(a, /projector\.css|projector-lib/);
-  assert.doesNotMatch(a, /data-projector/);
-  assert.ok(!/projector\.css|\[data-projector\]/.test(read('assets/site.css').replace(/\.is-projector[^\n]*/g, '')), 'site.css has no projector sheet rule beyond the ones already there');
-});

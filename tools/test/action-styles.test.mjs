@@ -80,6 +80,7 @@ test('no page or script uses a retired link or button style', () => {
   assert.deepEqual(found, []);
 });
 
+// SOURCE RULE: design: DESIGN-KIT.md retires these styles, and a rule that returns would let a page use them.
 test('the stylesheet defines none of the retired styles', () => {
   const css = readFileSync(path.join(root, 'assets/site.css'), 'utf8');
   assert.deepEqual(retiredIn(css.replace(/class="/g, '')).filter((n) => n !== 'a.go' && n !== 'hero a.text'), []);

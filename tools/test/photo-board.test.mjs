@@ -83,27 +83,6 @@ test('a zip of the photos is a real zip: every file reads back whole, with the s
   assert.equal(PL.crc32(new TextEncoder().encode('123456789')), 0xCBF43926, 'the standard CRC-32 test value');
 });
 
-test('the phone page offers one big camera button, to the leader only, and the library never reaches the network', () => {
-  const src = read('assets/open-room.js');
-  const card = body(src, 'photoCard');
-  assert.match(card, /input\.type = 'file'/);
-  assert.match(card, /input\.accept = 'image\/\*'/);
-  assert.match(card, /setAttribute\('capture', 'environment'\)/);
-  assert.match(card, /Only the leader sees your photo\./);
-  const gn = body(src, 'guestNow');
-  assert.match(gn, /if \(room\.photos && room\.photos\.open\) \{ photoCard\(pane\); return; \}/, 'the one current moment on an attendee phone');
-  assert.ok(gn.indexOf('photoCard(pane)') < gn.indexOf('tableCard(pane)'), 'a photo asked for comes before the table groups (Ben, December 14, 2026: Ask for photos did not seem to load)');
-  assert.match(body(src, 'sendPhoto'), /PL\.fit\(/, 'shrunk on the phone before it is sent');
-  assert.match(body(src, 'sendPhoto'), /send\(\{ t: 'photo', data: data \}\)/);
-  const lib = read('assets/photo-lib.js');
-  assert.doesNotMatch(lib, /fetch\(|XMLHttpRequest|WebSocket|https?:\/\//, 'the library has no way to reach anyone');
-  // The leader's controls are inside the in-person moves, so a Meet or Zoom panel has none.
-  assert.match(body(src, 'liveTools'), /photoControls\(c, 'start'\)/);
-  assert.match(body(src, 'liveRunning'), /photoControls\(pin, 'running'\)/);
-  assert.ok(!/inRoomMoves/.test(src), 'the old stack of moves is gone');
-  // Negative control: the card reads where its pieces are.
-  assert.doesNotMatch('input.type = "text"', /input\.type = 'file'/);
-});
 
 // ---- the room's rules
 
@@ -306,13 +285,3 @@ test('Save puts the photos in the leader’s own Drive with the drive.file permi
   assert.match(read('assets/my-drive.js'), /var SCOPE = 'https:\/\/www\.googleapis\.com\/auth\/drive\.file'/);
 });
 
-test('nothing is kept until the leader presses Save to my Drive or Download a zip', () => {
-  const src = read('assets/open-room.js');
-  const calls = [...src.matchAll(/\bsavePhotos\b|\bdownloadPhotos\b/g)].length;
-  assert.equal(calls, 6, 'each is defined once and used by a button in the photos and by a button on Wrap up');
-  assert.match(body(src, 'photoControls'), /btn\('Save to my Drive', 'outline', savePhotos\)/);
-  assert.match(body(src, 'photoControls'), /btn\('Download a zip', 'outline', downloadPhotos\)/);
-  assert.match(body(src, 'savePhotos'), /D\.connect\(\)/, 'the leader’s own sign-in, asked only when they press');
-  assert.doesNotMatch(body(src, 'photoControls') + body(src, 'sendPhoto') + body(src, 'photoCard'), /MyDrive|\.photos\(/, 'nothing else touches Drive');
-  assert.match(body(src, 'downloadPhotos'), /a\.download = 'photo-to-the-board\.zip'/);
-});

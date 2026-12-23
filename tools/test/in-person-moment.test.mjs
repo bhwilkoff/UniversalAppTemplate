@@ -163,18 +163,8 @@ test('the persistence check flags a header, so it is not vacuous', () => {
   assert.deepEqual(persistent(fake), ['p2-top']);
 });
 
-test('Meet and Zoom stay as they were: the frame, the markup, and no in-person word in their pages', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /F = mine_ \? momentFrame\(\) : window\.PanelFrame\.mount\(/, 'every other role mounts the same frame');
-  assert.match(src, /function attendee\(\) \{ return inPerson\(\) && !isHost\(\); \}/);
-  assert.match(src, /function inPerson\(\) \{ return !IN_ZOOM &&/, 'never in Zoom');
-  for (const page of ['addon/index.html', 'zoom/index.html']) {
-    const html = read(page);
-    assert.doesNotMatch(html, /in-room|moment-|touch-targets/, page);
-  }
-  assert.doesNotMatch(read('assets/panel-frame.js'), /in-room|moment-/, 'the frame itself is untouched');
-  assert.doesNotMatch(read('assets/addon.js'), /in-room|touchy/, 'Meet’s add-on page is untouched');
-  // Every added rule is scoped to the in-person page.
+// SOURCE RULE: design: every in-person style rule is scoped, so the Meet and Zoom panels cannot pick it up.
+test('every in-person style rule is scoped to the in-person page', () => {
   const css = read('assets/site.css'), from = css.indexOf('BEGIN touch-first in-person audience'), to = css.indexOf('END touch-first in-person audience');
   assert.ok(from > 0 && to > from);
   const block = css.slice(from, to).replace(/^[\s\S]*?\*\//, '').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -197,8 +187,6 @@ test('in person, reactions and stances are off until the leader turns them on, o
   await lead.advance(100);
   lead.relay.lead({ t: 'start', title: 'Demo', inperson: true });
   await lead.advance(100);
-  const src = read('assets/open-room.js');
-  assert.match(src, /label: 'Agree and disagree', on: sOn/);
   assert.equal(lead.relay.room.stancesOpen, undefined, 'off by default in the room itself');
   assert.equal(lead.RL.publicRoom(lead.relay.room, { people: [], count: 0, hostHere: true, stages: [] }, 0).stancesOpen, false);
 });

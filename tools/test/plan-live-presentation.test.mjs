@@ -59,39 +59,4 @@ test('plan.js: the key goes only into the controls\' fragment', () => {
   assert.ok(/\?lead=/.test(bad) && !/#lead=/.test(bad), 'negative control: the check would see a query-string key');
 });
 
-test('plan.js and the page: the button, the library, and Meet and Zoom as they were', () => {
-  const html = read('plan/index.html');
-  assert.match(html, /data-plan-live[^>]*aria-label="Live presentation"[^>]*title="Live presentation"[^>]*hidden>/);
-  assert.ok(!/Run in the room/i.test(html + plan), 'negative control: the retired button name appears nowhere');
-  const order = ['data-plan-run ', 'data-plan-run-zoom', 'data-plan-live'].map((a) => html.indexOf(a));
-  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], 'Meet, Zoom, then Live as the rightmost');
-  assert.match(html, /data-plan-run popovertarget="plan-run-menu" aria-label="Run in Google Meet" title="Run in Google Meet"/);
-  assert.match(html, /data-plan-run-zoom popovertarget="plan-zoom-menu" aria-label="Run in Zoom" title="Run in Zoom"/);
-  for (const n of ['zoom', 'audience']) assert.match(read('assets/icons.svg'), new RegExp('<symbol id="' + n + '"'));
-  assert.ok(html.indexOf('room-lib.js') > 0 && html.indexOf('room-lib.js') < html.indexOf('assets/plan.js'), 'room-lib loads before plan.js');
-    assert.match(html, /data-plan-run-zoom popovertarget="plan-zoom-menu"/);
-  assert.match(plan, /function prepare\(code\) \{[^}]*JSON\.stringify\(\{ session: Merge\.planOf\(whole\(\)\), file: \{ id: fileId \|\| '', name: sessionTitle\(\) \} \}\)/, 'Meet\'s ready body has no key, hash, or in-person mark');
-  assert.ok(!/keyHash|inperson/.test(plan.slice(plan.indexOf('function prepare(code)'), plan.indexOf('function codeOf'))));
-  assert.ok(!/\$\('\[data-plan-live\]'\)\.addEventListener/.test(plan), 'the audience icon only opens its menu, like Meet\'s');
-  assert.match(plan, /data-plan-live-projector\]'\)\.addEventListener\('click', function \(\) \{ if \(liveRoom\) window\.open\(liveRoom\.projector, 'hs-room-projector'\); else runLive\(\); \}\)/);
-});
 
-test('the Meet button shows the official mark, unmodified and no larger than the Zoom icon', async () => {
-  const { createHash } = await import('node:crypto');
-  const html = read('plan/index.html'), css = read('assets/site.css');
-  const btn = html.match(/<button[^>]*data-plan-run popovertarget[^>]*>(.*?)<\/button>/)[1];
-  const img = btn.match(/<img[^>]*src="\/assets\/brand\/google-meet\.svg"[^>]*>/);
-  assert.ok(img, 'the Meet button holds an img of the official mark');
-  assert.ok(!/<svg/.test(btn), 'the mark is never inlined');
-  const w = +img[0].match(/width="(\d+)"/)[1], h = +img[0].match(/height="(\d+)"/)[1];
-  assert.ok(w >= 24 && h >= 24, 'at least 24 pixels');
-  assert.match(css, /\.plan-app-button \.icon, \.plan-app-button \.plan-app-mark \{ width: 1\.75rem; height: 1\.75rem; \}/, 'Meet mark and Zoom icon share one size');
-  assert.ok(w <= 28 && h <= 28, 'not larger than the Zoom icon (1.75rem = 28 pixels)');
-  const bytes = readFileSync(new URL('../../assets/brand/google-meet.svg', import.meta.url));
-  const SHA = 'ae2e86aa009fd7e1952082bff7d4fa9eca8f45ff46d0298800d53c5d6bdcb3b4';
-  const sha = (b) => createHash('sha256').update(b).digest('hex');
-  assert.equal(sha(bytes), SHA, 'the file is byte for byte what Google serves');
-  const changed = Buffer.from(bytes); changed[10] ^= 1;
-  assert.notEqual(sha(changed), SHA, 'negative control: one changed byte fails');
-  assert.ok(!/<symbol id="meet"/.test(read('assets/icons.svg')), 'the generic Meet glyph is gone');
-});

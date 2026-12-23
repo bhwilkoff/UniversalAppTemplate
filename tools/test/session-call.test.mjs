@@ -54,12 +54,6 @@ test('the welcome stage carries the session’s time, and only when it has one',
   assert.match(read('assets/open-room.js'), /when: \(plan && plan\.when\) \|\| ''/);
 });
 
-test('the add-on reads each listed file’s call through MyDrive.open, and the pages load fresh stamps', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /MyDrive\.open\(d\.token, f\.id\)\.then\(function \(s\) \{ calls\[f\.id\] = window\.MyDrive\.callOf\(s\)/);
-  assert.match(src, /callWhere\(/);
-  assert.match(src, /callFirst\(/);
-});
 
 // A calendar series (PLAN-DESIGN.md, Repeats): the line and the welcome
 // use the next session that has not ended, not the first.

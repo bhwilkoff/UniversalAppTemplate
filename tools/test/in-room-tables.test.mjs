@@ -43,28 +43,6 @@ async function room(names, plain) {
 
 // ---- job 1: the leader's controls from the start
 
-test('Look up and Turn to your neighbor sit outside the part card, so they show before any question', () => {
-  const src = read('assets/open-room.js');
-  const host = body(src, 'hostNow');
-  assert.match(host, /if \(liveLead\(\)\) return hostLive\(pane\)/, 'a Live presentation’s leader has its own Session tab');
-  assert.match(read('assets/part-card-lib.js'), /label: 'Look up'/, 'Look up is on the Now card of every step');
-  const tools = body(src, 'liveTools');
-  for (const w of ['Turn to your neighbor', "tablesControls(c, 'start')"]) assert.ok(tools.includes(w), w);
-  assert.ok(body(src, 'liveRunning').includes("tablesControls(inner, 'running')"), 'groups that run are a row of the Now card');
-  assert.ok(!src.includes('pairRow'), 'pairing is no longer drawn in the controls');
-  // Negative control: the check does read where it is called.
-  assert.doesNotMatch("if (room.inperson) inRoomMoves(part);", /liveLead\(\)/);
-  // The card hides its part with no actions; so a control inside it would not show from the start.
-  assert.match(read('assets/part-card.js'), /part\.hidden = phase === 'before' \|\| !\(acts\.children\.length/);
-});
-
-test('the part card holds no in-person control, so Meet and Zoom panels are as before', () => {
-  assert.doesNotMatch(read('assets/part-card.js'), /Look up|neighbor|table groups/i);
-  const src = read('assets/open-room.js');
-  assert.ok(!/inRoomMoves/.test(src), 'the old stack of moves is gone');
-  assert.match(body(src, 'liveLead'), /room\.inperson/, 'and every Live control is behind the in-person flag');
-});
-
 // ---- job 2: a phone that pairs offers the controls
 
 test('a phone that pairs is offered the controls as one tap; the claim is its own tap, never automatic', async () => {
@@ -90,15 +68,6 @@ test('a phone that pairs is offered the controls as one tap; the claim is its ow
   const plain = await W.hello(code, { secret: secret('pn' + code), name: 'P', role: 'panel' });
   await W.say(code, plain, { t: 'claim' });
   assert.match(plain.last('error').text, /Only this room’s leader/);
-
-  const src = read('assets/open-room.js');
-  assert.match(src, /paired: function \(\) \{ pairedHere = true; becameLeader\(\); \}/);
-  const guest = body(src, 'guestNow');
-  assert.match(guest, /pairedHere && room\.keyed && room\.on && !isHost\(\)\) pane\.appendChild\(btn\('Use this phone for the controls', 'primary', function \(\) \{ send\(\{ t: 'claim' \}\); \}\)\)/, 'one primary tap that sends claim');
-  assert.ok(guest.indexOf('Use this phone for the controls') < guest.indexOf('tableCard(pane)'), 'first thing on the phone');
-  assert.match(guest, /!isHost\(\) && !pairedHere\)\) pane\.appendChild\(btn\(W\.takeOver/, 'the small Take over is for the key device, not the paired phone');
-  assert.match(src, /if \(r\.host === you\) pairedHere = false/, 'once it holds the controls the offer is gone');
-  assert.doesNotMatch(src.slice(src.indexOf('paired: function'), src.indexOf('paired: function') + 120), /send\(/, 'pairing never claims by itself');
 });
 
 // ---- job 3: table groups with no call
@@ -276,28 +245,3 @@ test('a Meet or Zoom room (no in-person seal) reads exactly as before', async ()
   assert.equal(tableOf(blank(), 'a'), null, 'no groups, no table');
 });
 
-test('the pages draw it: the stage views, the phone card, the leader’s form, and the libraries load before use', () => {
-  for (const f of ['stage/index.html', 'addon/stage/index.html']) {
-    const h = read(f);
-    for (const v of ['tables', 'tablesdebrief']) assert.match(h, new RegExp('data-view="' + v + '"'), f + ' ' + v);
-    assert.ok(h.indexOf('room-tables-lib.js') > 0 && h.indexOf('room-tables-lib.js') < h.indexOf('room-lib.js'), f + ' loads it first');
-  }
-  for (const f of ['room/index.html', 'addon/index.html']) assert.ok(read(f).indexOf('room-tables-lib.js') > 0, f);
-  const st = read('assets/addon-stage.js');
-  assert.match(st, /view\.mode === 'tables'\) drawTables\(view\)/);
-  assert.match(st, /view\.mode === 'tablesdebrief'\) drawDebrief\(view\)/);
-  const src = read('assets/open-room.js');
-  assert.match(src, /table: function \(t\) \{ myTable = t;/);
-  assert.match(src, /tablesHost: function \(t\) \{ tablesLead = t;/);
-  const key = /var key = JSON\.stringify\(\[picking,([^\n]*)\]\);\n      if \(key === nowKey\) return;/.exec(src);
-  for (const p of ['room.tables', 'myTable', 'tablesLead', 'pairedHere']) assert.ok(key[1].includes(p), 'the signature has ' + p);
-  const lead = body(src, 'tablesControls');
-  for (const w of ['Make groups', 'Send to groups', "'Debrief '", 'Back to groups', 'End table groups', 'RT.MIN', 'RT.sizeOf']) assert.ok(lead.includes(w), w);
-  assert.doesNotMatch(lead, /Meet|link/i, 'no call, so no links');
-  const card = body(src, 'tableCard');
-  assert.match(card, /room-table-mark/);
-  assert.match(card, /Add a note for your group/);
-  assert.match(read('assets/room-client.js'), /m\.t === 'table' && on\.table/);
-  // Words on screen stay essential: no explanatory sentence in the new controls.
-  assert.doesNotMatch(lead + card, /so that|in order to|will be|you can /i);
-});

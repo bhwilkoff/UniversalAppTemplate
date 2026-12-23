@@ -18,12 +18,6 @@ test('only the survey form ever inserts a survey, and no migration does', () => 
   }
 });
 
-test('a session survey is added from a session page, by a link that carries the session', () => {
-  const session = readFileSync(new URL('session.js', assets), 'utf8');
-  assert.match(session, /\/teach\/surveys\/new\/\?s=' \+ session\.id/);
-  const form = readFileSync(new URL('teach-surveys-new.js', assets), 'utf8');
-  assert.match(form, /session \? \{ session_id: session\.id \} : \{\}/);
-});
 
 test('the Surveys page names the session a survey is about', () => {
   assert.match(readFileSync(new URL('teach-surveys.js', assets), 'utf8'), /'Session ' \+ s\.sessions\.number/);

@@ -82,6 +82,7 @@ test('a plain refusal reads as the database wrote it, and permission errors as o
   assert.equal(D.refusal(null), 'It could not be deleted.');
 });
 
+// SOURCE RULE: no database runs in CI, and a client call that names a function the migration does not define makes Delete fail.
 test('each kind names the function and the argument the database defines', () => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261215010000_delete_anything_you_lead.sql', import.meta.url), 'utf8');
   for (const k of D.KINDS) {

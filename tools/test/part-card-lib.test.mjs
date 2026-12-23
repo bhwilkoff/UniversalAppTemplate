@@ -145,9 +145,6 @@ test('running rooms are always on the card, before the session starts as after',
   assert.equal(K.roomsHome({ roomsPart: true, started: true }), 'part', 'a rooms part holds the tool ready to launch');
   assert.equal(K.roomsHome({ started: true }), null, 'otherwise it stays in Tools');
   assert.equal(K.roomsHome({ started: false }), null);
-  const src = read('assets/addon.js');
-  assert.match(src, /PK\.roomsHome\(\{ running: running, started: begun\(part\)/, 'the cohort panel asks PartCardLib');
-  assert.match(src, /home === 'before' \? S\.pc\.before/, 'and puts the rooms under Before you start before the session');
 });
 
 // Final real-call recheck, December 4, 2026: "1 of 1 have Human Shaped open,

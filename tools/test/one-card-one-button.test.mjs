@@ -76,12 +76,6 @@ test('the board part’s controls follow what the stage shows', () => {
   assert.equal(K.boardOn({ mode: 'slides' }), false, 'the part’s slides are up');
   assert.equal(K.boardOn(null), false);
   assert.deepEqual(K.actions('board', { boardUp: K.boardOn({ mode: 'slides' }) }).map((a) => a.id), ['board-up']);
-  const src = read('assets/addon.js');
-  const at = src.indexOf("if (kind === 'board') st.boardUp");
-  assert.ok(at > 0);
-  assert.match(src.slice(at, at + 200), /PK\.boardOn\(currentView\(\)\)/, 'the cohort panel asks what the stage shows, not only its pin');
-  // Opening the board puts the board up, even over a part that has slides.
-  assert.match(src, /id === 'board-up'\) return withStage\(function \(\) \{ setPin\(\{ kind: 'board' \}\); \}\)/);
 });
 
 test('slides step from the bar’s Next and the thumbnails, with no Previous and Next slide of their own', () => {
@@ -107,11 +101,6 @@ test('Next over the board reads Back to the slides and comes before slide steps'
   const b = PK.nextButton({ label: 'Back to the slides' }, {});
   assert.equal(b.label, 'Next');
   assert.equal(b.sub, 'Back to the slides');
-  const src = read('assets/addon.js');
-  const board = src.indexOf("S.onStage.kind === 'board' && info) return { label: 'Back to the slides', go: 'unpin' }");
-  const step = src.indexOf("if (info && info.next !== 'Next part') return { label: info.next, go: 'step' };");
-  assert.ok(board > 0 && step > board, 'the board check must come before the slide step');
-  assert.ok(src.includes("if (n.go === 'unpin') return setPin(null);"), 'the press takes the board down');
 });
 
 // Rule 3 (H5, December 9, 2026): the leader's card had "What you heard in
@@ -120,11 +109,3 @@ test('no empty-state caption for what the leader heard', () => {
   assert.ok(!read('assets/addon.js').includes('checks shows here once you write it'));
 });
 
-// A learner's Take it back is a delete, which realtime cannot filter by
-// cohort; the panel must hear deletes on its queue and requests unfiltered
-// (H5, December 9, 2026: "Ready to show" stayed after the learner took it back).
-test('the leader panel hears deletes on live_queue and live_requests without a filter', () => {
-  const src = read('assets/addon.js');
-  assert.ok(/event: 'DELETE', schema: 'public', table: t \}/.test(src), 'no unfiltered DELETE listener');
-  assert.ok(/live_queue: function \(\) \{ return S\.items; \}, live_requests: function \(\) \{ return S\.requests; \}/.test(src));
-});

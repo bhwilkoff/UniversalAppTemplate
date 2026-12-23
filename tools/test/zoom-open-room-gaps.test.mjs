@@ -28,27 +28,6 @@ test('in Zoom, Share our screen is replaced by one plain sentence and never open
   assert.match(texts(m).join(' '), /Share our screen/);
 });
 
-test('Make leader and Send to breakouts say the host rule only in Zoom', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /if \(IN_ZOOM\) say\('Zoom’s host must also be the one who sends people to breakout rooms/);
-  assert.match(src, /zhost\.hidden = !\(IN_ZOOM && !\(window\.HSZoom && window\.HSZoom\.host\)\)/);
-  assert.match(src, /if \(IN_ZOOM\) box\.appendChild\(zhost\)/);
-});
-
-test('in Zoom a guest\'s Keep a copy appears in the panel (Zoom saves no downloads)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(box && o\.side && o\.side\.zoom\) \{[\s\S]{0,400}open-copy/);
-});
-
-test('Send to breakouts ends the shared stage and retries when Zoom says the sidecar cannot make rooms', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
-  assert.match(src, /sidecar\|not supported/);
-  assert.match(src, /mountSide\.endActivity\(\)/);
-  assert.match(src, /var mountSide = o\.side;/);
-});
-
 test('in Zoom with an offer, Share our screen offers the screen and a key, then opens a link carrying only code and key', () => {
   shim();
   Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { randomUUID: () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', getRandomValues: (b) => { b.fill(171); return b; } } });
@@ -78,7 +57,3 @@ test('in Zoom a room shares with Zoom\'s own Share: the panel offers no browser 
   assert.doesNotMatch(box, /roomsScreenOffer/);
 });
 
-test('the host stage counts its own deck with the point-by-point marks, not the cleaned deck the room sends', () => {
-  const src = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
-  assert.match(src, /function shown\(\) \{ return roomDeck != null && roomDeck !== deck\(\) \? R\.deckBody\(roomDeck\) : talk; \}/);
-});

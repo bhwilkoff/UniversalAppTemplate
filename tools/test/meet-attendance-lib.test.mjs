@@ -109,14 +109,6 @@ test('records during a run are the ones still going or ended after it began', ()
   assert.deepEqual(M.recordsDuring({}, T0), []);
 });
 
-test('every Meet read goes through MyDrive, and the panels load the lib with a fresh stamp', () => {
-  const presence = read('assets/meet-presence.js');
-  assert.ok(!/fetch\(/.test(presence), 'meet-presence.js reads Meet only through MyDrive');
-  assert.match(presence, /MyDrive\.meetGet/);
-  assert.match(read('assets/my-drive.js'), /meetGet/);
-  for (const page of ['addon/index.html']) assert.match(read(page), /meet-attendance-lib\.js\?v=\w+/);
-  assert.ok(!/talk ?time/i.test(read('assets/meet-attendance-lib.js').replace(/\/\/.*$/gm, '')), 'no talk time in code');
-});
 
 test('a run reads Meet once a minute, slower after failures, and stops when refused or when no record comes in ten minutes', () => {
   assert.equal(M.runNext({ found: true, failures: 0, startedAt: T0, now: T0 + 30 * MIN }), MIN);

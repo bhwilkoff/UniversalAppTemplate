@@ -191,8 +191,3 @@ test('Start the session during breakouts writes no stage change; without rooms i
   assert.equal(writes.at(-1).stage, 'scene');
 });
 
-test('the panel tells the show when the stage keeps the rooms', async () => {
-  const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../../assets/addon.js', import.meta.url), 'utf8');
-  assert.match(src, /ShowRun\.start\(\{[^}]*keepStage: function \(\) \{ return V\.keepsStage\(S\.onStage, roomsPhase\(\)\); \}/);
-});

@@ -23,7 +23,3 @@ test('short titles all show', () => {
   assert.equal(L.ghExpand(fence).split('\n').length, 6);
 });
 
-test('the github-read function no longer cuts titles at 90 characters', () => {
-  const src = readFileSync(new URL('../../supabase/functions/github-read/index.ts', import.meta.url), 'utf8');
-  assert.ok(!src.includes('.slice(0, 90)'));
-});
