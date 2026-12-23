@@ -318,6 +318,105 @@ class FleetCheckout(Repo):
         self.assertTrue(lines[lines.index("Next:") + 1].startswith("- New item from the remote."), lines)
 
 
+class ClaudesOwnRecords(Repo):
+    """Sessions that started before the plugin are only in ~/.claude/sessions."""
+
+    def other_session(self, pid=None, proc_start=None):
+        if pid is None:
+            sleeper = subprocess.Popen(["sleep", "60"])
+            self.addCleanup(lambda: (sleeper.kill(), sleeper.wait()))
+            pid = sleeper.pid
+        started = proc_start or subprocess.run(
+            ["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True,
+            env={**self.env, "TZ": "UTC", "LC_ALL": "C"}).stdout.strip()
+        folder = self.home / ".claude" / "sessions"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{pid}.json").write_text(json.dumps(
+            {"pid": pid, "sessionId": "older", "cwd": str(self.work), "procStart": started,
+             "startedAt": int(time.time() * 1000)}))
+
+    # MEASURES (feature): a session older than the plugin is named, and its files are not moved
+    # IF RED (3): stop the release; files would change under a session that is working in them
+    # SEEN RED: fleet-plugin/scripts/brief.py: `for rec in common.claude_sessions():` -> `for rec in []:`
+    def test_a_session_only_claude_records_is_named_and_stops_the_fast_forward(self):
+        self.other_session()
+        self.advance()
+        before = self.head()
+        out = self.brief()
+        self.assertEqual(self.head(), before)
+        self.assertIn("IN THIS FOLDER", out)
+        self.assertIn("another session is in this folder", out)
+
+    # MEASURES (feature): an older session that a guard recorded from another folder still holds this one
+    # IF RED (3): stop the release; files would change under a session that is working in them
+    # SEEN RED: fleet-plugin/scripts/brief.py: `if not {(rec["session_id"], rec["root"]), (rec["pid"], rec["root"])} & known:` -> `if rec["session_id"] not in {w for w, _ in known}:`
+    def test_a_guards_record_from_another_folder_does_not_hide_the_session(self):
+        self.other_session()
+        pid = int(next((self.home / ".claude" / "sessions").glob("*.json")).stem)
+        self.env["FLEET_SESSION_PID"] = str(pid)
+        self.script("wait_guard.py", {"session_id": "older", "cwd": str(self.tmp), "tool_name": "Bash",
+                                      "tool_input": {"command": "true"}, "hook_event_name": "PreToolUse",
+                                      "model": "claude-sonnet-5-6"})
+        self.env["FLEET_SESSION_PID"] = str(os.getpid())
+        self.advance()
+        before = self.head()
+        self.assertIn("IN THIS FOLDER", self.brief())
+        self.assertEqual(self.head(), before)
+
+    # MEASURES (feature): a record caught half written still holds the files where they are
+    # IF RED (3): stop the release; files would change under a session that is working in them
+    # SEEN RED: fleet-plugin/scripts/brief.py: `elif any(r.get("unreadable") for r in others):` -> `elif False:`
+    def test_an_unreadable_record_of_a_live_process_stops_the_fast_forward(self):
+        folder = self.home / ".claude" / "sessions"
+        folder.mkdir(parents=True)
+        sleeper = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: (sleeper.kill(), sleeper.wait()))
+        (folder / f"{sleeper.pid}.json").write_text("")
+        self.fake_ps(sleeper.pid)
+        self.advance()
+        before = self.head()
+        out = self.brief()
+        self.assertEqual(self.head(), before)
+        self.assertIn("could not be read", out)
+
+    def fake_ps(self, pid):
+        """`ps` that calls this process claude, as a real session's is."""
+        folder = self.tmp / "fakebin"
+        folder.mkdir(exist_ok=True)
+        (folder / "ps").write_text(f"#!/bin/sh\ncase \"$*\" in *lstart*comm*{pid}*) "
+                                   f"echo '{pid} Thu Jan 1 00:00:00 2026 claude'; exit;; esac\n"
+                                   f"exec {shutil.which('ps')} \"$@\"\n")
+        (folder / "ps").chmod(0o755)
+        self.env["PATH"] = f"{folder}:{self.env['PATH']}"
+
+    # MEASURES (feature): a record whose process number now belongs to another program holds nothing back
+    # IF RED (2): fix before merging; one stale file would freeze a checkout for good
+    # SEEN RED: fleet-plugin/scripts/common.py: `!= lstart and name != "claude":` -> `!= lstart and name == "nothing":`
+    def test_a_reused_process_number_is_not_a_session(self):
+        self.other_session(proc_start="Thu Jan  1 00:00:00 2026")
+        self.advance()
+        before = self.head()
+        out = self.brief()
+        self.assertNotEqual(self.head(), before)
+        self.assertNotIn("IN THIS FOLDER", out)
+
+    # MEASURES (feature): in the template itself a new app's first steps are not listed as work
+    # IF RED (2): fix before merging; a session would start on steps that are not the template's
+    # SEEN RED: fleet-plugin/scripts/brief.py: `if not text or (template and` -> `if not text or (False and`
+    def test_the_templates_unfilled_state_is_not_its_work(self):
+        (self.other / "SCRATCHPAD.md").write_text(
+            "# Project Scratchpad: [APP NAME]\n\n## Current state\n\nSeeded first step.\n")
+        self.git("commit", "-qam", "seed", cwd=self.other)
+        self.git("push", "-q", "origin", "main", cwd=self.other)
+        self.assertIn("Seeded first step.", self.brief())
+        url = "https://github.com/bhwilkoff/UniversalAppTemplate.git"
+        self.git("config", f"url.{self.remote}.insteadOf", url, cwd=self.work)
+        self.git("remote", "set-url", "origin", url, cwd=self.work)
+        out = self.brief("s2", source="resume")
+        self.assertIn("UniversalAppTemplate", out)
+        self.assertNotIn("Seeded first step.", out)
+
+
 class Wiring(unittest.TestCase):
     def test_every_hook_names_a_script_that_exists(self):
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]

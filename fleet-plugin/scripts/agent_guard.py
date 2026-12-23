@@ -110,7 +110,7 @@ def fable_sessions(data: dict) -> int:
     folder = common.state_dir() / "sessions"
     for path in folder.glob("*.json") if folder.is_dir() else []:
         rec = common.read_json(path, {}) or {}
-        if family(rec.get("model")) == "fable" and common.pid_alive(rec.get("pid")):
+        if family(rec.get("model")) == "fable" and common.record_alive(rec):
             sid = rec.get("session_id")
             if not (sid == mine and data.get("model") and not data.get("agent_id")):
                 found.add(sid)

@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -144,12 +145,97 @@ def add_context(text: str) -> None:
         "hookEventName": "PreToolUse", "additionalContext": text}}))
 
 
+# The events whose input names the model (hooks reference; SessionStart's mostly does not).
+MODEL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Stop"}
+
+
+def note_model(data: dict) -> None:
+    """Keep the session's model in the registry, for the model guard's Fable count."""
+    model, sid = data.get("model"), re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("session_id") or ""))
+    if not model or not sid or data.get("agent_id") or data.get("hook_event_name") not in MODEL_EVENTS:
+        return
+    path = state_dir() / "sessions" / f"{sid}.json"
+    record = read_json(path)
+    if isinstance(record, dict) and record.get("model") == model:
+        return
+    if not isinstance(record, dict):
+        pid = session_pid()
+        record = {"session_id": sid, "folder": data.get("cwd") or "", "pid": pid, "started": time.time(),
+                  "proc_start": processes_started([pid]).get(pid, ("", ""))[0]}
+    write_json(path, {**record, "model": model})
+
+
+def processes_started(pids: list) -> dict:
+    """{pid: (start time in UTC as `ps` writes it, command name)}; empty when ps does not say."""
+    out = {}
+    try:
+        text = subprocess.run(["ps", "-o", "pid=,lstart=,comm=", "-p", ",".join(str(p) for p in pids)],
+                              capture_output=True, text=True, timeout=0.5,
+                              env={**os.environ, "TZ": "UTC", "LC_ALL": "C"}).stdout
+        for line in text.splitlines():
+            parts = line.split(None, 6)
+            if len(parts) == 7:
+                out[int(parts[0])] = (" ".join(parts[1:6]), os.path.basename(parts[6]))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return out
+
+
+def record_alive(record: dict) -> bool:
+    """Whether a registry entry's process is still the one that wrote it."""
+    pid = record.get("pid")
+    if not pid_alive(pid):
+        return False
+    then = record.get("proc_start")
+    now = processes_started([pid]).get(int(pid), ("", ""))[0] if then else ""
+    return not now or now == then
+
+
+def claude_sessions() -> list:
+    """The live sessions Claude Code itself records (~/.claude/sessions/<pid>.json), which
+    include those started before this plugin was installed. Read only, and only the .json
+    files: the others beside them are keys. Unsure whether one is live means it is."""
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "sessions"
+    found = []
+    for path in folder.glob("*.json") if folder.is_dir() else []:
+        rec = read_json(path)
+        for _ in range(3):              # it may be being written this instant
+            if isinstance(rec, dict):
+                break
+            time.sleep(0.02)
+            rec = read_json(path)
+        if not isinstance(rec, dict):   # unreadable: the file is named for its process
+            rec = {"pid": int(path.stem), "unreadable": True} if path.stem.isdigit() else {}
+        if isinstance(rec.get("pid"), int) and pid_alive(rec["pid"]):
+            found.append(rec)
+    if not found:
+        return []
+    started = processes_started([r["pid"] for r in found])
+    live = []
+    for r in found:
+        lstart, name = started.get(r["pid"], ("", ""))
+        if r.get("unreadable") and name not in ("", "claude"):
+            continue
+        # procStart is `ps -o lstart=` in UTC; a different one means the number was reused
+        if lstart and r.get("procStart") and " ".join(str(r["procStart"]).split()) != lstart and name != "claude":
+            continue
+        at = r.get("startedAt")
+        live.append({"session_id": r.get("sessionId"), "pid": r["pid"], "folder": str(r.get("cwd") or ""),
+                     "started": at / 1000 if isinstance(at, (int, float)) else 0,
+                     "unreadable": bool(r.get("unreadable"))})
+    return live
+
+
 def run_guard(name: str, main) -> None:
     """Run main(input). Never exits non-zero, so a broken guard never stops work."""
     try:
         data = json.load(sys.stdin)
         if not isinstance(data, dict):
             raise ValueError("hook input is not an object")
+        try:
+            note_model(data)
+        except Exception as err:  # noqa: BLE001  a full disk must not switch the guard off
+            log_error(name, f"model not recorded: {err}")
         main(data)
     except Exception as err:  # noqa: BLE001
         log_error(name, f"{type(err).__name__}: {err}")

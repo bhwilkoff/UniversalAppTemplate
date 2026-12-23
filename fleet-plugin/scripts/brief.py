@@ -32,6 +32,7 @@ BUDGET, FETCH_LIMIT, FETCH_AGE = 4.0, 3.0, 300
 MAX_LINES, COMPACT_LINES, MAX_CHARS = 40, 8, 2500
 MOUNTAIN = ZoneInfo("America/Denver")
 STATE_FILES = ("SCRATCHPAD.md", "AUTONOMOUS_PROGRESS.md")
+TEMPLATE = "bhwilkoff/universalapptemplate"
 
 
 def clock(t: float, now: float | None = None) -> str:
@@ -144,14 +145,53 @@ def record_path(session_id: str) -> Path:
 
 
 def live_sessions(but: str) -> list[dict]:
+    """Every other live session: the plugin's registry, then Claude Code's own records."""
     out = []
     for path in sessions_dir().glob("*.json") if sessions_dir().is_dir() else []:
         rec = common.read_json(path)
-        if not isinstance(rec, dict) or not common.pid_alive(rec.get("pid")):
+        if not isinstance(rec, dict) or not common.record_alive(rec):
             path.unlink(missing_ok=True)
         elif rec.get("session_id") != but:
             out.append(rec)
+    for rec in out:
+        if not rec.get("root"):
+            rec["root"] = root_of(rec.get("folder"))
+    # Claude Code's record is dropped only when the registry already puts that session in the
+    # same folder: the two can differ, and either one in this folder holds its files still.
+    known = {(who, r["root"]) for r in out for who in (r.get("session_id"), r.get("pid"))}
+    mine = common.session_pid()
+    for rec in common.claude_sessions():
+        if (but and rec["session_id"] == but) or rec["pid"] == mine:
+            continue
+        rec["root"] = root_of(rec["folder"])
+        if not {(rec["session_id"], rec["root"]), (rec["pid"], rec["root"])} & known:
+            out.append(rec)
     return sorted(out, key=lambda r: r.get("started", 0))
+
+
+def root_of(folder: str | None) -> str:
+    """The checkout a folder is in, found without git, so that no slow git can hide a
+    session in this folder."""
+    if not folder:
+        return ""
+    start = Path(os.path.realpath(folder))
+    return str(next((p for p in (start, *start.parents) if (p / ".git").exists()), ""))
+
+
+def describe(others: list[dict]) -> None:
+    """Repository and branch of the sessions the registry did not describe, all inside
+    one short limit: a label is never worth the fetch."""
+    end, seen = time.monotonic() + 0.4, {}
+    for rec in others:
+        root = rec.get("root")
+        if not root or "repo" in rec:
+            continue
+        if root not in seen:
+            seen[root] = {"repo": slug(git(root, "config", "--get", "remote.origin.url",
+                                           timeout=max(end - time.monotonic(), 0)) or ""),
+                          "branch": (git(root, "branch", "--show-current",
+                                         timeout=max(end - time.monotonic(), 0)) or "").strip()}
+        rec.update(seen[root])
 
 
 # ------------------------------------------------------------------- checkout
@@ -263,14 +303,22 @@ def checkout_lines(c: dict) -> list[str]:
 
 # ------------------------------------------------------------- other sections
 
-def session_lines(c: dict | None, session_id: str) -> list[str]:
+def session_lines(c: dict | None, others: list[dict]) -> list[str]:
     root = str(c["root"]) if c else ""
-    others = live_sessions(session_id)
-    lines, elsewhere = [], []
-    for rec in others:
+    lines, elsewhere, said = [], [], set()
+    describe(others)
+    # A session recorded in two folders is said once, and this folder wins.
+    for rec in sorted(others, key=lambda r: r.get("root") != root):
+        if rec.get("unreadable"):
+            lines.append("A session record could not be read: that session may be in this folder.")
+            continue
+        who = rec.get("session_id") or rec.get("pid")
+        if who in said:
+            continue
+        said.add(who)
         same_repo = c and (rec.get("root") == root or (c["repo"] and rec.get("repo") == c["repo"]))
         if not same_repo:
-            elsewhere.append(rec.get("repo", "").split("/")[-1] or Path(rec.get("folder", "?")).name)
+            elsewhere.append(rec.get("repo", "").split("/")[-1] or Path(rec.get("folder") or "?").name)
             continue
         where = "IN THIS FOLDER: two sessions share these files" if rec.get("root") == root \
             else f"in {Path(rec.get('root') or '?').name}"
@@ -359,10 +407,11 @@ def app_branches_in(fleet: Path | None):
     return lambda repo: {a.get("branch") for a in apps if a.get("repository") == repo}
 
 
-def current_state(root: Path, ref: str) -> list[str]:
+def current_state(root: Path, ref: str, template: bool = False) -> list[str]:
     for name in STATE_FILES:
         text = git(root, "show", f"{ref}:{name}")
-        if not text:
+        # In the template itself an unfilled file is a new app's first steps, not work here.
+        if not text or (template and "[APP NAME]" in text.split("\n", 1)[0]):
             continue
         out, level = [], 0
         for line in text.splitlines():
@@ -383,8 +432,9 @@ def current_state(root: Path, ref: str) -> list[str]:
 def work_lines(c: dict | None, fleet: Path | None) -> list[str]:
     if not c:
         return []
+    template = c["repo"].lower() == TEMPLATE
     if not fleet:
-        return current_state(c["root"], c["ref"])
+        return current_state(c["root"], c["ref"], template)
     manifest = common.read_json(fleet / "fleet.json", {}) or {}
     here = c["repo"].lower()
     mine = [a for a in manifest.get("apps", []) if a.get("repository", "").lower() == here and here]
@@ -396,12 +446,12 @@ def work_lines(c: dict | None, fleet: Path | None) -> list[str]:
     elif here.endswith("/humanshapedfleet"):
         args += ["--all"]
     else:
-        return current_state(c["root"], c["ref"])
+        return current_state(c["root"], c["ref"], template)
     args += ["--brief", "--budget", f"{max(left() - 0.3, 0):.2f}"] + ([] if c["online"] else ["--offline"])
     out = run(args, left())
     if out is None:
         common.log_error("brief", "live.py failed or ran out of time")
-        return current_state(c["root"], c["ref"])
+        return current_state(c["root"], c["ref"], template)
     return [l for l in out.splitlines() if l.strip()]
 
 
@@ -428,6 +478,7 @@ def brief(data: dict, force: bool = False) -> str:
     old = common.read_json(f"{record_path(session_id)}.json", {}) or {}
     record = {"session_id": session_id, "folder": cwd, "pid": common.session_pid(),
               "started": old.get("started") or time.time(), "model": data.get("model") or old.get("model")}
+    record["proc_start"] = common.processes_started([record["pid"]]).get(record["pid"], ("", ""))[0]
     top = (git(cwd, "rev-parse", "--show-toplevel") or "").strip()
     if top:
         record.update(root=top, repo=slug(git(top, "config", "--get", "remote.origin.url") or ""),
@@ -437,12 +488,15 @@ def brief(data: dict, force: bool = False) -> str:
     # Only a new session moves files: after a compaction, resume, or fork the session
     # has already read them, and another session in the folder is using them.
     may_move = None
+    others = live_sessions(session_id)
     if source != "startup":
         may_move = f"only a new session moves files, and this is {source or 'a refresh'}"
-    elif top and any(os.path.realpath(r.get("root") or "") == os.path.realpath(top) for r in live_sessions(session_id)):
+    elif top and any(os.path.realpath(r.get("root") or "") == os.path.realpath(top) for r in others):
         may_move = "another session is in this folder"
+    elif any(r.get("unreadable") for r in others):
+        may_move = "a session record could not be read, so one may be in this folder"
     c = checkout(cwd, force, app_branches_in(fleet), may_move)
-    none = f"{Path(cwd).name}: not a git repository." if top or left() > 0 else \
+    none = f"{Path(cwd).name}: not a git repository." if not top and left() > 0 else \
         f"{Path(cwd).name}: git did not answer in time; nothing was read or moved."
     head = checkout_lines(c) if c else [none]
     if common.guards_off():
@@ -451,7 +505,7 @@ def brief(data: dict, force: bool = False) -> str:
     if work:
         work = ["Next:" if fleet else "Current state:"] + work
     compact = source == "compact"
-    sections = [(0, head), (2, session_lines(c, session_id)), (2, leftover_lines()), (3, lease_lines(cwd)),
+    sections = [(0, head), (2, session_lines(c, others)), (2, leftover_lines()), (3, lease_lines(cwd)),
                 (4, usage_line()),
                 (3, model_line(record["model"])), (1, work[:4] if compact else work[:12]),
                 (2, error_lines(session_id))]

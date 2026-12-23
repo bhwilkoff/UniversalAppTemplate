@@ -8,7 +8,8 @@ claude plugin install fleet@universal-app-skills
 
 | Piece | What it does |
 |---|---|
-| Session brief (`SessionStart`) | Fetches, fast-forwards a clean checkout (new sessions only, and only with no other session in the folder), and says who else is here, what is leased, and what is next. `/fleet:brief` runs it again |
+| Session brief (`SessionStart`) | Fetches, fast-forwards a clean checkout (new sessions only, and only with no other session in the folder), and says who else is here (including sessions Claude Code records that started before the plugin), what is leased, and what is next. `/fleet:brief` runs it again |
+| `/fleet:upstream` | Opens a template pull request for a lesson learned in an app, and leaves the app's copy alone |
 | `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs`, `fleet:test-judge` | Agents with a fixed model and effort |
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
