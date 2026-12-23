@@ -34,6 +34,7 @@ on:
       - 'assets/**'
       - 'AppVersion.xcconfig'
       - 'tools/test_version_contract.py'
+      - 'tools/stamp_msix_version.py'
       - 'tools/set_app_identity.py'
       - '.github/workflows/android-build.yml'
   push:
@@ -46,6 +47,7 @@ on:
       - 'assets/**'
       - 'AppVersion.xcconfig'
       - 'tools/test_version_contract.py'
+      - 'tools/stamp_msix_version.py'
       - 'tools/set_app_identity.py'
       - '.github/workflows/android-build.yml'
   workflow_dispatch:
