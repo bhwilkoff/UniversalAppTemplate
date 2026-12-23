@@ -80,9 +80,14 @@ jobs:
       - run: sh tools/check-functions.sh
 
   # No page scrolls sideways at any width, served from this checkout.
+  # One pass over every page takes about half an hour, so four run side by side.
   layout:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -91,4 +96,4 @@ jobs:
       - name: Check every page at every width
         run: |
           python3 -m http.server 8080 >/dev/null 2>&1 &
-          node tools/responsive/check.mjs --base http://localhost:8080 --chrome "$(command -v google-chrome)"
+          node tools/responsive/check.mjs --base http://localhost:8080 --chrome "$(command -v google-chrome)" --shard ${{ matrix.shard }}/4

@@ -46,7 +46,9 @@ const PAGES = [
   '/exchange/#87d5d9378fa2419387a7389a66c3a1bd',
   '/exchange/#188c2c72029741de9680acebc98cc4d5',
   '/404.html'
-].filter((p) => !ONLY || p.includes(ONLY));
+].filter((p) => !ONLY || p.includes(ONLY))
+  // --shard 2/4 takes every fourth page, so CI can run the parts side by side.
+  .filter((p, i) => { const [n, of] = opt('--shard', '1/1').split('/').map(Number); return i % of === n - 1; });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
