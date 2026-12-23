@@ -12,6 +12,8 @@ claude plugin install fleet@universal-app-skills
 | `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs`, `fleet:test-judge` | Agents with a fixed model and effort |
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
+| Wait guard | Denies a wait with no deadline: a loop that sleeps with no counter, clock, or `timeout`; any wait over two hours; and a dev server, `tail -f`, or `gh run watch` that nothing ends. The refusal gives the bounded form |
+| Leftovers, `/fleet:cleanup` | Writes down what each command leaves running, stops exactly that when the agent or session ends, and lists in the brief whatever else seems left. See "What sessions leave running" |
 | Commit guard | In a repository with `tools/testproof.py`, denies a commit whose new tests have no card or cannot fail (the template's `docs/TESTING.md`) |
 | Ship guard, `/fleet:ship` | Denies a store submission or release until the owner has answered "Ship <version>" in the dialog `/fleet:ship` opens. One answer covers that version on every store. That includes `gh workflow run` of a workflow that submits or releases. Builds, TestFlight, Play's test tracks, `git`, and the rest of `gh` are never denied |
 
@@ -29,6 +31,34 @@ Session leases follow `scripts/mac/devlease.py`, the same file as the template's
 **Kill switch:** `touch ~/.humanshaped/fleet/guards-off` in your own terminal turns every guard off; remove the file to turn them on again. Agents are refused when they try to create it.
 
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.
+
+## What sessions leave running
+
+Claude Code stops its own background tasks when it exits. A program a finished command left behind (`server &`) is not one of them, and used to run for days.
+
+**Listed.** A process seems to be a session's when its environment holds the session's `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, when it is in the process group of a command the session ran, or when it is a child of one of those. That is enough to name it, and never enough to stop it.
+
+**Stopped.** Only a process whose number, start time, and group were written down right after the command that left it. Its environment must also name that session. When macOS hides the environment (Chrome does this), the record is the only proof, and Apple's own programs are refused. Services that `launchd` runs are always refused. More than five at once stops nothing. Each signal checks all of this again, and the guards-off switch too. A session file that cannot be read means the session is still open.
+
+Anything in a terminal, an installed app with a window, a shared daemon (adb, Gradle, tmux, databases), Git, and Claude is neither listed nor stopped. What a shared daemon runs is listed only.
+
+**Tests.** `scripts/machine.py` is the only file here that can signal a leftover, and it refuses in any test. The tests use a made-up machine (`tests/fake_machine.py`), so breaking a rule on purpose reaches nothing. `tests/ci_real_stop.py` sends real signals to processes it started, on GitHub's throwaway runners only.
+
+| When | What happens |
+|---|---|
+| A subagent starts | It is told, in three sentences, not to wait idle and to hand back "pending:" |
+| A subagent finishes with something running | It is asked once, with a list. If it finishes again, processes written down as its own are stopped. A background task stays, because Claude Code will tell the agent when it ends |
+| A turn ends with work listed for over an hour | The main session is told which, at 1, 2, 4, and 8 hours |
+| Claude Code exits | A helper waits for it to be gone (30 seconds at most), then stops what it wrote down. `/clear` and `/resume` stop nothing |
+| Claude Code crashed | The next brief lists what is left; `/fleet:cleanup` stops what is proven and names the rest |
+
+`/fleet:cleanup` also removes worktrees under the temporary folders, in this repository and the ones beside it, when they are clean, merged (on the default branch, or the exact head of a merged pull request), not in use, and unchanged for an hour. Branches stay.
+
+**What a hook cannot do.** A hook sees the list of background work when a turn or an agent ends (`background_tasks`: id, type, status, description). The list does not say how long an entry has been there or whether anything behind it is alive, and no hook output can clear an entry. No hook runs while a session sits idle. So the hook counts the hours itself and speaks up at the end of a turn; the main session must then look at the entry and stop it with TaskStop, or the owner with `/tasks`.
+
+To keep something running on purpose after a session, give it to `launchd`. It is then nobody's leftover.
+
+Not seen: a wait inside a Python or Node script, or in a shell script outside the temporary folders.
 
 ## The ship record
 

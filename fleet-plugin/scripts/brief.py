@@ -248,7 +248,7 @@ def checkout_lines(c: dict) -> list[str]:
         lines.append(f"Fast-forwarded {c['moved']} commit(s) to origin/{c['base']}.")
     elif c["updating"]:
         lines.append(f"Still updating: git is bringing in {c['behind']} commit(s) and was left to finish. Read and change "
-                     f"nothing here until it ends: while kill -0 {c['updating']} 2>/dev/null; do sleep 1; done")
+                     f"nothing here until it ends: for i in $(seq 300); do kill -0 {c['updating']} 2>/dev/null || break; sleep 1; done")
         lines.append(f"State below is read from origin/{c['base']}.")
     elif c["cut"]:
         lines.append("Git refused the fast-forward. Check `git status` before doing anything else.")
@@ -302,6 +302,11 @@ def lease_lines(cwd: str) -> list[str]:
     if free:
         lines.append("Free bench devices (yours to lease): " + ", ".join(free))
     return lines
+
+
+def leftover_lines() -> list[str]:
+    out = run([sys.executable, str(Path(__file__).with_name("leftovers.py")), "--brief"], 1.0) if left() > 1 else None
+    return [l for l in (out or "").splitlines() if l.strip()]
 
 
 def usage_line() -> list[str]:
@@ -446,7 +451,8 @@ def brief(data: dict, force: bool = False) -> str:
     if work:
         work = ["Next:" if fleet else "Current state:"] + work
     compact = source == "compact"
-    sections = [(0, head), (2, session_lines(c, session_id)), (3, lease_lines(cwd)), (4, usage_line()),
+    sections = [(0, head), (2, session_lines(c, session_id)), (2, leftover_lines()), (3, lease_lines(cwd)),
+                (4, usage_line()),
                 (3, model_line(record["model"])), (1, work[:4] if compact else work[:12]),
                 (2, error_lines(session_id))]
     if compact:
