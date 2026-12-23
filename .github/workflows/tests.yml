@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: site
       - name: The template branch, which some tests read through git
@@ -22,11 +22,11 @@ jobs:
         working-directory: site
       # The pages built from the template are also tested against its real
       # files (tools/test/sheet-lib.test.mjs looks for this folder).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: UniversalAppTemplate
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Libraries the credential tests sign with
