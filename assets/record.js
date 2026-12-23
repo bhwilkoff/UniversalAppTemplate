@@ -229,20 +229,36 @@
     });
   });
 
+  // Recordings whose last pieces could not be written, by id.
+  var held = {};
+  function problem(text) {
+    var p = $('[data-record-problem]');
+    p.textContent = text;
+    p.hidden = !text;
+  }
+
   function begin(r) {
     rec = r;
     r.memory = r.dir ? null : [];
-    r.queue = Promise.resolve();
     r.piece = 0;
+    problem('');
     r.recorder = new MediaRecorder(r.mixed, { mimeType: r.meta.mime, videoBitsPerSecond: 1500000, audioBitsPerSecond: 128000 });
     r.recorder.ondataavailable = function (e) {
       if (!e.data || !e.data.size) return;
-      r.meta.bytes += e.data.size;
       r.meta.seconds = (Date.now() - r.meta.started) / 1000;
-      if (!r.dir) { r.memory.push(e.data); return; }
-      var name = R.pieceName(++r.piece), meta = Object.assign({}, r.meta);
-      r.queue = r.queue.then(function () { return writeFile(r.dir, name, e.data); }).then(function () { return saveMeta(r.dir, meta); }).catch(function (err) { r.writeError = err; });
+      if (!r.dir) { r.meta.bytes += e.data.size; r.memory.push(e.data); return; }
+      r.keeper.add(e.data);
     };
+    if (r.dir) r.keeper = R.pieceKeeper(function (data) {
+      return writeFile(r.dir, R.pieceName(++r.piece), data);
+    }, function (data) {
+      r.meta.bytes += data.size;
+      // The note about length and size; the pieces matter more than it does.
+      saveMeta(r.dir, r.meta).catch(function () {});
+    }, function (err) {
+      r.meta.partly = true;
+      problem('This computer stopped saving the recording (' + ((err && err.name) || 'no room') + '). It is still recording into this window only. Stop soon, then save it or put it in Drive before closing this window.');
+    });
     r.recorder.onstop = function () { finish(r); };
     r.screen.getVideoTracks()[0].addEventListener('ended', stop);
     r.recorder.start(10000);
@@ -274,7 +290,10 @@
     if (r.meta.recId) db.rpc('finish_room_recording', { recording: r.meta.recId }).then(function () {}, function () {});
     $('[data-stop-notice]').textContent = R.stopNotice() + ' (Say this aloud.)';
     show('done');
-    r.queue.then(function () { return withDuration(r); }).then(function () { return r.dir ? saveMeta(r.dir, r.meta) : null; }).then(function () {
+    (r.keeper ? r.keeper.queue : Promise.resolve()).then(function () { return withDuration(r); }).then(function () {
+      if (r.keeper && r.keeper.held.length) held[r.meta.id] = r.keeper.held;
+      return r.dir ? saveMeta(r.dir, r.meta).catch(function () {}) : null;
+    }).then(function () {
       if (r.dir) return list();
       // Without a place on disk, the one recording stays in memory until saved.
       drawItem({ meta: r.meta, blob: function () { return Promise.resolve(new Blob(r.memory, { type: R.extension(r.meta.mime) === 'mp4' ? 'video/mp4' : 'video/webm' })); } }, true);
@@ -310,7 +329,7 @@
   });
 
   window.addEventListener('beforeunload', function (e) {
-    if (rec) { e.preventDefault(); e.returnValue = ''; }
+    if (rec || Object.keys(held).length) { e.preventDefault(); e.returnValue = ''; }
   });
 
   // ------------------------------------------------------------------
@@ -332,7 +351,12 @@
         box.replaceChildren();
         items.sort(function (a, b) { return b.meta.started - a.meta.started; });
         items.forEach(function (it) {
-          it.blob = function () { return assemble(it.dir, it.meta.mime); };
+          it.blob = function () {
+            return assemble(it.dir, it.meta.mime).then(function (disk) {
+              var rest = held[it.meta.id];
+              return rest ? new Blob([disk].concat(rest), { type: disk.type }) : disk;
+            });
+          };
           it.remove = function () { return top.removeEntry(it.dir.name, { recursive: true }); };
           drawItem(it);
         });
@@ -346,6 +370,9 @@
     var title = R.fileName(m.cohortTitle, m.number, m.started, m.mime, m.schedule, m.roomName);
     li.appendChild(el('p', null, title));
     li.appendChild(el('p', 'small', R.duration(m.seconds) + ', ' + R.size(m.bytes) + (m.stopped ? '' : ', stopped early when the window closed') + (m.driveId ? ', in Drive' : '')));
+    if (m.partly) li.appendChild(el('p', 'small', held[m.id]
+      ? 'Part of this recording is only in this window. Save it or put it in Drive before closing.'
+      : 'This computer ran out of room, so the end of this recording is missing.'));
     var acts = el('div', 'actions'), status = el('p', 'small'), bar = el('progress');
     status.setAttribute('role', 'status'); bar.max = 1; bar.value = 0; bar.hidden = true;
 
