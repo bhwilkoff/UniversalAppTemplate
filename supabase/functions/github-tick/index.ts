@@ -14,9 +14,9 @@
 // a workflow, not a person), which puts the site's discussion helpers
 // beside this file.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createAppAuth } from 'npm:@octokit/auth-app@7';
-import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createAppAuth } from 'npm:@octokit/auth-app@7.2.2';
+import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5.10.0';
 import './discussions-lib.js';
 import './session-thread-lib.js';
 import { callerOk, due, whenLine, ISSUER, AUDIENCE } from './tick.js';

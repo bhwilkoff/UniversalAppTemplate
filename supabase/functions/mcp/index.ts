@@ -22,10 +22,10 @@
 // session, and commits logic.
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
-import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2.0.0';
-import { pipeline } from 'npm:@supabase/middleware@1';
-import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@1';
-import { z } from 'npm:zod@^4.3.6';
+import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { pipeline } from 'npm:@supabase/middleware@1.0.0';
+import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@1.10.0';
+import { z } from 'npm:zod@4.6.7';
 import './cohort-lib.js';
 import './teach-lib.js';
 import './live-lib.js';

@@ -5713,6 +5713,59 @@ def main():
     su.execute("select user_id::text from public.cohort_teachers where cohort_id = %s", (alone,))
     check("by name", su.fetchall() == [(people["dee"],)])
 
+    # Functions and tables that hold learner data and had no test.
+    def refused(cur, sql, args=()):
+        return not attempt(cur, sql, args)
+
+    abe, liv, oto = (str(uuid.uuid4()) for _ in range(3))
+    for uid in (abe, liv, oto):
+        su.execute("reset role")
+        su.execute("insert into auth.users (id, raw_app_meta_data) values (%s, '{}')", (uid,))
+    people.update(abe=abe, liv=liv, oto=oto)
+    su.execute("reset role")
+    su.execute("insert into public.teachers (user_id, can_admin) values (%s, true), (%s, false)", (abe, liv))
+    su.execute("insert into public.cohorts (slug, title, created_by, status) values ('gaps', 'Gaps', %s, 'running') returning id", (liv,))
+    gc = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (gc, liv))
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (gc, oto))
+
+    check("an admin reads a person's record", attempt(as_user("abe"), "select public.admin_person(%s)", (oto,)))
+    for who, cur in (("a learner", as_user("oto")), ("a leader who is no admin", as_user("liv")), ("an admin's agent", as_agent("abe")), ("a visitor", as_user(None))):
+        check(who + " cannot read a person's record", refused(cur, "select public.admin_person(%s)", (oto,)))
+
+    su.execute("reset role")
+    su.execute("insert into public.groups (cohort_id, name, breakout) values (%s, 'B1', true) returning id", (gc,))
+    room = su.fetchone()[0]
+    check("a learner cannot place someone in a room", refused(as_user("oto"), "select public.place_in_breakout(%s, %s)", (room, oto)))
+    check("a leader cannot place a stranger", refused(as_user("liv"), "select public.place_in_breakout(%s, %s)", (room, abe)))
+    check("a leader places a learner", attempt(as_user("liv"), "select public.place_in_breakout(%s, %s)", (room, oto)))
+
+    su.execute("reset role")
+    su.execute("insert into public.surveys (cohort_id, title, questions, sent_at, closes_at) values (%s, 'S', '[{\"id\": \"a\", \"kind\": \"open\", \"prompt\": \"Why?\"}]'::jsonb, now() - interval '9 days', now() - interval '2 days') returning id", (gc,))
+    sv = su.fetchone()[0]
+    check("a learner cannot reopen a survey", refused(as_user("oto"), "select public.reopen_survey(%s)", (sv,)))
+    check("a leader reopens it", attempt(as_user("liv"), "select public.reopen_survey(%s)", (sv,)))
+
+    o = as_user("oto"); o.execute("select * from public.my_calendar_work(%s)", (gc,))
+    check("a learner is given no calendar work", o.fetchall() == [])
+    check("a learner cannot report calendar work done",
+          refused(as_user("oto"), "select public.my_calendar_done(%s, null, null, null)", (str(uuid.uuid4()),)))
+
+    attempt(as_user("oto"), "select public.note_addon_opened()")
+    o = as_user("oto"); o.execute("select user_id::text from public.addon_opens")
+    check("a learner sees only that they opened the add-on", o.fetchall() == [(oto,)])
+    x = as_user("abe"); x.execute("select count(*) from public.addon_opens where user_id = %s", (oto,))
+    check("someone outside the cohort does not", x.fetchall() == [(0,)])
+
+    for fn in ("reminder_open_items", "reminder_leader_items", "reminder_calendar_due"):
+        check("only the server calls " + fn,
+              refused(as_user("liv"), "select * from public.%s()" % fn) and refused(as_user(None), "select * from public.%s()" % fn))
+    check("nobody signed in reads job failures",
+          not attempt(as_user("liv"), "select * from public.job_failures") or last_rows == [])
+    check("a person stops their own reminders", attempt(as_user("oto"), "insert into public.reminder_choices (user_id, stopped) values (%s, true)", (oto,)))
+    x = as_user("liv"); x.execute("select count(*) from public.reminder_choices where user_id = %s", (oto,))
+    check("and nobody else reads it", x.fetchall() == [(0,)])
+
     conn.rollback()
     conn.close()
     failed = [n for n, ok in results if not ok]

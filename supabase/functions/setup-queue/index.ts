@@ -15,7 +15,7 @@
 // Deploy with tools/deploy-setup-queue.sh (verify_jwt off: the caller is a
 // script, not a person), which puts assets/teach-lib.js beside this file.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import './teach-lib.js';
 import { callerAllowed } from '../_shared/google-id.js';
 

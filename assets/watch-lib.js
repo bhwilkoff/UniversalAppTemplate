@@ -5,6 +5,22 @@
   'use strict';
   var LOCKFILES = ['tools/board/package-lock.json', 'tools/credential/package-lock.json'];
   var KEEP_BACKUPS = 8;
+  // Code the site and its functions run that no lockfile lists: browser
+  // libraries (vendored or loaded from a CDN) and the functions' imports.
+  // tools/test/watch-lib.test.mjs holds these to the files that name them.
+  var LOOSE = {
+    'browser libraries': {
+      '@excalidraw/excalidraw': '0.18.1', three: '0.170.0', 'pdfjs-dist': '3.11.174', pyodide: '0.26.4',
+      'qrcode-generator': '1.4.4', '@supabase/supabase-js': '2.117.2'
+    },
+    'function imports': {
+      '@supabase/supabase-js': '2.121.0', postgres: '3.4.11', jose: '5.10.0', zod: '4.6.7', '@octokit/auth-app': '7.2.2',
+      '@modelcontextprotocol/server': '2.6.0', '@supabase/middleware': '1.0.0', '@supabase/server': '1.10.0'
+    }
+  };
+  function looseQueries(set) {
+    return Object.keys(LOOSE[set]).map(function (n) { return { package: { ecosystem: 'npm', name: n }, version: LOOSE[set][n] }; });
+  }
 
   // package-lock.json (v2/v3) to OSV queries: one per installed package.
   function queriesFromLock(lockText) {
@@ -46,7 +62,7 @@
     return mine.slice(0, Math.max(0, mine.length - KEEP_BACKUPS));
   }
 
-  var api = { LOCKFILES: LOCKFILES, KEEP_BACKUPS: KEEP_BACKUPS, queriesFromLock: queriesFromLock, findingsFromOsv: findingsFromOsv, scanIssue: scanIssue, failureIssue: failureIssue, backupName: backupName, backupsToDelete: backupsToDelete };
+  var api = { LOCKFILES: LOCKFILES, LOOSE: LOOSE, looseQueries: looseQueries, KEEP_BACKUPS: KEEP_BACKUPS, queriesFromLock: queriesFromLock, findingsFromOsv: findingsFromOsv, scanIssue: scanIssue, failureIssue: failureIssue, backupName: backupName, backupsToDelete: backupsToDelete };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WatchLib = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
