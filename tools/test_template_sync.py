@@ -81,8 +81,7 @@ except ValueError:
 
 bad = copy.deepcopy(m)
 bad["classes"]["synced"].append({"patterns": [".claude/hooks/**"], "why": "x"})
-check(any(ts.classify(m, p) != "synced" and not ts.is_shared(bad, p) and ts.entry_matches(bad["classes"]["synced"][-1], p) for p in paths),
-      "control: a hook added to synced would be caught as not shared")
+check(synced_guards(bad, guard_paths), "control: a replaced hook added to synced would be caught")
 
 for pat in ("fleet-plugin/**", ".claude/settings.json", ".claude/hooks/*"):
     bad = copy.deepcopy(m)
