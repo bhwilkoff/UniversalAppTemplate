@@ -46,6 +46,49 @@ jobs:
             | tee "$RUNNER_TEMP/tests.txt"
           # A skipped test is not a pass.
           grep -qx 'ℹ skipped 0' "$RUNNER_TEMP/tests.txt" || { echo 'A test was skipped.'; grep -E '﹣|# SKIP' "$RUNNER_TEMP/tests.txt"; exit 1; }
+      - name: Agent instructions stay short and safe
+        run: python3 tools/test_agent_rules.py
+        working-directory: site
       - name: Session recorder loads
         run: npm run check
         working-directory: site/tools/session-recorder
+
+  # Who can read and write what, on a throwaway Postgres with made-up people.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet pgserver==0.1.4 psycopg2-binary
+      - name: Every migration and access rule
+        run: python supabase/tests/test_policies.py
+      - name: A backup of made-up data restores
+        run: python tools/test_restore.py
+
+  # The server functions type-check, and refuse a caller with nothing to show.
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: sh tools/check-functions.sh
+
+  # No page scrolls sideways at any width, served from this checkout.
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check every page at every width
+        run: |
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          node tools/responsive/check.mjs --base http://localhost:8080 --chrome "$(command -v google-chrome)"
