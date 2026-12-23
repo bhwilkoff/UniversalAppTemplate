@@ -114,7 +114,9 @@ starts from your app.
 
 ## Using it for your app
 
-1. Click **Use this template** on GitHub to make your own copy.
+1. Click **Use this template** on GitHub to make your own copy. Once, in
+   the copy, run `python3 tools/new_app.py` to remove what only the
+   template needs.
 2. Open it with the agent you bring. I build with Claude Code, and on
    Google's side the route for now is Antigravity, which may change, or
    Gemini CLI with a paid Gemini API key. I do not recommend OpenAI's

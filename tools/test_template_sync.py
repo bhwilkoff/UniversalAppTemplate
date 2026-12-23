@@ -25,9 +25,11 @@ tracked = set(paths)
 
 check(set(m["classes"]) == set(ts.CLASSES), "the manifest has exactly the three classes")
 
+# Folders a new app removes (tools/new_app.py); in a copy without them there is nothing to match.
+gone = tuple(pat for pat in ("fleet-plugin/**", "docs/research/**") if not (Path(__file__).resolve().parent.parent / pat[:-3]).is_dir())
 for cls in ts.CLASSES:
     for i, e in enumerate(m["classes"][cls]):
-        for pat in e["patterns"]:
+        for pat in [p for p in e["patterns"] if p not in gone]:
             hit = [p for p in paths if ts.glob_regex(pat).match(p) and not any(ts.glob_regex(x).match(p) for x in e.get("exclude", []))]
             check(bool(hit), f"{cls}[{i}] pattern {pat!r} matches a tracked file")
         for pat in e.get("exclude", []):
