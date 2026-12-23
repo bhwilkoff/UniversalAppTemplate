@@ -21,7 +21,8 @@ import sys
 TEMPLATE = "bhwilkoff/UniversalAppTemplate"
 SKILLS = "bhwilkoff/universal-app-skills"
 FLEET = "bhwilkoff/HumanShapedFleet"
-FLEET_WORKFLOWS = ("collect.yml", "weekly.yml")
+# The owner's fleet keeps its digest and sync plan in two files.
+FLEET_WORKFLOWS = ("collect.yml", "digest.yml", "template-sync.yml")
 TAG = "v1"
 SOAK = dt.timedelta(hours=24)
 FAILED = {"failure", "timed_out", "startup_failure"}

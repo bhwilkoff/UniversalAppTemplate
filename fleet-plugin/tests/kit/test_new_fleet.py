@@ -102,7 +102,7 @@ class NewFleet(unittest.TestCase):
 
     # MEASURES (feature): nothing is made until the person says yes, after being told it will be public
     # IF RED (3): stop the release
-    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if not yes:  # nothing is on GitHub yet` -> `if False:`
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if not yes:` -> `if False:`
     def test_nothing_is_created_before_the_yes(self):
         r = self.fleet(*self.APPS)
         self.assertIn("public", r.stdout, r.stdout + r.stderr)
@@ -155,7 +155,7 @@ class NewFleet(unittest.TestCase):
 
     # MEASURES (feature): without the yes, a fleet that already exists changes nothing on the machine either
     # IF RED (3): stop the release
-    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if not yes:  # a fleet that is already there` -> `if False:`
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if yes is not True:` -> `if False:`
     def test_an_existing_fleet_is_not_set_up_without_the_yes(self):
         self.assertEqual(self.fleet(*self.APPS, "--yes").returncode, 0)
         (self.state / "config.json").unlink()

@@ -246,7 +246,7 @@ def create(login: str, apps: list[str], repo: str | None, folder: Path | None, y
     if there is not None and api(f"repos/{repo}/contents/fleet.json") is not None:
         print(f"{repo} is already your fleet. Setting it up here means a checkout at {folder}, the brief "
               f"reading it, the core skills, and its page at {page}.")
-        if not yes:  # a fleet that is already there
+        if yes is not True:
             print("Nothing was changed. Add --yes to set it up.")
             return 2
         publish_pages(repo)
@@ -272,7 +272,7 @@ def create(login: str, apps: list[str], repo: str | None, folder: Path | None, y
     print(f"This makes the public repository {repo} with {', '.join(a['repository'] for a in chosen)}, "
           f"a checkout at {folder}, and a page at {page}.")
     print(PAGE_WARNING)
-    if not yes:  # nothing is on GitHub yet
+    if not yes:
         print("Nothing was created. Add --yes to make it.")
         return 2
     if not written_for(folder, repo):
