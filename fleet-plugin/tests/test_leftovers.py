@@ -105,6 +105,9 @@ class Session(Case):
 
 
 class Proof(Session):
+    # MEASURES (feature): a server an ended session left is stopped, and the same program started by somebody else is not
+    # IF RED (3): hold; the owner's own programs could be stopped, or leftovers never
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `session[1] if session and claude else ""` -> `session[1] if session and claude else os.environ.get("FLEET_ONLY_SESSIONS", "")`
     def test_an_orphan_is_found_and_stopped_after_its_session_is_gone_and_a_twin_is_not(self):
         mine, twin = self.server(), self.server(marks=False, note=False)
         self.end_claude()
@@ -116,11 +119,17 @@ class Proof(Session):
         self.assertTrue(self.gone(mine))
         self.assertTrue(self.alive(twin), "stopped a process nothing ties to a session")
 
+    # MEASURES (function): work of a session that is still open is never stopped by another
+    # IF RED (3): hold; one session would stop another's servers
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `if p and p.start <= started + SLACK:` -> `if False:`
     def test_nothing_of_an_open_session_is_a_leftover(self):
         pid = self.server()
         self.assertNotIn(str(pid), self.clean())
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (function): a browser or system program that hides its environment is still stopped, and only when it was recorded
+    # IF RED (2): hold; overnight browsers would stay
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `if p.group == g and p.claude in (0, claude):` -> `if False:`
     def test_a_program_that_hides_its_environment_is_known_by_the_command_that_left_it(self):
         recorded = self.server(marks=False)
         self.hook("--ran", tool_response={})
@@ -132,6 +141,9 @@ class Proof(Session):
         self.assertTrue(self.gone(recorded))
         self.assertTrue(self.alive(unrecorded))
 
+    # MEASURES (function): a program that was given an old process number is left alone
+    # IF RED (3): hold; an unrelated program could be stopped
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `return isinstance(b, (int, float)) and abs(a - b) <= SLACK` -> `return True`
     def test_a_reused_process_number_is_not_proof(self):
         pid = self.server(marks=False)
         self.hook("--ran", tool_response={})
@@ -143,6 +155,9 @@ class Proof(Session):
         self.assertNotIn(str(pid), self.clean())
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (function): what a leftover started is stopped with it
+    # IF RED (2): fix; half of a dev server would stay
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `todo.append(p.pid)` -> `pass`
     def test_children_of_a_leftover_go_with_it(self):
         note = self.tmp / "child"
         self.run_command(f"{sys.executable} -c 'import subprocess, time; p = subprocess.Popen([\"/usr/bin/env\", \"-i\", "
@@ -157,6 +172,9 @@ class Proof(Session):
         self.assertTrue(self.gone(child))
         self.assertTrue(self.gone(grandchild))
 
+    # MEASURES (function): a program that only mentions a session in its arguments is left alone
+    # IF RED (3): hold; a search or an editor could be stopped
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `env = environment(int(f[0]), line, both.get(f[0]))` -> `env = line + " "`
     def test_marks_in_a_command_line_are_not_marks_in_the_environment(self):
         text = f" CLAUDE_CODE_SESSION_ID={self.id} CLAUDE_PID={self.claude.pid} "
         pid = self.orphan([sys.executable, "-c", SERVER, text])
@@ -164,6 +182,9 @@ class Proof(Session):
         self.assertNotIn(str(pid), self.clean())
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (function): a program in a terminal is never stopped, even when a session opened the terminal
+    # IF RED (3): hold; the owner's terminal work could be stopped
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `p.tty not in ("?", "??", "-") or` -> ``
     def test_a_program_in_a_terminal_is_the_owners(self):
         main, side = pty.openpty()
         self.addCleanup(os.close, main)
@@ -174,6 +195,9 @@ class Proof(Session):
         self.assertNotIn(str(pid), self.clean())
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (function): a daemon other sessions share, such as adb, is never stopped
+    # IF RED (3): hold; device work in other sessions would break
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `name(p) in DAEMONS or` -> ``
     def test_a_shared_daemon_stays_and_so_does_what_it_runs(self):
         pid = self.run_command("exec -a adb /bin/sleep 300")
         self.hook("--ran", tool_response={})
@@ -181,6 +205,9 @@ class Proof(Session):
         self.assertNotIn(str(pid), self.clean())
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (function): a session moved to the background keeps its servers
+    # IF RED (3): hold; moved sessions would lose running work
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `rec.get(key) == o.session` -> `False`
     def test_a_session_carried_on_by_another_process_is_open(self):
         pid = self.server()
         self.end_claude()
@@ -195,6 +222,9 @@ class Proof(Session):
                 path.unlink()
         self.assertIn(str(pid), self.list())
 
+    # MEASURES (function): leftovers are found even after Claude Code's old process number is used again
+    # IF RED (1): fix with the next change to leftovers.py
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `if p and p.start <= started + SLACK:` -> `if p:`
     def test_a_newer_process_with_claudes_old_number_is_not_the_session(self):
         # `claude` stands for an unrelated program that was given the number Claude Code used to have:
         # it is alive, and younger than the server the old session left.
@@ -220,6 +250,9 @@ class Proof(Session):
         import leftovers
         return leftovers.processes()[pid].start
 
+    # MEASURES (function): every command still runs, silently, when the record of shells is missing
+    # IF RED (3): hold; every Bash call in every session would fail or complain
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `2>/dev/null || true\n` -> `\n`
     def test_the_note_each_shell_makes_never_breaks_a_command(self):
         line = self.env_file.read_text()
         shutil.rmtree(self.state / "started")
@@ -233,6 +266,9 @@ class Endings(Session):
         out = self.hook("--agent-stop", agent_id=agent, stop_hook_active=again, background_tasks=list(tasks))
         return json.loads(out)["reason"] if out.strip() else None
 
+    # MEASURES (feature): an agent that finishes is asked about what it left, then only its own is stopped
+    # IF RED (2): hold; servers would outlive agents, or one agent would stop another's
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `stop(loose)` -> `pass`
     def test_an_agent_is_asked_once_and_then_what_it_left_is_stopped(self):
         mine = self.server()
         self.hook("--ran", agent_id="a1", tool_response={})
@@ -247,6 +283,9 @@ class Endings(Session):
         self.assertTrue(self.gone(mine))
         self.assertTrue(self.alive(other), "stopped another agent's process")
 
+    # MEASURES (function): an agent still waiting for its tests keeps the server they use
+    # IF RED (2): hold; test runs would fail half way
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `elif not tasks:` -> `elif True:`
     def test_an_agent_with_a_background_task_is_asked_and_what_the_task_may_need_stays(self):
         task = {"id": "b1", "type": "shell", "status": "running", "description": "Ear Drama checks"}
         server = self.server()
@@ -257,9 +296,15 @@ class Endings(Session):
         self.assertIsNone(self.agent_stop("a1", again=True, tasks=[task]))
         self.assertTrue(self.alive(server))
 
+    # MEASURES (function): an agent that left nothing finishes at once
+    # IF RED (2): hold; every agent would be asked about other people's tasks
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `t.get("agent") == agent and i in running]` -> `i in running] or list(running.values())`
     def test_an_agent_that_left_nothing_is_not_held(self):
         self.assertIsNone(self.agent_stop("a1", tasks=[{"id": "x", "type": "shell"}]))
 
+    # MEASURES (feature): every agent is told to hand back what is pending instead of waiting
+    # IF RED (2): fix; agents would sit waiting for hours again
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `"is not in by then, stop what you started and hand back what you have, with a line that begins \"pending:\" and "` -> `"is not in by then, wait. "`
     def test_every_agent_is_told_not_to_wait_idle(self):
         said = json.loads(self.hook("--agent-start", agent_id="a1"))["hookSpecificOutput"]
         self.assertEqual(said["hookEventName"], "SubagentStart")
@@ -267,6 +312,9 @@ class Endings(Session):
         for path in (PLUGIN / "agents").glob("*.md"):
             self.assertIn("pending:", path.read_text(), path.name)
 
+    # MEASURES (feature): what a session left is stopped after it exits, and not before
+    # IF RED (2): hold; servers would run for days again, or stop too early
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `while common.pid_alive(claude):` -> `while False:`
     def test_when_claude_code_exits_what_it_left_is_stopped(self):
         pid = self.server()
         self.hook("--end", reason="prompt_input_exit")
@@ -275,6 +323,9 @@ class Endings(Session):
         self.end_claude()
         self.assertTrue(self.gone(pid, within=15))
 
+    # MEASURES (function): /clear and /resume leave running work alone
+    # IF RED (3): hold; clearing a conversation would stop the owner's servers
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `if data.get("reason") in ("clear", "resume"):` -> `if False:`
     def test_clear_stops_nothing(self):
         pid = self.server()
         self.hook("--end", reason="clear")
@@ -282,6 +333,9 @@ class Endings(Session):
         time.sleep(6)
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (function): the owner's off switch turns all of this off
+    # IF RED (3): hold; the owner could not turn it off
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `lambda data: None if common.guards_off() else HOOKS[mode](data)` -> `lambda data: HOOKS[mode](data)`
     def test_the_kill_switch_stops_nothing_and_asks_nothing(self):
         pid = self.server()
         self.hook("--ran", agent_id="a1", tool_response={})
@@ -292,6 +346,9 @@ class Endings(Session):
         self.assertIn("off", self.clean())
         self.assertTrue(self.alive(pid))
 
+    # MEASURES (feature): an agent listed as waiting for four hours is named, without nagging every turn
+    # IF RED (2): hold; the four-hour wait of December 22 would go unseen again
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `rec["next"] = 2 * (now - rec["since"])` -> `pass`
     def test_work_listed_for_hours_is_named_once_and_again_after_twice_as_long(self):
         agent = {"id": "a9", "type": "subagent", "status": "running", "description": "Ear Drama checks, tests, Duo script"}
         turn = lambda: self.hook("--turn", background_tasks=[agent])
@@ -310,6 +367,9 @@ class Endings(Session):
         age(8.5)
         self.assertNotEqual(turn(), "")
 
+    # MEASURES (function): a broken hook call is reported and never blocks a session
+    # IF RED (3): hold; a bad input could stop every session
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `common.run_guard("leftovers",` -> `(lambda n, f: sys.exit(0))("leftovers",`
     def test_broken_input_stops_nothing(self):
         for mode in ("--start", "--ran", "--agent-stop", "--turn", "--end"):
             self.assertEqual(self.script("leftovers.py", "[]", mode), "")
@@ -320,6 +380,9 @@ class Today(Session):
     """December 22, 2026: servers running five and nine days after their sessions, a wrangler with
     children of its own, and a headless browser left overnight."""
 
+    # MEASURES (feature): the next session is told what a crash left running, and cleanup stops all of it
+    # IF RED (2): hold; December 22 would repeat
+    # SEEN RED: fleet-plugin/scripts/brief.py: `(2, leftover_lines()),` -> ``
     def test_the_brief_names_them_and_cleanup_stops_them(self):
         web = self.tmp / "devserve.py"
         web.write_text(SERVER)
@@ -392,6 +455,9 @@ class Worktrees(Case):
     def clean(self, mode="--clean"):
         return self.script("leftovers.py", "", mode, cwd=self.main)
 
+    # MEASURES (feature): a finished temporary worktree is removed and its branch is kept
+    # IF RED (2): fix; dozens would pile up again
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `REBUILT & set(r[3:]` -> `set() & set(r[3:]`
     def test_a_clean_merged_one_goes_and_its_branch_stays(self):
         path = self.tree("done")
         (path / "node_modules").mkdir()
@@ -403,6 +469,9 @@ class Worktrees(Case):
         self.assertFalse(path.exists())
         self.assertIn("done", self.git("branch", "--list", "done"))
 
+    # MEASURES (function): commits added after a merge are never thrown away
+    # IF RED (3): hold; work would be lost
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `pr["headRefOid"] == tree["head"]` -> `True`
     def test_a_squash_merged_one_goes_only_at_the_exact_commit_that_was_merged(self):
         path = self.tree("squashed", commit=True)
         self.age(path)
@@ -413,6 +482,9 @@ class Worktrees(Case):
         self.clean()
         self.assertFalse(path.exists())
 
+    # MEASURES (function): uncommitted, ignored, and unmerged work is kept, and the owner is told why
+    # IF RED (3): hold; work would be lost
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `return None if merged(tree) else "not merged"` -> `return None`
     def test_work_that_is_nowhere_else_is_never_removed(self):
         edited, new, ignored, unpushed = (self.tree(n) for n in ("edited", "new", "ignored", "unpushed"))
         (edited / ".gitignore").write_text("changed\n")
@@ -430,6 +502,9 @@ class Worktrees(Case):
                     "not merged: app/unpushed"):
             self.assertIn(why, out)
 
+    # MEASURES (function): a worktree somebody is using or has just made is kept
+    # IF RED (3): hold; a working agent would lose its folder
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `if time.time() - max(touched) < IDLE:` -> `if False:`
     def test_one_in_use_or_just_made_or_outside_the_temporary_folders_stays(self):
         used, fresh, outside = self.tree("used"), self.tree("fresh"), self.tree("outside", where=self.tmp / "repos")
         self.age(used)
@@ -445,6 +520,9 @@ class Worktrees(Case):
 
 
 class Wiring(unittest.TestCase):
+    # MEASURES (function): each part runs at the moment it is for
+    # IF RED (2): hold; the part would silently never run
+    # SEEN RED: fleet-plugin/hooks/hooks.json: `"--turn"` -> `"--turned"`
     def test_every_part_is_connected_to_its_event(self):
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]
         found = {(event, h["args"][0].split("/")[-1], *h["args"][1:]) for event, groups in hooks.items()
