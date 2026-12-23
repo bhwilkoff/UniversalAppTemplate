@@ -18,7 +18,9 @@ KEEP = 400
 
 def repository():
     root = Path(os.environ.get("FLEET_ROOT") or Path(__file__).resolve().parents[2])
-    return json.loads((root / "fleet.json").read_text()).get("fleet_repository")
+    fleet = json.loads((root / "fleet.json").read_text())
+    # A percentage goes into a public repository only when the fleet says so.
+    return fleet.get("fleet_repository") if fleet.get("publish_usage") is True else None
 
 
 def worth_publishing(last, new):

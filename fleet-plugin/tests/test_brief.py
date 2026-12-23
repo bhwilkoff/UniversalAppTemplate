@@ -284,38 +284,63 @@ class Contents(Repo):
 
 
 class FleetCheckout(Repo):
-    """With a fleet checkout configured, the next-work lines are live.py's."""
+    """With a fleet checkout configured, the next-work lines are the kit's live.py's."""
 
-    def test_next_work_comes_from_live_py_at_the_fetched_ref(self):
-        tools = self.tmp / "fleet" / "tools"
-        tools.mkdir(parents=True)
-        (self.tmp / "fleet" / "fleet.json").write_text(json.dumps(
-            {"apps": [{"id": "demo", "repository": "o/demo", "branch": "main", "local_dir": "work"}]}))
-        (tools / "live.py").write_text("import sys\nprint('- ARGS ' + ' '.join(sys.argv[1:]))\n")
-        self.config(fleet_checkout=str(self.tmp / "fleet"))
-        self.git("remote", "set-url", "--push", "origin", str(self.remote), cwd=self.work)
-        self.git("config", f"url.{self.remote}.insteadOf", "https://github.com/o/demo.git", cwd=self.work)
-        self.git("remote", "set-url", "origin", "https://github.com/o/demo.git", cwd=self.work)
-        out = self.brief()
-        self.assertIn("Next:", out)
-        self.assertIn("--app demo", out)
-        self.assertIn("--ref HEAD", out)
-
-    @unittest.skipUnless(os.environ.get("FLEET_CHECKOUT"), "set FLEET_CHECKOUT to the fleet repository")
-    def test_with_the_real_live_py_the_first_next_line_is_the_new_commits(self):
-        import shutil
-        fleet = self.tmp / "fleet"
-        shutil.copytree(Path(os.environ["FLEET_CHECKOUT"]) / "tools", fleet / "tools")
-        (fleet / "fleet.json").write_text(json.dumps(
-            {"apps": [{"id": "demo", "name": "Demo", "repository": "o/demo", "branch": "main", "local_dir": "work"}]}))
-        self.config(fleet_checkout=str(fleet))
-        self.git("config", f"url.{self.remote}.insteadOf", "https://github.com/o/demo.git", cwd=self.work)
-        self.git("remote", "set-url", "origin", "https://github.com/o/demo.git", cwd=self.work)
+    def fleet(self, folder, **more):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "fleet.json").write_text(json.dumps({"template": "someone/template", "apps": [
+            {"id": "demo", "name": "Demo App", "repository": "o/demo", "branch": "main", "local_dir": "work"}], **more}))
         self.env["FLEET_GITHUB_API"] = "http://127.0.0.1:9"
         self.env["GH_TOKEN"] = "unused"
+
+    def point_at_demo(self):
+        self.git("config", f"url.{self.remote}.insteadOf", "https://github.com/o/demo.git", cwd=self.work)
+        self.git("remote", "set-url", "origin", "https://github.com/o/demo.git", cwd=self.work)
+
+    # MEASURES (feature): a session in an app of the fleet opens with that app's newest next item
+    # IF RED (2): hold the merge; every session would start from old or no work
+    # SEEN RED: fleet-plugin/scripts/brief.py: `env={**os.environ, "FLEET_ROOT": str(fleet)}` -> `env=None`
+    def test_the_first_next_line_is_the_new_commits(self):
+        self.fleet(self.tmp / "fleet")
+        self.config(fleet_checkout=str(self.tmp / "fleet"))
+        self.point_at_demo()
         self.advance()
         lines = self.brief().splitlines()
         self.assertTrue(lines[lines.index("Next:") + 1].startswith("- New item from the remote."), lines)
+
+    # MEASURES (feature): a session in someone's own fleet repository opens with their apps
+    # IF RED (2): hold the merge
+    # SEEN RED: fleet-plugin/scripts/brief.py: `elif is_fleet(c["root"]):` -> `elif here.endswith("/humanshapedfleet"):`
+    def test_a_fleet_repository_of_any_name_lists_its_apps(self):
+        app = self.tmp / "work"
+        mine = self.tmp / "my-fleet"
+        self.git("clone", "-q", str(self.remote), str(mine), cwd=self.tmp)
+        self.fleet(mine)
+        self.config(fleet_checkout=str(mine))
+        self.assertTrue(app.is_dir())
+        out = self.script("brief.py", {"session_id": "s1", "cwd": str(mine), "source": "startup",
+                                       "model": "claude-sonnet-5-6", "hook_event_name": "SessionStart"})
+        self.assertIn("Demo App", out)
+
+    # MEASURES (function): on a machine that names no fleet, nothing about a fleet is printed
+    # IF RED (2): fix before merging; a stranger would be told about work that is not theirs to run
+    # SEEN RED: fleet-plugin/scripts/brief.py: `if not fleet:` -> `if False:`
+    def test_with_no_config_nothing_about_a_fleet_is_printed(self):
+        self.fleet(self.work)
+        self.point_at_demo()
+        out = self.brief()
+        self.assertNotIn("Demo App", out)
+        self.assertNotIn("Next:", out)
+        self.assertNotIn("brief failed", out)
+
+    # MEASURES (feature): times in the brief are in the time zone of the machine reading them
+    # IF RED (1): fix when the brief is next touched
+    # SEEN RED: fleet-plugin/scripts/brief.py: `when = dt.datetime.fromtimestamp(t)` -> `when = dt.datetime.fromtimestamp(t, dt.timezone.utc)`
+    def test_the_clock_is_the_machines_own(self):
+        r = subprocess.run([sys.executable, "-c",
+                            f"import sys; sys.path.insert(0, {str(PLUGIN / 'scripts')!r}); import brief; print(brief.clock(0, 1))"],
+                           env={**self.env, "TZ": "Asia/Tokyo"}, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.stdout.strip(), "9:00 AM", r.stderr)
 
 
 class ClaudesOwnRecords(Repo):

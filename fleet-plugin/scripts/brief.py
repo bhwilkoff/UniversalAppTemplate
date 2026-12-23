@@ -7,9 +7,10 @@ fast-forward a clean checkout of the default branch, and print at most 40 lines 
 2,500 characters (8 lines after a compaction). --end removes the registry entry,
 --model records a model switch, --refresh fetches again whatever the age.
 
-The next-work lines come from the fleet checkout's tools/live.py (path in
-~/.humanshaped/fleet/config.json), the one reader of state files. Without it the
-brief prints the state file's current-state section and nothing about a fleet.
+The next-work lines come from kit/tools/live.py, the one reader of state files,
+run on the fleet checkout named in ~/.humanshaped/fleet/config.json: a folder
+with a fleet.json. Without one the brief prints the state file's current-state
+section and nothing about a fleet.
 """
 from __future__ import annotations
 
@@ -23,22 +24,21 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 
 BUDGET, FETCH_LIMIT, FETCH_AGE = 4.0, 3.0, 300
 MAX_LINES, COMPACT_LINES, MAX_CHARS = 40, 8, 2500
-MOUNTAIN = ZoneInfo("America/Denver")
+LIVE = Path(__file__).resolve().parent.parent / "kit" / "tools" / "live.py"
 STATE_FILES = ("SCRATCHPAD.md", "AUTONOMOUS_PROGRESS.md")
 TEMPLATE = "bhwilkoff/universalapptemplate"
 
 
 def clock(t: float, now: float | None = None) -> str:
-    when = dt.datetime.fromtimestamp(t, MOUNTAIN)
+    when = dt.datetime.fromtimestamp(t)        # this machine's own time zone
     text = when.strftime("%I:%M %p").lstrip("0")
-    return text if when.date() == dt.datetime.fromtimestamp(now or time.time(), MOUNTAIN).date() \
+    return text if when.date() == dt.datetime.fromtimestamp(now or time.time()).date() \
         else f"{when.strftime('%a %b')} {when.day}, {text}"
 
 
@@ -399,7 +399,16 @@ def fleet_checkout() -> Path | None:
         common.log_error("brief", f"config.json: {err}")
         return None
     p = Path(path).expanduser() if path else None
-    return p if p and (p / "tools" / "live.py").is_file() else None
+    return p if p and (p / "fleet.json").is_file() else None
+
+
+def is_fleet(root: Path) -> bool:
+    """A fleet repository is one whose fleet.json lists apps and the template they came from."""
+    try:
+        found = common.read_json(root / "fleet.json", {}) or {}
+    except (OSError, ValueError):
+        return False
+    return isinstance(found, dict) and "apps" in found and "template" in found
 
 
 def app_branches_in(fleet: Path | None):
@@ -440,15 +449,15 @@ def work_lines(c: dict | None, fleet: Path | None) -> list[str]:
     mine = [a for a in manifest.get("apps", []) if a.get("repository", "").lower() == here and here]
     app = next((a for a in mine if a.get("branch") == c["base"]), None) or next(
         (a for a in mine if a.get("local_dir") == c["name"]), None) or (mine[0] if mine else None)
-    args = [sys.executable, str(fleet / "tools" / "live.py")]
+    args = [sys.executable, str(LIVE)]
     if app:
         args += ["--app", app["id"], "--dir", str(c["root"]), "--ref", c["ref"]]
-    elif here.endswith("/humanshapedfleet"):
+    elif is_fleet(c["root"]):
         args += ["--all"]
     else:
         return current_state(c["root"], c["ref"], template)
     args += ["--brief", "--budget", f"{max(left() - 0.3, 0):.2f}"] + ([] if c["online"] else ["--offline"])
-    out = run(args, left())
+    out = run(args, left(), env={**os.environ, "FLEET_ROOT": str(fleet)})
     if out is None:
         common.log_error("brief", "live.py failed or ran out of time")
         return current_state(c["root"], c["ref"], template)
