@@ -17,7 +17,10 @@ Run: python3 tools/test_version_contract.py   (exit 0 = pass; a repo with no
 android/ module passes with a note)
 """
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +37,21 @@ xc = (ROOT / "AppVersion.xcconfig").read_text()
 m = re.search(r"^MARKETING_VERSION\s*=\s*(\S+)", xc, re.M)
 check(m is not None, "AppVersion.xcconfig declares MARKETING_VERSION")
 marketing = m.group(1) if m else ""
+
+# The Windows stamp must find a RENAMED app folder by itself: a named default is
+# overwritten by the next template sync, and the Store build then fails.
+with tempfile.TemporaryDirectory() as tmp:
+    app = Path(tmp) / "windows" / "Renamed.App"
+    app.mkdir(parents=True)
+    (Path(tmp) / "tools").mkdir()
+    shutil.copy(ROOT / "tools/stamp_msix_version.py", Path(tmp) / "tools")
+    (Path(tmp) / "AppVersion.xcconfig").write_text("MARKETING_VERSION = 2.3.4\n")
+    (app / "AppxManifest.xml").write_text('<Identity Version="1.0.0.0"/>')
+    (app / "Renamed.App.csproj").write_text("<Version>1.0.0</Version>")
+    run = subprocess.run([sys.executable, str(Path(tmp) / "tools/stamp_msix_version.py")],
+                         capture_output=True, text=True)
+    check(run.returncode == 0 and "2.3.4.0" in (app / "AppxManifest.xml").read_text(),
+          "the MSIX stamp finds a renamed Windows app folder", run.stderr.strip()[-200:])
 
 gradle_file = ROOT / "android/app/build.gradle.kts"
 if not gradle_file.exists():
