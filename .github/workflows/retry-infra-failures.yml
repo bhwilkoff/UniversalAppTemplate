@@ -2,6 +2,11 @@ name: Retry infrastructure failures
 
 # On for every app with workflows: GitHub sometimes never starts a job, on any trigger.
 on:
+  # As soon as a Mac build fails: GitHub runs the cron below hours apart, not every 30 minutes.
+  # A new workflow that uses a Mac goes in this list (tools/test_retry_infra_failures.py checks).
+  workflow_run:
+    workflows: ["Apple tests", "App Store build (cloud)", "Fleet plugin"]
+    types: [completed]
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
@@ -20,12 +25,15 @@ permissions:
   actions: write   # rerun-failed-jobs
 
 concurrency:
-  group: "retry-infra-failures"
+  # One per failed run, so a run being waited on never holds up another, or the sweep.
+  group: retry-infra-failures-${{ github.event.workflow_run.id || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
   sweep:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure'
     uses: ./.github/workflows/reusable-retry-infra-failures.yml
     with:
       lookback_hours: ${{ github.event.inputs.lookback_hours || '12' }}
       dry_run: ${{ github.event.inputs.dry_run || '0' }}
+      run_id: ${{ format('{0}', github.event.workflow_run.id) }}
