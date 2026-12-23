@@ -13,7 +13,7 @@ claude plugin install fleet@universal-app-skills
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
 | Wait guard | Denies a wait with no deadline: a loop that sleeps with no counter, clock, or `timeout`; any wait over two hours; and a dev server, `tail -f`, or `gh run watch` that nothing ends. The refusal gives the bounded form |
-| Leftovers, `/fleet:cleanup` | Knows what each session started, stops it when the agent or session ends, and lists in the brief what a crash left. See "What sessions leave running" |
+| Leftovers, `/fleet:cleanup` | Writes down what each command leaves running, stops exactly that when the agent or session ends, and lists in the brief whatever else seems left. See "What sessions leave running" |
 | Commit guard | In a repository with `tools/testproof.py`, denies a commit whose new tests have no card or cannot fail (the template's `docs/TESTING.md`) |
 | Ship guard, `/fleet:ship` | Denies a store submission or release until the owner has answered "Ship <version>" in the dialog `/fleet:ship` opens. One answer covers that version on every store. That includes `gh workflow run` of a workflow that submits or releases. Builds, TestFlight, Play's test tracks, `git`, and the rest of `gh` are never denied |
 
@@ -36,17 +36,21 @@ Guards can only deny or add context. A guard that crashes allows the call, logs 
 
 Claude Code stops its own background tasks when it exits. A program a finished command left behind (`server &`) is not one of them, and used to run for days.
 
-**Proof.** A process is a session's only if its environment holds the session's `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, if it was recorded in the process group of a command the session ran, or if it is a child of one of those. The start time must still match. Anything in a terminal, an installed app with a window, a shared daemon (adb, Gradle, tmux, databases), Git, Claude, and whatever was started from one of them is never touched.
+**Listed.** A process seems to be a session's when its environment holds the session's `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, when it is in the process group of a command the session ran, or when it is a child of one of those. That is enough to name it, and never enough to stop it.
 
-A second check right before the signal shares nothing with the proof: it refuses macOS's own services and programs, and stops nothing at all when more than 40 processes are named. The tests can signal only processes they started (`FLEET_MAY_STOP`), so breaking a rule on purpose is safe on a Mac in use.
+**Stopped.** Only a process whose number, start time, and group were written down right after the command that left it. Its environment must also name that session. When macOS hides the environment (Chrome does this), the record is the only proof, and Apple's own programs are refused. Services that `launchd` runs are always refused. More than five at once stops nothing. Each signal checks all of this again, and the guards-off switch too. A session file that cannot be read means the session is still open.
+
+Anything in a terminal, an installed app with a window, a shared daemon (adb, Gradle, tmux, databases), Git, and Claude is neither listed nor stopped. What a shared daemon runs is listed only.
+
+**Tests.** `scripts/machine.py` is the only file here that can signal a leftover, and it refuses in any test. The tests use a made-up machine (`tests/fake_machine.py`), so breaking a rule on purpose reaches nothing. `tests/ci_real_stop.py` sends real signals to processes it started, on GitHub's throwaway runners only.
 
 | When | What happens |
 |---|---|
 | A subagent starts | It is told, in three sentences, not to wait idle and to hand back "pending:" |
-| A subagent finishes with something running | It is asked once, with a list. If it finishes again, processes nobody tracks are stopped. A background task stays, because Claude Code will tell the agent when it ends |
+| A subagent finishes with something running | It is asked once, with a list. If it finishes again, processes written down as its own are stopped. A background task stays, because Claude Code will tell the agent when it ends |
 | A turn ends with work listed for over an hour | The main session is told which, at 1, 2, 4, and 8 hours |
-| Claude Code exits | A helper waits for it to be gone (30 seconds at most), then stops what it left. `/clear` and `/resume` stop nothing |
-| Claude Code crashed | The next brief lists what is left; `/fleet:cleanup` stops it |
+| Claude Code exits | A helper waits for it to be gone (30 seconds at most), then stops what it wrote down. `/clear` and `/resume` stop nothing |
+| Claude Code crashed | The next brief lists what is left; `/fleet:cleanup` stops what is proven and names the rest |
 
 `/fleet:cleanup` also removes worktrees under the temporary folders, in this repository and the ones beside it, when they are clean, merged (on the default branch, or the exact head of a merged pull request), not in use, and unchanged for an hour. Branches stay.
 

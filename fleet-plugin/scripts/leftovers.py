@@ -1,28 +1,30 @@
 #!/usr/bin/env python3
-"""What sessions leave running: proven, listed, and stopped.
+"""What sessions leave running: listed when it seems so, stopped only when it is certain.
 
 Claude Code stops its own background tasks when it exits. It does not stop a program that a
 finished command left behind (`server &`): that one belongs to nobody and runs for days.
 
-A process counts as a session's only on one of these proofs, and only while its start time
-still matches (a process number alone is reused):
+LISTED (`owned`): a process seems to be a session's when its environment holds the
+CLAUDE_CODE_SESSION_ID and CLAUDE_PID that Claude Code gives every command, when it is in the
+process group of a command the session ran, or when it is a child of one of those.
 
-  1. its environment holds the CLAUDE_CODE_SESSION_ID and CLAUDE_PID that Claude Code gives
-     every command it runs, which stay when the parent is gone;
-  2. it was recorded in the process group of a command this session ran (macOS hides the
-     environment of its own programs and of Chrome, so --start has each shell note its own
-     number, and --ran records what is left in that group right after the command);
-  3. it is a child of one of those.
+STOPPED (`proven`): only a process whose number, start time, and group were written down right
+after the command that left it, by the session that ran it. Then a second, separate proof: its
+environment names that session too. macOS hides the environment of some programs, Chrome among
+them; those need the record, and must not be Apple's own. launchd's services never qualify.
+More than MOST at once stops nothing, and each signal checks everything again, guards-off too.
 
-Never touched, whatever the proof: anything in a terminal, an installed app with a window, a
-shared daemon, Git, Claude itself, and anything started from one of those (see `kept`).
+Neither listed nor stopped: anything in a terminal, an installed app with a window, a shared
+daemon, Git, and Claude itself (see `theirs`). What a shared daemon runs is listed, never stopped.
+
+Every process is read and signalled through MACHINE (machine.py), which the tests replace.
 
   --start        SessionStart: have each shell note its process number
   --ran          PostToolUse and PostToolUseFailure, Bash: record what the command left, and which agent ran it
   --agent-start  SubagentStart: one line on waiting
-  --agent-stop   SubagentStop: ask once about what it left; then stop what nobody tracks
+  --agent-stop   SubagentStop: ask once about what it left; then stop what is proven to be its own
   --turn         Stop: name background work that has been listed for over an hour
-  --end          SessionEnd: when Claude Code has really exited, stop what it left
+  --end          SessionEnd: when Claude Code has really exited, stop what it is proven to have left
   --list, --clean   what /fleet:cleanup runs
   --brief        the session brief's one line
 """
@@ -42,10 +44,14 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import machine  # noqa: E402
+
+MACHINE = machine.Machine()      # the tests put their own here
 
 SLACK = 2                     # seconds; `ps` gives start times to the second
 EXIT_WAIT, SETTLE = 30, 4     # how long --end waits for Claude Code to go, and for a hand-over
 STALE = float(os.environ.get("FLEET_STALE_SECONDS") or 3600)                  # a background task listed this long is worth a look
+MOST = 5                      # more proven at once means a rule is wrong, not that much was left
 IDLE = 3600                   # a worktree changed more recently than this is in use
 MARK = re.compile(r" CLAUDE_CODE_SESSION_ID=([0-9a-zA-Z-]{8,64})(?= |$)")
 OWNER = re.compile(r" CLAUDE_PID=(\d+)(?= |$)")
@@ -56,6 +62,7 @@ DAEMONS = {"claude", "adb", "sdb", "tmux", "screen", "zellij", "mosh-server", "s
            "sccache", "ccache", "buildkitd", "XCBBuildService", "SourceKitService", "sourcekit-lsp", "postgres",
            "mysqld", "redis-server", "mongod", "ollama", "Simulator", "launchd", "login", "sshd", "sudo"}
 DAEMON_LINE = re.compile(r"GradleDaemon|KotlinCompileDaemon|kotlin-daemon|org\.gradle\.launcher\.daemon|fsmonitor--daemon")
+PLATFORM = ("/System/", "/usr/", "/bin/", "/sbin/", "/Library/")
 APPS = ("/Applications/", "/System/", str(Path.home() / "Applications") + "/")
 REBUILT = {"node_modules", "__pycache__", ".build", "build", "dist", "DerivedData", ".gradle", ".DS_Store", ".venv",
            ".pytest_cache", ".wrangler", ".next", "xcuserdata", ".swiftpm"}
@@ -70,34 +77,28 @@ class Proc(NamedTuple):
     line: str                 # its command line, never its environment
     session: str              # from its environment, or ""
     claude: int               # from its environment, or 0
+    hidden: bool              # its environment cannot be read
 
 
 # -------------------------------------------------------------------- reading processes
 
-def ps(columns: str, *flags) -> list[str]:
-    return subprocess.run(["ps", "-axww", *flags, "-o", columns], capture_output=True, text=True, errors="replace",
-                          timeout=3, env={**os.environ, "LC_ALL": "C", "TZ": "UTC"}).stdout.splitlines()
-
-
-def environment(pid: int, line: str, both: str | None) -> str:
-    """" NAME=value NAME=value" for one process, or "" when it cannot be read."""
-    if sys.platform == "darwin":        # `ps -E` prints the command line, then the environment
-        return both[len(line):] if both and both.startswith(line) else ""
-    try:
-        return " " + Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").replace("\0", " ")
-    except OSError:
-        return ""
+def environment(pid: int, line: str, both: str | None) -> str | None:
+    """" NAME=value NAME=value" for one process, or None when it cannot be read."""
+    if not MACHINE.mac:
+        return MACHINE.environ(pid)
+    # `ps -E` prints the command line, then the environment, or nothing more when macOS hides it.
+    return both[len(line):] if both and both.startswith(line) and len(both) > len(line) else None
 
 
 def processes() -> dict[int, Proc]:
     """This user's processes."""
     both = {}
-    if sys.platform == "darwin":
-        for row in ps("pid=,command=", "-E"):
+    if MACHINE.mac:
+        for row in MACHINE.ps("pid=,command=", "-E"):
             pid, _, rest = row.strip().partition(" ")
             both[pid] = rest.strip()
     out = {}
-    for row in ps("pid=,ppid=,pgid=,uid=,tty=,lstart=,command="):
+    for row in MACHINE.ps("pid=,ppid=,pgid=,uid=,tty=,lstart=,command="):
         f = row.split(None, 10)
         if len(f) < 11 or f[3] != str(os.getuid()):
             continue
@@ -107,9 +108,10 @@ def processes() -> dict[int, Proc]:
             continue
         line = f[10].strip()
         env = environment(int(f[0]), line, both.get(f[0]))
-        session, claude = MARK.search(env), OWNER.search(env)
+        session, claude = MARK.search(env or ""), OWNER.search(env or "")
         out[int(f[0])] = Proc(int(f[0]), int(f[1]), int(f[2]), f[4], start, line,
-                              session[1] if session and claude else "", int(claude[1]) if session and claude else 0)
+                              session[1] if session and claude else "", int(claude[1]) if session and claude else 0,
+                              env is None)
     return out
 
 
@@ -131,7 +133,7 @@ def label(p: Proc) -> str:
     return " ".join([name(p), *keep[:3]])
 
 
-# ------------------------------------------------------------------------------- proof
+# ------------------------------------------------------------------- what seems left (listed)
 
 def ledger_dir() -> Path:
     return common.state_dir() / "started"
@@ -152,34 +154,37 @@ class Owned(NamedTuple):
     agent: str | None
 
 
-def kept(p: Proc, table: dict[int, Proc]) -> bool:
-    """Not ours to stop, even with proof: it, or something it was started from, is the owner's
-    to use. A terminal inside an editor that a session opened still carries the session's marks."""
-    for _ in range(64):
-        app = p.line.startswith(APPS) and ".app/" in p.line and "--headless" not in p.line
-        if p.tty not in ("?", "??", "-") or app or name(p) in DAEMONS or DAEMON_LINE.search(p.line) \
-                or "leftovers.py" in p.line:
+def ancestry(p: Proc, table: dict[int, Proc]) -> list[Proc]:
+    """It, what started it, what started that, and so on."""
+    out = [p]
+    while out[-1].parent in table and len(out) < 64:
+        out.append(table[out[-1].parent])
+    return out
+
+
+def daemon(p: Proc) -> bool:
+    return name(p) in DAEMONS or bool(DAEMON_LINE.search(p.line))
+
+
+def theirs(p: Proc, table: dict[int, Proc]) -> bool:
+    """The owner's to use, or everybody's. A terminal inside an editor that a session opened
+    still carries the session's marks."""
+    for a in ancestry(p, table):
+        app = a.line.startswith(APPS) and ".app/" in a.line and "--headless" not in a.line
+        if a.tty not in ("?", "??", "-") or app or "leftovers.py" in a.line:
             return True
-        if p.parent not in table:
-            return False
-        p = table[p.parent]
-    return True
+    return daemon(p)
 
 
 def owned(table: dict[int, Proc], books: list[dict]) -> dict[int, Owned]:
-    """Every process some session provably started."""
+    """Every process that seems to be some session's. Good enough to name it, never to stop it."""
     out = {p.pid: Owned(p.claude, p.session, None) for p in table.values() if p.session}
     for book in books:
-        groups = {}
-        for pid, rec in (book.get("procs") or {}).items():
-            p = table.get(int(pid))
-            if p and same(p.start, rec.get("start")) and p.claude in (0, book["claude"]):
-                out[p.pid] = Owned(book["claude"], book.get("session") or "", rec.get("agent"))
-                if p.group == rec.get("group"):
-                    groups[p.group] = out[p.pid]
-        # While a recorded member lives, its group number cannot belong to anybody else.
+        sure = recorded(table, [book])
+        out.update(sure)
+        groups = {table[pid].group: o for pid, o in sure.items()}
         for p in table.values():
-            if p.group in groups and str(p.pid) not in (book.get("procs") or {}) and p.claude in (0, book["claude"]):
+            if p.group in groups and p.pid not in sure and p.claude in (0, book["claude"]):
                 out[p.pid] = groups[p.group]
     todo = list(out)
     while todo:
@@ -189,7 +194,7 @@ def owned(table: dict[int, Proc], books: list[dict]) -> dict[int, Owned]:
                 out[p.pid] = out[parent]
                 todo.append(p.pid)
     only = os.environ.get("FLEET_ONLY_SESSIONS")     # the tests', so that they never see this machine's own
-    return {pid: o for pid, o in out.items() if pid != os.getpid() and not kept(table[pid], table)
+    return {pid: o for pid, o in out.items() if pid != os.getpid() and not theirs(table[pid], table)
             and (only is None or o.session in only.split(","))}
 
 
@@ -199,96 +204,112 @@ def claude_home() -> Path:
 
 def still_open(o: Owned, started: float, table: dict[int, Proc]) -> bool:
     """Whether the session that started a process at `started` is still there: its Claude Code
-    process, or another one that carried it on (a background session). Unsure means yes."""
+    process, or another one that carried it on (a background session). Unsure means yes, so a
+    session file that cannot be read means yes."""
     p = table.get(o.claude)
     if p and p.start <= started + SLACK:
         return True
-    for folder, key in ((claude_home() / "sessions", "sessionId"), (common.state_dir() / "sessions", "session_id")):
-        for path in folder.glob("*.json") if folder.is_dir() else []:
-            rec = common.read_json(path)
-            if isinstance(rec, dict) and rec.get(key) == o.session and rec.get("pid") in table:
-                return True
-    for path in (claude_home() / "jobs").glob("*/state.json"):
-        rec = common.read_json(path)
-        if not isinstance(rec, dict) or o.session in (rec.get("sessionId"), rec.get("resumeSessionId")):
-            return True
+    try:
+        for folder, key in ((claude_home() / "sessions", "sessionId"), (common.state_dir() / "sessions", "session_id")):
+            for path in files(folder, ".json"):
+                rec = common.read_json(path)
+                live = not isinstance(rec, dict) or (rec.get(key) == o.session and (
+                    not isinstance(rec.get("pid"), int) or rec["pid"] in table))
+                if live:
+                    return True
+        for job in files(claude_home() / "jobs"):
+            if (job / "state.json").exists():
+                rec = common.read_json(job / "state.json")
+                if not isinstance(rec, dict) or o.session in (rec.get("sessionId"), rec.get("resumeSessionId")):
+                    return True
+    except OSError:
+        return True
     return False
 
 
+def files(folder: Path, ending: str = "") -> list[Path]:
+    """What is in a folder; nothing when there is no such folder. One that cannot be read raises."""
+    try:
+        return [folder / n for n in os.listdir(folder) if n.endswith(ending)]
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
 def leftovers(table: dict[int, Proc] | None = None) -> list[Proc]:
-    """What sessions that are over left running."""
+    """What sessions that are over seem to have left running."""
     table = table or processes()
     return sorted((table[pid] for pid, o in owned(table, ledgers()).items()
                    if not still_open(o, table[pid].start, table)), key=lambda p: p.start)
 
 
-MOST = 40                     # more than this at once means a rule is wrong, not that much was left
-PLATFORM = ("/System/", "/usr/", "/bin/", "/sbin/", "/Library/")
+# ------------------------------------------------------------------- what is certain (stopped)
 
-
-def system_jobs() -> set[int] | None:
-    """Processes macOS's own launchd runs as services, or None when it cannot say."""
-    if sys.platform != "darwin":
-        return set()
-    try:
-        r = subprocess.run(["launchctl", "list"], capture_output=True, text=True, timeout=3)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    pids = {int(l.split()[0]) for l in r.stdout.splitlines() if l.split()[:1] and l.split()[0].isdigit()}
-    return pids if r.returncode == 0 and pids else None
-
-
-def may_stop(targets: list[Proc]) -> list[Proc]:
-    """The last check before any signal. It shares nothing with the proof above, so one wrong
-    rule there cannot reach the rest of the machine (on December 22, 2026, a test that broke the
-    proof on purpose stopped 247 of this Mac's own services)."""
-    jobs = system_jobs()
-    if jobs is None or len(targets) > MOST:
-        common.log_error("leftovers", f"stopped nothing: {len(targets)} processes named, and "
-                         + ("launchd did not answer" if jobs is None else f"the most at once is {MOST}"))
-        return []
-    recorded = {int(pid): r.get("start") for book in ledgers() for pid, r in (book.get("procs") or {}).items()}
-    out, passed, size = [], set(), -1
-    while size != len(passed):               # again, until no child is added to a parent that passed
-        size = len(passed)
-        for p in targets:
-            # Not Apple's own programs, unless a session's command was seen to leave them.
-            ours = p.parent in passed or (p.pid in recorded and same(p.start, recorded[p.pid]))
-            if p.pid > 1 and p.pid not in jobs and p.pid not in passed and (
-                    ours or p.session or not p.line.startswith(PLATFORM)):
-                passed.add(p.pid)
-                out.append(p)
-    listed = os.environ.get("FLEET_MAY_STOP")            # the tests' own processes, and no others
-    if listed is not None:
-        allowed = set(Path(listed).read_text().split()) if Path(listed).is_file() else set()
-        out = [p for p in out if str(p.pid) in allowed]
+def recorded(table: dict[int, Proc], books: list[dict]) -> dict[int, Owned]:
+    """The processes a session wrote down after its command: same number, start time, and group."""
+    out = {}
+    for book in books:
+        for pid, rec in (book.get("procs") or {}).items():
+            p = table.get(int(pid))
+            if p and same(p.start, rec.get("start")) and p.group == rec.get("group") and p.claude in (0, book["claude"]):
+                out[p.pid] = Owned(book["claude"], rec.get("session") or "", rec.get("agent"))
     return out
 
 
-def stop(targets: list[Proc]) -> list[Proc]:
-    """Ask each to stop, then make it. Each is checked again right before each signal.
-    Returns the ones still running."""
-    named, targets = targets, may_stop(targets)
-    held = [p for p in named if p not in targets]
+def proven(p: Proc, table: dict[int, Proc], jobs: set[int]) -> bool:
+    """Whether this process may be signalled."""
+    if p.pid in jobs or p.group in jobs or theirs(p, table) or any(daemon(a) for a in ancestry(p, table)):
+        return False
+    own = recorded(table, ledgers()).get(p.pid)
+    if own is None:
+        return False
+    if p.hidden:                             # then the record is the only proof there can be
+        return not p.line.startswith(PLATFORM)
+    return p.session == own.session and p.claude == own.claude
+
+
+def may_stop(targets: list[Proc], table: dict[int, Proc]) -> tuple[list[Proc], str]:
+    """The ones that may be signalled, or none and why."""
+    jobs = MACHINE.launchd()
+    if jobs is None:
+        return [], "launchd did not say which services are its own, so nothing was stopped."
+    sure = [p for p in targets if proven(p, table, jobs)]
+    if len(sure) > MOST:
+        return [], f"{len(sure)} processes at once is more than the limit of {MOST}, so none was stopped."
+    return sure, ""
+
+
+def stop(targets: list[Proc]) -> set[int]:
+    """Ask each proven one to stop, then make it. Returns the ones that stopped."""
+    sure, why = may_stop(targets, processes())
+    if why:
+        common.log_error("leftovers", why)
+    left = list(sure)
     for sig, patience in ((signal.SIGTERM, 3.0), (signal.SIGKILL, 1.0)):
-        end = time.time() + patience
-        table = processes()
-        targets = [p for p in targets if p.pid in table and same(table[p.pid].start, p.start)]
-        for p in targets:
-            try:
-                os.kill(p.pid, sig)
-            except OSError:
-                pass
-        while targets and time.time() < end:
-            time.sleep(0.1)
-            targets = [p for p in targets if common.pid_alive(p.pid)]
-    return held + targets
+        for p in left:
+            table, jobs = processes(), MACHINE.launchd()
+            halted = common.guards_off()     # read last, right before the signal
+            if halted or jobs is None:
+                return {p.pid for p in sure if not MACHINE.alive(p.pid)}
+            if p.pid in table and proven(table[p.pid], table, jobs):
+                try:
+                    MACHINE.send(p.pid, sig)
+                except machine.Refused as err:
+                    common.log_error("leftovers", f"stopped nothing: {err}")
+                    return set()
+                except OSError:
+                    pass                     # it has just ended
+        end = MACHINE.clock() + patience
+        while left and MACHINE.clock() < end:
+            MACHINE.sleep(0.1)
+            left = [p for p in left if MACHINE.alive(p.pid)]
+    return {p.pid for p in sure} - {p.pid for p in left}
 
 
 # ------------------------------------------------------------------------------- hooks
 
 def on_start(data: dict) -> None:
-    """Each Bash shell of this session makes an empty file named by its process number."""
+    """Each Bash shell of this session writes a file named by its process number, whose time is
+    then the time the shell started."""
     claude, table = common.session_pid(), processes()
     for book in ledgers():                   # forget sessions that are over and left nothing
         procs = book.get("procs") or {}
@@ -300,13 +321,15 @@ def on_start(data: dict) -> None:
     with common.locked("started"):
         old, now = common.read_json(ledger_path(claude), {}) or {}, table.get(claude)
         fresh = not now or not same(now.start, old.get("claude_start"))
+        for note in shells.glob("*") if fresh else []:
+            note.unlink(missing_ok=True)     # from an older session whose number this one was given
         common.write_json(ledger_path(claude), {
             **({} if fresh else old), "claude": claude, "claude_start": now.start if now else None,
             "session": data.get("session_id") or ""})
     env_file = os.environ.get("CLAUDE_ENV_FILE")
     if env_file:
         with open(env_file, "a") as f:
-            f.write(f'{{ printf "" >> {shlex.quote(str(shells))}/"$$"; }} 2>/dev/null || true\n')
+            f.write(f'{{ printf x >| {shlex.quote(str(shells))}/"$$"; }} 2>/dev/null || true\n')
 
 
 def forget(claude: int) -> None:
@@ -318,14 +341,29 @@ def forget(claude: int) -> None:
     ledger_path(claude).unlink(missing_ok=True)
 
 
+def shell_notes(claude: int) -> dict[int, float]:
+    """{a shell's process number: when it started}."""
+    out = {}
+    for path in (ledger_dir() / f"{claude}.shells").glob("*"):
+        if path.name.isdigit():
+            try:
+                out[int(path.name)] = path.stat().st_mtime
+            except OSError:
+                pass                         # a command that ended beside this one took it
+    return out
+
+
 def on_ran(data: dict) -> None:
     claude = common.session_pid()
     response = data.get("tool_response") if isinstance(data.get("tool_response"), dict) else {}
     task, agent = response.get("backgroundTaskId"), data.get("agent_id")
-    shells = ledger_dir() / f"{claude}.shells"
-    noted = {int(p.name): p for p in shells.glob("*") if p.name.isdigit()} if shells.is_dir() else {}
-    if not noted and not task:
+    notes = shell_notes(claude)
+    if not notes and not task:
         return
+    # A number is used again and again, so a note from before this call says nothing about it.
+    # Without the time the call took there is no telling, and nothing is recorded.
+    took = data.get("duration_ms")
+    began = MACHINE.clock() - took / 1000 - SLACK if isinstance(took, (int, float)) else float("inf")
     table = processes()
     with common.locked("started"):
         book = common.read_json(ledger_path(claude))
@@ -333,16 +371,23 @@ def on_ran(data: dict) -> None:
             return
         procs = {pid: r for pid, r in (book.get("procs") or {}).items()
                  if int(pid) in table and same(table[int(pid)].start, r.get("start"))}
-        # This command's shell is gone unless it is a background task; one that is still
-        # there otherwise belongs to a command running beside this one, and waits its turn.
-        mine = [g for g in noted if (g in table) == bool(task)]
+        mine = []
+        for g, at in notes.items():
+            running = g in table and same(table[g].start, at)
+            # This command's shell is gone unless it is a background task; one that is still
+            # there otherwise belongs to a command running beside this one, and waits its turn.
+            if at >= began and (running if task else g not in table):
+                mine.append(g)
+            elif at < began - 3600 and not running:
+                (ledger_dir() / f"{claude}.shells" / str(g)).unlink(missing_ok=True)
         for g in mine:
             for p in table.values():
-                if p.group == g and p.claude in (0, claude):
+                if p.group == g and p.claude in (0, claude) and p.start >= notes[g] - SLACK:
                     # Two commands that ended together cannot be told apart: then no agent is named.
-                    procs[str(p.pid)] = {"start": p.start, "group": g, "agent": agent if len(mine) == 1 else None,
-                                         "task": task if len(mine) == 1 else None}
-            noted[g].unlink(missing_ok=True)
+                    procs[str(p.pid)] = {"start": p.start, "group": g, "shell_start": notes[g],
+                                         "session": data.get("session_id") or book.get("session"),
+                                         "agent": agent if len(mine) == 1 else None, "task": task if len(mine) == 1 else None}
+            (ledger_dir() / f"{claude}.shells" / str(g)).unlink(missing_ok=True)
         tasks = book.get("tasks") or {}
         if task:
             tasks[task] = {**tasks.get(task, {}), "agent": agent, "since": time.time()}
@@ -367,8 +412,9 @@ def on_agent_stop(data: dict) -> None:
     tasks = [running[i] for i, t in (book.get("tasks") or {}).items() if t.get("agent") == agent and i in running]
     table = processes()
     # Only what the ledger ties to this agent: the environment says which session, not which agent.
+    # While a group's own shell is there, its command is still running, perhaps for another agent.
     loose = [table[pid] for pid, o in owned(table, [book]).items() if o.agent == agent and o.claude == claude
-             and not in_task(table[pid], book, table, running)]
+             and table[pid].group not in table and not in_task(table[pid], book, table, running)]
     if not tasks and not loose:
         return
     if not data.get("stop_hook_active"):
@@ -378,8 +424,8 @@ def on_agent_stop(data: dict) -> None:
             "Fleet: you are finishing with these still running:\n" + "\n".join(lines) +
             "\nStop what you no longer need (TaskStop for a task, `kill` for a process). Do not sit waiting for a result that "
             "may never come: hand back what you have and say what is \"pending:\". If a task has a deadline and you need its "
-            "result, finish your turn again and you will be told when it ends. Processes that are not tasks are stopped "
-            "when you finish.")}))
+            "result, finish your turn again and you will be told when it ends. Processes recorded as yours are stopped "
+            "when you finish; nothing else is.")}))
     elif not tasks:                          # an agent that waits for its task may still need them
         stop(loose)
 
@@ -430,26 +476,19 @@ def on_end(data: dict) -> None:
     goes to a helper that ends by itself within a minute."""
     if data.get("reason") in ("clear", "resume"):
         return                               # Claude Code goes on, and so do its tasks
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--reap", str(common.session_pid())],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    MACHINE.helper([sys.executable, str(Path(__file__).resolve()), "--reap", str(common.session_pid())])
 
 
 def reap(claude: int) -> None:
-    end = time.time() + EXIT_WAIT
-    while common.pid_alive(claude):
-        if time.time() > end:
+    end = MACHINE.clock() + EXIT_WAIT
+    while MACHINE.alive(claude):
+        if MACHINE.clock() > end:
             return                           # it did not exit; the next brief lists what is left
-        time.sleep(0.25)
-    time.sleep(SETTLE)                       # a session moved to the background is picked up by another process
-    if common.guards_off():
-        return
+        MACHINE.sleep(0.25)
+    MACHINE.sleep(SETTLE)                    # a session moved to the background is picked up by another process
     table = processes()
     mine = owned(table, ledgers())
-    left = stop([p for p in leftovers(table) if mine[p.pid].claude == claude])
-    if left:
-        common.log_error("leftovers", f"{len(left)} process(es) of an ended session would not stop: {label(left[0])}")
-    elif claude not in table:
-        forget(claude)
+    stop([p for p in leftovers(table) if mine[p.pid].claude == claude])      # the next brief lists the rest
 
 
 # --------------------------------------------------------------------------- worktrees
@@ -555,12 +594,19 @@ def why_keep(tree: dict, folders: list[str] | None) -> str | None:
 def cleanup(cwd: str, act: bool) -> str:
     lines, table = [], processes()
     old = leftovers(table)
-    left = {p.pid for p in stop(old)} if act else set()
-    verb = "Stopped" if act else "Would stop"
+    sure, why = may_stop(old, table)
+    stopped = stop(old) if act else set()
     for p in old:
-        said = "Could not stop" if p.pid in left else verb
-        lines.append(f"{said} {label(p)} (process {p.pid}, running since "
-                     f"{time.strftime('%b %d %I:%M %p', time.localtime(p.start))}), left by an ended session.")
+        what = (f"{label(p)} (process {p.pid}, running since "
+                f"{time.strftime('%b %d %I:%M %p', time.localtime(p.start))})")
+        if p not in sure:
+            lines.append(f"Not stopped: {what}. It looks like an ended session's, which is not proof.")
+        elif not act:
+            lines.append(f"Would stop {what}, left by an ended session.")
+        else:
+            lines.append(f"{'Stopped' if p.pid in stopped else 'Could not stop'} {what}, left by an ended session.")
+    if why:
+        lines.append(why)
     folders, stay = working_folders(), {}
     for repo in repositories(cwd):
         for tree in temporary_worktrees(repo):
@@ -583,7 +629,7 @@ def brief_line() -> str:
     names = ", ".join(dict.fromkeys(label(p) for p in found))
     names = names if len(names) <= 130 else names[:127] + "..."
     return (f"Left running by ended sessions: {len(found)} ({names}), the oldest since "
-            f"{time.strftime('%b %d', time.localtime(found[0].start))}. /fleet:cleanup stops them.")
+            f"{time.strftime('%b %d', time.localtime(found[0].start))}. /fleet:cleanup stops the ones it can prove.")
 
 
 HOOKS = {"--start": on_start, "--ran": on_ran, "--agent-start": on_agent_start, "--agent-stop": on_agent_stop,
