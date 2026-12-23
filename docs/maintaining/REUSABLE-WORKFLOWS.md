@@ -28,7 +28,7 @@ template run that passed, and never put a store step, a signing step, or a secre
 Callers pin to `@main` on purpose; a caller may pin a commit to opt out of a change for a
 while, and the fleet page should list any app that does.
 
-**Rules for a reusable workflow here.** Default token only. `ubuntu-latest` only, except `reusable-apple-check.yml`. Least
+**Rules for a reusable workflow here.** Default token only. `ubuntu-latest` only, except `reusable-apple-check.yml`. `reusable-apple-once.yml` declares none (it says why). Least
 permissions, declared in the reusable file and granted again by the caller (a called
 workflow cannot hold more than its caller gives). No third-party action beyond the ones the
 original already used. Anything an app does differently is an input, or an extra job in the
@@ -48,6 +48,17 @@ every app auto-reruns never-started jobs and builds Apple only when Apple files 
 Every Apple app check and store build takes both. A check has `paths:` for the Apple files and
 itself, and `cancel-in-progress: true`. A store build is dispatched by hand, has no path filter,
 and is never cancelled by a newer run.
+
+**Once per change** (the owner, December 22, 2026). A macOS job builds on the pull request and is
+not repeated on main after the merge. `.github/workflows/reusable-apple-once.yml` asks on Linux, and
+`tools/apple_once.py` decides: a push to main skips only when that commit is a pull request's merge
+and the same workflow passed on the pull request's last commit. A direct push, a failed or
+unfinished check, or an unanswered question builds. The compile check above already does this; a
+caller's own macOS job takes `needs: [runner, once]` with the same `if:`. The caller grants
+`actions: read` and `pull-requests: read`, triggers on `pull_request` and pushes to main, and gives
+each main run its own concurrency group, so a skipping run cannot cancel a direct push's build.
+Store workflows never ask. What this gives up: a merge is not rebuilt against changes that reached
+main after its pull request's run.
 
 Why this runner: on December 22, 2026 GitHub failed to provide a Mac to about 56% of Xcode 27
 jobs and 39% of Xcode 26 jobs (Intel 0%). The owner chose the current Xcode with retries.

@@ -13,6 +13,8 @@ on:
       - 'tools/testproof.py'
       - '.github/workflows/apple-tests.yml'
       - '.github/workflows/reusable-apple-runner.yml'
+      - '.github/workflows/reusable-apple-once.yml'
+      - 'tools/apple_once.py'
       - '.github/actions/select-xcode/**'
   pull_request:
     paths:
@@ -24,22 +26,31 @@ on:
       - 'tools/testproof.py'
       - '.github/workflows/apple-tests.yml'
       - '.github/workflows/reusable-apple-runner.yml'
+      - '.github/workflows/reusable-apple-once.yml'
+      - 'tools/apple_once.py'
       - '.github/actions/select-xcode/**'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read          # once per change: the pull request's run
+  pull-requests: read    # once per change: which pull request made a main commit
 
+# Main runs do not share a group: a merge that skips the Mac must not cancel a direct push's build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
   runner:
     uses: ./.github/workflows/reusable-apple-runner.yml
 
+  once:
+    uses: ./.github/workflows/reusable-apple-once.yml
+
   apple:
-    needs: runner
+    needs: [runner, once]
+    if: ${{ !cancelled() && needs.runner.result == 'success' && needs.once.outputs.build != 'false' }}
     runs-on: ${{ needs.runner.outputs.label }}
     timeout-minutes: 40
     env:
