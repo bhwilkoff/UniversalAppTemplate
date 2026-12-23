@@ -4,7 +4,7 @@
 #
 #   jobs:
 #     once:
-#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-once.yml@main
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-once.yml@v1
 #     build:
 #       needs: once
 #       if: ${{ !cancelled() && needs.once.outputs.build != 'false' }}
@@ -30,8 +30,8 @@ jobs:
       - uses: actions/checkout@v5
         continue-on-error: true
         with:
-          repository: bhwilkoff/UniversalAppTemplate
-          ref: ${{ github.repository == 'bhwilkoff/UniversalAppTemplate' && github.sha || 'main' }}
+          repository: ${{ job.workflow_repository }}   # the same commit as this file
+          ref: ${{ job.workflow_sha }}
           path: .once
           sparse-checkout: tools
       - id: once

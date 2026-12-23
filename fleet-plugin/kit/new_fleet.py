@@ -7,7 +7,8 @@
     python3 new_fleet.py create --app you/one --app you/two --yes
 
 It uses your own `gh` sign-in and never sees a token. Run it again at any time:
-a fleet that is already there is left as it is.
+a fleet that is already there is left as it is, and nothing at all changes
+without --yes.
 """
 from __future__ import annotations
 
@@ -27,6 +28,8 @@ sys.path.insert(0, str(KIT.parent / "scripts"))
 import common  # noqa: E402
 
 TEMPLATE = "bhwilkoff/UniversalAppTemplate"
+# A fleet follows the released kit. The variable is for testing a commit before its release.
+REF = os.environ.get("FLEET_KIT_REF") or "v1"
 PAGE_WARNING = ("The fleet repository and its page are public: your apps' names, what is waiting on you, "
                 "agent work hours, failing checks, pull request titles, and low store reviews.")
 CALLER = """name: Collect and publish
@@ -43,7 +46,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   fleet:
-    uses: {template}/.github/workflows/reusable-fleet.yml@main
+    uses: {template}/.github/workflows/reusable-fleet.yml@{ref}
 """
 WEEKLY = """name: Weekly digest and sync plan
 on:
@@ -58,7 +61,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   weekly:
-    uses: {template}/.github/workflows/reusable-fleet-weekly.yml@main
+    uses: {template}/.github/workflows/reusable-fleet-weekly.yml@{ref}
 """
 
 
@@ -142,6 +145,67 @@ def set_checkout(folder: Path) -> None:
     common.write_json(path, {**config, "fleet_checkout": str(folder)})
 
 
+def api(path: str):
+    """What GitHub holds at `path`, or None."""
+    r = run(["gh", "api", path], check=False)
+    return json.loads(r.stdout or "{}") if r.returncode == 0 else None
+
+
+def ours(there: dict, login: str) -> bool:
+    """Your own repository, or one in an organization where you are an admin."""
+    owner = there.get("owner") or {}
+    return owner.get("login", "").lower() == login.lower() or (
+        owner.get("type") == "Organization" and bool((there.get("permissions") or {}).get("admin")))
+
+
+def empty(repo: str) -> bool:
+    r = run(["gh", "api", f"repos/{repo}/commits?per_page=1"], check=False)
+    return r.returncode != 0 and "empty" in (r.stdout + r.stderr).lower()
+
+
+def publish_pages(repo: str) -> None:
+    if api(f"repos/{repo}/pages") is not None:
+        return
+    run(["gh", "api", "-X", "POST", f"repos/{repo}/pages", "-f", "build_type=workflow"], check=False)
+    if api(f"repos/{repo}/pages") is None:
+        raise Stop(f"{repo} is made, but GitHub Pages could not be turned on, so there is no page yet. "
+                   "Run this again to finish.")
+
+
+def write_fleet(folder: Path, repo: str, chosen: list[dict]) -> None:
+    """The fleet's files, committed. Nothing is made on GitHub until this has worked."""
+    new = not folder.exists()
+    try:
+        (folder / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
+        (folder / "handoffs").mkdir(exist_ok=True)
+        (folder / "handoffs" / ".gitkeep").write_text("")
+        (folder / "fleet.json").write_text(json.dumps(manifest(repo, chosen), indent=2) + "\n")
+        minute = random.randrange(60)
+        (folder / ".github/workflows/collect.yml").write_text(CALLER.format(minute=minute, template=TEMPLATE, ref=REF))
+        (folder / ".github/workflows/weekly.yml").write_text(WEEKLY.format(minute=minute, template=TEMPLATE, ref=REF))
+        run(["git", "init", "-q", "-b", "main"], cwd=folder)
+        run(["git", "remote", "add", "origin", f"https://github.com/{repo}.git"], cwd=folder)
+        run(["git", "add", "-A"], cwd=folder)
+        run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder)
+    except (Stop, OSError) as why:
+        for made in [".git", ".github", "handoffs"]:
+            shutil.rmtree(folder / made, ignore_errors=True)
+        (folder / "fleet.json").unlink(missing_ok=True)
+        if new:
+            shutil.rmtree(folder, ignore_errors=True)
+        raise Stop(f"Nothing was created on GitHub. {why}") from None
+
+
+def written_for(folder: Path, repo: str, chosen: list[dict]) -> bool:
+    """A folder an earlier run wrote for this repository and these apps, and could not push."""
+    try:
+        found = json.loads((folder / "fleet.json").read_text())
+        return found.get("fleet_repository", "").lower() == repo.lower() and \
+            [a["repository"].lower() for a in found["apps"]] == [a["repository"].lower() for a in chosen]
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return False
+
+
 def install_plugins() -> None:
     plugins = json.loads((KIT / "plugins.json").read_text())
     if not shutil.which("claude"):
@@ -151,7 +215,7 @@ def install_plugins() -> None:
     have = {p.get("id") for p in json.loads(listed or "[]")}
     wanted = [p for p in plugins["core"] if p not in have]
     if wanted:
-        run(["claude", "plugin", "marketplace", "add", plugins["repo"]], check=False)
+        run(["claude", "plugin", "marketplace", "add", f"{plugins['repo']}#{plugins['ref']}"], check=False)
     for plugin in wanted:
         if run(["claude", "plugin", "install", plugin], check=False, timeout=180).returncode != 0:
             print(f"Could not install {plugin}; `claude plugin install {plugin}` does it by hand.")
@@ -173,20 +237,34 @@ def first_run(repo: str, limit: float) -> str:
 
 def create(login: str, apps: list[str], repo: str | None, folder: Path | None, yes: bool, wait: float) -> int:
     repo = repo or f"{login}/fleet"
+    if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", repo):
+        raise Stop(f"Name the fleet repository as owner/name, not {repo}.")
     name = repo.split("/")[1]
     folder = (folder or default_folder(name)).expanduser().resolve()
     page = f"https://{repo.split('/')[0].lower()}.github.io/{name}/"
-    there = run(["gh", "api", f"repos/{repo}"], check=False).returncode == 0
-    if there:
-        if run(["gh", "api", f"repos/{repo}/contents/fleet.json"], check=False).returncode != 0:
-            raise Stop(f"{repo} already exists and is not a fleet. Name another with --repo.")
-        print(f"{repo} is already your fleet; nothing in it was changed.")
+    there = api(f"repos/{repo}")
+    if there is not None and not ours(there, login):
+        raise Stop(f"{repo} belongs to someone else. Name one of your own with --repo.")
+    if there is not None and api(f"repos/{repo}/contents/fleet.json") is not None:
+        print(f"{repo} is already your fleet. Setting it up here means a checkout at {folder}, the brief "
+              f"reading it, the core skills, and its page at {page}.")
+        if yes is not True:
+            print("Nothing was changed. Add --yes to set it up.")
+            return 2
+        publish_pages(repo)
         if not (folder / "fleet.json").is_file():
             run(["gh", "repo", "clone", repo, str(folder)], timeout=300)
         set_checkout(folder)
         install_plugins()
+        if api(f"repos/{repo}/contents/data/fleet.json") is None:     # an earlier run stopped before this
+            print(first_run(repo, wait))
         print(page)
         return 0
+    if there is not None and not empty(repo):
+        raise Stop(f"{repo} already exists and is not a fleet. Name another with --repo.")
+    if api(f"repos/{TEMPLATE}/contents/.github/workflows/reusable-fleet.yml?ref={REF}") is None:
+        raise Stop(f"The fleet kit is not released yet ({TEMPLATE} at {REF} has no fleet workflow). "
+                   "A release follows a day without a failure; try again tomorrow. Nothing was created.")
     public = {r["repository"].lower(): r for r in public_repositories(login)}
     unknown = [a for a in apps if a.lower() not in public]
     if unknown:
@@ -201,21 +279,19 @@ def create(login: str, apps: list[str], repo: str | None, folder: Path | None, y
     if not yes:
         print("Nothing was created. Add --yes to make it.")
         return 2
-    if folder.exists() and any(folder.iterdir()):
-        raise Stop(f"{folder} already has files. Name another with --folder.")
-    run(["gh", "repo", "create", repo, "--public", "--description", "My fleet of apps"])
-    run(["gh", "repo", "clone", repo, str(folder)], timeout=300)
-    (folder / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
-    (folder / "handoffs").mkdir(exist_ok=True)
-    (folder / "handoffs" / ".gitkeep").write_text("")
-    (folder / "fleet.json").write_text(json.dumps(manifest(repo, chosen), indent=2) + "\n")
-    minute = random.randrange(60)
-    (folder / ".github/workflows/collect.yml").write_text(CALLER.format(minute=minute, template=TEMPLATE))
-    (folder / ".github/workflows/weekly.yml").write_text(WEEKLY.format(minute=minute, template=TEMPLATE))
-    run(["git", "add", "-A"], cwd=folder)
-    run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder)
-    run(["gh", "api", "-X", "POST", f"repos/{repo}/pages", "-f", "build_type=workflow"], check=False)
-    run(["git", "push", "-q", "-u", "origin", "HEAD:main"], cwd=folder, timeout=300)
+    if not written_for(folder, repo, chosen):
+        if folder.exists() and any(folder.iterdir()):
+            raise Stop(f"{folder} already has files. Name another with --folder.")
+        write_fleet(folder, repo, chosen)
+    if there is None:
+        run(["gh", "repo", "create", repo, "--public", "--description", "My fleet of apps"])
+    try:
+        # gh's sign-in for this one push; the person's git settings are left as they are.
+        run(["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
+             "push", "-q", "-u", "origin", "HEAD:main"], cwd=folder, timeout=300)
+    except Stop as why:
+        raise Stop(f"{repo} is made but still empty. Run this again to finish. {why}") from None
+    publish_pages(repo)
     set_checkout(folder)
     install_plugins()
     print(first_run(repo, wait))

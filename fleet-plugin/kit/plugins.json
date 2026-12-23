@@ -1,6 +1,7 @@
 {
   "repo": "bhwilkoff/universal-app-skills",
   "branch": "main",
+  "ref": "v1",
   "marketplace": "universal-app-skills",
   "plugins": [
     "app-method",
