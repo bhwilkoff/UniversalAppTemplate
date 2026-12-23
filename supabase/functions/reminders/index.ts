@@ -19,6 +19,7 @@ import { createAppAuth } from 'npm:@octokit/auth-app@7';
 import './reminders-lib.js';
 import { collaboratorRequest, repoName, wantedRole } from './plan.js';
 import { failure, givenUp, pick, waiting } from '../_shared/retry.js';
+import { runCleanup } from '../_shared/cleanup.js';
 
 // deno-lint-ignore no-explicit-any
 const R = (globalThis as any).ReminderLib;
@@ -45,6 +46,8 @@ Deno.serve(async (req) => {
   const token = await appToken();
   if (!token) return reply(503, { message: 'The GitHub App is not set up.' });
   const gh = github(token);
+  // What leaving and deleting left to do; a failure here never stops the reminders.
+  const cleanup = dry ? null : await runCleanup({ db, gh, now }).catch((e) => ({ failed: [(e as Error).message] }));
 
   let cq = db.from('cohorts').select('id, slug, title, schedule, time_zone, github_repo, details').in('status', ['open', 'running']).not('github_repo', 'is', null);
   if (input.only) cq = cq.eq('slug', input.only);
@@ -53,7 +56,7 @@ Deno.serve(async (req) => {
   if (!ids.length) {
     // A survey can still be open after its cohort has finished (below).
     const any = await db.from('surveys').select('id', { count: 'exact', head: true }).not('sent_at', 'is', null).gt('closes_at', now.toISOString());
-    if (!any.count) return reply(200, { sent: [], note: 'No cohorts.' });
+    if (!any.count) return reply(200, { sent: [], note: 'No cohorts.', cleanup });
   }
 
   const [members, leaders, threads, stops, sessions, access, roles, feedback, calendars] = await Promise.all([
@@ -293,7 +296,7 @@ Deno.serve(async (req) => {
   }
 
   const stopped_trying = [...failures.values()].filter(givenUp).map((r) => `${r.item}: ${r.reason}`);
-  return reply(problems.length ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying });
+  return reply(problems.length ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying, cleanup });
 });
 
 // deno-lint-ignore no-explicit-any

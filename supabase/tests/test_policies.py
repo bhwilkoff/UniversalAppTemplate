@@ -4897,7 +4897,7 @@ def main():
 
     # The list: every table that points at a person is moved or left behind on purpose.
     MOVED = sorted(f"{t}.{c}" for t, c in re.findall(r"\['(\w+)', '(\w+)'\]", (ROOT / "migrations" / "20261218010000_session_polls.sql").read_text()))
-    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'open_item_dismissals.user_id', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
+    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'calendar_cancellations.owner', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'open_item_dismissals.user_id', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
     as_system()
     msx("""select cl.relname || '.' || a.attname
                     from pg_constraint con join pg_class cl on cl.oid = con.conrelid join pg_namespace n on n.oid = cl.relnamespace
@@ -5712,6 +5712,63 @@ def main():
     check("and what nobody else leads goes to the admin who is left", su.fetchone() == (1,))
     su.execute("select user_id::text from public.cohort_teachers where cohort_id = %s", (alone,))
     check("by name", su.fetchall() == [(people["dee"],)])
+
+    # What leaving and deleting leave to do outside the database (20261226020000).
+    def jobs(kind):
+        su.execute("reset role")
+        su.execute("select payload from public.cleanup_jobs where kind = %s order by id", (kind,))
+        return [r[0] for r in su.fetchall()]
+
+    lee, lou = str(uuid.uuid4()), str(uuid.uuid4())
+    for uid, login in ((lee, "lee-gh"), (lou, "lou-gh")):
+        su.execute("reset role")
+        su.execute("insert into auth.users (id, raw_app_meta_data) values (%s, '{}')", (uid,))
+        su.execute("update public.profiles set github_login = %s where id = %s", (login, uid))
+    people["lee"], people["lou"] = lee, lou
+    su.execute("reset role")
+    su.execute("insert into public.teachers (user_id) values (%s) on conflict do nothing", (lou,))
+    su.execute("insert into public.cohorts (slug, title, created_by, status, github_repo, github_team, calendar_by, calendar_owner) values ('tidy', 'Tidy', %s, 'running', 'humanshaped/tidy', 'tidy', 'leader', %s) returning id", (lou, lou))
+    tidy = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (tidy, lou))
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (tidy, lee))
+    su.execute("insert into public.github_access (cohort_id, user_id, state) values (%s, %s, 'member'), (%s, %s, 'member')", (tidy, lee, tidy, lou))
+    su.execute("delete from public.cleanup_jobs")
+    attempt(as_user("lee"), "select public.leave_cohort(%s)", (tidy,))
+    left = jobs("github-access")
+    check("leaving writes down the GitHub access to take away",
+          [(j["login"], j["team"], j["repo"]) for j in left] == [("lee-gh", "tidy", "humanshaped/tidy")])
+    check("nobody signed in reads that list",
+          not attempt(as_user("lou"), "select * from public.cleanup_jobs") or last_rows == [])
+
+    su.execute("reset role")
+    su.execute("delete from public.cleanup_jobs")
+    su.execute("update public.enrollments set status = 'enrolled' where cohort_id = %s and user_id = %s", (tidy, lee))
+    su.execute("insert into public.reminder_threads (user_id, cohort_id, repo, issue_number) values (%s, %s, 'reminders-lee-gh', 1)", (lee, tidy))
+    check("an account is deleted", attempt(as_user("lee"), "select public.delete_my_account()"))
+    repos = sorted(j["repo"] for j in jobs("github-access") if j["login"] == "lee-gh")
+    check("and its cohort and reminders access is still written down", repos == ["humanshaped/reminders-lee-gh", "humanshaped/tidy"])
+
+    su.execute("reset role")
+    su.execute("insert into public.sessions (cohort_id, number, starts_at, title, calendar_event_id) values (%s, 1, now() + interval '2 days', 'One', 'ev-one'), (%s, 2, now() + interval '9 days', 'Two', 'ev-two') returning id", (tidy, tidy))
+    one, two = [r[0] for r in su.fetchall()]
+    su.execute("delete from public.cleanup_jobs")
+    check("a leader deletes a session on their calendar", attempt(as_user("lou"), "select public.delete_session(%s)", (one,)))
+    l = as_user("lou"); l.execute("select event_id from public.my_calendar_work(%s) where want = 'cancel'", (tidy,))
+    check("and its event is still theirs to cancel", l.fetchall() == [("ev-one",)])
+    check("they say it is cancelled", attempt(as_user("lou"), "select public.my_calendar_done(%s, null, null, 'cancel', null, true)", (one,)))
+    l = as_user("lou"); l.execute("select count(*) from public.my_calendar_work(%s) where want = 'cancel'", (tidy,))
+    check("and it is not asked for again", l.fetchall() == [(0,)])
+
+    su.execute("reset role")
+    su.execute("update public.cohorts set calendar_by = 'meet' where id = %s", (tidy,))
+    check("the cohort is deleted", attempt(as_user("lou"), "select public.delete_cohort(%s)", (tidy,)))
+    check("its repository is queued to be archived", jobs("github-archive") == [{"repo": "humanshaped/tidy"}])
+    check("and its files to be removed", sorted(j["bucket"] for j in jobs("files")) == ["board-files", "deck-pictures", "workbook-files"])
+    su.execute("select event_id from public.calendar_work(100) where want = 'cancel' and slug = 'tidy'")
+    check("meet@'s script is still told to cancel the event", su.fetchall() == [("ev-two",)])
+    su.execute("select public.calendar_cancelled(%s)", (two,))
+    su.execute("select count(*) from public.calendar_work(100) where slug = 'tidy'")
+    check("and not again once it has", su.fetchone() == (0,))
 
     conn.rollback()
     conn.close()
