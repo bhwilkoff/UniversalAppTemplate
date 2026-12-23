@@ -7,9 +7,9 @@
 // Who may call: x-reminders-key, the same key Cron already holds.
 // Secrets: REMINDERS_KEY, GITHUB_APP_*, SUPABASE_DB_URL (Supabase sets it).
 // Deploy with tools/deploy-watch.sh.
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createAppAuth } from 'npm:@octokit/auth-app@7';
-import postgres from 'npm:postgres@3';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createAppAuth } from 'npm:@octokit/auth-app@7.2.2';
+import postgres from 'npm:postgres@3.4.11';
 import './watch-lib.js';
 
 // deno-lint-ignore no-explicit-any
@@ -41,10 +41,13 @@ async function openIssue(issue: { title: string; body: string }): Promise<string
 async function scan(): Promise<{ checked: number; alerts: string[] }> {
   const alerts: string[] = [];
   let checked = 0;
+  const lists: [string, unknown[]][] = Object.keys(W.LOOSE).map((set) => [set, W.looseQueries(set)]);
   for (const file of W.LOCKFILES) {
     const res = await fetch(SITE + file);
     if (!res.ok) throw new Error(`${file}: GitHub answered ${res.status}`);
-    const queries = W.queriesFromLock(await res.text());
+    lists.push([file, W.queriesFromLock(await res.text())]);
+  }
+  for (const [file, queries] of lists) {
     checked += queries.length;
     for (let i = 0; i < queries.length; i += 500) {
       const part = queries.slice(i, i + 500);
@@ -98,5 +101,7 @@ Deno.serve(async (req) => {
     }
   }
   if (only === 'alert-test') out.alert = await openIssue({ title: 'Watch: alert test (close me)', body: when + '\n\nThe watch can reach this repository and open an issue.' });
-  return reply(200, out);
+  // A task that failed is a failed request, so the schedule's record shows it.
+  const broke = Object.values(out).some((v) => !!v && typeof v === 'object' && 'failed' in v);
+  return reply(broke ? 500 : 200, out);
 });

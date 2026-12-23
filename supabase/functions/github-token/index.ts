@@ -14,7 +14,7 @@
 // and never their AI agent's). The refresh token never leaves the server;
 // the eight-hour token goes back to the person's own tab. Needs the
 // GitHub App's client secret as GITHUB_APP_CLIENT_SECRET.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { CLIENT_ID, refreshBody, fromGitHub, stillGood } from './tokens.js';
 
 // The Zoom app's pages come from the Zoom Worker's address (research/zoom).

@@ -14,8 +14,8 @@
 // Secrets: REMINDERS_KEY, GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY,
 // GITHUB_APP_INSTALLATION_ID. Deploy with tools/deploy-reminders.sh.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createAppAuth } from 'npm:@octokit/auth-app@7';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createAppAuth } from 'npm:@octokit/auth-app@7.2.2';
 import './reminders-lib.js';
 import { collaboratorRequest, repoName, wantedRole } from './plan.js';
 import { failure, givenUp, pick, waiting } from '../_shared/retry.js';
