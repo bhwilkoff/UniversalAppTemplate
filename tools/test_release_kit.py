@@ -56,7 +56,7 @@ class Release(unittest.TestCase):
 
     # MEASURES (feature): a change that failed in the owner's fleet never reaches anyone else
     # IF RED (3): stop releases; a broken kit would reach strangers
-    # SEEN RED: tools/release_kit.py: `            return None\n        sha = kit_sha(run)` -> `            continue\n        sha = kit_sha(run)`
+    # SEEN RED: tools/release_kit.py: `if run.get("conclusion") in FAILED:` -> `if False:`
     def test_a_failure_since_holds_the_release(self):
         self.assertEqual(self.release([run(NEW, 30), run("c" * 40, 2, "failure")]), [])
 

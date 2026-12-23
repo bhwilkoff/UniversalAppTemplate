@@ -102,7 +102,7 @@ class NewFleet(unittest.TestCase):
 
     # MEASURES (feature): nothing is made until the person says yes, after being told it will be public
     # IF RED (3): stop the release
-    # SEEN RED: fleet-plugin/kit/new_fleet.py: `    if not yes:` -> `    if False:`
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if not yes:  # nothing is on GitHub yet` -> `if False:`
     def test_nothing_is_created_before_the_yes(self):
         r = self.fleet(*self.APPS)
         self.assertIn("public", r.stdout, r.stdout + r.stderr)
@@ -112,7 +112,7 @@ class NewFleet(unittest.TestCase):
 
     # MEASURES (feature): yes makes a fleet holding only their apps, and running it again changes nothing
     # IF RED (2): fix before merging; a second run could overwrite someone's fleet
-    # SEEN RED: fleet-plugin/kit/new_fleet.py: `    if there:` -> `    if False:`
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if there is not None and api(f"repos/{repo}/contents/fleet.json") is not None:` -> `if False:`
     def test_a_second_run_changes_nothing(self):
         r = self.fleet(*self.APPS, "--yes")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -155,7 +155,7 @@ class NewFleet(unittest.TestCase):
 
     # MEASURES (feature): without the yes, a fleet that already exists changes nothing on the machine either
     # IF RED (3): stop the release
-    # SEEN RED: fleet-plugin/kit/new_fleet.py: `print("Nothing was changed. Add --yes to set it up.")\n            return 2` -> `print("Nothing was changed. Add --yes to set it up.")`
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `if not yes:  # a fleet that is already there` -> `if False:`
     def test_an_existing_fleet_is_not_set_up_without_the_yes(self):
         self.assertEqual(self.fleet(*self.APPS, "--yes").returncode, 0)
         (self.state / "config.json").unlink()
