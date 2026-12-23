@@ -23,6 +23,12 @@ ESCAPES = ("import subprocess, sys, time\n"
            "time.sleep(%s)")
 
 
+def setUpModule():
+    """These tests stop real processes, so they run only on GitHub's disposable machines."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise unittest.SkipTest("sends real signals; runs only in CI")
+
+
 def pids(mark):
     out = subprocess.run(["ps", "-axo", "pid=,stat=,command="], capture_output=True, text=True).stdout
     return [int(x.split()[0]) for x in out.splitlines() if mark in x and " macjob" not in x and x.split()[1][0] != "Z"]
