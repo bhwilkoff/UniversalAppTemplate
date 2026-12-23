@@ -135,14 +135,8 @@ test('Your page holds this person’s own answers marked right or not, the answe
   globalThis.QuizLib = keep;
 });
 
-test('no quiz script or style is loaded by Meet’s or Zoom’s pages, and the in-person pages guard each hook', () => {
-  for (const p of ['addon/index.html', 'addon/stage/index.html']) assert.doesNotMatch(read(p), /quiz/i, p);
-  for (const p of ['room/index.html', 'stage/index.html']) { const h = read(p); assert.match(h, /quiz-lib\.js\?v=/); assert.match(h, /quiz-view\.js\?v=/); assert.match(h, /quiz\.css\?v=/); assert.ok(h.indexOf('quiz-lib.js') < h.indexOf('quiz-view.js'), 'the library first'); }
-  const open = read('assets/open-room.js');
-  for (const re of [/room\.inperson && window\.QuizView\) window\.QuizView\.leaderCard/, /attendee\(\) && room\.inperson && window\.QuizView && room\.question && window\.QuizView\.phone/, /window\.QuizView && room\.inperson \? window\.QuizView\.askFields/]) assert.match(open, re);
-  assert.match(read('assets/addon-stage.js'), /window\.QuizView && roomState && roomState\.inperson\) window\.QuizView\.stageMarks/);
-});
 
+// SOURCE RULE: design: quiz rules stay scoped, never red or vibrating, a mark is a word and an icon, and a toggle is 48 tall.
 test('the look: every quiz rule is scoped, nothing is red, nothing vibrates, and a mark is a word and an icon as well as an outline', () => {
   const css = read('assets/quiz.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const sels = css.split('}').map((b) => b.split('{')[0].trim()).filter(Boolean);

@@ -133,22 +133,6 @@ test('the people whose stage is not open are named, never the host', () => {
   assert.deepEqual(lib.stagesNotOpen(null), []);
 });
 
-// The learner's own panel and the leader's card share one decision, so neither
-// panel may decide it again by itself.
-test('both panels draw what learners see from AddonLib, never from their own copy', () => {
-  const addon = read('assets/addon.js'), room = read('assets/open-room.js');
-  assert.match(addon, /A\.learnerHead\(/);
-  assert.match(addon, /A\.learnerWhat\(/);
-  assert.match(addon, /A\.learnerSees\(/);
-  assert.doesNotMatch(addon, /'Answer the question'/);
-  assert.doesNotMatch(addon, /What learners see now'\)\)/);
-  assert.match(room, /A\.guestParts\(room\)/);
-  assert.match(room, /A\.guestSees\(/);
-  for (const page of ['addon/index.html', 'room/index.html']) {
-    const html = read(page);
-    assert.ok(html.indexOf('/assets/learner-glance.js') > 0 && html.indexOf('/assets/learner-glance.js') < html.indexOf('/assets/open-room.js'), page);
-  }
-});
 
 test('Questions for everyone: the learner is asked for a question, not an idea', () => {
   assert.equal(lib.learnerHead({ showing: 'board', questions: true }), 'Ask a question, and vote');

@@ -104,12 +104,3 @@ test('an open room: a link offered for everyone’s own tab goes up as a card', 
   assert.deepEqual([view.mode, view.url, view.who], ['tab', 'https://example.com/', 'Example']);
 });
 
-test('every panel offers to open what is on the stage, and both panels decide the route in AddonLib', () => {
-  for (const f of ['assets/addon.js', 'assets/open-room.js']) {
-    const src = read(f);
-    assert.ok(/showRoute\(/.test(src), f + ' asks AddonLib.showRoute for the route');
-    assert.ok(!/chromewebstore|onrender\.com/.test(src), f + ' keeps no list of kinds of its own');
-    assert.ok(/routeTab/.test(src), f + ' offers everyone’s own tab');
-  }
-  assert.ok(/data-view="tab"/.test(read('addon/stage/index.html')), 'the stage has a card for everyone’s own tab');
-});

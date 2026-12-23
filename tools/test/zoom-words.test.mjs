@@ -45,6 +45,7 @@ function pageText(file) {
   return out;
 }
 
+// SOURCE RULE: copy: Zoom review refuses Meet wording, so every literal a Zoom page can show is rewritten and checked.
 test('every Meet-worded string a Zoom page can show is rewritten clean in Zoom', () => {
   const all = [...scripts().flatMap(literals), ...PAGES.flatMap(pageText)];
   assert.ok(all.length > 20, 'the scan found the strings it should');
@@ -65,6 +66,7 @@ test('the three Zoom pages load the layer, and it does nothing outside Zoom', ()
 test('Zoom\'s end card does not point to the Meet page', () => {
   assert.match(read('assets/panel-words.js'), /endLink: IN_ZOOM_WORDS \? ''/);
 });
+// SOURCE RULE: copy: Zoom review refuses Meet wording on its documentation page.
 test('the Zoom documentation page says nothing about Meet', () => {
   const d = read('tools/zoom-host/docs.html').replace(/meet@humanshaped\.org/g, '');
   assert.doesNotMatch(d, /\bMeet\b|Google Meet|\/meet\//);

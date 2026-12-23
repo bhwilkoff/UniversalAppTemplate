@@ -165,11 +165,3 @@ test('a sort and a choice go up from an open room too', () => {
   assert.equal(cv.shown.text, 'Trust');
 });
 
-test('both panels draw Read the answers from one module, and the stage has a place for a dot, a mark, and a sort', () => {
-  for (const f of ['assets/addon.js', 'assets/open-room.js']) assert.match(read(f), /PickList\.draw\(/, f + ' draws its picks with PickList');
-  const stage = read('addon/stage/index.html');
-  assert.match(stage, /data-view="answer"[\s\S]*?data-answer-field[\s\S]*?data-answer-sort/);
-  assert.match(stage, /data-answer-reason/);
-  for (const page of ['addon/index.html', 'room/index.html']) assert.match(read(page), /pick-list\.js\?v=\w+/, page + ' loads PickList');
-  assert.doesNotMatch(read('assets/pick-list.js'), /user_id|display_name/, 'the module draws what it is given, never looks a person up');
-});

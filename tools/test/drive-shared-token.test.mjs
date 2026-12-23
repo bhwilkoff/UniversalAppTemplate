@@ -77,6 +77,7 @@ test('adopt leaves a token that serves other requests in place', () => {
   assert.equal(D.adopt(null, {}), null);
 });
 
+// SOURCE RULE: privacy: a Drive token must never be written to a path that leaves the browser.
 test('no token travels anywhere but the browser: MyDrive sends it only to Google', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../../assets/my-drive.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /hs-drive-shared[\s\S]{0,200}(supabase|relay|\.rpc\(|\.from\()/);

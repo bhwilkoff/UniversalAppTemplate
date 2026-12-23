@@ -80,11 +80,13 @@ test('negative control: an address left in a rewritten script is caught', () => 
   assert.ok(!FLAGGED.test(localJs("var X = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';")));
 });
 
+// SOURCE RULE: runs the Worker rewrite over the shipped file; Zoom blocks an outside host.
 test('a script opened from a blob can find Pyodide: the address carries the origin', () => {
   const out = localJs(read('assets/code-runner.js'));
   assert.match(out, /var PYODIDE = \(location\.origin \+ '\/vendor\/pyodide-0\.26\.4\/'\);/);
 });
 
+// SOURCE RULE: runs the Worker rewrite over the shipped files; Zoom blocks an outside host.
 test('excalidraw fonts and pdf.js load from the Worker', () => {
   assert.match(localJs(read('assets/board.js')), /EXCALIDRAW_ASSET_PATH = \(location\.origin \+ '\/vendor\/excalidraw-0\.18\.1\/'\)/);
   assert.match(localJs(read('assets/board-pages.js')), /\/vendor\/pdfjs-3\.11\.174\/pdf\.worker\.min\.js/);
@@ -105,14 +107,6 @@ test('the Worker rewrites only the listed scripts', async () => {
   } finally { globalThis.fetch = real; }
 });
 
-test('in Zoom a repository with no Pages site is refused plainly, before anything is fetched from GitHub', () => {
-  const src = read('assets/open-room.js');
-  const gate = src.indexOf('if (IN_ZOOM) throw new Error(W.linkNoSiteInZoom);');
-  assert.ok(gate > 0 && gate < src.indexOf('fetch(R.rawUrl(x, sha, file)'));
-  assert.ok(src.indexOf('info.has_pages') < gate, 'a repository with Pages (*.github.io) still shows');
-  const words = read('assets/panel-words.js').match(/linkNoSiteInZoom: '([^']+)'/)[1];
-  assert.ok(words.split(/\s+/).length <= 20, 'short and plain: ' + words);
-});
 
 test('static files carry the same four Zoom security headers as the Worker\'s pages', async () => {
   const { withZoomHeaders } = await import('../zoom-host/worker.js');

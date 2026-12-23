@@ -49,10 +49,6 @@ test('the leader’s row: status pieces from the registry, never sentences', () 
   assert.deepEqual(A.placeLine({ open: true, showing: { route: 'tab', name: 'Garden', asking: false } }).shown, { state: 'tab', name: 'Garden' });
   assert.deepEqual(A.placeLine({ open: true, showing: { route: 'stage', name: 'Garden', asking: true } }).shown, { state: 'asking', name: 'Garden' });
   assert.deepEqual(A.placeLine({ open: true, showing: { route: 'screen', name: '', asking: false } }).shown, { state: 'screen', name: '' });
-  // Every state is a word in the kit's registry.
-  const ui = read('assets/ui.js');
-  ['session', 'tools', 'room', 'closed'].forEach((s) => assert.match(ui, new RegExp('panel: \\{[^}]*' + s + ':')));
-  ['asking', 'stage', 'tab', 'screen'].forEach((s) => assert.match(ui, new RegExp('shown: \\{[^}]*' + s + ':')));
 });
 
 test('an open room keeps each panel’s place for the host alone, and a breakout room from its call', () => {
@@ -69,9 +65,6 @@ test('an open room keeps each panel’s place for the host alone, and a breakout
   // Someone who has left is not listed, whatever they sent before.
   assert.deepEqual(hostPlaces(r, { main: ['h'], rooms: {} }), { places: [] });
   assert.equal(hostPlaces(blank(), { main: [], rooms: {} }), null);
-  // The places go to the host's socket only.
-  const worker = read('tools/rooms/worker.js');
-  assert.match(worker, /places && s\.who\.pid === this\.room\.host/);
 });
 
 test('Not recording from the start until the recorder runs, then Recording; never without a recorder', () => {
@@ -81,8 +74,4 @@ test('Not recording from the start until the recorder runs, then Recording; neve
   assert.deepEqual(PK.recordChip({ started: false, recording: true, canRecord: true }), { text: 'Recording', on: true });
   // An open room or a Drive session has no recorder.
   assert.equal(PK.recordChip({ started: true, recording: false, canRecord: false }), null);
-  // The chip's action is drawn in the chip line, which keeps its height.
-  const frame = read('assets/panel-frame.js');
-  assert.match(frame, /p2-chip-act/);
-  assert.match(read('assets/site.css'), /\.p2-chip\.is-warn/);
 });

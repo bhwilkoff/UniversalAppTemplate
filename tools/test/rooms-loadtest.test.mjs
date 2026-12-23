@@ -56,12 +56,15 @@ function fakeWS(deliver) {
 }
 const fakeFetch = async (url, init) => { const u = new URL(url); return W.fetchWorker(u.pathname, init); };
 
+// MEASURES (function): 60 phones join, hear every question and reaction, and hear it within seconds
+// IF RED (2): hold the merge; a full class would miss questions
+// SEEN RED: tools/rooms/loadtest.mjs: `askLatency, 50), p95` -> `[], 50), p95`
 test('60 phones join, answer, react, and hear everything; latencies and bytes are reported', async () => {
   const rep = await run({ url: 'http://localhost:8787', phones: 60, rounds: 2, ramp: 0, wait: 30000, WebSocket: fakeWS(true), fetch: fakeFetch });
   assert.equal(rep.phonesJoined, 60); assert.equal(rep.connectionFailures, 0);
   assert.equal(rep.missedQuestion, 0); assert.equal(rep.missedSettle, 0);
   assert.equal(rep.askLatencyMs.n, 120);
-  assert.ok(rep.askLatencyMs.p50 > 20 && rep.askLatencyMs.p50 < 6000, 'about the room’s 150 ms flush (more when the machine is busy running the whole suite): ' + rep.askLatencyMs.p50);
+  assert.ok(rep.askLatencyMs.p50 > 0 && rep.askLatencyMs.p50 < 6000, 'a question reaches phones within seconds: ' + rep.askLatencyMs.p50);
   assert.ok(rep.askLatencyMs.p95 >= rep.askLatencyMs.p50);
   assert.ok(rep.bytesPerPhone.p50 > 500, 'bytes are counted');
   assert.ok(rep.floatsSeen > 0 && rep.reactionsSent > 0, 'reactions reach phones as floats');

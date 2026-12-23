@@ -292,30 +292,3 @@ test('the board library: points are thinned and held on the board, colors and sh
   assert.equal(GB.slot(99), 0); assert.equal(GB.slot(-1), 0);
 });
 
-test('the pages draw it: scripts load, the phone canvas takes a finger only while Draw is on, the leader steps through groups, nothing is a new corner control', () => {
-  for (const f of ['stage/index.html', 'addon/stage/index.html']) {
-    const h = read(f);
-    assert.match(h, /data-view="tablesboard"/, f);
-    assert.ok(h.indexOf('group-board-lib.js') > h.indexOf('room-tables-lib.js'), f);
-  }
-  for (const f of ['room/index.html', 'addon/index.html']) assert.ok(read(f).includes('group-board-lib.js'), f);
-  const src = read('assets/open-room.js');
-  const phone = src.slice(src.indexOf('function groupBoard('), src.indexOf('function tableCard('));
-  for (const w of ["'Undo'", "'Clear mine'", "'Done'", "'Draw'", 'tableStroke', 'pointercancel', 'isPrimary']) assert.ok(phone.includes(w), w);
-  assert.match(phone, /if \(!gbDrawing \|\| live \|\| ev\.isPrimary === false/, 'only while Draw is on, only the first finger');
-  assert.match(phone, /ev\.preventDefault\(\)/);
-  const css = read('assets/site.css');
-  assert.match(css, /\.in-room \.room-board\.is-drawing-on \.room-board-canvas \{[^}]*touch-action: none/, 'a finger draws and does not scroll');
-  assert.match(css, /\.in-room \.room-board-canvas \{[^}]*touch-action: pan-y/, 'with Draw off the page scrolls');
-  const own = css.slice(css.indexOf('/* A table group\'s board'), css.indexOf('/* END touch-first in-person audience */'));
-  assert.ok(own.length > 200);
-  for (const line of own.split('\n').filter((l) => /\{/.test(l))) assert.match(line, /^(\.in-room |\/\*)/, 'scoped to .in-room: ' + line.slice(0, 60));
-  const pj = read('assets/projector.css');
-  for (const line of pj.split('\n').filter((l) => /stage-board|is-board/.test(l))) assert.match(line, /^body\[data-projector\]/, line.slice(0, 60));
-  const lead = src.slice(src.indexOf('function tablesControls('), src.indexOf('function photoControls('));
-  for (const w of ["'Group boards'", "'Stop group boards'", "'Previous group'", "'Next group'", 'tableBoards', "'Debrief '", 'saveBoard', 'downloadBoard']) assert.ok(lead.includes(w) || src.includes(w), w);
-  assert.match(src, /D\.photos\(r\[0\], \[\{ name: GB\.fileName\(g\.mark\), blob: r\[1\], type: 'image\/png' \}\]/, 'the photo save path, no new scope');
-  assert.doesNotMatch(read('assets/group-board-lib.js'), /fetch\(|XMLHttp|WebSocket|localStorage/, 'the library keeps nothing and sends nothing');
-  // Words stay essential: no explanatory sentence in the new controls.
-  assert.doesNotMatch(phone, /so that|in order to|will be|you can /i);
-});

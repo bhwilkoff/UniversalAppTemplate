@@ -17,6 +17,7 @@ const readers = [
   ...readdirSync(join(ROOT, 'tools/session-read')).filter((f) => /\.py$/.test(f)).map((f) => 'tools/session-read/' + f)
 ];
 
+// SOURCE RULE: privacy: no reader of session recordings may pick up a room recording.
 test('nothing that reads a session recording reads a room recording', () => {
   assert.ok(readers.length >= 5, 'the readers were found');
   for (const p of readers) assert.doesNotMatch(read(p), /room_recording|drive_url/, p + ' reads room recordings');
@@ -24,6 +25,7 @@ test('nothing that reads a session recording reads a room recording', () => {
   assert.match(index, /from\('sessions'\)\.select\('id, cohort_id, recording_url/, 'the reader picks recordings from sessions');
 });
 
+// SOURCE RULE: privacy: a room recording must never signal or overwrite the whole cohort.
 test('the recorder in room mode never touches the session recording or the cohort-wide notice', () => {
   const src = read('assets/record.js');
   assert.match(src, /function signal\(on\) \{\n\s*if \(!canSignal\(\)\) return Promise\.resolve\(\);/, 'signal() starts by asking canSignal()');

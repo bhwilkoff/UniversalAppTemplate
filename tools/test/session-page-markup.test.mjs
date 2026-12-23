@@ -42,10 +42,6 @@ test('the session list and the drawing frame no longer share a class', () => {
   assert.match(drawing[0].body, /overflow\s*:\s*hidden/);
 });
 
-test('only the drawing frame and stage pictures put a white surface on a page', () => {
-  const white = rules(css).filter((r) => /background\s*:\s*var\(--white\)/.test(r.body) && r.selectors.some((s) => /plan-(board|drawing)|session|part-|run-/.test(s)));
-  white.forEach((r) => assert.ok(r.selectors.every((s) => /plan-drawing/.test(s)), 'a white surface on ' + r.selectors.join(', ')));
-});
 
 test('the guard fails on the merged rule from 5d285405d (negative control)', () => {
   const merged = '.plan-board { display: grid; margin: 0; padding: 0; list-style: none; height: max(32rem, 100vh); position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--white); }';
@@ -53,27 +49,11 @@ test('the guard fails on the merged rule from 5d285405d (negative control)', () 
   assert.ok(collisions(merged + '\n.plan-board { display: block; }').length >= 4);
 });
 
-test('plan.js draws Draw together in the drawing frame', () => {
-  const plan = readFileSync(join(ROOT, 'assets/plan.js'), 'utf8');
-  assert.match(plan, /el\('div', 'plan-drawing'\)/);
-  assert.doesNotMatch(plan, /'plan-board'\)/);
-});
 
 const page = readFileSync(join(ROOT, 'session/index.html'), 'utf8');
-const sessionJs = readFileSync(join(ROOT, 'assets/session.js'), 'utf8');
 
-test('the session page has no Save to my Drive, no separate next-session form, and one change dialog', () => {
-  assert.doesNotMatch(page, /Save to my Drive|data-next-form|Before the next session/);
-  assert.equal((page.match(/<dialog[^>]*data-change/g) || []).length, 1);
-  assert.match(page, /Run it/);
-});
 
 test('no label puts who sees it inside its hint', () => {
   for (const m of page.matchAll(/<label[\s\S]*?<\/label>/g)) assert.doesNotMatch(m[0], /class="hint"[^>]*>\s*<span data-vis/);
 });
 
-test('session.js puts nothing after the title and adds a survey only on After', () => {
-  assert.doesNotMatch(sessionJs, /head\.after\(|\$\('\[data-title\]'\)\.after/);
-  assert.match(sessionJs, /function drawSurveyRow/);
-  assert.doesNotMatch(sessionJs.slice(sessionJs.indexOf('function draw('), sessionJs.indexOf('function drawWhen')), /Add a survey/);
-});

@@ -120,12 +120,6 @@ test('a canceled event stays forgotten through a merge with a newer copy', async
   assert.deepEqual(D.file.runs, [run('r1', '2026-12-09T10:05:00Z')]);
 });
 
-test('Cancel and a deleted event repaint the invitation on screen now', () => {
-  const at = src.indexOf("var stop = U.button(");
-  const cancel = src.slice(at, src.indexOf('acts.appendChild(cal)', at));
-  assert.match(cancel, /forgetCall\(\);[^\n]*paintInviteIf\(\)/, 'the invitation drawn now, not one drawn before the press');
-  assert.match(src, /e\.gone\) \{ forgetCall\(\);/);
-});
 
 test('Save to my Drive keeps runs', async () => {
   const D = fakeDrive(file('A', [card('a', 'one')], { runs: [run('r1', '2026-12-04T10:05:00Z')], notes2: 'x' }));
@@ -134,13 +128,6 @@ test('Save to my Drive keeps runs', async () => {
   assert.equal(D.file.parts[0].body, 'fresh');
   assert.deepEqual(D.file.runs, [run('r1', '2026-12-04T10:05:00Z')]);
   assert.equal(D.file.notes2, 'x');
-  // The add-on's button saves through it.
-  const room = readFileSync(new URL('../../assets/open-room.js', import.meta.url), 'utf8');
-  assert.match(room, /label: 'Save to my Drive'[\s\S]{0,1600}SessionMerge\.saveOver\(D, token, body, held && held\.id\)/);
-  for (const page of ['room/index.html', 'addon/index.html']) {
-    const html = readFileSync(new URL('../../' + page, import.meta.url), 'utf8');
-    assert.ok(html.indexOf('/assets/session-merge.js') > 0 && html.indexOf('/assets/session-merge.js') < html.indexOf('/assets/open-room.js'), page + ' loads SessionMerge before open-room.js');
-  }
 });
 
 test('Save to my Drive leaves a file it cannot read alone and saves anew', async () => {

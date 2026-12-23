@@ -16,6 +16,7 @@ test('a moment key names an answer, a build shown, a saved model, or a workbook 
   assert.equal(M.parse('score:9'), null);
 });
 
+// SOURCE RULE: no database runs in CI, and a client pattern the database refuses loses feedback.
 test('the same pattern as the database check', async () => {
   const { readFileSync } = await import('node:fs');
   const sql = readFileSync(new URL('../../supabase/migrations/20261204040000_moment_feedback_more.sql', import.meta.url), 'utf8');

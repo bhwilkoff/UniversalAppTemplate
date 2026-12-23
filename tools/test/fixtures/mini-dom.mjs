@@ -23,6 +23,7 @@ class Node {
     return c;
   }
   removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) this.childNodes.splice(i, 1); c.parentNode = null; return c; }
+  replaceWith(n) { const p = this.parentNode; if (p) p.replaceChild(n, this); }
   replaceChild(n, old) { this.insertBefore(n, old); this.removeChild(old); return old; }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
   replaceChildren(...cs) { [...this.childNodes].forEach((c) => this.removeChild(c)); cs.forEach((c) => this.appendChild(c)); }

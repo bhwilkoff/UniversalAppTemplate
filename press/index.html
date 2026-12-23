@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Human Shaped: press</title>
+<meta name="description" content="Human-shaped software starts with a person and a problem only people can solve.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&amp;display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#FFFFFF;--ink:#162019;--muted:#4E5B55;--rule:#DDE3E0;--accent:#1F4D3A;--display:"Commissioner", system-ui, sans-serif;--body:"Commissioner", system-ui, -apple-system, "Segoe UI", sans-serif;--frame:1px solid var(--rule);--radius:8px;--shadow:none}
+@media (prefers-color-scheme:dark){:root{--bg:#131916;--ink:#E8EDEA;--muted:#C1CAC5;--rule:#28302C;--accent:#DCC4F0;}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{display:block;height:auto;min-height:100vh;overflow:auto;background:var(--bg);color:var(--ink);font:400 1.0625rem/1.6 var(--body)}
+main{max-width:64rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+a{color:var(--accent);text-underline-offset:.18em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.75rem,10vw,5.5rem)}
+h2{font-size:1.75rem;margin-bottom:1rem}
+h3{font-size:1.15rem;margin:1.75rem 0 .5rem}
+p{margin:.75rem 0}
+header .top{display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem}
+header .top a{font-size:.95rem}
+header img{width:4.5rem;height:4.5rem;border-radius:22%}
+.line{font-size:1.35rem;line-height:1.4;max-width:34rem;margin:1rem 0 1.5rem}
+.links{display:flex;flex-wrap:wrap;gap:.75rem;list-style:none;margin:0;padding:0}
+.links a{display:inline-block;min-height:44px;padding:.55rem 1.1rem;border:var(--frame);border-radius:var(--radius);box-shadow:var(--shadow);color:var(--ink);text-decoration:none}
+.links a:hover{color:var(--accent)}
+section{margin-top:3.5rem}
+.text{max-width:40rem}
+.text ul{padding-left:1.1rem;margin:.5rem 0}
+.text li{margin:.35rem 0}
+.from{color:var(--muted);font-size:.9rem}
+dl{margin:0;max-width:40rem;border-top:1px solid var(--rule)}
+dl div{display:grid;grid-template-columns:10rem 1fr;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--rule)}
+dt{color:var(--muted)}
+dd{margin:0;overflow-wrap:anywhere}
+.shots ul{display:flex;gap:1.25rem;overflow-x:auto;list-style:none;margin:0;padding:0 .5rem 1rem 0;scroll-snap-type:x proximity}
+.shots li{flex:none;scroll-snap-align:start}
+.shots img{display:block;border:var(--frame);border-radius:var(--radius);box-shadow:var(--shadow);height:auto;max-width:82vw}
+.shots .tall img{height:30rem;width:auto;max-width:none}
+.shots .wide img{width:34rem}
+.owner{max-width:40rem}
+.owner blockquote{margin:0;font-size:1.35rem;line-height:1.45}
+.owner-one-line{margin-top:2rem;font-size:1.35rem}
+@media (max-width:34rem){dl div{grid-template-columns:1fr;gap:.1rem}.shots .tall img{height:26rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="top"><img src="icon.png" alt="" width="72" height="72"><a href="/">Open the site</a></div>
+<h1>Human Shaped</h1>
+<p class="line">Human-shaped software starts with a person and a problem only people can solve.</p>
+<ul class="links"><li><a href="/">humanshaped.org</a></li><li><a href="https://workspace.google.com/marketplace/app/human_shaped/1086485459450">Google Meet add-on</a></li></ul>
+</header>
+<!-- owner-slot:one-line empty -->
+<!-- owner-slot:announcement empty -->
+<section class="text">
+<h2>About</h2>
+<!-- owner-slot:paragraph empty -->
+<p>Human Shaped started as a place to learn by building, in free cohorts where each person makes one real app of their own, and anyone can lead one.</p><h3>The Google Meet add-on</h3><p>Run a Human Shaped cohort session inside Google Meet: this week&#x27;s plan and timers, work people want to show, and questions for everyone, in the side panel and on the main stage.</p><p>It never joins the call as a participant, and it never gives anyone a score or compares people. It asks Google for nothing beyond signing you in, and the only thing it reads from Google Meet™ is the call&#x27;s meeting code.</p>
+<p class="from">From humanshaped.org and the add-on&#x27;s Google Workspace Marketplace listing.</p>
+</section>
+<!-- owner-slot:who-for empty -->
+<section>
+<h2>Facts</h2>
+<dl>
+<div><dt>Platforms</dt><dd>Web, and an add-on for Google Meet™</dd></div>
+<div><dt>Price</dt><dd>Free</dd></div>
+<div><dt>Made by</dt><dd>Ben Wilkoff, offered by Learning is Change, Inc.</dd></div>
+<div><dt>Website</dt><dd><a href="https://humanshaped.org/">humanshaped.org</a></dd></div>
+<div><dt>Contact</dt><dd><a href="mailto:meet@humanshaped.org">meet@humanshaped.org</a></dd></div>
+</dl>
+</section>
+<section class="shots"><h2>Screenshots</h2>
+<ul class="wide">
+<li><a href="shots/welcome.jpg"><img src="shots/welcome.jpg" alt="The add-on&#x27;s welcome on the Meet main stage, with the session plan beside it (sample data)" loading="lazy"></a></li>
+<li><a href="shots/question.jpg"><img src="shots/question.jpg" alt="A question for everyone with its answers counted, without names (sample data)" loading="lazy"></a></li>
+<li><a href="shots/showing-work.jpg"><img src="shots/showing-work.jpg" alt="A person showing their work on the main stage (sample data)" loading="lazy"></a></li>
+</ul></section>
+<!-- owner-slot:quote empty -->
+<section>
+<h2>Downloads</h2>
+<p><a href="icon.png" download>App icon (PNG)</a></p>
+</section>
+</main>
+</body>
+</html>

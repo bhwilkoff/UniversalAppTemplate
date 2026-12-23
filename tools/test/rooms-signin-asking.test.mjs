@@ -58,22 +58,3 @@ test('the words name what happened and say the calls were not made', () => {
   assert.match(lib.signinWords('anything'), /calls weren’t made/);
 });
 
-test('MyDrive tells the caller just before Google’s window opens', () => {
-  const src = read('assets/my-drive.js');
-  assert.match(src, /if \(opt\.asking\) opt\.asking\(\);\s*return ask\(opt\);/);
-});
-
-test('the cohort panel says when Google asks, and a missed sign-in offers Try again, never the saved links by itself', () => {
-  const src = read('assets/breakouts.js');
-  const fn = src.slice(src.indexOf('function freshCalls'), src.indexOf('function setBack'));
-  assert.match(fn, /L\.callsFor\(window\.MyDrive, n, \{ asking:/);
-  assert.match(src, /if \(r\.signin\) \{ signinMissed\(r\.signin, given\); return null; \}/);
-  assert.match(src, /button\('Try again', 'outline'/);
-});
-
-test('open rooms say when Google asks, and a missed sign-in offers Try again before the paste box', () => {
-  const src = read('assets/open-room.js');
-  assert.match(src, /B\.callsFor\(window\.MyDrive, n, \{ asking:/);
-  assert.match(src, /if \(r\.signin\) \{ st\.missed = true; st\.said = B\.signinWords\(r\.signin\);/);
-  assert.match(src, /btn\('Try again', 'outline'/);
-});

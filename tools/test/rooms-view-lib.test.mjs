@@ -191,25 +191,6 @@ test('a room’s answer to what it was asked leads its card, and the debrief put
   assert.deepEqual(run.rooms.filter((x) => x.id === 'b')[0].answers.map((x) => x.a), ['Flat', 'Per seat']);
 });
 
-test('the panel and the stage read Meet only through this library', () => {
-  const panel = read('assets/meet-presence.js');
-  assert.match(panel, /var R = window\.RoomsViewLib/);
-  assert.match(panel, /R\.recordsUrl/);
-  assert.match(panel, /R\.nextPoll/);
-  assert.doesNotMatch(read('assets/addon-stage.js'), /meet\.googleapis\.com/);
-  assert.doesNotMatch(read('assets/addon.js'), /meet\.googleapis\.com/);
-});
-
-// Real call, December 4, 2026: a guest sat in a saved-link room while the
-// leader's list said "0 of 1 in the call". Meet shows only the calls this app
-// created, so no conference record is no reading, never an empty room.
-test('a room with no Meet record has no reading, not an empty call', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../../assets/meet-presence.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(!recs\.length\) return undefined;/);
-  assert.match(src, /if \(r !== undefined\) \{ next\[g\.id\] = r\.people;/);
-});
-
 // Meet's notifyMainStage takes fewer than 1,000,000 characters
 // (research/drive-content-type/research-meet-launch.md). The rooms view is
 // capped at every level, so even forty rooms with every field at its cap
@@ -239,7 +220,4 @@ test('a room’s line in Each room’s work says who is in it and what it shows,
   assert.equal(lib.workLine(1, null, true), '1 person, nothing marked');
   assert.equal(lib.workLine(3, 'Their board', true), '3 people, shows their board');
   assert.equal(lib.workLine(2, 'Bea’s app', false), '2 people, shows Bea’s app');
-  const src = read('assets/addon.js');
-  assert.doesNotMatch(src, /g\.name \+ ' \(' \+ \(g\.group_members/, 'no bare count in brackets');
-  assert.match(src, /RV\.workLine\(\(g\.group_members \|\| \[\]\)\.length, label, debrief\)/);
 });

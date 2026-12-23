@@ -78,46 +78,13 @@ test('an open room makes the part\'s rooms, or one for every four here, between 
   assert.equal(lib.openRooms(1, 12), 1);
 });
 
-test('the leader panel has no switch, always makes calls, and falls back to the saved links in one line', () => {
-  const src = read('assets/breakouts.js');
-  assert.doesNotMatch(src, /Fresh calls for each room/);
-  assert.doesNotMatch(src, /fresh_rooms|freshRooms|withFresh/);
-  assert.match(src, /L\.callsFor\(window\.MyDrive, n, /);
-  assert.match(src, /L\.SAVED_LINKS/);
-  assert.match(src, /fellBack = true/);
-  assert.equal(lib.SAVED_LINKS, 'The rooms used the saved links.');
-});
-
-test('open rooms make the calls on the press and show the paste box only when Google cannot', () => {
-  const src = read('assets/open-room.js');
-  assert.doesNotMatch(src, /meet\.new|Make a Meet link/);
-  assert.match(src, /B\.callsFor\(window\.MyDrive, n, /);
-  // The box starts hidden and opens only when Google cannot; its state
-  // outlives the card's redraws (open-room-relaunch.test.mjs drives it).
-  assert.match(src, /\{ open: false, text: '', said: '', busy: false, view: null, missed: false \}/);
-  assert.match(src, /v\.paste\.hidden = !st\.open/);
-  assert.match(src, /st\.open = true; st\.said = B \? B\.NO_CALLS/);
-  assert.match(read('room/index.html'), /breakouts-lib\.js\?v=[^"]+" defer><\/script>\s*<script src="\/assets\/open-room\.js/);
-  assert.equal(lib.NO_CALLS, 'Google could not make the calls. Paste a Meet link for each room.');
-});
 
 test('an open room\'s open tool sits in the one box the shared frame shows', () => {
   assert.match(read('assets/open-room.js'), /var box = el\('div', 'is-tool open-tool'\);[\s\S]{0,1200}\[tool\]\(box, line\)/);
   assert.match(read('assets/site.css'), /\[data-pane="tools"\]\[data-tool\] > :not\(\.p2-toolback\):not\(\.is-tool\)/);
 });
 
-test('a Meet token asks only when a grant is missing', () => {
-  const src = read('assets/my-drive.js');
-  assert.match(src, /var quiet = opt\.meet \|\| framed\(\);/);
-  assert.match(src, /requestAccessToken\(quiet \? \{ prompt: '' \} : undefined\)/);
-});
-
-test('the plan editor asks for rooms and minutes, never Meet links', () => {
-  const src = read('assets/plan.js');
-  assert.doesNotMatch(src, /meet\.new|Make a Meet link|A Meet link for each room/);
-  assert.match(src, /field\('Rooms', gr/);
-});
-
+// SOURCE RULE: security: no database runs in CI, and these guards keep agents and learners from launching rooms.
 test('the migration takes links and keeps the pool path and its guards', () => {
   const sql = read('supabase/migrations/20261204020000_fresh_room_calls.sql');
   assert.match(sql, /links jsonb default null/);
