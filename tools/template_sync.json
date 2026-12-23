@@ -93,7 +93,7 @@
         "why": "The agent instructions and the owner's own notes: every app rewrites the app sections, so a copy would erase them. The shared sections move through pull requests that a session writes."
       },
       {
-        "patterns": ["design-tokens.json", ".gitignore", ".editorconfig", ".aider.conf.yml", ".aider.model.settings.yml", "opencode.json", ".devcontainer/**", ".githooks/**", ".claude/settings.json", ".claude/hooks/**", ".claude/commands/**", ".agents/skills/template-skills/**"],
+        "patterns": ["design-tokens.json", ".gitignore", ".editorconfig", ".aider.conf.yml", ".aider.model.settings.yml", "opencode.json", ".devcontainer/**", ".githooks/**", ".claude/settings.json", ".claude/commands/**", ".agents/skills/template-skills/**"],
         "why": "Starting settings, hooks, and commands. Each is code or configuration that runs on the owner's machine, so MERGE-POLICY keeps hooks and settings out of the automatic tier, and apps have changed them."
       },
       {
@@ -146,7 +146,6 @@
     {"path": "SCRATCHPAD.md", "class": "seeded"},
     {"path": "design-tokens.json", "class": "seeded"},
     {"path": "tools/secrets.sh", "class": "seeded"},
-    {"path": ".claude/hooks/session-start.sh", "class": "seeded"},
     {"path": "docs/path/setup.md", "class": "seeded"},
     {"path": "js/app.js", "class": "never"},
     {"path": ".github/workflows/pulse.yml", "class": "never"},

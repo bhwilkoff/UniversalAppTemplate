@@ -1,21 +1,15 @@
 {
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/session-start.sh"
-          }
-        ]
-      }
-    ]
-  },
   "extraKnownMarketplaces": {
     "swift-ios-skills": {
       "source": {
         "source": "github",
         "repo": "dpearson2699/swift-ios-skills"
+      }
+    },
+    "universal-app-skills": {
+      "source": {
+        "source": "github",
+        "repo": "bhwilkoff/universal-app-skills"
       }
     }
   },
