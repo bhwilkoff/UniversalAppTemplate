@@ -38,12 +38,6 @@ before gets shown, and where the move for the week ahead gets taught,
 so every guide looks back at one challenge and forward to the next
 pair of stages.
 
-<!-- Written by Claude, awaiting the owner's review. -->
-One page here is for everyone, in a cohort or not:
-[Lessons, and how to ask](lessons-and-prompts.md) says what building these
-apps taught us about prompting an agent, with a short example for each
-lesson.
-
 ## Before your first cohort
 
 Co-lead one session of someone else's cohort first. Take the parts you

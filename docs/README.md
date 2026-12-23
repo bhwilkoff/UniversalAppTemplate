@@ -11,6 +11,8 @@ in order the first time. `path/talking-to-your-agent.md` is the companion
 to all of them: how to ask, correct, and decide, in real prompts.
 `path/showing-your-work.md` is the other: how to bring each stage's work
 back and get feedback on it, in a cohort or on your own.
+`path/lessons-from-the-apps.md` holds what the stages do not say yet: the
+moment, the move, and a short prompt to rewrite.
 
 ## Teaching
 
@@ -18,9 +20,7 @@ back and get feedback on it, in a cohort or on your own.
 weeks, and `teaching/README.md` is the guide for each of its live
 sessions: the five parts of the hour, the week's stage, the one move it
 teaches, the moment to show, what to listen for, the challenge, and the
-leader's words. `teaching/lessons-and-prompts.md` is for anyone, in a
-cohort or not: the lessons that changed our results, each with what
-happened and a short prompt to rewrite.
+leader's words.
 
 ## When you are stuck
 
