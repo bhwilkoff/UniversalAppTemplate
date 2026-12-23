@@ -1,5 +1,5 @@
 {
-  "description": "Session brief, leftovers, and the model, device, wait, commit, and ship guards.",
+  "description": "Session brief, leftovers, and the model, device, wait, commit, merge, and ship guards.",
   "hooks": {
     "SessionStart": [
       {
@@ -145,6 +145,19 @@
             "command": "python3",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/wait_guard.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/merge_guard.py"
             ],
             "timeout": 10
           }
