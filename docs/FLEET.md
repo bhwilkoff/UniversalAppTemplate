@@ -31,6 +31,21 @@ two or more, the questions change: which app is behind the template, which
 one has gone untouched for three weeks, and which waiting item is really
 waiting on you. Those are the questions a fleet answers.
 
+## Making one, and how it updates
+
+Copy the template, run `python3 tools/new_app.py` in the copy, and in Claude
+Code run `/fleet:new`. It asks which of your public repositories are apps,
+says what will be public, and makes nothing until you say yes. Without Claude
+Code, `python3 new_fleet.py` from the plugin's `kit/` folder does the same.
+
+A fleet repository holds data only: `fleet.json`, `handoffs/`, `data/`, and two
+short workflows. The code is the template's `fleet-plugin/kit/`, which the
+workflows call at the tag `v1`. `v1` moves only after the template owner's own
+fleet has run a commit for a day without a failure (`tools/release_kit.py`,
+twice a day). Your apps take template files from `v1` too. A fleet merges its
+sync pull requests without you reading them only if its `fleet.json` sets
+`"auto_merge_syncs": true`; a new one does not.
+
 ## The manifest
 
 `fleet.json` lists every app with its `id`, `name`, `kind` (app, template, or
@@ -177,7 +192,8 @@ reviewer is itself a reason to hold.
 *Incident:* GitHub's own auto-merge either merged a pull request at once or
 was refused, because it waits for checks only on a branch with protection
 rules, and the apps had none. Rather than add branch protection to every app,
-the sync tool's `--merge-ready` step merges a ready pull request itself: it
+the sync tool's `--merge-ready` step, in a fleet whose `fleet.json` sets
+`"auto_merge_syncs": true`, merges a ready pull request itself: it
 confirms the tier, that no hold stands, and that every check is done and
 green, and it leaves one with no checks yet for the next run.
 
