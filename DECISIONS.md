@@ -947,3 +947,22 @@ ready automatic pull requests itself because GitHub's auto-merge needs branch pr
 2026 (fleet plan decisions 1 to 16 in `docs/research/fleet-plan.md`); the people who use the
 apps gain pages that match what the apps do and apps that do not fall behind; the owner gives
 up nothing he decides, and pays a weekly review budget he set at under 1 percent of usage.
+
+## 067 - The fleet's code lives in the template, and others follow it a day later
+
+**Decision**: the collector, the page, the policy, and the tools are the template's
+`fleet-plugin/kit/`. A fleet repository holds data and two short workflows. This amends 066:
+`/fleet:new` makes a fleet from a copy of the template. It amends 065 for copies: new copies and
+other people's fleets follow the tag `v1`, which moves only after the template owner's own fleet
+has run a commit for a day without a failure. A fleet merges template syncs unread only when its
+`fleet.json` asks to.
+
+**Why**: the owner, December 23, 2026: "you make a copy of the template and you get all of the
+tools and resources that will help you to build Human Shaped Software", and other fleets get
+changes after one day on his.
+
+**How to apply**: a change to the kit goes to the template. The owner's fleet and apps that call
+`@main` take it at once and are the canary. Nothing a copy runs names the template's main.
+
+**Who was in the room, who gains, who pays:** the owner decided; people who copy the template
+gain the whole fleet and a day's buffer; the owner's fleet takes each change first.
