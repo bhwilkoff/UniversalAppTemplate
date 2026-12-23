@@ -34,6 +34,7 @@ jobs:
       - run: python -m unittest -v
         working-directory: fleet-plugin/tests
       - run: python tools/test_app_only_device.py       # what the tools may do to the owner's phone
+      - run: node --test fleet-plugin/tests/kit/*.test.js   # the fleet page
       - run: python fleet-plugin/tests/ci_real_stop.py        # real signals, only to what it starts itself
 
   # What a session leaves running is read differently on macOS. The tests use a made-up machine;
