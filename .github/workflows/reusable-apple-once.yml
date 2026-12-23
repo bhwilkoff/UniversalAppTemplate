@@ -1,0 +1,45 @@
+# Apple jobs build a change once, on its pull request (the owner, December 22, 2026: "Once per
+# change"). This asks on a Linux runner whether a push to the default branch is a merge that was
+# already checked there. The rule is tools/apple_once.py; any doubt answers "build".
+#
+#   jobs:
+#     once:
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-apple-once.yml@main
+#     build:
+#       needs: once
+#       if: ${{ !cancelled() && needs.once.outputs.build != 'false' }}
+#
+# The caller grants `actions: read` and `pull-requests: read`. No permissions are declared here,
+# so a caller that does not grant them still runs, and builds. Store workflows never call this.
+name: Apple once per change (reusable)
+
+on:
+  workflow_call:
+    outputs:
+      build:
+        description: "'false' when the Mac jobs were already done on the pull request"
+        value: ${{ jobs.once.outputs.build }}
+
+jobs:
+  once:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.once.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        continue-on-error: true
+        with:
+          repository: bhwilkoff/UniversalAppTemplate
+          ref: ${{ github.repository == 'bhwilkoff/UniversalAppTemplate' && github.sha || 'main' }}
+          path: .once
+          sparse-checkout: tools
+      - id: once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: python3 .once/tools/apple_once.py || echo "build=true" >> "$GITHUB_OUTPUT"

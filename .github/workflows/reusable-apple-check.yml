@@ -18,15 +18,19 @@ on:
         type: string
         default: ""
 
-permissions:
-  contents: read
-
+# No workflow-wide permissions: `once` uses the caller's (see reusable-apple-once.yml).
 jobs:
   runner:
     uses: ./.github/workflows/reusable-apple-runner.yml
 
+  once:
+    uses: ./.github/workflows/reusable-apple-once.yml
+
   build:
-    needs: runner
+    needs: [runner, once]
+    if: ${{ !cancelled() && needs.runner.result == 'success' && needs.once.outputs.build != 'false' }}
+    permissions:
+      contents: read
     name: ${{ matrix.name }}
     runs-on: ${{ needs.runner.outputs.label }}
     timeout-minutes: 60
