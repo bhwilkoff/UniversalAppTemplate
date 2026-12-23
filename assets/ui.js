@@ -187,6 +187,50 @@
     return a;
   }
 
+  // A link that opens a new tab says so (DESIGN-KIT.md).
+  function external(a) {
+    a.target = '_blank'; a.rel = 'noopener';
+    var i = icon('arrow-square-out'); i.classList.add('ext-icon');
+    a.appendChild(i);
+    a.appendChild(el('span', 'visually-hidden', ' (opens in a new tab)'));
+    return a;
+  }
+
+  // A menu or a radio group is one tab stop, and the arrow keys, Home, and
+  // End move within it, as screen readers say they do.
+  function roving(group) {
+    function items() {
+      return Array.prototype.filter.call(group.querySelectorAll('[role="menuitem"], [role="radio"]'), function (x) { return !x.disabled; });
+    }
+    function stop(on, list) { list.forEach(function (x) { x.setAttribute('tabindex', x === on ? '0' : '-1'); }); }
+    var list = items();
+    if (list.length) stop(list.filter(function (x) { return x.getAttribute('aria-checked') === 'true'; })[0] || list[0], list);
+    group.addEventListener('keydown', function (e) {
+      var by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (!by && e.key !== 'Home' && e.key !== 'End') return;
+      var now = items(), at = now.indexOf(e.target);
+      if (at < 0) return;
+      e.preventDefault();
+      var next = now[e.key === 'Home' ? 0 : e.key === 'End' ? now.length - 1 : (at + by + now.length) % now.length];
+      stop(next, now);
+      next.focus();
+    });
+    return group;
+  }
+
+  // What a copy button did is said beside it; its label stays (DESIGN-KIT.md,
+  // Inline status).
+  function copied(button, text, tone) {
+    var line = button.nextElementSibling;
+    if (!line || !line.classList.contains('ui-copied')) {
+      line = el('span', 'ui-inline-status ui-copied'); line.setAttribute('role', 'status');
+      button.parentNode.insertBefore(line, button.nextSibling);
+    }
+    // The line must be on the page before its words for them to be spoken.
+    setTimeout(function () { say(line, text || 'Link copied', tone); }, 50);
+    return line;
+  }
+
   // ---- edit rows: a list a leader types, one row per thing -------------
   // UI.editRows(mount, { fields: [{ key, label, long, max, type }], rows,
   // add: 'Add a reading', most: 60 }) draws each row's fields with Move up
@@ -426,7 +470,7 @@
 
   root.UI = {
     el: el, icon: icon, status: status, visibility: visibility, facts: facts, count: count, tag: tag,
-    fieldHead: fieldHead, row: row, rows: rows, editRows: editRows, empty: empty, disclosure: disclosure, button: button, link: link,
+    fieldHead: fieldHead, external: external, roving: roving, copied: copied, row: row, rows: rows, editRows: editRows, empty: empty, disclosure: disclosure, button: button, link: link,
     say: say, confirm: confirm, confirmStep: confirmStep, gate: gate, skeleton: skeleton, tabs: tabs, hydrate: hydrate,
     STATUS: STATUS, AUDIENCES: AUDIENCES, GATES: GATES
   };

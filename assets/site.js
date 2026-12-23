@@ -28,15 +28,16 @@
   var buttons = document.querySelectorAll('[data-copy]');
   if (buttons.length) say('');
   buttons.forEach(function (b) {
-    var label = b.textContent;
+    var line = document.createElement('span');
+    line.className = 'ui-inline-status'; line.setAttribute('aria-hidden', 'true');
+    b.parentNode.insertBefore(line, b.nextSibling);
     b.addEventListener('click', function () {
       var text = document.getElementById(b.getAttribute('data-copy')).textContent;
       navigator.clipboard.writeText(text).then(function () {
-        b.textContent = 'Copied';
+        line.textContent = 'Copied';
         say('Copied.');
-        setTimeout(function () { b.textContent = label; }, 2000);
       }, function () {
-        b.textContent = 'Select the code above to copy it';
+        line.textContent = 'Select the code above to copy it';
         say('It could not be copied, so select the code above to copy it.');
       });
     });

@@ -51,7 +51,7 @@ const cohortArg = z.object({
 });
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
-const FOR_TEACHERS = ' Only for the people who teach the cohort; anyone else is told so and shown nothing. Read-only: it changes nothing, and whatever you make of it is the teacher\'s to give to the student or not, because the hub never sends what an agent wrote.';
+const FOR_TEACHERS = ' Only for the people who lead the cohort; anyone else is told so and shown nothing. Read-only: it changes nothing, and whatever you make of it is the leader\'s to give to the learner or not, because Human Shaped never sends what an agent wrote.';
 const PEOPLE = 'user_id, role, status, app_name, app_repo, app_url, app_public, profiles(github_login, display_name)';
 
 // The signed-in person's id, from the token the middleware has verified.
@@ -177,7 +177,7 @@ Deno.serve(
 
         server.registerTool('this_week', {
           title: 'This week',
-          description: 'This week in a cohort: the teacher\'s challenge, the stages of the method it covers, and the weekly session time.',
+          description: 'This week in a cohort: the leader\'s challenge, the stages of the method it covers, and the weekly session time.',
           inputSchema: cohortArg,
           annotations: READ_ONLY,
         }, async ({ cohort }) => {
@@ -229,7 +229,7 @@ Deno.serve(
 
         server.registerTool('this_session', {
           title: 'This session',
-          description: 'What is happening in the live session: how many are waiting in the "show your work" queue and where this person\'s own items are in it, and the teacher\'s open checks for understanding with this person\'s own answers and any count the teacher has chosen to show. Read-only; answering and adding to the queue happen on the session page, by the person.',
+          description: 'What is happening in the live session: how many are waiting in the "show your work" queue and where this person\'s own items are in it, and the leader\'s open checks for understanding with this person\'s own answers and any count the leader has chosen to show. Read-only; answering and adding to the queue happen on the session page, by the person.',
           inputSchema: cohortArg,
           annotations: READ_ONLY,
         }, async ({ cohort }) => {
@@ -287,7 +287,7 @@ Deno.serve(
 
         server.registerTool('my_work', {
           title: 'My work',
-          description: 'This person\'s own app in a cohort, everything they have shared, and the feedback on it, marked as from their teacher, a classmate, or themselves.',
+          description: 'This person\'s own app in a cohort, everything they have shared, and the feedback on it, marked as from their leader, a classmate, or themselves.',
           inputSchema: cohortArg,
           annotations: READ_ONLY,
         }, async ({ cohort }) => {
@@ -311,13 +311,13 @@ Deno.serve(
 
         server.registerTool('my_app', {
           title: 'My own app',
-          description: 'This person\'s own app outside any cohort, whether it shows on the hub, and their own marks on the human-shaped path. For someone building on their own.',
+          description: 'This person\'s own app outside any cohort, whether it shows on Human Shaped, and their own marks on the human-shaped path. For someone building on their own.',
           inputSchema: z.object({}),
           annotations: READ_ONLY,
         }, async () => text(await ownApp()));
 
         server.registerTool('cohort_roster', {
-          title: 'Cohort roster (for teachers)',
+          title: 'Cohort roster (for leaders)',
           description: 'Everyone in a cohort you teach: their names, GitHub logins, apps, repositories, and live links, and the groups. Never emails.' + FOR_TEACHERS,
           inputSchema: cohortArg,
           annotations: READ_ONLY,
@@ -334,10 +334,10 @@ Deno.serve(
         });
 
         server.registerTool('student_work', {
-          title: 'One student\'s work (for teachers)',
-          description: 'One student in a cohort you teach: what they shared, with their question, their own ready or not-yet mark, and the feedback on it; their answers to checks for understanding; what they asked to show in sessions; the feedback they gave classmates; and the notes teachers sent them.' + FOR_TEACHERS,
+          title: 'One learner\'s work (for leaders)',
+          description: 'One learner in a cohort you lead: what they shared, with their question, their own ready or not-yet mark, and the feedback on it; their answers to checks for understanding; what they asked to show in sessions; the feedback they gave classmates; and the notes leaders sent them.' + FOR_TEACHERS,
           inputSchema: z.object({
-            student: z.string().describe('The student\'s GitHub login, with or without the @.'),
+            student: z.string().describe('The learner\'s GitHub login, with or without the @.'),
             cohort: z.string().optional().describe('The cohort\'s short name (its slug). Leave it out when you teach one cohort.'),
           }),
           annotations: READ_ONLY,
@@ -385,7 +385,7 @@ Deno.serve(
         });
 
         server.registerTool('class_now', {
-          title: 'Class now (for teachers)',
+          title: 'Class now (for leaders)',
           description: 'The live session in a cohort you teach (or the most recent one): which part it is by the clock, the "show your work" queue with names, the open checks for understanding with each answer by name, and the commits pushed to the cohort\'s public repositories since the session began, read live from GitHub.' + FOR_TEACHERS,
           inputSchema: cohortArg,
           annotations: { readOnlyHint: true, openWorldHint: true },
@@ -454,7 +454,7 @@ Deno.serve(
                 `Please give me a human-shaped review of this week's work${cohort ? ` in my cohort "${cohort}"` : ''}.`,
                 'First call this_week to see the challenge and the stages, then call method with part "review-skill" and follow that skill exactly, reading my repository for evidence.',
                 'Open the review with a line that says it is AI feedback, naming yourself, your model, and today\'s date. Give no scores or grades. Say plainly what you could not see. Ask the questions the method asks rather than answering them for me.',
-                'Write the review to a file in my repository and stop there. Do not share it anywhere. I will decide whether to share it with my cohort, and my teacher\'s feedback is separate from yours.',
+                'Write the review to a file in my repository and stop there. Do not share it anywhere. I will decide whether to share it with my cohort, and my leader\'s feedback is separate from yours.',
               ].join('\n\n'),
             },
           }],
@@ -497,8 +497,8 @@ Deno.serve(
         // reads a student's public repository and helps them look, and the
         // teacher decides what, if anything, to say.
         server.registerPrompt('check_this_code', {
-          title: 'Look closely at a student\'s code (for teachers)',
-          description: 'Your agent reads a student\'s public repository, or one commit in it, explains what changed in plain words, and asks the method\'s questions about it. It is labeled as AI, it posts nothing, and what you say to the student is yours to write.',
+          title: 'Look closely at a learner\'s code (for leaders)',
+          description: 'Your agent reads a learner\'s public repository, or one commit in it, explains what changed in plain words, and asks the method\'s questions about it. It is labeled as AI, it posts nothing, and what you say to the learner is yours to write.',
           argsSchema: z.object({
             repo: z.string().describe('The repository as owner/name, for example bea/garden-swap.'),
             commit: z.string().optional().describe('A commit\'s sha, to look at that change alone.'),
@@ -510,9 +510,9 @@ Deno.serve(
               type: 'text' as const,
               text: [
                 `I teach a Human Shaped cohort, and I want to look closely at ${commit ? `commit ${commit} in ` : ''}https://github.com/${repo}${commit ? '' : ', starting with its recent commits'}.`,
-                'Read it through GitHub, read-only. If I teach this student\'s cohort, student_work and class_now tell you what they shared and asked; call method with part "review-skill" for the questions the method asks.',
+                'Read it through GitHub, read-only. If I lead this learner\'s cohort, student_work and class_now tell you what they shared and asked; call method with part "review-skill" for the questions the method asks.',
                 'Explain in plain words what changed and which decisions it shows, then ask me the questions the method asks about it rather than answering them. Label everything you say as AI, naming yourself, your model, and today\'s date, and give no scores or grades.',
-                'Do not post, comment, open issues, or write to the student anywhere. I will decide what, if anything, to say to them, in my own words.',
+                'Do not post, comment, open issues, or write to the learner anywhere. I will decide what, if anything, to say to them, in my own words.',
               ].join('\n\n'),
             },
           }],

@@ -20,6 +20,7 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function link(text, href, cls, external) {
     var a = el('a', cls || null, text); a.href = href;
@@ -42,7 +43,7 @@
   var bringReady = Promise.resolve(null);
 
   function load() {
-    if (!slug) return fail('This page needs to know which session to show. Open it from your cohort’s Sessions.');
+    if (!slug) return nowhere();
     show('loading');
     db.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) return show('signed-out');
@@ -749,7 +750,7 @@
     ul.hidden = !reads.length;
     reads.forEach(function (r) {
       var li = el('li');
-      if (r.url && safe(r.url)) { var a = el('a', null, r.title); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; li.appendChild(a); }
+      if (r.url && safe(r.url)) { var a = el('a', null, r.title); a.href = r.url; li.appendChild(window.UI.external(a)); }
       else li.appendChild(el('span', null, r.title));
       if (r.note) li.appendChild(el('p', 'small', r.note));
       ul.appendChild(li);

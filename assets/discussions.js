@@ -315,7 +315,7 @@
       var ol = el('ol', 'talk-list compact');
       list.discussions.forEach(function (d) {
         var li = el('li', 'talk-item');
-        var a = link(d.url, d.title, 'talk-title'); a.target = '_blank'; a.rel = 'noopener';
+        var a = link(d.url, d.title, 'talk-title'); window.UI.external(a);
         li.appendChild(a);
         li.appendChild(el('p', 'small talk-meta', who(d.author) + ', ' + replies(d.comments) + ', last active ' + ago(d.lastActivity)));
         if (o.onShow) li.appendChild(button('Add it to the queue', 'btn-secondary small', function () { o.onShow(d.url); }));
@@ -374,7 +374,7 @@
     function linkOnly() {
       box.replaceChildren();
       var p = el('p');
-      var a = link(T.threadUrl(o.repo, number), 'Open this session’s thread on GitHub'); a.target = '_blank'; a.rel = 'noopener';
+      var a = link(T.threadUrl(o.repo, number), 'Open this session’s thread on GitHub'); window.UI.external(a);
       p.appendChild(a); box.appendChild(p);
       noToken(box, o.db, o.repo, false, true);
     }
@@ -465,7 +465,7 @@
         if (c.moreReplies) posts.appendChild(el('p', 'small talk-more')).appendChild(link(c.url, c.moreReplies + ' more replies to this on GitHub'));
       });
       foot.replaceChildren();
-      var a = link(t.url, 'Open it on GitHub'); a.target = '_blank'; a.rel = 'noopener';
+      var a = link(t.url, 'Open it on GitHub'); window.UI.external(a);
       foot.appendChild(a);
       foot.appendChild(button('Read it again', 'btn-secondary small', function () { clearTimeout(wait); read(); }));
       if (t.locked) foot.appendChild(el('span', null, 'It is locked, so no one can add to it.'));

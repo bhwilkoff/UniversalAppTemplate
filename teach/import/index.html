@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261214d3fk">
+  <link rel="stylesheet" href="/assets/site.css?v=20261223afue">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -37,8 +37,8 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=20261214eg66" defer></script>
-  <script src="/assets/ui.js?v=20261217pnk6" defer></script>
+  <script src="/assets/site.js?v=202612231v3h" defer></script>
+  <script src="/assets/ui.js?v=2026122314hk" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -97,17 +97,17 @@
           </form>
           <section class="import-result" data-import-result aria-live="polite" hidden></section>
           <section class="import-workbooks" data-outcomes-in hidden>
-            <h2>Name the learning outcomes</h2>
+            <h2 id="glo-title">Name the learning outcomes</h2>
             <p class="hint" id="glo-hint">Choose Course Builder’s outcomes file. Each numbered outcome takes its name.</p>
             <p class="small" data-outcomes-waiting></p>
-            <input type="file" accept="application/json,.json" aria-describedby="glo-hint" data-outcomes-file>
+            <input type="file" accept="application/json,.json" aria-labelledby="glo-title" aria-describedby="glo-hint" data-outcomes-file>
             <p class="small" role="status" data-outcomes-status></p>
           </section>
           <section class="import-workbooks" data-workbooks-in hidden>
-            <h2>Bring in the workbooks</h2>
+            <h2 id="wb-title">Bring in the workbooks</h2>
             <p class="hint" id="wb-hint">Choose the workbooks file made from Course Builder. Each waiting workbook fills in.</p>
             <p class="small" data-workbooks-waiting></p>
-            <input type="file" accept="application/json,.json" aria-describedby="wb-hint" data-workbooks-file>
+            <input type="file" accept="application/json,.json" aria-labelledby="wb-title" aria-describedby="wb-hint" data-workbooks-file>
             <p class="small" role="status" data-workbooks-status></p>
           </section>
         </section>

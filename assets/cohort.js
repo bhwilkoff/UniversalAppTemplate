@@ -27,6 +27,7 @@
   function link(href, text) { var a = el('a', null, text); a.href = href; return a; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function when(iso) {
     return new Date(iso).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
@@ -321,7 +322,7 @@
   }
 
   function load() {
-    if (!slug) return fail('This page needs to know which cohort to show. Open it from your home page.');
+    if (!slug) return nowhere();
     show('loading');
     db.auth.getSession().then(function (s) {
       session = s.data && s.data.session;
@@ -637,7 +638,7 @@
     } else if (state === 'invited') {
       var st = el('p'); st.appendChild(window.UI.status('invitation', 'invited')); box.appendChild(st);
       var inv = link('https://github.com/orgs/humanshaped/invitation', 'Accept the invitation'); inv.className = 'btn-primary';
-      inv.target = '_blank'; inv.rel = 'noopener';
+      window.UI.external(inv);
       actions.appendChild(inv);
       actions.appendChild(askButton('Check again'));
       // Once they accept on GitHub, the page notices on its own: it asks

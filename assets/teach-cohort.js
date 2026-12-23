@@ -634,7 +634,7 @@
       return li;
     }));
     if (p.app_repo) {
-      var repo = el('p', 'small'); var ra = el('a', null, 'Their repository on GitHub'); ra.href = 'https://github.com/' + p.app_repo; ra.rel = 'noopener'; ra.target = '_blank';
+      var repo = el('p', 'small'); var ra = el('a', null, 'Their repository on GitHub'); ra.href = 'https://github.com/' + p.app_repo; window.UI.external(ra);
       repo.appendChild(ra); body.appendChild(repo);
     }
 
@@ -791,7 +791,7 @@
       var card = el('article', 'person-card');
       var head = el('div', 'person-head');
       var who = login ? el('a', 'person-name', personName(p)) : el('span', 'person-name', personName(p));
-      if (login) { who.href = 'https://github.com/' + encodeURIComponent(login); who.target = '_blank'; who.rel = 'noopener'; }
+      if (login) { who.href = 'https://github.com/' + encodeURIComponent(login); window.UI.external(who); }
       head.appendChild(who);
       if (p.role === 'mentor') head.appendChild(el('span', 'role-tag', 'Returning'));
       var st = current.github_repo ? accessStatus(p) : null;

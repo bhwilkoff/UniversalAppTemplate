@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/vendor/excalidraw-0.18.1/excalidraw.css">
-  <link rel="stylesheet" href="/assets/site.css?v=20261214d3fk">
+  <link rel="stylesheet" href="/assets/site.css?v=20261223afue">
   <link rel="stylesheet" href="/assets/video.css?v=20261204b3">
   <script>
     // The session editor is its own tool (PLAN-DESIGN.md): no site chrome and
@@ -36,7 +36,7 @@
       if (t) document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
-  <script src="/assets/ui.js?v=20261217pnk6" defer></script>
+  <script src="/assets/ui.js?v=2026122314hk" defer></script>
 </head>
 <body class="plan-app">
   <a class="skip" href="#plan-main">Skip to the session</a>
@@ -74,7 +74,7 @@
         <label class="plan-field"><span class="plan-label">Open a session shared with you</span><input data-plan-link-input type="url" autocomplete="off" placeholder="Paste its Google Drive link"></label>
         <button class="btn-secondary" type="submit">Open</button>
       </form>
-      <p class="plan-start-more"><button class="text-button" type="button" data-plan-pick>Choose from Shared with me</button><span aria-hidden="true">·</span><button class="text-button" type="button" data-plan-install>Connect to Google Drive</button></p>
+      <div class="actions plan-start-more"><button class="btn-secondary small" type="button" data-plan-pick>Choose from Shared with me</button><button class="btn-secondary small" type="button" data-plan-install>Connect to Google Drive</button></div>
     </section>
 
     <div class="plan-work" data-plan-work data-show="rail" hidden>
@@ -109,11 +109,11 @@
        where /plan/?zoom=1 turned it on. -->
   <div class="plan-run-menu" id="plan-zoom-menu" popover>
     <a class="plan-run-new" data-plan-zoom-start href="https://zoom.us/start/videomeeting" target="_blank" rel="noopener">
-      <span class="plan-run-title">Start a Zoom meeting</span>
+      <span class="plan-run-title">Start a Zoom meeting<svg class="ext-icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#arrow-square-out"/></svg><span class="visually-hidden"> (opens in a new tab)</span></span>
       <span class="plan-run-sub">Opens Zoom. Skip this if your meeting is already going.</span>
     </a>
     <a class="plan-run-new" data-plan-zoom-app target="_blank" rel="noopener" hidden>
-      <span class="plan-run-title">Open Human Shaped in my meeting</span>
+      <span class="plan-run-title">Open Human Shaped in my meeting<svg class="ext-icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#arrow-square-out"/></svg><span class="visually-hidden"> (opens in a new tab)</span></span>
       <span class="plan-run-sub">Zoom opens the app beside your meeting.</span>
     </a>
     <details class="plan-run-more">
@@ -156,7 +156,7 @@
 </div>
 
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous" defer></script>
-  <script src="/assets/panel-controls.js?v=202612141rvn" defer></script>
+  <script src="/assets/panel-controls.js?v=20261223o0m4" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
   <script src="/assets/video-sync-lib.js?v=20261203c" defer></script>
   <script src="/assets/vendor/deck-kit.js?v=20261112v" defer></script>
@@ -180,6 +180,6 @@
   <script src="/assets/prework-lib.js?v=20261209e4" defer></script>
   <script src="/assets/plan-calendar.js?v=20261209e1g" defer></script>
   <script src="/assets/part-fields.js?v=1" defer></script>
-  <script src="/assets/plan.js?v=202612231qe1" defer></script>
+  <script src="/assets/plan.js?v=20261223kkvi" defer></script>
 </body>
 </html>
