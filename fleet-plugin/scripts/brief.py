@@ -32,6 +32,7 @@ BUDGET, FETCH_LIMIT, FETCH_AGE = 4.0, 3.0, 300
 MAX_LINES, COMPACT_LINES, MAX_CHARS = 40, 8, 2500
 MOUNTAIN = ZoneInfo("America/Denver")
 STATE_FILES = ("SCRATCHPAD.md", "AUTONOMOUS_PROGRESS.md")
+TEMPLATE = "bhwilkoff/universalapptemplate"
 
 
 def clock(t: float, now: float | None = None) -> str:
@@ -144,6 +145,7 @@ def record_path(session_id: str) -> Path:
 
 
 def live_sessions(but: str) -> list[dict]:
+    """Every other live session: the plugin's registry, then Claude Code's own records."""
     out = []
     for path in sessions_dir().glob("*.json") if sessions_dir().is_dir() else []:
         rec = common.read_json(path)
@@ -151,7 +153,27 @@ def live_sessions(but: str) -> list[dict]:
             path.unlink(missing_ok=True)
         elif rec.get("session_id") != but:
             out.append(rec)
+    ids, pids = {but, *(r.get("session_id") for r in out)}, {common.session_pid(), *(r.get("pid") for r in out)}
+    out += [r for r in common.claude_sessions() if r["session_id"] not in ids and r["pid"] not in pids]
+    seen: dict = {}
+    for rec in out:
+        if not rec.get("root") and rec.get("folder"):
+            rec.update(place(rec["folder"], seen))
     return sorted(out, key=lambda r: r.get("started", 0))
+
+
+def place(folder: str, seen: dict) -> dict:
+    """The checkout a folder is in. The root is found without git, so that no slow git
+    can hide a session in this folder."""
+    start = Path(os.path.realpath(folder))
+    root = next((p for p in (start, *start.parents) if (p / ".git").exists()), None)
+    if not root:
+        return {}
+    if root not in seen:
+        seen[root] = {"root": str(root),
+                      "repo": slug(git(root, "config", "--get", "remote.origin.url", timeout=0.3) or ""),
+                      "branch": (git(root, "branch", "--show-current", timeout=0.3) or "").strip()}
+    return seen[root]
 
 
 # ------------------------------------------------------------------- checkout
@@ -263,14 +285,13 @@ def checkout_lines(c: dict) -> list[str]:
 
 # ------------------------------------------------------------- other sections
 
-def session_lines(c: dict | None, session_id: str) -> list[str]:
+def session_lines(c: dict | None, others: list[dict]) -> list[str]:
     root = str(c["root"]) if c else ""
-    others = live_sessions(session_id)
     lines, elsewhere = [], []
     for rec in others:
         same_repo = c and (rec.get("root") == root or (c["repo"] and rec.get("repo") == c["repo"]))
         if not same_repo:
-            elsewhere.append(rec.get("repo", "").split("/")[-1] or Path(rec.get("folder", "?")).name)
+            elsewhere.append(rec.get("repo", "").split("/")[-1] or Path(rec.get("folder") or "?").name)
             continue
         where = "IN THIS FOLDER: two sessions share these files" if rec.get("root") == root \
             else f"in {Path(rec.get('root') or '?').name}"
@@ -359,10 +380,11 @@ def app_branches_in(fleet: Path | None):
     return lambda repo: {a.get("branch") for a in apps if a.get("repository") == repo}
 
 
-def current_state(root: Path, ref: str) -> list[str]:
+def current_state(root: Path, ref: str, template: bool = False) -> list[str]:
     for name in STATE_FILES:
         text = git(root, "show", f"{ref}:{name}")
-        if not text:
+        # In the template itself an unfilled file is a new app's first steps, not work here.
+        if not text or (template and "[APP NAME]" in text.split("\n", 1)[0]):
             continue
         out, level = [], 0
         for line in text.splitlines():
@@ -383,8 +405,9 @@ def current_state(root: Path, ref: str) -> list[str]:
 def work_lines(c: dict | None, fleet: Path | None) -> list[str]:
     if not c:
         return []
+    template = c["repo"].lower() == TEMPLATE
     if not fleet:
-        return current_state(c["root"], c["ref"])
+        return current_state(c["root"], c["ref"], template)
     manifest = common.read_json(fleet / "fleet.json", {}) or {}
     here = c["repo"].lower()
     mine = [a for a in manifest.get("apps", []) if a.get("repository", "").lower() == here and here]
@@ -396,12 +419,12 @@ def work_lines(c: dict | None, fleet: Path | None) -> list[str]:
     elif here.endswith("/humanshapedfleet"):
         args += ["--all"]
     else:
-        return current_state(c["root"], c["ref"])
+        return current_state(c["root"], c["ref"], template)
     args += ["--brief", "--budget", f"{max(left() - 0.3, 0):.2f}"] + ([] if c["online"] else ["--offline"])
     out = run(args, left())
     if out is None:
         common.log_error("brief", "live.py failed or ran out of time")
-        return current_state(c["root"], c["ref"])
+        return current_state(c["root"], c["ref"], template)
     return [l for l in out.splitlines() if l.strip()]
 
 
@@ -437,9 +460,10 @@ def brief(data: dict, force: bool = False) -> str:
     # Only a new session moves files: after a compaction, resume, or fork the session
     # has already read them, and another session in the folder is using them.
     may_move = None
+    others = live_sessions(session_id)
     if source != "startup":
         may_move = f"only a new session moves files, and this is {source or 'a refresh'}"
-    elif top and any(os.path.realpath(r.get("root") or "") == os.path.realpath(top) for r in live_sessions(session_id)):
+    elif top and any(os.path.realpath(r.get("root") or "") == os.path.realpath(top) for r in others):
         may_move = "another session is in this folder"
     c = checkout(cwd, force, app_branches_in(fleet), may_move)
     none = f"{Path(cwd).name}: not a git repository." if top or left() > 0 else \
@@ -451,7 +475,7 @@ def brief(data: dict, force: bool = False) -> str:
     if work:
         work = ["Next:" if fleet else "Current state:"] + work
     compact = source == "compact"
-    sections = [(0, head), (2, session_lines(c, session_id)), (2, leftover_lines()), (3, lease_lines(cwd)),
+    sections = [(0, head), (2, session_lines(c, others)), (2, leftover_lines()), (3, lease_lines(cwd)),
                 (4, usage_line()),
                 (3, model_line(record["model"])), (1, work[:4] if compact else work[:12]),
                 (2, error_lines(session_id))]

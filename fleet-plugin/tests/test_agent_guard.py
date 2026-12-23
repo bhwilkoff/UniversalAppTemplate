@@ -180,6 +180,35 @@ class Launch(Case):
         self.assertEqual(self.errors().count("agent_guard"), 3)
 
 
+class RecordedModel(Case):
+    def hook(self, session, **extra):
+        self.script("wait_guard.py", {"session_id": session, "cwd": str(self.tmp), "tool_name": "Bash",
+                                      "tool_input": {"command": "true"}, "hook_event_name": "PreToolUse",
+                                      "model": "claude-fable-5", **extra})
+
+    def deep(self):
+        return decision(self.script("agent_guard.py", {
+            "session_id": "asking", "tool_name": "Agent", "model": "claude-sonnet-5-6", "tool_use_id": "t1",
+            "hook_event_name": "PreToolUse", "tool_input": {"subagent_type": "fleet:deep", "prompt": "x"}}))[0]
+
+    # MEASURES (feature): a Fable session whose start named no model is still the one Fable task
+    # IF RED (2): fix before merging; two Fable tasks would run at once
+    # SEEN RED: fleet-plugin/scripts/common.py: `            note_model(data)` -> `            pass`
+    def test_a_later_hook_records_the_model_so_a_second_fable_is_denied(self):
+        folder = self.state / "sessions"
+        folder.mkdir()
+        (folder / "quiet.json").write_text(json.dumps({"session_id": "quiet", "pid": os.getpid(), "model": None}))
+        self.hook("quiet")
+        self.assertIn("Fable session", self.deep() or "")
+
+    # MEASURES (function): a subagent's model is not taken for its session's
+    # IF RED (2): fix before merging; a finished Fable agent would block the next one all session
+    # SEEN RED: fleet-plugin/scripts/common.py: `or data.get("agent_id") or data.get("hook_event_name")` -> `or data.get("hook_event_name")`
+    def test_a_subagents_model_is_not_the_sessions(self):
+        self.hook("quiet", agent_id="a1")
+        self.assertIsNone(self.deep())
+
+
 class Definitions(unittest.TestCase):
     def test_each_agent_has_the_owners_model_and_effort(self):
         want = {"builder": ("sonnet", "medium"), "device": ("sonnet", "medium"), "reviewer": ("sonnet", "high"),
