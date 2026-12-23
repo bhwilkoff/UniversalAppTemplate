@@ -1,7 +1,7 @@
 ---
 description: Open a template pull request for a lesson learned in this app. Use when work in an app turns up a fix or rule that every app should have, in a skill, the fleet plugin, or a shared doc or tool.
 argument-hint: "[the lesson]"
-allowed-tools: Bash(git *) Bash(gh *) Bash(python3 *)
+allowed-tools: Bash(git fetch *) Bash(git worktree *) Bash(git clone *) Bash(git add *) Bash(git commit *) Bash(git push -u origin upstream/*) Bash(gh pr create *) Bash(gh pr view *) Bash(gh pr checks *)
 ---
 
 The lesson: $ARGUMENTS (if empty, the one this session just learned).

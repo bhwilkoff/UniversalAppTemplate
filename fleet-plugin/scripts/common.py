@@ -159,8 +159,36 @@ def note_model(data: dict) -> None:
     if isinstance(record, dict) and record.get("model") == model:
         return
     if not isinstance(record, dict):
-        record = {"session_id": sid, "folder": data.get("cwd") or "", "pid": session_pid(), "started": time.time()}
+        pid = session_pid()
+        record = {"session_id": sid, "folder": data.get("cwd") or "", "pid": pid, "started": time.time(),
+                  "proc_start": processes_started([pid]).get(pid, ("", ""))[0]}
     write_json(path, {**record, "model": model})
+
+
+def processes_started(pids: list) -> dict:
+    """{pid: (start time in UTC as `ps` writes it, command name)}; empty when ps does not say."""
+    out = {}
+    try:
+        text = subprocess.run(["ps", "-o", "pid=,lstart=,comm=", "-p", ",".join(str(p) for p in pids)],
+                              capture_output=True, text=True, timeout=0.5,
+                              env={**os.environ, "TZ": "UTC", "LC_ALL": "C"}).stdout
+        for line in text.splitlines():
+            parts = line.split(None, 6)
+            if len(parts) == 7:
+                out[int(parts[0])] = (" ".join(parts[1:6]), os.path.basename(parts[6]))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return out
+
+
+def record_alive(record: dict) -> bool:
+    """Whether a registry entry's process is still the one that wrote it."""
+    pid = record.get("pid")
+    if not pid_alive(pid):
+        return False
+    then = record.get("proc_start")
+    now = processes_started([pid]).get(int(pid), ("", ""))[0] if then else ""
+    return not now or now == then
 
 
 def claude_sessions() -> list:
@@ -171,29 +199,30 @@ def claude_sessions() -> list:
     found = []
     for path in folder.glob("*.json") if folder.is_dir() else []:
         rec = read_json(path)
-        if isinstance(rec, dict) and isinstance(rec.get("pid"), int) and pid_alive(rec["pid"]):
+        for _ in range(3):              # it may be being written this instant
+            if isinstance(rec, dict):
+                break
+            time.sleep(0.02)
+            rec = read_json(path)
+        if not isinstance(rec, dict):   # unreadable: the file is named for its process
+            rec = {"pid": int(path.stem), "unreadable": True} if path.stem.isdigit() else {}
+        if isinstance(rec.get("pid"), int) and pid_alive(rec["pid"]):
             found.append(rec)
     if not found:
         return []
-    started = {}
-    try:    # procStart is `ps -o lstart=` in UTC; a different one means the number was reused
-        out = subprocess.run(["ps", "-o", "pid=,lstart=,comm=", "-p", ",".join(str(r["pid"]) for r in found)],
-                             capture_output=True, text=True, timeout=0.5,
-                             env={**os.environ, "TZ": "UTC", "LC_ALL": "C"}).stdout
-        for line in out.splitlines():
-            parts = line.split(None, 6)
-            if len(parts) == 7:
-                started[int(parts[0])] = (parts[1:6], os.path.basename(parts[6]))
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        pass
+    started = processes_started([r["pid"] for r in found])
     live = []
     for r in found:
-        lstart, name = started.get(r["pid"], (None, ""))
-        if lstart and r.get("procStart") and str(r["procStart"]).split() != lstart and name != "claude":
+        lstart, name = started.get(r["pid"], ("", ""))
+        if r.get("unreadable") and name not in ("", "claude"):
+            continue
+        # procStart is `ps -o lstart=` in UTC; a different one means the number was reused
+        if lstart and r.get("procStart") and " ".join(str(r["procStart"]).split()) != lstart and name != "claude":
             continue
         at = r.get("startedAt")
         live.append({"session_id": r.get("sessionId"), "pid": r["pid"], "folder": str(r.get("cwd") or ""),
-                     "started": at / 1000 if isinstance(at, (int, float)) else 0})
+                     "started": at / 1000 if isinstance(at, (int, float)) else 0,
+                     "unreadable": bool(r.get("unreadable"))})
     return live
 
 

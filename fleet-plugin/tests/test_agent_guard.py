@@ -201,6 +201,17 @@ class RecordedModel(Case):
         self.hook("quiet")
         self.assertIn("Fable session", self.deep() or "")
 
+    # MEASURES (feature): a dead Fable session whose process number was reused blocks no one
+    # IF RED (2): fix before merging; every Fable launch would be refused until that program ends
+    # SEEN RED: fleet-plugin/scripts/common.py: `return not now or now == then` -> `return True`
+    def test_a_reused_process_number_is_not_a_fable_session(self):
+        folder = self.state / "sessions"
+        folder.mkdir()
+        (folder / "dead.json").write_text(json.dumps(
+            {"session_id": "dead", "pid": os.getpid(), "model": "claude-fable-5",
+             "proc_start": "Thu Jan 1 00:00:00 2026"}))
+        self.assertIsNone(self.deep())
+
     # MEASURES (function): a subagent's model is not taken for its session's
     # IF RED (2): fix before merging; a finished Fable agent would block the next one all session
     # SEEN RED: fleet-plugin/scripts/common.py: `or data.get("agent_id") or data.get("hook_event_name")` -> `or data.get("hook_event_name")`

@@ -149,31 +149,49 @@ def live_sessions(but: str) -> list[dict]:
     out = []
     for path in sessions_dir().glob("*.json") if sessions_dir().is_dir() else []:
         rec = common.read_json(path)
-        if not isinstance(rec, dict) or not common.pid_alive(rec.get("pid")):
+        if not isinstance(rec, dict) or not common.record_alive(rec):
             path.unlink(missing_ok=True)
         elif rec.get("session_id") != but:
             out.append(rec)
-    ids, pids = {but, *(r.get("session_id") for r in out)}, {common.session_pid(), *(r.get("pid") for r in out)}
-    out += [r for r in common.claude_sessions() if r["session_id"] not in ids and r["pid"] not in pids]
-    seen: dict = {}
     for rec in out:
-        if not rec.get("root") and rec.get("folder"):
-            rec.update(place(rec["folder"], seen))
+        if not rec.get("root"):
+            rec["root"] = root_of(rec.get("folder"))
+    # Claude Code's record is dropped only when the registry already puts that session in the
+    # same folder: the two can differ, and either one in this folder holds its files still.
+    known = {(who, r["root"]) for r in out for who in (r.get("session_id"), r.get("pid"))}
+    mine = common.session_pid()
+    for rec in common.claude_sessions():
+        if (but and rec["session_id"] == but) or rec["pid"] == mine:
+            continue
+        rec["root"] = root_of(rec["folder"])
+        if not {(rec["session_id"], rec["root"]), (rec["pid"], rec["root"])} & known:
+            out.append(rec)
     return sorted(out, key=lambda r: r.get("started", 0))
 
 
-def place(folder: str, seen: dict) -> dict:
-    """The checkout a folder is in. The root is found without git, so that no slow git
-    can hide a session in this folder."""
+def root_of(folder: str | None) -> str:
+    """The checkout a folder is in, found without git, so that no slow git can hide a
+    session in this folder."""
+    if not folder:
+        return ""
     start = Path(os.path.realpath(folder))
-    root = next((p for p in (start, *start.parents) if (p / ".git").exists()), None)
-    if not root:
-        return {}
-    if root not in seen:
-        seen[root] = {"root": str(root),
-                      "repo": slug(git(root, "config", "--get", "remote.origin.url", timeout=0.3) or ""),
-                      "branch": (git(root, "branch", "--show-current", timeout=0.3) or "").strip()}
-    return seen[root]
+    return str(next((p for p in (start, *start.parents) if (p / ".git").exists()), ""))
+
+
+def describe(others: list[dict]) -> None:
+    """Repository and branch of the sessions the registry did not describe, all inside
+    one short limit: a label is never worth the fetch."""
+    end, seen = time.monotonic() + 0.4, {}
+    for rec in others:
+        root = rec.get("root")
+        if not root or "repo" in rec:
+            continue
+        if root not in seen:
+            seen[root] = {"repo": slug(git(root, "config", "--get", "remote.origin.url",
+                                           timeout=max(end - time.monotonic(), 0)) or ""),
+                          "branch": (git(root, "branch", "--show-current",
+                                         timeout=max(end - time.monotonic(), 0)) or "").strip()}
+        rec.update(seen[root])
 
 
 # ------------------------------------------------------------------- checkout
@@ -287,8 +305,17 @@ def checkout_lines(c: dict) -> list[str]:
 
 def session_lines(c: dict | None, others: list[dict]) -> list[str]:
     root = str(c["root"]) if c else ""
-    lines, elsewhere = [], []
-    for rec in others:
+    lines, elsewhere, said = [], [], set()
+    describe(others)
+    # A session recorded in two folders is said once, and this folder wins.
+    for rec in sorted(others, key=lambda r: r.get("root") != root):
+        if rec.get("unreadable"):
+            lines.append("A session record could not be read: that session may be in this folder.")
+            continue
+        who = rec.get("session_id") or rec.get("pid")
+        if who in said:
+            continue
+        said.add(who)
         same_repo = c and (rec.get("root") == root or (c["repo"] and rec.get("repo") == c["repo"]))
         if not same_repo:
             elsewhere.append(rec.get("repo", "").split("/")[-1] or Path(rec.get("folder") or "?").name)
@@ -451,6 +478,7 @@ def brief(data: dict, force: bool = False) -> str:
     old = common.read_json(f"{record_path(session_id)}.json", {}) or {}
     record = {"session_id": session_id, "folder": cwd, "pid": common.session_pid(),
               "started": old.get("started") or time.time(), "model": data.get("model") or old.get("model")}
+    record["proc_start"] = common.processes_started([record["pid"]]).get(record["pid"], ("", ""))[0]
     top = (git(cwd, "rev-parse", "--show-toplevel") or "").strip()
     if top:
         record.update(root=top, repo=slug(git(top, "config", "--get", "remote.origin.url") or ""),
@@ -465,8 +493,10 @@ def brief(data: dict, force: bool = False) -> str:
         may_move = f"only a new session moves files, and this is {source or 'a refresh'}"
     elif top and any(os.path.realpath(r.get("root") or "") == os.path.realpath(top) for r in others):
         may_move = "another session is in this folder"
+    elif any(r.get("unreadable") for r in others):
+        may_move = "a session record could not be read, so one may be in this folder"
     c = checkout(cwd, force, app_branches_in(fleet), may_move)
-    none = f"{Path(cwd).name}: not a git repository." if top or left() > 0 else \
+    none = f"{Path(cwd).name}: not a git repository." if not top and left() > 0 else \
         f"{Path(cwd).name}: git did not answer in time; nothing was read or moved."
     head = checkout_lines(c) if c else [none]
     if common.guards_off():

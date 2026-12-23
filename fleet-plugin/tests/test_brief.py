@@ -337,7 +337,7 @@ class ClaudesOwnRecords(Repo):
 
     # MEASURES (feature): a session older than the plugin is named, and its files are not moved
     # IF RED (3): stop the release; files would change under a session that is working in them
-    # SEEN RED: fleet-plugin/scripts/brief.py: `out += [r for r in common.claude_sessions()` -> `out += [r for r in []`
+    # SEEN RED: fleet-plugin/scripts/brief.py: `for rec in common.claude_sessions():` -> `for rec in []:`
     def test_a_session_only_claude_records_is_named_and_stops_the_fast_forward(self):
         self.other_session()
         self.advance()
@@ -347,9 +347,51 @@ class ClaudesOwnRecords(Repo):
         self.assertIn("IN THIS FOLDER", out)
         self.assertIn("another session is in this folder", out)
 
+    # MEASURES (feature): an older session that a guard recorded from another folder still holds this one
+    # IF RED (3): stop the release; files would change under a session that is working in them
+    # SEEN RED: fleet-plugin/scripts/brief.py: `if not {(rec["session_id"], rec["root"]), (rec["pid"], rec["root"])} & known:` -> `if rec["session_id"] not in {w for w, _ in known}:`
+    def test_a_guards_record_from_another_folder_does_not_hide_the_session(self):
+        self.other_session()
+        pid = int(next((self.home / ".claude" / "sessions").glob("*.json")).stem)
+        self.env["FLEET_SESSION_PID"] = str(pid)
+        self.script("wait_guard.py", {"session_id": "older", "cwd": str(self.tmp), "tool_name": "Bash",
+                                      "tool_input": {"command": "true"}, "hook_event_name": "PreToolUse",
+                                      "model": "claude-sonnet-5-6"})
+        self.env["FLEET_SESSION_PID"] = str(os.getpid())
+        self.advance()
+        before = self.head()
+        self.assertIn("IN THIS FOLDER", self.brief())
+        self.assertEqual(self.head(), before)
+
+    # MEASURES (feature): a record caught half written still holds the files where they are
+    # IF RED (3): stop the release; files would change under a session that is working in them
+    # SEEN RED: fleet-plugin/scripts/brief.py: `elif any(r.get("unreadable") for r in others):` -> `elif False:`
+    def test_an_unreadable_record_of_a_live_process_stops_the_fast_forward(self):
+        folder = self.home / ".claude" / "sessions"
+        folder.mkdir(parents=True)
+        sleeper = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: (sleeper.kill(), sleeper.wait()))
+        (folder / f"{sleeper.pid}.json").write_text("")
+        self.fake_ps(sleeper.pid)
+        self.advance()
+        before = self.head()
+        out = self.brief()
+        self.assertEqual(self.head(), before)
+        self.assertIn("could not be read", out)
+
+    def fake_ps(self, pid):
+        """`ps` that calls this process claude, as a real session's is."""
+        folder = self.tmp / "fakebin"
+        folder.mkdir(exist_ok=True)
+        (folder / "ps").write_text(f"#!/bin/sh\ncase \"$*\" in *lstart*comm*{pid}*) "
+                                   f"echo '{pid} Thu Jan 1 00:00:00 2026 claude'; exit;; esac\n"
+                                   f"exec {shutil.which('ps')} \"$@\"\n")
+        (folder / "ps").chmod(0o755)
+        self.env["PATH"] = f"{folder}:{self.env['PATH']}"
+
     # MEASURES (feature): a record whose process number now belongs to another program holds nothing back
     # IF RED (2): fix before merging; one stale file would freeze a checkout for good
-    # SEEN RED: fleet-plugin/scripts/common.py: `split() != lstart and name != "claude":` -> `split() != lstart and name == "nothing":`
+    # SEEN RED: fleet-plugin/scripts/common.py: `!= lstart and name != "claude":` -> `!= lstart and name == "nothing":`
     def test_a_reused_process_number_is_not_a_session(self):
         self.other_session(proc_start="Thu Jan  1 00:00:00 2026")
         self.advance()
