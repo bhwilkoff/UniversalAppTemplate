@@ -51,6 +51,17 @@ class TestProof(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("1 new or changed tests", out)
 
+    # MEASURES (function): deleting a test file is allowed, not crashed on
+    # IF RED (2): hold the merge; nobody could remove a useless test file
+    # SEEN RED: tools/testproof.py: `if s is not None else []` -> `if s else tests_in(p, "")`
+    def test_a_deleted_test_file_is_not_a_new_test(self):
+        root = self.repo("assert(1)\n", name="old.test.js")
+        for args in (["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "test"], ["rm", "-q", "old.test.js"]):
+            subprocess.run(["git", *args], cwd=root, check=True)
+        code, out = self.tool(root, "check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("no new or changed tests", out)
+
     # MEASURES (function): a test that checks nothing never counts as a test
     # IF RED (2): hold the merge; suites fill again with tests that cannot fail
     # SEEN RED: tools/testproof.py: `if not states and not FAILS.search(inner) and not called:` -> `if False:`
