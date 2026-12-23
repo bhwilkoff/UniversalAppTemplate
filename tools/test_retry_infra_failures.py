@@ -7,7 +7,10 @@ Each case hands main() a made-up GitHub and looks at what it asked for.
 """
 import contextlib
 import io
+import json
 import os
+import pathlib
+import re
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -26,15 +29,15 @@ def ago(minutes):
 
 
 def run(**over):
-    base = {"id": 1, "name": "Apple build", "run_number": 7, "html_url": "u", "workflow_id": 9,
+    base = {"conclusion": "failure", "id": 1, "name": "Apple build", "run_number": 7, "html_url": "u", "workflow_id": 9,
             "run_attempt": 1, "event": "push", "head_branch": "main", "path": "a.yml",
             "created_at": ago(120), "updated_at": ago(90)}
     return {**base, **over}
 
 
-def sweep(failed, job, newer=(), sweeps=(), passed=()):
+def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slept=None):
     """Run the sweep; return (exit code, what was re-run, what was printed)."""
-    posted = []
+    posted, looks = [], []
 
     def gh(*args):
         posted.append(args[-1])
@@ -42,8 +45,11 @@ def sweep(failed, job, newer=(), sweeps=(), passed=()):
 
     def gh_json(*args):
         path = args[-1]
+        if path == "repos/o/r/actions/runs/1":   # `after` is the run once the wait is over
+            looks.append(path)
+            return after if after and len(looks) > 1 else failed
         if path.endswith("actions/runs?status=failure&per_page=100"):
-            return {"workflow_runs": [failed]}
+            return {"workflow_runs": [run(id=8)] if only else [failed]}
         if "/jobs?" in path:
             return {"jobs": [job]}
         if R.SWEEP_FILE in path:
@@ -58,6 +64,9 @@ def sweep(failed, job, newer=(), sweeps=(), passed=()):
     out = io.StringIO()
     with mock.patch.object(R, "gh", gh), mock.patch.object(R, "gh_json", gh_json), \
             mock.patch.object(R, "actions_outage", lambda: None), \
+            mock.patch.object(R, "ONLY_RUN_ID", only), \
+            mock.patch.object(R.time, "sleep",
+                              lambda s: (slept if slept is not None else []).append(s / 60)), \
             mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}), \
             contextlib.redirect_stdout(out):
         os.environ.pop("GITHUB_STEP_SUMMARY", None)
@@ -102,12 +111,59 @@ class Sweep(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("GAVE UP after 4 attempts", out)
 
-    # MEASURES (function): tries are spread out, so one bad half hour does not spend them all
+    # MEASURES (function): tries are spread out further each time, so one bad hour does not spend them all
     # IF RED (2): fix the spacing
-    # SEEN RED: tools/retry_infra_failures.py: `timedelta(minutes=SPACING_MINUTES * run.get("run_attempt", 1))` -> `timedelta(0)`
+    # SEEN RED: tools/retry_infra_failures.py: `SPACING_MINUTES * 2 ** (run.get("run_attempt", 1) - 1)` -> `SPACING_MINUTES * run.get("run_attempt", 1)`
     def test_it_waits_longer_before_each_try(self):
-        self.assertEqual(sweep(run(run_attempt=3, updated_at=ago(25)), NEVER)[1], [])
-        self.assertEqual(len(sweep(run(run_attempt=3, updated_at=ago(35)), NEVER)[1]), 1)
+        self.assertEqual(sweep(run(run_attempt=3, updated_at=ago(35)), NEVER)[1], [])
+        self.assertEqual(len(sweep(run(run_attempt=3, updated_at=ago(45)), NEVER)[1]), 1)
+
+    # MEASURES (function): a build GitHub did not start is tried again minutes later, not hours
+    # IF RED (2): fix the wait; a person would be re-running it by hand
+    # SEEN RED: tools/retry_infra_failures.py: `        time.sleep(seconds)` -> `        return None`
+    def test_the_run_that_just_failed_is_waited_on_then_rerun(self):
+        slept = []
+        _, posted, _ = sweep(run(run_attempt=2, updated_at=ago(1)), NEVER, only="1", slept=slept)
+        self.assertEqual([round(m) for m in slept], [19])
+        self.assertEqual(posted, ["repos/o/r/actions/runs/1/rerun-failed-jobs"])
+
+    # MEASURES (function): a broken build is left red at once, with no machine held waiting on it
+    # IF RED (3): stop the trigger; it would repeat broken builds and uploads
+    # SEEN RED: tools/retry_infra_failures.py: `or not never_ran_our_code(repo, run["id"]):` -> `:`
+    def test_a_real_failure_is_neither_waited_on_nor_rerun(self):
+        slept = []
+        _, posted, _ = sweep(run(updated_at=ago(1)), BROKEN, only="1", slept=slept)
+        self.assertEqual((slept, posted), ([], []))
+
+    # MEASURES (function): a build someone already started again is left alone
+    # IF RED (2): fix the second look; it would count a try twice
+    # SEEN RED: tools/retry_infra_failures.py: `if later.get("run_attempt") != run.get("run_attempt") or later.get("conclusion") != "failure":` -> `if False:`
+    def test_a_run_restarted_during_the_wait_is_left_alone(self):
+        later = run(run_attempt=2, conclusion=None)
+        self.assertEqual(sweep(run(updated_at=ago(1)), NEVER, only="1", after=later)[1], [])
+
+    # MEASURES (function): after the last try the owner is told at once, with no further wait
+    # IF RED (3): fix the cap; a build would be retried forever or dropped in silence
+    # SEEN RED: tools/retry_infra_failures.py: `if run.get("run_attempt", 1) < MAX_ATTEMPTS and resting(run):` -> `if resting(run):`
+    def test_the_last_try_is_reported_without_waiting(self):
+        slept = []
+        code, posted, _ = sweep(run(run_attempt=4, updated_at=ago(1)), NEVER, only="1", slept=slept)
+        self.assertEqual((slept, code, posted), ([], 1, []))
+
+    # MEASURES (function): a Mac build that GitHub drops is picked up by the failure event
+    # IF RED (2): add the workflow's name to the retry caller; it would wait hours for the cron
+    # SEEN RED: .github/workflows/retry-infra-failures.yml: `"Apple tests", ` -> ``
+    # SOURCE RULE: GitHub runs only the names listed; nothing runs on a pull request to show one missing.
+    def test_every_mac_workflow_starts_the_retry_when_it_fails(self):
+        folder = pathlib.Path(__file__).parent.parent / ".github" / "workflows"
+        listed = (folder / "retry-infra-failures.yml").read_text()
+        listed = re.search(r"workflows: (\[.*\])", listed).group(1)
+        listed = {name.replace("\\", "") for name in json.loads(listed)}
+        mac = re.compile(r"^\s*(runs-on: .*(macos|xcode)|uses: .*reusable-apple-(runner|check)\.yml)", re.M)
+        names = {re.search(r"^name: (.+)$", text, re.M).group(1)
+                 for path in folder.glob("*.yml") if not path.name.startswith("reusable-")
+                 for text in [path.read_text()] if mac.search(text)}
+        self.assertEqual(names - listed, set())
 
     # MEASURES (function): an old push is not re-run over the newer one that replaced it
     # IF RED (2): fix the replaced check; it would cancel the newer build

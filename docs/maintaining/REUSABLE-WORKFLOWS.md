@@ -75,10 +75,13 @@ and each was set up against that image:
 
 ## The retry sweep
 
-Every app with workflows calls `reusable-retry-infra-failures.yml` every 30 minutes. The script is
+Every app with workflows calls `reusable-retry-infra-failures.yml` when a Mac workflow fails
+(`workflow_run`, listed by name) and on a `*/30` cron, which GitHub runs hours apart. The script is
 read from the template's `main`, so no app's copy can lag. It re-runs only jobs in which no step
-of ours ran, at most 4 tries, resting 10, 20, then 30 minutes. When it gives up, the sweep run
-fails once and names the run.
+of ours ran, at most 4 tries, resting 10, 20, then 40 minutes (the event's run waits on Ubuntu).
+GitHub starts `workflow_run` again when a re-run made with the default token ends (seen in Archive
+Watch, `verify-playback-strict` into `faststart-remux`), so each try follows the last without a
+watcher. When it gives up, the sweep run fails once and names the run.
 
 ## Survey (origin default branches; "differs" = no copy in the template's git history)
 
@@ -112,7 +115,7 @@ All three use only the default token, never sign or upload, and run on `ubuntu-l
 | Reusable file | Inputs | App differences become |
 |---|---|---|
 | `reusable-secrets-check.yml` | `check_secrets_sh` (default true) | Tidbits Trivia passes `false` until it has `tools/secrets.sh`; Archive Watch keeps its two app tests as a second job in its own caller |
-| `reusable-retry-infra-failures.yml` | `lookback_hours`, `dry_run`, `max_attempts` | each app's schedule stays in its caller; every app takes the default of 4 tries |
+| `reusable-retry-infra-failures.yml` | `lookback_hours`, `dry_run`, `max_attempts`, `run_id` | each app's schedule and Mac workflow names stay in its caller; every app takes the default of 4 tries |
 | `reusable-workflow-health.yml` | `lookback_hours`, `no_yield_line` | each app's schedule stays in its caller; Ear Drama passes its `no_yield_line` list |
 
 The scripts these run (`tools/test_no_secrets.py`, `retry_infra_failures.py`,

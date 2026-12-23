@@ -147,7 +147,10 @@ run through."*)
 
 ## 4. Dropped work heals itself (D048/D057/D095)
 
-`tools/retry_infra_failures.py` runs on a 30-minute cron and re-runs exactly
+`tools/retry_infra_failures.py` starts when a listed workflow fails
+(`workflow_run`), waits 10, 20, then 40 minutes on Ubuntu, and re-runs that run.
+A `*/30` cron is only the backstop: GitHub runs it hours apart. List every
+workflow that uses a Mac in the caller. It re-runs exactly
 three shapes, each carrying a no-side-effect proof:
 
 1. **Never-started runs**: runner-allocation failures where no step of ours

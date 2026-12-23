@@ -21,6 +21,10 @@ on:
         description: "Report what would be re-run, without re-running it (1 = dry run)"
         type: string
         default: "0"
+      run_id:
+        description: "Only this failed run, after its wait (empty = sweep them all)"
+        type: string
+        default: ""
       max_attempts:
         description: "Give up on a run after this many attempts"
         type: string
@@ -37,7 +41,8 @@ defaults:
 jobs:
   sweep:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # One run waits at most 40 minutes (the third wait) before it is re-run.
+    timeout-minutes: ${{ inputs.run_id != '' && 50 || 10 }}
     steps:
       - uses: actions/checkout@v5   # the app's tree: the sweep reads its concurrency groups
       - uses: actions/checkout@v5   # the one copy of the sweep, so no app's copy can lag
@@ -52,4 +57,5 @@ jobs:
           LOOKBACK_HOURS: ${{ inputs.lookback_hours }}
           DRY_RUN: ${{ inputs.dry_run }}
           MAX_ATTEMPTS: ${{ inputs.max_attempts }}
+          ONLY_RUN_ID: ${{ inputs.run_id }}
         run: python3 .sweeper/tools/retry_infra_failures.py
