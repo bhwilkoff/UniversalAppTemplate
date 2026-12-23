@@ -665,7 +665,10 @@
     };
     // application lets the arrow keys reach the page from a screen reader.
     pic.setAttribute('role', o.onChange ? 'application' : 'img');
-    if (o.onChange) keyRing(box, pic, layer, { act: function (at) { put(at, pic.getBoundingClientRect()); },
+    // The ring has its own layer: drawing the dots empties theirs.
+    var rings = el('div', 'dot-layer');
+    pic.appendChild(rings);
+    if (o.onChange) keyRing(box, pic, rings, { act: function (at) { put(at, pic.getBoundingClientRect()); },
       undo: function () { if (!mine.length) return; mine = mine.slice(0, -1); draw(); o.onChange(mine.slice()); } });
     function put(d, r) {
       if (mine.length < max) mine = mine.concat([d]);

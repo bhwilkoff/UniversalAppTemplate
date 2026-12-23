@@ -15,3 +15,11 @@ test('once a piece will not write, it and every later one are held, and the lead
   assert.deepEqual(kept, ['one', 'two', 'three']);
   assert.deepEqual(heard, ['full']);
 });
+
+test('the note after one piece is written before the next piece begins', async () => {
+  const order = [];
+  const slow = (x) => new Promise((r) => setTimeout(() => { order.push(x); r(); }, x.startsWith('note') ? 5 : 0));
+  const k = R.pieceKeeper((d) => slow('piece ' + d), (d) => slow('note ' + d), () => {});
+  k.add('1'); k.add('2'); await k.queue;
+  assert.deepEqual(order, ['piece 1', 'note 1', 'piece 2', 'note 2']);
+});

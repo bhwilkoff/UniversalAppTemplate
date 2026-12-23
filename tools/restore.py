@@ -36,6 +36,12 @@ def restore(cur, dump):
         cur.execute(f"insert into {name} ({cols}) overriding system value select {cols} from json_populate_recordset(null::{name}, %s)",
                     (json.dumps(rows),))
         counts[table] = len(rows)
+        # A table that numbers its own rows goes on after the last one.
+        cur.execute("""select column_name, pg_get_serial_sequence(%s, column_name) from information_schema.columns
+                        where table_schema = 'public' and table_name = %s
+                          and pg_get_serial_sequence(%s, column_name) is not null""", (name, table, name))
+        for col, seq in cur.fetchall():
+            cur.execute(f'select setval(%s, coalesce(max("{col}"), 0) + 1, false) from {name}', (seq,))
     cur.execute("set session_replication_role = origin")
     return counts
 

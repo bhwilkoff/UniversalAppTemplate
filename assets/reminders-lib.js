@@ -164,9 +164,14 @@
   }
 
   function issueTitle(cohortTitle) { return 'What is open for you: ' + cohortTitle; }
+  // An open thread with this title that no cohort has on record: it was made
+  // and then not saved. taken: the issue numbers this person's threads use.
+  function unsavedThread(issues, title, taken) {
+    return (Array.isArray(issues) ? issues : []).find(function (i) { return i.title === title && taken.indexOf(i.number) < 0; }) || null;
+  }
   function repoFor(login) { return 'reminders-' + String(login).toLowerCase(); }
 
-  var lib = { line: line, eventLine: eventLine, sorted: sorted, digestDue: digestDue, localDay: localDay, learnerMessage: learnerMessage, leaderMessage: leaderMessage, issueTitle: issueTitle, repoFor: repoFor, feedbackMessage: feedbackMessage, announcementBody: announcementBody, clock: clock, surveyStage: surveyStage, surveyDue: surveyDue, surveyMessage: surveyMessage, HOUR: HOUR, WINDOW: WINDOW };
+  var lib = { line: line, eventLine: eventLine, sorted: sorted, digestDue: digestDue, localDay: localDay, learnerMessage: learnerMessage, leaderMessage: leaderMessage, issueTitle: issueTitle, unsavedThread: unsavedThread, repoFor: repoFor, feedbackMessage: feedbackMessage, announcementBody: announcementBody, clock: clock, surveyStage: surveyStage, surveyDue: surveyDue, surveyMessage: surveyMessage, HOUR: HOUR, WINDOW: WINDOW };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else if (typeof globalThis !== 'undefined') globalThis.ReminderLib = lib;
   if (root && root !== globalThis) root.ReminderLib = lib;

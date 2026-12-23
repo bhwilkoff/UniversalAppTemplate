@@ -59,15 +59,20 @@ async function archive({ gh }, p) {
   throw refused('archive', r);
 }
 
-// Storage lists one folder at a time; a row with no id is a folder.
+// Storage lists one folder at a time, a page at a time; a row with no id is
+// a folder.
+const PAGE = 1000;
 async function filesUnder(store, prefix) {
   const out = [];
-  for (const f of must(await store.list(prefix, { limit: 1000 }))) {
-    const path = `${prefix}/${f.name}`;
-    if (f.id) out.push(path);
-    else out.push(...await filesUnder(store, path));
+  for (let offset = 0; ; offset += PAGE) {
+    const page = must(await store.list(prefix, { limit: PAGE, offset }));
+    for (const f of page) {
+      const path = `${prefix}/${f.name}`;
+      if (f.id) out.push(path);
+      else out.push(...await filesUnder(store, path));
+    }
+    if (page.length < PAGE) return out;
   }
-  return out;
 }
 
 async function removeFiles({ db }, p) {

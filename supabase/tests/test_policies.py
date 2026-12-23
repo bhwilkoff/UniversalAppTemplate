@@ -5827,6 +5827,20 @@ def main():
     su.execute("select public.calendar_cancelled(%s)", (two,))
     su.execute("select count(*) from public.calendar_work(100) where slug = 'tidy'")
     check("and not again once it has", su.fetchone() == (0,))
+
+    # A deleted cohort's events go with a calendar its leader keeps, and never
+    # with one meet@ keeps (20261226030000).
+    made = {}
+    for slug, by in (("mine-gone", "leader"), ("mine-kept", "leader"), ("meets", "meet")):
+        su.execute("insert into public.cohorts (slug, title, created_by, status, calendar_by, calendar_owner) values (%s, 'Mine', %s, 'running', %s, %s) returning id", (slug, lou, by, lou))
+        made[slug] = su.fetchone()[0]
+        su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (made[slug], lou))
+    su.execute("insert into public.sessions (cohort_id, number, starts_at, title, calendar_event_id) values (%s, 1, now() + interval '3 days', 'Gone', 'ev-gone')", (made["mine-gone"],))
+    check("a leader deletes a cohort on their own calendar", attempt(as_user("lou"), "select public.delete_cohort(%s)", (made["mine-gone"],)))
+    l = as_user("lou"); l.execute("select event_id from public.my_calendar_work(%s)", (made["mine-kept"],))
+    check("its event is theirs to cancel from another cohort they keep", l.fetchall() == [("ev-gone",)])
+    l = as_user("lou"); l.execute("select slug from public.my_open_items() where kind = 'calendar' and slug in ('mine-kept', 'meets')")
+    check("and it does not wait on a cohort meet@ keeps", l.fetchall() == [("mine-kept",)])
     # Functions and tables that hold learner data and had no test.
     def refused(cur, sql, args=()):
         return not attempt(cur, sql, args)
@@ -5860,10 +5874,18 @@ def main():
     check("a learner cannot reopen a survey", refused(as_user("oto"), "select public.reopen_survey(%s)", (sv,)))
     check("a leader reopens it", attempt(as_user("liv"), "select public.reopen_survey(%s)", (sv,)))
 
-    o = as_user("oto"); o.execute("select * from public.my_calendar_work(%s)", (gc,))
-    check("a learner is given no calendar work", o.fetchall() == [])
-    check("a learner cannot report calendar work done",
-          refused(as_user("oto"), "select public.my_calendar_done(%s, null, null, null)", (str(uuid.uuid4()),)))
+    su.execute("reset role")
+    su.execute("update public.cohorts set calendar_by = 'leader' where id = %s", (gc,))
+    su.execute("insert into public.sessions (cohort_id, number, starts_at, title) values (%s, 1, now() + interval '2 days', 'One') returning id", (gc,))
+    gs = su.fetchone()[0]
+    work = "select session_id from public.my_calendar_work(%s)"
+    v = as_user("liv"); v.execute(work, (gc,))
+    check("a leader is given the calendar work", v.fetchall() == [(gs,)])
+    o = as_user("oto"); o.execute(work, (gc,))
+    check("a learner is given none of it", o.fetchall() == [])
+    done = "select public.my_calendar_done(%s, 'ev', null, 'x')"
+    check("a learner cannot report calendar work done", refused(as_user("oto"), done, (gs,)))
+    check("a leader can", attempt(as_user("liv"), done, (gs,)))
 
     attempt(as_user("oto"), "select public.note_addon_opened()")
     o = as_user("oto"); o.execute("select user_id::text from public.addon_opens")
@@ -5874,6 +5896,8 @@ def main():
     for fn in ("reminder_open_items", "reminder_leader_items", "reminder_calendar_due"):
         check("only the server calls " + fn,
               refused(as_user("liv"), "select * from public.%s()" % fn) and refused(as_user(None), "select * from public.%s()" % fn))
+    su.execute("reset role")
+    su.execute("insert into public.job_failures (job, item, tries, reason) values ('reminders', 'deliver:made-up', 1, 'made up')")
     check("nobody signed in reads job failures",
           not attempt(as_user("liv"), "select * from public.job_failures") or last_rows == [])
     check("a person stops their own reminders", attempt(as_user("oto"), "insert into public.reminder_choices (user_id, stopped) values (%s, true)", (oto,)))

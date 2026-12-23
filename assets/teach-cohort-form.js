@@ -231,8 +231,10 @@
   });
 
 
-  var page = P.start(root, function (client, user) {
+  var page = P.start(root, function (client, user, name, teacher) {
     db = client; me = user;
+    // The database lets only an admin name these by hand.
+    form.querySelector('.by-hand').hidden = !teacher.can_admin;
     if (!editId) { fillForm(null); return; }
     return db.from('cohorts').select('*').eq('id', editId).maybeSingle().then(function (r) {
       if (r.error) return page.fail('This cohort could not be loaded: ' + r.error.message);

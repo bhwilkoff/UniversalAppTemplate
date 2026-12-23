@@ -20,6 +20,7 @@ import './reminders-lib.js';
 import { collaboratorRequest, repoName, wantedRole } from './plan.js';
 import { failure, givenUp, pick, waiting } from '../_shared/retry.js';
 import { runCleanup } from '../_shared/cleanup.js';
+import { githubCaller } from '../_shared/github.js';
 
 // deno-lint-ignore no-explicit-any
 const R = (globalThis as any).ReminderLib;
@@ -45,9 +46,10 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const token = await appToken();
   if (!token) return reply(503, { message: 'The GitHub App is not set up.' });
-  const gh = github(token);
+  const gh: GH = githubCaller(token, 'humanshaped-reminders');
   // What leaving and deleting left to do; a failure here never stops the reminders.
-  const cleanup = dry ? null : await runCleanup({ db, gh, now }).catch((e) => ({ failed: [(e as Error).message] }));
+  const cleanup = dry ? null : await runCleanup({ db, gh, now }).catch((e) => ({ failed: [(e as Error).message], givenUp: [] as string[] }));
+  const cleanupBroke = !!cleanup && cleanup.failed.length + cleanup.givenUp.length > 0;
 
   let cq = db.from('cohorts').select('id, slug, title, schedule, time_zone, github_repo, details').in('status', ['open', 'running']).not('github_repo', 'is', null);
   if (input.only) cq = cq.eq('slug', input.only);
@@ -56,7 +58,7 @@ Deno.serve(async (req) => {
   if (!ids.length) {
     // A survey can still be open after its cohort has finished (below).
     const any = await db.from('surveys').select('id', { count: 'exact', head: true }).not('sent_at', 'is', null).gt('closes_at', now.toISOString());
-    if (!any.count) return reply(200, { sent: [], note: 'No cohorts.', cleanup });
+    if (!any.count) return reply(cleanupBroke ? 207 : 200, { sent: [], note: 'No cohorts.', cleanup });
   }
 
   const [members, leaders, threads, stops, sessions, access, roles, feedback, calendars] = await Promise.all([
@@ -313,7 +315,7 @@ Deno.serve(async (req) => {
   }
 
   const stopped_trying = [...failures.values()].filter(givenUp).map((r) => `${r.item}: ${r.reason}`);
-  return reply(problems.length ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying, cleanup });
+  return reply(problems.length || cleanupBroke ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying, cleanup });
 });
 
 // deno-lint-ignore no-explicit-any
@@ -350,10 +352,13 @@ async function deliver(db: any, gh: GH, uid: string, who: string, c: { id: strin
   if (made.status >= 300 && made.status !== 422) return `${who}: repository ${made.status}`;
   const add = await gh('PUT', `/repos/${ORG}/${repo}/collaborators/${encodeURIComponent(who)}`, { permission: 'triage' });
   if (add.status >= 300) return `${who}: access ${add.status}`;
-  // A thread made before but never saved is used again, not made twice.
+  // A thread made before but never saved is used again, not made twice. One
+  // that another cohort of the same name already has is not that thread.
+  const theirs = await db.from('reminder_threads').select('issue_number').eq('user_id', uid).eq('repo', repo);
+  if (theirs.error) return `${who}: ${theirs.error.message}`;
   const title = R.issueTitle(c.title);
   const open = await gh('GET', `/repos/${ORG}/${repo}/issues?state=open&per_page=50`);
-  const found = Array.isArray(open.body) ? open.body.find((i: { title: string }) => i.title === title) : null;
+  const found = R.unsavedThread(open.body, title, theirs.data.map((x: { issue_number: number }) => x.issue_number));
   const issue = found
     ? { status: (await gh('POST', `/repos/${ORG}/${repo}/issues/${found.number}/comments`, { body })).status, body: found }
     : await gh('POST', `/repos/${ORG}/${repo}/issues`, { title, body });
@@ -361,17 +366,6 @@ async function deliver(db: any, gh: GH, uid: string, who: string, c: { id: strin
   const saved = await db.from('reminder_threads').insert({ user_id: uid, cohort_id: c.id, repo, issue_number: issue.body.number, ...stamp });
   if (saved.error) return `${who}: ${saved.error.message}`;
   return null;
-}
-
-function github(token: string): GH {
-  return async (method, path, body) => {
-    const res = await fetch('https://api.github.com' + path, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'humanshaped-reminders', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    return { status: res.status, body: res.status === 204 ? null : await res.json().catch(() => null) };
-  };
 }
 
 async function appToken(): Promise<string | null> {

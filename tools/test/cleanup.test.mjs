@@ -46,11 +46,12 @@ test('a refusal is recorded, waits longer each time, and is given up after the l
   assert.equal(calls.length, 2, 'never after giving up');
 });
 
-test('a deleted cohort\u2019s folders are emptied, however deep', async () => {
+test('a deleted cohort\u2019s folders are emptied, however deep or full', async () => {
   const removed = [];
-  const tree = { c1: [{ name: 'scene', id: null }], 'c1/scene': [{ name: 'a.png', id: '1' }] };
+  const many = Array.from({ length: 1001 }, (_, i) => ({ name: i + '.png', id: String(i) }));
+  const tree = { c1: [{ name: 'scene', id: null }], 'c1/scene': many };
   const db = fakeDb({ cleanup_jobs: [job(1, 'files', { bucket: 'deck-pictures', prefix: 'c1' })] });
-  db.storage = { from: () => ({ list: async (p) => ({ data: tree[p] || [] }), remove: async (paths) => { removed.push(...paths); return {}; } }) };
+  db.storage = { from: () => ({ list: async (p, { limit, offset = 0 }) => ({ data: (tree[p] || []).slice(offset, offset + limit) }), remove: async (paths) => { removed.push(...paths); return {}; } }) };
   await runCleanup({ db, gh: github().gh, now });
-  assert.deepEqual(removed, ['c1/scene/a.png']);
+  assert.deepEqual(removed, many.map((f) => 'c1/scene/' + f.name));
 });

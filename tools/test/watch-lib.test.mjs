@@ -16,6 +16,13 @@ test('OSV answers map back to the package asked about; empty answers are silent'
   assert.deepEqual(W.findingsFromOsv(q, [{}, { vulns: [{ id: 'GHSA-1' }, { id: 'GHSA-2' }] }]), [{ name: 'b', version: '2', ids: ['GHSA-1', 'GHSA-2'] }]);
   assert.deepEqual(W.findingsFromOsv(q, [{}, {}]), []);
 });
+test('a finding already handled is not raised again, and a new one is', () => {
+  const q = [{ package: { name: 'pdfjs-dist' }, version: '3.11.174' }];
+  const known = { id: 'GHSA-wgrm-67xf-hhpq' };
+  assert.deepEqual(W.findingsFromOsv(q, [{ vulns: [known] }]), []);
+  assert.deepEqual(W.findingsFromOsv(q, [{ vulns: [known, { id: 'GHSA-new' }] }])[0].ids, ['GHSA-new']);
+  assert.equal(W.findingsFromOsv([{ package: { name: 'pdfjs-dist' }, version: '3.11.173' }], [{ vulns: [known] }]).length, 1);
+});
 test('alerts say what, where, and what to do', () => {
   const i = W.scanIssue('tools/board/package-lock.json', [{ name: 'b', version: '2', ids: ['GHSA-1'] }], '2026-12-14');
   assert.match(i.title, /1 known vulnerability in tools\/board/);

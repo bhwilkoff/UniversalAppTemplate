@@ -7,16 +7,25 @@
   var KEEP_BACKUPS = 8;
   // Code the site and its functions run that no lockfile lists: browser
   // libraries (vendored or loaded from a CDN) and the functions' imports.
-  // tools/test/watch-lib.test.mjs holds these to the files that name them.
+  // tools/test/watch-pins.test.mjs holds these to the files that name them.
   var LOOSE = {
     'browser libraries': {
       '@excalidraw/excalidraw': '0.18.1', three: '0.170.0', 'pdfjs-dist': '3.11.174', pyodide: '0.26.4',
-      'qrcode-generator': '1.4.4', '@supabase/supabase-js': '2.117.2'
+      'qrcode-generator': '1.4.4', '@supabase/supabase-js': '2.117.2',
+      dompurify: '3.4.16', marked: '18.0.14', jsonld: '9.0.0'
     },
     'function imports': {
       '@supabase/supabase-js': '2.121.0', postgres: '3.4.11', jose: '5.10.0', zod: '4.6.7', '@octokit/auth-app': '7.2.2',
       '@modelcontextprotocol/server': '2.6.0', '@supabase/middleware': '1.0.0', '@supabase/server': '1.10.0'
     }
+  };
+  // Findings already dealt with in our own code, by package and version, so
+  // the same one is not reported every Monday. A new version, or a new
+  // finding in this one, is still reported.
+  var HANDLED = {
+    // CVE-2024-4367: every getDocument call passes isEvalSupported: false,
+    // which tools/test/watch-pins.test.mjs holds.
+    'pdfjs-dist@3.11.174': ['GHSA-wgrm-67xf-hhpq']
   };
   function looseQueries(set) {
     return Object.keys(LOOSE[set]).map(function (n) { return { package: { ecosystem: 'npm', name: n }, version: LOOSE[set][n] }; });
@@ -39,7 +48,8 @@
   function findingsFromOsv(queries, results) {
     var found = [];
     (results || []).forEach(function (r, i) {
-      var vulns = (r && r.vulns) || [];
+      var done = HANDLED[queries[i].package.name + '@' + queries[i].version] || [];
+      var vulns = ((r && r.vulns) || []).filter(function (v) { return done.indexOf(v.id) < 0; });
       if (vulns.length) found.push({ name: queries[i].package.name, version: queries[i].version, ids: vulns.map(function (v) { return v.id; }) });
     });
     return found;

@@ -19,6 +19,9 @@ test('arrows move and Enter places a dot; Backspace takes it back', () => {
   assert.match(pic.getAttribute('aria-label'), /^A map of the school\./);
   key(pic, 'ArrowRight', true); key(pic, 'ArrowUp', false); key(pic, 'Enter');
   assert.deepEqual(plain(got).map((d) => [d.x.toFixed(2), d.y.toFixed(2)]), [['0.60', '0.48']]);
+  assert.ok(pic.querySelector('.dot-ring'), 'the ring stays after a dot is placed');
+  f.set(got, []);
+  assert.ok(pic.querySelector('.dot-ring'), 'and after an update from the room');
   key(pic, 'Backspace');
   assert.deepEqual(plain(got), []);
 });

@@ -64,6 +64,7 @@ def main():
     source.execute("insert into public.cohorts (slug, title, created_by, status) values ('made-up', 'Made up', %s, 'open') returning id", (uid,))
     cohort = source.fetchone()[0]
     source.execute("insert into public.sessions (cohort_id, number, title, starts_at) values (%s, 1, 'One', now())", (cohort,))
+    source.execute("insert into public.cleanup_jobs (kind, payload) values ('files', '{}'), ('files', '{}')")
     before = export(source)
 
     target = fresh(server, "target")
@@ -72,12 +73,16 @@ def main():
     restore(cur, before)
     target.commit()
     after = export(cur)
+    cur.execute("insert into public.cleanup_jobs (kind, payload) values ('files', '{}') returning id")
+    numbered = cur.fetchone()[0] > max(j["id"] for j in before["cleanup_jobs"])
+    if not numbered:
+        print("a new row reuses a restored row's number")
     for dump in (before, after):
         for user in dump["auth.users"]:
             user.pop("created_at")
     wrong = sorted(t for t in set(before) | set(after) if before.get(t) != after.get(t))
     print("differs after restore: " + ", ".join(wrong) if wrong else f"{len(before)} tables restored")
-    return 1 if wrong else 0
+    return 1 if wrong or not numbered else 0
 
 
 if __name__ == "__main__":

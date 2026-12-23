@@ -229,8 +229,11 @@
     });
   });
 
-  // Recordings whose last pieces could not be written, by id.
-  var held = {};
+  // Recordings whose last pieces could not be written, by id, and which of
+  // them have since been saved or put in Drive whole. The pieces stay, so
+  // either can be done again.
+  var held = {}, safe = {};
+  function atRisk() { return Object.keys(held).some(function (id) { return !safe[id]; }); }
   function problem(text) {
     var p = $('[data-record-problem]');
     p.textContent = text;
@@ -254,7 +257,7 @@
     }, function (data) {
       r.meta.bytes += data.size;
       // The note about length and size; the pieces matter more than it does.
-      saveMeta(r.dir, r.meta).catch(function () {});
+      return saveMeta(r.dir, r.meta).catch(function () {});
     }, function (err) {
       r.meta.partly = true;
       problem('This computer stopped saving the recording (' + ((err && err.name) || 'no room') + '). It is still recording into this window only. Stop soon, then save it or put it in Drive before closing this window.');
@@ -329,7 +332,7 @@
   });
 
   window.addEventListener('beforeunload', function (e) {
-    if (rec || Object.keys(held).length) { e.preventDefault(); e.returnValue = ''; }
+    if (rec || atRisk()) { e.preventDefault(); e.returnValue = ''; }
   });
 
   // ------------------------------------------------------------------
@@ -383,6 +386,7 @@
         var a = document.createElement('a'), url = URL.createObjectURL(blob);
         a.href = url; a.download = title; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        safe[m.id] = true;
         status.textContent = 'Saved as “' + title + '” in your downloads.';
       }, function (e) { status.textContent = 'It could not be put together: ' + (e && e.message ? e.message : 'no details') + '.'; });
     });
@@ -413,7 +417,7 @@
           return m.groupId && m.recId ? shareWithLeaders(token, fileId, m.recId) : null;
         }).then(function () { return fileId; });
       }).then(function (fileId) {
-        m.driveId = fileId;
+        m.driveId = fileId; safe[m.id] = true;
         var link = R.driveUrl(fileId);
         if (it.dir) saveMeta(it.dir, m);
         status.replaceChildren(document.createTextNode('In Drive: '));
@@ -433,7 +437,7 @@
       var del = button('btn-secondary', 'Delete from this computer'), sure = false;
       del.addEventListener('click', function () {
         if (!sure) { sure = true; del.textContent = 'Yes, delete it'; status.textContent = m.driveId ? 'Drive keeps its copy.' : 'It is not in Drive, so this is the only copy.'; return; }
-        it.remove().then(list, function (e) { status.textContent = 'Not deleted: ' + (e && e.message ? e.message : 'no details') + '.'; });
+        it.remove().then(function () { delete held[m.id]; return list(); }).catch( function (e) { status.textContent = 'Not deleted: ' + (e && e.message ? e.message : 'no details') + '.'; });
       });
       acts.appendChild(del);
     }
