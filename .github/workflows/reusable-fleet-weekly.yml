@@ -1,0 +1,126 @@
+name: Reusable fleet weekly
+
+# A fleet repository's digest and template sync plan, run by the code in fleet-plugin/kit/
+# at the same commit as this file. Neither sends anything, or writes to an app.
+#
+# A caller grants `contents: write` and `actions: write`, and names the workflow of its own
+# that collects, so new data is published after a digest or a template change.
+
+on:
+  workflow_call:
+    inputs:
+      digest:
+        type: boolean
+        default: true
+      sync_plan:
+        type: boolean
+        default: true
+      collect_workflow:
+        type: string
+        default: collect.yml
+
+permissions: {}
+
+jobs:
+  digest:
+    if: inputs.digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .kit
+          sparse-checkout: fleet-plugin/kit
+          persist-credentials: false
+      - name: Write the digest
+        id: write
+        env:
+          FLEET_ROOT: ${{ github.workspace }}
+        run: |
+          python3 .kit/fleet-plugin/kit/tools/digest.py | tee "$RUNNER_TEMP/out.txt"
+          echo "file=$(sed 's/^wrote //' "$RUNNER_TEMP/out.txt")" >> "$GITHUB_OUTPUT"
+      - name: Commit it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.write.outputs.file }}
+          COLLECT: ${{ inputs.collect_workflow }}
+        run: |
+          git config user.name "hsFleet"
+          git config user.email "actions@users.noreply.github.com"
+          git add digests
+          if git diff --cached --quiet; then
+            echo "The digest did not change; nothing committed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git commit -q -m "Weekly digest"
+            git pull --rebase -q
+            git push -q
+            echo "Committed $FILE." >> "$GITHUB_STEP_SUMMARY"
+            gh workflow run "$COLLECT"
+          fi
+
+  sync-plan:
+    if: inputs.sync_plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .kit
+          sparse-checkout: fleet-plugin/kit
+          persist-credentials: false
+      - name: Compute the plan
+        env:
+          FLEET_ROOT: ${{ github.workspace }}
+        run: python3 .kit/fleet-plugin/kit/tools/sync_apps.py --dry-run --json > "$RUNNER_TEMP/plan.json"
+      - name: Say which files each app is behind on
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          plans = json.load(open(os.environ["RUNNER_TEMP"] + "/plan.json"))
+          print("### Template sync plan")
+          print("Nothing was pushed. Run the kit's `tools/sync_apps.py` with your own gh sign-in to open the pull requests.")
+          for p in plans:
+              n = p["behind_count"]
+              print(f"- {p['name']}: " + ("current" if p["current"] else f"behind by {n} file{'s' if n != 1 else ''}") +
+                    f"; {p['edited_count']} edited by the app and left alone")
+              for f in p["files"][:15]:
+                  print(f"  - `{f['path']}` ({f['status']})")
+              if n > 15:
+                  print(f"  - and {n - 15} more")
+          PY
+      - name: Refresh the page's data when the template moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COLLECT: ${{ inputs.collect_workflow }}
+        run: |
+          moved=$(python3 - <<'PY'
+          import json, os
+          plans = json.load(open(os.environ["RUNNER_TEMP"] + "/plan.json"))
+          try:
+              recorded = json.load(open("data/fleet.json")).get("template_commit")
+          except Exception:
+              recorded = None
+          now = plans[0]["template_commit"] if plans else None
+          print("yes" if now and now != recorded else "no")
+          PY
+          )
+          if [ "$moved" = "yes" ]; then
+            gh workflow run "$COLLECT" --repo "$GITHUB_REPOSITORY"
+            echo "The template moved since the page's data; asked the collect workflow to refresh it." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The page's data is already at the template's current commit." >> "$GITHUB_STEP_SUMMARY"
+          fi
