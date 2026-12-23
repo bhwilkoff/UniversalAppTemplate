@@ -20,11 +20,12 @@ it is today?
 building their own unfinished things and know what that is like. Ask
 your agent to help you frame it so they know what to look at:
 
-> I am going to show my app to two classmates tonight. Help me write
-> three sentences: what it is for, the one thing I most want them to
-> try, and the one thing I already know is unfinished, so they do not
-> spend their time on it.
+> I am going to show my app to two classmates tonight. Ask me, one
+> question at a time, what it is for, the one thing I most want them to
+> try, and the one thing I already know is unfinished. Tell me where an
+> answer is unclear. Do not write the sentences; I will.
 
+Write three sentences from your answers.
 Then share the app's address and those three sentences, and write down
 what they did, not only what they said.
 
