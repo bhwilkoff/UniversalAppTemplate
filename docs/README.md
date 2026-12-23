@@ -18,7 +18,9 @@ back and get feedback on it, in a cohort or on your own.
 weeks, and `teaching/README.md` is the guide for each of its live
 sessions: the five parts of the hour, the week's stage, the one move it
 teaches, the moment to show, what to listen for, the challenge, and the
-leader's words.
+leader's words. `teaching/lessons-and-prompts.md` is for anyone, in a
+cohort or not: the lessons that changed our results, each with what
+happened and a short prompt to rewrite.
 
 ## When you are stuck
 
