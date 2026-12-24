@@ -31,13 +31,9 @@ jobs:
     if: ${{ !cancelled() && needs.runner.result == 'success' && needs.once.outputs.build != 'false' }}
     permissions:
       contents: read
-    name: ${{ matrix.name }}
+    name: build
     runs-on: ${{ needs.runner.outputs.label }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.builds) }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5   # the action at the same commit as this file
@@ -53,14 +49,31 @@ jobs:
         env:
           PREPARE: ${{ inputs.prepare }}
         run: bash -euo pipefail -c "$PREPARE"
+      # One job for every platform: a Mac is the scarce part, and each job waits for its own.
+      # A build that fails does not stop the others, so one run names every broken platform.
       - name: Build
         env:
           PROJECT: ${{ inputs.project }}
-          SCHEME: ${{ matrix.scheme }}
-          DESTINATION: ${{ matrix.destination }}
+          BUILDS: ${{ inputs.builds }}
         run: |
           set -o pipefail
-          xcodebuild build -project "$PROJECT" -scheme "$SCHEME" -destination "$DESTINATION" \
-            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
-            | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || { tail -40 build.log; exit 1; }
-          grep -q "BUILD SUCCEEDED" build.log || { tail -40 build.log; exit 1; }
+          count=$(jq length <<<"$BUILDS")
+          if [ "$count" -lt 1 ]; then echo "::error::no builds were asked for"; exit 1; fi
+          failed=""
+          for ((i = 0; i < count; i++)); do
+            name=$(jq -r ".[$i].name" <<<"$BUILDS")
+            echo "::group::$name"
+            if xcodebuild build -project "$PROJECT" -scheme "$(jq -r ".[$i].scheme" <<<"$BUILDS")" \
+                 -destination "$(jq -r ".[$i].destination" <<<"$BUILDS")" \
+                 -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO < /dev/null 2>&1 | tee build.log \
+                 | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" \
+               && grep -q "BUILD SUCCEEDED" build.log; then
+              echo "::endgroup::"
+            else
+              tail -40 build.log
+              echo "::endgroup::"
+              echo "::error::$name did not build"
+              failed="$failed $name"
+            fi
+          done
+          if [ -n "$failed" ]; then echo "Did not build:$failed"; exit 1; fi
