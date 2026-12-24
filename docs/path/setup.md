@@ -168,16 +168,13 @@ cloud way is Claude's.
 
 ## If you will not use an AI company
 
-*Written by Claude, awaiting Ben's review.*
-
 Some people come to human-shaped software because they will not hand
 their work to Anthropic, OpenAI, Google, or any company like them, and
-I think that is a reasonable place to stand. You can still do every
+that is a reasonable place to stand. You can still do every
 stage of this path. The model runs on your own computer, nothing you
 type leaves it, and it costs nothing but the computer. It is slower,
 the model is smaller, and you will do more of the looking and running
-yourself, which, honestly, is a lot of what the path is trying to teach
-anyway. The research behind this section, with every source, is
+yourself. But, that is a lot of what this path is trying to teach anyway. The research behind this section, with every source, is
 `docs/research/curriculum/04-open-pathway.md`.
 
 **What your computer needs.** A computer with 8 GB of memory can run a
