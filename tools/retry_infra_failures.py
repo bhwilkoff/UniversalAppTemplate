@@ -25,7 +25,9 @@ there was no side effect. A genuine code failure always shows a completed "Set u
 plus a failing step of ours, so it is never touched here.
 
 When a run is still never-started after MAX_ATTEMPTS, the sweep says so and FAILS, once:
-later sweeps list it without failing again.
+the run's id is recorded, and later sweeps list it without failing again, even after someone
+runs it again. A push or pull request run whose branch moved on, or whose pull request is
+closed, is never reported.
 
 SUPERSEDED RUNS (the second pass). 27 workflows share the `catalog-writers`
 concurrency group, several with 5.5-hour budgets, and GitHub keeps only ONE pending
@@ -345,18 +347,40 @@ def closed(repo: str, run: dict) -> bool:
     return bool(pulls) and all(p.get("state") == "closed" for p in pulls)
 
 
-def already_reported(repo: str, run: dict) -> bool:
-    """True when a sweep has failed since this run ended, so the give-up was heard."""
-    ended = run.get("updated_at")
-    if not ended:
+def moved_on(repo: str, run: dict) -> bool:
+    """True when a push or pull request run's branch has a newer commit, or is gone.
+
+    Nobody is waiting on that commit any more. A scheduled or dispatched run is work of
+    its own, so it never "moves on".
+    """
+    if run.get("event") not in ("push", "pull_request"):
         return False
+    head = (run.get("head_repository") or {}).get("full_name") or repo
+    name = quote(run.get("head_branch") or "", safe="")
     try:
-        sweeps = gh_json(
-            "api", f"repos/{repo}/actions/workflows/{SWEEP_FILE}/runs?status=failure&per_page=20"
-        )["workflow_runs"]
-    except (RuntimeError, KeyError):
+        branch = gh_json("api", f"repos/{head}/branches/{name}")
+    except RuntimeError as exc:
+        if "404" not in str(exc):
+            return False  # unknown: report rather than drop it
+        try:
+            gh_json("api", f"repos/{head}/git/ref/tags/{name}")
+        except RuntimeError:
+            return True
+        return False  # a tag's run
+    return branch["commit"]["sha"] != run.get("head_sha")
+
+
+def recorded(repo: str, run: dict) -> bool:
+    """True when this run's give-up was already reported.
+
+    The record is an artifact named for the run, which the workflow uploads after the
+    one sweep that fails. Running the run again does not change its id.
+    """
+    try:
+        found = gh_json("api", f"repos/{repo}/actions/artifacts?name=gave-up-{run['id']}&per_page=1")
+    except RuntimeError:
         return False  # unknown: say it again rather than never
-    return any(parse_ts(s["created_at"]) > parse_ts(ended) for s in sweeps)
+    return bool((found or {}).get("total_count"))
 
 
 def main() -> int:
@@ -406,7 +430,10 @@ def main() -> int:
             skipped.append((run, "its pull request is closed"))
             continue
         if run.get("run_attempt", 1) >= MAX_ATTEMPTS:
-            gave_up.append(run)
+            if moved_on(repo, run) or closed(repo, run):
+                skipped.append((run, "its branch has moved on"))
+            else:
+                gave_up.append(run)
             continue
         if not only and resting(run):   # the one run has already had its wait
             skipped.append((run, "waiting before the next try"))
@@ -446,7 +473,7 @@ def main() -> int:
         if closed(repo, run):
             continue
         if run.get("run_attempt", 1) >= MAX_ATTEMPTS:
-            if not healed_since(repo, run):
+            if not healed_since(repo, run) and not moved_on(repo, run):
                 gave_up.append(run)
             continue
         if resting(run):
@@ -485,7 +512,7 @@ def main() -> int:
         lines.append(f"  {prefix}: {run['name']} #{run['run_number']} — {run['html_url']}")
     for run, why in skipped:
         lines.append(f"  skipped: {run['name']} #{run['run_number']} — {why}")
-    fresh = [run for run in gave_up if not already_reported(repo, run)]
+    fresh = [run for run in gave_up if not recorded(repo, run)]
     for run in gave_up:
         lines.append(f"  GAVE UP after {run['run_attempt']} attempts, never started: "
                      f"{run['name']} #{run['run_number']} — {run['html_url']}")
@@ -501,6 +528,10 @@ def main() -> int:
     if summary:
         with open(summary, "a") as fh:
             fh.write(f"## Runner-allocation sweep\n\n```\n{report}\n```\n")
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output and fresh and not DRY_RUN:
+        with open(output, "a") as handed:   # the workflow records these
+            handed.write(f"gave_up={json.dumps([run['id'] for run in fresh])}\n")
     return 1 if fresh and not DRY_RUN else 0
 
 

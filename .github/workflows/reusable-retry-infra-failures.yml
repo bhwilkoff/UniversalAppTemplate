@@ -41,6 +41,8 @@ defaults:
 jobs:
   sweep:
     runs-on: ubuntu-latest
+    outputs:
+      gave_up: ${{ steps.sweep.outputs.gave_up }}
     # One run waits at most 40 minutes (the third wait) before it is re-run.
     timeout-minutes: ${{ inputs.run_id != '' && 50 || 10 }}
     steps:
@@ -52,6 +54,7 @@ jobs:
           path: .sweeper
           sparse-checkout: tools
       - name: Re-run the runs that never started
+        id: sweep
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LOOKBACK_HOURS: ${{ inputs.lookback_hours }}
@@ -59,3 +62,22 @@ jobs:
           MAX_ATTEMPTS: ${{ inputs.max_attempts }}
           ONLY_RUN_ID: ${{ inputs.run_id }}
         run: python3 .sweeper/tools/retry_infra_failures.py
+
+  # A give-up fails the sweep once. This is the record that stops the next firing failing too.
+  record:
+    needs: sweep
+    if: ${{ !cancelled() && needs.sweep.outputs.gave_up != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.sweep.outputs.gave_up) }}
+    steps:
+      - run: echo "Reported that GitHub never started run ${{ matrix.run }}." > gave-up.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gave-up-${{ matrix.run }}
+          path: gave-up.txt
+          retention-days: 90
+          overwrite: true
