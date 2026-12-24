@@ -25,6 +25,12 @@ nobody rediscovers an exclusion.
   started from this template. It also built three skills the 09-30 audit
   recommended and never landed. The record is
   `docs/maintaining/ARCHIVE-WATCH-GAP-AUDIT-2026-10-22.md`.
+- **2026-12-23**, an audit of eight apps, the template, and humanshaped.org.
+  Mistakes two apps shared, or that any app like them would make, became
+  short rules, each with its check, in `zero-cost-hosted-backend`,
+  `claude-connector-mcp`, `web-platform-patterns`, `universal-feature-states`,
+  `finance-app-foundations`, `store-submission-playbook`, and
+  `ci-fleet-engineering`, and one new check in `tools/check_workflow_gates.py`.
 - **2026-11-12**, humanshaped.org, the free cohort platform this template
   is taught through: a Google Meet™ add-on, live sessions, and the GitHub,
   Drive, Calendar, and Supabase pieces under them, from October 3 to

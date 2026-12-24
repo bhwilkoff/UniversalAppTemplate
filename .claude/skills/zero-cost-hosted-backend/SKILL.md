@@ -186,6 +186,17 @@ lands.
   decouples "a moderator fixed a record" from "we shipped a new
   bundle," and the correction tables double as the audit log.
 
+- **What a sign-up says about itself is a claim, not proof.** The caller
+  writes `raw_user_meta_data`, and an anonymous sign-up can write anything
+  there. Grant a role or a linked account only when the provider in
+  `raw_app_meta_data`, which the auth server writes, vouches for it.
+  *Check:* sign up anonymously with an administrator's handle in `data`; the
+  new account must have no handle and no role.
+- **A policy that lets people update their own row covers every column in
+  it.** Pin the ones that decide access (owner, group, role) with a trigger or
+  column grants. *Check:* as a member, move your own row to another group in
+  the policy suite, then read that group's work; both must be refused.
+
 ## Usernames: one field, two-layer gate
 
 **Username = display name = public handle. ONE field.** A separate

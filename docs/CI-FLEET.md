@@ -231,7 +231,7 @@ KILLED, the classes nothing else alerts for) go to **one self-closing GitHub iss
 
 The report step runs `if: always()` and needs `issues: write` and `GH_TOKEN`.
 
-**Reporters are held to it statically.** `tools/check_workflow_gates.py` runs three checks and
+**Reporters are held to it statically.** `tools/check_workflow_gates.py` runs four checks and
 exits 1 on any violation:
 
 1. Every split workflow's `apply` job is fully gated on `steps.gate.outputs.go` after its "Stop if
@@ -245,9 +245,12 @@ exits 1 on any violation:
    `raise SystemExit(1)` must carry a `# reporter-may-fail: <why>` comment saying the failure is
    over its OWN mechanics. Whether a step fails over what it read or over its own plumbing is not
    something a regex can judge, so the author states it in words.
+4. **No unpack is followed by `&&`.** The shell does not stop on a failure inside an `&&` list, so
+   `tar xzf X && rm X` lets a cut-off archive through, and a guard that counts files afterward counts
+   the half that arrived. Give the unpack its own line.
 
 Regression tests: `tools/test_workflow_health.py` (the auditor, plus negative controls for the
-gate checker's reporter and token checks) and `tools/test_workflow_health_gate.py` (what reaches
+gate checker's reporter and token checks), `tools/test_workflow_unpacks.py` (the unpack check), and `tools/test_workflow_health_gate.py` (what reaches
 the issue). Run the gate checker itself after touching any workflow.
 
 ## 7. Markers, evidence, and freshness (D055/D056/D084/D088)

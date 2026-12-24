@@ -50,6 +50,10 @@ Why this and not a hand-built OAuth server on a Worker:
    Every `security definer` function checks `private.not_an_agent()` itself
    (it runs past RLS). The OAuth token also works against the REST API as
    the person, so this rule is the real guard, not your tool list.
+   It limits writes only. Add a restrictive `for select` policy with the same
+   function to every table and storage bucket no tool needs.
+   Check: with a real connector token, call REST on each table, list each
+   bucket, and try one write; only what the tools show comes back.
 2. **The function.** Copy the Human Shaped/CentMemo header verbatim:
    `npm:@modelcontextprotocol/server@^2`, `npm:@supabase/middleware@1`,
    `npm:@supabase/server@1` with
