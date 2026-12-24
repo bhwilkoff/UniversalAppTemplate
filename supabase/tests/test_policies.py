@@ -364,11 +364,16 @@ def main():
     anon.execute("select app_repo from public.public_apps()")
     check("a teacher can show it again, and it is back in the public list", ben.rowcount == 1 and anon.fetchall() == [("bea/garden-swap",)])
 
+    # Naming them by hand is an admin's (20261226010000); Ben is one.
+    su.execute("reset role")
+    su.execute("update public.teachers set can_admin = true where user_id = %s", (people["ben"],))
     ben = as_user("ben")
-    check("a teacher can name the cohort's private repository and team",
+    check("an admin can name the cohort's private repository and team",
           attempt(ben, "update public.cohorts set github_repo = 'humanshaped/cohort-fall-2026', github_team = 'cohort-fall-2026' where id = %s", (cohort,)))
     check("a cohort's repository must be in the humanshaped organization",
           not attempt(ben, "update public.cohorts set github_repo = 'someone/else' where id = %s", (cohort,)))
+    su.execute("reset role")
+    su.execute("update public.teachers set can_admin = false where user_id = %s", (people["ben"],))
     bea = as_user("bea")
     bea.execute("update public.cohorts set github_team = 'mine' where id = %s", (cohort,))
     check("a student cannot change the cohort's team", bea.rowcount == 0)
@@ -2064,6 +2069,59 @@ def main():
     check("an agent can read the public showcases, like anyone", (lambda c: (c.execute("select count(*) from public.public_showcases() where cohort_slug = 'show-off'"), c.fetchone()[0])[1])(as_agent("ola")) == 1)
     check("guests still cannot read the session itself",
           attempt(as_user(None), "select id from public.sessions where id = %s", (s5,)) and last_rows == [])
+
+    # A link the showcase publishes lets nobody in as a guest (20261226010000).
+    wen = str(uuid.uuid4())
+    su.execute("reset role")
+    su.execute("insert into auth.users (id, raw_app_meta_data) values (%s, '{}')", (wen,))
+    people["wen"] = wen
+    w = as_user("wen"); w.execute("select public.join_call('abc-defg-hij')")
+    check("a published showcase link makes no guest", w.fetchall() == [(None,)])
+    w = as_user("wen"); w.execute("select count(*) from public.sessions where cohort_id = %s", (sc,))
+    check("and reads nothing of the cohort", w.fetchall() == [(0,)])
+    o = as_user("ola"); o.execute("select public.join_call('abc-defg-hij')")
+    check("a member still comes in by it", o.fetchall() == [(sc,)])
+    w = as_user("wen"); w.execute("select public.join_call('zzz-zzzz-zzz')")
+    check("a link that is not published still makes a guest", w.fetchall() == [(sc,)])
+    su.execute("reset role")
+    su.execute("delete from public.call_guests where user_id = %s", (wen,))
+
+    # Nobody moves their enrollment into another cohort (20261226010000).
+    su.execute("reset role")
+    su.execute("insert into public.cohorts (slug, title, created_by, status, listed) values ('closed-door', 'Closed', %s, 'running', false) returning id", (people["ben"],))
+    shut = su.fetchone()[0]
+    check("a learner cannot move their enrollment into another cohort",
+          not attempt(as_user("pim"), "update public.enrollments set cohort_id = %s where user_id = %s and cohort_id = %s returning 1", (shut, people["pim"], sc))
+          and "stays with its cohort" in last_reason[0])
+    check("nor hand it to someone else",
+          not attempt(as_user("ola"), "update public.enrollments set user_id = %s where user_id = %s and cohort_id = %s returning 1", (wen, people["ola"], sc)))
+    check("they still edit their own app's name",
+          attempt(as_user("ola"), "update public.enrollments set app_name = 'Still mine' where user_id = %s and cohort_id = %s returning 1", (people["ola"], sc)) and len(last_rows) == 1)
+
+    # Only the server or an admin names a cohort's repository and team.
+    su.execute("reset role")
+    su.execute("insert into public.teachers (user_id) values (%s) on conflict do nothing", (wen,))
+    su.execute("insert into public.cohorts (slug, title, created_by, status) values ('wens', 'Wen', %s, 'running') returning id", (wen,))
+    wc = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (wc, wen))
+    check("another leader cannot point their cohort at a repository",
+          not attempt(as_user("wen"), "update public.cohorts set github_repo = 'humanshaped/automation' where id = %s returning 1", (wc,)))
+    check("or at a team",
+          not attempt(as_user("wen"), "update public.cohorts set github_team = 'owners' where id = %s returning 1", (wc,)))
+    check("or make a new cohort already pointing at one",
+          not attempt(as_user("wen"), "insert into public.cohorts (slug, title, created_by, github_team) values ('wens-2', 'Wen 2', %s, 'owners') returning id", (wen,)))
+    check("they still edit the rest of their cohort",
+          attempt(as_user("wen"), "update public.cohorts set title = 'Wen''s' where id = %s returning 1", (wc,)) and len(last_rows) == 1)
+
+    # Leaving ends a guest's way in, as removing does.
+    su.execute("reset role")
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (shut, wen))
+    su.execute("insert into public.call_guests (cohort_id, user_id, name) values (%s, %s, 'wen'), (%s, %s, 'second account')", (shut, wen, shut, people["pim"]))
+    su.execute("update public.call_guests set member_id = %s where cohort_id = %s and user_id = %s", (wen, shut, people["pim"]))
+    attempt(as_user("wen"), "select public.leave_cohort(%s)", (shut,))
+    su.execute("reset role")
+    su.execute("select count(*) from public.call_guests where cohort_id = %s", (shut,))
+    check("leaving removes your guest row, and a second account tied to you", su.fetchone()[0] == 0)
 
     # Signers (migration 20261004040000): a signer reads every credential
     # waiting to be signed and attaches the signed file, across cohorts,
