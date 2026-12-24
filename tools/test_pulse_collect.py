@@ -317,9 +317,9 @@ _exempt = {"ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH", "PULSE_CONFIG", "PULSE
 check("no credential the collector reads is missing from pulse.yml",
       sorted(n for n in _names - _exempt if n not in _wf), [])
 
-print("\nthe workflow is a dormant reporter")
-check("the schedule ships commented out (dormant until configured)",
-      bool(re.search(r"^\s{2}schedule:", _wf, re.M)), False)
+print("\nthe workflow is a reporter, dormant until the app is configured")
+check("the schedule runs only once ops/pulse.config.json exists",
+      bool(re.search(r"^\s{2}schedule:", _wf, re.M)), (HERE.parent / "ops" / "pulse.config.json").exists())
 check("the one step that may fail says why", "# reporter-may-fail:" in _wf, True)
 check("the summary step survives a refused (unwritten) reading", "[ -f ops/pulse.json ]" in _wf, True)
 check("a release re-read of the stores is written, ready to enable", "workflow_run:" in _wf, True)
@@ -344,7 +344,10 @@ class _Proc:
         self.stdout, self.stderr, self.returncode = out, "", rc
 
 
-_real_run = P.subprocess.run
+_real_run, _real_repo = P.subprocess.run, P.REPO
+P.REPO = Path(tempfile.mkdtemp())      # an app need not carry the auditor; the reader is tested as if it did
+(P.REPO / "tools").mkdir()
+(P.REPO / "tools" / "audit_workflow_health.py").touch()
 try:
     P.subprocess.run = lambda *a, **k: _Proc("set GITHUB_REPOSITORY=owner/repo (Actions sets it) — nothing audited\n")
     try:
@@ -365,7 +368,7 @@ try:
     check("a real audit reports its findings", (st["health"]["workflows"][0]["severity"], "7 workflow" in note),
           ("BROKEN", True))
 finally:
-    P.subprocess.run = _real_run
+    P.subprocess.run, P.REPO = _real_run, _real_repo
 
 
 # ── Roku: the three shapes of tile, from the REAL headers Looker sent ───────
@@ -523,6 +526,10 @@ _pi = _st["health"]["playInstalls"]
 check("installs are summed", _pi["installs28d"], 10)
 check("missing uninstalls are unknown", _pi["uninstalls28d"], None)
 check("and unknown each day", [d["uninstalls"] for d in _pi["daily"]], [None, None])
+
+print("\na setting lost is a failed read, never 'off'")
+check("nothing read before, so off", P.unconfigured("apple_downloads", "x", {}).get("off"), True)
+check("a figure read before is kept", P.unconfigured("apple_downloads", "x", {"health": {"appleDownloads": {"total": 3}}}).get("off"), None)
 
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

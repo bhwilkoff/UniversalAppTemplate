@@ -15,9 +15,12 @@ import sys
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import app_config  # noqa: E402
+try:
+    import app_config  # noqa: E402
+except ImportError:                   # a repository that took Pulse without the rest of the template
+    app_config = None
 
-OWN = app_config.SECRETS_NAME
+OWN = getattr(app_config, "SECRETS_NAME", "")
 
 SHARED_ACCOUNT = getattr(app_config, "SHARED_ASC_KEYCHAIN_ACCOUNT", "")
 
