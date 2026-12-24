@@ -1,0 +1,39 @@
+# One issue for the runs that are failing now (tools/report_failures.py). Each app's retry caller
+# runs this after its sweep. It is its own file because it needs `issues: write`, which a caller
+# of the sweep alone does not grant.
+name: Failure issue (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      dry_run:
+        description: "Print the list and change nothing (1 = dry run)"
+        type: string
+        default: "0"
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5   # the one copy of the reporter, so no app's copy can lag
+        with:
+          repository: ${{ job.workflow_repository }}   # the same commit as this file
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: tools
+      - name: Open, update, or close the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 tools/report_failures.py

@@ -250,6 +250,11 @@ Regression tests: `tools/test_workflow_health.py` (the auditor, plus negative co
 gate checker's reporter and token checks) and `tools/test_workflow_health_gate.py` (what reaches
 the issue). Run the gate checker itself after touching any workflow.
 
+**Failed runs** have their own issue, "CI: a run is failing", kept by the retry sweep
+(`tools/report_failures.py`): a step of ours failed, or GitHub did not start the run twice, on the
+default branch, a tag, a scheduled or dispatched run, or a branch with an open pull request. It is
+edited in place and closed when nothing listed is failing, so failure email can be off.
+
 ## 7. Markers, evidence, and freshness (D055/D056/D084/D088)
 
 The silent-failure class underneath everything above is a flag whose meaning
