@@ -135,7 +135,7 @@
       sets.forEach(function (x) { x.set.hidden = !x.rows.length; });
     }
     box.follow = function (from) { follow(from); sync(); };
-    box.sync = function () { sync(); };
+    box.any = function () { return sets.some(function (x) { return x.rows.length; }); };
     follow(o.from);
     // Whatever is ticked can be seen and unticked, though its question is gone.
     var alone = picked.filter(function (t) { return !sets.some(function (x) { return x.rows.some(function (r) { return r.t === t; }); }); });
@@ -180,10 +180,10 @@
       box.append(k.note, k.list, k.ask);
     }
     k.now = o;
-    k.note.hidden = !!from.length;
     k.note.textContent = o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.';
     k.show();
     k.list.follow(from);
+    k.note.hidden = k.list.any();
   }
 
   root.PickList = { draw: draw, rowText: rowText, gather: gather, fill: fill };

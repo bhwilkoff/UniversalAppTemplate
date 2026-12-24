@@ -217,6 +217,9 @@ test('a stage turns to everyone’s when the leader shows it or takes a reason o
   const own = Object.assign(run([[shown, 0, T]]), { all: false }), next = (o) => A.heftTurn(own, see(Object.assign({}, shown, o)), 0, T + 1);
   assert.equal(next({}).everyone, false, 'Change mine holds while others answer');
   assert.equal(next({ lifted: [1] }).everyone, true, 'and what the leader takes off is seen by everyone');
+  assert.equal(next({ early: true, lifted: [1] }).everyone, true, 'also when each person sees the answers after answering');
+  const hidden = A.heftTurn(run([[shown, 0, T]]), see({}), 0, T + 1);
+  assert.equal(A.heftTurn(hidden, see({ all: true, early: true, answered: true }), T + 2, T + 600).everyone, false, 'shown and hidden again, a first reason still does not end their weighing');
   assert.equal(next({ open: false }).everyone, true, 'closed, there is nothing left to change');
   assert.equal(A.heftTurn(own, see({ id: 'k2' }), 0, T).everyone, false, 'the next balance starts afresh');
 });
@@ -240,6 +243,10 @@ test('the leader’s list follows what people write, and what is ticked can alwa
   assert.deepEqual(rows(), ['+alpha', '+beta', 'gamma'], 'asked again, the first answers are still there to untick');
   draw([{ id: 'q2', title: 'Why?', lines: ['delta'] }], true);
   assert.deepEqual(rows(), ['+alpha', '+beta', 'delta'], 'a line its writer changed is gone');
+  draw([{ id: 'board Ideas', title: 'Ideas', lines: ['epsilon'] }], true); tick('epsilon');
+  draw([{ id: 'board Ideas', title: 'Ideas', lines: [] }], true);
+  assert.deepEqual(rows(), ['+alpha', '+beta', 'delta'], 'an idea the leader removed is gone, ticked or not');
+  assert.equal(Array.from(box.querySelectorAll('p')).some((x) => !x.hidden && /Nobody has written|Reasons appear/.test(x.textContent)), false);
   const again = w.document.createElement('div');
   w.PickList.fill(again, f, { from: [], picked: held.picked, own: held.own, asking: false, onAsk: () => {}, onUse: () => {} });
   assert.deepEqual(Array.from(again.querySelectorAll('.gather input'), (b) => b.value), ['alpha', 'beta'], 'drawn anew, nothing is ticked out of sight');
@@ -261,4 +268,22 @@ test('in an open room, someone writing a few words is told who may see them', as
   await h.advance(1000);
   assert.match(h.text(), /What worries you/);
   assert.doesNotMatch(h.text(), told);
+});
+
+test('a question asked in person before the reasons are chosen keeps its answers, with the reasons under it', async () => {
+  const parts = [{ kind: 'question', ask: 'weigh', title: 'Weigh', prompt: 'Does it stay?', sides: ['Keep it', 'Leave it out'], choices: [] }];
+  const h = openRoomHost({ inperson: true, noStages: true, guest: true, inRoom: true, key: 'k'.repeat(32), ready: { title: 'S', goals: [], parts } });
+  await h.advance(2000);
+  await h.press(h.root.querySelector('.p2-next').getAttribute('aria-label'));
+  await h.advance(1000);
+  const has = (t) => h.root.querySelectorAll('button').some((b) => b.textContent === t);
+  assert.ok(has('Weigh these') && !has('Reveal answers'));
+  h.relay.sockets[0].send(JSON.stringify({ t: 'ask', kind: 'choice', prompt: 'Ready?', choices: ['Yes', 'No'], points: null }));
+  await h.advance(1000);
+  h.relay.answer('g1', { id: h.relay.room.question.id, choice: 1 });
+  h.relay.sockets[0].send(JSON.stringify({ t: 'close' }));
+  await h.advance(1000);
+  assert.equal(h.relay.room.question.open, false);
+  assert.ok(has('Reveal answers') || has('Hide answers'), 'its answers can still be shown');
+  assert.ok(has('Weigh these'), 'and the balance is still waiting');
 });

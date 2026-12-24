@@ -128,7 +128,7 @@
       if (key === wroteKey) return;
       wroteKey = key;
       wroteL.replaceChildren();
-      if (!from.length || !window.PickList || !window.PickList.gather) return;
+      if (!from.some(function (x) { return x.lines.length; }) || !window.PickList || !window.PickList.gather) return;
       wroteL.appendChild(window.PickList.gather({ from: from, most: most, picked: ticked, use: 'Use these', fold: true, onUse: function (lines) {
         ticked.length = 0;
         into.value = into.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).concat(lines).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, most).join('\n');

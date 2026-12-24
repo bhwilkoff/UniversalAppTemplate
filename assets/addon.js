@@ -2332,8 +2332,9 @@
       return { id: k.id, title: k.prompt, lines: (S.answers || []).filter(function (a) { return a.check_id === k.id && a.body; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (a) { return a.body; }) };
     });
     var st = S.svc && S.svc.state ? S.svc.state() : null;
-    if (st && st.board && st.notes && st.notes.length) out.unshift({ id: 'board', title: st.board, lines: st.notes.map(function (n) { return n.text; }) });
-    return out.filter(function (x) { return x.lines.length; });
+    if (st && st.board && st.notes) out.unshift({ id: 'board ' + st.board, title: st.board, lines: st.notes.map(function (n) { return n.text; }) });
+    // An empty board stays, so a removed idea leaves the leader's list.
+    return out;
   }
   // A part planned with its reasons still to come: the leader chooses them
   // here from what people wrote, and nothing is asked until they do.

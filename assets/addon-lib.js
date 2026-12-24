@@ -386,8 +386,10 @@
     // Results that come because this person has just answered (an open room
     // holds them back until then) are not the leader's doing.
     var theirs = !!was && !was.shown && !was.answered && see.answered;
-    if (was && was.id === see.id && shown && !theirs && (!was.shown || was.off !== off)) st.due = true;
-    if (!shown) st.due = false;
+    if (was && was.id === see.id && see.all && !theirs && ((shown && !was.shown) || was.off !== off)) st.due = true;
+    // Hidden again, each person is back on their own.
+    if (!shown && was && was.shown) st.all = false;
+    if (!see.all) st.due = false;
     if (st.due && now - (hand || 0) >= HAND_MS) { st.all = true; st.due = false; }
     st.shown = shown; st.off = off; st.answered = !!see.answered;
     st.everyone = see.all && (!see.open || st.all);

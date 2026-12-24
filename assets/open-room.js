@@ -2340,23 +2340,24 @@
     // What people wrote to the question up or just closed, and to Propose and vote.
     function whatPeopleWrote() {
       var q = room.question, out = [];
-      if (room.board && room.notes && room.notes.length) out.push({ id: 'board', title: room.board, lines: room.notes.map(function (n) { return n.text; }) });
+      if (room.board && room.notes) out.push({ id: 'board ' + room.board, title: room.board, lines: room.notes.map(function (n) { return n.text; }) });
       if (q && L.mayUse(q) && words && words.id === q.id && words.words.length) out.unshift({ id: q.id, title: q.prompt, lines: words.words });
       return out;
     }
     // A planned Weigh it up whose reasons come from the call (PickList.fill).
     function fillOf(part) { return part.kind === 'question' && part.ask === 'weigh' && window.PickList ? L.toFill({ kind: 'weigh', prompt: part.prompt, options: (part.sides || []).concat(part.choices || []), points: 2 }) : null; }
-    // On now, unless the leader has since asked something else that is still open.
+    // On now, unless the leader has since asked something else: that keeps its own
+    // actions, and the reasons sit under it.
     function fillsNow(part) {
       var f = part ? fillOf(part) : null, q = room.question;
-      return !!f && !(asking() && q && q.open && plan && fillHeld && fillHeld.at === plan.at && q.id !== fillHeld.from && q.prompt !== L.askFor(f));
+      return !!f && !(asking() && q && plan && fillHeld && fillHeld.at === plan.at && q.id !== fillHeld.from && q.prompt !== L.askFor(f));
     }
     function fillNow(box, part) {
       var f = fillOf(part);
       if (!f) return;
       var asked = L.askFor(f), at = plan.at;
       // The same element each time the panel is drawn, so what is typed, ticked, and in hand stays.
-      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, from: room.question ? room.question.id : null, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
+      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, from: room.question && !room.question.open ? room.question.id : null, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
       window.PickList.fill(fillHeld.box, f, {
         from: whatPeopleWrote(), picked: fillHeld.picked, own: fillHeld.own, asking: !!(room.question && room.question.open && room.question.prompt === asked),
         onAsk: function () { send({ t: 'ask', kind: 'short', prompt: asked, choices: null, points: null }); },
@@ -2625,6 +2626,7 @@
         content.appendChild(el('div', 'p2-notes', room.card));
         if (room.notes.some(function (n) { return n.text === room.card; })) noteList(content, true);
       }
+      if (!filling && pnow) fillNow(content, pnow);
       if (editing()) content.appendChild(editRow());
       if (!asking() && q && !q.open) { var rdBox = el('div', 'pc-read'); readAnswers(rdBox, q); if (rdBox.children.length) card.el.appendChild(rdBox); }
       if (asking() && q) { var rd2 = el('div', 'pc-read'); readAnswers(rd2, q); if (rd2.children.length) pane.appendChild(rd2); }
@@ -3566,7 +3568,7 @@
       function wrote(k) {
         var into = k === 'weigh' ? reasons : k === 'sort' ? cards : k === 'choice' || k === 'multi' || k === 'rank' ? choices : null, src = into ? whatPeopleWrote() : [], most = k === 'sort' ? L.CARDS_MAX : 8;
         from.replaceChildren();
-        if (!src.length || !window.PickList) return;
+        if (!src.some(function (x) { return x.lines.length; }) || !window.PickList) return;
         from.appendChild(window.PickList.gather({ from: src, most: most, picked: ticked, use: 'Use these', fold: true, onUse: function (lines) {
           ticked.length = 0;
           into.value = L.gathered(into.value.split('\n').concat(lines)).slice(0, most).join('\n');
