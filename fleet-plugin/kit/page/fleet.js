@@ -1296,6 +1296,7 @@ if (typeof document !== "undefined") (function () {
       links(app),
       numbers.nav(app, ""),
       numbers.tiles(app, data.number_columns),
+      numbers.signals(app),
       h("h2", { text: "Next" }),
       written ? h("div", { class: "nexts" }, h("p", { class: "ntitle", text: written.title }), h("p", { class: "nwhy muted", text: written.why }),
         h("p", { class: "source muted" }, srcLink(written.source))) : h("p", { class: "muted", text: "No next step written yet." }),
