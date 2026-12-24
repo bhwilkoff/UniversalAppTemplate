@@ -21,7 +21,10 @@ Commissioner typeface (SIL Open Font License), and its reading pages use
 license. The board that cohorts draw on together is
 [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT License),
 with [React](https://github.com/facebook/react) (MIT License); the copy
-in `assets/vendor/` keeps their licenses beside it, in `LICENSE.txt`.
+in `assets/vendor/` keeps their licenses beside it, in `LICENSE.txt`. Things
+drawn in 3D use [three.js](https://github.com/mrdoob/three.js), and the
+practice balance's physics come from
+[Planck.js](https://github.com/piqnt/planck.js), both under the MIT License, each with its license beside it.
 
 ## MIT License
 

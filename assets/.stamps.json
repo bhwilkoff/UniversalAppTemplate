@@ -771,6 +771,30 @@
     "hash": "eeaee0950030",
     "stamp": "20261204b3"
   },
+  "assets/weigh-lib.js": {
+    "hash": "d91b3eba9143",
+    "stamp": "202612241o8m"
+  },
+  "assets/weigh-scene.js": {
+    "hash": "ad3d8cdfdefd",
+    "stamp": "202612241c2g"
+  },
+  "assets/weigh-sim.js": {
+    "hash": "f1e2c0b27e76",
+    "stamp": "202612241v44"
+  },
+  "assets/weigh-sound.js": {
+    "hash": "3e7eed5b0de0",
+    "stamp": "1"
+  },
+  "assets/weigh.css": {
+    "hash": "460a9ada5ca4",
+    "stamp": "20261224jfmh"
+  },
+  "assets/weigh.js": {
+    "hash": "ff30b214b1e7",
+    "stamp": "202612241yt0"
+  },
   "assets/workbook-lib.js": {
     "hash": "bc8a1a744dbe",
     "stamp": "20261128a"
