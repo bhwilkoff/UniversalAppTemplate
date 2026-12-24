@@ -91,7 +91,7 @@
     db = client; me = user;
     if (!id) return page.show('missing');
     return db.rpc('admin_person', { u: id }).then(function (r) {
-      if (r.error) return page.fail('This person could not be read: ' + r.error.message);
+      if (r.error) return page.fail('This person could not be read: ' + window.UI.problem(r.error));
       if (!r.data) return page.show('missing');
       person = r.data;
       draw();

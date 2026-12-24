@@ -1,6 +1,6 @@
 // The consent page for connecting a student's own AI agent
 // (/oauth/consent/). Supabase's OAuth server sends people here with an
-// authorization_id; this page signs them in with GitHub if needed, shows
+// authorization_id; this page signs them in if needed (Google or GitHub), shows
 // what the agent is asking for, and sends their answer back. What an
 // agent can and cannot read is enforced by the database (migration 6),
 // not by this page.
@@ -26,7 +26,7 @@
     root.querySelectorAll('[data-approve], [data-deny]').forEach(function (b) { b.disabled = true; });
     var call = approve ? db.auth.oauth.approveAuthorization(id) : db.auth.oauth.denyAuthorization(id);
     call.then(function (r) {
-      if (r.error) return fail('Your answer could not be sent: ' + r.error.message);
+      if (r.error) return fail('Your answer could not be sent: ' + window.UI.problem(r.error));
       $('[data-done-text]').textContent = approve
         ? 'Connected. Your agent is on its way back to you, and you can close this page.'
         : 'Not connected. Nothing was shared, and you can close this page.';
@@ -38,11 +38,25 @@
 
   if (!id) return fail('This page opens from your agent when you connect it to Human Shaped, so there is nothing to answer here yet.');
 
+  var mounted = false;
+  function showGoogle() {
+    if (mounted || !window.HSGoogle) return;
+    mounted = true;
+    var said = $('[data-google-status]');
+    window.HSGoogle.mount({
+      db: db, button: $('[data-google-signin]'), prompt: false,
+      // Signing in here stays on the same request.
+      onSession: function () { ask(); },
+      onError: function (e) { said.textContent = 'Google sign-in did not finish: ' + (e && e.message ? e.message : e) + '.'; }
+    });
+  }
+  function ask() {
+  show('loading');
   db.auth.getSession().then(function (s) {
     var session = s.data && s.data.session;
-    if (!session) return show('signed-out');
+    if (!session) { show('signed-out'); return showGoogle(); }
     return db.auth.oauth.getAuthorizationDetails(id).then(function (r) {
-      if (r.error) return fail('This request could not be read: ' + r.error.message + '. It may have expired, so start again from your agent.');
+      if (r.error) return fail('This request could not be read: ' + window.UI.problem(r.error) + '. It may have expired, so start again from your agent.');
       var d = r.data;
       // Already allowed before: Supabase sends the agent straight back.
       if (!('authorization_id' in d)) { location.href = d.redirect_url; return; }
@@ -53,4 +67,6 @@
       show('ask');
     });
   }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
+  }
+  ask();
 })();

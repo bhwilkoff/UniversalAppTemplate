@@ -2083,3 +2083,11 @@ Ben, of which parts a cohort session may have: "I don't know why we would have d
 **Why:** without it the session page kept saying the session was on, with Join the call, for 45 minutes after the class had finished.
 
 **How to apply:** `show_state.ended_at` (migration 20261226040000); a move of the part or slide clears it. `CohortLib.sessionEnded` decides whether an end counts. Apply the migration before or after the merge: without the column the button is not offered. The MCP server's "this week" does not read it yet. ADDON-DESIGN.md, "A leader ends the session".
+
+## Words drafted with BEN.md carry no notice (December 24, 2026)
+
+**Words that ship are drafted with Ben's voice guide (`BEN.md`, summed up in the template's `docs/maintaining/WRITING.md`), checked against it by an agent that did not write them, and then carry no "Written by Claude" line.** This is Ben's decision of December 24, 2026. A note to the team is an HTML comment, and `assets/render.js` drops one that slips through.
+
+**Why:** the line told a learner about our process on a page meant to get them unstuck. The voice guide is the review that line was waiting for.
+
+**How to apply:** never give Ben a feeling, an opinion, or a result that the record does not show. The stuck pages were checked against `docs/research/curriculum/01-mining-bens-process.md` on this date, and the claims it did not support came out.

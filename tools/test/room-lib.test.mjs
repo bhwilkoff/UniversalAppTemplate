@@ -171,6 +171,8 @@ test('a code typed on the room page, however it is written', () => {
   assert.equal(R.typed('abc-defg-hijk'), null);
   assert.equal(R.typed(''), null);
   assert.equal(R.typed('123-4567-890'), null);
+  // Ten letters in some other shape are words, not a code.
+  assert.equal(R.typed('hello there'), null);
 });
 
 test('a workbook on the room page’s own stage points to the panel there', () => {

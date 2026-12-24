@@ -22,12 +22,12 @@
 
   function load() {
     return db.from('surveys').select('*, cohorts(id, slug, title)').eq('id', id).maybeSingle().then(function (r) {
-      if (r.error) return page.fail('This survey could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('This survey could not be loaded: ' + window.UI.problem(r.error));
       if (!r.data) return page.show('missing');
       survey = r.data;
       if (S.state(survey) === 'draft') return draw(null);
       return db.rpc('survey_results', { s: id }).then(function (x) {
-        if (x.error) return page.fail('The answers could not be loaded: ' + x.error.message);
+        if (x.error) return page.fail('The answers could not be loaded: ' + window.UI.problem(x.error));
         draw(x.data);
       });
     });
@@ -177,7 +177,7 @@
     var say = $('[data-change-status]');
     U.say(say, 'Saving');
     db.rpc('set_survey_change_note', { s: id, note: e.target.elements.note.value }).then(function (r) {
-      U.say(say, r.error ? 'Not saved: ' + r.error.message : 'Saved', r.error ? 'problem' : null);
+      U.say(say, r.error ? 'Not saved: ' + window.UI.problem(r.error) : 'Saved', r.error ? 'problem' : null);
     });
   });
 })();

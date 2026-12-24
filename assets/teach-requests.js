@@ -15,7 +15,7 @@
       .select('user_id, why, brings, state, created_at, profiles!teacher_requests_user_id_fkey(github_login, display_name)')
       .eq('state', 'waiting').then(function (r) {
         var box = $('[data-request-list]');
-        if (r.error) { box.replaceChildren(el('p', 'small error', 'The requests to lead could not be loaded: ' + r.error.message)); return; }
+        if (r.error) { box.replaceChildren(el('p', 'small error', 'The requests to lead could not be loaded: ' + window.UI.problem(r.error))); return; }
         var waiting = lib.waitingRequests(r.data);
         box.replaceChildren();
         if (!waiting.length) { box.appendChild(el('p', 'small', 'No one is waiting to hear about leading right now.')); return; }
@@ -51,7 +51,7 @@
       approve.disabled = decline.disabled = true;
       db.rpc('decide_teacher_request', { person: q.user_id, approve: yes, answer: input.value.trim() || null }).then(function (r) {
         approve.disabled = decline.disabled = false;
-        if (r.error) { msg.textContent = 'That was not saved: ' + r.error.message; return; }
+        if (r.error) { msg.textContent = 'That was not saved: ' + window.UI.problem(r.error); return; }
         loadRequests();
       });
     }

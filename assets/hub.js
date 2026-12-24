@@ -15,6 +15,14 @@
   }
   function fail(message) {
     root.querySelector('[data-error-text]').textContent = message;
+    root.querySelector('[data-load-error]').replaceChildren();
+    root.querySelector('[data-plain-error]').hidden = false;
+    show('error');
+  }
+  // The account could not be read: the kit's error gate, with Try again.
+  function broke(error) {
+    root.querySelector('[data-plain-error]').hidden = true;
+    window.UI.gate(root.querySelector('[data-load-error]'), 'error', { retry: load, error: error && error.message ? error.message : String(error || 'no details') });
     show('error');
   }
   function el(tag, cls, text) {
@@ -66,7 +74,7 @@
     show('loading');
     try { window.sessionStorage.setItem('hs-handoff', '1'); } catch (e) {}
     db.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/account/?handoff=meet' } })
-      .then(function (r) { if (r.error) fail(r.error.message); });
+      .then(function (r) { if (r.error) fail(window.UI.problem(r.error)); });
   }
   // The add-on's in-class chat (R15) opens /account/?handoff=github: this
   // window signs in with GitHub (at once, when the app is already
@@ -77,6 +85,17 @@
   // signed-in-experience-notes.md); joining a cohort and Meet's windows
   // stay here.
   var welcome = params.has('welcome');
+  // ?next= is the page that asked for the sign-in. It is kept in this tab
+  // across GitHub's redirect, which comes back with ?welcome.
+  var NEXT = 'hs-next', next = null;
+  try {
+    if (params.has('next')) {
+      var asked = ACL && ACL.safeNext(params.get('next'), location.origin);
+      if (asked) window.sessionStorage.setItem(NEXT, asked); else window.sessionStorage.removeItem(NEXT);
+      if (asked) welcome = true;
+    } else if (!welcome) window.sessionStorage.removeItem(NEXT);
+    next = window.sessionStorage.getItem(NEXT);
+  } catch (e) { next = null; }
   var handoffNote = root.querySelector('[data-handoff-note]');
   if (handoffNote) handoffNote.hidden = !handoffMode;
 
@@ -133,7 +152,7 @@
       window.removeEventListener('message', onMessage);
       try { window.sessionStorage.setItem('hs-handoff', '1'); } catch (e) {}
       db.auth.setSession(tokens).then(function (r) {
-        if (r.error) { text.textContent = 'Your sign-in from Meet could not be used here: ' + r.error.message + '.'; return; }
+        if (r.error) { text.textContent = 'Your sign-in from Meet could not be used here: ' + window.UI.problem(r.error) + '.'; return; }
         text.textContent = 'Taking you to GitHub…';
         return linkGitHub(location.origin + '/account/?link=github&handoff=meet&back=1');
       }).catch(linkFailed);
@@ -163,7 +182,7 @@
       useGitHub.disabled = true;
       var status = root.querySelector('[data-elsewhere-status]');
       db.rpc('delete_my_account').then(function (r) {
-        if (r.error) { useGitHub.disabled = false; status.textContent = 'The empty account could not be removed: ' + r.error.message + '.'; return; }
+        if (r.error) { useGitHub.disabled = false; status.textContent = 'The empty account could not be removed: ' + window.UI.problem(r.error) + '.'; return; }
         return db.auth.signOut({ scope: 'local' }).then(function () {
           try { window.sessionStorage.setItem('hs-handoff', '1'); } catch (e) {}
           return db.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/account/?handoff=meet' } });
@@ -185,7 +204,7 @@
       if (r.error) throw r.error;
       try { window.sessionStorage.setItem(MERGE, r.data); } catch (e) {}
       return db.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: location.origin + '/account/' } });
-    }).catch(function (e) { status.textContent = 'GitHub sign-in did not start: ' + said(e) + '.'; });
+    }).catch(function (e) { status.textContent = 'GitHub was not added: ' + window.UI.problem(e) + '.'; });
   }
   function drawLinked() {
     var list = root.querySelector('[data-linked]');
@@ -218,7 +237,7 @@
           function unlink() {
             b.disabled = true;
             db.auth.unlinkIdentity(idn).then(function (u) {
-              if (u.error) { b.disabled = false; status.textContent = 'Not unlinked: ' + u.error.message + '.'; return; }
+              if (u.error) { b.disabled = false; status.textContent = 'Not unlinked: ' + window.UI.problem(u.error) + '.'; return; }
               status.textContent = (data.email || pv[1]) + ' unlinked';
               load();
             });
@@ -227,7 +246,7 @@
           li.appendChild(b);
         }
         if (!idn && pv[0] === 'github') {
-          var l = el('button', 'btn-secondary small', 'Sign in with GitHub');
+          var l = el('button', 'btn-secondary small', 'Add GitHub');
           l.type = 'button';
           l.addEventListener('click', function () { l.disabled = true; signInWithGitHubKeepingGoogle(status).then(function () { l.disabled = false; }); });
           li.appendChild(document.createTextNode(' '));
@@ -260,7 +279,7 @@
     db.auth.signInWithOAuth({
       provider: 'github',
       options: { redirectTo: location.origin + '/account/' + (handoffMode ? '?handoff=meet' : joining ? joinQuery() : '?welcome') }
-    }).then(function (r) { if (r.error) fail(r.error.message); });
+    }).then(function (r) { if (r.error) fail(window.UI.problem(r.error)); });
   });
   root.querySelector('[data-retry]').addEventListener('click', function () {
     history.replaceState(null, '', '/account/' + joinQuery());
@@ -291,7 +310,7 @@
       var patch = { display_name: name };
       if (say) patch.say_like = say.value.replace(/\s+/g, ' ').trim() || null;
       db.from('profiles').update(patch).eq('id', uid).select('display_name, say_like').single().then(function (r) {
-        if (r.error) return window.UI.say(msg, 'Not saved: ' + r.error.message, 'problem');
+        if (r.error) return window.UI.say(msg, 'Not saved: ' + window.UI.problem(r.error), 'problem');
         input.value = r.data.display_name || '';
         if (say) say.value = r.data.say_like || '';
         root.querySelector('[data-name]').textContent = r.data.display_name || p.github_login || 'You';
@@ -320,7 +339,7 @@
   deleteDialog.addEventListener('close', function () {
     if (deleteDialog.returnValue !== 'delete') return;
     db.rpc('delete_my_account').then(function (r) {
-      if (r.error) return fail('Your account could not be deleted just now: ' + r.error.message);
+      if (r.error) return fail('Your account could not be deleted just now: ' + window.UI.problem(r.error));
       if (window.DiscussionsLib) window.DiscussionsLib.forget(stores.session);
       db.auth.signOut().then(function () {
         show('signed-out');
@@ -336,7 +355,7 @@
     if (leaveDialog.returnValue !== 'leave' || !leavingCohort) return;
     var leaving = leavingCohort;
     db.rpc('leave_cohort', { c: leaving }).then(function (r) {
-      if (r.error) return fail('You could not leave just now: ' + r.error.message);
+      if (r.error) return fail('You could not leave just now: ' + window.UI.problem(r.error));
       // Take them off the cohort's GitHub team too, so the conversation
       // closes when membership does.
       db.functions.invoke('cohort-access', { body: { action: 'leave', cohort_id: leaving } }).catch(function () {});
@@ -375,7 +394,7 @@
         db.auth.getUser().then(function (u) {
           return db.from('enrollments').insert({ cohort_id: c.id, user_id: u.data.user.id });
         }).then(function (r) {
-          if (r.error) { join.disabled = false; return fail('You could not join just now: ' + r.error.message); }
+          if (r.error) { join.disabled = false; return fail('You could not join just now: ' + window.UI.problem(r.error)); }
           // Open the cohort's conversation on GitHub (if the cohort has no
           // team yet, the cohort page offers it again later), claim the
           // invitation they followed, and land on the cohort they joined.
@@ -461,7 +480,7 @@
       join.addEventListener('click', function () {
         join.disabled = true;
         db.rpc('join_cohort', { t: linkKey }).then(function (j) {
-          if (j.error) { join.disabled = false; status.textContent = 'You could not join just now: ' + j.error.message; return; }
+          if (j.error) { join.disabled = false; status.textContent = 'You could not join just now: ' + window.UI.problem(j.error); return; }
           var access = db.functions.invoke('cohort-access', { body: { action: 'join', cohort_id: j.data.id } }).then(function () {}, function () {});
           if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
           // A cohort whose first time is still being decided sends the new member
@@ -497,10 +516,13 @@
     if (!slot) return;
     slot.replaceChildren();
     if (!window.MergeAccounts || (profile && profile.github_login)) return;
-    slot.appendChild(window.MergeAccounts.choice({
-      db: db, theme: theme(), heading: 'Combine this account with another', redirect: location.origin + '/account/',
+    var more = el('details', 'ui-disclosure join-already');
+    more.appendChild(el('summary', null, 'Combine with another account'));
+    more.appendChild(window.MergeAccounts.choice({
+      db: db, theme: theme(), heading: false, redirect: location.origin + '/account/',
       onDone: function () { load(); }
     }));
+    slot.appendChild(more);
   }
   // An invitation link, seen before signing in: the cohort's name and, when
   // its leader suggests one, the account most people use.
@@ -553,14 +575,23 @@
       if (handoffMode) return handOff(session);
       // The token goes to the server before the page moves on, or the move cancels
       // the trade and this sign-in is never kept (found November 6, 2026).
-      if (welcome) return Promise.race([keepGitHubToken(session), new Promise(function (ok) { setTimeout(ok, 4000); })]).then(function () { location.replace('/'); }, function () { location.replace('/'); });
+      if (welcome) {
+        var go = function () {
+          try { window.sessionStorage.removeItem(NEXT); } catch (e) {}
+          location.replace((ACL && ACL.safeNext(next, location.origin)) || '/');
+        };
+        return Promise.race([keepGitHubToken(session), new Promise(function (ok) { setTimeout(ok, 4000); })]).then(go, go);
+      }
       var uid = session.user.id;
+      // Someone signed in is on their account, whatever loads next.
+      var head = document.querySelector('[data-account-title]'), sub = document.querySelector('[data-account-lead]');
+      if (head && !joining) { head.textContent = 'Your account'; if (sub) sub.textContent = ''; }
       keepGitHubToken(session);
       var mergeCode = null;
       try { mergeCode = window.sessionStorage.getItem(MERGE); window.sessionStorage.removeItem(MERGE); } catch (e) {}
       if (mergeCode) {
         return db.rpc('accept_account_merge', { merge_code: mergeCode }).then(function (m) {
-          if (m.error) mergeNote = 'The accounts were not combined: ' + m.error.message + '.';
+          if (m.error) mergeNote = 'The accounts were not combined: ' + window.UI.problem(m.error) + '.';
           load();
         }, function () { load(); });
       }
@@ -571,7 +602,7 @@
         db.from('teachers').select('user_id').eq('user_id', uid).maybeSingle()
       ]).then(function (res) {
         var bad = res.filter(function (r) { return r.error; })[0];
-        if (bad) return fail('Your account could not be loaded just now: ' + bad.error.message);
+        if (bad) return broke(bad.error);
         var p = res[0].data;
         root.querySelector('[data-name]').textContent = p.display_name || p.github_login || 'You';
         drawNameForm(p, uid);
@@ -656,7 +687,7 @@
         if (chosen && invite) { var go = openBox.querySelector('.chosen button'); if (go) go.click(); }
         drawNotes(uid);
         drawPath(uid);
-        drawReach(uid);
+        drawReach(uid, p);
         drawCalendar(uid);
         drawCredential(uid);
         show('signed-in');
@@ -702,13 +733,13 @@
         if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { status.textContent = 'That does not look like an email address.'; return; }
         status.textContent = 'Saving';
         db.from('calendar_preferences').upsert({ user_id: uid, email: email || null, invites: form.elements.invites.checked, updated_at: new Date().toISOString() }).select('user_id').then(function (s) {
-          status.textContent = s.error ? 'Not saved: ' + s.error.message : 'Saved. Your calendar catches up within the hour.';
+          status.textContent = s.error ? 'Not saved: ' + window.UI.problem(s.error) : 'Saved. Your calendar catches up within the hour.';
         });
       });
     });
   }
 
-  function drawReach(uid) {
+  function drawReach(uid, profile) {
     var R = window.ReachLib;
     var section = root.querySelector('[data-reach-section]');
     if (!R || !section) return;
@@ -717,14 +748,19 @@
     var clear = root.querySelector('[data-reach-clear]');
     // Reminders are on until someone stops them (migration 20261104010000).
     var remind = root.querySelector('[data-reminders]'), remindSaid = root.querySelector('[data-reminders-status]');
-    if (remind) {
+    // Reminders are GitHub's emails: with no GitHub there is nothing to switch.
+    var noGitHub = !(profile && profile.github_login);
+    root.querySelector('[data-reminders-on]').hidden = noGitHub;
+    root.querySelector('[data-reminders-off]').hidden = !noGitHub;
+    if (noGitHub) remind.checked = false;
+    else if (remind) {
       db.from('reminder_choices').select('stopped').eq('user_id', uid).maybeSingle().then(function (r) { remind.checked = !(r.data && r.data.stopped); });
       if (!remind.dataset.wired) {
         remind.dataset.wired = '1';
         remind.addEventListener('change', function () {
           remindSaid.textContent = 'Saving…';
           db.from('reminder_choices').upsert({ user_id: uid, stopped: !remind.checked, updated_at: new Date().toISOString() }).then(function (s) {
-            remindSaid.textContent = s.error ? 'Not saved: ' + s.error.message + '.' : 'Saved';
+            remindSaid.textContent = s.error ? 'Not saved: ' + window.UI.problem(s.error) + '.' : 'Saved';
           });
         });
       }
@@ -748,7 +784,7 @@
         if (checked.error) { status.textContent = checked.error; return; }
         status.textContent = 'Saving…';
         db.from('reach_choices').upsert(Object.assign({ user_id: uid }, checked.row)).select('user_id').then(function (s) {
-          if (s.error) { status.textContent = 'Not saved: ' + s.error.message + '.'; return; }
+          if (s.error) { status.textContent = 'Not saved: ' + window.UI.problem(s.error) + '.'; return; }
           var row = checked.row;
           status.textContent = 'Saved';
           clear.hidden = false;
@@ -757,7 +793,7 @@
       clear.addEventListener('click', function () {
         status.textContent = 'Forgetting…';
         db.from('reach_choices').delete().eq('user_id', uid).then(function (d) {
-          if (d.error) { status.textContent = 'Not forgotten: ' + d.error.message + '.'; return; }
+          if (d.error) { status.textContent = 'Not forgotten: ' + window.UI.problem(d.error) + '.'; return; }
           form.reset();
           clear.hidden = true;
           status.textContent = 'Address removed';
@@ -827,7 +863,7 @@
               rm.disabled = true;
               db.from('teacher_notes').delete().eq('id', n.id).select('id').then(function (d) {
                 rm.disabled = false;
-                if (d.error || !d.data.length) { msg.textContent = 'Not removed: ' + (d.error ? d.error.message : 'the database refused') + '.'; return; }
+                if (d.error || !d.data.length) { msg.textContent = 'Not removed: ' + (d.error ? window.UI.problem(d.error) : 'the database refused') + '.'; return; }
                 drawNotes(uid);
               });
             });
@@ -877,7 +913,7 @@
           rm.disabled = true;
           db.from('stage_marks').delete().eq('user_id', uid).eq('stage', x.stage.id).eq('item', 'note').select('item').then(function (d) {
             rm.disabled = false;
-            if (d.error || !d.data.length) { msg.textContent = 'Not removed: ' + (d.error ? d.error.message : 'the database refused') + '.'; return; }
+            if (d.error || !d.data.length) { msg.textContent = 'Not removed: ' + (d.error ? window.UI.problem(d.error) : 'the database refused') + '.'; return; }
             drawPath(uid);
           });
         });
@@ -886,10 +922,6 @@
       });
     });
   }
-
-  root.querySelector('[data-link-github]').addEventListener('click', function () {
-    signInWithGitHubKeepingGoogle(root.querySelector('[data-linked-status]'));
-  });
 
   // The header's account menu signs out through /account/?sign-out, on any
   // page, and lands on the public home.

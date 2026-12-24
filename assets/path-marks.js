@@ -101,7 +101,7 @@
     return q.then(function (r) {
       if (!r.error) return true;
       marks = before; redraw();
-      say(msg, 'Not kept: ' + r.error.message + '.');
+      say(msg, 'Not kept: ' + window.UI.problem(r.error) + '.');
       return false;
     });
   }

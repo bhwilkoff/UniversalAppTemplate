@@ -57,6 +57,7 @@ light and dark.
 
 | Say | Not |
 |---|---|
+| Add GitHub (linking GitHub to the account a person is in; shown once, in Linked accounts) | Sign in with GitHub, Connect GitHub, Use GitHub |
 | group | trio, room, rehearsal room (a group's Meet link is its room) |
 | the apps page | humanshaped.org/apps/, the app directory |
 | live session | main session, main room, session page |
@@ -255,7 +256,9 @@ are done. Never for learning progress.
 Label three words at most; "(optional)" written in the label; a hint only
 when most people need it, one short sentence, no link; who will see the
 answer is a visibility marker beside the label. Errors as in the writing
-rules, beside the field; three or more get a summary at the top. Save is
+rules, under the field (`UI.fieldError`, which marks it, scrolls to it, and
+focuses it); three or more get a summary at the top. A failure from the
+database or the network is said with `UI.problem`, never `error.message`. Save is
 never disabled. Toggles save at once; text, checkboxes, and selects save
 with a button; never both in one form.
 
@@ -293,7 +296,7 @@ signals are the one exception to one per page.
 
 ### Page gate — `UI.gate(kind)` (R§6.15)
 The whole page closed or empty, one fixed line and one action each:
-- signed out: "Sign in to open this" + Sign in with GitHub
+- signed out: "Sign in to open this" + Sign in, which comes back to the same page (no provider is named: Google or GitHub is enough)
 - not a member: "Only people in this cohort can open this" + Go to your home
 - not a leader: "Only leaders can open this" + Ask to lead
 - not an admin: "Only admins can open this" + Go to your home
@@ -383,7 +386,9 @@ script, `research/inroom/touch-measure.js`, stays as the second look on a device
   its field, never in a bar fixed over the keyboard, and the reactions are a
   control in the flow. *Check:* a device (TOUCH-DESIGN.md, section 7).
 - **T7. Hover is extra and never sticks.** Hover resets under `(hover: none)`; each
-  pressable control has an `:active` look. *Check:* `touch-targets.test.mjs`.
+  pressable control has an `:active` look. On every page, not only the audience's: the
+  three button classes have an `:active` look, their hover colors apply only under
+  `(hover: hover)`, and the press shrinks them unless motion is reduced. *Check:* `touch-targets.test.mjs`.
 - **T8. A drag surface takes the page's scroll only while a stroke is drawn, and
   only for the first finger.** Mark it up has a Draw toggle, Undo, and Clear; a
   cancelled touch saves no stroke; a second finger starts none. Put in order drags

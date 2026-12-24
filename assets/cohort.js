@@ -26,7 +26,13 @@
   }
   function link(href, text) { var a = el('a', null, text); a.href = href; return a; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
-  function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  // The page could not be read: the kit's error gate, with Try again.
+  function broke(error) {
+    var box = $('[data-state="error"]');
+    window.UI.gate(box, 'error', { retry: load, error: error && error.message ? error.message : String(error || 'no details') });
+    box.prepend(el('h1', 'visually-hidden', 'Your cohort'));
+    show('error');
+  }
   function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function when(iso) {
@@ -103,7 +109,7 @@
       run: function () {
         b.disabled = true;
         db.rpc('leave_cohort', { c: cohort.id }).then(function (r) {
-          if (r.error) { b.disabled = false; window.UI.say(msg, 'You could not leave just now: ' + r.error.message, 'problem'); return; }
+          if (r.error) { b.disabled = false; window.UI.say(msg, 'You could not leave just now: ' + window.UI.problem(r.error), 'problem'); return; }
           if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
           // Waited for, because going at once can cancel it. If it fails, the
           // server's cleanup list takes the GitHub access away.
@@ -221,11 +227,11 @@
     var msg = el('span', 'small'); msg.setAttribute('role', 'status');
     if (mineConfirmed) {
       acts.appendChild(button('Take back my confirmation', function () {
-        db.from('share_confirmations').delete().eq('share_id', s.id).eq('user_id', me.id).then(function (r) { if (r.error) msg.textContent = 'Not changed: ' + r.error.message; else load(); });
+        db.from('share_confirmations').delete().eq('share_id', s.id).eq('user_id', me.id).then(function (r) { if (r.error) msg.textContent = 'Not changed: ' + window.UI.problem(r.error); else load(); });
       }));
     } else if (lib.canConfirm(s, me.id, partnerIds, amTeaching)) {
       acts.appendChild(button('I saw it working on a device', function () {
-        db.from('share_confirmations').insert({ share_id: s.id, user_id: me.id, cohort_id: cohort.id }).then(function (r) { if (r.error) msg.textContent = 'Not saved: ' + r.error.message; else load(); });
+        db.from('share_confirmations').insert({ share_id: s.id, user_id: me.id, cohort_id: cohort.id }).then(function (r) { if (r.error) msg.textContent = 'Not saved: ' + window.UI.problem(r.error); else load(); });
       }));
     }
     if (mine) {
@@ -276,7 +282,7 @@
       var patch = { readiness: value, missing: value === 'not-yet' ? missing.value.trim() : null };
       if (value === 'not-yet' && !patch.missing) { msg.textContent = 'Say what is still missing, so it reads as your next step.'; return; }
       msg.textContent = 'Saving…';
-      db.from('shares').update(patch).eq('id', s.id).then(function (r) { if (r.error) msg.textContent = 'Not saved: ' + r.error.message; else load(); });
+      db.from('shares').update(patch).eq('id', s.id).then(function (r) { if (r.error) msg.textContent = 'Not saved: ' + window.UI.problem(r.error); else load(); });
     });
     return f;
   }
@@ -335,7 +341,7 @@
       token = window.CohortTalk ? window.CohortTalk.token(db, session) : null;
       var byId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
       return db.from('cohorts').select('*').eq(byId ? 'id' : 'slug', slug).maybeSingle().then(function (c) {
-        if (c.error) return fail('This cohort could not be opened: ' + c.error.message);
+        if (c.error) return broke(c.error);
         if (!c.data) return show('not-member');
         cohort = c.data;
         ownCourse();
@@ -364,7 +370,7 @@
           db.from('show_state').select('*').eq('cohort_id', cohort.id)
         ]).then(function (res) {
           var bad = res.slice(0, 7).filter(function (r) { return r.error; })[0];
-          if (bad) return fail('This cohort could not be loaded: ' + bad.error.message);
+          if (bad) return broke(bad.error);
           var people = res[0].data;
           var mine = people.filter(function (p) { return p.user_id === me.id; })[0];
           // In the cohort means enrolled, or teaching it (a brand-new cohort
@@ -396,7 +402,7 @@
         });
       });
       });
-    }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
+    }).catch(function (err) { broke(err); });
   }
 
   // The last week (H5): the cohort's public showing, if its teacher
@@ -586,7 +592,7 @@
           rm.disabled = true;
           db.from('recognitions').delete().eq('id', l.id).select('id').then(function (d) {
             rm.disabled = false;
-            if (d.error || !d.data.length) { msg.textContent = 'Not removed: ' + (d.error ? d.error.message : 'the database refused') + '.'; return; }
+            if (d.error || !d.data.length) { msg.textContent = 'Not removed: ' + (d.error ? window.UI.problem(d.error) : 'the database refused') + '.'; return; }
             drawRecognized(teachers);
           });
         });
@@ -928,6 +934,8 @@
     // The next session leads, whatever week it is (COHORT-DESIGN.md).
     var lead = t.next || t.current;
     $('[data-week-kicker]').textContent = t.live ? 'Happening now' : t.next ? 'Next' : 'This week';
+    // With no session, the heading already says This week.
+    $('[data-week-kicker]').hidden = !lead;
     $('[data-week-title]').textContent = lead ? lib.sessionTitle(lead, cohort) : 'This week';
     var scope = (t.next && t.next.scope) || (t.current && t.current.scope) || '';
     $('[data-week-scope]').textContent = scope;
@@ -1054,7 +1062,7 @@
     }).then(function (out) {
       var bad = out.res.filter(function (r) { return r.error; })[0];
       var route = appUrl && AL ? AL.showRoute(appUrl, out.word).route : null;
-      msg.textContent = bad ? 'Not saved: ' + bad.error.message : 'Saved.' + (route === 'tab' ? ' In a call: ' + AL.routeWords('tab').toLowerCase() + '.' : '');
+      msg.textContent = bad ? 'Not saved: ' + window.UI.problem(bad.error) : 'Saved.' + (route === 'tab' ? ' In a call: ' + AL.routeWords('tab').toLowerCase() + '.' : '');
       if (!bad) load();
     });
   });
@@ -1078,13 +1086,13 @@
     }
     msg.textContent = 'Sharing…';
     db.from('shares').insert(row).then(function (r) {
-      if (r.error) { msg.textContent = 'Not shared: ' + r.error.message; return; }
+      if (r.error) { msg.textContent = 'Not shared: ' + window.UI.problem(r.error); return; }
       ev.target.reset(); syncShareForm(); msg.textContent = 'Shared with your cohort.';
       load();
     });
   });
   $('[data-share-form]').addEventListener('change', syncShareForm);
 
-  $('[data-reload]').addEventListener('click', load);
+  var again = $('[data-reload]'); if (again) again.addEventListener('click', load);
   load();
 })();

@@ -9,7 +9,7 @@
 
   var page = P.start(root, function (db) {
     return db.from('surveys').select('id, title, sent_at, closes_at, created_at, cohorts(title), sessions(number)').order('created_at', { ascending: false }).then(function (r) {
-      if (r.error) return page.fail('Your surveys could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('Your surveys could not be loaded: ' + window.UI.problem(r.error));
       var box = root.querySelector('[data-survey-list]');
       box.replaceChildren();
       if (!r.data.length) { box.appendChild(U.empty('No surveys yet')); return; }

@@ -114,7 +114,7 @@
 
   // What is wrong with the answers, in plain words, or null.
   function formProblem(f) {
-    if (!f.title.value.trim()) return { field: f.title, text: 'Give the cohort a name people will recognize.' };
+    if (!f.title.value.trim()) return { field: f.title, text: 'Enter a name' };
     if (!f.schedule.value) return { field: form.querySelector('[name=schedule]'), text: 'Choose which kind of course it is.' };
     if (!editing) {
       var slugWrong = TL.slugProblem(f.slug.value);
@@ -153,7 +153,7 @@
     ev.preventDefault();
     var f = form.elements;
     var wrong = formProblem(f);
-    if (wrong) { say('[data-form-message]', wrong.text); wrong.field.focus(); return; }
+    if (wrong) { say('[data-form-message]', ''); window.UI.fieldError(wrong.field, wrong.text); return; }
     var row = {
       title: f.title.value.trim(),
       schedule: f.schedule.value === 'custom' ? 'custom' : 'weekly',
@@ -208,12 +208,12 @@
     q.then(function (r) {
       if (r.error) {
         var dup = /duplicate|unique/i.test(r.error.message);
-        return say('[data-form-message]', dup ? 'Another cohort already uses that short name. Try another.' : 'It could not be saved: ' + r.error.message);
+        return say('[data-form-message]', dup ? 'Another cohort already uses that short name. Try another.' : 'It could not be saved: ' + window.UI.problem(r.error));
       }
       var go = function () { if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles(); location.assign('/cohort/?c=' + r.data.id); };
       if (fresh) {
         return db.from('sessions').insert({ cohort_id: r.data.id, number: 1, title: 'Session 1', starts_at: firstAt }).then(function (m) {
-          if (m.error) { say('[data-form-message]', 'The cohort is made, but its first session was not: ' + m.error.message + '. Add it from the cohort’s page.'); setTimeout(go, 3000); return; }
+          if (m.error) { say('[data-form-message]', 'The cohort is made, but its first session was not: ' + window.UI.problem(m.error) + '. Add it from the cohort’s page.'); setTimeout(go, 3000); return; }
           go();
         });
       }
@@ -237,7 +237,7 @@
     form.querySelector('.by-hand').hidden = !teacher.can_admin;
     if (!editId) { fillForm(null); return; }
     return db.from('cohorts').select('*').eq('id', editId).maybeSingle().then(function (r) {
-      if (r.error) return page.fail('This cohort could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('This cohort could not be loaded: ' + window.UI.problem(r.error));
       if (!r.data) return page.show('missing');
       document.title = 'Edit ' + r.data.title + ' | Human Shaped';
       document.querySelector('[data-form-title]').textContent = r.data.title;

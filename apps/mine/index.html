@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your app | Human Shaped</title>
-  <meta name="description" content="Sign in with GitHub to join a Human Shaped cohort, see your cohort, and share your work with the people building alongside you.">
+  <meta name="description" content="Sign in to join a Human Shaped cohort, see your cohort, and share your work with the people building alongside you.">
   <link rel="canonical" href="https://humanshaped.org/account/">
   <meta property="og:url" content="https://humanshaped.org/account/">
   <meta property="og:site_name" content="Human Shaped">
   <meta property="og:title" content="Your account">
-  <meta property="og:description" content="Sign in with GitHub to join a Human Shaped cohort, see your cohort, and share your work with the people building alongside you.">
+  <meta property="og:description" content="Sign in to join a Human Shaped cohort, see your cohort, and share your work with the people building alongside you.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://humanshaped.org/assets/og.png?v=20261208">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261223zcbd">
+  <link rel="stylesheet" href="/assets/site.css?v=202612241bi8">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -39,8 +39,8 @@
     // Exchanges moved to the signed-in home; older links still land there.
     if (location.hash === '#exchanges') location.replace('/#exchanges');
   </script>
-  <script src="/assets/site.js?v=202612231v3h" defer></script>
-  <script src="/assets/ui.js?v=2026122314hk" defer></script>
+  <script src="/assets/site.js?v=2026122417uz" defer></script>
+  <script src="/assets/ui.js?v=2026122445mv" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -62,10 +62,7 @@
         <button class="theme-toggle" type="button" aria-label="Switch between light and dark" data-theme-toggle>
           <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#moon"/></svg>
         </button>
-        <a class="btn-primary small" href="/account/">
-          <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>
-          <span>Sign in<span class="long"> with GitHub</span></span>
-        </a>
+        <a class="btn-primary small" href="/account/">Sign in</a>
       </div>
     </div>
   </header>
@@ -79,11 +76,11 @@
 
       <div class="account" data-apps-mine data-own-app-section>
         <section class="account-state" data-state="loading"><div class="ui-skeleton" aria-busy="true"><span class="visually-hidden" role="status">Loading</span><i></i><i></i><i></i></div>
-          <noscript><div class="ui-gate"><p class="ui-gate-line">Sign in with GitHub to show your app here, or to change how it is shown.</p><p class="small">Signing in needs JavaScript.</p></div></noscript>
+          <noscript><div class="ui-gate"><p class="ui-gate-line">Sign in to open this</p><p class="small">Signing in needs JavaScript.</p></div></noscript>
         </section>
 
         <!-- Copy from the Dec 7 audit. -->
-        <section class="account-state" data-state="signed-out" hidden><div class="ui-gate"><p class="ui-gate-line">Sign in with GitHub to show your app here, or to change how it is shown.</p><div class="actions"><a class="btn-primary" href="/account/">Sign in with GitHub</a></div></div></section>
+        <section class="account-state" data-state="signed-out" hidden><div data-gate="signed-out"></div></section>
 
         <section class="account-state" data-state="error" hidden>
           <p class="error" data-error-text role="alert"></p>
@@ -91,7 +88,7 @@
         </section>
 
         <section class="account-state" data-state="ready" hidden>
-            <form method="post" class="inline-form" data-own-app-form>
+            <form method="post" class="inline-form" data-own-app-form novalidate>
               <label>Its repository on GitHub
                 <span class="hint">As owner/name, or paste its address.</span>
                 <input type="text" name="repo" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="you/your-app">
@@ -118,7 +115,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
   <script src="/assets/builder-lib.js?v=20261022a" defer></script>
-  <script src="/assets/apps-mine.js?v=20261208e" defer></script>
+  <script src="/assets/apps-mine.js?v=2026122416nk" defer></script>
 
   <footer class="site-footer">
     <div class="wrap">

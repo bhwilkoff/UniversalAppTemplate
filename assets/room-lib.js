@@ -22,8 +22,12 @@
   function typed(s) {
     s = String(s == null ? '' : s).trim().toLowerCase();
     var m = /meet\.google\.com\/([a-z-]+)/.exec(s);
-    var letters = (m ? m[1] : s).replace(/[^a-z]/g, '');
-    return letters.length === 10 ? code(letters.slice(0, 3) + '-' + letters.slice(3, 7) + '-' + letters.slice(7)) : null;
+    var v = m ? m[1] : s;
+    // Three, four, and three (dashes or spaces), or the ten letters together.
+    // Words such as "hello there" are not a code.
+    if (!/^([a-z]{3}[- ][a-z]{4}[- ][a-z]{3}|[a-z]{10})$/.test(v)) return null;
+    var letters = v.replace(/[- ]/g, '');
+    return code(letters.slice(0, 3) + '-' + letters.slice(3, 7) + '-' + letters.slice(7));
   }
   function link(origin, c) { return origin + '/room/?' + c; }
 

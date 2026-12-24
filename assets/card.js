@@ -19,7 +19,7 @@
     if (!s.data || !s.data.session) return show('signed-out');
     var me = s.data.session.user;
     return db.from('cohorts').select('*').eq('slug', slug).maybeSingle().then(function (c) {
-      if (c.error) return fail('The cards could not be opened: ' + c.error.message);
+      if (c.error) return fail('The cards could not be opened: ' + window.UI.problem(c.error));
       if (!c.data) return show('not-member');
       var cohort = c.data;
       return Promise.all([
@@ -29,7 +29,7 @@
         db.from('groups').select('*, group_members(user_id)').is('ended_at', null).eq('cohort_id', cohort.id).order('name')
       ]).then(function (res) {
         var bad = res.filter(function (r) { return r.error; })[0];
-        if (bad) return fail('The cards could not be loaded: ' + bad.error.message);
+        if (bad) return fail('The cards could not be loaded: ' + window.UI.problem(bad.error));
         var teachers = res[2].data, people = res[1].data;
         var teaching = teachers.some(function (t) { return t.user_id === me.id; });
         if (!teaching && !people.some(function (p) { return p.user_id === me.id; })) return show('not-member');

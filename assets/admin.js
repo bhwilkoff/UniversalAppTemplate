@@ -22,7 +22,7 @@
   }
   function load() {
     return db.rpc('admin_people', { q: $('[data-q]').value.trim() || null }).then(function (r) {
-      if (r.error) return page.fail('Everyone could not be read: ' + r.error.message);
+      if (r.error) return page.fail('Everyone could not be read: ' + window.UI.problem(r.error));
       last = r.data;
       if (!$('[data-q]').value.trim()) $('[data-one-admin]').hidden = last.filter(function (p) { return p.can_admin; }).length > 1;
       draw();

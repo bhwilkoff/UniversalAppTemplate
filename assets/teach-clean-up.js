@@ -25,7 +25,7 @@
 
   function load() {
     return db.rpc('things_i_can_delete').then(function (r) {
-      if (r.error) return page.fail('Your list could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('Your list could not be loaded: ' + window.UI.problem(r.error));
       items = r.data || [];
       picked = {};
       draw();

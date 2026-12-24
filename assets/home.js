@@ -348,6 +348,10 @@
   }
 
   loadAll(SCRIPTS).then(start).catch(function (e) {
-    status('This could not load: ' + said(e));
+    status('');
+    var box = $('[data-home-status]');
+    box.hidden = false;
+    if (window.UI) window.UI.gate(box, 'error', { retry: function () { location.reload(); }, error: said(e) });
+    else box.textContent = 'This could not load';
   });
 })();

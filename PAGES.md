@@ -198,7 +198,7 @@ role you hold and the role named on the page, never a switcher.
 | Page | What it is | What you can do there |
 |---|---|---|
 | `/` | Your home | Follow a row to the thing |
-| `/account/` | Your account, shown by the account chip (picture, name, address, Switch account); the same chip heads the join card, a cohort's pages, and the Meet panel | How you sign in (Google first, GitHub when you want it), add a Google account or GitHub, merge another account into this one (Use my other Google account, Use GitHub), how leaders reach you, your data, sign out, delete; confirm joining one cohort (`?join=`, with `&k=` for an invitation link) |
+| `/account/` | Your account, shown by the account chip (picture, name, address, Switch account); the same chip heads the join card, a cohort's pages, and the Meet panel | How you sign in (Google first, GitHub when you want it), add a Google account or GitHub, combine another account with this one (behind Combine with another account), how leaders reach you, your data, sign out, delete; confirm joining one cohort (`?join=`, with `&k=` for an invitation link) |
 | `/cohort/?c=` | One cohort: This week, Sessions, Conversation, Try my app, Files, Exchanges, People, and Your work (learners) or Settings (leaders) | Read the week, join a session, bring something back, keep your app; a leader sets it up and runs it from the same sections; its maker (or an admin) deletes it at the foot of Settings; in Settings a leader sets who can join (People with the link, or Anyone, from the cohorts page), copies the invitation link (Copy the invitation link), and may suggest an account (a mark only, nothing blocks) |
 | `/session/?c=&s=` | One session: its time, its call, what to bring, its workbooks, readings, words before it, and what it practices, the plan, what comes after, each learner's moments with the feedback on them (SESSION-DESIGN.md), and afterward the recording (JOURNEYS.md, S1); `/live/` forwards here | Join the call and read the plan; a leader changes the plan, adds a survey on After, runs it in the add-on inside Meet (or makes a Drive copy for Zoom and a Live presentation), and writes feedback on a learner's moment, and deletes a session of a cohort of their own shape; a learner replies to it once |
 | `/board/save/` | The window the board opens in Meet to save or copy | Save it, copy it |
@@ -207,6 +207,8 @@ role you hold and the role named on the page, never a switcher.
 | `/exchanges/` | Your exchanges | Open one, start one |
 | `/exchange/new/` (`?c=` for a cohort) | Starting an exchange | Record the opening video and start it |
 | `/apps/mine/` | Your own app, outside a cohort | Add or change it, show it on the apps page, take it off |
+
+**Signing in returns you.** Every page gate and the header's Sign in go to `/account/?next=<path, query, and hash>`, and the sign-in comes back there. `/account/` accepts only a path on this site (one leading `/`); anything else lands on Home. Joining a cohort and Meet's sign-in windows are unchanged.
 
 ## A leader
 

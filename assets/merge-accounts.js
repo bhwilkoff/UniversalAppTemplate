@@ -7,7 +7,7 @@
 //
 //   MergeAccounts.choice({ db, theme, github, redirect, onDone, onNotNow, heading })
 //     -> the choice row: "Already in this cohort with another account?"
-//        with Use my other Google account, Use GitHub, and Not now.
+//        with My other Google account, My GitHub account, and Not now.
 //   MergeAccounts.otherGoogle({ db, theme, chooser, status, onDone }) -> the same
 //     first button for a page that draws its own row (the Meet panel).
 //   MergeAccounts.takeSavedCode(db) -> gives back a code kept across GitHub's
@@ -64,11 +64,12 @@
   function choice(o) {
     var box = el('section', 'merge-choice');
     box.setAttribute('data-merge-choice', '');
-    box.appendChild(el('h3', null, o.heading || 'Already in this cohort with another account?'));
+    // heading: false when a disclosure around the row already names it.
+    if (o.heading !== false) box.appendChild(el('h3', null, o.heading || 'Already in this cohort with another account?'));
     var actions = el('div', 'actions');
-    var other = el('button', 'btn-secondary', 'Use my other Google account');
+    var other = el('button', 'btn-secondary', 'My other Google account');
     other.type = 'button';
-    var gh = el('button', 'btn-secondary', 'Use GitHub');
+    var gh = el('button', 'btn-secondary', 'My GitHub account');
     gh.type = 'button';
     actions.appendChild(other); actions.appendChild(gh);
     if (o.onNotNow) {

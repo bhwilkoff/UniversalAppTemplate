@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=20261223zcbd">
+  <link rel="stylesheet" href="/assets/site.css?v=202612241bi8">
   <script>
     (function () {
       var q = location.search, t = null;
@@ -36,15 +36,15 @@
       try { if (localStorage.getItem('hs-nav') === 'collapsed') document.documentElement.setAttribute('data-nav', 'collapsed'); } catch (e) {}
     })();
   </script>
-  <script src="/assets/site.js?v=202612231v3h" defer></script>
-  <script src="/assets/ui.js?v=2026122314hk" defer></script>
+  <script src="/assets/site.js?v=2026122417uz" defer></script>
+  <script src="/assets/ui.js?v=2026122445mv" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js" defer></script>
   <script src="/assets/hub-config.js?v=20261211h1" defer></script>
-  <script src="/assets/teach-lib.js?v=20261214x62y" defer></script>
+  <script src="/assets/teach-lib.js?v=2026122412lj" defer></script>
   <script src="/assets/mentor-lib.js" defer></script>
-  <script src="/assets/cohorts.js?v=20261214jl3t" defer></script>
+  <script src="/assets/cohorts.js?v=20261224193k" defer></script>
   <script src="/assets/path-lib.js" defer></script>
-  <script src="/assets/path-marks.js?v=20261107n" defer></script>
+  <script src="/assets/path-marks.js?v=2026122419h1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the page</a>
@@ -66,10 +66,7 @@
         <button class="theme-toggle" type="button" aria-label="Switch between light and dark" data-theme-toggle>
           <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#moon"/></svg>
         </button>
-        <a class="btn-primary small" href="/account/">
-          <svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>
-          <span>Sign in<span class="long"> with GitHub</span></span>
-        </a>
+        <a class="btn-primary small" href="/account/">Sign in</a>
       </div>
     </div>
   </header>
@@ -81,8 +78,9 @@
           <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site. -->
           <h1>Five weeks with other people, and the work is yours</h1>
           <p class="lead">A cohort is a small group that learns one way of building together, over a setup week called Cohort Prep and then five weeks. Each of us brings a problem from our own life and builds one real app for it, in our own repository. Nobody shares a codebase and nobody is graded. What we share is <a href="/path/">the method</a>, taken one of its stages at a time, and a one-hour session each week to practice it on one another&rsquo;s work.</p>
+          <div class="open-top" data-open-top hidden><div class="open-cohorts" data-open-list></div></div>
           <p class="fine">It is for adults who have never built an app and have a human-shaped problem in mind: something in their life that has gone unsolved for months or even years, that they cannot do themselves with the tools they have now, and that touches real people they can name (<a href="/about/#computer-shaped-and-human-shaped">examples of each shape</a>).</p>
-          <p class="fine">How <a href="#meet">the weekly session runs</a> and what <a href="#weeks">each week asks</a> are below, and cohorts you can join are listed <a href="#join">at the bottom of this page</a>.</p>
+          <p class="fine">How <a href="#meet">the weekly session runs</a> and what <a href="#weeks">each week asks</a> are below.</p>
         </div>
 
       </header>
@@ -124,7 +122,9 @@
             <div class="prose">
               <p>You need a GitHub account, your own copy of the Universal App Template (the starter repository on GitHub that apps built this way begin from), an AI agent that can work in your repository, and a desktop computer. You bring your own AI, and it can be anything from a model running on your own computer to a Claude or Gemini subscription. The course shows the cheapest ways that work, and it never asks you to buy from one company.</p>
               <p>You do not have to pay for an app store account to finish, either. Week three ends with your app on someone else's device, which a test track or a direct share can do for free.</p>
+              <p>If you do not have a GitHub account yet, making one is free.</p>
             </div>
+            <p class="actions"><a class="btn-secondary" href="https://github.com/signup"><svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>Create a GitHub account</a></p>
           </div>
 
           <div class="topic" id="groups">
@@ -269,7 +269,7 @@
 
     <section class="band join" id="join" aria-labelledby="join-title">
       <div class="wrap">
-        <h2 id="join-title">Joining a cohort starts with GitHub</h2>
+        <h2 id="join-title">Join a cohort</h2>
         <div class="prose">
           <!-- Copy from the Dec 7 audit, approved by Ben on Dec 8 for the site. -->
           <div data-none-open>
@@ -279,17 +279,11 @@
               <a class="btn-secondary" href="/teach/guide/">Lead a cohort</a>
             </div>
           </div>
-          <p data-some-open hidden>Joining uses your GitHub account, because that is where your app will live and where your cohort will talk. Choose a cohort below, sign in with GitHub, and you will be asked once more before you join.</p>
-          <div class="open-cohorts" data-open-list hidden></div>
           <!-- Written by Claude for G7 (mentors), awaiting Ben's review. -->
           <div data-mentor-section hidden>
             <h3>Rejoining a cohort</h3>
             <p>You hold the credential, so you can rejoin a cohort that is open or running as a learner. You are in it like everyone else, with no app of your own to finish, there to show how you worked, answer what you can, and give feedback when people ask for it. Everyone in the cohort can see that you are returning, and its leaders still give the feedback that counts.</p>
             <div class="open-cohorts" data-mentor-cohorts></div>
-          </div>
-          <p class="small">If you do not have a GitHub account yet, it is free, and it is the first thing you will need either way.</p>
-          <div class="actions">
-            <a class="btn-secondary" href="https://github.com/signup"><svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg?v=20261214boy6#github"/></svg>Create a GitHub account</a>
           </div>
         </div>
       </div>

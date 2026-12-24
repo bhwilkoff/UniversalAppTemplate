@@ -220,3 +220,13 @@ test('the tokens the kit names are defined in :root', () => {
   assert.ok(names.length > 20, 'the Tokens section names the tokens');
   for (const n of names) assert.ok(root.includes(n + ':'), n + ' is defined in :root');
 });
+
+// Google or GitHub is enough (DECISIONS.md, December 14, 2026), so no page
+// gate and no header may tell a person which one they need.
+test('no page gate or header button names a sign-in provider', () => {
+  for (const [kind, g] of Object.entries(UI.GATES)) assert.doesNotMatch(g[0] + ' ' + (g[1] ? g[1][0] : ''), /github|google/i, kind);
+  for (const f of pages) {
+    const head = /<div class="header-actions">[\s\S]*?<\/header>/.exec(read(f));
+    if (head) assert.doesNotMatch(head[0], /Sign in[\s\S]*GitHub|#github/, f);
+  }
+});
