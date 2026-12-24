@@ -1499,11 +1499,14 @@
     }
     // The slide the room is on, as the picture a dot or mark question is answered on.
     function roomSlide() { return window.QuestionView ? window.QuestionView.slideSvg({ text: shown(), at: room.at, shown: room.shown }) : ''; }
+    var cameFrom = null;
     // A session from the host's Drive, run part by part (SessionPlan).
     function runPart(i) {
       var P = window.SessionPlan, part = plan && plan.parts[i];
       if (!P || !part) return;
       plan.at = i; put(PLAN, JSON.stringify(plan));
+      // The question before this part: a room in person closes it just below.
+      cameFrom = { at: i, id: room && room.question && (room.inperson || !room.question.open) ? room.question.id : null };
       if (liveLead()) { codeAway(); wrapping = false; confirmLive = false; try { sessionStorage.removeItem('hs-wrap:' + o.code); } catch (e) {} }
       // In a room in person a part starts at once: an open question closes first (it stays for the leader to show), and a timer that ran out goes.
       if (room && room.inperson) {
@@ -2357,7 +2360,7 @@
       if (!f) return;
       var asked = L.askFor(f), at = plan.at;
       // The same element each time the panel is drawn, so what is typed, ticked, and in hand stays.
-      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, from: room.question && !room.question.open ? room.question.id : null, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
+      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, from: cameFrom && cameFrom.at === at ? cameFrom.id : room.question && !room.question.open ? room.question.id : null, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
       window.PickList.fill(fillHeld.box, f, {
         from: whatPeopleWrote(), picked: fillHeld.picked, own: fillHeld.own, asking: !!(room.question && room.question.open && room.question.prompt === asked),
         onAsk: function () { send({ t: 'ask', kind: 'short', prompt: asked, choices: null, points: null }); },

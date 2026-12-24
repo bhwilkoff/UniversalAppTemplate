@@ -337,7 +337,7 @@
       // in, or, for an order (answered in the panel), where to answer.
       var inPanel = view.answerable && ['rank', 'choice', 'scale', 'multi', 'short', 'words'].indexOf(view.kind) >= 0 && !saved;
       if (inPanel && view.kind !== 'rank') ap.dataset.base = 'Answer in your Human Shaped panel.'; else if (inPanel) ap.dataset.base = 'Put these in order in your Human Shaped panel.';
-      ap.textContent = view.answerable && saved && heftPending && !heftPending.mine.some(Boolean) ? STILL_COUNTS : view.answerable && saved ? (count && count.early && view.kind !== 'weigh' ? 'Your answer is in. Here is how everyone has answered so far.' : 'Your answer is in. You can change it until the question closes.') : ap.dataset.base;
+      ap.textContent = view.answerable && saved && heftPending && !heftPending.mine.some(Boolean) ? STILL_COUNTS : view.answerable && saved ? (count && count.early && view.kind !== 'weigh' ? 'Your answer is in. Here is how everyone has answered so far.' : IS_IN) : ap.dataset.base;
       ap.classList.toggle('is-in', !!(view.answerable && saved));
       ap.hidden = !((view.answerable && saved) || inPanel);
       var words = $('[data-words]'); words.replaceChildren();
@@ -760,7 +760,7 @@
   // changes; with the results, everyone's weight lands on one balance as it
   // comes in. What the leader takes off comes off every stage. Anyone may also
   // take a reason off their own, to see what it was holding up.
-  var STILL_COUNTS = 'Your last answer still counts until you put a reason on.';
+  var STILL_COUNTS = 'Your last answer still counts until you put a reason on.', IS_IN = 'Your answer is in. You can change it until the question closes.';
   var heftKey = null, heftApi = null, heftPending = null, heftTimer = null, heftOff = [], heftSent = '', heftOf = null, heftButton = null, heftSeen = null, heftHand = 0, heftWait = null, heftFresh = null;
   function drawHeft(v) {
     var box = $('[data-heft-stage]');
@@ -803,7 +803,7 @@
         heftHand = Date.now();
         heftPending = { id: v.id, mine: m, at: Date.now() };
         clearTimeout(heftTimer);
-        if (!m.some(Boolean) && L.hasAnswer(v.mine)) $('[data-answer-panel]').textContent = STILL_COUNTS;
+        if (L.hasAnswer(heftSeen.mine)) $('[data-answer-panel]').textContent = m.some(Boolean) ? IS_IN : STILL_COUNTS;
         if (m.some(Boolean)) heftTimer = setTimeout(function () { act({ a: 'answer', id: v.id, weighed: m }); }, 500);
       } : null,
       onLift: together ? function (n, on) {

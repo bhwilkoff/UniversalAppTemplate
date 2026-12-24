@@ -271,12 +271,16 @@ test('in an open room, someone writing a few words is told who may see them', as
 });
 
 test('a question asked in person before the reasons are chosen keeps its answers, with the reasons under it', async () => {
-  const parts = [{ kind: 'question', ask: 'weigh', title: 'Weigh', prompt: 'Does it stay?', sides: ['Keep it', 'Leave it out'], choices: [] }];
+  const parts = [{ kind: 'question', ask: 'choice', title: 'First', prompt: 'Here?', choices: ['Yes', 'No'] }, { kind: 'question', ask: 'weigh', title: 'Weigh', prompt: 'Does it stay?', sides: ['Keep it', 'Leave it out'], choices: [] }];
   const h = openRoomHost({ inperson: true, noStages: true, guest: true, inRoom: true, key: 'k'.repeat(32), ready: { title: 'S', goals: [], parts } });
   await h.advance(2000);
   await h.press(h.root.querySelector('.p2-next').getAttribute('aria-label'));
   await h.advance(1000);
   const has = (t) => h.root.querySelectorAll('button').some((b) => b.textContent === t);
+  // Straight from the first question, still open, to the balance.
+  assert.equal(h.relay.room.question.open, true);
+  await h.press(h.root.querySelectorAll('button').map((b) => b.getAttribute('aria-label') || '').filter((t) => /Weigh\. Go to it/.test(t))[0]);
+  await h.advance(1000);
   assert.ok(has('Weigh these') && !has('Reveal answers'));
   h.relay.sockets[0].send(JSON.stringify({ t: 'ask', kind: 'choice', prompt: 'Ready?', choices: ['Yes', 'No'], points: null }));
   await h.advance(1000);
