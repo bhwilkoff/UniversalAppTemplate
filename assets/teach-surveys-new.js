@@ -44,14 +44,22 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var cohort = form.elements.cohort_id.value;
-    if (!cohort) return window.UI.say(err, 'Choose a cohort', 'problem');
+    if (!cohort) return window.UI.fieldError(form.elements.cohort_id, 'Choose a cohort');
     var checked = S.checkSurvey({ title: form.elements.title.value, questions: editor ? editor.get() : [] });
-    if (checked.error) return window.UI.say(err, checked.error, 'problem');
+    if (checked.error) {
+      var at = /^Question (\d+): /.exec(checked.error);
+      var row = at && root.querySelectorAll('[data-questions] .ui-edit-row')[at[1] - 1];
+      var bad = /^Title|title$/.test(checked.error) ? form.elements.title
+        : row ? row.querySelector(/choice/.test(checked.error) ? 'textarea' : 'input') : null;
+      if (!bad) return window.UI.say(err, checked.error, 'problem');
+      window.UI.say(err, '');
+      return window.UI.fieldError(bad, at ? checked.error.slice(at[0].length).replace(/^./, function (c) { return c.toUpperCase(); }) : checked.error);
+    }
     window.UI.say(err, 'Saving');
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     db.from('surveys').insert(Object.assign({ cohort_id: cohort, reveal_after: Number(form.elements.reveal.value) === 3 ? 3 : 1 }, session ? { session_id: session.id } : {}, checked.row)).select('id').single().then(function (r) {
-      if (r.error) { window.UI.say(err, 'Not saved: ' + r.error.message, 'problem'); btn.disabled = false; return; }
+      if (r.error) { window.UI.say(err, 'Not saved: ' + window.UI.problem(r.error), 'problem'); btn.disabled = false; return; }
       location.assign('/teach/surveys/survey/?s=' + r.data.id);
     }, function (x) {
       window.UI.say(err, 'Not saved: ' + P.said(x), 'problem');

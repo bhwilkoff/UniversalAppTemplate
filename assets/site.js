@@ -12,6 +12,18 @@
 })();
 
 (function () {
+  // The header's Sign in comes back to the page it was pressed on.
+  document.querySelectorAll('.header-actions a[href="/account/"]').forEach(function (a) {
+    function set() {
+      if (location.pathname === '/' || location.pathname === '/account/') return;
+      a.href = '/account/?next=' + encodeURIComponent(location.pathname + location.search + location.hash);
+    }
+    set();
+    a.addEventListener('click', set);
+  });
+})();
+
+(function () {
   // A button's own words changing is not announced, so the result is
   // also said once in a quiet line that screen readers read out.
   var said = null;
@@ -229,15 +241,22 @@
   menu.type = 'button';
   menu.setAttribute('aria-controls', 'app-nav');
   menu.setAttribute('aria-expanded', 'false');
-  menu.appendChild(el('span', null, 'Menu'));
+  var menuText = menu.appendChild(el('span', null, 'Menu'));
+  var scrim = el('div', 'app-scrim');
+  if (withNav) nav.before(scrim);
   function setOpen(open) {
     document.documentElement.classList.toggle('app-nav-open', open);
+    menuText.textContent = open ? 'Close' : 'Menu';
+    document.querySelectorAll('main, .site-footer, .skip').forEach(function (n) { n.inert = open; });
     menu.setAttribute('aria-expanded', String(open));
     if (open) { var first = nav.querySelector('a'); if (first) first.focus(); }
   }
   menu.addEventListener('click', function () { setOpen(!document.documentElement.classList.contains('app-nav-open')); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.documentElement.classList.contains('app-nav-open')) { setOpen(false); menu.focus(); } });
   nav.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
+  scrim.addEventListener('click', function () { setOpen(false); menu.focus(); });
+  // A window widened past the drawer's width has no drawer to close.
+  if (window.matchMedia) window.matchMedia('(min-width: 64rem)').addEventListener('change', function (e) { if (e.matches) setOpen(false); });
   var wordmark = header.querySelector('.wordmark');
   if (withNav) { if (wordmark) wordmark.after(menu); else header.querySelector('.wrap').prepend(menu); }
 

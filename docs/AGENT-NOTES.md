@@ -137,7 +137,7 @@ as Ben's without his review, $0 to run.
   and links there: the why and what Human Shaped is on /about/, the
   principles on /principles/, the
   method's stages and the weeks on /cohorts/#weeks.
-- Every "Sign in with GitHub" goes to `/account/`, which only signs a
+- Every "Sign in" goes to `/account/` (with `?next=`), which only signs a
   person in. Joining a cohort starts on `/cohorts/`.
 - Icons are Phosphor's (MIT, credited in `assets/icons.svg` and the
   footer), used as `<svg class="icon"><use href="/assets/icons.svg#name"/></svg>`.

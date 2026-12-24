@@ -96,7 +96,22 @@ const MEASURE = `(() => {
     boxes[k] = [Math.round(r.width), Math.round(r.height)];
     if ((r.right > W + 1 || r.left < -1) && !clipped(el) && !el.closest('.skip')) over.push({ el: k.split('>').slice(-3).join(' > '), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) });
   }
-  return { W, scrollW: document.documentElement.scrollWidth, over: over.slice(0, 12), boxes };
+  // An icon inside a button sits level with its words, and buttons that share
+  // a row are one height.
+  const off = [];
+  for (const b of document.body.querySelectorAll('.btn-primary, .btn-secondary, .btn-danger, .ui-visibility-button')) {
+    const i = b.querySelector('svg'); const t = [...b.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!i || !t || !b.getBoundingClientRect().height) continue;
+    const range = document.createRange(); range.selectNodeContents(t);
+    const a = i.getBoundingClientRect(), c = range.getBoundingClientRect();
+    if (a.height && Math.abs((a.top + a.height / 2) - (c.top + c.height / 2)) > 1.5) off.push('an icon sits off its words: ' + t.textContent.trim());
+  }
+  for (const row of document.body.querySelectorAll('.actions, .ui-toolbar')) {
+    const bs = [...row.querySelectorAll(':scope > .btn-primary, :scope > .btn-secondary, :scope > .btn-danger')].map((x) => x.getBoundingClientRect()).filter((r) => r.height);
+    for (let i = 1; i < bs.length; i++) if (Math.abs(bs[i].top - bs[0].top) < 4 && Math.abs(bs[i].height - bs[0].height) > 1) { off.push('buttons in one row differ in height (' + Math.round(bs[0].height) + ', ' + Math.round(bs[i].height) + ')'); break; }
+  }
+  const links = [...new Set([...document.querySelectorAll('a[href]')].map((a) => a.href.split('#')[0]).filter((u) => u.startsWith(location.origin)))];
+  return { W, scrollW: document.documentElement.scrollWidth, over: over.slice(0, 12), boxes, off: off.slice(0, 6), links };
 })()`;
 
 async function main() {
@@ -114,6 +129,7 @@ async function main() {
   if (SHOTS) mkdirSync(OUT, { recursive: true });
 
   let bad = 0;
+  const opened = new Map();
   for (const page of PAGES) {
     const url = BASE + page;
     const problems = [];
@@ -123,6 +139,12 @@ async function main() {
       const m = await measure(); fresh[w] = m;
       if (m.scrollW > m.W + 1) problems.push(`${w}px fresh: the page scrolls sideways (${m.scrollW} wide).`);
       for (const o of m.over) problems.push(`${w}px fresh: ${o.el} reaches ${o.left}..${o.right}.`);
+      for (const o of m.off) problems.push(`${w}px fresh: ${o}.`);
+      // A link to this site that opens a missing page fails the page it is on.
+      if (w === FRESH[0]) for (const link of m.links) {
+        if (!opened.has(link)) opened.set(link, fetch(link, { method: 'HEAD', signal: AbortSignal.timeout(15000) }).then((r) => r.status, () => 0));
+        if ((await opened.get(link)) === 404) problems.push(`a link opens a missing page: ${link}`);
+      }
       if (SHOTS) { const shot = await s('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); writeFileSync(join(OUT, `${page.replace(/[^a-z0-9]+/gi, '_')}-${w}.png`), Buffer.from(shot.data, 'base64')); }
     }
     // The live resize: one load at the widest width, then narrower and back.

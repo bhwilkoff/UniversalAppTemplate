@@ -14,7 +14,7 @@
   function loadQueue() {
     var box = $('[data-queue-list]');
     return db.from('cohort_teachers').select('cohort_id, cohorts(id, slug, title)').eq('user_id', me.id).then(function (r) {
-      if (r.error) { box.replaceChildren(el('p', 'small error', 'The requests could not be loaded: ' + r.error.message)); return; }
+      if (r.error) { box.replaceChildren(el('p', 'small error', 'The requests could not be loaded: ' + window.UI.problem(r.error))); return; }
       var cohorts = {};
       r.data.forEach(function (x) { if (x.cohorts) cohorts[x.cohort_id] = x.cohorts; });
       var ids = Object.keys(cohorts);

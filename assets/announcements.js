@@ -70,7 +70,7 @@
         if (w.value && !(at.getTime() > Date.now() - 60000)) return U.say(said, 'Choose a time from now on.', 'problem');
         U.say(said, 'Saving');
         db.from('cohort_announcements').insert({ cohort_id: o.cohort.id, title: t.value.trim(), body: b.value.trim(), send_at: at.toISOString() }).then(function (r) {
-          if (r.error) return U.say(said, 'Not saved: ' + r.error.message, 'problem');
+          if (r.error) return U.say(said, 'Not saved: ' + window.UI.problem(r.error), 'problem');
           draw(o);
         });
       });

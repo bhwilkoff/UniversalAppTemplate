@@ -82,13 +82,22 @@
       session_minutes: f.session_minutes.value, starts_on: f.starts_on.value
     });
     var err = root.querySelector('[data-form-error]');
-    if (checked.error) { err.textContent = checked.error; return; }
+    if (checked.error) {
+      err.textContent = '';
+      var bad = !f.title.value.trim() ? [f.title, 'Enter a name']
+        : /first day/.test(checked.error) ? [f.first_day, checked.error]
+        : /one day/.test(checked.error) ? [form.querySelector('input[name="' + (session ? 'dates' : 'days') + '"]'), checked.error]
+        : /part of the day/.test(checked.error) ? [form.querySelector('input[name="parts"]'), checked.error]
+        : /time zone/.test(checked.error) ? [f.time_zone, checked.error] : null;
+      if (bad && bad[0]) window.UI.fieldError(bad[0], bad[1].replace(/\.$/, '')); else err.textContent = checked.error;
+      return;
+    }
     if (session) { try { localStorage.setItem(PARTS_KEY, JSON.stringify(picked('parts'))); } catch (x) { /* the form still works */ } }
     err.textContent = 'Saving…';
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     G.within(db.from('time_polls').insert(checked.row).select('id').single(), db).then(function (r) {
-      if (r.error) { err.textContent = 'The poll was not made: ' + r.error.message; btn.disabled = false; return; }
+      if (r.error) { err.textContent = 'The poll was not made: ' + window.UI.problem(r.error); btn.disabled = false; return; }
       location.assign('/teach/times/poll/?p=' + r.data.id);
     }).catch(function (e) {
       err.textContent = 'The poll may not have been made: ' + P.said(e) + '. Your answers are still in the form. If it appears in your polls, it was saved.';

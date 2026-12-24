@@ -185,6 +185,12 @@
       h1.remove();
     }
 
+    // A note to the team ("Written by Claude...", "Generated from...") is
+    // never page text, wherever it sits.
+    Array.prototype.slice.call(root.querySelectorAll('p')).forEach(function (p) {
+      if (/^\s*\(?(written by claude|generated from)\b/i.test(p.textContent)) p.remove();
+    });
+
     // "Where you are." or an italic version line becomes the lede.
     var first = root.firstElementChild;
     if (first && first.nodeName === 'P') {
@@ -236,11 +242,15 @@
     }
 
     // Links: other path pages become this site's pages; other repo files go to GitHub.
-    root.querySelectorAll('a[href]').forEach(function (a) {
-      var href = a.getAttribute('href');
-      if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.charAt(0) === '#') return;
-      var to = resolve(href);
-      if (to) a.setAttribute('href', to);
+    // The lede and meta line were lifted out of the article, so they are read too.
+    [root, ledeEl, metaEl].forEach(function (box) {
+      if (!box) return;
+      box.querySelectorAll('a[href]').forEach(function (a) {
+        var href = a.getAttribute('href');
+        if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.charAt(0) === '#') return;
+        var to = resolve(href);
+        if (to) a.setAttribute('href', to);
+      });
     });
 
     // A file name in code that has a page here becomes a link to it.

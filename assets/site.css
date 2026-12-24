@@ -219,18 +219,28 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .btn-primary svg, .btn-secondary svg, .btn-danger svg { width: 18px; height: 18px; flex: none; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
-.btn-primary:hover { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .btn-secondary { background: transparent; border-color: var(--edge); color: var(--ink); }
-.btn-secondary:hover { background: var(--surface); border-color: var(--ink); }
 .btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
-.btn-danger:hover, .btn-danger.final { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.btn-danger.final { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+/* Hover only where there is a pointer, so it never sticks after a tap; every
+   press has its own look (DESIGN-KIT.md, T7). */
+@media (hover: hover) {
+  .btn-primary:hover { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+  .btn-secondary:hover { background: var(--surface); border-color: var(--ink); }
+  .btn-danger:hover { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+}
+.btn-primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 75%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 75%, var(--ink)); color: var(--on-ink); transform: scale(0.98); }
+.btn-secondary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--ink); transform: scale(0.98); }
+.btn-danger:active:not(:disabled) { background: var(--danger); border-color: var(--danger); color: var(--on-danger); transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled), .btn-danger:active:not(:disabled) { transform: none; } }
 .btn-primary:disabled, .btn-secondary:disabled, .btn-danger:disabled { opacity: 0.55; cursor: default; }
 .btn-primary.small, .btn-secondary.small, .btn-danger.small { padding: var(--space-2) 0.85rem; min-height: 40px; font-size: var(--text-md); }
-.btn-primary.small .long { display: none; }
 .band .btn-primary { background: var(--band-ink); border-color: var(--band-ink); color: var(--band); }
-.band .btn-primary:hover { background: var(--band-accent); border-color: var(--band-accent); color: var(--on-thistle); }
+@media (hover: hover) { .band .btn-primary:hover { background: var(--band-accent); border-color: var(--band-accent); color: var(--on-thistle); } }
+.band .btn-primary:active:not(:disabled) { background: var(--band-accent); border-color: var(--band-accent); color: var(--on-thistle); }
 .band .btn-secondary { color: var(--band-ink); border-color: var(--band-muted); }
-.band .btn-secondary:hover { background: transparent; border-color: var(--band-ink); }
+@media (hover: hover) { .band .btn-secondary:hover { background: transparent; border-color: var(--band-ink); } }
+.band .btn-secondary:active:not(:disabled) { background: color-mix(in srgb, var(--band-ink) 16%, transparent); border-color: var(--band-ink); }
 .text-button {
   appearance: none; display: inline; background: none; border: 0; padding: 0; margin: 0; font: inherit;
   color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer;
@@ -449,7 +459,6 @@ h3 { font-size: var(--text-lg); letter-spacing: -0.012em; line-height: 1.25; }
   .site-header .wrap { gap: var(--space-3) var(--space-6); padding-top: var(--space-4); padding-bottom: var(--space-4); }
   .wordmark { font-size: 1.4rem; }
   .theme-toggle { width: 44px; height: 44px; }
-  .btn-primary.small .long { display: inline; }
   .hero { padding: 4.5rem 0 6rem; }
   .section { padding: 6rem 0; }
   .section-head { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-8); align-items: start; margin-bottom: var(--space-7); }
@@ -648,7 +657,8 @@ dialog.confirm h2 { margin-top: 0; font-size: var(--text-xl); }
 .account .btn-primary.small { color: var(--on-ink); }
 .account .btn-secondary.small { color: var(--ink); }
 .account .btn-danger.small { color: var(--danger); }
-.account .btn-danger.small:hover { color: var(--on-danger); }
+@media (hover: hover) { .account .btn-danger.small:hover { color: var(--on-danger); } }
+.account .btn-danger.small:active:not(:disabled) { color: var(--on-danger); }
 
 /* Teaching */
 .teach h3 { margin-top: var(--space-6); font-size: var(--text-lg); }
@@ -764,13 +774,9 @@ label.check { display: flex; gap: var(--space-2); align-items: center; font-weig
 .setup-card { margin: 0 0 var(--space-5); }
 .setup-steps { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2-5); }
 .setup-steps li { position: relative; padding-left: var(--space-6); }
-.setup-steps li::before {
-  content: ""; position: absolute; left: 0; top: 0.2em; width: 1.15rem; height: 1.15rem;
-  border: 2px solid var(--edge); border-radius: 50%;
-}
-.setup-steps li.done::before { background: var(--accent); border-color: var(--accent); }
+.setup-steps .setup-mark { position: absolute; left: 0; top: 0.2em; margin: 0; width: 1.15rem; height: 1.15rem; color: var(--muted); }
+.setup-steps li.done .setup-mark { color: var(--accent); }
 .setup-steps li.done a { color: var(--muted); }
-.setup-steps li.optional::before { border-style: dashed; }
 
 /* Before the first session, on /teach/: steps that act on the page are
    buttons, drawn like the links beside them. */
@@ -2601,6 +2607,8 @@ nav.crumbs a { color: var(--muted); }
    under the MIT License. One rule for every icon: a part that sets an icon
    on its line resets the margin and the color. */
 .icon { display: block; width: 1.1em; height: 1.1em; margin-bottom: var(--space-4); color: var(--accent); flex: none; vertical-align: -0.15em; }
+/* Only an icon that stands alone above its words keeps the space below. */
+.btn-primary .icon, .btn-secondary .icon, .btn-danger .icon, .ui-visibility-button .icon, .ui-visibility .icon { margin: 0; }
 .ui-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; }
 .ui-facts div { display: grid; gap: var(--space-0-5); }
 .ui-facts dt { font-size: var(--text-sm); color: var(--muted); }
@@ -5438,3 +5446,17 @@ html:has(body.in-room) { overscroll-behavior-y: none; -webkit-text-size-adjust: 
 .account-state.is-joining [data-open-section] { margin-top: var(--space-4); }
 .join-already { margin-top: var(--space-3); }
 .join-already > summary { cursor: pointer; font-size: var(--text-sm); color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+
+/* A field's error sits under the field (UI.fieldError). */
+.ui-field-error { margin: var(--space-1) 0 var(--space-2); color: var(--danger); font-size: var(--text-md); font-weight: 600; }
+[aria-invalid="true"] { border-color: var(--danger) !important; }
+/* The drawer's scrim: a tap outside closes it, and the page holds still. */
+.app-scrim { display: none; }
+@media (max-width: 63.99rem) {
+  html.app-nav-open[data-signed-in] body:not([data-no-app-nav]) .app-scrim { display: block; position: fixed; inset: var(--header-h, 4rem) 0 0; z-index: 35; background: color-mix(in srgb, var(--black) 40%, transparent); }
+  html.app-nav-open[data-signed-in], html.app-nav-open[data-signed-in] body { overflow: hidden; }
+}
+/* An open cohort, directly under the lead on /cohorts/. */
+.open-top .open-cohorts { margin: var(--space-4) 0 var(--space-5); }
+.open-top .open-cohort { border-color: var(--rule); }
+.room-stage-size { min-height: 44px; }

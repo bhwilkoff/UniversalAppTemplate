@@ -36,9 +36,15 @@
         var actions = el('div', 'actions'); actions.appendChild(join); card.appendChild(actions);
         box.appendChild(card);
       });
-      box.hidden = false;
+      // With one open, the card is at the top, /cohorts/#join goes to it,
+      // and the closing band stays only for someone rejoining.
+      var top = document.querySelector('[data-open-top]'), band = document.querySelector('.join');
+      top.hidden = false;
+      band.removeAttribute('id');
+      top.id = 'join';
       document.querySelector('[data-none-open]').hidden = true;
-      document.querySelector('[data-some-open]').hidden = false;
+      band.hidden = document.querySelector('[data-mentor-section]').hidden;
+      if (location.hash === '#join') top.scrollIntoView();
     });
 
   // Someone who holds the credential can join an open or running cohort as
@@ -71,7 +77,7 @@
           join.addEventListener('click', function () {
             join.disabled = true;
             db.rpc('join_as_mentor', { c: c.id }).then(function (j) {
-              if (j.error) { join.disabled = false; msg.textContent = 'Not joined: ' + j.error.message; return; }
+              if (j.error) { join.disabled = false; msg.textContent = 'Not joined: ' + window.UI.problem(j.error); return; }
               db.functions.invoke('cohort-access', { body: { action: 'join', cohort_id: c.id } }).catch(function () {});
 if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles(); location.assign('/cohort/?c=' + encodeURIComponent(c.slug));
             });
@@ -81,6 +87,7 @@ if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles(); location.assign
           box.appendChild(card);
         });
         section.hidden = !choices.length;
+        if (choices.length) section.closest('.join').hidden = false;
       });
     });
   });

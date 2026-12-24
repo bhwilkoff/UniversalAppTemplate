@@ -47,9 +47,13 @@
     var bar = form.querySelector('[data-x-progress]');
     var submit = form.querySelector('button[type="submit"]');
     var recorder = null, busy = false, saved = null;
-    function ready() { submit.disabled = busy || !(recorder && recorder.result()); }
+    function ready() { submit.disabled = busy; }
     form.xOpen = function () {
-      if (!recorder) recorder = window.ExchangeRecorder.mount(form.querySelector('[data-x-recorder]'), { onChange: ready });
+      if (!recorder) recorder = window.ExchangeRecorder.mount(form.querySelector('[data-x-recorder]'), { onChange: function (r) {
+        var box = form.querySelector('[data-x-recorder]'), said = box.parentNode.querySelector('.ui-field-error');
+        if (r && said) { said.remove(); box.removeAttribute('aria-invalid'); box.removeAttribute('aria-describedby'); }
+        ready();
+      } });
       ready();
     };
     form.xClose = function () {
@@ -65,7 +69,18 @@
       var where = opts.cohort || (form.elements.where ? form.elements.where.value : '');
       var members = where === 'members';
       var checked = X.checkExchange({ title: form.elements.title.value, video: !!r, cohort: members ? '' : where });
-      if (checked.error) { status.textContent = checked.error; return; }
+      if (checked.error) {
+        status.textContent = '';
+        var title = form.elements.title;
+        if (!title.value.trim()) window.UI.fieldError(title, 'Enter a name');
+        else if (!r) {
+          var box = form.querySelector('[data-x-recorder]');
+          box.tabIndex = -1;
+          box.setAttribute('data-field', 'video');
+          window.UI.fieldError(box, 'Add a video');
+        } else window.UI.fieldError(title, checked.error.replace(/\.$/, ''));
+        return;
+      }
       busy = true; ready();
       status.textContent = 'Connecting your Google Drive…';
       // A video already saved for this same recording is not saved twice.
@@ -87,7 +102,7 @@
           kind: r.kind, seconds: r.seconds, note: form.elements.note.value.trim() || null, members: members
         });
       }).then(function (res) {
-        if (res.error) throw new Error('your video is in your Drive, but the exchange did not start: ' + res.error.message);
+        if (res.error) throw new Error('your video is in your Drive, but the exchange did not start: ' + window.UI.problem(res.error));
         status.textContent = 'Adding it to the session…';
         return backToSession(res.data).then(function (where) { location.href = where; });
       }).catch(function (err) {

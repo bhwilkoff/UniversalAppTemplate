@@ -38,7 +38,7 @@
       if (!name) return U.say(said, 'This workbook has as many pictures as it can hold.', 'problem');
       U.say(said, 'Adding');
       db.storage.from('workbook-files').upload(wb.cohort_id + '/' + wb.id + '/' + name, f, { contentType: f.type, upsert: true }).then(function (r) {
-        if (r.error) return U.say(said, 'Not added: ' + r.error.message, 'problem');
+        if (r.error) return U.say(said, 'Not added: ' + window.UI.problem(r.error), 'problem');
         b.text = (b.text ? b.text.replace(/\s+$/, '') + '\n' : '') + '![](' + name + ')';
         touch(); draw(); after && after();
       });
@@ -159,7 +159,7 @@
     var row = { title: title.slice(0, 200), kind: f.kind.value === 'group' ? 'group' : 'individual', blocks: clean.blocks };
     U.say(said, 'Saving');
     db.from('workbooks').update(row).eq('id', wb.id).select().single().then(function (r) {
-      if (r.error) return U.say(said, 'Not saved: ' + r.error.message, 'problem');
+      if (r.error) return U.say(said, 'Not saved: ' + window.UI.problem(r.error), 'problem');
       wb = r.data; blocks = JSON.parse(JSON.stringify(wb.blocks || [])); dirty = false;
       document.querySelector('[data-wb-name]').textContent = wb.title;
       draw(); preview();
@@ -185,7 +185,7 @@
         });
       }
       tidyPictures([]).then(unlink).then(function () { return db.from('workbooks').delete().eq('id', wb.id); }).then(function (r) {
-        if (r && r.error) return U.say(said, 'Not deleted: ' + r.error.message, 'problem');
+        if (r && r.error) return U.say(said, 'Not deleted: ' + window.UI.problem(r.error), 'problem');
         dirty = false;
         location.assign($('[data-back-session]').href);
       });
@@ -196,7 +196,7 @@
     db = client;
     if (!/^[0-9a-f-]{36}$/.test(id || '')) return page.show('missing');
     return db.from('workbooks').select('*, sessions(number, title, cohort_id), cohorts(slug, title)').eq('id', id).maybeSingle().then(function (r) {
-      if (r.error) return page.fail('This workbook could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('This workbook could not be loaded: ' + window.UI.problem(r.error));
       if (!r.data) return page.show('missing');
       wb = r.data;
       blocks = JSON.parse(JSON.stringify(wb.blocks || []));

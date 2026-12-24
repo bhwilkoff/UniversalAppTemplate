@@ -20,6 +20,13 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  // The page could not be read: the kit's error gate, with Try again.
+  function broke(error) {
+    var box = $('[data-state="error"]');
+    window.UI.gate(box, 'error', { retry: load, error: error && error.message ? error.message : String(error || 'no details') });
+    box.prepend(el('h1', 'visually-hidden', 'The session'));
+    show('error');
+  }
   function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function link(text, href, cls, external) {
@@ -49,7 +56,7 @@
       if (!s.data || !s.data.session) return show('signed-out');
       var me = s.data.session.user;
       return db.from('cohorts').select('*').eq('slug', slug).maybeSingle().then(function (c) {
-        if (c.error) return fail('This session could not be opened: ' + c.error.message);
+        if (c.error) return broke(c.error);
         if (!c.data) return show('not-member');
         var cohort = c.data;
         return Promise.all([
@@ -58,7 +65,7 @@
           db.from('cohort_teachers').select('user_id').eq('cohort_id', cohort.id).eq('user_id', me.id)
         ]).then(function (res) {
           var bad = res.filter(function (r) { return r.error; })[0];
-          if (bad) return fail('This session could not be loaded: ' + bad.error.message);
+          if (bad) return broke(bad.error);
           var sessions = res[0].data, member = res[1].data.length > 0, leading = res[2].data.length > 0;
           K.me = me; K.member = member;
           if (!member && !leading) return show('not-member');
@@ -89,7 +96,7 @@
           }, function () { draw(cohort, sessions, session, live, leading); });
         });
       });
-    }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
+    }).catch(function (err) { broke(err); });
   }
 
   function draw(cohort, sessions, session, live, leading, ended) {
@@ -441,7 +448,7 @@
       b.disabled = true; U.say(said, 'Adding');
       var pos = all.reduce(function (m, w) { return Math.max(m, w.position + 1); }, 0);
       db.from('workbooks').insert({ cohort_id: cohort.id, session_id: session.id, kind: 'individual', position: Math.min(pos, 99), title: 'A workbook', blocks: [] }).select('id').single().then(function (q) {
-        if (q.error) { b.disabled = false; return U.say(said, 'Not added: ' + q.error.message, 'problem'); }
+        if (q.error) { b.disabled = false; return U.say(said, 'Not added: ' + window.UI.problem(q.error), 'problem'); }
         location.assign('/teach/workbook/?w=' + q.data.id);
       });
     });
@@ -481,7 +488,7 @@
         db.from('scene_decks').select('scene_id, body').eq('cohort_id', cohort.id),
         db.from('workbooks').select('id, kind, title, blocks').eq('session_id', session.id).order('position')
       ]).then(function (r) {
-        if (r[1].error) throw new Error(r[1].error.message);
+        if (r[1].error) throw new Error(window.UI.problem(r[1].error));
         var decks = {}, scenes = r[1].data || [], token2 = r[0];
         (r[2].data || []).forEach(function (d) { decks[d.scene_id] = d.body; });
         // Each slide picture goes into the leader's Drive, link readable, so a
@@ -583,7 +590,7 @@
             var given = {};
             mine.forEach(function (a) { given[a.block] = a.value; });
             window.WorkbookView.form(body, { workbook: w, answers: given, image: window.WorkbookView.images(db, w), onSave: function (key, value) {
-              return db.from('workbook_answers').upsert({ workbook_id: w.id, cohort_id: cohort.id, user_id: K.me.id, block: key, value: value }, { onConflict: 'workbook_id,user_id,block' }).then(function (q) { return q.error ? q.error.message : null; });
+              return db.from('workbook_answers').upsert({ workbook_id: w.id, cohort_id: cohort.id, user_id: K.me.id, block: key, value: value }, { onConflict: 'workbook_id,user_id,block' }).then(function (q) { return q.error ? window.UI.problem(q.error) : null; });
             } });
           }
           box.appendChild(sec);
@@ -680,7 +687,7 @@
       var said = $('[data-afterwork-status]'), v = f.elements.after.value.trim() || null;
       U.say(said, 'Saving');
       db.from('sessions').update({ after: v }).eq('id', session.id).then(function (r) {
-        if (r.error) return U.say(said, 'Not saved: ' + r.error.message, 'problem');
+        if (r.error) return U.say(said, 'Not saved: ' + window.UI.problem(r.error), 'problem');
         session.after = v;
         U.say(said, 'Saved');
       });
@@ -720,7 +727,7 @@
       var row = { before: f.elements.before.value.trim() || null, readings: TL.readingsFrom(rows), outcomes: picked };
       U.say(said, 'Saving');
       db.from('sessions').update(row).eq('id', session.id).then(function (r) {
-        if (r.error) return U.say(said, 'Not saved: ' + r.error.message, 'problem');
+        if (r.error) return U.say(said, 'Not saved: ' + window.UI.problem(r.error), 'problem');
         Object.assign(session, row);
         reads.set(row.readings);
         U.say(said, 'Saved');
@@ -784,7 +791,7 @@
         db.from('prep_answers').select('user_id, question_id, body, updated_at').eq('session_id', session.id),
         db.from('enrollments').select('user_id, profiles(github_login, display_name)').eq('cohort_id', cohort.id).neq('status', 'left')
       ]).then(function (res) {
-        if (res[0].error) { list.appendChild(el('p', 'small', 'The answers could not load: ' + res[0].error.message)); return; }
+        if (res[0].error) { list.appendChild(el('p', 'small', 'The answers could not load: ' + window.UI.problem(res[0].error))); return; }
         var names = {}, rows = res[0].data || [];
         (res[1].data || []).forEach(function (e) { names[e.user_id] = e.profiles ? (e.profiles.display_name || e.profiles.github_login) : 'Someone'; });
         var people = Object.keys(names), done = people.filter(function (id) { return rows.some(function (r) { return r.user_id === id; }); });
@@ -808,7 +815,7 @@
             wait = setTimeout(function () {
               if (!ask.value.trim()) return;
               q.prompt = ask.value.trim();
-              savePrep(session, items).then(function (r) { said.textContent = r.error ? 'Not saved: ' + r.error.message : 'Saved'; });
+              savePrep(session, items).then(function (r) { said.textContent = r.error ? 'Not saved: ' + window.UI.problem(r.error) : 'Saved'; });
             }, 700);
           });
           var head = el('div', 'prep-q-head');
@@ -859,7 +866,7 @@
         if (gone.length) work.push(db.from('prep_answers').delete().eq('session_id', session.id).eq('user_id', K.me.id).in('question_id', gone));
         Promise.all(work).then(function (res) {
           var bad = res.filter(function (x) { return x.error; })[0];
-          if (bad) return U.say(said, 'Not saved: ' + bad.error.message, 'problem');
+          if (bad) return U.say(said, 'Not saved: ' + window.UI.problem(bad.error), 'problem');
           rows.forEach(function (x) { had[x.question_id] = x.body; });
           gone.forEach(function (id) { delete had[id]; });
           U.say(said, 'Saved. You can change these until the session.');
@@ -878,7 +885,7 @@
     function put(item) {
       session.prep_questions = items.concat([item]);
       return savePrep(session, session.prep_questions).then(function (r) {
-        if (r.error) { U.say(said, 'Not saved: ' + r.error.message, 'problem'); return; }
+        if (r.error) { U.say(said, 'Not saved: ' + window.UI.problem(r.error), 'problem'); return; }
         drawPrep(cohort, session, leading);
       });
     }
@@ -1046,7 +1053,7 @@
         pick.addEventListener('change', function () {
           if (!pick.value) return;
           db.rpc('name_speaker', { s: session.id, label: o.name, member: pick.value }).then(function (r) {
-            if (r.error) { card.appendChild(el('p', 'small', 'Not saved: ' + r.error.message)); return; }
+            if (r.error) { card.appendChild(el('p', 'small', 'Not saved: ' + window.UI.problem(r.error))); return; }
             drawStory(cohort, session, leading);
           });
         });
@@ -1213,7 +1220,7 @@
       ev.preventDefault();
       U.say(said, 'Saving');
       db.from('sessions').update({ heard: f.elements.heard.value.trim() || null }).eq('id', session.id).then(function (r) {
-        U.say(said, r.error ? 'Not saved: ' + r.error.message : 'Saved', r.error ? 'problem' : undefined);
+        U.say(said, r.error ? 'Not saved: ' + window.UI.problem(r.error) : 'Saved', r.error ? 'problem' : undefined);
       });
     };
     Promise.all([
@@ -1292,7 +1299,7 @@
     function save(patch, said, done) {
       U.say(said, 'Saving');
       db.from('sessions').update(patch).eq('id', K.editing.id).then(function (r) {
-        if (r.error) { U.say(said, 'Not saved: ' + r.error.message, 'problem'); return; }
+        if (r.error) { U.say(said, 'Not saved: ' + window.UI.problem(r.error), 'problem'); return; }
         Object.assign(K.editing, patch);
         U.say(said, 'Saved');
         if (done) done();
@@ -1325,6 +1332,6 @@
     };
   }
 
-  $('[data-reload]').addEventListener('click', load);
+  var again = $('[data-reload]'); if (again) again.addEventListener('click', load);
   load();
 })();

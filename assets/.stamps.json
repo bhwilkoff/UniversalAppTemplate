@@ -1,7 +1,7 @@
 {
   "assets/account-chip-lib.js": {
-    "hash": "e5ea05d971f0",
-    "stamp": "202612141rsj"
+    "hash": "065478b07076",
+    "stamp": "202612241r87"
   },
   "assets/account-chip.js": {
     "hash": "1f4657c2b3e5",
@@ -28,16 +28,16 @@
     "stamp": "20261022j"
   },
   "assets/admin-person.js": {
-    "hash": "cde041017064",
-    "stamp": "20261208e"
+    "hash": "ee52452f7aba",
+    "stamp": "202612241u4i"
   },
   "assets/admin.js": {
-    "hash": "cdf0e3692ac5",
-    "stamp": "20261022j"
+    "hash": "38553747260f",
+    "stamp": "20261224fmoy"
   },
   "assets/announcements.js": {
-    "hash": "600c520ab225",
-    "stamp": "20261223qneb"
+    "hash": "cf34962bc114",
+    "stamp": "202612241lhp"
   },
   "assets/apple-touch-icon.png": {
     "hash": "b0a846bc4014",
@@ -48,8 +48,8 @@
     "stamp": "20261118b"
   },
   "assets/apps-mine.js": {
-    "hash": "86226795e8a7",
-    "stamp": "20261208e"
+    "hash": "99bab7944d57",
+    "stamp": "2026122416nk"
   },
   "assets/apps.js": {
     "hash": "baad202a1466",
@@ -112,8 +112,8 @@
     "stamp": "20261209za"
   },
   "assets/card.js": {
-    "hash": "6a5eed0985a5",
-    "stamp": "20261223tiia"
+    "hash": "0a554d6e85ee",
+    "stamp": "202612242v7r"
   },
   "assets/chat-lib.js": {
     "hash": "d0d0da18f3b8",
@@ -164,20 +164,20 @@
     "stamp": "20261022y"
   },
   "assets/cohort.js": {
-    "hash": "8d8cffbf4424",
-    "stamp": "20261224139w"
+    "hash": "5a674abe37b9",
+    "stamp": "20261224p30j"
   },
   "assets/cohorts.js": {
-    "hash": "46971b0879c8",
-    "stamp": "20261214jl3t"
+    "hash": "a28a4c241d6e",
+    "stamp": "20261224193k"
   },
   "assets/community.js": {
     "hash": "6217224a0f9e",
     "stamp": "20261022a"
   },
   "assets/consent.js": {
-    "hash": "3991f724896f",
-    "stamp": "20261208e"
+    "hash": "abecabb06e39",
+    "stamp": "202612241bpb"
   },
   "assets/credential-check.js": {
     "hash": "9252396dfa3a",
@@ -216,8 +216,8 @@
     "stamp": "20261130j"
   },
   "assets/discussions.js": {
-    "hash": "b320ae570c77",
-    "stamp": "202612231dp9"
+    "hash": "f0078d5a8ecd",
+    "stamp": "202612241ull"
   },
   "assets/exchange-drive.js": {
     "hash": "14cf1937af36",
@@ -232,16 +232,16 @@
     "stamp": "20261022d"
   },
   "assets/exchange-new.js": {
-    "hash": "e2c34077ab61",
-    "stamp": "20261107a"
+    "hash": "49dff679ccb5",
+    "stamp": "20261224khwy"
   },
   "assets/exchange-recorder.js": {
     "hash": "08965a7a0177",
     "stamp": "20261022a"
   },
   "assets/exchange.js": {
-    "hash": "0588a47f483f",
-    "stamp": "202612231j9w"
+    "hash": "72e49153db44",
+    "stamp": "20261224vvmr"
   },
   "assets/favicon.svg": {
     "hash": "3ea553cb9d3c",
@@ -276,16 +276,16 @@
     "stamp": "20261023b"
   },
   "assets/home.js": {
-    "hash": "e3c747094ba0",
-    "stamp": "202612161r77"
+    "hash": "d3b393528d9b",
+    "stamp": "202612241mqm"
   },
   "assets/hub-config.js": {
     "hash": "a433b8637458",
     "stamp": "20261211h1"
   },
   "assets/hub.js": {
-    "hash": "c25e9a08c2ff",
-    "stamp": "202612141hxi"
+    "hash": "76829266be87",
+    "stamp": "20261224wvrh"
   },
   "assets/icons.svg": {
     "hash": "2a247874f4b5",
@@ -344,8 +344,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "8f246a426289",
-    "stamp": "2026122313pt"
+    "hash": "74d09e6179da",
+    "stamp": "20261224wetx"
   },
   "assets/panel-controls.js": {
     "hash": "683ef09ff1d8",
@@ -372,8 +372,8 @@
     "stamp": "1"
   },
   "assets/path-marks.js": {
-    "hash": "e03a8d426cf1",
-    "stamp": "20261107n"
+    "hash": "a3e3794f885a",
+    "stamp": "2026122419h1"
   },
   "assets/photo-lib.js": {
     "hash": "23ab70d0ce7b",
@@ -468,8 +468,8 @@
     "stamp": "202612235kkd"
   },
   "assets/render.js": {
-    "hash": "258555f6b421",
-    "stamp": "20261118b"
+    "hash": "5ff8369ca95e",
+    "stamp": "20261224qmm2"
   },
   "assets/replay-lib.js": {
     "hash": "11c373126eb8",
@@ -480,8 +480,8 @@
     "stamp": "20261213mhss"
   },
   "assets/room-lib.js": {
-    "hash": "619115f0dae0",
-    "stamp": "20261214r2ke"
+    "hash": "6614c4f8b7eb",
+    "stamp": "20261224sbnr"
   },
   "assets/room-moves-lib.js": {
     "hash": "e43fdd306b8f",
@@ -568,8 +568,8 @@
     "stamp": "20261111i"
   },
   "assets/session.js": {
-    "hash": "c379053b55a2",
-    "stamp": "202612241i8i"
+    "hash": "459b670b75f5",
+    "stamp": "20261224jba9"
   },
   "assets/share.js": {
     "hash": "bdd8af5fe017",
@@ -620,12 +620,12 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "7f601371ce89",
-    "stamp": "20261223zcbd"
+    "hash": "ab375070eaca",
+    "stamp": "202612241bi8"
   },
   "assets/site.js": {
-    "hash": "f1d2745cc8af",
-    "stamp": "202612231v3h"
+    "hash": "9e13872514b3",
+    "stamp": "2026122417uz"
   },
   "assets/slide-editor.js": {
     "hash": "a6c42c82ecaf",
@@ -656,76 +656,76 @@
     "stamp": "20261209a"
   },
   "assets/survey.js": {
-    "hash": "25ac2d429fe0",
-    "stamp": "20261217agat"
+    "hash": "715e1259dfa9",
+    "stamp": "20261224vge9"
   },
   "assets/teach-clean-up.js": {
-    "hash": "307df299f25f",
-    "stamp": "20261215a"
+    "hash": "d3c35691a9d9",
+    "stamp": "202612241mr8"
   },
   "assets/teach-cohort-form.js": {
-    "hash": "000b4335fea1",
-    "stamp": "20261223ftit"
+    "hash": "f5eab850159b",
+    "stamp": "202612241w8e"
   },
   "assets/teach-cohort.js": {
-    "hash": "c5ad250e1320",
-    "stamp": "202612231iuj"
+    "hash": "2ec2d31637ed",
+    "stamp": "20261224cz2z"
   },
   "assets/teach-feedback.js": {
-    "hash": "1eaeaf655f90",
-    "stamp": "20261022q"
+    "hash": "4ebb391d32d2",
+    "stamp": "20261224lufb"
   },
   "assets/teach-import.js": {
     "hash": "7f5aa551b5bf",
     "stamp": "20261111j"
   },
   "assets/teach-lib.js": {
-    "hash": "778b062ab3e4",
-    "stamp": "20261214x62y"
+    "hash": "8b1ca978e6ae",
+    "stamp": "2026122412lj"
   },
   "assets/teach-page.js": {
-    "hash": "a1b619570340",
-    "stamp": "20261208e"
+    "hash": "923512aa8c2c",
+    "stamp": "2026122414kf"
   },
   "assets/teach-requests.js": {
-    "hash": "540f6b531a48",
-    "stamp": "20261022j"
+    "hash": "1998e605ce3b",
+    "stamp": "2026122473om"
   },
   "assets/teach-signing.js": {
     "hash": "dc232df9e2c9",
     "stamp": "20261022a"
   },
   "assets/teach-survey.js": {
-    "hash": "e3b7d26ab4ef",
-    "stamp": "202612171r6m"
+    "hash": "9ded22842fe5",
+    "stamp": "2026122417th"
   },
   "assets/teach-surveys-new.js": {
-    "hash": "4db7a0c33cd5",
-    "stamp": "20261217lkao"
+    "hash": "8ab52c95dba4",
+    "stamp": "2026122412hi"
   },
   "assets/teach-surveys.js": {
-    "hash": "b7512ef49b81",
-    "stamp": "202612141ev3"
+    "hash": "5438886d8a44",
+    "stamp": "20261224nd9a"
   },
   "assets/teach-times-new.js": {
-    "hash": "4e53df91791b",
-    "stamp": "20261214lqe5"
+    "hash": "27d02bdc9ae2",
+    "stamp": "20261224b1ok"
   },
   "assets/teach-times-poll.js": {
-    "hash": "2f2f61351304",
-    "stamp": "20261223d3bg"
+    "hash": "9b09d65b6691",
+    "stamp": "20261224170m"
   },
   "assets/teach-times.js": {
-    "hash": "a46b64e7d966",
-    "stamp": "20261021a"
+    "hash": "f24fa40ff3e7",
+    "stamp": "202612241v8d"
   },
   "assets/teach-workbook.js": {
-    "hash": "88d096b1e2df",
-    "stamp": "20261128c"
+    "hash": "f797be8e5d14",
+    "stamp": "202612241wp4"
   },
   "assets/teach.js": {
-    "hash": "74ed577a2dbf",
-    "stamp": "20261209sv"
+    "hash": "63bf0010a31c",
+    "stamp": "20261224roc3"
   },
   "assets/times-calendar.js": {
     "hash": "22b855942f97",
@@ -744,8 +744,8 @@
     "stamp": "202612231tsj"
   },
   "assets/ui.js": {
-    "hash": "91ec16b0e5ea",
-    "stamp": "2026122314hk"
+    "hash": "3f98e938a2b9",
+    "stamp": "20261224hn97"
   },
   "assets/vendor/deck-kit.js": {
     "hash": "809670261a0a",

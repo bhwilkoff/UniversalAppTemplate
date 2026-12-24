@@ -284,6 +284,44 @@
     target.classList.toggle('ui-say-problem', tone === 'problem');
   }
 
+  // ---- a failure in plain words, never the database's (DESIGN-KIT.md) ----
+  function problem(e) {
+    var m = String((e && e.message != null ? e.message : e) || ''), code = String((e && e.code) || '');
+    if (code === '57014' || /timeout|timed out|abort/i.test(m)) return 'Human Shaped took too long to answer';
+    if (/failed to fetch|networkerror|load failed|network request|offline/i.test(m)) return 'You appear to be offline';
+    if (code === '42501' || /row-level security|permission denied/i.test(m)) return 'You do not have permission to do that';
+    // P0001 is a sentence one of our own database functions wrote for people.
+    if (code !== 'P0001' && (/^([0-9A-Z]{5}|PGRST\d+)$/.test(code) || /violates|constraint|relation|column|syntax|schema cache|jwt/i.test(m))) return 'Try again in a moment';
+    return m.replace(/\.\s*$/, '') || 'Try again in a moment';
+  }
+
+  // ---- a field's error: under the field, said with it, gone on typing ----
+  function fieldError(input, text) {
+    var doc = input.ownerDocument || document;
+    var id = 'error-' + (input.id || input.name || input.getAttribute('data-field') || 'field');
+    var old = doc.getElementById(id);
+    if (old) old.remove();
+    var p = el('p', 'ui-field-error', text);
+    p.id = id;
+    var box = input.closest('label') || input;
+    if (input.type === 'radio' || input.type === 'checkbox') box = input.closest('fieldset') || box;
+    box.after(p);
+    var before = input.getAttribute('aria-describedby');
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', (before ? before + ' ' : '') + id);
+    input.scrollIntoView({ block: 'center' });
+    input.focus({ preventScroll: true });
+    function clear() {
+      p.remove();
+      input.removeAttribute('aria-invalid');
+      if (before) input.setAttribute('aria-describedby', before); else input.removeAttribute('aria-describedby');
+      input.removeEventListener('input', clear);
+      input.removeEventListener('change', clear);
+    }
+    input.addEventListener('input', clear);
+    input.addEventListener('change', clear);
+  }
+
   // ---- confirm: a native dialog before something hard to undo -----------
   // UI.confirm({ title: 'Delete this poll?', body: 'Its answers go too.',
   // action: 'Delete poll' }) resolves true or false. Focus starts on
@@ -336,13 +374,22 @@
 
   // ---- page gates: a whole page closed or empty --------------------------
   var GATES = {
-    'signed-out': ['Sign in to open this', ['Sign in with GitHub', '/account/', 'btn-primary']],
+    'signed-out': ['Sign in to open this', ['Sign in', '/account/', 'btn-primary']],
     'not-member': ['Only people in this cohort can open this', ['Go to your home', '/', 'btn-secondary']],
     'not-teacher': ['Only leaders can open this', ['Ask to lead', '/teach/', 'btn-secondary']],
     'not-admin': ['Only admins can open this', ['Go to your home', '/', 'btn-secondary']],
     missing: ['Nothing is at this address', ['Go to your home', '/', 'btn-secondary']],
     error: ['This could not load', null]
   };
+  function returnHere(a) {
+    function set() {
+      var l = root.location;
+      if (!l || !l.pathname || l.pathname === '/' || l.pathname === '/account/') return;
+      a.href = '/account/?next=' + encodeURIComponent(l.pathname + (l.search || '') + (l.hash || ''));
+    }
+    set();
+    a.addEventListener('click', set);
+  }
   function gate(container, kind, o) {
     o = o || {};
     var g = GATES[kind];
@@ -352,6 +399,8 @@
     box.appendChild(el('p', 'ui-gate-line', g[0]));
     var acts = el('div', 'actions');
     if (g[1]) acts.appendChild(link(g[1][0], g[1][1], g[1][2]));
+    // Signing in brings the person back to the page they opened.
+    if (kind === 'signed-out') returnHere(acts.firstChild);
     if (kind === 'error' && o.retry) acts.appendChild(button('Try again', 'btn-secondary', o.retry));
     if (acts.children.length) box.appendChild(acts);
     if (o.error) box.appendChild(disclosure('Error details', String(o.error)));
@@ -411,7 +460,10 @@
       moreList.hidden = !moreList.hidden;
       moreBtn.setAttribute('aria-expanded', String(!moreList.hidden));
     });
-    document.addEventListener('click', function (e) { if (!more.contains(e.target)) { moreList.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); } });
+    function closeMore() { moreList.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); }
+    document.addEventListener('click', function (e) { if (!more.contains(e.target)) closeMore(); });
+    more.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !moreList.hidden) { closeMore(); moreBtn.focus(); } });
+    more.addEventListener('focusout', function (e) { if (e.relatedTarget && !more.contains(e.relatedTarget)) closeMore(); });
     more.appendChild(moreBtn); more.appendChild(moreList);
     ul.appendChild(more);
     nav.appendChild(ul);
@@ -471,7 +523,7 @@
   root.UI = {
     el: el, icon: icon, status: status, visibility: visibility, facts: facts, count: count, tag: tag,
     fieldHead: fieldHead, external: external, roving: roving, copied: copied, row: row, rows: rows, editRows: editRows, empty: empty, disclosure: disclosure, button: button, link: link,
-    say: say, confirm: confirm, confirmStep: confirmStep, gate: gate, skeleton: skeleton, tabs: tabs, hydrate: hydrate,
+    say: say, problem: problem, fieldError: fieldError, confirm: confirm, confirmStep: confirmStep, gate: gate, skeleton: skeleton, tabs: tabs, hydrate: hydrate,
     STATUS: STATUS, AUDIENCES: AUDIENCES, GATES: GATES
   };
   // Defined before the page is filled in, so the kit is there for every

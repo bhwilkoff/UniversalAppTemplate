@@ -59,18 +59,27 @@
       ['People', c.capacity ? here + ' of ' + c.capacity : String(here)]
     ]));
   }
+  // Opening a cohort, from the toolbar or the setup step. The result is
+  // said beside whatever was pressed.
+  var justOpened = null;
+  function openIt(btn, id, report) {
+    btn.disabled = true;
+    db.from('cohorts').update({ status: 'open' }).eq('id', id).select('id').then(function (r) {
+      if (r.error) { btn.disabled = false; return report('Not opened: ' + window.UI.problem(r.error)); }
+      justOpened = id;
+      openCohort(id);
+    });
+  }
   // The one next step for where the cohort stands, then the other views.
   function drawOverview(c, sessions) {
     var bar = $('[data-overview-toolbar]');
     bar.replaceChildren();
     if (c.status === 'draft') {
-      bar.appendChild(U.button('Open the cohort', 'btn-primary', function (e) {
-        e.target.disabled = true;
-        db.from('cohorts').update({ status: 'open' }).eq('id', c.id).select('id').then(function (r) {
-          if (r.error) { e.target.disabled = false; return say('[data-detail-message]', 'Not opened: ' + r.error.message); }
-          openCohort(c.id);
-        });
-      }));
+      var open = U.button('Open the cohort', 'btn-primary', function () {
+        openIt(open, c.id, function (t) { say('[data-detail-message]', t); });
+      });
+      open.setAttribute('data-open-cohort', '');
+      bar.appendChild(open);
     }
     bar.hidden = !bar.children.length;
     // Once made, the button matches the dates to a changed schedule and
@@ -122,7 +131,7 @@
       db.from('cohort_teachers').select('user_id').eq('cohort_id', id)
     ]).then(function (res) {
       var bad = res.slice(0, 5).filter(function (r) { return r.error; })[0];
-      if (bad) return failed('Your leader’s tools could not be loaded: ' + bad.error.message);
+      if (bad) return failed('Your leader’s tools could not be loaded: ' + window.UI.problem(bad.error));
       current = res[0].data;
       document.title = current.title + ' | Human Shaped';
       $('[data-edit]').href = '/teach/cohort/edit/?c=' + current.id;
@@ -191,6 +200,12 @@
     $('[data-setup-done]').replaceChildren();
     var list = $('[data-cohort-setup-steps]');
     list.replaceChildren();
+    // While the checklist offers Open the cohort, the toolbar does not.
+    var spare = $('[data-overview-toolbar] [data-open-cohort]');
+    if (spare) {
+      spare.hidden = !allDone && steps.some(function (x) { return x.key === 'open'; });
+      spare.parentNode.hidden = spare.hidden && spare.parentNode.children.length === 1;
+    }
     var needed = steps.filter(function (x) { return !x.optional; });
     var count = $('[data-cohort-setup-count]');
     if (count) count.textContent = needed.filter(function (x) { return x.done; }).length + ' of ' + needed.length + ' done';
@@ -204,13 +219,24 @@
           if (x.action === 'sessions') $('[data-make-sessions]').click();
           else if (x.action === 'provision') provision(target);
           else if (x.action === 'invite') window.TeachInvite.copyLink(db, current, function (t) { say('[data-detail-message]', t); });
+          else if (x.action === 'open') openIt(target, current.id, function (t) {
+            var said = li.querySelector('.ui-inline-status') || li.appendChild(el('span', 'ui-inline-status'));
+            said.setAttribute('role', 'status'); said.textContent = t;
+          });
           else if (x.action === 'calendar') { var go = root.querySelector('[data-calendar-go]'); if (go) go.click(); }
           else if (x.action === 'groups') { if (tabsCtl) tabsCtl.go('people'); }
           else location.assign('/teach/cohort/edit/?c=' + current.id);
         });
       }
+      // Each step's mark is the task registry's own (DESIGN-KIT.md).
+      var mark = U.icon(x.done ? 'check-circle' : 'circle-dashed');
+      mark.classList.add('setup-mark');
+      li.appendChild(mark);
       li.appendChild(target);
-      if (x.optional) { li.appendChild(document.createTextNode(' ')); li.appendChild(U.status('task', 'optional')); }
+      if (x.optional) li.appendChild(el('span', 'small', ' Optional'));
+      if (x.key === 'open' && x.done && justOpened === current.id) {
+        var opened = el('span', 'ui-inline-status', ' Opened'); opened.setAttribute('role', 'status'); li.appendChild(opened);
+      }
       if (x.note) li.appendChild(el('span', 'small', ' ' + x.note));
       if (more && window.TeachInvite) setupExtras(li, x, more, sessions);
       if (x.done) li.appendChild(el('span', 'visually-hidden', ' (done)'));
@@ -306,7 +332,7 @@
     db.from('setup_requests').insert({ cohort_id: current.id }).then(function (r) {
       button.disabled = false;
       if (r.error && r.error.code === '23505') return say('[data-detail-message]', 'You have asked already, and meet@ has not finished yet.');
-      if (r.error) return say('[data-detail-message]', 'The request could not be made: ' + r.error.message);
+      if (r.error) return say('[data-detail-message]', 'The request could not be made: ' + window.UI.problem(r.error));
       say('[data-detail-message]', 'Asked. Meet links arrive within the hour.');
       openCohort(current.id);
     });
@@ -360,7 +386,7 @@
       return db.from('sessions').insert({ cohort_id: current.id, number: n, title: 'Session ' + n }).select('number').single();
     }).then(function (r) {
       b.disabled = false;
-      if (r.error) return say('[data-detail-message]', 'The session could not be added: ' + r.error.message);
+      if (r.error) return say('[data-detail-message]', 'The session could not be added: ' + window.UI.problem(r.error));
       location.assign('/session/?c=' + encodeURIComponent(current.slug) + '&s=' + r.data.number + '&edit=1');
     });
   }
@@ -370,7 +396,7 @@
     if (!rows) return say('[data-detail-message]', 'Set the day and time first.');
     var cohort = current;
     db.from('sessions').upsert(rows, { onConflict: 'cohort_id,number' }).select('id, number').then(function (r) {
-      if (r.error) return say('[data-detail-message]', 'The sessions could not be made: ' + r.error.message);
+      if (r.error) return say('[data-detail-message]', 'The sessions could not be made: ' + window.UI.problem(r.error));
       var made = rows.length + ' sessions made. Making them again keeps what you wrote.';
       say('[data-detail-message]', made);
       // Each week that has no run of show yet starts from the course's
@@ -481,13 +507,13 @@
       db.from('scenes').select('position, kind, title, minutes').eq('session_id', last.id)
     ]).then(function (res) {
       var bad = res.slice(0, 4).filter(function (r) { return r.error; })[0];
-      if (bad) { box.replaceChildren(el('p', 'small error', 'The follow-ups could not be gathered: ' + bad.error.message)); return; }
+      if (bad) { box.replaceChildren(el('p', 'small error', 'The follow-ups could not be gathered: ' + window.UI.problem(bad.error))); return; }
       var ids = res[2].data.map(function (k) { return k.id; });
       var answers = ids.length
         ? db.from('live_answers').select('*').in('check_id', ids)
         : Promise.resolve({ data: [] });
       return answers.then(function (a) {
-        if (a.error) { box.replaceChildren(el('p', 'small error', 'The answers could not be read: ' + a.error.message)); return; }
+        if (a.error) { box.replaceChildren(el('p', 'small error', 'The answers could not be read: ' + window.UI.problem(a.error))); return; }
         var teacherNames = {};
         res[3].data.forEach(function (t) { if (t.profiles) teacherNames[t.user_id] = t.profiles.display_name || t.profiles.github_login; });
         var who = function (id) { return id === me.id ? 'You' : (teacherNames[id] || nameOf(id)); };
@@ -559,7 +585,7 @@
         : db.from('feedback').update({ body: body }).eq('id', g.feedback_id).select('id');
       q.then(function (r) {
         save.disabled = false;
-        if (r.error || !r.data.length) { msg.textContent = 'Not saved: ' + (r.error ? r.error.message : 'no change was allowed') + '.'; return; }
+        if (r.error || !r.data.length) { msg.textContent = 'Not saved: ' + (r.error ? window.UI.problem(r.error) : 'no change was allowed') + '.'; return; }
         g.body = body;
         msg.textContent = 'Saved. They will see it was edited.';
         form.hidden = true; open.hidden = false;
@@ -678,7 +704,7 @@
         : db.from('teacher_notes').insert({ cohort_id: current.id, student_id: p.user_id, author_id: me.id, session_id: last.id, body: checked.body });
       q.then(function (r) {
         send.disabled = false;
-        if (r.error) { msg.textContent = 'Not sent, and your draft is still here: ' + r.error.message; return; }
+        if (r.error) { msg.textContent = 'Not sent, and your draft is still here: ' + window.UI.problem(r.error); return; }
         F.clearDraft(store, key);
         input.value = '';
         draftFlag.hidden = true;
@@ -738,7 +764,7 @@
             rm.disabled = true;
             db.from('cohort_teachers').delete().eq('cohort_id', c.id).eq('user_id', t.user_id).select('user_id').then(function (r) {
               rm.disabled = false;
-              if (r.error || !r.data.length) { U.say(msg, 'Not removed: ' + (r.error ? r.error.message : 'not allowed'), 'problem'); return; }
+              if (r.error || !r.data.length) { U.say(msg, 'Not removed: ' + (r.error ? window.UI.problem(r.error) : 'not allowed'), 'problem'); return; }
               if (self) { location.assign('/teach/'); return; }
               drawTeachers();
               if (c.github_repo) syncGitHub();
@@ -771,7 +797,7 @@
     var btn = f.querySelector('button'); btn.disabled = true;
     db.from('cohort_teachers').insert({ cohort_id: current.id, user_id: uid }).then(function (r) {
       btn.disabled = false;
-      msg.textContent = r.error ? 'Not added: ' + r.error.message + '.' : 'Added';
+      msg.textContent = r.error ? 'Not added: ' + window.UI.problem(r.error) + '.' : 'Added';
       if (!r.error) drawTeachers();
     });
   });
@@ -841,7 +867,7 @@
       run: function () {
         rm.disabled = true;
         db.rpc('remove_member', { c: current.id, u: p.user_id }).then(function (r) {
-          if (r.error) { rm.disabled = false; U.say(msg, name + ' could not be removed just now: ' + r.error.message, 'problem'); return; }
+          if (r.error) { rm.disabled = false; U.say(msg, name + ' could not be removed just now: ' + window.UI.problem(r.error), 'problem'); return; }
           p.status = 'left';
           drawRoster(people);
           if (current.github_repo) {
@@ -903,7 +929,7 @@
       pick.disabled = true;
       U.say(msg, 'Saving');
       db.rpc('set_repo_role', { c: current.id, u: p.user_id, r: pick.value }).then(function (r) {
-        if (r.error) { pick.disabled = false; pick.value = chosen; U.say(msg, 'Not saved: ' + r.error.message, 'problem'); return; }
+        if (r.error) { pick.disabled = false; pick.value = chosen; U.say(msg, 'Not saved: ' + window.UI.problem(r.error), 'problem'); return; }
         chosenBy[p.user_id] = pick.value;
         return syncGitHub().then(function (said) {
           pick.disabled = false;
@@ -944,7 +970,7 @@
       b.disabled = true;
       db.from('enrollments').update({ role: next }).eq('cohort_id', current.id).eq('user_id', p.user_id).select('role').then(function (r) {
         b.disabled = false;
-        if (r.error || !r.data.length) { U.say(msg, 'Not changed: ' + (r.error ? r.error.message : 'not allowed'), 'problem'); return; }
+        if (r.error || !r.data.length) { U.say(msg, 'Not changed: ' + (r.error ? window.UI.problem(r.error) : 'not allowed'), 'problem'); return; }
         p.role = r.data[0].role;
         drawRoster(people);
       });
@@ -1038,7 +1064,7 @@
         showBtn.disabled = true;
         db.from('app_hides').delete().eq('cohort_id', current.id).eq('user_id', p.user_id).select('user_id').then(function (r) {
           showBtn.disabled = false;
-          if (r.error || !r.data.length) { msg.textContent = 'Not changed' + (r.error ? ': ' + r.error.message : ''); return; }
+          if (r.error || !r.data.length) { msg.textContent = 'Not changed' + (r.error ? ': ' + window.UI.problem(r.error) : ''); return; }
           openCohort(current.id);
         });
       }
@@ -1065,7 +1091,7 @@
       go.disabled = true;
       db.from('app_hides').insert({ cohort_id: current.id, user_id: p.user_id, hidden_by: me.id, reason: input.value.trim() || null }).then(function (r) {
         go.disabled = false;
-        if (r.error) { msg.textContent = 'It was not hidden: ' + r.error.message; return; }
+        if (r.error) { msg.textContent = 'It was not hidden: ' + window.UI.problem(r.error); return; }
         openCohort(current.id);
       });
     });
@@ -1093,7 +1119,7 @@
           var q = cb.checked
             ? db.from('group_members').insert({ group_id: g.id, user_id: p.user_id })
             : db.from('group_members').delete().eq('group_id', g.id).eq('user_id', p.user_id);
-          q.then(function (r) { if (r.error) { cb.checked = !cb.checked; say('[data-detail-message]', 'That change was not saved: ' + r.error.message); } });
+          q.then(function (r) { if (r.error) { cb.checked = !cb.checked; say('[data-detail-message]', 'That change was not saved: ' + window.UI.problem(r.error)); } });
         });
         l.appendChild(cb); l.appendChild(document.createTextNode(' ' + personName(p)));
         card.appendChild(l);
@@ -1127,7 +1153,7 @@
       } else if (url && !/^https:\/\//.test(url)) { msg.textContent = 'A Meet link starts with https://.'; return; }
       msg.textContent = 'Saving…';
       db.from('groups').update(patch).eq('id', g.id).select('id').then(function (r) {
-        msg.textContent = r.error || !r.data.length ? 'Not saved: ' + (r.error ? r.error.message : 'no change was allowed') + '.' : (url ? 'Saved.' : 'Removed.');
+        msg.textContent = r.error || !r.data.length ? 'Not saved: ' + (r.error ? window.UI.problem(r.error) : 'no change was allowed') + '.' : (url ? 'Saved.' : 'Removed.');
         if (!r.error && r.data.length) Object.assign(g, patch);
       });
     });
@@ -1147,7 +1173,7 @@
     ev.preventDefault();
     var f = ev.target.elements;
     db.from('groups').insert({ cohort_id: current.id, name: f.name.value.trim(), expectations: f.expectations.value.trim() || null }).then(function (r) {
-      if (r.error) return say('[data-detail-message]', 'The group could not be added: ' + r.error.message);
+      if (r.error) return say('[data-detail-message]', 'The group could not be added: ' + window.UI.problem(r.error));
       groupForm(false);
       openCohort(current.id);
     });
@@ -1167,7 +1193,7 @@
     if (!finished || !cred) return;
     var box = $('[data-credential-list]');
     box.replaceChildren();
-    if (result.error) { box.appendChild(el('p', 'small error', 'The credentials could not be loaded: ' + result.error.message)); return; }
+    if (result.error) { box.appendChild(el('p', 'small error', 'The credentials could not be loaded: ' + window.UI.problem(result.error))); return; }
     var here = people.filter(function (p) { return p.status !== 'left'; });
     if (!here.length) { box.appendChild(el('p', 'small', 'No one stayed in this cohort to the end.')); return; }
     here.forEach(function (p) {
@@ -1241,7 +1267,7 @@
         revoke.disabled = true;
         db.from('credentials').update({ revoked_at: new Date().toISOString(), revoked_reason: whyInput.value.trim() || null }).eq('id', rec.id).select('id').then(function (r) {
           revoke.disabled = false;
-          if (r.error || !r.data.length) { msg.textContent = 'Not revoked' + (r.error ? ': ' + r.error.message : ''); return; }
+          if (r.error || !r.data.length) { msg.textContent = 'Not revoked' + (r.error ? ': ' + window.UI.problem(r.error) : ''); return; }
           openCohort(current.id);
         });
       }
@@ -1262,7 +1288,7 @@
         remove.disabled = true;
         db.from('credentials').delete().eq('id', rec.id).select('id').then(function (r) {
           remove.disabled = false;
-          if (r.error || !r.data.length) { msg.textContent = 'Not deleted' + (r.error ? ': ' + r.error.message : ''); return; }
+          if (r.error || !r.data.length) { msg.textContent = 'Not deleted' + (r.error ? ': ' + window.UI.problem(r.error) : ''); return; }
           openCohort(current.id);
         });
       } });
@@ -1336,7 +1362,7 @@
         evidence_repo: p.app_repo, app_name: p.app_name || null, app_url: p.app_url
       }).select('id').then(function (r) {
         save.disabled = false;
-        if (r.error) { msg.textContent = 'It was not recorded: ' + r.error.message; return; }
+        if (r.error) { msg.textContent = 'It was not recorded: ' + window.UI.problem(r.error); return; }
         openCohort(current.id);
       });
     });

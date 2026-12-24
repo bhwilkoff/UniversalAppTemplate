@@ -811,6 +811,12 @@
       // On the room's own page, most people came to join a session, not run one.
       var joining = !!o.stageHere && !ended;
       s.appendChild(el('h1', null, ended ? 'That session has ended.' : joining ? 'The session has not started yet.' : 'Teach this call together.'));
+      // Outside Meet and Zoom the code was typed, so it is shown and can be changed.
+      if (joining && !o.side) {
+        var was = el('p', 'small room-code-line', 'Code ' + o.code + ' ');
+        var change = el('a', null, 'Change the code'); change.href = '/room/'; was.appendChild(change);
+        s.appendChild(was);
+      }
       if (ended && lastWb) closedWorkbook(s, lastWb.w, lastWb.a, true);
       if (ended && wasInPerson) s.appendChild(pageRow());
       // Ended: the open room's invitation to use the tools in your own call

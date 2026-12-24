@@ -158,7 +158,7 @@
       : db.from('survey_answers').insert(row).select('answers, follow_up, updated_at').single();
     q.then(function (r) {
       btn.disabled = false;
-      if (r.error) return U.say(say, 'Not saved: ' + r.error.message, 'problem');
+      if (r.error) return U.say(say, 'Not saved: ' + window.UI.problem(r.error), 'problem');
       var first = !mine;
       mine = r.data;
       draw();

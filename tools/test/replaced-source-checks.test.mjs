@@ -39,6 +39,7 @@ async function removal(dbError) {
   let step;
   const node = () => ({ setAttribute() {}, appendChild() {} });
   const env = {
+    window: { UI: { problem: (e) => e.message } },
     personName: () => 'Bea', el: node, say() {}, drawRoster() {}, current: { id: 'c1', title: 'T', github_repo: 'o/r' },
     U: { button: node, confirmStep: (b, o) => { step = o; }, say() {} },
     db: {

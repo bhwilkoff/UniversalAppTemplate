@@ -593,7 +593,7 @@
         t: token, drive_file_id: fileId, mime: X.baseType(r.mime), kind: r.kind,
         seconds: r.seconds, note: $('[data-note]').value.trim() || null, reply_to: replyTo ? replyTo.id : null
       })).then(function (res) {
-        if (res.error) throw new Error('your video is in your Drive, but the exchange did not take it: ' + res.error.message);
+        if (res.error) throw new Error('your video is in your Drive, but the exchange did not take it: ' + window.UI.problem(res.error));
         return res.data;
       });
     }).then(function (postId) {

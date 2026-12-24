@@ -99,7 +99,7 @@
       rm.setAttribute('aria-label', 'Delete ' + a.name + "'s answer");
       window.UI.confirmStep(rm, { title: 'Delete ' + a.name + "'s answer?", body: 'It is deleted for good.', action: 'Delete answer', run: function () {
         G.within(db.from('time_poll_answers').delete().eq('id', a.id), db).catch(function (e) { return { error: { message: said(e) } }; }).then(function (r) {
-          if (r.error) { $('[data-detail-status]').textContent = 'Not removed: ' + r.error.message; return; }
+          if (r.error) { $('[data-detail-status]').textContent = 'Not removed: ' + window.UI.problem(r.error); return; }
           openPoll();
         });
       } });
@@ -112,9 +112,9 @@
       db.from('time_polls').select('*, cohorts(*)').eq('id', id).maybeSingle(),
       db.from('time_poll_answers').select('id, name, contact, comment, works, if_need_be, created_at, host, invited').eq('poll_id', id).order('created_at')
     ]).then(function (res) {
-      if (res[0].error) return page.fail('The poll could not be loaded: ' + res[0].error.message);
+      if (res[0].error) return page.fail('The poll could not be loaded: ' + window.UI.problem(res[0].error));
       if (!res[0].data) return page.show('missing');
-      if (res[1].error) return page.fail('The answers could not be loaded: ' + res[1].error.message);
+      if (res[1].error) return page.fail('The answers could not be loaded: ' + window.UI.problem(res[1].error));
       var first = !current;
       current = res[0].data;
       answers = res[1].data;
@@ -369,7 +369,7 @@
   });
   $('[data-toggle-open]').addEventListener('click', function () {
     G.within(db.from('time_polls').update({ open: !current.open }).eq('id', id), db).catch(function (e) { return { error: { message: said(e) } }; }).then(function (r) {
-      if (r.error) { $('[data-detail-status]').textContent = 'Nothing changed: ' + r.error.message; return; }
+      if (r.error) { $('[data-detail-status]').textContent = 'Nothing changed: ' + window.UI.problem(r.error); return; }
       openPoll();
     });
   });

@@ -414,7 +414,7 @@
           var q = o.db.from('sessions').update({ discussion_number: made.number }).eq('id', o.row.id);
           if (!replacing) q = q.is('discussion_number', null);
           return q.select('discussion_number').then(function (u) {
-            if (u.error) { b.disabled = false; msg.textContent = 'GitHub made it, but Human Shaped did not keep it: ' + u.error.message + '. It is at ' + made.url + '.'; return; }
+            if (u.error) { b.disabled = false; msg.textContent = 'GitHub made it, but Human Shaped did not keep it: ' + window.UI.problem(u.error) + '. It is at ' + made.url + '.'; return; }
             if (u.data.length) { number = made.number; return step(); }
             return o.db.from('sessions').select('discussion_number').eq('id', o.row.id).maybeSingle().then(function (s) {
               var kept = T.settle(s.data && s.data.discussion_number, made.number);

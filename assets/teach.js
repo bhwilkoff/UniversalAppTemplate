@@ -58,7 +58,7 @@
   // ---- your cohorts ---------------------------------------------------
   function loadList() {
     return db.from('cohort_teachers').select('cohorts(*)').eq('user_id', me.id).then(function (r) {
-      if (r.error) return page.fail('Your cohorts could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('Your cohorts could not be loaded: ' + window.UI.problem(r.error));
       var box = $('[data-cohort-list]');
       box.replaceChildren();
       var cohorts = r.data.map(function (x) { return x.cohorts; }).filter(Boolean)
@@ -84,7 +84,7 @@
   var askForm = $('[data-ask-form]');
   function loadMyRequest() {
     return db.from('teacher_requests').select('*').eq('user_id', me.id).maybeSingle().then(function (r) {
-      if (r.error) return page.fail('Your request to lead could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('Your request to lead could not be loaded: ' + window.UI.problem(r.error));
       myRequest = r.data;
       drawMyRequest();
     });
@@ -124,7 +124,7 @@
       : db.from('teacher_requests').insert(Object.assign({ user_id: me.id }, row)).select().single();
     say('[data-ask-message]', 'Sending…');
     q.then(function (r) {
-      if (r.error) return say('[data-ask-message]', 'It could not be sent: ' + r.error.message);
+      if (r.error) return say('[data-ask-message]', 'It could not be sent: ' + window.UI.problem(r.error));
       myRequest = r.data;
       drawMyRequest();
     });

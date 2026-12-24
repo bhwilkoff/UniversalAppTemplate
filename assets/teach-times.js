@@ -14,7 +14,7 @@
 
   var page = P.start(root, function (db) {
     return db.from('time_polls').select('*, time_poll_answers(count), cohorts(title)').order('created_at', { ascending: false }).then(function (r) {
-      if (r.error) return page.fail('Your polls could not be loaded: ' + r.error.message);
+      if (r.error) return page.fail('Your polls could not be loaded: ' + window.UI.problem(r.error));
       var box = root.querySelector('[data-poll-list]');
       box.replaceChildren();
       if (!r.data.length) box.appendChild(el('p', 'small', 'You have not made a poll yet.'));

@@ -99,8 +99,18 @@
   };
   function privacy(state) { return PRIVACY[state] || null; }
 
+  // Where to go after signing in: a path on this site, or null. Refuses
+  // //other.site, full addresses, and anything that resolves elsewhere.
+  function safeNext(value, origin) {
+    var v = String(value || '');
+    if (v.charAt(0) !== '/' || v.charAt(1) === '/' || v.charAt(1) === '\\') return null;
+    var u;
+    try { u = new URL(v, origin); } catch (e) { return null; }
+    if (u.origin !== origin || u.pathname.slice(0, 2) === '//' || u.pathname === '/account/') return null;
+    return u.pathname + u.search + u.hash;
+  }
   var lib = {
-    privacy: privacy, domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine, inviteHead: inviteHead,
+    safeNext: safeNext, privacy: privacy, domainOf: domainOf, normalizeSuggest: normalizeSuggest, notSuggested: notSuggested, mark: mark, suggestLine: suggestLine, inviteHead: inviteHead,
     facts: facts, offersMerge: offersMerge, wrongSide: wrongSide, sameAccount: sameAccount, inviteUrl: inviteUrl, inviteKey: inviteKey
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

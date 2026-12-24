@@ -35,7 +35,7 @@
       db.from('builder_apps').select('app_repo, app_name, app_url, public').eq('user_id', uid).maybeSingle(),
       db.from('builder_app_hides').select('reason').eq('user_id', uid).maybeSingle()
     ]).then(function (res) {
-      if (res[0].error) return fail('Your app could not be read: ' + res[0].error.message);
+      if (res[0].error) return fail('Your app could not be read: ' + window.UI.problem(res[0].error));
       var row = res[0].data, hide = res[1].error ? null : res[1].data;
       form.elements.repo.value = row ? row.app_repo : '';
       form.elements.name.value = row && row.app_name || '';
@@ -51,10 +51,16 @@
           repo: form.elements.repo.value, name: form.elements.name.value,
           url: form.elements.url.value, public: form.elements.public.checked
         });
-        if (checked.error) { status.textContent = checked.error; return; }
+        if (checked.error) {
+          status.textContent = '';
+          var f = form.elements;
+          if (!f.repo.value.trim()) window.UI.fieldError(f.repo, 'Enter a repository');
+          else window.UI.fieldError(/name under/.test(checked.error) ? f.name : /address where/.test(checked.error) ? f.url : f.repo, checked.error.replace(/\.$/, ''));
+          return;
+        }
         status.textContent = 'Saving…';
         db.from('builder_apps').upsert(Object.assign({ user_id: uid }, checked.row)).select('app_repo, app_name, app_url, public').single().then(function (s) {
-          if (s.error) { status.textContent = 'Not saved: ' + s.error.message + '.'; return; }
+          if (s.error) { status.textContent = 'Not saved: ' + window.UI.problem(s.error) + '.'; return; }
           form.elements.repo.value = s.data.app_repo;
           status.textContent = 'Saved.';
           show(s.data, hide);
@@ -63,7 +69,7 @@
       remove.addEventListener('click', function () {
         status.textContent = 'Taking it off…';
         db.from('builder_apps').delete().eq('user_id', uid).then(function (d) {
-          if (d.error) { status.textContent = 'Not taken off: ' + d.error.message + '.'; return; }
+          if (d.error) { status.textContent = 'Not taken off: ' + window.UI.problem(d.error) + '.'; return; }
           form.reset();
           hide = null;
           show(null, null);

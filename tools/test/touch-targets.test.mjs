@@ -35,6 +35,25 @@ export function rulesOf(text) {
   return out;
 }
 
+// T7 on every page: the three button classes each have a pressed look, and no
+// hover color of theirs applies where nothing can hover.
+export function pressProblems(text) {
+  const rules = rulesOf(text);
+  const out = [];
+  for (const c of ['btn-primary', 'btn-secondary', 'btn-danger']) {
+    if (!rules.some((r) => r.sel.split(',').some((s) => s.trim().startsWith('.' + c + ':active')))) out.push('.' + c + ' has no :active look');
+  }
+  for (const r of rules) {
+    const hovers = r.sel.split(',').map((s) => s.trim()).filter((s) => /^(\.band |\.account )?\.btn-(primary|secondary|danger)[^ ]*:hover/.test(s));
+    if (hovers.length && !/hover:\s*hover/.test(r.media || '') && (r.decls.color || r.decls.background)) out.push(hovers[0] + ' colors on hover without (hover: hover)');
+  }
+  return out;
+}
+test('every site button has a pressed look, and no hover color that sticks', () => {
+  assert.deepEqual(pressProblems(css), []);
+  assert.deepEqual(pressProblems('.btn-primary:hover { color: red; }').length, 4);
+});
+
 // A length in px: px, rem, var() from the tokens, max(), calc(x * n); null when it is not one.
 export function px(v, vars) {
   v = String(v == null ? '' : v).trim();
