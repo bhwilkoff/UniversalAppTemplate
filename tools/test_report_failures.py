@@ -43,11 +43,12 @@ def report(failed, jobs=REAL, passed=(), issues=(), pulls=(), listed=None):
         if path == "repos/o/r":
             return {"default_branch": "main"}
         if "?status=failure" in path:
-            return {"workflow_runs": list(failed)}
+            page = int(path.rsplit("=", 1)[1])
+            return {"workflow_runs": list(failed)[(page - 1) * 100:page * 100]}
         if "?status=success" in path:
             return {"workflow_runs": list(passed)}
-        if "/jobs?" in path:
-            return {"jobs": jobs}
+        if "/jobs?" in path:   # jobs: one list for every run, or a list per run id
+            return {"jobs": jobs[int(path.split("/runs/")[1].split("/")[0])] if isinstance(jobs, dict) else jobs}
         if "/pulls?" in path:
             return [{"number": n} for n in pulls]
         if "/git/ref/tags/" in path:
@@ -85,6 +86,22 @@ class Report(unittest.TestCase):
         self.assertEqual(report([run()], NEVER)[0], [])
         wrote, _ = report([run(run_attempt=2)], NEVER)
         self.assertIn("never started, 2 tries", wrote[0][-1])
+
+    # MEASURES (function): a newer run still being retried does not hide an older real failure
+    # IF RED (3): fix the order of the checks; the issue would close over a broken build
+    # SEEN RED: tools/report_failures.py: `seen.discard(key)` -> `pass`
+    def test_an_untried_run_does_not_hide_an_older_failure(self):
+        newer = run(id=2, created_at="2999-01-01T00:00:00Z")
+        wrote, _ = report([newer, run()], {2: NEVER, 1: REAL})
+        self.assertIn("| failed |", wrote[0][-1])
+
+    # MEASURES (function): a failure past the first hundred is still listed
+    # IF RED (2): fix the paging; a busy week would close the issue over a broken build
+    # SEEN RED: tools/report_failures.py: `if len(rows) < 100:` -> `if True:`
+    def test_every_page_of_failures_is_read(self):
+        noise = [run(id=n, head_branch="old") for n in range(2, 102)]
+        wrote, _ = report(noise + [run()])
+        self.assertIn("| `main` | failed |", wrote[0][-1])
 
     # MEASURES (function): a failure that has since passed is not reported
     # IF RED (2): fix the healed check; the issue would never clear

@@ -58,11 +58,23 @@ def waiting(repo: str, run: dict) -> bool:
     return True
 
 
+def failed_runs(repo: str, since: datetime) -> list[dict]:
+    """Every failed run since then. The API stops at 1,000 results."""
+    runs = []
+    for page in range(1, 11):
+        rows = sweep.gh_json("api", f"repos/{repo}/actions/runs?status=failure&created=%3E%3D{since:%Y-%m-%d}"
+                                    f"&per_page=100&page={page}")["workflow_runs"]
+        runs += rows
+        if len(rows) < 100:
+            break
+    return runs
+
+
 def failing(repo: str) -> list[tuple[dict, str]]:
     """(run, what happened) for the newest failed run of each workflow and branch that still counts."""
     main = sweep.gh_json("api", f"repos/{repo}")["default_branch"]
-    runs = sweep.gh_json("api", f"repos/{repo}/actions/runs?status=failure&per_page=100")["workflow_runs"]
     cutoff = datetime.now(timezone.utc) - timedelta(days=DAYS)
+    runs = failed_runs(repo, cutoff)
     seen, found = set(), []
     for run in sorted(runs, key=lambda r: r["created_at"], reverse=True):
         if sweep.parse_ts(run["created_at"]) < cutoff:
@@ -81,7 +93,8 @@ def failing(repo: str) -> list[tuple[dict, str]]:
         if sweep.never_ran_our_code(repo, run["id"]):
             tries = run.get("run_attempt", 1)
             if tries < 2:
-                continue   # the sweep is about to try it again
+                seen.discard(key)   # no verdict yet: an older failure of this one still counts
+                continue
             found.append((run, f"never started, {tries} tries"))
         else:
             found.append((run, "failed"))
