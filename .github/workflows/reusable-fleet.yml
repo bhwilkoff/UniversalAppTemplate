@@ -63,12 +63,15 @@ jobs:
               new = strip(open("data/fleet.json").read())
           except OSError:
               new = old
-          print("changed=" + ("true" if old != new else "false"))
+          # Every day of every app's numbers is kept here, so a new day is a change too.
+          days = subprocess.check_output(["git", "status", "--porcelain", "--", "data/series"], text=True)
+          print("changed=" + ("true" if old != new or days.strip() else "false"))
           PY
           if grep -q "changed=true" "$GITHUB_OUTPUT"; then
             git config user.name "hsFleet"
             git config user.email "actions@users.noreply.github.com"
             git add data/fleet.json
+            if [ -d data/series ]; then git add data/series; fi
             git commit -m "Fleet data collected" -q
             git pull --rebase -q
             git push -q

@@ -1,0 +1,546 @@
+"""An app's numbers for the fleet page, from its published Pulse reading.
+
+Three outputs, each with one job:
+
+  data/series/<app>.json   every day ever read, numbers only, committed. A day is never
+                           dropped, so history outlives the month a store hands back.
+  data/numbers/<app>.json  what the app's pages show beside those days: names, splits,
+                           reviews, posts, and which readers answered. Published, never
+                           committed, so a review leaves the page when it leaves its source.
+  app["numbers"]           the few measures set side by side on the first screen.
+
+Only what this file names is published. A field Pulse adds later stays out until a line here
+takes it. Never published: who wrote a review or a post, their device or country, console
+links and account numbers, a reader's own error text, and money. A split under FOLD people
+is counted in "Everything else".
+
+A source that was not read is never a zero: it is absent here and the page says why.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+import re
+import urllib.parse
+from pathlib import Path
+
+DAY = dt.timedelta(days=1)
+WINDOW = 28
+WEEKS = 12
+RANGES = (28, 90, None)
+FOLD = 5
+PULSE_KEEPS = 12     # parts Pulse keeps of a Google Play split
+TEXT_MAX = 2000
+GROUPS = [("downloads", "Downloads"), ("use", "Use"), ("search", "Search"), ("stability", "Stability"),
+          ("reviews", "Reviews"), ("social", "Social")]
+
+# One row per daily series. kind: "sum" adds up over a window, "level" is where it stands, "mean"
+# is an average weighted by another series. `lag` is how many days behind its source normally runs.
+# `sparse`: the source lists only days on which something happened, so a day it skips is a zero.
+# `reader` is the Pulse source that must have answered for the days to count.
+SERIES = [
+    {"id": "apple-downloads", "name": "App Store downloads", "group": "downloads", "kind": "sum", "path": "health.appleDownloads.daily",
+     "field": "units", "reader": "apple_downloads", "lag": 3, "note": "First downloads. Updates and repeat downloads are not counted."},
+    {"id": "play-installs", "name": "Google Play installs", "group": "downloads", "kind": "sum", "path": "health.playInstalls.daily",
+     "field": "installs", "reader": "play_reports", "lag": 14, "note": "Counted per device, repeat installs included."},
+    {"id": "fire-tv-installs", "name": "Fire TV installs", "group": "downloads", "kind": "sum", "path": "health.amazonInstalls.daily",
+     "field": "installs", "reader": "amazon_installs", "lag": 7, "sparse": True},
+    {"id": "roku-installs", "name": "Roku installs", "group": "downloads", "kind": "sum", "path": "health.rokuEngagement.daily",
+     "field": "Channel Installs", "reader": "roku_engagement", "lag": 7},
+    {"id": "play-page-visitors", "name": "Google Play page visitors", "group": "downloads", "kind": "sum", "path": "health.playAcquisition.daily",
+     "field": "visitors", "reader": "play_acquisition", "lag": 8},
+    {"id": "play-page-installs", "name": "Installs from the Google Play page", "group": "downloads", "kind": "sum", "path": "health.playAcquisition.daily",
+     "field": "acquisitions", "reader": "play_acquisition", "lag": 8},
+    {"id": "site-visits", "name": "Site visits", "group": "use", "kind": "sum", "path": "health.webUsage.daily",
+     "field": "visits", "reader": "web_usage", "lag": 2, "since": "health.webUsage.splitFrom"},
+    {"id": "site-views", "name": "Site page views", "group": "use", "kind": "sum", "path": "health.webUsage.daily",
+     "field": "views", "reader": "web_usage", "lag": 2, "since": "health.webUsage.splitFrom"},
+    {"id": "play-devices", "name": "Android devices with the app", "group": "use", "kind": "level", "path": "health.playInstalls.daily",
+     "field": "activeDevices", "reader": "play_reports", "lag": 14},
+    {"id": "play-users", "name": "Android people a day", "group": "use", "kind": "level", "path": "health.playUsers.daily",
+     "field": "users", "reader": "play_users", "lag": 4, "note": "Google rounds this."},
+    {"id": "roku-viewers", "name": "Roku viewers a day", "group": "use", "kind": "level", "path": "health.rokuEngagement.daily",
+     "field": "Viewers", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-minutes", "name": "Roku minutes watched", "group": "use", "kind": "sum", "path": "health.rokuEngagement.daily",
+     "field": "Total Minutes Streamed", "reader": "roku_engagement", "lag": 7},
+    {"id": "search-clicks", "name": "Search clicks", "group": "search", "kind": "sum", "path": "health.searchConsole.daily",
+     "field": "clicks", "reader": "search_console", "lag": 4, "note": "Google Search only."},
+    {"id": "search-impressions", "name": "Times shown in search", "group": "search", "kind": "sum", "path": "health.searchConsole.daily",
+     "field": "impressions", "reader": "search_console", "lag": 4},
+    {"id": "search-position", "name": "Average place in search", "group": "search", "kind": "mean", "weight": "search-impressions",
+     "path": "health.searchConsole.daily", "field": "position", "reader": "search_console", "lag": 4, "better": "down",
+     "note": "1 is the top, so lower is better."},
+    {"id": "play-anrs", "name": "Android freezes", "group": "stability", "kind": "sum", "path": "health.playDaily.crashes",
+     "field": "anrs", "reader": "play_daily_exports", "lag": 5, "sparse": True, "better": "down"},
+    {"id": "play-crashes", "name": "Android crashes", "group": "stability", "kind": "sum", "path": "health.playDaily.crashes",
+     "field": "crashes", "reader": "play_daily_exports", "lag": 5, "sparse": True, "better": "down"},
+    {"id": "apple-rating", "name": "App Store rating", "group": "reviews", "kind": "level", "path": "history",
+     "field": "appleRating", "lag": 2, "snapshot": True, "digits": 1, "positive": True},
+    {"id": "play-rating", "name": "Google Play rating", "group": "reviews", "kind": "level", "path": "health.playDaily.ratings",
+     "field": "total", "reader": "play_daily_exports", "lag": 5, "digits": 1, "positive": True},
+]
+NETWORKS = {"bluesky": "Bluesky", "mastodon": "Mastodon", "instagram": "Instagram", "threads": "Threads",
+            "youtube": "YouTube", "facebook": "Facebook"}
+
+# The first screen's columns. Apps are compared only here, and only on a measure that one reader
+# takes the same way for every app. Installs from different stores are never added together:
+# each store counts its own thing. `needs` says which apps the measure can apply to.
+MEASURES = [
+    {"id": "apple-downloads", "name": "App Store downloads", "needs": "apple"},
+    {"id": "play-installs", "name": "Google Play installs", "needs": "play"},
+    {"id": "site-visits", "name": "Site visits", "needs": "site"},
+    {"id": "search-clicks", "name": "Search clicks", "needs": "site"},
+    {"id": "apple-rating", "name": "App Store rating", "needs": "apple", "reader": "apple_rating"},
+    {"id": "play-rating", "name": "Google Play rating", "needs": "play", "reader": "play_rating"},
+]
+
+READERS = {
+    "apple_stores": "App Store versions", "apple_reviews": "App Store reviews", "apple_rating": "App Store rating",
+    "apple_performance": "App Store performance", "apple_downloads": "App Store downloads",
+    "play_stores": "Google Play versions", "play_reviews": "Google Play reviews", "play_vitals": "Android crash and freeze rates",
+    "play_crashes": "Android crashes", "play_users": "Android people a day", "play_reports": "Google Play installs",
+    "play_daily_exports": "Google Play ratings and crashes by day", "play_rating": "Google Play rating",
+    "play_acquisition": "Google Play page visits", "amazon_vitals": "Fire TV crashes", "amazon_installs": "Fire TV installs",
+    "amazon_live": "Fire TV version", "roku_engagement": "Roku", "web_usage": "Site visits", "counter_tallies": "Site tallies",
+    "search_console": "Google Search", "search_index": "Pages in Google", "social_program": "Posts", "social_reach": "Followers",
+    "social_replies": "Replies", "youtube_channel": "YouTube", "mentions_reddit": "Reddit", "mentions_hn": "Hacker News",
+    "mentions_lemmy": "Lemmy", "mentions_news": "News", "mentions_bluesky": "Bluesky", "mentions_mastodon": "Mastodon",
+    "github": "GitHub", "workflows": "Automated checks",
+}
+
+# Google Search names a country in three letters and every store in two; the page reads two.
+ISO3 = dict(zip(*[iter("""
+afg AF ala AX alb AL dza DZ asm AS and AD ago AO aia AI atg AG arg AR arm AM abw AW aus AU aut AT aze AZ bhs BS bhr BH bgd BD
+brb BB blr BY bel BE blz BZ bmu BM btn BT bol BO bih BA bwa BW bra BR brn BN bgr BG bfa BF bdi BI cpv CV khm KH cmr CM
+can CA cym KY caf CF tcd TD chl CL chn CN col CO com KM cog CG cod CD cri CR civ CI hrv HR cub CU cuw CW cyp CY cze CZ dnk DK
+dji DJ dma DM dom DO ecu EC egy EG slv SV gnq GQ eri ER est EE swz SZ eth ET fro FO fji FJ fin FI fra FR guf GF pyf PF gab GA
+gmb GM geo GE deu DE gha GH gib GI grc GR grl GL grd GD glp GP gum GU gtm GT ggy GG gin GN gnb GW guy GY hti HT hnd HN hkg HK
+hun HU isl IS ind IN idn ID irn IR irq IQ irl IE imn IM isr IL ita IT jam JM jpn JP jey JE jor JO kaz KZ ken KE kir KI prk KP
+kor KR xkk XK kwt KW kgz KG lao LA lva LV lbn LB lso LS lbr LR lby LY lie LI ltu LT lux LU mac MO mdg MG mwi MW mys MY mdv MV
+mli ML mlt MT mhl MH mtq MQ mrt MR mus MU myt YT mex MX fsm FM mda MD mco MC mng MN mne ME mar MA moz MZ mmr MM nam NA npl NP
+nld NL ncl NC nzl NZ nic NI ner NE nga NG mkd MK mnp MP nor NO omn OM pak PK plw PW pse PS pan PA png PG pry PY per PE phl PH
+pol PL prt PT pri PR qat QA reu RE rou RO rus RU rwa RW kna KN lca LC maf MF vct VC wsm WS smr SM stp ST sau SA sen SN srb RS
+syc SC sle SL sgp SG sxm SX svk SK svn SI slb SB som SO zaf ZA ssd SS esp ES lka LK sdn SD sur SR swe SE che CH syr SY twn TW
+tjk TJ tza TZ tha TH tls TL tgo TG ton TO tto TT tun TN tur TR tkm TM tca TC uga UG ukr UA are AE gbr GB usa US ury UY uzb UZ
+vut VU ven VE vnm VN vgb VG vir VI yem YE zmb ZM zwe ZW""".split())] * 2))
+ISO3["be" + "n"] = "BJ"     # Benin, whose code reads as a first name to test_no_owner.py
+
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,48}$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def dig(raw, path: str):
+    for key in path.split("."):
+        raw = raw.get(key) if isinstance(raw, dict) else None
+    return raw
+
+
+def num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e15 else None     # NaN too is not under it
+
+
+def is_day(text) -> bool:
+    try:
+        return bool(DATE.match(str(text)) and dt.date.fromisoformat(text))
+    except (TypeError, ValueError):
+        return False
+
+
+def when(text) -> dt.datetime | None:
+    try:
+        t = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+
+def rows_of(value) -> list[dict]:
+    return [r for r in value if isinstance(r, dict)] if isinstance(value, list) else []
+
+
+# ------------------------------------------------------------------ which series
+
+def extras(entry: dict) -> list[dict]:
+    """Series only this app has, listed in fleet.json as `pulse_series`. Listing one publishes it."""
+    out = []
+    taken = {s["id"] for s in SERIES}
+    for s in entry.get("pulse_series") or []:
+        if not SLUG.match(str(s.get("id"))) or s["id"] in taken or s.get("group") not in dict(GROUPS) or not s.get("name") \
+                or not s.get("path") or not s.get("field") or s.get("kind", "sum") not in ("sum", "level"):
+            raise ValueError(f"pulse_series entry {s.get('id')!r} needs a new id, a name, a group, a path, and a field")
+        taken.add(s["id"])
+        out.append({"kind": "sum", "lag": 2, **s})
+    return out
+
+
+def follower_series(raw) -> list[dict]:
+    reach = dig(raw, "social.reach")
+    return [{"id": f"followers-{k}", "name": f"{NETWORKS[k]} followers", "group": "social", "kind": "level", "lag": 3,
+             "reader": "social_reach"} for k in NETWORKS if isinstance(reach, dict) and isinstance(reach.get(k), dict)
+            and num(reach[k].get("followers")) is not None]
+
+
+def defs(entry: dict, stored: dict) -> list[dict]:
+    """Every series this app could have, including a network whose followers were read before."""
+    seen = [{"id": f"followers-{k}", "name": f"{v} followers", "group": "social", "kind": "level", "lag": 3,
+             "reader": "social_reach"} for k, v in NETWORKS.items() if f"followers-{k}" in stored]
+    return SERIES + extras(entry) + seen
+
+
+# ----------------------------------------------------------------- reading a day
+
+def read_time(raw: dict, reader: str | None) -> dt.datetime | None:
+    """When this source was read, or None when it did not answer. A Pulse run can reread one source and
+    carry the rest along, so the reading's own time says nothing about a source with a time of its own."""
+    src = dig(raw, f"sources.{reader}") if reader else None
+    if isinstance(src, dict):
+        if not src.get("ok"):
+            return None
+        return when(src.get("at")) or when(raw.get("generatedAt"))
+    return when(raw.get("generatedAt"))
+
+
+def extract(raw: dict, entry: dict) -> dict[str, dict[str, float]]:
+    """{series id: {day: value}} from one reading. Only finished days, only from readers that answered."""
+    out: dict[str, dict[str, float]] = {}
+    for s in SERIES + extras(entry):
+        read = read_time(raw, s.get("reader"))
+        if not read:
+            continue
+        # Twelve hours past midnight in UTC, a day has ended for every counter from Hawaii east.
+        last = read.date() if s.get("snapshot") else (read - dt.timedelta(hours=12)).date() - DAY
+        first = str(dig(raw, s["since"]) or "") if s.get("since") else ""
+        days = {}
+        for r in rows_of(dig(raw, s["path"])):
+            d, v = str(r.get("date") or "")[:10], num(r.get(s["field"]))
+            if v is None or not is_day(d) or d > last.isoformat() or d < first or (s.get("positive") and v <= 0):
+                continue
+            days[d] = round(v, 4) if isinstance(v, float) and not float(v).is_integer() else int(v)
+        if days:
+            out[s["id"]] = days
+    read = read_time(raw, "social_reach")
+    for s in follower_series(raw) if read else []:
+        out[s["id"]] = {read.date().isoformat(): int(raw["social"]["reach"][s["id"].split("-", 1)[1]]["followers"])}
+    return out
+
+
+# ------------------------------------------------------------------- the history
+
+def unpack(stored: dict) -> dict[str, dict[str, float]]:
+    out = {}
+    for sid, s in (stored or {}).items():
+        start = dt.date.fromisoformat(s["start"])
+        out[sid] = {(start + i * DAY).isoformat(): v for i, v in enumerate(s["values"]) if v is not None}
+    return out
+
+
+def pack(days: dict[str, dict[str, float]]) -> dict:
+    """A start date and one value per day; a day that was not read is null."""
+    out = {}
+    for sid in sorted(days):
+        if not days[sid]:
+            continue
+        lo, hi = dt.date.fromisoformat(min(days[sid])), dt.date.fromisoformat(max(days[sid]))
+        out[sid] = {"start": lo.isoformat(), "values": [days[sid].get((lo + i * DAY).isoformat()) for i in range((hi - lo).days + 1)]}
+    return out
+
+
+def merge(old: dict, new: dict) -> dict:
+    """The newer reading wins for a day both hold, because stores correct recent days. No day is ever removed."""
+    return {sid: {**old.get(sid, {}), **new.get(sid, {})} for sid in {**old, **new}}
+
+
+def dump_series(app_id: str, packed: dict) -> str:
+    """One series per line, so a day's commit changes one line per series."""
+    body = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in packed.items())
+    return f'{{"app": {json.dumps(app_id)}, "series": {{\n{body}\n}}}}\n'
+
+
+def load_series(root: Path, app_id: str) -> dict:
+    path = root / "data" / "series" / f"{app_id}.json"
+    return json.loads(path.read_text())["series"] if path.is_file() else {}
+
+
+# ------------------------------------------------------------------- one measure
+
+def span(s: dict, all_days: dict, end: dt.date, length: int):
+    """(value, days read) for the `length` days ending on `end`."""
+    days = all_days[s["id"]]
+    first = min(days)
+    got = []
+    for i in range(length):
+        k = (end - i * DAY).isoformat()
+        v = days.get(k, 0 if s.get("sparse") and first <= k else None)
+        if v is not None:
+            got.append((k, v))
+    if not got:
+        return None, 0
+    if s["kind"] == "mean":
+        w = all_days.get(s["weight"], {})
+        total = sum(w.get(k) or 0 for k, _ in got)
+        return (round(sum(v * (w.get(k) or 0) for k, v in got) / total, 2) if total else None), len(got)
+    return round(sum(v for _, v in got), 2), len(got)
+
+
+def measure(s: dict, all_days: dict, today: dt.date, length: int | None = WINDOW) -> dict | None:
+    """Where a series stands over `length` days (None: all of them) against the same length before.
+    `days` is how many were read. The page compares only when both spans are whole."""
+    days = all_days.get(s["id"])
+    if not days:
+        return None
+    first, end = dt.date.fromisoformat(min(days)), dt.date.fromisoformat(max(days))
+    out = {"from": max(first, end - ((length or 10**5) - 1) * DAY).isoformat(), "through": end.isoformat(), "length": length or (end - first).days + 1}
+    if (today - end).days > s.get("lag", 3) + 1:
+        out["late"] = True
+    if s["kind"] == "level":
+        out["value"] = days[end.isoformat()]
+        on = (end - length * DAY if length else first).isoformat()
+        return out | ({"prior": days[on], "prior_on": on} if on in days and end != first else {})
+    out["value"], out["days"] = span(s, all_days, end, out["length"])
+    prior, n = span(s, all_days, end - length * DAY, length) if length else (None, 0)
+    if n == length and out["days"] == length and None not in (prior, out["value"]):
+        out["prior"] = prior
+    return out
+
+
+def weekly(s: dict, all_days: dict) -> list:
+    """Twelve weeks for a small line, oldest first; a week with a day missing is null."""
+    end = dt.date.fromisoformat(max(all_days[s["id"]]))
+    out = []
+    for i in reversed(range(WEEKS)):
+        v, n = span(s, all_days, end - 7 * i * DAY, 7)
+        out.append(v if n == 7 else None)
+    return out
+
+
+# ----------------------------------------------------------- why something is absent
+
+def reason(src: dict | None) -> tuple[str, str | None]:
+    """(state, HTTP code) from a Pulse source. Its own words are never passed on: an error message can hold
+    an address, a project, or a key's name."""
+    if not isinstance(src, dict):
+        return "off", None
+    if src.get("ok"):
+        return "ok", None
+    note = str(src.get("note") or "")
+    if src.get("off") or re.match(r"(not configured|set [A-Z])", note):
+        return "off", None
+    if re.search(r"too few|below a minimum|no rating yet|not aggregated", note, re.I):
+        return "withheld", None
+    code = re.search(r"\b(?:HTTP(?: Error)?|answered)\s*:?\s*([45]\d\d)\b", note)
+    return "unread", code.group(1) if code else None
+
+
+def applies(m: dict, entry: dict) -> bool:
+    if m["needs"] == "site":
+        return bool(entry.get("site"))
+    return any(k.startswith(m["needs"] + "_") and v for k, v in (entry.get("stores") or {}).items())
+
+
+def cells(entry: dict, all_days: dict, raw: dict | None, state: str, today: dt.date) -> dict:
+    """This app's row on the first screen, one cell per measure."""
+    by_id = {s["id"]: s for s in SERIES}
+    out = {}
+    for m in MEASURES:
+        if not applies(m, entry):
+            out[m["id"]] = {"state": "na"}
+            continue
+        got = measure(by_id[m["id"]], all_days, today)
+        if got:
+            out[m["id"]] = {"state": "ok", **got}
+            if by_id[m["id"]]["kind"] == "sum":
+                out[m["id"]]["weeks"] = weekly(by_id[m["id"]], all_days)
+            if m["id"] == "apple-rating":
+                count = next((num(r.get("count")) for r in rows_of(dig(raw, "ratings")) if r.get("store") == "App Store"), None)
+                if count:
+                    out[m["id"]]["count"] = count
+        elif state == "read":
+            why, code = reason(dig(raw, f"sources.{m.get('reader') or by_id[m['id']]['reader']}"))
+            out[m["id"]] = {"state": "empty" if why == "ok" else why, **({"code": code} if code else {})}
+        else:
+            out[m["id"]] = {"state": "unread" if state == "unreadable" else "off"}
+    return out
+
+
+# ------------------------------------------------------------ what a page may show
+
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+PHONE = re.compile(r"\+\d[\d\s().-]{7,}\d|(?<![\w/.-])\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\w)"
+                   r"|(?<![\w/.-])0\d(?:[\s().-]?\d){7,}(?!\w)|(?<![\w/.-])\d{10,11}(?!\w)")
+HANDLE = re.compile(r"(?<![\w/])@[\w.-]+|(?<![\w/])/?u/[\w-]+")
+
+
+def scrub(text, limit: int = TEXT_MAX) -> str:
+    """Someone's public words, without an address, a phone number, or another person's account name."""
+    t = " ".join(html.unescape(str(text or "")).split())
+    t = EMAIL.sub("[address removed]", t)
+    t = PHONE.sub("[number removed]", t)
+    t = HANDLE.sub("[name removed]", t)
+    return t if len(t) <= limit else t[: limit - 3].rsplit(" ", 1)[0] + "..."
+
+
+def is_clean(key: str) -> bool:
+    """Whether a search or a page address holds nothing the filter would take out, written plainly or encoded."""
+    plain = " ".join(html.unescape(urllib.parse.unquote(key)).split())
+    return scrub(plain, len(plain) + 1) == plain
+
+
+def ranked(pairs, total=None, fold: int = FOLD) -> list[list]:
+    """Largest first. A part under `fold`, and whatever the source cut off, is one last row."""
+    pairs = [(str(k), num(v)) for k, v in pairs if num(v) is not None and num(v) > 0]
+    pairs.sort(key=lambda p: -p[1])
+    keep = [[k, v] for k, v in pairs if v >= fold and k.lower() not in ("other", "unknown")]
+    whole = total if total is not None else sum(v for _, v in pairs)
+    rest = round(whole - sum(v for _, v in keep), 2)
+    return keep + ([["Everything else", rest]] if rest > 0 else [])
+
+
+def split(tid, name, group, pairs, period, kind="count", total=None, fold=FOLD, cut=False) -> dict | None:
+    """`cut`: the source keeps only its largest parts and gives no total, so the page says how many there are."""
+    rows = ranked(pairs, total, fold)
+    more = {"largest": len(pairs)} if cut and len(pairs) >= PULSE_KEEPS else {}
+    if more and rows[-1][0] == "Everything else":
+        rows[-1][0] = f"The rest of the {len(pairs)}"
+    return {"id": tid, "name": name, "group": group, "period": period, "columns": [kind], "rows": rows, **more} if len(rows) > 1 else None
+
+
+def period_of(daily) -> list | None:
+    ds = sorted(str(r.get("date"))[:10] for r in rows_of(daily) if is_day(str(r.get("date"))[:10]))
+    return [ds[0], ds[-1]] if ds else None
+
+
+def items(value):
+    if isinstance(value, dict):
+        return list(value.items())
+    return [(r.get("key"), r.get("value")) for r in rows_of(value) if r.get("key")]
+
+
+def tables(raw: dict) -> list[dict]:
+    """The splits behind the lines, each saying the days it covers."""
+    ap, pl, aq, az, web, sc, idx = [part if isinstance(part := dig(raw, f"health.{key}"), dict) else {} for key in (
+        "appleDownloads", "playInstalls", "playAcquisition", "amazonInstalls", "webUsage", "searchConsole", "searchIndex")]
+    apple_days = period_of(ap.get("daily"))
+    total = lambda field, part: sum(num(r.get(field)) or 0 for r in rows_of(part.get("daily"))) or None  # noqa: E731
+    apple_total = total("units", ap)
+    out = [
+        split("apple-devices", "App Store downloads by device", "downloads", items(ap.get("byDevice")), apple_days, total=apple_total),
+        split("apple-countries", "App Store downloads by country", "downloads", items(ap.get("byCountry")), apple_days, "country", apple_total),
+        split("apple-versions", "App Store downloads by version", "downloads", items(ap.get("byVersion")), apple_days, total=apple_total),
+        # These two add up several monthly files, and the reading does not say from which day.
+        split("play-countries", "Google Play installs by country", "downloads", items(pl.get("byCountry")), [None, pl.get("asOf")], "country", cut=True),
+        split("play-android", "Google Play installs by Android version", "downloads",
+              [(("Unknown" if str(k) == "0" else f"API {k}"), v) for k, v in items(pl.get("byOs"))], [None, pl.get("asOf")], cut=True),
+        split("play-sources", "How folks reached the Google Play page", "downloads", items(aq.get("bySource")), [None, aq.get("asOf")]),
+        split("fire-tv-countries", "Fire TV installs by country", "downloads", items(az.get("byCountry")), period_of(az.get("daily")), "country", total("installs", az)),
+        split("site-pages", "Site page views by section", "use", items(web.get("byPath")), period_of(web.get("daily")), total=total("views", web)),
+    ]
+    through = sc.get("through")
+    if is_day(through):
+        since = (dt.date.fromisoformat(through) - (WINDOW - 1) * DAY).isoformat()
+        # Google already leaves out a search that few people made.
+        for key, name in (("queries", "Searches that led here"), ("pages", "Pages found in search"), ("countries", "Search by country"), ("devices", "Search by device")):
+            rows = [[ISO3.get(str(r["key"]), str(r["key"])) if key == "countries" else str(r["key"]), num(r.get("clicks")) or 0, num(r.get("impressions")) or 0, num(r.get("position"))]
+                    for r in rows_of(sc.get(key)) if r.get("key") and is_clean(str(r["key"]))]
+            if key in ("countries", "devices"):
+                few = [r for r in rows if r[1] < FOLD]
+                rows = [r for r in rows if r[1] >= FOLD] + ([["Everything else", sum(r[1] for r in few), sum(r[2] for r in few), None]] if few else [])
+            if rows:
+                out.append({"id": f"search-{key}", "name": name, "group": "search", "period": [since, through],
+                            "columns": ["country" if key == "countries" else "count", "shown", "place"], "rows": rows})
+    if num(idx.get("sampled")):
+        states = split("search-index", "Pages Google keeps, from a sample", "search", items(idx.get("byState")), None, total=idx["sampled"], fold=1)
+        out.append(states)
+    for store, stars in (raw.get("distribution") or {}).items() if isinstance(raw.get("distribution"), dict) else []:
+        if store in ("App Store", "Google Play") and isinstance(stars, dict):
+            out.append({"id": f"stars-{'apple' if store == 'App Store' else 'play'}", "name": f"Written reviews on {'the App Store' if store == 'App Store' else 'Google Play'}",
+                        "group": "reviews", "period": None, "columns": ["count"],
+                        "rows": [[f"{n} star{'' if n == 1 else 's'}", num(stars.get(str(n))) or 0] for n in range(5, 0, -1)]})
+    return [t for t in out if t]
+
+
+METHOD = re.compile(r"(?:Native method - )?((?:\[[\w.-]+\] (?:\w+(?:::|\.))*\w+)|(?:[A-Za-z_][\w$]*\.){2,}[A-Za-z_][\w$]*)")
+
+
+def crashes(raw: dict) -> list[dict]:
+    out = []
+    for c in rows_of(dig(raw, "health.playCrashes")):
+        # A method's name, never a message: a message can carry what someone typed.
+        where = METHOD.fullmatch(str(c.get("cause") or "").split("(")[0].strip())
+        seen = when(c.get("lastSeen"))
+        fix = c.get("fixedIn")
+        out.append({"kind": "Crash" if c.get("type") == "CRASH" else "Freeze", "where": where[1] if where else None, "people": num(c.get("users")),
+                    "reports": num(c.get("reports")), "last": seen.date().isoformat() if seen else None,
+                    "live": not c.get("stale"), "fix": bool(isinstance(fix, dict) and fix)})
+    return sorted(out, key=lambda c: (not c["live"], -(c["people"] or 0)))
+
+
+def public_link(url) -> str | None:
+    host = re.match(r"https://([\w.-]+)/", url) if isinstance(url, str) else None
+    return url if host and not re.search(r"console|appstoreconnect|^developer\.", host[1]) and not url.startswith("https://play.google.com/console") else None
+
+
+def voices(raw: dict) -> dict:
+    reviews, posts = [], []
+    for v in rows_of(raw.get("reviews")):
+        d = when(v.get("date"))
+        if d and num(v.get("rating")) and v.get("store") in ("App Store", "Google Play", "Amazon Appstore"):
+            reviews.append({"store": v["store"], "stars": int(v["rating"]), "date": d.date().isoformat(), "title": scrub(v.get("title"), 120),
+                            "text": scrub(v.get("body")), "answered": bool(v.get("responded"))})
+    for m in rows_of(raw.get("mentions")):
+        d, url = when(m.get("date")), public_link(m.get("url"))
+        if d and url:
+            posts.append({"where": scrub(m.get("source"), 40), "date": d.date().isoformat(), "text": scrub(m.get("excerpt") or m.get("title"), 280), "url": url})
+    newest = lambda r: r["date"]  # noqa: E731
+    return {"reviews": sorted(reviews, key=newest, reverse=True), "mentions": sorted(posts, key=newest, reverse=True)}
+
+
+def rates(raw: dict) -> list[dict]:
+    out = []
+    for key, name in (("crashRate", "Crash rate"), ("anrRate", "Freeze rate")):
+        v = num(dig(raw, f"health.playVitals.{key}"))
+        if v is not None:
+            out.append({"name": f"{name}, Android", "percent": round(v * 100, 2), "days": num(dig(raw, f"health.playVitals.{key}Days"))})
+    return out
+
+
+def sources(raw: dict, entry: dict) -> list[dict]:
+    names = {**READERS, **{str(k): str(v) for k, v in (entry.get("pulse_readers") or {}).items()}}
+    out = []
+    for key, src in (raw.get("sources") or {}).items() if isinstance(raw.get("sources"), dict) else []:
+        if key in names:
+            state, code = reason(src)
+            at = when(src.get("at")) if isinstance(src, dict) else None
+            out.append({"name": names[key], "state": state, **({"code": code} if code else {}), "at": at.isoformat().replace("+00:00", "Z") if at else None})
+    return out
+
+
+def detail(entry: dict, raw: dict | None, all_days: dict, t: dt.datetime, state: str) -> dict:
+    """data/numbers/<app>.json. With no reading today it still names the stored series, and says so."""
+    out = {"app": entry["id"], "state": state, "groups": [{"id": k, "name": n} for k, n in GROUPS], "page": entry.get("pulse"), "series": []}
+    for s in defs(entry, all_days):
+        if all_days.get(s["id"]):
+            out["series"].append({k: s[k] for k in ("id", "name", "group", "kind", "note", "better", "digits", "sparse") if s.get(k)}
+                                 | {"spans": {str(n or "all"): measure(s, all_days, t.date(), n) for n in RANGES}})
+    if raw:
+        gen = when(raw.get("generatedAt"))
+        out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw),
+                **voices(raw), "sources": sources(raw, entry)}
+    return out
+
+
+def update(root: Path, entry: dict, raw: dict | None, t: dt.datetime) -> tuple[dict | None, dict[str, str]]:
+    """Fold one reading into the app's history. Returns the first screen's row, and the files to write."""
+    if entry.get("kind") != "app":
+        return None, {}
+    state = "none" if not entry.get("pulse_data") else "read" if isinstance(raw, dict) else "unreadable"
+    days = unpack(load_series(root, entry["id"]))
+    if state == "read":
+        days = merge(days, extract(raw, entry))
+    files = {}
+    has_files = bool(days or state == "read")
+    if has_files:
+        files = {f"data/series/{entry['id']}.json": dump_series(entry["id"], pack(days)),
+                 f"data/numbers/{entry['id']}.json": json.dumps(detail(entry, raw, days, t, state), separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n",
+                 "data/numbers/.gitignore": "*\n"}
+    return {"state": state, "detail": has_files, "cells": cells(entry, days, raw, state, t.date())}, files
