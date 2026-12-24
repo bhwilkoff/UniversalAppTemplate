@@ -93,7 +93,8 @@ function linePath(points, x, y) {
 function groupsOf(doc) {
   const t = doc.tables || [];
   const has = (g) => doc.series.some((s) => s.group === g) || t.some((x) => x.group === g)
-    || (g === "stability" && ((doc.crashes || []).length || (doc.rates || []).length)) || (g === "reviews" && (doc.reviews || []).length) || (g === "social" && (doc.mentions || []).length);
+    || (g === "stability" && ((doc.crashes || []).length || (doc.rates || []).length || (doc.figures || []).length)) || (g === "reviews" && ["reviews", "asks", "loves"].some((k) => (doc[k] || []).length))
+    || (g === "social" && ["mentions", "posts", "issues"].some((k) => (doc[k] || []).length));
   return [...doc.groups.filter((g) => has(g.id)), ...((doc.sources || []).length ? [{ id: "sources", name: "Sources" }] : [])];
 }
 
@@ -253,6 +254,34 @@ function numbersPage({ h, svgEl, link }) {
   const mentionList = (list) => (list.length ? h("section", {}, h("h2", { text: "Said elsewhere" }), long(list, (m) => h("li", {},
     h("p", { text: m.text }), h("span", { class: "nsub block" }, link(m.url, m.where), `, ${dayName(m.date, true)}`)))) : null);
 
+  const counted = (p) => [["likes", "like", "likes"], ["reposts", "repost", "reposts"], ["replies", "reply", "replies"], ["views", "view", "views"]]
+    .filter(([k]) => p[k]).map(([k, one, many]) => `, ${plural(p[k], one, many)}`).join("");
+
+  const postList = (list) => (list.length ? h("section", {}, h("h2", { text: "What we posted" }), long(list, (p) => h("li", {},
+    h("p", { text: p.text }), h("span", { class: "nsub block" }, link(p.url, p.where), `, ${dayName(p.date, true)}${counted(p)}`)))) : null);
+
+  const saidList = (title, list) => (list.length ? h("section", {}, h("h2", { text: title }), long(list, (r) => h("li", {},
+    h("p", { text: r.text }), h("span", { class: "nsub block", text: `${r.where}, ${dayName(r.date, true)}` })))) : null);
+
+  const issueList = (list) => (list.length ? h("section", {}, h("h2", { text: "Open issues" }), long(list, (i) => h("li", {}, link(i.url, i.text)))) : null);
+
+  const figureList = (list) => (list.length ? h("ul", { class: "nlist" }, list.map((f) => h("li", {}, h("strong", { text: `${Number(f.value).toLocaleString("en-US", { maximumFractionDigits: 3 })}${f.unit}` }), ` ${f.name}`))) : null);
+
+  const notIndexed = (list) => (list.length ? h("section", {}, h("h2", { text: "Not in Google yet" }), long(list, (r) => h("li", {}, link(r.url, r.url.replace(/^https:\/\/[^/]+/, "") || "/"), h("span", { class: "nsub block", text: r.text })))) : null);
+
+  /* Pulse's two lists, at the top of an app's page. What needs attention came with the fleet's own data. */
+  function signals(app) {
+    const el = h("div", { class: "nsignals" });
+    if (!app.numbers || !app.numbers.detail) return el;
+    const needs = (app.pulse_data && app.pulse_data.needs) || [];
+    const draw = (well, asks = []) => el.replaceChildren(...[["Needs attention", [...needs.map((n) => n.text), ...asks]], ["Going well", well]].filter(([, l]) => l.length)
+      .map(([title, l]) => h("section", {}, h("h2", { text: title }), h("ul", { class: "nlist" }, l.map((text) => h("li", { text }))))));
+    draw([]);
+    // What folks asked for comes from the published file, never data/fleet.json, so a deleted review is not kept.
+    load(app.id).then(({ doc }) => draw(doc.well || [], [...(doc.fell || []), ...(doc.asks || []).slice(0, 3).map((a) => `Asked for: ${a.text}`)])).catch(() => {});
+    return el;
+  }
+
   function sourceList(doc, when) {
     const order = { unread: 0, withheld: 1, ok: 2, off: 3 };
     return h("table", { class: "nrows" }, h("tbody", {}, [...doc.sources].sort((a, b) => order[a.state] - order[b.state]).map((s) => h("tr", {}, h("th", { scope: "row", text: s.name }),
@@ -321,10 +350,13 @@ function numbersPage({ h, svgEl, link }) {
       if (!group) { el.replaceChildren(h("p", { class: "muted", text: "Nothing here yet." })); return; }
       el.replaceChildren(...[h("h2", { text: group.name }), old,
         part === "stability" && (doc.rates || []).length ? h("ul", { class: "nlist" }, doc.rates.map((r) => h("li", {}, h("strong", { text: `${figure(r.percent, 2)}%` }), ` ${r.name}${r.days ? `, over ${r.days} days` : ""}`))) : null,
+        part === "stability" ? figureList(doc.figures || []) : null,
         list.length ? rangePicker(redraw) : null,
         list.length ? h("div", { class: "nblocks" }, list.map((s) => block(app, s, series[s.id]))) : null,
         splits.length ? h("div", { class: "nsplits" }, splits.map(table)) : null,
-        part === "stability" ? crashList(doc.crashes || []) : part === "reviews" ? reviewList(doc.reviews || []) : part === "social" ? mentionList(doc.mentions || []) : null].filter(Boolean));
+        part === "stability" ? crashList(doc.crashes || []) : part === "search" ? notIndexed(doc.not_indexed || []) : null,
+        ...(part === "reviews" ? [saidList("What folks asked for", doc.asks || []), saidList("Praise", doc.loves || []), reviewList(doc.reviews || [])] : []),
+        ...(part === "social" ? [mentionList(doc.mentions || []), postList(doc.posts || []), issueList(doc.issues || [])] : [])].filter(Boolean));
     };
     load(app.id).then((got) => {
       try { draw(got); } catch (e) { console.error(e); el.replaceChildren(h("div", { class: "banner err", text: "A bug in numbers.js, not a data problem." })); }
@@ -332,7 +364,7 @@ function numbersPage({ h, svgEl, link }) {
     return el;
   }
 
-  return { fleetNumbers, nav, tiles, page };
+  return { fleetNumbers, nav, tiles, signals, page };
 }
 
 if (typeof module !== "undefined") module.exports = { changeWords, spanWords, cellWords, numbersTable, pointsOf, roundTop, linePath, groupsOf };

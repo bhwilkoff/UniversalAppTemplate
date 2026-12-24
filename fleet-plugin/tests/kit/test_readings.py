@@ -1,6 +1,7 @@
 """An app's numbers on the fleet page: what is kept, what is compared, and what is never published."""
 import datetime as dt
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -122,6 +123,57 @@ class Readings(unittest.TestCase):
         row, files = readings.update(Path("/nowhere"), entry, None, NOW)
         self.assertEqual(files, {})
         self.assertEqual((row["cells"]["apple-downloads"]["state"], row["cells"]["site-visits"]["state"]), ("off", "na"))
+
+
+class Depth(unittest.TestCase):
+    # MEASURES (function): every part the collector writes is drawn or left out for a stated reason
+    # IF RED (2): hold the merge; a new part of Pulse would be missing from the page without anyone deciding it
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"health.issues", "health.tallies",` -> `"health.issues",`
+    def test_every_part_of_a_reading_is_accounted_for(self):
+        source = (Path(__file__).resolve().parents[3] / "tools" / "pulse_collect.py").read_text()
+        health = set(re.findall(r'state\["health"\]\["(\w+)"\]', source))
+        top = set(re.findall(r'"(\w+)": (?:\[\]|\{\})', source.split("def blank():")[1].split("\n\n")[0])) - {"health"}
+        named = readings.PUBLISHED | set(readings.LEFT_OUT)
+        self.assertGreater(len(health), 15)
+        self.assertEqual(sorted(({f"health.{k}" for k in health} | top) - named), [])
+
+    # MEASURES (feature): a tally, our posts, and what folks asked for reach the page, without a deleted post or a name
+    # IF RED (3): stop the release; the page would lose a number or publish who wrote something
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `and p.get("live") is not False` -> ``
+    def test_tallies_posts_and_requests(self):
+        raw = reading(days("2026-06-01", [5] * 28),
+                      social={"posts": [{"at": "2026-06-20T00:00:00Z", "platform": "bluesky", "title": "Here", "url": "https://bsky.app/p/1", "likes": 2},
+                                        {"at": "2026-06-21T00:00:00Z", "platform": "bluesky", "title": "Gone", "url": "https://bsky.app/p/2", "live": False}]},
+                      asks=[{"who": "Pat Q Reviewer", "where": "App Store", "date": "2026-06-20", "text": "Please add subtitles"}])
+        raw["health"]["tallies"] = {"rooms": {"label": "Rooms", "kinds": ["room"], "daily": [{"date": "2026-06-20", "room": 3}]}}
+        raw["sources"]["counter_tallies"] = {"ok": True, "at": "2026-06-30T17:00:00Z"}
+        _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
+        doc = json.loads(files["data/numbers/a.json"])
+        self.assertEqual([s["name"] for s in doc["series"] if s["id"] == "tally-rooms-room"], ["Rooms: room"])
+        self.assertEqual([p["text"] for p in doc["posts"]], ["Here"])
+        self.assertEqual(doc["asks"], [{"where": "App Store", "date": "2026-06-20", "text": "Please add subtitles"}])
+        self.assertNotIn("Pat Q", files["data/numbers/a.json"])
+
+    # MEASURES (function): an app or a first screen over its size limit is reported
+    # IF RED (1): fix before the next merge; the page would grow slow on a phone with nobody told
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `if n > APP_LIMIT` -> `if n > APP_LIMIT * 100`
+    def test_a_page_over_its_size_is_reported(self):
+        import random
+        noise = "".join(random.Random(1).choices("abcdefghijklmnopqrstuvwxyz0123456789", k=400_000))
+        got = readings.too_big("{}", {"data/numbers/a.json": noise}, page=Path("/nowhere"))
+        self.assertEqual([(e["app"], e["source"]) for e in got], [("a", "page size")])
+        self.assertEqual(readings.too_big("{}", {"data/numbers/a.json": "{}"}, page=Path("/nowhere")), [])
+
+
+class Committed(unittest.TestCase):
+    # MEASURES (feature): no review's words reach data/fleet.json, which is committed
+    # IF RED (1): hold the merge; a deleted review would stay in the repository's history
+    # SEEN RED: fleet-plugin/kit/tools/collect.py: `"responded": bool(v.get("responded"))}` -> `"responded": bool(v.get("responded")), "text": v.get("body")}`
+    def test_the_committed_summary_has_no_review_words(self):
+        import collect
+        got = collect.summarize_pulse({"reviews": [{"store": "App Store", "rating": 1, "date": "2026-06-30", "body": "Words a person wrote"}]}, None, NOW)
+        self.assertEqual([n["rule"] for n in got["needs"]], ["review-low"])
+        self.assertNotIn("Words a person", json.dumps(got))
 
 
 if __name__ == "__main__":

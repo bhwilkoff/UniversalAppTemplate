@@ -19,6 +19,7 @@ A source that was not read is never a zero: it is absent here and the page says 
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import html
 import json
 import re
@@ -32,6 +33,8 @@ RANGES = (28, 90, None)
 FOLD = 5
 PULSE_KEEPS = 12     # parts Pulse keeps of a Google Play split
 TEXT_MAX = 2000
+POSTS_MAX = 60
+FRESH_DAYS = 14
 GROUPS = [("downloads", "Downloads"), ("use", "Use"), ("search", "Search"), ("stability", "Stability"),
           ("reviews", "Reviews"), ("social", "Social")]
 
@@ -48,6 +51,10 @@ SERIES = [
      "field": "installs", "reader": "amazon_installs", "lag": 7, "sparse": True},
     {"id": "roku-installs", "name": "Roku installs", "group": "downloads", "kind": "sum", "path": "health.rokuEngagement.daily",
      "field": "Channel Installs", "reader": "roku_engagement", "lag": 7},
+    {"id": "play-uninstalls", "name": "Google Play uninstalls", "group": "use", "kind": "sum", "path": "health.playInstalls.daily",
+     "field": "uninstalls", "reader": "play_reports", "lag": 14, "better": "down"},
+    {"id": "roku-uninstalls", "name": "Roku uninstalls", "group": "use", "kind": "sum", "path": "health.rokuEngagement.daily",
+     "field": "Channel Uninstalls", "reader": "roku_engagement", "lag": 7, "better": "down"},
     {"id": "play-page-visitors", "name": "Google Play page visitors", "group": "downloads", "kind": "sum", "path": "health.playAcquisition.daily",
      "field": "visitors", "reader": "play_acquisition", "lag": 8},
     {"id": "play-page-installs", "name": "Installs from the Google Play page", "group": "downloads", "kind": "sum", "path": "health.playAcquisition.daily",
@@ -64,6 +71,18 @@ SERIES = [
      "field": "Viewers", "reader": "roku_engagement", "lag": 7},
     {"id": "roku-minutes", "name": "Roku minutes watched", "group": "use", "kind": "sum", "path": "health.rokuEngagement.daily",
      "field": "Total Minutes Streamed", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-visitors", "name": "Roku visitors a day", "group": "use", "kind": "level", "path": "health.rokuEngagement.byReport.App Engagement.daily",
+     "field": "Visitors", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-visits", "name": "Roku visits", "group": "use", "kind": "sum", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Visits", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-streams", "name": "Roku streams", "group": "use", "kind": "sum", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Streams", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-hours", "name": "Roku hours streamed", "group": "use", "kind": "sum", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Total Hours Streamed", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-stream-length", "name": "Roku minutes in an average stream", "group": "use", "kind": "level", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Average Stream Duration (Minutes)", "reader": "roku_engagement", "lag": 7, "digits": 1},
+    {"id": "roku-rebuffers", "name": "Roku rebuffers per hour streamed", "group": "stability", "kind": "level", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Rebuffers per Streaming Hour", "reader": "roku_engagement", "lag": 7, "digits": 2, "better": "down"},
     {"id": "search-clicks", "name": "Search clicks", "group": "search", "kind": "sum", "path": "health.searchConsole.daily",
      "field": "clicks", "reader": "search_console", "lag": 4, "note": "Google Search only."},
     {"id": "search-impressions", "name": "Times shown in search", "group": "search", "kind": "sum", "path": "health.searchConsole.daily",
@@ -75,6 +94,12 @@ SERIES = [
      "field": "anrs", "reader": "play_daily_exports", "lag": 5, "sparse": True, "better": "down"},
     {"id": "play-crashes", "name": "Android crashes", "group": "stability", "kind": "sum", "path": "health.playDaily.crashes",
      "field": "crashes", "reader": "play_daily_exports", "lag": 5, "sparse": True, "better": "down"},
+    {"id": "roku-crashes", "name": "Roku crashes", "group": "stability", "kind": "sum", "path": "health.rokuEngagement.daily",
+     "field": "Total Count of Crashes", "reader": "roku_engagement", "lag": 7, "better": "down"},
+    {"id": "roku-crash-devices", "name": "Roku devices with a crash, by day", "group": "stability", "kind": "sum", "path": "health.rokuEngagement.daily",
+     "field": "Total Count of Devices with Crashes", "reader": "roku_engagement", "lag": 7, "better": "down"},
+    {"id": "roku-errors", "name": "Roku errors", "group": "stability", "kind": "sum", "path": "health.rokuEngagement.daily",
+     "field": "Error Count", "reader": "roku_engagement", "lag": 7, "better": "down"},
     {"id": "apple-rating", "name": "App Store rating", "group": "reviews", "kind": "level", "path": "history",
      "field": "appleRating", "lag": 2, "snapshot": True, "digits": 1, "positive": True},
     {"id": "play-rating", "name": "Google Play rating", "group": "reviews", "kind": "level", "path": "health.playDaily.ratings",
@@ -159,6 +184,28 @@ def rows_of(value) -> list[dict]:
     return [r for r in value if isinstance(r, dict)] if isinstance(value, list) else []
 
 
+# Every part of a Pulse reading is either drawn from here or left out for a stated reason. A test holds
+# the collector to this, so a new part cannot go unnoticed.
+PUBLISHED = {"stores", "ratings", "reviews", "mentions", "distribution", "social", "github", "asks", "loves", "sources", "history",
+             "generatedAt",
+             "health.appleDownloads", "health.playInstalls", "health.playAcquisition", "health.amazonInstalls", "health.webUsage",
+             "health.webTitles", "health.searchConsole", "health.searchIndex", "health.playDaily", "health.playUsers", "health.playVitals",
+             "health.playCrashes", "health.rokuEngagement", "health.applePerf", "health.catalog", "health.issues", "health.tallies",
+             # an app's own parts, drawn as the series its fleet.json lists under `pulse_series`
+             "health.together", "health.feeds"}
+LEFT_OUT = {
+    "stale": "each number says as of which day it is",
+    "app": "the fleet names each app itself",
+    "repoVersion": "the fleet reads versions from the repository", "repoBuild": "the fleet reads versions from the repository", "_": "a note",
+    "health.playVitalsNote": "Sources says Too few to show",
+    "health.playLiveBuild": "used to read crashes, and the fleet shows live versions",
+    "health.playListing": "typed in by hand once, and stale",
+    "health.amazonLive": "the fleet shows live versions",
+    "health.amazonVitals": "Amazon publishes no figures in the reading",
+    "health.workflows": "the fleet page reports failing runs itself",
+    "health.cloudUsage": "quota use",
+}
+
 # ------------------------------------------------------------------ which series
 
 def extras(entry: dict) -> list[dict]:
@@ -181,11 +228,35 @@ def follower_series(raw) -> list[dict]:
             and num(reach[k].get("followers")) is not None]
 
 
-def defs(entry: dict, stored: dict) -> list[dict]:
+def slug(text) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:30]
+
+
+def tally_series(raw, stored: dict | None = None) -> list[dict]:
+    """One series for each kind a tally counts (health.tallies), with no line in the manifest. A tally read
+    before and missing today keeps its series under a plain name."""
+    out = {}
+    tallies = dig(raw, "health.tallies")
+    for name, t in tallies.items() if isinstance(tallies, dict) else []:
+        for kind in (t.get("kinds") or []) if isinstance(t, dict) else []:
+            sid = f"tally-{slug(name)}-{slug(kind)}"
+            out[sid] = {"id": sid, "name": f"{scrub(t.get('label') or name, 60)}: {scrub(kind, 30)}", "group": "use", "kind": "sum", "lag": 2, "sparse": True,
+                        "reader": "counter_tallies", "path": f"health.tallies.{name}.daily", "field": kind}
+    for sid in stored or {}:
+        if sid.startswith("tally-") and sid not in out:
+            out[sid] = {"id": sid, "name": sid[6:].replace("-", " ").capitalize(), "group": "use", "kind": "sum", "lag": 2, "sparse": True, "reader": "counter_tallies"}
+    return list(out.values())
+
+
+STARS = {"id": "github-stars", "name": "GitHub stars", "group": "social", "kind": "level", "lag": 3, "reader": "github"}
+
+
+def defs(entry: dict, stored: dict, raw: dict | None = None) -> list[dict]:
     """Every series this app could have, including a network whose followers were read before."""
     seen = [{"id": f"followers-{k}", "name": f"{v} followers", "group": "social", "kind": "level", "lag": 3,
              "reader": "social_reach"} for k, v in NETWORKS.items() if f"followers-{k}" in stored]
-    return SERIES + extras(entry) + seen
+    stars = [STARS] if STARS["id"] in stored else []
+    return SERIES + extras(entry) + tally_series(raw, stored) + stars + seen
 
 
 # ----------------------------------------------------------------- reading a day
@@ -204,7 +275,7 @@ def read_time(raw: dict, reader: str | None) -> dt.datetime | None:
 def extract(raw: dict, entry: dict) -> dict[str, dict[str, float]]:
     """{series id: {day: value}} from one reading. Only finished days, only from readers that answered."""
     out: dict[str, dict[str, float]] = {}
-    for s in SERIES + extras(entry):
+    for s in SERIES + extras(entry) + tally_series(raw):
         read = read_time(raw, s.get("reader"))
         if not read:
             continue
@@ -219,6 +290,9 @@ def extract(raw: dict, entry: dict) -> dict[str, dict[str, float]]:
             days[d] = round(v, 4) if isinstance(v, float) and not float(v).is_integer() else int(v)
         if days:
             out[s["id"]] = days
+    read = read_time(raw, "github")
+    if read and num(dig(raw, "github.stars")) is not None:
+        out[STARS["id"]] = {read.date().isoformat(): int(raw["github"]["stars"])}
     read = read_time(raw, "social_reach")
     for s in follower_series(raw) if read else []:
         out[s["id"]] = {read.date().isoformat(): int(raw["social"]["reach"][s["id"].split("-", 1)[1]]["followers"])}
@@ -435,6 +509,51 @@ def tables(raw: dict) -> list[dict]:
         split("fire-tv-countries", "Fire TV installs by country", "downloads", items(az.get("byCountry")), period_of(az.get("daily")), "country", total("installs", az)),
         split("site-pages", "Site page views by section", "use", items(web.get("byPath")), period_of(web.get("daily")), total=total("views", web)),
     ]
+    users, titles, catalog = [part if isinstance(part := dig(raw, f"health.{key}"), dict) else {} for key in ("playUsers", "webTitles", "catalog")]
+    window = str(users.get("window") or "").split("..")
+    window = window if len(window) == 2 and all(map(is_day, window)) else None
+    by = users.get("byDimension") if isinstance(users.get("byDimension"), dict) else {}
+    # Play gives each day's users, so a part's sum counts one person once a day: a day's average is shown,
+    # and the fold is on that average.
+    spanned = (dt.date.fromisoformat(window[1]) - dt.date.fromisoformat(window[0])).days + 1 if window else 0
+    seen_days = len(rows_of(users.get("daily"))) or spanned
+    for key, name, kind in (("deviceBrand", "device maker", "count"), ("apiLevel", "Android version", "count"),
+                            ("deviceType", "kind of device", "count"), ("versionCode", "app build", "count"),
+                            ("deviceRamBucket", "memory", "count"), ("deviceModel", "device model", "count"),
+                            ("countryCode", "country", "country")):
+        pairs = [(f"API {k}" if key == "apiLevel" else f"Build {k}" if key == "versionCode" else f"{k} MB" if key == "deviceRamBucket"
+                  else str(k).replace("_", " ").title() if key == "deviceType" else k, round(n / seen_days, 1))
+                 for k, v in items(by.get(key)) if seen_days and (n := num(v)) is not None]
+        out.append(split(f"users-{key.lower()}", f"Android people a day by {name}", "use", pairs, window, kind))
+    for field, tid, name in (("byDevice", "play-models", "Google Play installs by device model"),
+                             ("byVersion", "play-builds", "Google Play installs by app build"),
+                             ("byLanguage", "play-languages", "Google Play installs by language")):
+        out.append(split(tid, name, "downloads", items(pl.get(field)), [None, pl.get("asOf")], cut=True))
+    per_device = ap.get("perDevice") if isinstance(ap.get("perDevice"), dict) else {}
+    for device, part in per_device.items():
+        if isinstance(part, dict):
+            for field, word, kind in (("byCountry", "country", "country"), ("byVersion", "version", "count")):
+                out.append(split(f"apple-{slug(device)}-{word}", f"{scrub(device, 20)} downloads by {word}", "downloads", items(part.get(field)), apple_days, kind,
+                                 num(part.get("units"))))
+    seen = dig(raw, "health.rokuEngagement.byReport")
+    models: dict[str, float] = {}
+    for r in rows_of(dig(seen if isinstance(seen, dict) else {}, "Viewership Summary.tables.viewership_details")):
+        visits = str(r.get("Visits") or "").replace(",", "")
+        if r.get("Roku Model") and visits.isdigit():
+            models[str(r["Roku Model"])] = models.get(str(r["Roku Model"]), 0) + int(visits)
+    # The collector keeps 40 rows of each Roku table, so a full one is the largest part, not the whole.
+    out.append(split("roku-models", "Roku visits by model", "use", list(models.items()), None,
+                     cut=len(rows_of(dig(seen if isinstance(seen, dict) else {}, "Viewership Summary.tables.viewership_details"))) >= 40))
+    since_titles = str(titles.get("since") or "")[:10]
+    for key, tid, name in (("topPlayed", "titles-played", "Played most on the website"), ("topOpened", "titles-opened", "Opened most on the website")):
+        # A name is the app's own to give: a row without one is an internal id and is left out.
+        rows = [[scrub(r["name"], 100), num(r.get("count"))] for r in rows_of(titles.get(key)) if r.get("name") and (num(r.get("count")) or 0) >= FOLD]
+        if rows:
+            out.append({"id": tid, "name": name, "group": "use", "period": [since_titles, None] if is_day(since_titles) else None, "columns": ["count"], "rows": rows})
+    kept = [[label, num(catalog.get(key))] for key, label in (("items", "Titles"), ("playable", "Playable"), ("professionalArt", "With professional art"),
+                                                           ("withBif", "With preview frames")) if num(catalog.get(key)) is not None]
+    if kept:
+        out.append({"id": "catalog", "name": "The catalog", "group": "use", "period": None, "columns": ["count"], "rows": kept})
     through = sc.get("through")
     if is_day(through):
         since = (dt.date.fromisoformat(through) - (WINDOW - 1) * DAY).isoformat()
@@ -495,6 +614,90 @@ def voices(raw: dict) -> dict:
     return {"reviews": sorted(reviews, key=newest, reverse=True), "mentions": sorted(posts, key=newest, reverse=True)}
 
 
+def posts(raw: dict) -> list[dict]:
+    """What we posted, newest first, with what each network measured. A post since deleted is left out."""
+    out = []
+    for p in rows_of(dig(raw, "social.posts")):
+        d, url = when(p.get("at")), public_link(p.get("url"))
+        if d and url and p.get("live") is not False:
+            out.append({"where": NETWORKS.get(p.get("platform"), scrub(p.get("platform"), 20)), "date": d.date().isoformat(), "text": scrub(p.get("title"), 200),
+                        "url": url, **{k: num(p.get(k)) for k in ("likes", "reposts", "replies", "views") if num(p.get(k)) is not None}})
+    return sorted(out, key=lambda r: r["date"], reverse=True)[:POSTS_MAX]
+
+
+def not_indexed(raw: dict) -> list[dict]:
+    """Sampled pages Google has not indexed, each with what Google says about it. Faults come first."""
+    return [{"text": scrub(r.get("state"), 80), "url": url} for r in rows_of(dig(raw, "health.searchIndex.faults")) + rows_of(dig(raw, "health.searchIndex.examples"))
+            if (url := public_link(r.get("url"))) and is_clean(url)]
+
+
+def said(raw: dict, key: str) -> list[dict]:
+    """A sentence someone wrote that asks for something, or praises: where and when, never who."""
+    out = []
+    for r in rows_of(raw.get(key)):
+        d = when(r.get("date"))
+        if d and r.get("text"):
+            out.append({"where": scrub(r.get("where"), 40), "date": d.date().isoformat(), "text": scrub(r.get("text"), 260)})
+    return sorted(out, key=lambda r: r["date"], reverse=True)
+
+
+def issues(raw: dict) -> list[dict]:
+    """Open issues from the public repository: the title and the link, not who opened it."""
+    return [{"text": scrub(i.get("title"), 160), "url": url} for i in rows_of(dig(raw, "health.issues")) if (url := public_link(i.get("url")))]
+
+
+def going_well(entry: dict, all_days: dict, raw: dict, today: dt.date) -> list[str]:
+    """Pulse's "Going well", as sentences: what rose, fresh praise, and what went live."""
+    out = []
+    for s in defs(entry, all_days, raw):
+        if s["kind"] != "sum" or s.get("better") == "down" or not all_days.get(s["id"]):
+            continue
+        m = measure(s, all_days, today)
+        if m and not m.get("late") and m.get("prior") and m["value"] >= 10 and m["value"] >= m["prior"] * 1.3:
+            out.append(f"{s['name']} rose to {m['value']:,.0f} in 28 days, from {m['prior']:,.0f}.")
+    reviews = voices(raw)["reviews"]
+    for store in ("App Store", "Google Play", "Amazon Appstore"):
+        n = sum(1 for v in reviews if v["store"] == store and v["stars"] == 5 and (today - dt.date.fromisoformat(v["date"])).days <= FRESH_DAYS)
+        if n:
+            out.append(f"{n} five-star {'review' if n == 1 else 'reviews'} on {store} in the last {FRESH_DAYS} days.")
+    for st in rows_of(raw.get("stores")):
+        since = str(st.get("since") or "")[:10]
+        state = str(st.get("state") or "").upper().replace("_", " ")
+        version = str(st.get("version") or "")
+        if is_day(since) and 0 <= (today - dt.date.fromisoformat(since)).days <= FRESH_DAYS and re.search(r"LIVE|READY FOR SALE|COMPLETED", state) \
+                and not re.search(r"\bNOT\b", state) and re.match(r"\d+\.\d+", version):      # a commit is a web deploy, not a release
+            out.append(f"Version {scrub(version, 30)} went live on {scrub(st.get('store'), 30)}, {scrub(st.get('platform'), 30)}.")
+    gone = sum(1 for c in rows_of(dig(raw, "health.playCrashes")) if c.get("stale"))
+    if gone:
+        out.append(f"{gone} {'kind of crash' if gone == 1 else 'kinds of crash'} not seen on the live build.")
+    indexed = [(str(r.get("date"))[:10], v) for r in rows_of(raw.get("history")) if (v := num(r.get("pagesIndexed"))) is not None and is_day(str(r.get("date"))[:10])]
+    if len(indexed) > 1:
+        week = (dt.date.fromisoformat(indexed[-1][0]) - dt.timedelta(days=7)).isoformat()
+        back = next((v for d, v in reversed(indexed[:-1]) if d <= week), indexed[0][1])
+        if indexed[-1][1] - back >= 0.05:
+            out.append(f"Google has indexed {indexed[-1][1]:.0%} of sampled pages, up from {back:.0%}.")
+    sc = dig(raw, "health.searchConsole")
+    if isinstance(sc, dict) and num((sc.get("prev28") or {}).get("impressions")):
+        fresh = sorted((q for q in rows_of(sc.get("queries")) if (num(q.get("position")) or 99) <= 10 and not q.get("prevImpressions")
+                        and num(q.get("impressions")) and is_clean(str(q.get("key")))), key=lambda q: -(num(q.get("clicks")) or 0))
+        if fresh:
+            out.append(f"{len(fresh)} {'search' if len(fresh) == 1 else 'searches'} newly in the top 10, led by \u201c{scrub(fresh[0]['key'], 80)}\u201d.")
+    out += [f"Apple reports better: {scrub(t, 120)}" for t in (dig(raw, "health.applePerf.improving") or [])[:3] if isinstance(t, str)]
+    return out
+
+
+def fell(entry: dict, all_days: dict, raw: dict, today: dt.date) -> list[str]:
+    """Use that dropped by 30% or more against the 28 days before."""
+    out = []
+    for s in defs(entry, all_days, raw):
+        if s["group"] != "use" or s["kind"] != "sum" or s.get("better") == "down" or not all_days.get(s["id"]):
+            continue
+        m = measure(s, all_days, today)
+        if m and not m.get("late") and (m.get("prior") or 0) >= 10 and m["value"] <= m["prior"] * 0.7:
+            out.append(f"{s['name']} fell to {m['value']:,.0f} in 28 days, from {m['prior']:,.0f}.")
+    return out
+
+
 def rates(raw: dict) -> list[dict]:
     out = []
     for key, name in (("userPerceivedCrashRate", "Crashes people notice"), ("crashRate", "All crashes"),
@@ -502,6 +705,29 @@ def rates(raw: dict) -> list[dict]:
         v = num(dig(raw, f"health.playVitals.{key}"))
         if v is not None:
             out.append({"name": f"{name}, Android", "percent": round(v * 100, 2), "days": num(dig(raw, f"health.playVitals.{key}Days"))})
+    return out
+
+
+ROKU_FIGURES = (("Channel Crashes as % of Total Devices Streaming", "Roku devices streaming that saw a crash", "%"),
+                ("Channel Crashes per Streaming Hour", "Roku crashes per hour streamed", ""),
+                ("Buffering as % of Total Streaming Time", "Roku time spent buffering", "%"),
+                ("Average Video Start Time (Seconds)", "Seconds for a Roku video to start", ""),
+                ("Average Bitrate (Megabits)", "Roku megabits a second", ""))
+
+
+def figures(raw: dict) -> list[dict]:
+    return [{"name": name, "value": round(v, 3), "unit": unit} for key, name, unit in ROKU_FIGURES
+            if (v := num((dig(raw, "health.rokuEngagement.headline") or {}).get(key))) is not None] + apple_figures(raw)
+
+
+def apple_figures(raw: dict) -> list[dict]:
+    """Apple's field measurements (launch time, hangs, memory), once it has enough devices to give any."""
+    out = []
+    for m in rows_of(dig(raw, "health.applePerf.metrics")):
+        unit = m.get("unit")
+        unit = unit.get("unitSymbol") or unit.get("displayName") or "" if isinstance(unit, dict) else unit or ""
+        if (v := num(m.get("value"))) is not None and m.get("metric"):
+            out.append({"name": scrub(f"{m.get('platform') or 'Apple'}: {m['metric']}", 80), "value": round(v, 3), "unit": f" {scrub(unit, 12)}" if unit else ""})
     return out
 
 
@@ -519,14 +745,36 @@ def sources(raw: dict, entry: dict) -> list[dict]:
 def detail(entry: dict, raw: dict | None, all_days: dict, t: dt.datetime, state: str) -> dict:
     """data/numbers/<app>.json. With no reading today it still names the stored series, and says so."""
     out = {"app": entry["id"], "state": state, "groups": [{"id": k, "name": n} for k, n in GROUPS], "page": entry.get("pulse"), "series": []}
-    for s in defs(entry, all_days):
+    for s in defs(entry, all_days, raw):
         if all_days.get(s["id"]):
             out["series"].append({k: s[k] for k in ("id", "name", "group", "kind", "note", "better", "digits", "sparse") if s.get(k)}
                                  | {"spans": {str(n or "all"): measure(s, all_days, t.date(), n) for n in RANGES}})
     if raw:
         gen = when(raw.get("generatedAt"))
-        out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw),
-                **voices(raw), "sources": sources(raw, entry)}
+        out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw), "figures": figures(raw),
+                **voices(raw), "posts": posts(raw), "asks": said(raw, "asks"), "loves": said(raw, "loves"),
+                "issues": issues(raw), "not_indexed": not_indexed(raw), "well": going_well(entry, all_days, raw, t.date()),
+                "fell": fell(entry, all_days, raw, t.date()), "sources": sources(raw, entry)}
+    return out
+
+
+# Compressed bytes, as GitHub Pages sends them.
+FIRST_VIEW_LIMIT, APP_LIMIT = 150_000, 100_000
+PAGE_FILES = ("index.html", "fleet.css", "fleet.js", "numbers.js")
+
+
+def too_big(data_json: str, files: dict[str, str], page: Path = Path(__file__).resolve().parent.parent / "page") -> list[dict]:
+    """What is over the two size limits: the first screen, and what opening one app adds."""
+    size = lambda text: len(gzip.compress(text if isinstance(text, bytes) else text.encode()))  # noqa: E731
+    out = []
+    first = size(data_json) + sum(size((page / n).read_bytes()) for n in PAGE_FILES if (page / n).is_file())
+    if first > FIRST_VIEW_LIMIT:
+        out.append({"source": "page size", "app": "fleet", "message": f"the first screen is {first // 1000} KB, over {FIRST_VIEW_LIMIT // 1000} KB"})
+    per: dict[str, int] = {}
+    for name, text in files.items():
+        if name.endswith(".json"):
+            per[Path(name).stem] = per.get(Path(name).stem, 0) + size(text)
+    out += [{"source": "page size", "app": app, "message": f"its pages add {n // 1000} KB, over {APP_LIMIT // 1000} KB"} for app, n in per.items() if n > APP_LIMIT]
     return out
 
 

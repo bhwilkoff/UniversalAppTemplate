@@ -328,7 +328,8 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
 
     ratings = []
     for r in raw.get("ratings") or []:
-        if isinstance(r, dict) and _num(r.get("average")) is not None:
+        # an average of 0 is a store with no rating yet, not a rating
+        if isinstance(r, dict) and (_num(r.get("average")) or 0) > 0:
             ratings.append({"store": str(r.get("store") or ""), "average": round(r["average"], 2),
                             "count": _num(r.get("count"))})
     out["ratings"] = ratings
@@ -341,8 +342,8 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
         if not d:
             continue
         age = (t - d).days
+        # No words: data/fleet.json is committed, and a deleted review must not stay in its history.
         row = {"store": str(v.get("store") or ""), "rating": int(v["rating"]), "date": iso(d),
-               "text": readings.scrub(v.get("body") or v.get("title"), 90),
                "responded": bool(v.get("responded"))}
         if age <= NEW_REVIEW_DAYS:
             recent.append(row)
@@ -389,7 +390,14 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
         if not c.get("stale") and crash_kind(c) == "repo":
             add("decide", f"A crash fix is in the repository but not released ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-unreleased")
     for r in sorted(low_open, key=lambda r: r["date"], reverse=True):
-        add("decide", f"{r['rating']} stars on {r['store']}, not replied to: {_clip(r['text'], 70)}", "review-low")
+        add("decide", f"{r['rating']} stars on {r['store']}, not replied to.", "review-low")
+    for c in crashes:
+        if not c.get("stale") and crash_kind(c) == "review":
+            add("watch", f"A crash fix is in review ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-review")
+    perf = health.get("applePerf") if isinstance(health.get("applePerf"), dict) else {}
+    for t in (perf.get("regressions") or [])[:3]:
+        if isinstance(t, str):
+            add("decide", f"Apple reports a regression: {readings.scrub(t, 120)}", "apple-regression")
     for s in stores:
         if s["class"] == "stop":
             add("decide", f"{s['store']}, {s['platform']}: {state_words(s['state'])}.", "store-rejected")
@@ -404,6 +412,14 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
     rs = [q for q in (ps.get("ratings") or []) if isinstance(q, dict) and _num(q.get("total")) is not None]
     if rs and rs[-1]["total"] < 4:
         add("watch", f"The Google Play rating is {rs[-1]['total']:.2f}, under 4.", "play-rating")
+    sc = health.get("searchConsole") if isinstance(health.get("searchConsole"), dict) else {}
+    for m in sc.get("sitemaps") or []:
+        if isinstance(m, dict) and (_to_int(m.get("errors")) or 0) > 0:
+            add("decide", f"Google Search reports errors in a sitemap: {_clip(m.get('path'), 80)}.", "sitemap-errors")
+    idx = health.get("searchIndex") if isinstance(health.get("searchIndex"), dict) else {}
+    faults = len(idx.get("faults") or [])
+    if faults:
+        add("decide", f"Google cannot index {faults} sampled {'page' if faults == 1 else 'pages'} as written.", "index-faults")
     out["needs"] = needs
     return out
 
@@ -1261,6 +1277,9 @@ def main() -> int:
     for e in data["errors"]:
         print(f"error: {e['app']} {e['source']}: {e['message']}", file=sys.stderr)
     readable = sum(1 for a in data["apps"] if a.get("github"))
+    for e in readings.too_big(json.dumps(data, indent=1), files):
+        data["errors"].append(e)
+        print(f"error: {e['app']} {e['source']}: {e['message']}", file=sys.stderr)
     if not args.dry_run:
         OUT.parent.mkdir(exist_ok=True)
         if readable == 0:
