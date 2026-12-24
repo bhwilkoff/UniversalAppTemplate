@@ -72,6 +72,9 @@ CLAIM_WAIT = 240                    # a registered runner that gets no job is wi
 CONNECT_WAIT = 90                   # a runner that has not connected by then is being blocked
 JOB_LIMIT = 2 * 60 * 60
 BUILD_JOBS = 2
+HOSTED = ("xcode-27", "macos-latest", "macos-26")   # with `on --hosted`, queued jobs for these run here
+NEVER = re.compile(r"app ?store|play (store|release)|release|submit|fleet plugin", re.I)
+                                    # store builds sign with secrets; the fleet tests send real signals
 UNHEALTHY_WAIT = 300                # then jobs already routed here are sent to GitHub
 
 
@@ -161,7 +164,10 @@ def hook_refusal(environ, expect, event):
     GitHub assigns a job and before any of its steps."""
     if not expect:
         return "no job was expected"
-    wanted = {"GITHUB_REPOSITORY": expect.get("repo"), "GITHUB_RUN_ID": str(expect.get("run_id")),
+    runs = [str(i) for i in expect.get("run_ids") or [expect.get("run_id")]]
+    if environ.get("GITHUB_RUN_ID") not in runs:
+        return f"GITHUB_RUN_ID is {environ.get('GITHUB_RUN_ID')!r}, not a run that was checked"
+    wanted = {"GITHUB_REPOSITORY": expect.get("repo"),
               "GITHUB_ACTOR": expect.get("owner"), "GITHUB_TRIGGERING_ACTOR": expect.get("owner")}
     for key, value in wanted.items():
         if environ.get(key) != value:
@@ -179,6 +185,8 @@ def hook_refusal(environ, expect, event):
 def command_refusal(tool, args):
     """Why a job on this Mac may not run `tool args`, or None."""
     text = " ".join(args).lower()
+    if tool == "sudo" and args[:2] == ["xcode-select", "-s"]:
+        return None                                  # answered without running anything
     if tool == "sudo":
         return "no job on this Mac uses sudo"
     if tool == "security":
@@ -200,7 +208,7 @@ def command_refusal(tool, args):
             return "no simulator runs on this Mac"
         if any(not (d.startswith("generic/") or d.split(",")[0] == "platform=macOS") for d in destinations):
             return "only a generic or macOS destination: a named device can be a simulator"
-        if "test" in args or "test-without-building" in args:
+        if not os.environ.get("MAC_RUNNER_TESTS") and ("test" in args or "test-without-building" in args):
             return "tests open the app on this Mac: run them on GitHub"
     return None
 
@@ -257,6 +265,8 @@ def measure():
 def shim(tool, args):
     """What `xcodebuild`, `brew`, and the rest mean inside a job on this Mac."""
     why = command_refusal(tool, args)
+    if tool == "sudo" and not why:
+        return 0                                     # this Mac's Xcode is already the one selected
     if tool == "brew" and not why:
         if args[:1] == ["install"]:
             brew = "/opt/homebrew/bin/brew"
@@ -286,7 +296,19 @@ def hook():
         os.killpg(os.getpgrp(), signal.SIGKILL)
         return 1
     print("mac-runner: this job is the one it expected")
+    use_local_tool_cache(JOB / "_work" / "_actions", ROOT / "tools")
     return 0
+
+
+def use_local_tool_cache(actions, tools):
+    """actions/setup-python sets the tool cache to /Users/runner on every Mac, a folder only
+    GitHub's Macs have and nobody can make without sudo. The downloaded copy this job is about
+    to run is pointed at this runner's own folder instead. The hook runs after the download."""
+    for script in Path(actions).glob("actions/setup-*/*/dist/setup/index.js"):
+        text = script.read_text()
+        if "'/Users/runner/hostedtoolcache'" in text:
+            script.write_text(text.replace("'/Users/runner/hostedtoolcache'", json.dumps(str(tools))))
+            print(f"mac-runner: {script.parents[2].parent.name} uses this Mac's tool folder")
 
 
 def write_shims():
@@ -421,7 +443,7 @@ def offer(github, repos, renewed):
 
 # ---------------------------------------------------------------- finding work
 
-def waiting(github, repos):
+def waiting(github, repos, hosted=(), skip=()):
     """(repo, run, label, asked) for jobs that want this Mac now."""
     for repo in repos:
         runs = []
@@ -429,18 +451,23 @@ def waiting(github, repos):
             runs += github("GET", f"/repos/{repo}/actions/runs?status={status}&per_page=20")["workflow_runs"]
         for info in runs:
             jobs = github("GET", f"/repos/{repo}/actions/runs/{info['id']}/jobs?per_page=50")["jobs"]
-            found = wanted(info, jobs)
+            found = wanted(info, jobs, hosted if info.get("name") not in skip and not NEVER.search(info.get("name") or "") else ())
             if found:
                 yield repo, info, found[0], found[1]
 
 
-def wanted(info, jobs):
+def wanted(info, jobs, hosted=()):
     """The label a run is waiting on, and whether its router is still asking for an answer."""
     label = f"{PREFIX}{info['id']}-{info.get('run_attempt', 1)}"
     for job in jobs:
         if job["status"] == "queued":
             for name in job.get("labels", []):
                 if name.startswith(f"{PREFIX}{info['id']}-"):
+                    return name, False
+    for job in jobs:
+        if job["status"] == "queued":
+            for name in job.get("labels", []):
+                if name in hosted:
                     return name, False
     for job in jobs:
         for step in job.get("steps") or []:
@@ -453,7 +480,11 @@ def wanted(info, jobs):
 
 def job_environment():
     JOB_HOME.mkdir(parents=True, exist_ok=True)
-    return {"HOME": str(JOB_HOME), "USER": os.environ.get("USER", ""), "LOGNAME": os.environ.get("USER", ""),
+    apps = ROOT / "apps"                             # select-xcode looks for Xcode_*.app
+    apps.mkdir(parents=True, exist_ok=True)
+    if not (apps / "Xcode_local.app").exists():
+        (apps / "Xcode_local.app").symlink_to("/Applications/Xcode.app")
+    return {"XCODE_APPS_DIR": str(apps), "AGENT_TOOLSDIRECTORY": str(ROOT / "tools"), "HOME": str(JOB_HOME), "USER": os.environ.get("USER", ""), "LOGNAME": os.environ.get("USER", ""),
             "PATH": f"{SHIMS}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "LANG": "en_US.UTF-8", "SHELL": "/bin/bash", "TMPDIR": os.environ.get("TMPDIR", "/tmp"),
             "HOMEBREW_NO_AUTO_UPDATE": "1",
@@ -475,19 +506,25 @@ def stop_group(process):
             pass
 
 
-def serve(github, owner, repo, info, label, asked, archive):
+def serve(github, owner, repo, info, label, asked, archive, runs=()):
     """Register a runner for one job, answer the router, and wait for the job to end."""
     shutil.rmtree(ROOT / "work", ignore_errors=True)
     JOB.mkdir(parents=True)
     with tarfile.open(archive) as tar:
         tar.extractall(JOB, filter="tar")
-    (JOB / ".env").write_text(f"ACTIONS_RUNNER_HOOK_JOB_STARTED={BIN / 'job-started.sh'}\n")
-    write_json(EXPECT, {"repo": repo, "run_id": info["id"], "owner": owner})
+    write_json(EXPECT, {"repo": repo, "run_ids": list(runs) or [info["id"]], "owner": owner})
     write_json(CLAIMED, {**read_json(CLAIMED, {}), str(info["id"]): repo})
     jit = github("POST", f"/repos/{repo}/actions/runners/generate-jitconfig",
                  {"name": PREFIX + secrets.token_hex(4), "runner_group_id": 1, "labels": [label], "work_folder": "_work"})
     runner_id = jit["runner"]["id"]
     env = job_environment()
+    if read_json(CONFIG, {}).get("tests"):
+        env["MAC_RUNNER_TESTS"] = "1"
+    # .env reaches every step; the tool cache must, or setup-python asks for /Users/runner
+    lines = {"ACTIONS_RUNNER_HOOK_JOB_STARTED": BIN / "job-started.sh"}
+    lines.update({k: env[k] for k in ("AGENT_TOOLSDIRECTORY", "XCODE_APPS_DIR", "MAC_RUNNER_ROOT", "PATH")})
+    lines["RUNNER_TOOL_CACHE"] = env["AGENT_TOOLSDIRECTORY"]
+    (JOB / ".env").write_text("".join(f"{k}={v}\n" for k, v in lines.items()))
     env["ACTIONS_RUNNER_INPUT_JITCONFIG"] = jit["encoded_jit_config"]   # not in the argument list
     out = JOB.parent / "runner.log"
     ref = f"mac-runner/claim-{label}"
@@ -611,7 +648,8 @@ def sweep_finished(github):
 
 def stranded(github, repos):
     """Jobs queued for this Mac's labels: (repo, run)."""
-    return [(repo, info) for repo, info, _, asked in waiting(github, repos) if not asked]
+    return [(repo, info) for repo, info, label, asked in waiting(github, repos)
+            if not asked and label.startswith(PREFIX)]
 
 
 # ---------------------------------------------------------------- the daemon
@@ -637,6 +675,7 @@ def daemon():
     tidy_up()
     while ON.exists() or read_json(CLAIMED, {}) or read_json(RERUN, {}):
         try:
+            repos = read_json(CONFIG, config)["repos"]     # `on --repo` takes effect without a restart
             if not ON.exists():                      # off: only see that nothing is left waiting
                 withdraw(github, repos)
                 write_json(STATE, {"pid": os.getpid(), "phase": "off, watching a run that was routed here"})
@@ -663,21 +702,28 @@ def daemon():
                 offer(github, repos, renewed)
                 offered = True
                 write_json(STATE, {"pid": os.getpid(), "phase": "idle"})
-                for repo, info, label, asked in waiting(github, repos):
-                    key = (repo, label, asked)
+                settings = read_json(CONFIG, {})
+                found = list(waiting(github, repos, HOSTED if settings.get("hosted") else (),
+                                     settings.get("skip", ())))
+                order = settings.get("order", [])
+                found.sort(key=lambda f: order.index(f[1].get("head_branch")) if f[1].get("head_branch") in order
+                           else len(order))
+                for repo, info, label, asked in found:
+                    key = (repo, label, asked, info["id"])
                     no = refusal(info, owner, repo) or (None if require_approval(github, repo) else "approval setting")
                     if no:
                         if key not in served:
                             say("refused", repo, info["id"], no)
                             served.add(key)
                         continue
-                    if asked and key in served:
+                    if label.startswith(PREFIX) and asked and key in served:
                         continue
                     served.add(key)
                     withdraw(github, repos)          # busy: others go straight to GitHub
                     renewed.clear()
                     offered = False
-                    serve(github, owner, repo, info, label, asked, install_runner(github))
+                    serve(github, owner, repo, info, label, asked, install_runner(github),
+                          [i["id"] for r, i, _, _ in found if r == repo and not refusal(i, owner, repo)])
                     break
         except Exception as error:                   # one bad answer never ends the daemon
             say("error:", type(error).__name__, error)
@@ -742,7 +788,8 @@ def turn_on(args):
     if not repos:
         print("No repository opts in (`local: true` on reusable-apple-runner.yml). Nothing to do.")
         return 1
-    write_json(CONFIG, {"owner": owner, "repos": repos})
+    write_json(CONFIG, {"owner": owner, "repos": repos, "hosted": args.hosted, "tests": args.tests,
+                        "skip": args.skip or [], "order": args.first or []})
     STOP_NOW.unlink(missing_ok=True)
     BLOCKED.unlink(missing_ok=True)                  # the owner has had a chance to allow it
     ON.touch()
@@ -817,6 +864,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     on = sub.add_parser("on", help="take eligible jobs")
     on.add_argument("--repo", action="append", help="owner/name (default: every repository that opts in)")
+    on.add_argument("--hosted", action="store_true", help="also take jobs already queued for GitHub's Macs")
+    on.add_argument("--tests", action="store_true", help="let jobs run tests, which open the app on this Mac")
+    on.add_argument("--skip", action="append", help="a workflow name never to take")
+    on.add_argument("--first", action="append", help="a branch to serve before others (repeatable, in order)")
     off = sub.add_parser("off", help="take no new job")
     off.add_argument("--now", action="store_true", help="also stop the running job and send it to GitHub")
     sub.add_parser("status")

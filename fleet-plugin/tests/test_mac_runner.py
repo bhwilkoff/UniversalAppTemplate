@@ -75,6 +75,22 @@ class WhoReachesTheMac(unittest.TestCase):
         self.assertTrue(kill.called)
 
 
+class QueuedHostedJobs(unittest.TestCase):
+    # MEASURES (function): a queued store build is never taken onto the owner's Mac
+    # IF RED (3): stop the release; signing would run against the owner's keychain
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `and not NEVER.search(info.get("name") or "")` -> `and True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_store_builds_stay_on_github(self):
+        jobs = [{"status": "queued", "labels": ["xcode-27"]}]
+        def github(method, path, body=None, missing=None):
+            if "/jobs" in path:
+                return {"jobs": jobs}
+            name = "App Store build (cloud)" if "me/store" in path else "Tests"
+            return {"workflow_runs": [{"id": 1, "name": name}] if "queued" in path else []}
+        found = list(m.waiting(github, ["me/store", "me/app"], ("xcode-27",)))
+        self.assertEqual([f[0] for f in found], ["me/app"])
+
+
 class NothingIsLeftWaiting(unittest.TestCase):
     # MEASURES (function): a job routed to the Mac that it will not serve is run again on GitHub
     # IF RED (2): hold; a job would sit queued for a day
