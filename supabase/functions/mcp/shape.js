@@ -202,18 +202,21 @@ export function ownReviewPrompt(stage) {
   ].join('\n\n');
 }
 
-// The question bank's nine kinds (R4, migration 20261004080000; dot,
+// The question bank's kinds (R4, migration 20261004080000; dot,
 // migration 20261203040000; mark, migration 20261203050000; sort,
-// migration 20261204060000), in words for the agent. A question asked
+// migration 20261204060000; weigh, migration 20261226050000), in words for the agent. A question asked
 // before there were kinds has choices (choose one) or none (their own words).
 function kindOf(k) {
-  return ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort'].includes(k.kind) ? k.kind : (k.choices ? 'choice' : 'short');
+  return ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh'].includes(k.kind) ? k.kind : (k.choices ? 'choice' : 'short');
 }
 // A sort keeps its piles first in its choices, and points says how many.
 function sortParts(k) {
   const n = Number(k.points), all = k.choices || [];
   return Number.isInteger(n) && n >= 2 && all.length >= n + 2 ? { piles: all.slice(0, n), cards: all.slice(n) } : { piles: [], cards: [] };
 }
+// Weigh it up keeps its two sides first, then the reasons.
+function weighParts(k) { const all = k.choices || []; return { sides: all.slice(0, 2), reasons: all.slice(2) }; }
+const HEFT = ['', 'light', 'medium', 'heavy'];
 function checkHow(k) {
   const kind = kindOf(k);
   const list = (k.choices || []).map((c, i) => `${i + 1}. ${c}`).join('; ');
@@ -225,6 +228,7 @@ function checkHow(k) {
   if (kind === 'dot') return ` (answered by putting ${k.points > 1 ? `up to ${k.points} dots` : 'a dot'} on the part's slide or picture, shown together with no names if the teacher chooses)`;
   if (kind === 'mark') return ` (answered by drawing ${k.points > 1 ? `up to ${k.points} marks` : 'a mark'} on the part's slide or picture, shown together with no names if the teacher chooses)`;
   if (kind === 'sort') { const s = sortParts(k); return ` Sort each card into a pile. Piles: ${s.piles.join('; ')}. Cards: ${s.cards.join('; ')}.`; }
+  if (kind === 'weigh') { const w = weighParts(k); return ` Put each reason on a side, light, medium, or heavy, and leave off any that do not matter. Sides: ${w.sides.join('; ')}. Reasons: ${w.reasons.join('; ')}.`; }
   return ' (answered in their own words)';
 }
 function answerSaid(k, a) {
@@ -236,6 +240,11 @@ function answerSaid(k, a) {
   if (kind === 'sort') {
     const s = sortParts(k), v = Array.isArray(a.value) ? a.value : [];
     const said = s.piles.map((p, i) => { const in_ = s.cards.filter((c, j) => v[j] === i + 1); return in_.length ? `${p}: ${in_.join(', ')}` : null; }).filter(Boolean);
+    return said.length ? said.join('; ') : null;
+  }
+  if (kind === 'weigh') {
+    const w = weighParts(k), v = Array.isArray(a.value) ? a.value : [];
+    const said = w.sides.map((s, i) => { const on = w.reasons.map((r, j) => [r, i ? v[j] : -v[j]]).filter((x) => x[1] > 0); return on.length ? `${s}: ${on.map((x) => `${x[0]} (${HEFT[x[1]]})`).join(', ')}` : null; }).filter(Boolean);
     return said.length ? said.join('; ') : null;
   }
   if (kind === 'multi' || kind === 'rank') {
@@ -260,6 +269,7 @@ function resultsLine(k, t) {
   if (kind === 'dot' && t.dots) return `  ${t.dots.length} dots placed so far, with no names.`;
   if (kind === 'mark' && t.marks) return `  ${t.marks.length} marks drawn so far, with no names.`;
   if (kind === 'sort' && t.piles) { const s = sortParts(k); return '  How many put each card in each pile so far, with no names: ' + s.cards.map((c, i) => `${c} (${s.piles.map((p, j) => `${p} ${(t.piles[i] || [])[j] || 0}`).join(', ')})`).join('; ') + '.'; }
+  if (kind === 'weigh' && t.weights) { const w = weighParts(k); return '  How many put each reason on each side so far, with no names: ' + w.reasons.map((r, i) => { const x = t.weights[i] || [0, 0, 0, 0]; return `${r} (${w.sides[0]} ${x[0]}, ${w.sides[1]} ${x[2]})`; }).join('; ') + '.'; }
   if (kind === 'words' && t.words) return t.words.length ? '  Words so far, with no names: ' + t.words.map((w) => `${w.word} (${w.count})`).join(', ') + '.' : '  No words yet.';
   return null;
 }

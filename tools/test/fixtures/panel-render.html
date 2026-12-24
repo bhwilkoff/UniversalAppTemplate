@@ -97,7 +97,7 @@
     window.MyDrive = { prepare: () => Promise.resolve(), held: () => null, connected: () => false, connect: () => Promise.reject(new Error('offline')), space: () => Promise.reject(new Error('offline')) };
     const answer = (pid, m) => { RL.apply(relay.room, { pid, name: '', hostHere: true, isHere: () => true, present: here().people }, Object.assign({ t: 'answer' }, m), now(), { shuffle: (x) => x }); flush(); };
 
-    const SCRIPTS = ['ui.js', 'panel-controls.js', 'live-lib.js', 'question-view.js', 'panel-words.js', 'addon-lib.js', 'react-lib.js', 'vendor/deck-kit.js', 'slides-lib.js', 'kinetic-kit.js',
+    const SCRIPTS = ['ui.js', 'panel-controls.js', 'live-lib.js', 'heft-lib.js', 'heft.js', 'question-view.js', 'panel-words.js', 'addon-lib.js', 'react-lib.js', 'vendor/deck-kit.js', 'slides-lib.js', 'kinetic-kit.js',
       'panel-frame.js', 'room-screen-lib.js', 'room-lib.js', 'room-client.js', 'video-sync-lib.js', 'video-part.js', 'model-modes.js', 'model-picker.js', 'board-templates-lib.js', 'prework-lib.js',
       'session-plan.js', 'learner-glance.js', 'part-card-lib.js', 'part-card.js', 'signals-lib.js', 'room-posts-lib.js', 'room-sends-lib.js', 'signals.js', 'rooms-view-lib.js',
       'pick-list.js', 'breakouts-lib.js', 'open-room.js', 'breakouts.js'];

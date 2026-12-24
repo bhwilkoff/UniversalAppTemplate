@@ -6,12 +6,12 @@
 import { cleanKey, keyOf, newQuiz, lockSnapshot, score, quizPublic, noteSure, sureLevel, sureOf } from './quiz-logic.js';
 import { nickOk, pickNick, NICK, REFUSED } from './nickname-logic.js';
 export { hostQuiz, boardPublic, quizMineOf, standings, QUIZ, sureOf, nickMineOf, nickBoard } from './quiz-logic.js';
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, reasons: 8, heaviest: 3, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
 const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook', 'video'];
-const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort'];
+const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh'];
 export const TAKE_OVER_MS = 60000;
 
 // Who a connection is (worker.js, hello). A projector (/stage/?<code>, in a
@@ -373,6 +373,23 @@ function sortQuestion(m) {
   return { choices: names.concat(cards), points: piles };
 }
 
+// Weigh it up (assets/live-lib.js cleanWeigh keeps the same rule): one whole
+// number for each reason, below zero on the first side, above on the second,
+// 0 for left off, at least one on.
+export function cleanWeigh(list, reasons) {
+  if (!Array.isArray(list) || list.length !== reasons) return null;
+  if (!list.every((v) => Number.isInteger(v) && Math.abs(v) <= LIMITS.heaviest) || !list.some(Boolean)) return null;
+  return list.map((v) => v || 0);
+}
+// Its question: two sides of their own names, then two to eight reasons.
+function weighQuestion(m) {
+  const all = Array.isArray(m.choices) ? m.choices : [];
+  if (all.length < 4 || all.length > 2 + LIMITS.reasons) return null;
+  const sides = all.slice(0, 2).map((c) => line(c, LIMITS.pile)), reasons = all.slice(2).map((c) => line(c, LIMITS.choice));
+  if (!sides[0] || !sides[1] || sides[0] === sides[1] || reasons.some((c) => !c)) return null;
+  return { choices: sides.concat(reasons), points: 2 };
+}
+
 export function repoOk(owner, repo) { return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner || '') && /^[A-Za-z0-9._-]{1,100}$/.test(repo || '') && !/^\.+$/.test(repo); }
 
 // What everyone may see. Who answered what never leaves the room.
@@ -402,6 +419,12 @@ function summaryOf(q, all) {
     const piles = q.points, cards = q.choices.length - piles;
     out.piles = Array.from({ length: cards }, () => new Array(piles).fill(0));
     all.forEach((a) => { if (Array.isArray(a.sorted) && a.sorted.length === cards) a.sorted.forEach((p, i) => { if (p >= 1 && p <= piles) out.piles[i][p - 1] += 1; }); });
+  }
+  // Weigh it up: for each reason, how many put it on each side and how heavily.
+  if (q.kind === 'weigh') {
+    const n = q.choices.length - 2;
+    out.weights = Array.from({ length: n }, () => [0, 0, 0, 0]);
+    all.forEach((a) => { if (Array.isArray(a.weighed) && a.weighed.length === n) a.weighed.forEach((v, i) => { if (v) { const j = v < 0 ? 0 : 2; out.weights[i][j] += 1; out.weights[i][j + 1] += Math.abs(v); } }); });
   }
   // The dots go to everyone only once the host reveals them, or, when each
   // person sees the answers after answering, from the start (their own page
@@ -659,7 +682,7 @@ export function publicRoom(room, here, now) {
   const use = room.page && room.page.use;
   return {
     on: room.on, host: room.host, hostName: room.hostName, title: room.title, purpose: room.purpose || '', when: room.when || '', goals: room.goals || [], keeps: room.keeps === true, talkV: room.talkV, at: room.at, shown: room.shown, show: room.show,
-    question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}, q.round === 2 ? { round: 2, of: q.of } : {}) : null,
+    question: q ? Object.assign({ id: q.id, kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points || null, reveal: q.reveal, open: q.open }, q.seeAfter ? { seeAfter: true } : {}, q.lifted && q.lifted.length ? { lifted: q.lifted } : {}, q.round === 2 ? { round: 2, of: q.of } : {}) : null,
     summary: summary(room),
     ...(firstPublic(room) ? { first: firstPublic(room) } : {}),
     ...(room.calm === true ? { calm: true } : {}),
@@ -790,6 +813,10 @@ function cleanAnswer(q, m) {
     const sorted = cleanSort(m.sorted, q.points, q.choices.length - q.points);
     return sorted ? { sorted } : null;
   }
+  if (q.kind === 'weigh') {
+    const weighed = cleanWeigh(m.weighed, q.choices.length - 2);
+    return weighed ? { weighed } : null;
+  }
   if (q.kind === 'multi') {
     if (!Array.isArray(m.picks)) return null;
     const picks = [...new Set(m.picks.map(Number))].filter((c) => Number.isInteger(c) && c >= 1 && c <= q.choices.length);
@@ -828,7 +855,8 @@ function cleanQuestion(m) {
   if (!kind || !prompt) return { error: 'Write the question first.' };
   const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
   if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
-  const sort = kind === 'sort' ? sortQuestion(m) : null;
+  const sort = kind === 'sort' ? sortQuestion(m) : kind === 'weigh' ? weighQuestion(m) : null;
+  if (kind === 'weigh' && !sort) return { error: 'Name both sides, and give two to eight reasons.' };
   if (kind === 'sort' && !sort) return { error: 'Give two to four piles and at least two cards.' };
   const out = {
     kind, prompt, choices: sort ? sort.choices : kind === 'words' || kind === 'short' || kind === 'dot' || kind === 'mark' ? null : choices,
@@ -838,7 +866,7 @@ function cleanQuestion(m) {
   return out;
 }
 
-const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'code', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard', 'nickHide']);
+const HOST_ONLY = new Set(['stances', 'reactions', 'pulseShow', 'talk', 'go', 'show', 'ask', 'reveal', 'lift', 'close', 'pick', 'pin','clear', 'unnoteAny', 'page', 'site', 'board', 'pasted', 'card', 'clock', 'clockAdd', 'hand', 'title', 'goals', 'keeps', 'works', 'feature', 'groups', 'draw', 'lay', 'workbook', 'wbCollect', 'video', 'muse', 'open', 'again', 'lookup', 'code', 'neighbor', 'tables', 'tablesPrompt', 'tableDebrief', 'tableBoards', 'photos', 'photoShow', 'photoRemove', 'photosClear', 'quiz', 'quizShow', 'quizBoard', 'nickHide']);
 
 // who: { pid, name, here(pid) }. Returns what changed: { room?, talk?, html?,
 // to?, error?, ended? }; no result means nothing did.
@@ -1102,6 +1130,14 @@ export function apply(room, who, m, now, opts) {
       if (!room.question) return {};
       room.question.reveal = m.on === true;
       return { room: true };
+    // Weigh it up: the host takes a reason off everyone's balance, or puts it back.
+    case 'lift': {
+      const q = room.question, n = Number(m.n);
+      if (!q || q.kind !== 'weigh' || !Number.isInteger(n) || n < 1 || n > q.choices.length - 2) return { error: 'That reason is not on the balance.' };
+      const off = (q.lifted || []).filter((x) => x !== n);
+      q.lifted = (m.on === true ? off.concat([n]) : off).sort((a, b) => a - b);
+      return { room: true };
+    }
     case 'close':
       if (!room.question) return {};
       // Close only ends answering: the stage keeps what it shows, and the

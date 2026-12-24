@@ -67,6 +67,7 @@
     if (s.counts) a.counts = s.counts.slice();
     if (s.places) a.places = s.places.slice();
     if (s.piles) a.piles = s.piles.map(function (r) { return r.slice(); });
+    if (s.weights) a.weights = s.weights.map(function (r) { return r.slice(); });
     if (s.words) a.words = s.words.map(function (w) { return [w.word, w.count]; });
     var w = words && words.id === q.id ? words : null;
     if (w && q.kind === 'short' && Array.isArray(w.words)) a.answers = w.words.map(function (x) { return clip(x, 1000); });

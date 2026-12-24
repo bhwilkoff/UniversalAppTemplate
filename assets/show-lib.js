@@ -229,6 +229,13 @@
         var w = String(all[s] || '');
         if (!w || w.length > (s < c.points ? 60 : 120)) return s < c.points ? 'Keep each pile’s name under 60 characters.' : 'Keep each card to one line, under 120 characters.';
       }
+    } else if (c.kind === 'weigh') {
+      // Weigh it up: two sides, then up to eight reasons, or none until the call.
+      var on = c.options || [];
+      if (c.points !== 2 || on.length < 2 || !on[0] || !on[1] || on[0] === on[1]) return 'Name both sides of the balance.';
+      if (on.length > 10) return 'Give up to eight reasons.';
+      if (on[0].length > 60 || on[1].length > 60) return 'Keep each side’s name under 60 characters.';
+      if (on.some(function (x) { return !x || String(x).length > 120; })) return 'Keep each reason under 120 characters.';
     } else if (c.options) {
       if (c.options.length < 2 || c.options.length > 8) return 'A question with choices needs two to eight of them.';
       for (var i = 0; i < c.options.length; i++) {
@@ -239,7 +246,7 @@
     // A question's kind (R4): the ones with choices need them, a scale
     // needs its points, and its two ends are the only options it takes.
     if (c.kind != null) {
-      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
+      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
       if (['multi', 'rank'].indexOf(c.kind) >= 0 && !c.options) return 'A question with choices needs two to eight of them.';
       if (c.kind === 'scale' && !(Number.isInteger(c.points) && c.points >= 3 && c.points <= 10)) return 'A scale has from three to ten points.';
       if (c.kind === 'scale' && c.options && c.options.length !== 2) return 'A scale takes words for its two ends, or none.';
@@ -249,7 +256,7 @@
       if (c.kind === 'mark' && c.options) return 'A Mark it up question has no choices.';
       if (c.kind === 'mark' && c.points != null && !(Number.isInteger(c.points) && c.points >= 1 && c.points <= 3)) return 'Each person draws one, two, or three marks.';
     }
-    if (c.points != null && c.kind !== 'scale' && c.kind !== 'dot' && c.kind !== 'mark' && c.kind !== 'sort') return 'Only a scale has points.';
+    if (c.points != null && c.kind !== 'scale' && c.kind !== 'dot' && c.kind !== 'mark' && c.kind !== 'sort' && c.kind !== 'weigh') return 'Only a scale has points.';
     if (c.room_scenes) {
       if (c.room_scenes.length > 12) return 'A room can run at most twelve scenes.';
       for (var j = 0; j < c.room_scenes.length; j++) {
@@ -287,9 +294,10 @@
         // A sort's options are its piles and then its cards (LiveLib.sortPiles).
         var np = Number(c.points) || 0;
         p.items = (c.options || []).slice(np, np + 12);
-      } else if (qk !== 'words' && qk !== 'short') p.items = (c.options || []).slice(0, 8);
+      } else if (qk === 'weigh') p.items = (c.options || []).slice(2, 10);
+      else if (qk !== 'words' && qk !== 'short') p.items = (c.options || []).slice(0, 8);
       // The room reads this on the main stage, so it speaks to learners.
-      p.note = qk === 'short' ? 'Only your leaders read the answers.' : qk === 'sort' ? 'Piles: ' + (c.options || []).slice(0, Number(c.points) || 0).join(', ') + '. No names are shown.' : 'No names are shown.';
+      p.note = qk === 'short' ? 'Only your leaders read the answers.' : qk === 'sort' ? 'Piles: ' + (c.options || []).slice(0, Number(c.points) || 0).join(', ') + '. No names are shown.' : qk === 'weigh' ? (c.options || []).slice(0, 2).join(' or ') + '. ' + ((c.options || []).length > 2 ? 'No names are shown.' : 'The reasons come from what people write.') : 'No names are shown.';
     } else if (k.key === 'presenter') {
       p.note = c.prompt || 'The work being shown fills the stage.';
     } else if (k.key === 'design') {

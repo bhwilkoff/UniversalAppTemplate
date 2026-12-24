@@ -43,6 +43,7 @@
       else if (ask === 'dot') c.points = Number(p.dots) || 1;
       else if (ask === 'mark') c.points = Number(p.marks) || 1;
       else if (ask === 'sort') { c.options = (p.piles || []).concat(choices); c.points = (p.piles || []).length; }
+      else if (ask === 'weigh') { c.options = (p.sides || []).slice(0, 2).concat(choices); c.points = 2; }
       if (p.seeAfter === true && ask !== 'short') c.see_after = true;
     }
     else if (p.kind === 'vote') c.prompt = str(p.prompt, 500);

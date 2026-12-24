@@ -37,6 +37,7 @@
     'Open': 'projector-screen', 'Open it': 'projector-screen', 'Open the main stage': 'projector-screen', 'Close the main stage': 'x',
     'Open everyone’s panel, without a main stage': 'sidebar-simple', 'Put it on the main stage': 'projector-screen', 'Put it on the stage': 'projector-screen',
     'Put on stage': 'projector-screen', 'Show on the stage': 'projector-screen', 'Put them on stage': 'projector-screen', 'Show it': 'projector-screen', 'Show': 'projector-screen', 'On the stage': 'check',
+    'Take it off': 'minus-circle', 'Put it back': 'plus', 'Put them back': 'plus', 'Use these': 'plus', 'Weigh these': 'play', 'Ask everyone for reasons': 'chat-centered-text',
     'Take it down': 'eye-slash', 'Take it down now': 'eye-slash', 'Take them down': 'eye-slash', 'Take it off the stage': 'eye-slash', 'Take the card down': 'eye-slash',
     'Clear the stage': 'eraser', 'Thank them, and clear the stage': 'eraser', 'Show this part on the main stage again': 'arrow-counter-clockwise',
     'Show them side by side': 'squares-four', 'Back to the slides': 'presentation', 'Show the document': 'book-open-text', 'Show the video again': 'arrow-counter-clockwise',

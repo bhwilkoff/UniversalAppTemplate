@@ -110,6 +110,35 @@
     box.appendChild(dotsL);
     box.appendChild(marksL);
     box.appendChild(sortL);
+    // Weigh it up: two sides, and the reasons, which can come from what people wrote.
+    var side1 = el('input'), side2 = el('input'), reasons = el('textarea');
+    side1.name = 'side1'; side2.name = 'side2'; reasons.name = 'reasons'; reasons.rows = 5;
+    [side1, side2].forEach(function (x, i) { x.maxLength = 60; x.placeholder = i ? 'Leave it out' : 'Keep it'; });
+    var weighL = el('div', 'question-weigh-fields'), pair = el('div', 'question-weigh-sides');
+    pair.appendChild(labelled('One side', side1)); pair.appendChild(labelled('The other side', side2));
+    weighL.appendChild(pair);
+    weighL.appendChild(labelled('Reasons', reasons, opts.planning ? 'One on each line, up to eight. Leave this empty to choose them in the call from what people write.' : 'One on each line, two to eight.'));
+    box.appendChild(weighL);
+    // What people already wrote in this session, to put on those lines.
+    var wroteL = el('div', 'question-wrote'); box.appendChild(wroteL);
+    var wroteKey = '', ticked = [];
+    function wrote(k) {
+      var into = k.weigh ? reasons : k.sort ? cards : k.choices ? choices : null, most = k.weigh ? L.REASONS_MAX : k.sort ? L.CARDS_MAX : 8;
+      var from = into && opts.wrote ? opts.wrote() : [], key = JSON.stringify([k.key, from]);
+      if (key === wroteKey) return;
+      wroteKey = key;
+      wroteL.replaceChildren();
+      if (!from.length || !window.PickList || !window.PickList.gather) return;
+      wroteL.appendChild(window.PickList.gather({ from: from, most: most, picked: ticked, use: 'Use these', fold: true, onUse: function (lines) {
+        ticked.length = 0;
+        into.value = into.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).concat(lines).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, most).join('\n');
+        into.dispatchEvent(new Event('input', { bubbles: true }));
+        into.focus(); wroteKey = ''; wrote(k);
+      } }));
+    }
+    // Answers keep coming while the question is being written.
+    box.addEventListener('focusin', function () { wrote(L.questionKind(kind.value)); });
+    [side1, side2, reasons].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
     [kind, prompt, choices, points, low, high, dots, marks, piles, cards].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
 
     function fit() {
@@ -120,6 +149,8 @@
       dotsL.hidden = !k.dots;
       marksL.hidden = !k.marks;
       sortL.hidden = !k.sort;
+      weighL.hidden = !k.weigh;
+      wrote(k);
     }
     function fill(f) {
       kind.value = f.kind; prompt.value = f.prompt; choices.value = f.choices;
@@ -127,11 +158,12 @@
       dots.value = f.kind === 'dot' ? String(L.dotCount(f.points)) : '1';
       marks.value = f.kind === 'mark' ? String(L.markCount(f.points)) : '1';
       piles.value = f.piles || ''; cards.value = f.cards || '';
+      side1.value = (f.sides || [])[0] || ''; side2.value = (f.sides || [])[1] || ''; reasons.value = f.reasons || '';
       if (pick) pick.value = f.question_id && opts.bank.some(function (q) { return q.id === f.question_id; }) ? f.question_id : '';
       fit();
     }
     function read() {
-      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, piles: piles.value, cards: cards.value, question_id: pick && pick.value ? pick.value : null };
+      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, piles: piles.value, cards: cards.value, sides: [side1.value, side2.value], reasons: reasons.value, planning: opts.planning === true, question_id: pick && pick.value ? pick.value : null };
     }
     function reset() { fill(L.questionFields(null)); }
     kind.addEventListener('change', fit);
@@ -320,6 +352,11 @@
       var sf = sortField({ piles: L.sortPiles(check), cards: L.sortCards(check), mine: sorted, layout: 'rows', onChange: function (v) { sorted = v; keep({ sorted: v }); } });
       form.appendChild(sf.el);
       read = function () { return { sorted: sorted.slice() }; };
+    } else if (kind === 'weigh' && window.Heft) {
+      var weighed = draft && draft.weighed ? draft.weighed : given && Array.isArray(given.value) ? given.value : [];
+      form.appendChild(el('p', 'small', 'Put each reason on a side, and say how heavy it is. Leave off any that do not matter.'));
+      form.appendChild(window.Heft.field({ sides: L.weighSides(check), reasons: L.weighReasons(check), mine: weighed, onChange: function (v) { weighed = v; keep({ weighed: v }); } }).el);
+      read = function () { return { weighed: weighed.slice() }; };
     } else {
       var words = kind === 'words';
       var input = words ? el('input') : el('textarea');
@@ -381,7 +418,7 @@
     var r = L.results(check, summary);
     var wrap = el('div', 'live-tally question-results');
     var who = opts.teaching ? '' : ', with no names';
-    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : L.counted(r.total, 'answer', 'answers')) + who));
+    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : r.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in' : L.counted(r.total, 'answer', 'answers')) + who));
     if (r.rows.length) {
       var ul = el('ul');
       r.rows.forEach(function (row) {
@@ -413,6 +450,7 @@
       if (r.more) wrap.appendChild(el('p', 'small', 'Showing ' + r.marks.length + ' of ' + (r.marks.length + r.more) + ' marks.'));
     }
     if (r.kind === 'sort' && r.cards.length) wrap.appendChild(sortResults(r));
+    if (r.kind === 'weigh' && window.Heft) wrap.appendChild(window.Heft.results(r, { onLift: opts.onLift }));
     if (r.note) wrap.appendChild(el('p', 'small', r.note));
     return wrap;
   }

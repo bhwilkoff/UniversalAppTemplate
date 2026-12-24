@@ -260,6 +260,11 @@
       var sorted = Array.isArray(d.sorted) && piles && d.sorted.length === cards.length ? d.sorted.map(function (x) { return Number.isInteger(x) && x >= 1 && x <= piles.length ? x : 0; }) : null;
       if (piles && cards.length >= 2 && sorted && sorted.every(Boolean)) { out.kind = 'sort'; out.piles = piles; out.cards = cards; out.sorted = sorted; }
     }
+    if (d.kind === 'weigh') {
+      var one = weighOf(d.sides, d.reasons), wl = live();
+      var on = one && wl ? wl.cleanWeigh(d.weighed, one.reasons.length) : null;
+      if (on) { out.kind = 'weigh'; out.sides = one.sides; out.reasons = one.reasons; out.weighed = on; }
+    }
     if (out.kind === 'dot' || out.kind === 'mark') {
       var pic = d.doc ? docOf(d.doc) : null;
       if (pic) out.doc = pic;
@@ -306,6 +311,10 @@
       var sorted = m.sorted.slice(0, 12).map(function (x) { return Number.isInteger(x) && x >= 0 && x <= 4 ? x : 0; });
       if (sorted.some(Boolean)) out.sorted = sorted;
     }
+    if (Array.isArray(m.weighed)) {
+      var weighed = m.weighed.slice(0, 8).map(function (x) { return Number.isInteger(x) && x >= -3 && x <= 3 ? x : 0; });
+      if (weighed.some(Boolean)) out.weighed = weighed;
+    }
     return out;
   }
   // A sort's results as a stage draws them: the piles' names and, for each
@@ -317,6 +326,12 @@
       var total = counts.reduce(function (a, b) { return a + b; }, 0);
       return { label: cut(c.label, 120), counts: counts, total: total, split: c.split === true };
     });
+  }
+  // Weigh it up as a stage draws it: two named sides and two to eight reasons.
+  function weighOf(sides, reasons) {
+    var words = function (list, most, len) { return (Array.isArray(list) ? list : []).slice(0, most).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, len); }); };
+    var s = words(sides, 2, 60), r = words(reasons, 8, 120);
+    return s.length === 2 && r.length >= 2 ? { sides: s, reasons: r } : null;
   }
   function pilesOf(list) {
     var p = (Array.isArray(list) ? list : []).slice(0, 4).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 60); });
@@ -382,6 +397,7 @@
         if (kind === 'dot') { view.points = L ? L.dotCount(k.points) : 1; view.choices = null; }
         if (kind === 'mark') { view.points = L ? L.markCount(k.points) : 1; view.choices = null; }
         if (kind === 'sort' && L) { view.piles = L.sortPiles(k).map(function (p) { return cut(p, 60); }); view.choices = L.sortCards(k).map(function (c) { return cut(c, 120); }); }
+        if (kind === 'weigh' && L) { view.sides = L.weighSides(k).map(function (p) { return cut(p, 60); }); view.choices = L.weighReasons(k).map(function (c) { return cut(c, 120); }); view.lifted = L.cleanLifted(k.lifted, view.choices.length); }
         // See the answers after answering: each person's own stage shows the
         // results once their answer is in, before the leader shows everyone.
         if (k.see_after) view.seeAfter = true;
@@ -420,6 +436,7 @@
             if (moreMarks) view.count.more = moreMarks;
           }
           if (kind === 'sort') view.count.cards = sortRowsOf(r.cards, r.piles.length);
+          if (kind === 'weigh') { view.count.weights = r.weights; view.count.note = null; }
           // Shown to this person alone, because they have answered.
           if (!k.show_tally && !showing) view.count.early = true;
         }
@@ -641,8 +658,9 @@
     var v = m.view;
     var part = v.part && typeof v.part.name === 'string' ? { key: String(v.part.key || ''), name: cut(v.part.name, 80), endsAt: num(v.part.endsAt) } : null;
     if (v.mode === 'check' && typeof v.prompt === 'string') {
-      var choices = Array.isArray(v.choices) ? v.choices.slice(0, v.kind === 'sort' ? 12 : 10).map(function (c) { return cut(c, 120); }) : null;
-      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort'];
+      var choices = Array.isArray(v.choices) ? v.choices.slice(0, v.kind === 'sort' ? 12 : v.kind === 'weigh' ? 8 : 10).map(function (c) { return cut(c, 120); }) : null;
+      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh'];
+      var weighing = v.kind === 'weigh' ? weighOf(v.sides, v.choices) : null, WL = live();
       var sortPiles = v.kind === 'sort' ? pilesOf(v.piles) : null;
       var count = null;
       if (v.count && num(v.count.total) != null && Array.isArray(v.count.rows)) {
@@ -664,6 +682,7 @@
           count.marks = rm.marks;
           if (more) count.more = more;
         }
+        if (weighing && WL) count.weights = WL.weightRows(v.count.weights, weighing.reasons.length);
         if (v.kind === 'sort' && sortPiles) count.cards = sortRowsOf(v.count.cards, sortPiles.length);
         if (v.count.early === true) count.early = true;
       }
@@ -671,6 +690,7 @@
       if (v.rerun === true) cv.rerun = true;
       if (cv.kind === 'dot' || cv.kind === 'mark') cv.points = Math.max(1, Math.min(3, Math.floor(num(v.points) || 1)));
       if (cv.kind === 'sort') { if (!sortPiles || !choices || choices.length < 2) return null; cv.piles = sortPiles; }
+      if (cv.kind === 'weigh') { if (!weighing || !WL) return null; cv.sides = weighing.sides; cv.choices = weighing.reasons; cv.lifted = WL.cleanLifted(v.lifted, weighing.reasons.length); }
       if (v.seeAfter === true) cv.seeAfter = true;
       if (v.shown && typeof v.shown.text === 'string') cv.shown = answerOf(v.shown);
       if (v.doc) { var cd = docOf(v.doc); if (cd) cv.doc = cd; }
@@ -679,9 +699,9 @@
     }
     if (v.mode === 'studio' && v.studio && typeof v.studio.text === 'string') return { mode: 'studio', part: part, studio: studioOf(v.studio) };
     if (v.mode === 'app') {
-      var live = frameable(v.url);
-      if (!live) return null;
-      var av = { mode: 'app', part: part, who: cut(v.who || 'Someone', 80), url: live, note: v.note ? cut(v.note, 300) : null };
+      var liveUrl = frameable(v.url);
+      if (!liveUrl) return null;
+      var av = { mode: 'app', part: part, who: cut(v.who || 'Someone', 80), url: liveUrl, note: v.note ? cut(v.note, 300) : null };
       if (typeof v.audience === 'string' && v.audience) av.audience = cut(v.audience, 300);
       if (v.slide) { var as = slidesOf(v.slide); if (as) av.slide = as; }
       return av;
@@ -1045,6 +1065,7 @@
     if (v.kind === 'dot') return v.answerable ? (v.points > 1 ? 'Put up to ' + v.points + ' dots on it' : 'Put your dot on it') : '';
     if (v.kind === 'mark') return v.answerable ? (v.points > 1 ? 'Draw up to ' + v.points + ' marks on it' : 'Draw your mark on it') : '';
     if (v.kind === 'sort') return v.answerable && !v.count ? 'Sort each card into a pile' : '';
+    if (v.kind === 'weigh') return v.answerable && !v.count ? 'Put your reasons on the balance' : '';
     if (!v.slide || v.doc) return '';
     return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Answer in your panel' : 'The question';
   }
@@ -1075,6 +1096,7 @@
     // A sort keeps its piles first and its cards after (points: how many are
     // piles); the two are named apart, never one row of buttons.
     if (q.kind === 'sort' && q.points > 0 && list) return { kind: 'question', title: String(q.prompt || ''), choices: null, piles: list.slice(0, q.points), cards: list.slice(q.points), writes: false, full: true };
+    if (q.kind === 'weigh' && list) return { kind: 'question', title: String(q.prompt || ''), choices: null, piles: list.slice(0, 2), cards: list.slice(2), weigh: true, writes: false, full: true };
     return { kind: 'question', title: String(q.prompt || ''), choices: list, writes: w, full: true };
   }
   // Show my work's three routes, the fitting one chosen (route: 'stage',
@@ -1088,7 +1110,7 @@
   function learnerStageSays(v) {
     if (v && v.mode === 'studio') v = { mode: 'scene', part: v.part, scene: {} };
     var t = stageSays(v);
-    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : ', with buttons to answer';
+    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : v.kind === 'weigh' ? ', with a balance to put the reasons on' : ', with buttons to answer';
     return t;
   }
   // s: title, what, question { prompt, kind, labels }, reflection, showing

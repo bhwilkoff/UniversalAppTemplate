@@ -29,7 +29,7 @@
     { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
-  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups']];
+  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups'], ['weigh', 'Weigh it up']];
   var LENGTHS = [30, 45, 60, 90];
   // Whether a website lets itself be shown inside another page, asked of the
   // rooms Worker (the add-on asks the same before it puts a site on the stage).
@@ -676,6 +676,13 @@
         (cards.length ? cards : ['A card', 'Another card']).forEach(function (c) { deal.appendChild(el('li', cards.length ? null : 'is-empty', c)); });
         box.appendChild(deal);
       }
+      else if (p.ask === 'weigh') {
+        var pair = p.sides || [], why = (p.choices || []).filter(Boolean), two = el('div', 'plan-stage-piles');
+        ['One side', 'The other side'].forEach(function (t, i) { two.appendChild(el('span', pair[i] ? null : 'is-empty', pair[i] || t)); });
+        box.appendChild(two);
+        if (why.length) { var on = el('ul', 'plan-stage-choices'); why.forEach(function (c) { on.appendChild(el('li', null, c)); }); box.appendChild(on); }
+        else box.appendChild(el('p', 'plan-stage-line', 'You choose the reasons in the call, from what people write'));
+      }
       else box.appendChild(el('p', 'plan-stage-line', p.ask === 'dot' ? 'Everyone puts a dot on the slide before this, and the dots appear when you show them' : p.ask === 'mark' ? 'Everyone draws on the slide before this, and the marks appear when you show them' : 'Answers appear here when you show them'));
     } else if (p.kind === 'vote') {
       big(p.prompt, 'What you ask people to propose appears here');
@@ -807,13 +814,22 @@
       function syncPiles() { p.piles = piles.get().map(function (r) { return r.c || ''; }); keep(); changed(); }
       pileMount.addEventListener('input', syncPiles);
       pileMount.addEventListener('click', function () { setTimeout(syncPiles); });
+      // Weigh it up keeps its two sides, and its reasons as the choices, or
+      // none: then the leader picks them in the call from what people write.
+      var sideIn = [0, 1].map(function (i) {
+        var x = el('input'); x.maxLength = 60; x.value = (p.sides || [])[i] || ''; x.placeholder = i ? 'Leave it out' : 'Keep it';
+        x.addEventListener('input', function () { p.sides = sideIn.map(function (y) { return y.value; }); keep(); changed(); });
+        return x;
+      });
+      var sideFields = sideIn.map(function (x, i) { var f = field(i ? 'The other side' : 'One side', x, 'plan-field-short'); box.appendChild(f); return f; });
+      var later = el('p', 'hint', 'Leave the reasons empty to choose them in the call from what people write.'); box.appendChild(later);
       var mount = el('div', 'plan-choices'); box.appendChild(mount);
       var rows = null, rowsFor = null;
       function choiceRows() {
-        var sorting = how.value === 'sort';
-        if (rowsFor === sorting) return;
-        rowsFor = sorting;
-        var label = sorting ? 'Card' : 'Choice', most = sorting ? 12 : 8;
+        var sorting = how.value === 'sort', label = sorting ? 'Card' : how.value === 'weigh' ? 'Reason' : 'Choice';
+        if (rowsFor === label) return;
+        rowsFor = label;
+        var most = sorting ? 12 : 8;
         var start = (p.choices || []).slice(0, most).map(function (c) { return { c: c }; });
         rows = U.editRows(mount, { fields: [{ key: 'c', label: label, max: 120 }], rows: start, add: 'Add a ' + label.toLowerCase(), most: most });
       }
@@ -876,8 +892,9 @@
       after.addEventListener('change', function () { if (after.checked) p.seeAfter = true; else delete p.seeAfter; keep(); changed(); });
       function fit() {
         choiceRows();
-        mount.hidden = ['choice', 'multi', 'rank', 'sort'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
+        mount.hidden = ['choice', 'multi', 'rank', 'sort', 'weigh'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
         pileMount.hidden = how.value !== 'sort';
+        later.hidden = how.value !== 'weigh'; sideFields.forEach(function (f) { f.hidden = how.value !== 'weigh'; });
         scLenField.hidden = scLowField.hidden = scHighField.hidden = how.value !== 'scale';
         afterField.hidden = how.value === 'short';
         paintCorrect();

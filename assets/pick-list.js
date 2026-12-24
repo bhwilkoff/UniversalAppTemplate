@@ -20,7 +20,7 @@
   function rowText(check, a) {
     libs();
     if (!a) return '';
-    var value = Array.isArray(a.value) ? a.value : [a.dots, a.marks, a.sorted, a.picks, a.order].filter(Array.isArray)[0] || null;
+    var value = Array.isArray(a.value) ? a.value : [a.dots, a.marks, a.sorted, a.weighed, a.picks, a.order].filter(Array.isArray)[0] || null;
     var said = L.answerText(check, { choice: a.choice, body: a.body, value: value }) || '';
     var kind = L.kindOf(check);
     // A choice with a reason typed beside it says both.
@@ -85,5 +85,64 @@
     box.appendChild(row);
   }
 
-  root.PickList = { draw: draw, rowText: rowText };
+  // What people wrote, to use in a question of the leader's own (ADDON-DESIGN.md,
+  // Weight and touch): each line once, unnamed, to tick. Nothing is on a stage
+  // until the leader asks with it. o: {
+  //   from: [{ title, lines: [words] }] newest first, most, min, have: how many are
+  //   already there, use: the button's words, fold: behind a row until opened,
+  //   picked: the ticked lines, kept by the caller so a redraw keeps them,
+  //   own: { label, text } for lines of the leader's own, onUse(lines) } -> element
+  function gather(o) {
+    libs();
+    var box = el('div', 'gather'), picked = o.picked || [], most = o.most - (o.have || 0);
+    var body = o.fold ? PC.disclosure({ title: 'Use what people wrote', icon: 'chat-centered-text', cls: 'addon-answers' }) : el('div');
+    var said = el('span', 'small'); said.setAttribute('role', 'status');
+    var own = o.own ? el('textarea') : null;
+    function all() { return own ? picked.concat(L.gathered(own.value.split('\n'))).filter(function (t, i, a) { return a.indexOf(t) === i; }) : picked; }
+    function sync() {
+      var full = picked.length >= most;
+      body.querySelectorAll('input').forEach(function (i) { i.disabled = full && !i.checked; });
+      var n = all().length;
+      go.disabled = !n || n + (o.have || 0) < (o.min || 0) || n > most;
+      said.textContent = n > most ? 'Up to ' + most + '. Leave some out.' : n ? n + ' of up to ' + most : 'Choose up to ' + most + '.';
+    }
+    o.from.forEach(function (src) {
+      var lines = L.gathered(src.lines);
+      if (!lines.length) return;
+      var set = el('fieldset', 'gather-from'); set.appendChild(el('legend', 'small', src.title));
+      lines.forEach(function (t) {
+        var lab = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.value = t; c.checked = picked.indexOf(t) >= 0;
+        c.addEventListener('change', function () { var at = picked.indexOf(t); if (at >= 0) picked.splice(at, 1); if (c.checked && at < 0) picked.push(t); sync(); });
+        lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + t)); set.appendChild(lab);
+      });
+      body.appendChild(set);
+    });
+    if (own) {
+      own.rows = 2; own.value = o.own.text || '';
+      own.addEventListener('input', function () { o.own.text = own.value; sync(); });
+      var lab = el('label', 'ctl-field'); lab.appendChild(el('span', 'ctl-field-label', o.own.label)); lab.appendChild(own); body.appendChild(lab);
+    }
+    var go = PC.b(o.use, o.fold ? 'tonal' : 'primary', function () { o.onUse(all().slice()); });
+    var acts = el('div', 'actions'); acts.appendChild(go); acts.appendChild(said);
+    body.appendChild(acts); box.appendChild(body);
+    sync();
+    return box;
+  }
+
+  // A planned question whose reasons come from the call: the two sides, what
+  // people wrote to choose from, and a press that asks them. o is gather's,
+  // with asking (everyone is being asked now) and onAsk().
+  function fill(box, f, o) {
+    libs();
+    var at = document.activeElement, was = at && box.contains(at) ? { v: at.value, tag: at.tagName, end: at.selectionStart } : null;
+    box.replaceChildren();
+    box.appendChild(el('p', 'open-q', f.prompt));
+    box.appendChild(el('p', 'small', f.sides.join(' or ')));
+    if (!o.from.length) box.appendChild(el('p', 'small', o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.'));
+    if (!o.asking) box.appendChild(PC.b('Ask everyone for reasons', 'outline', function () { o.onAsk(); }));
+    box.appendChild(gather({ from: o.from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: 'Weigh these', onUse: o.onUse }));
+    if (was) { var back = Array.prototype.filter.call(box.querySelectorAll('input, textarea'), function (n) { return n.tagName === was.tag && (was.tag === 'TEXTAREA' || n.value === was.v); })[0]; if (back) { back.focus({ preventScroll: true }); if (was.tag === 'TEXTAREA') back.setSelectionRange(was.end, was.end); } }
+  }
+
+  root.PickList = { draw: draw, rowText: rowText, gather: gather, fill: fill };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

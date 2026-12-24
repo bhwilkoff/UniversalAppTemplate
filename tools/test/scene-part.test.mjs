@@ -67,14 +67,14 @@ test('a scene passes the same checks the database makes, for every kind', () => 
 });
 
 test('the database and the page agree on the kinds of scene', () => {
-  const mig = read('supabase/migrations/20261221010000_cohort_sessions_every_kind_of_part.sql');
+  const mig = read('supabase/migrations/20261221010000_cohort_sessions_every_kind_of_part.sql'), latest = '20261226050000_weigh_it_up.sql';
   const listed = [...mig.match(/array\['talk'[^\]]*\]/)[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
   assert.deepEqual(listed.slice().sort(), S.KINDS.map((k) => k.key).sort(), 'scenes_kind_check');
-  const config = [...mig.matchAll(/when '([a-z]+)' then/g)].map((m) => m[1]);
+  const config = [...read('supabase/migrations/' + latest).matchAll(/when '([a-z]+)' then/g)].map((m) => m[1]);
   assert.deepEqual(config.slice().sort(), S.KINDS.map((k) => k.key).sort(), 'scene_config_ok');
   for (const k of SC.NEW) assert.ok(S.kind(k), k);
   assert.deepEqual(SC.NEW.slice().sort(), S.KINDS.filter((k) => k.drive).map((k) => k.key).sort());
-  const migrations = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f > '20261221010000_cohort_sessions_every_kind_of_part.sql' && /scene_config_ok/.test(read('supabase/migrations/' + f)));
+  const migrations = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f > latest && /scene_config_ok/.test(read('supabase/migrations/' + f)));
   assert.deepEqual(migrations, [], 'a later migration that changes scene_config_ok must update this list');
 });
 
