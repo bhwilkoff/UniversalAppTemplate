@@ -237,7 +237,6 @@ send one better request that says what you learned from the two that
 failed. Anthropic puts it plainly: "A clean session with a better prompt
 almost always outperforms a long session with accumulated corrections"
 ([best practices](https://code.claude.com/docs/en/best-practices)).
-<!-- *(These two paragraphs were written by Claude, awaiting Ben's review.)* -->
 
 ## Ask it to argue the other side
 

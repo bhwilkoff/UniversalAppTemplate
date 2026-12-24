@@ -133,8 +133,6 @@ is weak evidence, and consoles change.
 
 ## Give it a check, and keep git as the undo
 
-<!-- *Written by Claude, awaiting Ben's review.* -->
-
 Anthropic's own advice for Claude Code starts with one line: "Give Claude
 a check it can run: tests, a build, a screenshot to compare. It's the
 difference between a session you watch and one you walk away from"
@@ -167,7 +165,7 @@ that means.
 
 ![Claude reports the one line it changed, says its browser preview loaded without styles so you should open the site yourself, and shows an Undo beside the change](../images/agents/claude-checked-with-undo.png)
 
-The honest report names what the check could not show, and the Undo beside the change takes back only that change.
+This report says what the check could not show, and the Undo beside the change takes back only that change.
 
 **Checkpoints are not git.** A commit is the only undo that covers every
 change, whoever or whatever made it, so ask the agent to commit each

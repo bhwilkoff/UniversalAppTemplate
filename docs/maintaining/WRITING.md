@@ -44,6 +44,15 @@ Every stage in `docs/path/` ends with a "Be ready to..." line.
 - **"Folks" or "people"**, not "users", when the sentence is about
   human beings. "Users" is fine inside a technical rule an agent reads.
 
+## Words an agent drafts
+
+An agent reads `BEN.md` before it drafts words people will read, and
+another agent checks them against it and against this page. Words made
+that way carry no "Written by Claude" note (Ben, December 24, 2026). Every
+anchor in them is still real. Never give Ben a feeling, an opinion, or a
+result that the record does not show. A note to the team goes in an HTML
+comment.
+
 ## Say what you want before what it does
 
 Ben's most common sentence opens with *I want*. Specifications read as
