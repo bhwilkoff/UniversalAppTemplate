@@ -385,7 +385,8 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
     for c in live_crashes:
         what = "crash" if c.get("type") == "CRASH" else "ANR"
         loc = str(c.get("location") or "").split(".")[-1] or what
-        add("decide", f"Live {what}: {readings.scrub(loc, 60)}, {int(_num(c.get('users')) or 0)} users.", "crash-live")
+        people = int(_num(c.get('users')) or 0)
+        add("decide", f"Live {what}: {readings.scrub(loc, 60)}, {people} {'user' if people == 1 else 'users'}.", "crash-live")
     for c in crashes:
         if not c.get("stale") and crash_kind(c) == "repo":
             add("decide", f"A crash fix is in the repository but not released ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-unreleased")

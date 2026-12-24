@@ -16,6 +16,11 @@ name: Apple runner (reusable)
 
 on:
   workflow_call:
+    inputs:
+      local:
+        description: "May run on the owner's own Mac: compiles only, with no simulator, test, signing, or secret"
+        type: boolean
+        default: false
     outputs:
       label:
         description: "runs-on label for Apple app builds"
@@ -29,7 +34,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      label: ${{ steps.label.outputs.label }}
+      label: ${{ steps.ask.outputs.label || 'xcode-27' }}
     steps:
-      - id: label
-        run: echo "label=xcode-27" >> "$GITHUB_OUTPUT"
+      # The owner's Mac is asked only when all of this holds: the job opted in, the Mac has
+      # renewed its heartbeat (`mac-runner on`), and the owner started the run from this
+      # repository's own code. Nothing from a fork or an outside contributor reaches it.
+      - name: Ask the Mac runner
+        id: ask
+        if: >-
+          inputs.local && vars.MAC_RUNNER_UNTIL != ''
+          && github.actor == github.repository_owner
+          && github.triggering_actor == github.repository_owner
+          && contains(fromJSON('["push", "pull_request", "workflow_dispatch", "schedule"]'), github.event_name)
+          && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNTIL: ${{ vars.MAC_RUNNER_UNTIL }}
+          CLAIM: hsmac-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          [ "$UNTIL" -gt "$(date +%s)" ] || { echo "The Mac has not checked in; using GitHub's."; exit 0; }
+          for _ in $(seq 1 18); do
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/mac-runner/claim-$CLAIM" >/dev/null 2>&1; then
+              echo "label=$CLAIM" >> "$GITHUB_OUTPUT"; echo "The Mac took it."; exit 0
+            fi
+            sleep 5
+          done
+          echo "No answer from the Mac in time; using GitHub's."

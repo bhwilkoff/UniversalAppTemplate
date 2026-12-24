@@ -13,6 +13,7 @@ The first line is needed once on a machine that has never added the marketplace;
 |---|---|
 | Session brief (`SessionStart`) | Fetches, fast-forwards a clean checkout (new sessions only, and only with no other session in the folder), and says who else is here (including sessions Claude Code records that started before the plugin), what is leased, and what is next. `/fleet:brief` runs it again |
 | `/fleet:new` | Makes your own fleet: a public repository holding your data, and its page (`kit/new_fleet.py`, which also runs without Claude) |
+| `/fleet:runner`, `mac-runner on`, `off`, `status` | Lends this Mac to your own GitHub compile jobs, one at a time. See "The Mac as a runner" |
 | `/fleet:upstream` | Opens a template pull request for a lesson learned in an app, and leaves the app's copy alone |
 | `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs`, `fleet:test-judge` | Agents with a fixed model and effort |
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
@@ -39,6 +40,40 @@ Session leases follow `scripts/mac/devlease.py`, the same file as the template's
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.
 
 A folder or script named through a variable is read when the command line or the session's environment sets it. The commit guard says so when it could not read one (a command's output, a folder the command makes), and judges nothing in its place.
+
+## The Mac as a runner
+
+```
+python3 fleet-plugin/scripts/mac/mac_runner.py on    # once; it installs `mac-runner` in ~/.local/bin
+mac-runner status       # on or off, and the setup `on` will keep
+mac-runner on --reset   # forget the setup: all repositories that opt in, no queued GitHub jobs, no tests
+mac-runner off          # no new job; a running one finishes
+mac-runner off --now    # stop the running one and run it again on GitHub
+```
+
+"Runner on" and "runner off", said to Claude, mean these commands. It stays on through sleep and restarts (a launch agent that starts at login) until it is turned off. One job at a time, at low priority, with `xcodebuild -jobs 2`, and none while on battery, short of memory or disk, or loaded.
+
+**The setup is remembered.** A bare `mac-runner on` keeps the repositories named with `--repo` and the last `--hosted`, `--tests`, `--skip`, and `--first` choices. `--no-hosted` and `--no-tests` turn one off.
+
+**Updating never stops a job.** `mac-runner on` leaves a live background program running; it picks up the new setup and code between jobs.
+
+**Tests are off unless asked for**, and then only with `-destination platform=macOS`. With `--tests` a macOS test run opens the app (or its test host) on your screen, where it can take focus and play sound. `xcodebuild` has no option to run it in the background, and UI tests drive the real screen.
+
+**What runs here:** unsigned compile jobs that opt in: `local: true` on `reusable-apple-runner.yml`, or a single device build through `reusable-apple-check.yml`. **What never does:** simulators, tests (they open the app), signing and store builds, anything that reads a secret, and software installs. The job's `PATH` refuses `simctl`, a simulator or named-device destination, `xcodebuild test`, `open`, `security`, `sudo`, and changing Homebrew. A script that calls a program by its full path gets past that, so the rule for what may opt in is the first protection.
+
+**Queued GitHub jobs (`--hosted`).** GitHub may give a runner labeled `xcode-27` any queued job with that label, so one is offered only while every such job in the repository is acceptable: the owner's own run, from a workflow that reads no secret, uses no simulator, asks for no Python this Mac lacks and no more than two hours, and is not a store or release build. A job that still arrives wrongly is turned away before its first step and run again on GitHub. A job over two hours is sent to GitHub.
+
+**Who reaches it:** the owner's own runs from the repository itself. The workflow condition, the repository setting that holds outside contributors' workflows for approval (`on` sets it), a label made for one run, and a job-started hook on the Mac each refuse the rest.
+
+**Asleep or busy:** the Mac renews the repository variable `MAC_RUNNER_UNTIL` only while it has room. Without it a job goes straight to GitHub. With it, the job waits 90 seconds for this Mac to claim it, then goes to GitHub.
+
+**An outbound firewall** (LuLu, Little Snitch) asks about the runner's programs the first time, and again after a runner update: `Runner.Listener`, `Runner.Worker`, and the `node` under `~/.mac-runner/work/job/`. Until they are allowed the runner cannot connect; it then stops offering the Mac and `status` says why. Jobs go to GitHub meanwhile.
+
+**Jobs already sent here** are run again on GitHub when you turn it off, or when the Mac has been unfit for five minutes. A Mac that is asleep cannot do that: a job claimed just before the lid closed waits until the Mac wakes.
+
+**This is not a sandbox.** A job runs as you, and can change `~/.mac-runner`. It gets a throwaway home folder and no token of yours in its environment, but it can read what your account can read. Lend the Mac only to repositories whose code and dependencies you trust.
+
+Files and the log are in `~/.mac-runner/`. The runner is the official `actions/runner` release, checksum verified.
 
 ## What sessions leave running
 

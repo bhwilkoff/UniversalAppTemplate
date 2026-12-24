@@ -123,7 +123,7 @@ def std_stores(app: dict, manifest_entry: dict) -> dict:
     rows = store_rows(app)
     p = pulse_of(app)
     listing = (app.get("surfaces") or {}).get("store") or {}
-    link = app.get("pulse") or listing.get("track_url") or None
+    link = app.get("pulse") or listing.get("track_url") or (f"#/app/{app['id']}/stores" if p else None)
     if not manifest_entry.get("stores") and not rows:
         return na(f"Does not apply: {app['name']} is a website and is in no store.")
     stopped = [r for r in rows if r["stopped"]]
@@ -196,7 +196,7 @@ def std_health(app: dict) -> dict:
     if not is_app(app):
         return not_an_app(app)
     raw = app.get("pulse_data")
-    link = app.get("pulse") or None
+    link = app.get("pulse") or (f"#/app/{app['id']}" if raw else None)
     if not raw:
         return entry("unknown", "Not measured", "This app has no Pulse page yet, so its ratings and crashes are not read.")
     if raw.get("unreadable"):

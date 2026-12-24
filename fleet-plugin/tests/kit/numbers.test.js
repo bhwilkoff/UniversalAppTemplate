@@ -45,3 +45,12 @@ test("the table holds only columns and apps with a number", () => {
   assert.deepStrictEqual([t.columns.map((c) => c.id), t.rows.map((a) => a.id), t.none.map((a) => a.id)], [["d"], ["one"], ["two"]]);
   assert.deepStrictEqual(n.numbersTable({ apps: [] }).rows, []);
 });
+
+// MEASURES (feature): an app gets a Posts, Stores, and Workflows page only when it has them, and none found still shows
+// IF RED (2): hold the merge; a view would vanish, or open empty
+// SEEN RED: fleet-plugin/kit/page/numbers.js: `workflows: () => Array.isArray(doc.workflows),` -> `workflows: () => any("workflows"),`
+test("the pages an app has", () => {
+  const doc = (over) => ({ series: [], groups: ["program", "stores", "workflows"].map((id) => ({ id, name: id })), ...over });
+  assert.deepStrictEqual(n.groupsOf(doc({ workflows: [], stores: [{}], posts: [] })).map((g) => g.id), ["stores", "workflows"]);
+  assert.deepStrictEqual(n.groupsOf(doc({ workflows: null, posts: [{}] })).map((g) => g.id), ["program"]);
+});

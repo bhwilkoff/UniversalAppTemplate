@@ -310,6 +310,17 @@ table.nrows.days { max-width: 420px; margin-top: 24px; }
 .nlist li { padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .nlist p { margin: 4px 0 0; }
 .nlist code { font: 13px var(--mono); }
+.nrowlink, .nlinks a { display: inline-block; min-height: 24px; }
+.nrowlink code, .nfacts dd code { overflow-wrap: anywhere; }
+.nlinks { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 0; }
+.nlinks a { min-height: 44px; line-height: 44px; }
+.npage h2 code { font-size: 0.8em; overflow-wrap: anywhere; }
+.ncad { display: grid; grid-template-columns: 84px minmax(0, 1fr) 36px; gap: 10px; align-items: end; margin: 10px 0; max-width: 760px; font-size: 14px; }
+.ncad svg { width: 100%; height: 24px; display: block; }
+.ncadsum { text-align: right; font-variant-numeric: tabular-nums; }
+.ncadends { max-width: 760px; padding: 0 46px 0 94px; }
+table.nmoved { table-layout: auto; }
+table.nmoved th, table.nmoved td { padding-right: 8px; }
 
 @media (min-width: 900px) { .nblocks, .nsplits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 899px) {

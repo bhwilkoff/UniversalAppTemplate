@@ -51,6 +51,11 @@ Every Apple app check and store build takes both. A check has `paths:` for the A
 itself, and `cancel-in-progress: true`. A store build is dispatched by hand, has no path filter,
 and is never cancelled by a newer run.
 
+**The owner's own Mac** (the owner, December 24, 2026). `local: true` on
+`reusable-apple-runner.yml` lets a job run on the owner's Mac when `mac-runner on` has it offered;
+otherwise the label is GitHub's. Only an unsigned compile may opt in: no simulator, test, signing,
+secret, or install. `fleet-plugin/README.md` says how it is kept safe.
+
 **Once per change** (the owner, December 22, 2026). A macOS job builds on the pull request and is
 not repeated on main after the merge. `.github/workflows/reusable-apple-once.yml` asks on Linux, and
 `tools/apple_once.py` decides: a push to main skips only when that commit is a pull request's merge
