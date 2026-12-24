@@ -128,7 +128,7 @@ class Readings(unittest.TestCase):
 class Depth(unittest.TestCase):
     # MEASURES (function): every part the collector writes is drawn or left out for a stated reason
     # IF RED (2): hold the merge; a new part of Pulse would be missing from the page without anyone deciding it
-    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"health.issues", "health.tallies",` -> `"health.issues",`
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"health.tallies", "health.workflows",` -> `"health.workflows",`
     def test_every_part_of_a_reading_is_accounted_for(self):
         source = (Path(__file__).resolve().parents[3] / "tools" / "pulse_collect.py").read_text()
         health = set(re.findall(r'state\["health"\]\["(\w+)"\]', source))
@@ -137,9 +137,9 @@ class Depth(unittest.TestCase):
         self.assertGreater(len(health), 15)
         self.assertEqual(sorted(({f"health.{k}" for k in health} | top) - named), [])
 
-    # MEASURES (feature): a tally, our posts, and what folks asked for reach the page, without a deleted post or a name
+    # MEASURES (feature): a tally, our posts, and what folks asked for reach the page, with no link to a deleted post and no name
     # IF RED (3): stop the release; the page would lose a number or publish who wrote something
-    # SEEN RED: fleet-plugin/kit/tools/readings.py: `and p.get("live") is not False` -> ``
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"url": None if gone else url,` -> `"url": url,`
     def test_tallies_posts_and_requests(self):
         raw = reading(days("2026-06-01", [5] * 28),
                       social={"posts": [{"at": "2026-06-20T00:00:00Z", "platform": "bluesky", "title": "Here", "url": "https://bsky.app/p/1", "likes": 2},
@@ -150,7 +150,8 @@ class Depth(unittest.TestCase):
         _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
         doc = json.loads(files["data/numbers/a.json"])
         self.assertEqual([s["name"] for s in doc["series"] if s["id"] == "tally-rooms-room"], ["Rooms: room"])
-        self.assertEqual([p["text"] for p in doc["posts"]], ["Here"])
+        self.assertEqual({p["text"]: (p.get("url"), p.get("state")) for p in doc["posts"]},
+                         {"Here": ("https://bsky.app/p/1", "Not checked"), "Gone": (None, "Deleted")})
         self.assertEqual(doc["asks"], [{"where": "App Store", "date": "2026-06-20", "text": "Please add subtitles"}])
         self.assertNotIn("Pat Q", files["data/numbers/a.json"])
 
@@ -163,6 +164,72 @@ class Depth(unittest.TestCase):
         got = readings.too_big("{}", {"data/numbers/a.json": noise}, page=Path("/nowhere"))
         self.assertEqual([(e["app"], e["source"]) for e in got], [("a", "page size")])
         self.assertEqual(readings.too_big("{}", {"data/numbers/a.json": "{}"}, page=Path("/nowhere")), [])
+
+
+def published(raw) -> dict:
+    _, files = readings.update(Path("/nowhere"), {**APP, "repository": "someone/app"}, raw, NOW)
+    return json.loads(files["data/numbers/a.json"])
+
+
+class Views(unittest.TestCase):
+    # MEASURES (feature): a crash opens to our own line of code and the state of its fix, never its message or console link
+    # IF RED (3): stop the release; a message can carry what someone typed
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"ours": ours if FRAME.fullmatch(ours) else None` -> `"ours": ours or None`
+    def test_a_crash_cluster_opens_without_its_message(self):
+        raw = reading(days("2026-06-01", [5] * 28))
+        raw["health"]["playLiveBuild"] = 8
+        cluster = {"type": "CRASH", "cause": "java.lang.IllegalStateException: typed secret", "location": "typed secret again", "users": 3,
+                   "url": "https://play.google.com/console/x", "fixedIn": {"versionCode": 9, "what": "Null title"}}
+        raw["health"]["playCrashes"] = [{**cluster, "id": "abcdef0123", "ours": "at app.a.Main.start (Main.kt:4)"},
+                                        {**cluster, "id": "abcdef0124", "ours": "at app.a: typed secret"}]
+        first, second = published(raw)["crashes"]
+        self.assertEqual((first["ours"], first["error"], first["fix_state"]),
+                         ("at app.a.Main.start (Main.kt:4)", "java.lang.IllegalStateException", "The fix is written and not released"))
+        self.assertNotIn("typed secret", json.dumps([first, second]))
+
+    # MEASURES (function): searches are called rising or falling only against 28 days that were all measured
+    # IF RED (2): hold the merge; a new site would show every search as rising
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `(num(dig(sc, "prev28.days")) or 0) < WINDOW` -> `False`
+    def test_rising_and_falling_searches(self):
+        raw = reading(days("2026-06-01", [5] * 28))
+        raw["health"]["searchConsole"] = {"prev28": {"days": 28, "impressions": 90},
+                                           "queries": [{"key": "up", "clicks": 9, "prevClicks": 2}, {"key": "down", "clicks": 1, "prevClicks": 6},
+                                                       {"key": "same", "clicks": 4, "prevClicks": 4}]}
+        got = published(raw)["searches"]
+        self.assertEqual(([r["search"] for r in got["rising"]], [r["search"] for r in got["falling"]]), (["up"], ["down"]))
+        raw["health"]["searchConsole"]["prev28"]["days"] = 12
+        self.assertIsNone(published(raw)["searches"])
+
+    # MEASURES (feature): store tracks are published without the hand-written note, which holds account numbers
+    # IF RED (3): stop the release; a store account number would be public
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"waiting": waiting,` -> `"waiting": waiting, "note": str(st.get("note") or ""),`
+    def test_a_store_note_is_not_published(self):
+        raw = reading(days("2026-06-01", [5] * 28), stores=[{"store": "Roku Channel Store", "platform": "Roku", "state": "IN_REVIEW",
+                                                             "version": "1.2", "note": "Channel 555000"}])
+        got = published(raw)["stores"]
+        self.assertEqual(got, [{"store": "Roku Channel Store", "platform": "Roku", "state": "In review", "version": "1.2"}])
+
+    # MEASURES (feature): a workflow that gave nothing is named with what was seen; runs never read are not called clear
+    # IF RED (2): hold the merge; a broken schedule would read as all clear
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `if reason(dig(raw, "sources.workflows"))[0] != "ok":` -> `if False:`
+    def test_workflow_findings(self):
+        raw = reading(days("2026-06-01", [5] * 28))
+        self.assertIsNone(published(raw)["workflows"])
+        raw["sources"]["workflows"] = {"ok": True}
+        raw["health"]["workflows"] = [{"severity": "SILENT", "workflow": "Press page 0m, nothing reported"},
+                                      {"severity": "BROKEN", "workflow": "Deploy conclusion=failure"}]
+        got = published(raw)["workflows"]
+        self.assertEqual([(w["name"], w["text"], w["urgent"]) for w in got],
+                         [("Deploy", "Ended in failure", True), ("Press page", "Ran 0m: nothing reported", False)])
+        self.assertEqual(got[0]["url"], "https://github.com/someone/app/actions?query=workflow%3A%22Deploy%22")
+
+    # MEASURES (function): a device with no downloads on a day the store answered is a zero, not a gap
+    # IF RED (2): hold the merge; a quiet device would read as not read
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `isinstance(row.get(s["within"]), dict):` -> `False:`
+    def test_a_quiet_device_is_a_zero(self):
+        raw = reading([{"date": "2026-06-01", "units": 3, "byDevice": {"iPhone": 3}}, {"date": "2026-06-02", "units": 1, "byDevice": {"Apple TV": 1}}])
+        _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
+        self.assertEqual(json.loads(files["data/series/a.json"])["series"]["apple-downloads-tv"]["values"], [0, 1])
 
 
 class Committed(unittest.TestCase):

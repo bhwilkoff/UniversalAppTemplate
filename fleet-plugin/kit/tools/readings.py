@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime as dt
 import gzip
+import hashlib
 import html
 import json
 import re
@@ -33,15 +34,16 @@ RANGES = (28, 90, None)
 FOLD = 5
 PULSE_KEEPS = 12     # parts Pulse keeps of a Google Play split
 TEXT_MAX = 2000
-POSTS_MAX = 60
 FRESH_DAYS = 14
 GROUPS = [("downloads", "Downloads"), ("use", "Use"), ("search", "Search"), ("stability", "Stability"),
-          ("reviews", "Reviews"), ("social", "Social")]
+          ("reviews", "Reviews"), ("social", "Social"), ("program", "Posts"), ("stores", "Stores"), ("workflows", "Workflows")]
 
 # One row per daily series. kind: "sum" adds up over a window, "level" is where it stands, "mean"
 # is an average weighted by another series. `lag` is how many days behind its source normally runs.
 # `sparse`: the source lists only days on which something happened, so a day it skips is a zero.
 # `reader` is the Pulse source that must have answered for the days to count.
+# `scale` multiplies what is read. `ratio` divides one field by another. `within`: the field sits in a
+# part of the row, and a row with that part and no such name is a zero.
 SERIES = [
     {"id": "apple-downloads", "name": "App Store downloads", "group": "downloads", "kind": "sum", "path": "health.appleDownloads.daily",
      "field": "units", "reader": "apple_downloads", "lag": 3, "note": "First downloads. Updates and repeat downloads are not counted."},
@@ -100,6 +102,41 @@ SERIES = [
      "field": "Total Count of Devices with Crashes", "reader": "roku_engagement", "lag": 7, "better": "down"},
     {"id": "roku-errors", "name": "Roku errors", "group": "stability", "kind": "sum", "path": "health.rokuEngagement.daily",
      "field": "Error Count", "reader": "roku_engagement", "lag": 7, "better": "down"},
+    {"id": "apple-downloads-iphone", "name": "App Store downloads on iPhone", "group": "downloads", "kind": "sum", "path": "health.appleDownloads.daily",
+     "field": "byDevice.iPhone", "within": "byDevice", "reader": "apple_downloads", "lag": 3},
+    {"id": "apple-downloads-ipad", "name": "App Store downloads on iPad", "group": "downloads", "kind": "sum", "path": "health.appleDownloads.daily",
+     "field": "byDevice.iPad", "within": "byDevice", "reader": "apple_downloads", "lag": 3},
+    {"id": "apple-downloads-tv", "name": "App Store downloads on Apple TV", "group": "downloads", "kind": "sum", "path": "health.appleDownloads.daily",
+     "field": "byDevice.Apple TV", "within": "byDevice", "reader": "apple_downloads", "lag": 3},
+    {"id": "apple-downloads-mac", "name": "App Store downloads on Mac", "group": "downloads", "kind": "sum", "path": "health.appleDownloads.daily",
+     "field": "byDevice.Desktop", "within": "byDevice", "reader": "apple_downloads", "lag": 3},
+    {"id": "play-conversion", "name": "Google Play page visitors who installed, per 100", "group": "downloads", "kind": "mean",
+     "weight": "play-page-visitors", "path": "health.playAcquisition.daily", "field": "conversion", "ratio": ["acquisitions", "visitors"],
+     "scale": 100, "reader": "play_acquisition", "lag": 8, "digits": 1},
+    {"id": "search-ctr", "name": "Clicks per 100 times shown in search", "group": "search", "kind": "mean", "weight": "search-impressions",
+     "path": "health.searchConsole.daily", "field": "ctr", "scale": 100, "reader": "search_console", "lag": 4, "digits": 1},
+    {"id": "roku-bounce", "name": "Roku visitors who left without watching, percent", "group": "use", "kind": "level",
+     "path": "health.rokuEngagement.byReport.App Engagement.daily", "field": "Bounce Rate", "reader": "roku_engagement", "lag": 7,
+     "digits": 1, "better": "down"},
+    {"id": "roku-account-minutes", "name": "Roku minutes for each streaming account", "group": "use", "kind": "level",
+     "path": "health.rokuEngagement.byReport.App Engagement.daily", "field": "Average Minutes per Streaming Account",
+     "reader": "roku_engagement", "lag": 7, "digits": 1},
+    {"id": "apple-ratings-count", "name": "App Store ratings given", "group": "reviews", "kind": "level", "path": "history",
+     "field": "appleRatings", "lag": 2, "snapshot": True},
+    {"id": "play-ratings-count", "name": "Google Play ratings given", "group": "reviews", "kind": "level", "path": "history",
+     "field": "playRatings", "lag": 2, "snapshot": True},
+    {"id": "reviews-count", "name": "Written reviews", "group": "reviews", "kind": "level", "path": "history",
+     "field": "reviews", "lag": 2, "snapshot": True},
+    {"id": "mentions-count", "name": "Mentions found", "group": "social", "kind": "level", "path": "history",
+     "field": "mentions", "lag": 2, "snapshot": True},
+    {"id": "repo-views", "name": "Repository views in 14 days", "group": "social", "kind": "level", "path": "history",
+     "field": "views14d", "lag": 2, "snapshot": True},
+    {"id": "posts-up", "name": "Posts still up", "group": "program", "kind": "level", "path": "history",
+     "field": "posts", "lag": 2, "snapshot": True},
+    {"id": "post-reactions", "name": "Reactions to our posts", "group": "program", "kind": "level", "path": "history",
+     "field": "likes", "lag": 2, "snapshot": True},
+    {"id": "pages-indexed", "name": "Sampled pages Google keeps, percent", "group": "search", "kind": "level", "path": "history",
+     "field": "pagesIndexed", "lag": 2, "snapshot": True, "scale": 100},
     {"id": "apple-rating", "name": "App Store rating", "group": "reviews", "kind": "level", "path": "history",
      "field": "appleRating", "lag": 2, "snapshot": True, "digits": 1, "positive": True},
     {"id": "play-rating", "name": "Google Play rating", "group": "reviews", "kind": "level", "path": "health.playDaily.ratings",
@@ -190,7 +227,8 @@ PUBLISHED = {"stores", "ratings", "reviews", "mentions", "distribution", "social
              "generatedAt",
              "health.appleDownloads", "health.playInstalls", "health.playAcquisition", "health.amazonInstalls", "health.webUsage",
              "health.webTitles", "health.searchConsole", "health.searchIndex", "health.playDaily", "health.playUsers", "health.playVitals",
-             "health.playCrashes", "health.rokuEngagement", "health.applePerf", "health.catalog", "health.issues", "health.tallies",
+             "health.playCrashes", "health.playLiveBuild", "health.rokuEngagement", "health.applePerf", "health.catalog", "health.issues",
+             "health.tallies", "health.workflows",
              # an app's own parts, drawn as the series its fleet.json lists under `pulse_series`
              "health.together", "health.feeds"}
 LEFT_OUT = {
@@ -198,11 +236,9 @@ LEFT_OUT = {
     "app": "the fleet names each app itself",
     "repoVersion": "the fleet reads versions from the repository", "repoBuild": "the fleet reads versions from the repository", "_": "a note",
     "health.playVitalsNote": "Sources says Too few to show",
-    "health.playLiveBuild": "used to read crashes, and the fleet shows live versions",
     "health.playListing": "typed in by hand once, and stale",
     "health.amazonLive": "the fleet shows live versions",
     "health.amazonVitals": "Amazon publishes no figures in the reading",
-    "health.workflows": "the fleet page reports failing runs itself",
     "health.cloudUsage": "quota use",
 }
 
@@ -272,6 +308,18 @@ def read_time(raw: dict, reader: str | None) -> dt.datetime | None:
     return when(raw.get("generatedAt"))
 
 
+def value_of(s: dict, row: dict):
+    """One day's figure for a series, or None when the row does not say."""
+    if s.get("ratio"):
+        top, under = (num(row.get(k)) for k in s["ratio"])
+        v = top / under if top is not None and under else None
+    else:
+        v = num(dig(row, s["field"]))
+        if v is None and s.get("within") and isinstance(row.get(s["within"]), dict):
+            v = 0
+    return v if v is None or not s.get("scale") else v * s["scale"]
+
+
 def extract(raw: dict, entry: dict) -> dict[str, dict[str, float]]:
     """{series id: {day: value}} from one reading. Only finished days, only from readers that answered."""
     out: dict[str, dict[str, float]] = {}
@@ -284,7 +332,7 @@ def extract(raw: dict, entry: dict) -> dict[str, dict[str, float]]:
         first = str(dig(raw, s["since"]) or "") if s.get("since") else ""
         days = {}
         for r in rows_of(dig(raw, s["path"])):
-            d, v = str(r.get("date") or "")[:10], num(r.get(s["field"]))
+            d, v = str(r.get("date") or "")[:10], value_of(s, r)
             if v is None or not is_day(d) or d > last.isoformat() or d < first or (s.get("positive") and v <= 0):
                 continue
             days[d] = round(v, 4) if isinstance(v, float) and not float(v).is_integer() else int(v)
@@ -506,6 +554,7 @@ def tables(raw: dict) -> list[dict]:
         split("play-android", "Google Play installs by Android version", "downloads",
               [(("Unknown" if str(k) == "0" else f"API {k}"), v) for k, v in items(pl.get("byOs"))], [None, pl.get("asOf")], cut=True),
         split("play-sources", "How folks reached the Google Play page", "downloads", items(aq.get("bySource")), [None, aq.get("asOf")]),
+        split("play-page-countries", "Installs from the Google Play page by country", "downloads", items(aq.get("byCountry")), [None, aq.get("asOf")], "country"),
         split("fire-tv-countries", "Fire TV installs by country", "downloads", items(az.get("byCountry")), period_of(az.get("daily")), "country", total("installs", az)),
         split("site-pages", "Site page views by section", "use", items(web.get("byPath")), period_of(web.get("daily")), total=total("views", web)),
     ]
@@ -581,17 +630,65 @@ def tables(raw: dict) -> list[dict]:
 METHOD = re.compile(r"(?:Native method - )?((?:\[[\w.-]+\] (?:\w+(?:::|\.))*\w+)|(?:[A-Za-z_][\w$]*\.){2,}[A-Za-z_][\w$]*)")
 
 
+# A line of our own code: a method and its file, never a message.
+FRAME = re.compile(r"(?:at )?[\w$.<>-]+ \([\w$-]+\.(?:java|kt|cpp|cc|c|h):\d+\)")
+SOURCE_FILE = re.compile(r"[\w$-]+\.(?:java|kt|cpp|cc|c|h)")
+# Android's own words for why it gave up on an app.
+ANR_REASONS = ("Input dispatching timed out", "Root cause for this ANR is unknown", "Broadcast of Intent", "Executing service",
+               "ContentProvider not responding")
+FIX_WORDS = {"open": "No fix recorded", "unknown": "A fix is recorded, with no Android build number to compare",
+             "shipped": "The fix is released; this clears as people update", "review": "The fix is waiting in store review",
+             "repo": "The fix is written and not released"}
+
+
+def whole(v) -> int | None:
+    try:
+        return int(str(v)) if str(v).isdigit() else None
+    except ValueError:
+        return None
+
+
+def crash_id(c: dict) -> str:
+    """The store's own id for a cluster when it is a plain one, else a digest of what makes it the cluster."""
+    cid = str(c.get("id") or "")
+    if re.fullmatch(r"[0-9a-f]{8,64}", cid):
+        return cid
+    return hashlib.sha1("|".join(str(c.get(k)) for k in ("type", "cause", "location")).encode()).hexdigest()[:16]
+
+
+def crash_location(text) -> str | None:
+    t = str(text or "").strip()
+    reason_words = next((r for r in ANR_REASONS if t.startswith(r)), None)
+    return reason_words or (t if METHOD.fullmatch(t) or SOURCE_FILE.fullmatch(t) else None)
+
+
 def crashes(raw: dict) -> list[dict]:
     out = []
+    prod = next((st for st in rows_of(raw.get("stores")) if st.get("store") == "Google Play" and st.get("platform") == "Production"), {})
+    live = whole(dig(raw, "health.playLiveBuild")) or whole(prod.get("build"))
+    flight = whole(dig(prod, "inFlight.build"))
     for c in rows_of(dig(raw, "health.playCrashes")):
         # A method's name, never a message: a message can carry what someone typed.
-        where = METHOD.fullmatch(str(c.get("cause") or "").split("(")[0].strip())
+        cause = str(c.get("cause") or "")
+        where = METHOD.fullmatch(cause.split("(")[0].strip())
+        error = re.match(r"[\w$.]+(?:Exception|Error)\b", cause)
         seen = when(c.get("lastSeen"))
-        fix = c.get("fixedIn")
-        out.append({"kind": "Crash" if c.get("type") == "CRASH" else "Freeze", "where": where[1] if where else None, "people": num(c.get("users")),
-                    "reports": num(c.get("reports")), "last": seen.date().isoformat() if seen else None,
-                    "live": not c.get("stale"), "fix": bool(isinstance(fix, dict) and fix)})
-    return sorted(out, key=lambda c: (not c["live"], -(c["people"] or 0)))
+        fix = c.get("fixedIn") if isinstance(c.get("fixedIn"), dict) else {}
+        code = whole(fix.get("versionCode"))
+        state = ("open" if not fix else "unknown" if not code else "shipped" if live and live >= code
+                 else "review" if flight and flight >= code else "repo")
+        ours = str(c.get("ours") or "").strip()
+        row = {"id": crash_id(c), "kind": "Crash" if c.get("type") == "CRASH" else "Freeze", "where": where[1] if where else None,
+               "error": error[0] if error else None, "location": crash_location(c.get("location")),
+               "ours": ours if FRAME.fullmatch(ours) else None, "people": num(c.get("users")), "reports": num(c.get("reports")),
+               "first_build": whole(c.get("firstBuild")), "last_build": whole(c.get("lastBuild")),
+               "android": str(c.get("api")) if re.fullmatch(r"\d{2}(?:-\d{2})?", str(c.get("api"))) else None,
+               "last": seen.date().isoformat() if seen else None, "live": not c.get("stale"), "fix": bool(fix),
+               "fix_state": FIX_WORDS[state], "live_build": live,
+               "fix_what": scrub(fix.get("what"), 300) or None, "fix_how": scrub(fix.get("fix"), 300) or None,
+               "fix_version": scrub(fix.get("version"), 30) or None, "fix_build": code}
+        out.append({k: v for k, v in row.items() if v is not None})
+    return sorted(out, key=lambda c: (not c["live"], -(c.get("people") or 0)))
 
 
 def public_link(url) -> str | None:
@@ -614,21 +711,144 @@ def voices(raw: dict) -> dict:
     return {"reviews": sorted(reviews, key=newest, reverse=True), "mentions": sorted(posts, key=newest, reverse=True)}
 
 
+def network(key) -> str:
+    return NETWORKS.get(key, scrub(key, 20))
+
+
 def posts(raw: dict) -> list[dict]:
-    """What we posted, newest first, with what each network measured. A post since deleted is left out."""
+    """Every post we made, newest first, with what each network measured. A deleted post keeps no link."""
     out = []
     for p in rows_of(dig(raw, "social.posts")):
         d, url = when(p.get("at")), public_link(p.get("url"))
-        if d and url and p.get("live") is not False:
-            out.append({"where": NETWORKS.get(p.get("platform"), scrub(p.get("platform"), 20)), "date": d.date().isoformat(), "text": scrub(p.get("title"), 200),
-                        "url": url, **{k: num(p.get(k)) for k in ("likes", "reposts", "replies", "views") if num(p.get(k)) is not None}})
-    return sorted(out, key=lambda r: r["date"], reverse=True)[:POSTS_MAX]
+        if not d:
+            continue
+        gone = p.get("live") is False
+        row = {"where": network(p.get("platform")), "date": d.date().isoformat(), "text": scrub(p.get("title"), 200),
+               "url": None if gone else url, "format": scrub(p.get("format"), 30) or None, "slot": scrub(p.get("slot"), 40) or None,
+               "state": "Deleted" if gone else None if p.get("live") else "Not checked",
+               **{k: num(p.get(k)) for k in ("likes", "reposts", "replies", "views")}}
+        out.append({k: v for k, v in row.items() if v is not None})
+    return sorted(out, key=lambda r: r["date"], reverse=True)
+
+
+def program(raw: dict) -> dict | None:
+    """The posting program by network. A network's own error text is never passed on."""
+    per = dig(raw, "social.byPlatform")
+    reach = dig(raw, "social.reach")
+    per, reach = per if isinstance(per, dict) else {}, reach if isinstance(reach, dict) else {}
+    rows = []
+    for key in sorted({*per, *reach}):
+        counts, got = per.get(key) if isinstance(per.get(key), dict) else {}, reach.get(key) if isinstance(reach.get(key), dict) else {}
+        row = {"name": network(key), **{k: num(counts.get(k)) for k in ("posts", "measured", "likes", "reposts", "replies", "views")},
+               "followers": num(got.get("followers")), "channel_views": num(got.get("views")),
+               "unread": True if got.get("error") else None}
+        rows.append({k: v for k, v in row.items() if v is not None})
+    if not rows:
+        return None
+    total = {k: num(dig(raw, f"social.{k}")) for k in ("totalPosts", "measured", "deleted", "unverified")}
+    return {"networks": rows, **{k: v for k, v in total.items() if v is not None}}
+
+
+def sitemaps(raw: dict) -> list[dict]:
+    out = []
+    for m in rows_of(dig(raw, "health.searchConsole.sitemaps")):
+        url = public_link(m.get("path"))
+        if not url or not is_clean(url):
+            continue
+        row = {"url": url, **{k: int(str(m.get(k) or 0)) if str(m.get(k) or 0).isdigit() else None
+                              for k in ("errors", "warnings", "submitted", "indexed")},
+               "sent": str(m.get("lastSubmitted") or "")[:10], "read": str(m.get("lastDownloaded") or "")[:10],
+               "pending": bool(m.get("isPending"))}
+        out.append({k: v for k, v in row.items() if v is not None and v != ""})
+    return out
+
+
+def moved(raw: dict) -> dict | None:
+    """Searches that gained or lost clicks against the 28 days before, only when those days were all measured."""
+    sc = dig(raw, "health.searchConsole")
+    if not isinstance(sc, dict) or (num(dig(sc, "prev28.days")) or 0) < WINDOW or not num(dig(sc, "prev28.impressions")):
+        return None
+    rows = []
+    for q in rows_of(sc.get("queries")):
+        now, before = num(q.get("clicks")) or 0, num(q.get("prevClicks"))
+        if before is None or now == before or not q.get("key") or not is_clean(str(q["key"])):
+            continue
+        rows.append({"search": str(q["key"]), "clicks": now, "before": before, "shown": num(q.get("impressions")),
+                     "shown_before": num(q.get("prevImpressions")), "place": num(q.get("position")), "place_before": num(q.get("prevPosition"))})
+    change = lambda r: r["clicks"] - r["before"]  # noqa: E731
+    return {"rising": sorted((r for r in rows if change(r) > 0), key=change, reverse=True),
+            "falling": sorted((r for r in rows if change(r) < 0), key=change)}
+
+
+def listing(raw: dict) -> dict | None:
+    """The Google Play listing over the store's last 28 days."""
+    a = dig(raw, "health.playAcquisition")
+    if not isinstance(a, dict) or num(a.get("visitors28d")) is None or num(a.get("acquisitions28d")) is None:
+        return None
+    return {"visitors": a["visitors28d"], "installs": a["acquisitions28d"], "as_of": a.get("asOf") if is_day(a.get("asOf")) else None}
+
+
+def roku_versions(raw: dict) -> list[dict]:
+    """Versions Roku's own reports saw running, newest first."""
+    out = [{"version": scrub(v.get("version"), 20), "first": str(v.get("firstSeen"))[:10], "last": str(v.get("lastSeen"))[:10]}
+           for v in rows_of(dig(raw, "health.rokuEngagement.versionsSeen"))
+           if v.get("version") and is_day(str(v.get("firstSeen"))[:10]) and is_day(str(v.get("lastSeen"))[:10])]
+    number = lambda v: [int(n) for n in re.findall(r"\d+", v["version"])]  # noqa: E731
+    return sorted(out, key=lambda v: (v["last"], number(v)), reverse=True)
+
+
+def stores(raw: dict) -> list[dict]:
+    """Each store track as Pulse reads it. Its hand-written note can hold a store account number and stays out."""
+    out = []
+    for st in rows_of(raw.get("stores")):
+        if not st.get("store"):
+            continue
+        flight = st.get("inFlight") if isinstance(st.get("inFlight"), dict) else {}
+        waiting = " ".join(x for x in (scrub(flight.get("version"), 30), scrub(flight.get("state"), 30).replace("_", " ").lower()) if x) \
+            if flight.get("version") else ""
+        row = {"store": scrub(st["store"], 40), "platform": scrub(st.get("platform"), 40),
+               "state": scrub(st.get("state"), 40).replace("_", " ").capitalize(), "version": scrub(st.get("version"), 30),
+               "live": scrub(st.get("live"), 30), "build": scrub(st.get("build"), 20), "waiting": waiting,
+               "since": str(st.get("since") or "")[:10] if is_day(str(st.get("since") or "")[:10]) else ""}
+        out.append({k: v for k, v in row.items() if v})
+    return out
+
+
+# Pulse's own line for a finding: the workflow's name, how long it ran, and what was seen.
+FINDING = re.compile(r"(?P<name>.+?)(?: (?P<ran>\d+m), (?P<note>.+)| conclusion=(?P<end>\S+))?")
+
+
+def workflows(entry: dict, raw: dict) -> list[dict] | None:
+    """Scheduled runs that gave nothing, the urgent ones first. None when Pulse did not read them."""
+    if reason(dig(raw, "sources.workflows"))[0] != "ok":
+        return None
+    out = []
+    repo = str(entry.get("repository") or "")
+    for f in rows_of(dig(raw, "health.workflows")):
+        m = FINDING.fullmatch(str(f.get("workflow") or ""))
+        if not m:
+            continue
+        name = scrub(m["name"], 100)
+        said_ = f"Ran {m['ran']}: {m['note']}" if m["ran"] else f"Ended in {m['end']}" if m["end"] else ""
+        url = f"https://github.com/{repo}/actions?query={urllib.parse.quote(f'workflow:\"{name}\"')}" if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) else None
+        severity = scrub(f.get("severity"), 20)
+        out.append({"name": name, "severity": severity.capitalize(), "urgent": severity.upper() in ("BROKEN", "KILLED"),
+                    "text": scrub(said_, 300), **({"url": url} if url else {})})
+    return sorted(out, key=lambda r: (not r["urgent"], r["name"]))
 
 
 def not_indexed(raw: dict) -> list[dict]:
     """Sampled pages Google has not indexed, each with what Google says about it. Faults come first."""
-    return [{"text": scrub(r.get("state"), 80), "url": url} for r in rows_of(dig(raw, "health.searchIndex.faults")) + rows_of(dig(raw, "health.searchIndex.examples"))
-            if (url := public_link(r.get("url"))) and is_clean(url)]
+    out = []
+    for r in rows_of(dig(raw, "health.searchIndex.faults")) + rows_of(dig(raw, "health.searchIndex.examples")):
+        url = public_link(r.get("url"))
+        if not url or not is_clean(url):
+            continue
+        canonical, crawled = public_link(r.get("googleCanonical")), str(r.get("lastCrawl") or "")[:10]
+        out.append({"text": scrub(r.get("state"), 80), "url": url,
+                    **({"crawled": crawled} if is_day(crawled) else {}),
+                    **({"canonical": canonical} if canonical and canonical != url and is_clean(canonical) else {})})
+    return out
 
 
 def said(raw: dict, key: str) -> list[dict]:
@@ -752,7 +972,8 @@ def detail(entry: dict, raw: dict | None, all_days: dict, t: dt.datetime, state:
     if raw:
         gen = when(raw.get("generatedAt"))
         out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw), "figures": figures(raw),
-                **voices(raw), "posts": posts(raw), "asks": said(raw, "asks"), "loves": said(raw, "loves"),
+                **voices(raw), "posts": posts(raw), "program": program(raw), "sitemaps": sitemaps(raw), "searches": moved(raw), "listing": listing(raw),
+                "roku_versions": roku_versions(raw), "stores": stores(raw), "workflows": workflows(entry, raw), "asks": said(raw, "asks"), "loves": said(raw, "loves"),
                 "issues": issues(raw), "not_indexed": not_indexed(raw), "well": going_well(entry, all_days, raw, t.date()),
                 "fell": fell(entry, all_days, raw, t.date()), "sources": sources(raw, entry)}
     return out

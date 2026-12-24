@@ -1,7 +1,7 @@
 "use strict";
 
 /* An app's numbers: the table on the first screen, and each app's Downloads, Use, Search,
-   Stability, Reviews, Social, and Sources pages. Every total and comparison is worked out by
+   Stability, Reviews, Social, Posts, Stores, Workflows, and Sources pages, and one for each crash. Every total and comparison is worked out by
    tools/readings.py; this file puts them into words and draws them. */
 
 const RANGES = [{ id: "28", name: "28 days" }, { id: "90", name: "90 days" }, { id: "all", name: "All" }];
@@ -92,13 +92,35 @@ function linePath(points, x, y) {
 /* The pages an app has: only a group with something in it. */
 function groupsOf(doc) {
   const t = doc.tables || [];
-  const has = (g) => doc.series.some((s) => s.group === g) || t.some((x) => x.group === g)
-    || (g === "stability" && ((doc.crashes || []).length || (doc.rates || []).length || (doc.figures || []).length)) || (g === "reviews" && ["reviews", "asks", "loves"].some((k) => (doc[k] || []).length))
-    || (g === "social" && ["mentions", "posts", "issues"].some((k) => (doc[k] || []).length));
+  const any = (...keys) => keys.some((k) => (doc[k] || []).length);
+  const extra = {
+    downloads: () => !!doc.listing,
+    search: () => any("sitemaps", "not_indexed") || !!(doc.searches && (doc.searches.rising.length || doc.searches.falling.length)),
+    stability: () => any("crashes", "rates", "figures", "roku_versions"),
+    reviews: () => any("reviews", "asks", "loves"),
+    social: () => any("mentions", "issues"),
+    program: () => !!doc.program || any("posts"),
+    stores: () => any("stores"),
+    workflows: () => Array.isArray(doc.workflows),     // none found is an answer too
+  };
+  const has = (g) => doc.series.some((s) => s.group === g) || t.some((x) => x.group === g) || !!(extra[g] && extra[g]());
   return [...doc.groups.filter((g) => has(g.id)), ...((doc.sources || []).length ? [{ id: "sources", name: "Sources" }] : [])];
 }
 
 const SOURCE_WORDS = { ok: "Read", off: "Not set up", unread: "Not read", withheld: "Too few to show" };
+
+/* For each of the last `days` days up to the newest post, how many posts each network got. */
+function cadence(posts, days = 30) {
+  if (!posts.length) return null;
+  const last = posts.reduce((a, p) => (p.date > a ? p.date : a), posts[0].date);
+  const end = Date.parse(last + "T00:00:00Z");
+  const dates = Array.from({ length: days }, (_, i) => new Date(end - (days - 1 - i) * 86400000).toISOString().slice(0, 10));
+  const names = [...new Set(posts.map((p) => p.where))].sort();
+  return { dates, rows: names.map((name) => ({ name, counts: dates.map((d) => posts.filter((p) => p.where === name && p.date === d).length) })) };
+}
+
+/* The share that installed, or null when nobody visited. */
+const share = (part, of) => (of ? Math.round((part / of) * 100) : null);
 
 let regions = null;
 const countryName = (code) => {
@@ -233,12 +255,71 @@ function numbersPage({ h, svgEl, link }) {
       h("table", { class: "nrows" }, t.columns.length > 1 ? h("thead", {}, h("tr", {}, h("th", {}, h("span", { class: "vh", text: "Name" })), h("th", { class: "num", text: "Clicks" }), t.columns.slice(1).map((c) => h("th", { class: "num", text: HEADS[c] })))) : null, body), more);
   }
 
-  function crashList(list) {
+  const crashTitle = (c) => [h("strong", { text: c.kind }), c.where || c.error ? [" in ", h("code", { text: c.where || c.error })] : c.location ? `: ${c.location}` : null];
+
+  function crashList(app, list) {
     if (!list.length) return null;
     return h("section", {}, h("h2", { text: "Crashes and freezes on Android" }),
       h("ul", { class: "nlist" }, list.map((c) => h("li", {},
-        h("strong", { text: c.kind }), c.where ? [" in ", h("code", { text: c.where })] : null,
+        h("a", { class: "nrowlink", href: `#/app/${app.id}/crash/${c.id}` }, crashTitle(c)),
         h("span", { class: "nsub block", text: `${c.people == null ? "" : `${plural(c.people, "person", "people")}. `}${c.last ? `Last on ${dayName(c.last)}. ` : ""}${c.live ? "Still in the live version." : "Not in the live version."}${c.fix ? " A fix is written." : ""}` })))));
+  }
+
+  function crashPage(app, c) {
+    const builds = c.first_build == null ? null : c.first_build === c.last_build ? `${c.first_build}` : `${c.first_build} to ${c.last_build}`;
+    const facts = [["Error", c.error], ["Method", c.where], ["Where", c.location], ["Our code", c.ours],
+      ["People", c.people == null ? null : figure(c.people)], ["Reports", c.reports == null ? null : figure(c.reports)],
+      ["Builds", builds], ["Android API", c.android], ["Last seen", c.last ? dayName(c.last, true) : null],
+      ["In the live version", c.live ? "Yes" : "No"], ["Live build", c.live_build], ["Fix", c.fix_state],
+      ["What was wrong", c.fix_what], ["The change", c.fix_how], ["Fixed in", [c.fix_version, c.fix_build ? `build ${c.fix_build}` : null].filter(Boolean).join(", ")]];
+    return h("div", {}, h("p", { class: "crumb" }, h("a", { href: `#/app/${app.id}/stability` }, "Stability")),
+      h("h2", {}, crashTitle(c)),
+      h("dl", { class: "facts nfacts" }, facts.filter(([, v]) => v != null && v !== "").flatMap(([k, v]) => [h("dt", { text: k }),
+        h("dd", {}, k === "Method" || k === "Our code" || k === "Error" ? h("code", { text: String(v) }) : String(v))])));
+  }
+
+  function versionList(list) {
+    if (!list.length) return null;
+    return h("section", {}, h("h2", { text: "Versions seen on Roku devices" }),
+      h("table", { class: "nrows" }, h("thead", {}, h("tr", {}, h("th", { text: "Version" }), h("th", { class: "num", text: "First seen" }), h("th", { class: "num", text: "Last seen" }))),
+        h("tbody", {}, list.map((v) => h("tr", {}, h("th", { scope: "row", text: v.version }), h("td", { class: "num", text: dayName(v.first) }), h("td", { class: "num", text: dayName(v.last) }))))));
+  }
+
+  const pathOf = (url) => { const p = url.replace(/^https:\/\/[^/]+/, "") || "/"; try { return decodeURIComponent(p); } catch (e) { return p; } };
+
+  function sitemapTable(list) {
+    if (!list.length) return null;
+    const heads = [["errors", "Errors"], ["warnings", "Warnings"], ["submitted", "Submitted"], ["indexed", "Indexed"]];
+    return h("section", {}, h("h2", { text: "Sitemaps" }),
+      h("table", { class: "nrows" }, h("thead", {}, h("tr", {}, h("th", { text: "Sitemap" }), heads.map(([, name]) => h("th", { class: "num", text: name })))),
+        h("tbody", {}, list.map((m) => h("tr", {}, h("th", { scope: "row" }, link(m.url, pathOf(m.url)),
+          h("span", { class: "nsub block", text: [m.sent && `Sent ${dayName(m.sent)}`, m.read && `Google read it ${dayName(m.read)}`, m.pending && "Waiting to be read"].filter(Boolean).join(". ") })),
+          heads.map(([k]) => h("td", { class: k === "errors" && m[k] ? "num warn" : "num", text: m[k] == null ? "" : figure(m[k]) })))))));
+  }
+
+  function movedTables(searches) {
+    if (!searches) return null;
+    const draw = (title, list) => {
+      if (!list.length) return null;
+      const row = (r) => h("tr", {}, h("th", { scope: "row", text: r.search }), h("td", { class: "num", text: figure(r.clicks) }), h("td", { class: "num", text: figure(r.before) }),
+        h("td", { class: "num", text: r.place == null ? "" : figure(r.place, 1) }), h("td", { class: "num", text: r.place_before == null ? "" : figure(r.place_before, 1) }));
+      const body = h("tbody", {}, list.slice(0, TABLE_ROWS).map(row));
+      const more = list.length > TABLE_ROWS ? h("button", { type: "button", class: "copy", onclick: () => reveal(body, list.slice(TABLE_ROWS).map(row), more) }, `Show all ${list.length}`) : null;
+      return h("section", { class: "nsplit" }, h("h3", { text: title }), h("p", { class: "nsub", text: "Clicks in 28 days, and in the 28 before." }),
+        h("table", { class: "nrows nmoved" }, h("thead", {}, h("tr", {}, ["Search", "Clicks", "Before", "Place", "Was"].map((t, i) => h("th", { class: i ? "num" : null, text: t })))), body), more);
+    };
+    const both = [draw("Rising searches", searches.rising), draw("Falling searches", searches.falling)].filter(Boolean);
+    return both.length ? h("div", { class: "nsplits" }, both) : null;
+  }
+
+  function listingBlock(app, l, series) {
+    if (!l) return null;
+    const pct = share(l.installs, l.visitors), has = (id) => series.some((s) => s.id === id);
+    return h("section", {}, h("h2", { text: "Google Play listing" }),
+      h("p", { class: "nbig", text: pct == null ? "No visitors" : `${pct}% installed` }),
+      h("p", { class: "nsub", text: `${plural(l.installs, "install", "installs")} from ${plural(l.visitors, "visitor", "visitors")} in 28 days${l.as_of ? `, up to ${dayName(l.as_of)}` : ""}. Installs through the listing only.` }),
+      h("p", { class: "nlinks" }, [["play-page-visitors", "Visitors by day"], ["play-page-installs", "Installs by day"], ["play-conversion", "Share by day"]]
+        .filter(([id]) => has(id)).map(([id, name]) => link(`#/app/${app.id}/number/${id}`, name))));
   }
 
   function long(list, draw) {
@@ -254,11 +335,50 @@ function numbersPage({ h, svgEl, link }) {
   const mentionList = (list) => (list.length ? h("section", {}, h("h2", { text: "Said elsewhere" }), long(list, (m) => h("li", {},
     h("p", { text: m.text }), h("span", { class: "nsub block" }, link(m.url, m.where), `, ${dayName(m.date, true)}`)))) : null);
 
-  const counted = (p) => [["likes", "like", "likes"], ["reposts", "repost", "reposts"], ["replies", "reply", "replies"], ["views", "view", "views"]]
-    .filter(([k]) => p[k]).map(([k, one, many]) => `, ${plural(p[k], one, many)}`).join("");
+  const COUNTS = [["likes", "like", "likes"], ["reposts", "repost", "reposts"], ["replies", "reply", "replies"], ["views", "view", "views"]];
+  const counted = (p) => COUNTS.filter(([k]) => p[k]).map(([k, one, many]) => `, ${plural(p[k], one, many)}`).join("");
 
-  const postList = (list) => (list.length ? h("section", {}, h("h2", { text: "What we posted" }), long(list, (p) => h("li", {},
-    h("p", { text: p.text }), h("span", { class: "nsub block" }, link(p.url, p.where), `, ${dayName(p.date, true)}${counted(p)}`)))) : null);
+  const postList = (list) => (list.length ? h("section", {}, h("h2", { text: "Every post" }), long(list, (p) => h("li", {},
+    h("p", { text: p.text }), h("span", { class: "nsub block" }, p.url ? link(p.url, p.where) : p.where,
+      `, ${[dayName(p.date, true), p.format, p.slot].filter(Boolean).join(", ")}${counted(p)}${p.state ? `. ${p.state}.` : ""}`)))) : null);
+
+  function programBlock(program, posts) {
+    const parts = [];
+    if (program) {
+      const totals = [program.totalPosts != null && `${figure(program.totalPosts)} still up`, program.measured != null && `${figure(program.measured)} readings taken`,
+        program.deleted ? `${figure(program.deleted)} deleted` : null, program.unverified ? `${figure(program.unverified)} not checked` : null].filter(Boolean);
+      parts.push(h("section", {}, h("h2", { text: "By network" }), totals.length ? h("p", { class: "nsub", text: `${totals.join(", ")}.` }) : null,
+        h("ul", { class: "nlist" }, program.networks.map((n) => h("li", {}, h("strong", { text: n.name }),
+          h("span", { class: "nsub block", text: [n.posts != null && plural(n.posts, "post", "posts"), n.measured != null && `${figure(n.measured)} measured`,
+            ...(n.measured ? COUNTS.map(([k, one, many]) => n[k] != null && plural(n[k], one, many)) : []),
+            n.followers != null && plural(n.followers, "follower", "followers"), n.channel_views != null && plural(n.channel_views, "channel view", "channel views"),
+            n.unread && "Followers not read"].filter(Boolean).join(", ") }))))));
+    }
+    const c = cadence(posts);
+    if (c) {
+      const top = Math.max(1, ...c.rows.flatMap((r) => r.counts));
+      parts.push(h("section", { class: "ncadence" }, h("h2", { text: "Posts each day" }), c.rows.map((r) => {
+        const total = r.counts.reduce((a, b) => a + b, 0);
+        return h("div", { class: "ncad" }, h("span", { class: "ncadname", text: r.name }),
+          svgEl("svg", { viewBox: `0 0 ${r.counts.length * 10} 24`, preserveAspectRatio: "none", role: "img", "aria-label": `${r.name}: ${total} posts in 30 days, at most ${Math.max(...r.counts)} in a day` },
+            svgEl("line", { x1: 0, x2: r.counts.length * 10, y1: 23.5, y2: 23.5, class: "ngrid" }),
+            ...r.counts.map((v, i) => (v ? svgEl("rect", { x: i * 10 + 1, y: 23 - (v / top) * 22, width: 8, height: (v / top) * 22, class: "ndot" }) : null))),
+          h("span", { class: "ncadsum", text: figure(total) }));
+      }), h("div", { class: "nends ncadends" }, h("span", { text: dayName(c.dates[0]) }), h("span", { text: dayName(c.dates[c.dates.length - 1]) }))));
+    }
+    return [...parts, postList(posts)];
+  }
+
+  function storeTable(list) {
+    if (!list.length) return null;
+    return h("table", { class: "nrows" }, h("thead", {}, h("tr", {}, h("th", { text: "Store" }), h("th", { text: "State" }), h("th", { class: "num", text: "Version" }))),
+      h("tbody", {}, list.map((s) => h("tr", {}, h("th", { scope: "row" }, `${s.store}, ${s.platform}`,
+        h("span", { class: "nsub block", text: [s.build && `Build ${s.build}`, s.live && s.live !== s.version && `${s.live} is live`, s.waiting && `Waiting: ${s.waiting}`, s.since && `Since ${dayName(s.since)}`].filter(Boolean).join(". ") })),
+        h("td", { text: s.state || "" }), h("td", { class: "num", text: s.version || "" })))));
+  }
+
+  const workflowList = (list) => (list.length ? h("ul", { class: "nlist" }, list.map((w) => h("li", {}, w.url ? h("a", { class: "nrowlink", href: w.url, target: "_blank", rel: "noopener" }, w.name) : h("strong", { text: w.name }),
+    h("span", { class: `nsub block${w.urgent ? " warn" : ""}`, text: [w.severity, w.text].filter(Boolean).join(". ") })))) : h("p", { class: "muted", text: "Every scheduled run produced something." }));
 
   const saidList = (title, list) => (list.length ? h("section", {}, h("h2", { text: title }), long(list, (r) => h("li", {},
     h("p", { text: r.text }), h("span", { class: "nsub block", text: `${r.where}, ${dayName(r.date, true)}` })))) : null);
@@ -267,7 +387,7 @@ function numbersPage({ h, svgEl, link }) {
 
   const figureList = (list) => (list.length ? h("ul", { class: "nlist" }, list.map((f) => h("li", {}, h("strong", { text: `${Number(f.value).toLocaleString("en-US", { maximumFractionDigits: 3 })}${f.unit}` }), ` ${f.name}`))) : null);
 
-  const notIndexed = (list) => (list.length ? h("section", {}, h("h2", { text: "Not in Google yet" }), long(list, (r) => h("li", {}, link(r.url, r.url.replace(/^https:\/\/[^/]+/, "") || "/"), h("span", { class: "nsub block", text: r.text })))) : null);
+  const notIndexed = (list) => (list.length ? h("section", {}, h("h2", { text: "Not in Google yet" }), long(list, (r) => h("li", {}, link(r.url, r.url.replace(/^https:\/\/[^/]+/, "") || "/"), h("span", { class: "nsub block" }, r.text, r.crawled ? `. Crawled ${dayName(r.crawled)}.` : "", r.canonical ? [" Google keeps ", link(r.canonical, pathOf(r.canonical)), " instead."] : null)))) : null);
 
   /* Pulse's two lists, at the top of an app's page. What needs attention came with the fleet's own data. */
   function signals(app) {
@@ -316,7 +436,7 @@ function numbersPage({ h, svgEl, link }) {
     const el = h("nav", { class: "tabs sub", "aria-label": `${app.name} pages` });
     const draw = (groups, active) => el.replaceChildren(...[{ id: "", name: "Overview" }, ...groups].map((g) => h("a", { href: `#/app/${app.id}${g.id ? `/${g.id}` : ""}`, class: g.id === active ? "on" : null, "aria-current": g.id === active ? "page" : null }, g.name)));
     draw([], part);
-    load(app.id).then(({ doc }) => draw(groupsOf(doc), part === "number" ? (doc.series.find((s) => s.id === number) || {}).group : part)).catch(() => {});
+    load(app.id).then(({ doc }) => draw(groupsOf(doc), part === "number" ? (doc.series.find((s) => s.id === number) || {}).group : part === "crash" ? "stability" : part)).catch(() => {});
     return el;
   }
 
@@ -344,6 +464,11 @@ function numbersPage({ h, svgEl, link }) {
         el.replaceChildren(...[old, s ? numberPage(app, s, series[id], redraw) : h("p", { class: "muted", text: "No number has that name." })].filter(Boolean));
         return;
       }
+      if (part === "crash") {
+        const c = (doc.crashes || []).find((x) => x.id === id);
+        el.replaceChildren(...[old, c ? crashPage(app, c) : h("p", { class: "muted", text: "That crash is no longer reported." })].filter(Boolean));
+        return;
+      }
       if (part === "sources") { el.replaceChildren(h("h2", { text: "Sources" }), sourceList({ sources: doc.sources || [] }, when)); return; }
       const list = doc.series.filter((s) => s.group === part), splits = (doc.tables || []).filter((t) => t.group === part);
       const group = groupsOf(doc).find((g) => g.id === part);
@@ -351,12 +476,17 @@ function numbersPage({ h, svgEl, link }) {
       el.replaceChildren(...[h("h2", { text: group.name }), old,
         part === "stability" && (doc.rates || []).length ? h("ul", { class: "nlist" }, doc.rates.map((r) => h("li", {}, h("strong", { text: `${figure(r.percent, 2)}%` }), ` ${r.name}${r.days ? `, over ${r.days} days` : ""}`))) : null,
         part === "stability" ? figureList(doc.figures || []) : null,
+        part === "downloads" ? listingBlock(app, doc.listing, doc.series) : null,
         list.length ? rangePicker(redraw) : null,
         list.length ? h("div", { class: "nblocks" }, list.map((s) => block(app, s, series[s.id]))) : null,
         splits.length ? h("div", { class: "nsplits" }, splits.map(table)) : null,
-        part === "stability" ? crashList(doc.crashes || []) : part === "search" ? notIndexed(doc.not_indexed || []) : null,
+        ...(part === "stability" ? [crashList(app, doc.crashes || []), versionList(doc.roku_versions || [])] : []),
+        ...(part === "search" ? [movedTables(doc.searches), sitemapTable(doc.sitemaps || []), notIndexed(doc.not_indexed || [])] : []),
+        ...(part === "program" ? programBlock(doc.program, doc.posts || []) : []),
+        part === "stores" ? storeTable(doc.stores || []) : null,
+        part === "workflows" ? workflowList(doc.workflows || []) : null,
         ...(part === "reviews" ? [saidList("What folks asked for", doc.asks || []), saidList("Praise", doc.loves || []), reviewList(doc.reviews || [])] : []),
-        ...(part === "social" ? [mentionList(doc.mentions || []), postList(doc.posts || []), issueList(doc.issues || [])] : [])].filter(Boolean));
+        ...(part === "social" ? [mentionList(doc.mentions || []), issueList(doc.issues || [])] : [])].filter(Boolean));
     };
     load(app.id).then((got) => {
       try { draw(got); } catch (e) { console.error(e); el.replaceChildren(h("div", { class: "banner err", text: "A bug in numbers.js, not a data problem." })); }
@@ -367,5 +497,5 @@ function numbersPage({ h, svgEl, link }) {
   return { fleetNumbers, nav, tiles, signals, page };
 }
 
-if (typeof module !== "undefined") module.exports = { changeWords, spanWords, cellWords, numbersTable, pointsOf, roundTop, linePath, groupsOf };
+if (typeof module !== "undefined") module.exports = { changeWords, spanWords, cellWords, numbersTable, pointsOf, roundTop, linePath, groupsOf, cadence, share };
 else globalThis.FleetNumbers = numbersPage;

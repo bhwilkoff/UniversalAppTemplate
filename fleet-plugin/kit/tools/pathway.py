@@ -483,7 +483,7 @@ def read_app(entry: dict, app: dict, files: dict, versions_text, uploads: dict |
         "seen": seen(on, versions_url),
         "test_build": test_build(version, stores, uploads, live, pulse_stores, read),
         "store": store(version, stores, platforms, live, pulse_stores, read, shipped,
-                       listing.get("track_url") or app.get("pulse")),
+                       listing.get("track_url") or app.get("pulse") or (f"#/app/{entry['id']}/stores" if app.get("pulse_data") else None)),
         "announced": announced(version, app.get("promotion"),
                                f"{blob}/PROMOTION.md" if app.get("promotion") is not None else None),
     }
