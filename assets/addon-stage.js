@@ -278,7 +278,7 @@
       // One place to answer (Ben, December 11, 2026): a choice, a scale, a set, or words are answered in the panel; the stage shows the question and, once answered, how everyone has.
       var pickable = false;
       // A sort's cards are drawn by drawSort, never as a list of choices.
-      var sorting = view.kind === 'sort' || view.kind === 'weigh';
+      var sorting = view.kind === 'sort' || view.kind === 'weigh' || view.kind === 'spend';
       var byLabel = {};
       if (count) count.rows.forEach(function (r) { byLabel[r.label] = r; });
       var rows = sorting ? [] : pickable ? view.choices.map(function (c) { return Object.assign({}, byLabel[c] || {}, { label: c }); })
@@ -328,6 +328,7 @@
       drawDots(view);
       drawSort(view);
       drawHeft(view);
+      drawStones(view);
       drawWriting();
       // Once a learner's answer is saved, their stage says so (Week 2: nobody
       // could tell whether pressing had answered).
@@ -337,7 +338,7 @@
       // in, or, for an order (answered in the panel), where to answer.
       var inPanel = view.answerable && ['rank', 'choice', 'scale', 'multi', 'short', 'words'].indexOf(view.kind) >= 0 && !saved;
       if (inPanel && view.kind !== 'rank') ap.dataset.base = 'Answer in your Human Shaped panel.'; else if (inPanel) ap.dataset.base = 'Put these in order in your Human Shaped panel.';
-      ap.textContent = view.answerable && saved && heftPending && !heftPending.mine.some(Boolean) ? STILL_COUNTS : view.answerable && saved ? (count && count.early && view.kind !== 'weigh' ? 'Your answer is in. Here is how everyone has answered so far.' : IS_IN) : ap.dataset.base;
+      ap.textContent = view.answerable && saved && heftPending && !heftPending.mine.some(Boolean) ? STILL_COUNTS : view.answerable && saved ? (count && count.early && view.kind !== 'weigh' && view.kind !== 'spend' ? 'Your answer is in. Here is how everyone has answered so far.' : IS_IN) : ap.dataset.base;
       ap.classList.toggle('is-in', !!(view.answerable && saved));
       ap.hidden = !((view.answerable && saved) || inPanel);
       var words = $('[data-words]'); words.replaceChildren();
@@ -353,9 +354,10 @@
         : view.kind === 'mark' ? L.counted(count.total, 'person', 'people') + ' marked so far, with no names.' + (count.more ? ' Showing ' + count.marks.length + ' of ' + (count.marks.length + count.more) + ' marks.' : '')
         : view.kind === 'sort' ? L.counted(count.total, 'person', 'people') + ' sorted so far, with no names.'
         : view.kind === 'weigh' ? L.counted(count.total, 'person', 'people') + ' weighed in so far, with no names.'
+        : view.kind === 'spend' ? L.counted(count.total, 'person', 'people') + ' placed stones so far, with no names.'
         : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
       hideWhileWriting();
-    } else { drawDots(null); drawSort(null); drawHeft(null); }
+    } else { drawDots(null); drawSort(null); drawHeft(null); drawStones(null); }
     if (view.mode === 'rounds') drawRounds(view.rounds);
     if (view.mode === 'tables') drawTables(view);
     if (view.mode === 'tablesdebrief') drawDebrief(view);
@@ -814,21 +816,68 @@
     });
     box.replaceChildren(heftApi.el, heftButton);
   }
+  // Place your stones (ADDON-DESIGN.md, Weight and touch): a person's own stones
+  // go where they put them, everyone's gather above a closed gate, and when the
+  // answers show the gate opens and all of them fall. One scene from start to
+  // end, so what falls is what was waiting.
+  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null;
+  function drawStones(v) {
+    var box = $('[data-stones-stage]');
+    if (!box) return;
+    if (!v || v.kind !== 'spend' || !v.choices || !window.Stones) {
+      box.hidden = true;
+      if (stonesKey) { box.replaceChildren(); stonesKey = null; stonesApi = null; stonesPending = null; stonesOf = null; clearTimeout(stonesWait); }
+      return;
+    }
+    box.hidden = false;
+    var ready = !!(v.count && v.count.stones), saved = L.hasAnswer(v.mine);
+    var mine = v.mine && v.mine.spent ? v.mine.spent : [];
+    // Stones partly placed are not an answer yet, so they stay here until they are.
+    function count(m) { return m.reduce(function (a, b) { return a + b; }, 0); }
+    if (stonesPending && stonesPending.id === v.id && (count(stonesPending.mine) < v.each || Date.now() - stonesPending.at < 6000) && JSON.stringify(mine) !== JSON.stringify(stonesPending.mine)) mine = stonesPending.mine; else stonesPending = null;
+    // Someone with stones still to place keeps them until their hand rests; with none left there is nothing to wait for.
+    var hand = stonesApi && stonesApi.held() ? Date.now() : stonesApi && !stonesApi.left() ? 0 : stonesHand;
+    stonesOf = A.heftTurn(stonesOf, { id: v.id, all: ready, early: !!(v.count && v.count.early), answered: saved, open: !!v.answerable, lifted: [] }, hand, Date.now());
+    // Seeing after answering: the gate opens by itself once for each answer, when it is in.
+    if (ready && v.count.early && saved && !stonesPending && stonesTold !== v.id) { stonesOf.everyone = stonesOf.all = true; stonesTold = v.id; }
+    stonesSeen = v;
+    clearTimeout(stonesWait);
+    if (stonesOf.due) stonesWait = setTimeout(function () { drawStones(stonesSeen); }, 1000);
+    var together = stonesOf.everyone;
+    if (!stonesButton) { stonesButton = el('button', 'btn-secondary heft-turn'); stonesButton.type = 'button'; stonesButton.addEventListener('click', function () { stonesOf.all = !stonesOf.all; stonesOf.due = false; drawStones(stonesSeen); }); }
+    stonesButton.textContent = !together ? 'See everyone’s' : saved ? 'Change mine' : 'Place mine';
+    stonesButton.hidden = !(v.answerable && ready);
+    var key = [v.id, v.answerable, v.each, v.choices.join('/')].join('|');
+    var now = { mine: mine, gathered: v.gathered, sent: saved, shown: ready, after: !!v.seeAfter, rows: together ? v.count.stones : null, before: together && v.count.before ? v.count.before : null };
+    if (key === stonesKey && stonesApi) return stonesApi.set(now);
+    stonesKey = key;
+    stonesApi = window.Stones.scene(Object.assign(now, {
+      places: v.choices, each: v.each, editing: !!v.answerable, enter: v.gathered > 0 || together,
+      onChange: function (m) {
+        stonesHand = Date.now(); stonesTold = null;
+        stonesPending = { id: v.id, mine: m, at: Date.now() };
+        clearTimeout(stonesTimer);
+        if (count(m) === v.each) stonesTimer = setTimeout(function () { act({ a: 'answer', id: v.id, spent: m }); }, 500);
+      }
+    }));
+    box.replaceChildren(stonesApi.el, stonesButton);
+  }
   // Pick for discussion (ADDON-DESIGN.md, rule 3): one person's dots or marks
   // alone on the question's picture, or their piles with their cards in them.
   var pickedKey = null;
   function drawPicked(a) {
     var field = $('[data-answer-field]'), piles = $('[data-answer-sort]'), scales = $('[data-answer-heft]'), QV = window.QuestionView;
     if (!field || !piles) return;
-    var key = a && QV ? JSON.stringify([a.kind, a.dots, a.marks, a.sorted, a.weighed, a.cards, a.doc && a.doc.url, a.slide && [a.slide.at, a.slide.shown, a.slide.text.length]]) : null;
+    var key = a && QV ? JSON.stringify([a.kind, a.dots, a.marks, a.sorted, a.weighed, a.spent, a.places, a.cards, a.doc && a.doc.url, a.slide && [a.slide.at, a.slide.shown, a.slide.text.length]]) : null;
     if (key === pickedKey) return;
     pickedKey = key;
     var onPic = !!key && (a.kind === 'dot' || a.kind === 'mark'), sorted = !!key && a.kind === 'sort';
     field.hidden = !onPic; piles.hidden = !sorted;
     field.replaceChildren(); piles.replaceChildren();
     if (scales) {
-      scales.hidden = !(key && a.kind === 'weigh' && window.Heft); scales.replaceChildren();
-      if (!scales.hidden) scales.appendChild(window.Heft.scene({ sides: a.sides, reasons: a.reasons, rows: L.ownRows(a.weighed), words: true, enter: true }).el);
+      scales.hidden = !(key && (a.kind === 'weigh' && window.Heft || a.kind === 'spend' && window.Stones)); scales.replaceChildren();
+      if (!scales.hidden && a.kind === 'spend') scales.appendChild(window.Stones.scene({ places: a.places, each: a.each, rows: a.spent.map(function (c) { return [c ? 1 : 0, c]; }), enter: true }).el);
+      else if (!scales.hidden) scales.appendChild(window.Heft.scene({ sides: a.sides, reasons: a.reasons, rows: L.ownRows(a.weighed), words: true, enter: true }).el);
     }
     if (onPic) {
       var svg = '';
@@ -1287,7 +1336,7 @@
     root.classList.toggle('is-closing-view', on && view.mode === 'roomend');
   }
   function roomAct(a) {
-    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted, weighed: a.weighed });
+    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted, weighed: a.weighed, spent: a.spent });
     else if (a.a === 'deck') {
       editText = String(a.text || ''); store(TALK, editText);
       clearTimeout(deckTimer);

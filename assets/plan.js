@@ -29,7 +29,7 @@
     { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
-  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups'], ['weigh', 'Weigh it up']];
+  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups'], ['weigh', 'Weigh it up'], ['spend', 'Place your stones']];
   var LENGTHS = [30, 45, 60, 90];
   // Whether a website lets itself be shown inside another page, asked of the
   // rooms Worker (the add-on asks the same before it puts a site on the stage).
@@ -676,6 +676,12 @@
         (cards.length ? cards : ['A card', 'Another card']).forEach(function (c) { deal.appendChild(el('li', cards.length ? null : 'is-empty', c)); });
         box.appendChild(deal);
       }
+      else if (p.ask === 'spend') {
+        var spots = (p.choices || []).filter(Boolean);
+        if (spots.length) { var put = el('ul', 'plan-stage-choices'); spots.forEach(function (c) { put.appendChild(el('li', null, c)); }); box.appendChild(put); }
+        else box.appendChild(el('p', 'plan-stage-line', 'You pick the choices in the call, from what people write'));
+        box.appendChild(el('p', 'plan-stage-line', (p.stones || 5) + ' stones each'));
+      }
       else if (p.ask === 'weigh') {
         var pair = p.sides || [], why = (p.choices || []).filter(Boolean), two = el('div', 'plan-stage-piles');
         ['One side', 'The other side'].forEach(function (t, i) { two.appendChild(el('span', pair[i] ? null : 'is-empty', pair[i] || t)); });
@@ -822,14 +828,14 @@
         return x;
       });
       var sideFields = sideIn.map(function (x, i) { var f = field(i ? 'The other side' : 'One side', x, 'plan-field-short'); box.appendChild(f); return f; });
-      var later = el('p', 'hint', 'Leave the reasons empty to choose them in the call from what people write.'); box.appendChild(later);
+      var later = el('p', 'hint'); box.appendChild(later);
       var mount = el('div', 'plan-choices'); box.appendChild(mount);
       var rows = null, rowsFor = null;
       function choiceRows() {
         var sorting = how.value === 'sort', label = sorting ? 'Card' : how.value === 'weigh' ? 'Reason' : 'Choice';
-        if (rowsFor === label) return;
-        rowsFor = label;
-        var most = sorting ? 12 : 8;
+        var most = sorting ? 12 : how.value === 'spend' ? 6 : 8;
+        if (rowsFor === label + most) return;
+        rowsFor = label + most;
         var start = (p.choices || []).slice(0, most).map(function (c) { return { c: c }; });
         rows = U.editRows(mount, { fields: [{ key: 'c', label: label, max: 120 }], rows: start, add: 'Add a ' + label.toLowerCase(), most: most });
       }
@@ -875,6 +881,12 @@
       marks.value = String(p.marks === 2 || p.marks === 3 ? p.marks : 1);
       var marksField = field('Each person draws', marks, 'plan-field-short'); box.appendChild(marksField);
       marks.addEventListener('change', function () { p.marks = Number(marks.value); keep(); changed(); });
+      // Place your stones: how many each person gets.
+      var each = el('select');
+      for (var stN = 3; stN <= 10; stN++) { var stOpt = el('option', null, stN + ' stones'); stOpt.value = String(stN); each.appendChild(stOpt); }
+      each.value = String(p.stones >= 3 && p.stones <= 10 ? p.stones : 5);
+      var eachField = field('Each person gets', each, 'plan-field-short'); box.appendChild(eachField);
+      each.addEventListener('change', function () { p.stones = Number(each.value); keep(); changed(); });
       var scLen = el('select');
       for (var scN = 3; scN <= 10; scN++) { var scOpt = el('option', null, scN + ' points'); scOpt.value = String(scN); scLen.appendChild(scOpt); }
       scLen.value = String(p.points >= 3 && p.points <= 10 ? p.points : 5);
@@ -892,14 +904,17 @@
       after.addEventListener('change', function () { if (after.checked) p.seeAfter = true; else delete p.seeAfter; keep(); changed(); });
       function fit() {
         choiceRows();
-        mount.hidden = ['choice', 'multi', 'rank', 'sort', 'weigh'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
+        mount.hidden = ['choice', 'multi', 'rank', 'sort', 'weigh', 'spend'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
         pileMount.hidden = how.value !== 'sort';
-        later.hidden = how.value !== 'weigh'; sideFields.forEach(function (f) { f.hidden = how.value !== 'weigh'; });
+        eachField.hidden = how.value !== 'spend';
+        later.hidden = how.value !== 'weigh' && how.value !== 'spend';
+        later.textContent = 'Leave the ' + (how.value === 'weigh' ? 'reasons' : 'choices') + ' empty to pick them in the call from what people write.';
+        sideFields.forEach(function (f) { f.hidden = how.value !== 'weigh'; });
         scLenField.hidden = scLowField.hidden = scHighField.hidden = how.value !== 'scale';
         afterField.hidden = how.value === 'short';
         paintCorrect();
       }
-      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; if (p.ask === 'scale' && !p.points) p.points = 5; fit(); keep(); changed(); });
+      how.addEventListener('change', function () { p.ask = how.value; if (p.ask === 'dot' && !p.dots) p.dots = 1; if (p.ask === 'mark' && !p.marks) p.marks = 1; if (p.ask === 'scale' && !p.points) p.points = 5; if (p.ask === 'spend') { if (!p.stones) p.stones = 5; p.choices = (p.choices || []).slice(0, 6); } fit(); keep(); changed(); });
       fit();
     } else if (p.kind === 'clock') {
       var m = el('input'); m.type = 'number'; m.min = 1; m.max = 120; m.value = p.minutes || 5;

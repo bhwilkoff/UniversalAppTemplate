@@ -265,6 +265,11 @@
       var on = one && wl ? wl.cleanWeigh(d.weighed, one.reasons.length) : null;
       if (on) { out.kind = 'weigh'; out.sides = one.sides; out.reasons = one.reasons; out.weighed = on; }
     }
+    if (d.kind === 'spend') {
+      var at = placesOf(d.places), sl2 = live(), each = Number(d.each);
+      var put = at && sl2 ? sl2.cleanSpend(d.spent, at.length, sl2.stoneCount(each)) : null;
+      if (put) { out.kind = 'spend'; out.places = at; out.each = sl2.stoneCount(each); out.spent = put; }
+    }
     if (out.kind === 'dot' || out.kind === 'mark') {
       var pic = d.doc ? docOf(d.doc) : null;
       if (pic) out.doc = pic;
@@ -315,6 +320,10 @@
       var weighed = m.weighed.slice(0, 8).map(function (x) { return Number.isInteger(x) && x >= -3 && x <= 3 ? x : 0; });
       if (weighed.some(Boolean)) out.weighed = weighed;
     }
+    if (Array.isArray(m.spent)) {
+      var spent = m.spent.slice(0, 6).map(function (x) { return Number.isInteger(x) && x >= 0 && x <= 10 ? x : 0; });
+      if (spent.some(Boolean)) out.spent = spent;
+    }
     return out;
   }
   // A sort's results as a stage draws them: the piles' names and, for each
@@ -332,6 +341,11 @@
     var words = function (list, most, len) { return (Array.isArray(list) ? list : []).slice(0, most).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, len); }); };
     var s = words(sides, 2, 60), r = words(reasons, 8, 120);
     return s.length === 2 && r.length >= 2 ? { sides: s, reasons: r } : null;
+  }
+  // Place your stones: two to six places.
+  function placesOf(list) {
+    var p = (Array.isArray(list) ? list : []).slice(0, 6).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 120); });
+    return p.length >= 2 ? p : null;
   }
   function pilesOf(list) {
     var p = (Array.isArray(list) ? list : []).slice(0, 4).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 60); });
@@ -421,6 +435,8 @@
         if (kind === 'mark') { view.points = L ? L.markCount(k.points) : 1; view.choices = null; }
         if (kind === 'sort' && L) { view.piles = L.sortPiles(k).map(function (p) { return cut(p, 60); }); view.choices = L.sortCards(k).map(function (c) { return cut(c, 120); }); }
         if (kind === 'weigh' && L) { view.sides = L.weighSides(k).map(function (p) { return cut(p, 60); }); view.choices = L.weighReasons(k).map(function (c) { return cut(c, 120); }); view.lifted = L.cleanLifted(k.lifted, view.choices.length); }
+        // Place your stones: how many people have placed theirs, and never where.
+        if (kind === 'spend' && L) { view.each = L.stoneCount(k.points); view.gathered = state.gatheredOf ? Math.max(0, Math.floor(Number(state.gatheredOf(k)) || 0)) : 0; }
         // See the answers after answering: each person's own stage shows the
         // results once their answer is in, before the leader shows everyone.
         if (k.see_after) view.seeAfter = true;
@@ -460,6 +476,11 @@
           }
           if (kind === 'sort') view.count.cards = sortRowsOf(r.cards, r.piles.length);
           if (kind === 'weigh') { view.count.weights = r.weights; view.count.note = null; }
+          if (kind === 'spend') {
+            view.count.stones = r.stones;
+            // Asked again after talking: how high each place stood the first time.
+            if (first && (state.results || {})[first.id]) view.count.before = L.results(first, state.results[first.id]).stones.map(function (x) { return x[1]; });
+          }
           // Shown to this person alone, because they have answered.
           if (!k.show_tally && !showing) view.count.early = true;
         }
@@ -682,7 +703,7 @@
     var part = v.part && typeof v.part.name === 'string' ? { key: String(v.part.key || ''), name: cut(v.part.name, 80), endsAt: num(v.part.endsAt) } : null;
     if (v.mode === 'check' && typeof v.prompt === 'string') {
       var choices = Array.isArray(v.choices) ? v.choices.slice(0, v.kind === 'sort' ? 12 : v.kind === 'weigh' ? 8 : 10).map(function (c) { return cut(c, 120); }) : null;
-      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh'];
+      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'];
       var weighing = v.kind === 'weigh' ? weighOf(v.sides, v.choices) : null, WL = live();
       var sortPiles = v.kind === 'sort' ? pilesOf(v.piles) : null;
       var count = null;
@@ -707,6 +728,10 @@
         }
         if (weighing && WL) count.weights = WL.weightRows(v.count.weights, weighing.reasons.length);
         if (v.kind === 'sort' && sortPiles) count.cards = sortRowsOf(v.count.cards, sortPiles.length);
+        if (v.kind === 'spend' && WL && choices) {
+          count.stones = WL.stoneRows(v.count.stones, choices.length);
+          if (Array.isArray(v.count.before) && v.count.before.length === choices.length) count.before = v.count.before.map(function (x) { return Math.max(0, Math.floor(Number(x) || 0)); });
+        }
         if (v.count.early === true) count.early = true;
       }
       var cv = { mode: 'check', id: typeof v.id === 'string' ? cut(v.id, 40) : null, answerable: v.answerable === true, mine: mineOf(v.mine), part: part, kind: kinds.indexOf(v.kind) >= 0 ? v.kind : 'choice', prompt: cut(v.prompt, 500), choices: choices, count: count };
@@ -714,6 +739,7 @@
       if (cv.kind === 'dot' || cv.kind === 'mark') cv.points = Math.max(1, Math.min(3, Math.floor(num(v.points) || 1)));
       if (cv.kind === 'sort') { if (!sortPiles || !choices || choices.length < 2) return null; cv.piles = sortPiles; }
       if (cv.kind === 'weigh') { if (!weighing || !WL) return null; cv.sides = weighing.sides; cv.choices = weighing.reasons; cv.lifted = WL.cleanLifted(v.lifted, weighing.reasons.length); }
+      if (cv.kind === 'spend') { var spots = placesOf(v.choices); if (!spots || !WL) return null; cv.choices = spots; cv.each = WL.stoneCount(v.each); cv.gathered = Math.max(0, Math.min(1000, Math.floor(num(v.gathered) || 0))); }
       if (v.seeAfter === true) cv.seeAfter = true;
       if (v.shown && typeof v.shown.text === 'string') cv.shown = answerOf(v.shown);
       if (v.doc) { var cd = docOf(v.doc); if (cd) cv.doc = cd; }
@@ -1089,6 +1115,7 @@
     if (v.kind === 'mark') return v.answerable ? (v.points > 1 ? 'Draw up to ' + v.points + ' marks on it' : 'Draw your mark on it') : '';
     if (v.kind === 'sort') return v.answerable && !v.count ? 'Sort each card into a pile' : '';
     if (v.kind === 'weigh') return v.answerable && !v.count ? 'Put your reasons on the balance' : '';
+    if (v.kind === 'spend') return v.answerable && !v.count ? 'Place your stones' : '';
     if (!v.slide || v.doc) return '';
     return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Answer in your panel' : 'The question';
   }
@@ -1133,7 +1160,7 @@
   function learnerStageSays(v) {
     if (v && v.mode === 'studio') v = { mode: 'scene', part: v.part, scene: {} };
     var t = stageSays(v);
-    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : v.kind === 'weigh' ? ', with a balance to put the reasons on' : ', with buttons to answer';
+    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : v.kind === 'weigh' ? ', with a balance to put the reasons on' : v.kind === 'spend' ? ', with stones to place' : ', with buttons to answer';
     return t;
   }
   // s: title, what, question { prompt, kind, labels }, reflection, showing

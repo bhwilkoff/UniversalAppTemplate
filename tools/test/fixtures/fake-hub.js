@@ -37,6 +37,16 @@
   var at = { slides: 'sc-1', question: 'sc-2', writing: 'sc-3', showing: 'sc-4', board: 'sc-5', rooms: 'sc-6' }[scene];
   // weigh-fill: a planned balance waiting for its reasons, after a question three
   // people wrote to. weigh: the same balance asked, with five people's answers.
+  // stones: Place your stones asked, with four other people's in. stones-fill: planned with its choices still to come.
+  if (scene === 'stones' || scene === 'stones-fill') {
+    var TO = ['Finish the shared list', 'Try it on a phone', 'Plan next week'];
+    T.scenes.splice(2, 0, { id: 'sc-s', cohort_id: CID, session_id: SID, position: 1.5, kind: 'question', title: 'Our last hour', minutes: 5, body: '', config: { prompt: 'Where should our last hour go?', kind: 'spend', points: 5, options: scene === 'stones' ? TO : [] } });
+    at = 'sc-s';
+    if (scene === 'stones') {
+      T.live_checks.push({ id: 'k-s', cohort_id: CID, session_id: SID, state: 'open', kind: 'spend', points: 5, show_tally: false, see_after: false, lifted: [], prompt: 'Where should our last hour go?', choices: TO, created_at: NOW, created_by: 'u-ben' });
+      if (!learner) [[3, 2, 0], [0, 5, 0], [3, 0, 2], [0, 2, 3]].forEach(function (v, i) { T.live_answers.push({ id: 's-' + i, check_id: 'k-s', cohort_id: CID, user_id: 'u-' + i, choice: null, body: null, value: v, created_at: NOW, updated_at: NOW }); });
+    }
+  }
   if (scene === 'weigh' || scene === 'weigh-fill') {
     var SIDES = ['Keep it', 'Leave it out'], WHY = ['My sister asked for it', 'It costs a whole day', 'It breaks on phones'];
     T.scenes.splice(2, 0, { id: 'sc-w', cohort_id: CID, session_id: SID, position: 1.5, kind: 'question', title: 'Does the list stay?', minutes: 5, body: '', config: { prompt: 'Does the shared list stay?', kind: 'weigh', points: 2, options: SIDES } });
@@ -132,6 +142,15 @@
   var client = {
     from: function (t) { return Query(t); },
     rpc: function (name, args) {
+      if (args && args.c === 'k-s') {
+        var put = T.live_answers.filter(function (a) { return a.check_id === 'k-s'; }), k = T.live_checks.filter(function (x) { return x.id === 'k-s'; })[0];
+        // What other people did reaches a learner as a count, and as places once shown.
+        if (name === 'stones_in') return Promise.resolve({ data: put.length + (learner ? 4 : 0), error: null });
+        if (name === 'check_results') return Promise.resolve({ data: learner && !k.show_tally ? null : { kind: 'spend', total: put.length + (learner ? 4 : 0), stones: k.choices.map(function (c, i) {
+          var rest = learner ? [[2, 6], [3, 9], [2, 5]][i] : [0, 0];
+          return put.reduce(function (n, a) { return [n[0] + (a.value[i] ? 1 : 0), n[1] + a.value[i]]; }, rest);
+        }) }, error: null });
+      }
       if (name === 'check_results' && args && args.c === 'k-w') {
         var sums = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], said = T.live_answers.filter(function (a) { return a.check_id === 'k-w'; });
         said.forEach(function (a) { a.value.forEach(function (v, i) { if (v) { var j = v < 0 ? 0 : 2; sums[i][j] += 1; sums[i][j + 1] += Math.abs(v); } }); });

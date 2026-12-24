@@ -1,5 +1,5 @@
 // Pure helpers for the live session page (/live/): the "show your work"
-// queue and checks for understanding, with the question bank's nine kinds. Tested in tools/test/live-lib.test.mjs.
+// queue and checks for understanding, with the question bank's kinds. Tested in tools/test/live-lib.test.mjs.
 (function (root) {
   // What a link is, read from its address alone, so a person can paste
   // anything from GitHub and the queue says what it is.
@@ -93,6 +93,7 @@
     { key: 'mark', name: 'Mark it up', line: 'Everyone draws on the part’s slide or picture, and the marks show together, with no names.', marks: true },
     { key: 'sort', name: 'Sort into groups', line: 'Everyone sorts the cards into the piles, and the results show how many put each card in each pile, with no names.', sort: true },
     { key: 'weigh', name: 'Weigh it up', line: 'Everyone puts the reasons on two sides, and one balance leans with all of their weight.', weigh: true },
+    { key: 'spend', name: 'Place your stones', line: 'Everyone gets the same number of stones and puts them where they matter most. They all fall when you show the answers.', spend: true },
     { key: 'short', name: 'In their own words', line: 'Everyone answers in a sentence or a few. Leaders read every answer and may show one, unnamed.' }
   ];
   var KIND_BY = {};
@@ -225,17 +226,40 @@
   // One person's answer as the rows balance() reads.
   function ownRows(list) { return (list || []).map(function (v) { return v < 0 ? [1, -v, 0, 0] : v > 0 ? [0, 0, 1, v] : [0, 0, 0, 0]; }); }
 
-  // A part planned with its reasons still to come: the leader fills them in
+  // Place your stones (ADDON-DESIGN.md, Weight and touch): two to six places,
+  // kept as the question's choices, and points is how many stones each person
+  // gets (three to ten). An answer is how many of them went to each place, and
+  // all of them are placed, so everyone has the same say.
+  var PLACES_MIN = 2, PLACES_MAX = 6, STONES_MIN = 3, STONES_MAX = 10, STONES = 5;
+  function stoneCount(points) { var n = Number(points); return Number.isInteger(n) && n >= STONES_MIN && n <= STONES_MAX ? n : STONES; }
+  function cleanSpend(list, places, each) {
+    if (!Array.isArray(list) || list.length !== places) return null;
+    var all = 0;
+    for (var i = 0; i < list.length; i++) { if (!Number.isInteger(list[i]) || list[i] < 0) return null; all += list[i]; }
+    return all === each ? list.slice() : null;
+  }
+  // How many people put stones on each place, and how many stones they put.
+  function stoneRows(list, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var r = Array.isArray(list) && Array.isArray(list[i]) ? list[i] : [];
+      out.push([0, 1].map(function (j) { var v = Number(r[j]); return Number.isInteger(v) && v > 0 ? v : 0; }));
+    }
+    return out;
+  }
+
+  // A part planned with its reasons or places still to come: the leader fills them in
   // the call from what people wrote. Null when nothing is missing.
   function toFill(config) {
     var c = config || {}, k = KIND_BY[c.kind];
-    if (!k || !k.weigh || !c.prompt || fromScene(c)) return null;
+    if (!k || !(k.weigh || k.spend) || !c.prompt || fromScene(c)) return null;
+    if (k.spend) return { kind: c.kind, prompt: c.prompt, sides: [], points: stoneCount(c.points), have: listOf(c), min: PLACES_MIN, max: PLACES_MAX, noun: 'place' };
     var sides = weighSides(c);
-    return sides.length === 2 ? { kind: c.kind, prompt: c.prompt, sides: sides, have: weighReasons(c), min: REASONS_MIN, max: REASONS_MAX, noun: 'reason' } : null;
+    return sides.length === 2 ? { kind: c.kind, prompt: c.prompt, sides: sides, points: 2, have: weighReasons(c), min: REASONS_MIN, max: REASONS_MAX, noun: 'reason' } : null;
   }
-  // The question that asks everyone for those reasons.
+  // The question that asks everyone for those reasons, or places.
   var TOLD = 'It may be shown to everyone, with no name.';
-  function askFor(fill) { return ['What is one reason for “' + fill.sides[0] + '” or “' + fill.sides[1] + '”?', fill.prompt.length > 200 ? '' : fill.prompt, TOLD].filter(Boolean).join(' '); }
+  function askFor(fill) { return [fill.sides.length ? 'What is one reason for “' + fill.sides[0] + '” or “' + fill.sides[1] + '”?' : 'What is one choice we should have here?', fill.prompt.length > 200 ? '' : fill.prompt, TOLD].filter(Boolean).join(' '); }
   // Whether what people wrote to a question may go on the stage in another one:
   // only when they were told so as they wrote. "A few words" says it under
   // its field and the reasons question says it in its prompt. A question in
@@ -259,7 +283,7 @@
   // leader shows them to everyone or without that. mine: their answer, or null.
   function hasAnswer(mine) {
     if (!mine) return false;
-    return !!(mine.choice || (mine.body && String(mine.body).trim()) || ['value', 'picks', 'order', 'dots', 'marks', 'sorted', 'weighed'].some(function (k) { return Array.isArray(mine[k]) && mine[k].length; }));
+    return !!(mine.choice || (mine.body && String(mine.body).trim()) || ['value', 'picks', 'order', 'dots', 'marks', 'sorted', 'weighed', 'spent'].some(function (k) { return Array.isArray(mine[k]) && mine[k].length; }));
   }
   // What a stage draws for a sort question view: the field to sort in, the
   // class's results, or, once a learner's sort is in while the results show
@@ -289,7 +313,7 @@
     if (a && Array.isArray(a.value)) {
       var k = kindOf(check);
       input = {};
-      input[{ rank: 'order', dot: 'dots', mark: 'marks', sort: 'sorted', weigh: 'weighed' }[k] || 'picks'] = a.value;
+      input[{ rank: 'order', dot: 'dots', mark: 'marks', sort: 'sorted', weigh: 'weighed', spend: 'spent' }[k] || 'picks'] = a.value;
     }
     var r = answerRow(check, input);
     return r.error ? '!' : JSON.stringify([r.choice || null, r.body || null, r.value || null]);
@@ -360,6 +384,15 @@
       if (reasons.some(function (x) { return x.length > CARD_LEN; })) return { error: 'Keep each reason under 120 characters.' };
       return { kind: kind, prompt: p, choices: sides.concat(reasons), points: 2 };
     }
+    if (k.spend) {
+      var spots = (Array.isArray(f.choices) ? f.choices : String(f.choices || '').split('\n')).map(function (x) { return String(x).trim(); }).filter(Boolean);
+      var each = Number(f.stones == null || f.stones === '' ? STONES : f.stones);
+      if (!Number.isInteger(each) || each < STONES_MIN || each > STONES_MAX) return { error: 'Give each person from three to ten stones.' };
+      if (!(f.planning && !spots.length) && (spots.length < PLACES_MIN || spots.length > PLACES_MAX)) return { error: 'Give two to six choices, one on each line.' };
+      if (spots.some(function (x) { return x.length > CARD_LEN; })) return { error: 'Keep each choice under 120 characters.' };
+      if (spots.some(function (x, i) { return spots.indexOf(x) !== i; })) return { error: 'Give each choice its own name.' };
+      return { kind: kind, prompt: p, choices: spots, points: each };
+    }
     return { kind: kind, prompt: p, choices: null, points: null };
   }
 
@@ -376,6 +409,7 @@
       return { kind: kind, prompt: q.prompt || '', choices: '', points: '5', low: '', high: '', piles: sortPiles(sq).join('\n'), cards: sortCards(sq).join('\n'), question_id: q.question_id || null };
     }
     if (kind === 'weigh') return { kind: kind, prompt: q.prompt || '', choices: '', points: '5', low: '', high: '', sides: weighSides(q), reasons: weighReasons(q).join('\n'), question_id: q.question_id || null };
+    if (kind === 'spend') return { kind: kind, prompt: q.prompt || '', choices: choices.join('\n'), points: '5', low: '', high: '', stones: String(stoneCount(q.points)), question_id: q.question_id || null };
     return {
       kind: kind, prompt: q.prompt || '',
       choices: scale || kind === 'dot' || kind === 'mark' ? '' : choices.join('\n'),
@@ -425,7 +459,7 @@
   //   choice, scale: { choice: n }; short, words: { body }; multi:
   //   { picks: [n, ...] }; rank: { order: [n, ...] } (choice numbers,
   //   counted from one); dot: { dots: [{ x, y }] }; mark: { marks:
-  //   [{ pts: [[x, y], ...] }] }; weigh: { weighed: [n, ...] }.
+  //   [{ pts: [[x, y], ...] }] }; weigh: { weighed: [n, ...] }; spend: { spent: [n, ...] }.
   function answerRow(q, input) {
     input = input || {};
     var kind = kindOf(q), n = (q.choices || []).length;
@@ -447,6 +481,10 @@
     if (kind === 'weigh') {
       var weighed = cleanWeigh(input.weighed, weighReasons(q).length);
       return weighed ? { choice: null, body: null, value: weighed } : { error: 'Put at least one reason on the balance.' };
+    }
+    if (kind === 'spend') {
+      var spent = cleanSpend(input.spent, n, stoneCount(q.points));
+      return spent ? { choice: null, body: null, value: spent } : { error: 'Place all ' + stoneCount(q.points) + ' of your stones.' };
     }
     if (kind === 'choice' || kind === 'scale') {
       var max = kind === 'scale' ? Number(q.points) : n;
@@ -499,6 +537,10 @@
         return on.length ? side + ': ' + on.map(function (x) { return x.r + ' (' + HEFT[x.w].toLowerCase() + ')'; }).join(', ') : null;
       }).filter(Boolean).join('; ');
     }
+    if (kind === 'spend') {
+      var put = cleanSpend(answer.value, ch.length, stoneCount(check.points));
+      return put ? ch.map(function (c, i) { return put[i] ? c + ': ' + counted(put[i], 'stone', 'stones') : null; }).filter(Boolean).join('; ') : null;
+    }
     if (kind === 'choice') return ch[answer.choice - 1] || null;
     if (kind === 'scale') {
       if (answer.choice == null) return null;
@@ -523,7 +565,7 @@
     if (!check || !answer) return null;
     var kind = kindOf(check);
     var value = Array.isArray(answer.value) ? answer.value
-      : [answer.dots, answer.marks, answer.sorted, answer.weighed, answer.picks, answer.order].filter(Array.isArray)[0] || null;
+      : [answer.dots, answer.marks, answer.sorted, answer.weighed, answer.spent, answer.picks, answer.order].filter(Array.isArray)[0] || null;
     var body = typeof answer.body === 'string' ? answer.body.trim() : '';
     if (kind === 'dot') { var d = cleanDots(value, dotCount(check.points)); return d ? { kind: kind, dots: d } : null; }
     if (kind === 'mark') { var m = cleanMarks(value, markCount(check.points)); return m ? { kind: kind, marks: m } : null; }
@@ -534,6 +576,10 @@
     if (kind === 'weigh') {
       var wv = cleanWeigh(value, weighReasons(check).length);
       return wv ? { kind: kind, sides: weighSides(check), reasons: weighReasons(check), weighed: wv } : null;
+    }
+    if (kind === 'spend') {
+      var sp = cleanSpend(value, (check.choices || []).length, stoneCount(check.points));
+      return sp ? { kind: kind, places: check.choices.slice(), each: stoneCount(check.points), spent: sp } : null;
     }
     if (kind === 'short' || kind === 'words') return body ? { kind: kind, text: body } : null;
     var text = answerText(check, { choice: answer.choice, value: value });
@@ -610,6 +656,10 @@
       out.weights = weightRows(summary.weights, out.reasons.length);
       out.lifted = cleanLifted(check.lifted, out.reasons.length);
       if (total) out.note = balanceSays(out.sides, out.weights, out.lifted);
+    } else if (kind === 'spend') {
+      // In the places' own order, so nothing moves as stones land.
+      out.places = ch.slice();
+      out.stones = stoneRows(summary.stones, ch.length);
     } else if (kind === 'words') {
       var ws = (summary.words || []).filter(function (w) { return w && typeof w.word === 'string'; });
       var top = ws.reduce(function (m, w) { return Math.max(m, Number(w.count) || 0); }, 0);
@@ -709,7 +759,7 @@
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,
     PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort,
-    REASONS_MAX: REASONS_MAX, HEFT: HEFT, weighSides: weighSides, weighReasons: weighReasons, cleanWeigh: cleanWeigh, cleanLifted: cleanLifted, balance: balance, balanceSays: balanceSays, ownRows: ownRows, weightRows: weightRows, toFill: toFill, askFor: askFor, mayUse: mayUse, gathered: gathered, hasAnswer: hasAnswer, seesResults: seesResults, changing: changing, sortStage: sortStage,
+    REASONS_MAX: REASONS_MAX, HEFT: HEFT, weighSides: weighSides, weighReasons: weighReasons, cleanWeigh: cleanWeigh, cleanLifted: cleanLifted, balance: balance, balanceSays: balanceSays, ownRows: ownRows, weightRows: weightRows, PLACES_MAX: PLACES_MAX, STONES_MIN: STONES_MIN, STONES_MAX: STONES_MAX, STONES: STONES, stoneCount: stoneCount, cleanSpend: cleanSpend, stoneRows: stoneRows, toFill: toFill, askFor: askFor, mayUse: mayUse, gathered: gathered, hasAnswer: hasAnswer, seesResults: seesResults, changing: changing, sortStage: sortStage,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

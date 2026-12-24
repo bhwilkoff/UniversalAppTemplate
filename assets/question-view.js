@@ -119,11 +119,15 @@
     weighL.appendChild(pair);
     weighL.appendChild(labelled('Reasons', reasons, opts.planning ? 'One on each line, up to eight. Leave this empty to choose them in the call from what people write.' : 'One on each line, two to eight.'));
     box.appendChild(weighL);
+    // Place your stones: its places are the choices, and how many stones each person gets.
+    var each = el('select'); each.name = 'stones';
+    for (var s = L.STONES_MIN; s <= L.STONES_MAX; s++) { var so = el('option', null, s + ' stones'); so.value = String(s); each.appendChild(so); }
+    var eachL = labelled('Each person gets', each); box.appendChild(eachL);
     // What people already wrote in this session, to put on those lines.
     var wroteL = el('div', 'question-wrote'); box.appendChild(wroteL);
     var wroteKey = '', ticked = [];
     function wrote(k) {
-      var into = k.weigh ? reasons : k.sort ? cards : k.choices ? choices : null, most = k.weigh ? L.REASONS_MAX : k.sort ? L.CARDS_MAX : 8;
+      var into = k.weigh ? reasons : k.sort ? cards : k.choices || k.spend ? choices : null, most = k.spend ? L.PLACES_MAX : k.weigh ? L.REASONS_MAX : k.sort ? L.CARDS_MAX : 8;
       var from = into && opts.wrote ? opts.wrote() : [], key = JSON.stringify([k.key, from]);
       if (key === wroteKey) return;
       wroteKey = key;
@@ -138,13 +142,14 @@
     }
     // Answers keep coming while the question is being written.
     box.addEventListener('focusin', function () { wrote(L.questionKind(kind.value)); });
-    [side1, side2, reasons].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
+    [side1, side2, reasons, each].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
     [kind, prompt, choices, points, low, high, dots, marks, piles, cards].forEach(function (x) { x.id = 'q' + n + '-' + x.name; });
 
     function fit() {
       var k = L.questionKind(kind.value) || L.QUESTION_KINDS[0];
       kindLine.textContent = k.line;
-      choicesL.hidden = !k.choices;
+      choicesL.hidden = !(k.choices || k.spend); eachL.hidden = !k.spend;
+      choicesL.querySelector('.hint').textContent = !k.spend ? 'One on each line, two to eight.' : opts.planning ? 'One on each line, up to six. Leave this empty to choose them in the call from what people write.' : 'One on each line, two to six.';
       scale.hidden = !k.points;
       dotsL.hidden = !k.dots;
       marksL.hidden = !k.marks;
@@ -158,12 +163,12 @@
       dots.value = f.kind === 'dot' ? String(L.dotCount(f.points)) : '1';
       marks.value = f.kind === 'mark' ? String(L.markCount(f.points)) : '1';
       piles.value = f.piles || ''; cards.value = f.cards || '';
-      side1.value = (f.sides || [])[0] || ''; side2.value = (f.sides || [])[1] || ''; reasons.value = f.reasons || '';
+      side1.value = (f.sides || [])[0] || ''; side2.value = (f.sides || [])[1] || ''; reasons.value = f.reasons || ''; each.value = f.stones || String(L.STONES);
       if (pick) pick.value = f.question_id && opts.bank.some(function (q) { return q.id === f.question_id; }) ? f.question_id : '';
       fit();
     }
     function read() {
-      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, piles: piles.value, cards: cards.value, sides: [side1.value, side2.value], reasons: reasons.value, planning: opts.planning === true, question_id: pick && pick.value ? pick.value : null };
+      return { kind: kind.value, prompt: prompt.value, choices: choices.value, points: kind.value === 'dot' ? dots.value : kind.value === 'mark' ? marks.value : points.value, low: low.value, high: high.value, piles: piles.value, cards: cards.value, sides: [side1.value, side2.value], reasons: reasons.value, stones: each.value, planning: opts.planning === true, question_id: pick && pick.value ? pick.value : null };
     }
     function reset() { fill(L.questionFields(null)); }
     kind.addEventListener('change', fit);
@@ -352,6 +357,10 @@
       var sf = sortField({ piles: L.sortPiles(check), cards: L.sortCards(check), mine: sorted, layout: 'rows', onChange: function (v) { sorted = v; keep({ sorted: v }); } });
       form.appendChild(sf.el);
       read = function () { return { sorted: sorted.slice() }; };
+    } else if (kind === 'spend' && window.Stones) {
+      var spent = draft && draft.spent ? draft.spent : given && Array.isArray(given.value) ? given.value : [];
+      form.appendChild(window.Stones.field({ places: check.choices || [], each: L.stoneCount(check.points), mine: spent, onChange: function (v) { spent = v; keep({ spent: v }); } }).el);
+      read = function () { return { spent: spent.slice() }; };
     } else if (kind === 'weigh' && window.Heft) {
       var weighed = draft && draft.weighed ? draft.weighed : given && Array.isArray(given.value) ? given.value : [];
       form.appendChild(el('p', 'small', 'Put each reason on a side, and say how heavy it is. Leave off any that do not matter.'));
@@ -418,7 +427,7 @@
     var r = L.results(check, summary);
     var wrap = el('div', 'live-tally question-results');
     var who = opts.teaching ? '' : ', with no names';
-    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : r.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in' : L.counted(r.total, 'answer', 'answers')) + who));
+    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : r.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in' : r.kind === 'spend' ? L.counted(r.total, 'person', 'people') + ' placed stones' : L.counted(r.total, 'answer', 'answers')) + who));
     if (r.rows.length) {
       var ul = el('ul');
       r.rows.forEach(function (row) {
@@ -450,6 +459,7 @@
       if (r.more) wrap.appendChild(el('p', 'small', 'Showing ' + r.marks.length + ' of ' + (r.marks.length + r.more) + ' marks.'));
     }
     if (r.kind === 'sort' && r.cards.length) wrap.appendChild(sortResults(r));
+    if (r.kind === 'spend' && window.Stones) wrap.appendChild(window.Stones.results(r, opts.before));
     if (r.kind === 'weigh' && window.Heft) wrap.appendChild(window.Heft.results(r, { onLift: opts.onLift }));
     if (r.note) wrap.appendChild(el('p', 'small', r.note));
     return wrap;

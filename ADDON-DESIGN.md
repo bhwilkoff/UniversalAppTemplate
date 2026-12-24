@@ -290,6 +290,21 @@ Some choices rest on one reason, and a list hides which. Weigh it up is a way to
 
 *Check: `tools/test/weigh-it-up.test.mjs`, and Weigh it up in `supabase/tests/test_policies.py`.*
 
+## Weight and touch: Place your stones (December 24, 2026)
+
+A vote counts who likes a thing. It does not say what anyone would give up for it. Place your stones is a way to answer a question where each person has the same few stones and has to spend them all. A leader picks it, as with Weigh it up.
+
+1. **The leader gives the question, two to six choices, and how many stones each person gets,** three to ten, five to start with. Each choice has its own name.
+2. **The choices can be the class's own.** A plan may leave them empty. Then the part asks nothing when it opens: its card offers Ask everyone for choices, fills with what people write, each once and with no name, and waits for Ask with these. The question tells people their words may be shown.
+3. **Everyone spends all of them.** An answer is in once every stone is down, never before, so nobody's say is larger than anybody else's. The database and the relay both refuse one that does not add up. A person can move theirs until the question closes, and the last full answer counts until the next one is full.
+4. **By hand, by press, or by key.** On their own stage a person drags a stone to a place, or presses the place. With the keyboard, Left and Right move between places, Up puts one on, and Down takes one back. In the panel, at 320 pixels, each choice has a row of stones between a minus and a plus.
+5. **Nobody learns where anyone's stones went until the leader shows them.** Until then every stage holds the same pile above a closed gate, which grows as each person finishes, with how many have placed theirs. Then the gate opens and the same stones fall where people put them. A person's own are thistle among the forest green, on their own screen only.
+6. **Ask it again after talking.** The second time, a dashed line shows how high each place stood the first time, and its number says what it was. No stage says who changed; a cohort's leader reads that alone, as for any question asked again. A cohort has it with Ask it again or a part that asks an earlier question again, and a room in person with Ask again. An open room in a call asks a new question with no line.
+7. **It does not pick a winner.** Places stay in the order the leader gave them, with no percentage and no name. The leader reads each person's in Read the answers, as for any question.
+8. **It moves only when stones land.** With less motion asked for, or on a slow computer, the piles are simply there. Past nine hundred stones each one drawn stands for several, and the stage says how many. Someone who joins late gets the stage as it stands.
+
+*Check: `tools/test/place-your-stones.test.mjs`, and Place your stones in `supabase/tests/test_policies.py`.*
+
 ## See the answers after answering (December 4, 2026)
 
 A learner commits to their own answer first, then compares (research/sessions-loop/R3-platforms.md, item 6, Desmos's "classmates' answers appear after you answer"). It is a setting on a question, not a kind: any question but In their own words can have it.

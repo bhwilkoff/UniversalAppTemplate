@@ -43,7 +43,7 @@
 //     (a cohort workbook's own block shape, without files)
 (function (root) {
   var KIND = 'human-shaped-session';
-  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh'];
+  var ASKS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'];
   var MODEL = /^https:\/\/ideasatplay\.org\/play\/[a-z0-9-]{1,140}\?v=\d{1,4}$/;
   var USES = ['lead', 'together', 'own'];
   function useOf(p) { return USES.indexOf(p.use) >= 0 ? p.use : p.together === true ? 'together' : 'own'; }
@@ -126,10 +126,12 @@
     if (p.kind === 'talk') return typeof p.slides === 'string' && p.slides.trim() ? { kind: 'talk', title: title || 'Slides', slides: p.slides.slice(0, 42000) } : null;
     if (p.kind === 'question') {
       var ask = ASKS.indexOf(p.ask) >= 0 ? p.ask : 'short', prompt = str(p.prompt, 500);
-      var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, ask === 'sort' ? 12 : 8);
+      var choices = (Array.isArray(p.choices) ? p.choices : []).map(function (c) { return str(c, 120); }).filter(Boolean).slice(0, ask === 'sort' ? 12 : ask === 'spend' ? 6 : 8);
       var listed = ask === 'choice' || ask === 'multi' || ask === 'rank' || ask === 'sort';
       if (!prompt || (listed && choices.length < 2)) return null;
-      var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed || ask === 'weigh' ? choices : [] };
+      var q = { kind: 'question', title: title || 'Question', prompt: prompt, ask: ask, choices: listed || ask === 'weigh' || ask === 'spend' ? choices : [] };
+      // Place your stones may come without its choices, too.
+      if (ask === 'spend') q.stones = p.stones >= 3 && p.stones <= 10 ? Math.floor(p.stones) : 5;
       if (ask === 'scale') {
         var pts = Math.round(Number(p.points)), ends = (Array.isArray(p.ends) ? p.ends : []).slice(0, 2).map(function (e) { return str(e, 40); });
         q.points = pts >= 3 && pts <= 10 ? pts : 5;
@@ -236,6 +238,7 @@
       if (p.ask === 'mark') return [Object.assign({ t: 'ask', kind: 'mark', prompt: p.prompt, choices: [], points: dotsOf(p.marks) }, after)];
       // A sort's piles go first in its choices, and points says how many there are (LiveLib.sortPiles).
       if (p.ask === 'sort') return [Object.assign({ t: 'ask', kind: 'sort', prompt: p.prompt, choices: (p.piles || []).concat(p.choices || []), points: (p.piles || []).length }, after)];
+      if (p.ask === 'spend') return (p.choices || []).length < 2 ? [] : [Object.assign({ t: 'ask', kind: 'spend', prompt: p.prompt, choices: p.choices, points: p.stones || 5 }, after)];
       // Weigh it up: its two sides, then its reasons. With no reasons yet nothing is asked; the leader's card gathers them.
       if (p.ask === 'weigh') return (p.choices || []).length < 2 ? [] : [Object.assign({ t: 'ask', kind: 'weigh', prompt: p.prompt, choices: p.sides.concat(p.choices), points: 2 }, after)];
       // A scale's two end words go first in its choices, and points says how long it is (LiveLib.scaleLabels).
@@ -286,6 +289,7 @@
         if (q.ask === 'dot') q.dots = dotsOf(c.points);
         if (q.ask === 'mark') q.marks = dotsOf(c.points);
         if (q.ask === 'sort') { var n = Number(c.points) || 0; q.piles = (c.options || []).slice(0, n); q.choices = (c.options || []).slice(n); }
+        if (q.ask === 'spend') { q.choices = (c.options || []).slice(); q.stones = c.points; }
         if (q.ask === 'weigh') { q.sides = (c.options || []).slice(0, 2); q.choices = (c.options || []).slice(2); }
         if (q.ask === 'scale') { q.points = Number(c.points) || 5; if ((c.options || []).length) q.ends = c.options.slice(0, 2); }
         if (c.see_after === true && q.ask !== 'short') q.seeAfter = true;

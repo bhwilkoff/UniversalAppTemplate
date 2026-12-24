@@ -85,7 +85,7 @@
   }
   // An open room's answer (room-logic.js cleanAnswer) as the row the main
   // call's answer form reads (live_answers: choice, body, value), and back.
-  var LIST = { multi: 'picks', rank: 'order', dot: 'dots', mark: 'marks', sort: 'sorted', weigh: 'weighed' };
+  var LIST = { multi: 'picks', rank: 'order', dot: 'dots', mark: 'marks', sort: 'sorted', weigh: 'weighed', spend: 'spent' };
   function toRow(kind, a) {
     if (!a) return null;
     if (kind === 'choice' || kind === 'scale') return { choice: a.choice, body: null, value: null };
