@@ -128,6 +128,14 @@ URL. Full rules + measurements: `DEEP_LINKS.md` "State in the link".
   API bypasses every policy filter your pipeline bakes in — surfaces
   compose from YOUR published data only.
 
+- **Everything another person can write is text until you check it.** Names,
+  alt text, error messages, links, and even counts and scores from a shared
+  record can carry markup. Use `textContent`, or escape for the exact place
+  (an attribute needs its quotes escaped too). Keep a link only when
+  `new URL()` says `https:`, and a number only when `Number.isFinite` does.
+  *Check:* put `"><img src=x onerror=alert(1)>` in every shared field, open the
+  page as a second person, and nothing runs.
+
 ## Images: the fallback chain that survives throttling
 
 Image hosts throttle burst loads with **transient 503s** — a

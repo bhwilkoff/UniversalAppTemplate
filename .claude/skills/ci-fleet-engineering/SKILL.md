@@ -34,6 +34,9 @@ and no run may destroy work — its own or another's.**
 5. **Never `cmd || true`**: capture the exit code and `::warning::` it.
    `tool | tee log` needs `set -o pipefail` (or `${PIPESTATUS[0]}`) or a crash
    goes green.
+   An unpack gets a line of its own: in `tar xzf X && rm X` the shell does not
+   stop when `tar` fails, so half a set goes on to be published.
+   `tools/check_workflow_gates.py` catches it.
 6. **Inputs as env, never pasted.** `${{ inputs.x }}` inside `run:` is text
    substitution: a quote closes the string, free text is injection. Map to
    `env:` and read `"$X"`. Optional flags are `if [ -n "$X" ]; then ARGS+=(...); fi`,
@@ -47,6 +50,9 @@ and no run may destroy work — its own or another's.**
    the step summary, a `::warning::`, or an issue. A step in a `REPORTERS`
    workflow that can exit non-zero carries `# reporter-may-fail: <why>`
    naming its OWN mechanics.
+   A job that calls someone else's service goes red for what we can fix (a
+   refused key, a bad payload), and warns for a 429, a 5xx, or a dropped
+   connection. Check: a test feeds the sender each answer and reads the exit code.
 9. **Schedule for the lag.** Crons run four to five hours late; when work must
    follow a release, trigger it with `workflow_run`. A bot commit marked
    `[skip ci]` fires no `push` workflows at all, including deploys; chain
@@ -89,8 +95,9 @@ and no run may destroy work — its own or another's.**
   the fleet is clean.
 - `tools/check_workflow_gates.py`: static checks, exit 1 on violation. Apply
   jobs fully gated; every `gh` step has `GH_TOKEN`; reporter workflows
-  (`REPORTERS`) never exit non-zero without `# reporter-may-fail:`. Tests:
-  `tools/test_workflow_health.py`, `tools/test_workflow_health_gate.py`.
+  (`REPORTERS`) never exit non-zero without `# reporter-may-fail:`. No unpack
+  is followed by `&&`. Tests: `tools/test_workflow_health.py`,
+  `tools/test_workflow_health_gate.py`, `tools/test_workflow_unpacks.py`.
 
 ## Where scheduled work runs
 

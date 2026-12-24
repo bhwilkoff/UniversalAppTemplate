@@ -85,6 +85,9 @@ plus the review lessons Tidbits Trivia paid for.
   match on date (plus or minus 2 days), amount, and merchant, then move the
   person's memos/tags to the FinanceKit row. Never delete-and-reinsert
   anything a person has written on.
+- **An import says how many rows it read, added, and skipped.** A file with
+  rows that yields none is an error, never "done". *Check:* import the same
+  export with LF and with CRLF line endings; the counts match and are not zero.
 - Composite foreign keys `(parent_id, user_id)` so no row can hang on
   another person's parent.
 

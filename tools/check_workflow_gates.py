@@ -21,6 +21,10 @@
    A reporting step may exit non-zero only over its OWN mechanics, and says so
    in the step: `# reporter-may-fail: <why>`.
 
+4. No unpack is followed by `&&`.
+   The shell does not stop on a failure inside an && list, so
+   `tar xzf X && rm X` lets half an archive through and the step publishes it.
+
 Run from anywhere: python3 tools/check_workflow_gates.py
 """
 import pathlib
@@ -48,6 +52,9 @@ FAILS = re.compile(r"(?:(?:^|[;&\n])\s*exit [1-9]"
                    r"|sys\.exit\(\s*[1-9]"
                    r"|raise SystemExit\(\s*[1-9])", re.M)
 MAY_FAIL = re.compile(r"#\s*reporter-may-fail:\s*(\S.*)")
+# An unpack with more of the && list after it. As the condition of an `if`, or
+# with its own `||`, a failure is handled, so those lines are left alone.
+UNPACK_AND = re.compile(r"(?:^|[;&|(]\s*)(?:tar\s+(?:-?[a-zA-Z]*x|--extract)|unzip\s)[^;|&#]*&&")
 
 
 def runs_gh(run: str) -> bool:
@@ -123,16 +130,33 @@ def reporting_fails(files) -> list:
     return bad
 
 
+def soft_unpacks(files) -> list:
+    bad = []
+    for f in files:
+        for jname, job in (load(f).get("jobs") or {}).items():
+            for step in job.get("steps", []):
+                run = (step.get("run", "") or "").replace("\\\n", " ")
+                for line in map(str.strip, run.splitlines()):
+                    if line.startswith(("#", "if ", "elif ", "while ")) or "||" in line:
+                        continue
+                    if UNPACK_AND.search(line):
+                        bad.append(f"{f.stem} [{jname}]: '{step.get('name')}' goes on when an "
+                                   f"unpack fails; give the unpack its own line")
+    return bad
+
+
 def main(workflows: pathlib.Path = WORKFLOWS) -> int:
     files = sorted(list(workflows.glob("*.yml")) + list(workflows.glob("*.yaml")))
     bad, notok, rep = ungated(files), untokened(files), reporting_fails(files)
-    for b in bad + notok + rep:
+    soft = soft_unpacks(files)
+    for b in bad + notok + rep + soft:
         print("  " + b)
     print(f"{len(bad)} ungated step(s)" if bad else "every apply job is fully gated")
     print(f"{len(notok)} gh step(s) with no token" if notok else "every gh step has a token")
     print(f"{len(rep)} reporting step(s) that can fail a run"
           if rep else "no reporting workflow fails on its findings")
-    return 1 if (bad or notok or rep) else 0
+    print(f"{len(soft)} unpack(s) that can fail unseen" if soft else "every unpack stops its step")
+    return 1 if (bad or notok or rep or soft) else 0
 
 
 if __name__ == "__main__":
