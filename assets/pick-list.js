@@ -20,7 +20,7 @@
   function rowText(check, a) {
     libs();
     if (!a) return '';
-    var value = Array.isArray(a.value) ? a.value : [a.dots, a.marks, a.sorted, a.weighed, a.picks, a.order].filter(Array.isArray)[0] || null;
+    var value = Array.isArray(a.value) ? a.value : [a.dots, a.marks, a.sorted, a.weighed, a.spent, a.picks, a.order].filter(Array.isArray)[0] || null;
     var said = L.answerText(check, { choice: a.choice, body: a.body, value: value }) || '';
     var kind = L.kindOf(check);
     // A choice with a reason typed beside it says both.
@@ -152,7 +152,7 @@
     return box;
   }
 
-  // A planned question whose reasons come from the call: the two sides, what
+  // A planned question whose reasons or choices come from the call: its sides, what
   // people wrote to choose from, and a press that asks them. o is gather's,
   // with asking (everyone is being asked now) and onAsk().
   // A second press on the way to the first one's answer asks nothing twice. The
@@ -172,15 +172,15 @@
     if (!k || k.own !== o.own || k.prompt !== f.prompt || !box.contains(k.list)) {
       box.replaceChildren();
       box.appendChild(el('p', 'open-q', f.prompt));
-      box.appendChild(el('p', 'small', f.sides.join(' or ')));
+      if (f.sides.length) box.appendChild(el('p', 'small', f.sides.join(' or ')));
       k = box.__fill = { own: o.own, prompt: f.prompt, now: o, note: el('p', 'small') };
-      k.list = gather({ from: from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: 'Weigh these', onUse: function (lines) { k.now.onUse(lines); } });
+      k.list = gather({ from: from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: f.sides.length ? 'Weigh these' : 'Ask with these', onUse: function (lines) { k.now.onUse(lines); } });
       k.show = function () { k.ask.hidden = !!k.now.asking; k.ask.disabled = left(o.own, 'ask') > 0; };
-      k.ask = PC.b('Ask everyone for reasons', 'outline', function () { once(o.own, 'ask', k.show); k.now.onAsk(); });
+      k.ask = PC.b(f.sides.length ? 'Ask everyone for reasons' : 'Ask everyone for choices', 'outline', function () { once(o.own, 'ask', k.show); k.now.onAsk(); });
       box.append(k.note, k.list, k.ask);
     }
     k.now = o;
-    k.note.textContent = o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.';
+    k.note.textContent = o.asking ? (f.sides.length ? 'Reasons' : 'Choices') + ' appear here as people send them.' : 'Nobody has written anything yet.';
     k.show();
     k.list.follow(from);
     k.note.hidden = k.list.any();

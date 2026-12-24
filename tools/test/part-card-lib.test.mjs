@@ -27,6 +27,8 @@ test('a question opens, then reveals and closes, then opens again', () => {
   assert.deepEqual(K.actions('question', { asked: true, open: true, revealed: true }).map((a) => a.label), ['Hide answers', 'Close']);
   assert.deepEqual(K.actions('question', { asked: true, open: true, short: true }).map((a) => a.id), ['close']);
   assert.deepEqual(K.actions('question', { asked: true, open: false }).map((a) => a.id), ['reopen']);
+  assert.deepEqual(K.actions('question', { asked: true, open: false, revealed: false }).map((a) => a.id), ['reopen', 'reveal'], 'closed before it was shown, it can still be shown');
+  assert.deepEqual(K.actions('question', { asked: true, open: false, revealed: true }).map((a) => a.id), ['reopen']);
   // Writing has no counts to reveal.
   assert.deepEqual(K.actions('writing', { asked: true, open: true }).map((a) => a.id), ['close']);
 });

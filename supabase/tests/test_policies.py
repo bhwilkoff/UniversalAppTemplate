@@ -2782,6 +2782,41 @@ def main():
           not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "kind": "essay"})))
           and not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "kind": "scale", "points": 12})))
           and not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "question_id": "not-an-id"}))))
+    # Place your stones (migration 20261226060000).
+    check("stones go to two to six places of their own names, three to ten each",
+          attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "B"], 3, people["ben"]))
+          and attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "B", "C", "D", "E", "F"], 10, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A"], 5, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "A"], 5, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "B", "C", "D", "E", "F", "G"], 5, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "B"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "B"], 11, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "spend", "Where do they go?", ["A", "B"], None, people["ben"])))
+    k_spend = asked("spend", "Where does our last hour go?", ["Design", "Building", "Testing"], 5)
+    placed_in = "select public.stones_in(%s)"
+    check("a learner places all of their stones, and may move them", attempt(as_user("bea"), answer, (k_spend, bc, people["bea"], None, None, '[5, 0, 0]')) and change("bea", k_spend, '[2, 3, 0]'))
+    check("never more than they have, never fewer, and never fewer than none on a place",
+          not change("bea", k_spend, '[3, 3, 0]') and not change("bea", k_spend, '[1, 3, 0]') and not change("bea", k_spend, '[0, 0, 0]')
+          and not change("bea", k_spend, '[-1, 6, 0]') and not change("bea", k_spend, '[2, 3]') and not change("bea", k_spend, '[2, 3, 0, 0]')
+          and not change("bea", k_spend, '[2.5, 2.5, 0]') and not change("bea", k_spend, '["2", 3, 0]') and not change("bea", k_spend, '[null, 5, 0]'))
+    attempt(as_user("hana"), answer, (k_spend, bc, people["hana"], None, None, '[0, 4, 1]'))
+    check("before the leader shows them, a learner reads how many people have placed theirs, and not where",
+          rows_as("bea", placed_in, (k_spend,)) == [(2,)] and outcome(as_user("bea"), k_spend) is None)
+    check("nobody outside the cohort reads even that", rows_as("dee", placed_in, (k_spend,)) == [(None,)])
+    check("and it says nothing about any other kind of question, which keeps its count for the leader", rows_as("bea", placed_in, (k_weigh,)) == [(None,)])
+    check("a learner cannot move anyone else's",
+          not attempt(as_user("bea"), "update public.live_answers set value = '[5, 0, 0]' where check_id = %s and user_id = %s returning id", (k_spend, people["hana"])) or last_rows == [])
+    check("or read them", rows_as("bea", "select user_id::text from public.live_answers where check_id = %s", (k_spend,)) == [(str(people["bea"]),)])
+    check("the leader reads how many people put stones on each place, and how many", outcome(as_user("ben"), k_spend) == {"kind": "spend", "total": 2, "stones": [[1, 2], [2, 7], [1, 1]]})
+    as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_spend,))
+    check("shown, everyone in the cohort sees where they fell, and nobody outside it does",
+          outcome(as_user("bea"), k_spend) == outcome(as_user("ben"), k_spend) and outcome(as_user("dee"), k_spend) is None)
+
+    check("a part can plan stones with its places still to come, and never without how many stones, or too many places",
+          attempt(as_user("ben"), scene, (bc, b1, 31, json.dumps({"prompt": "Where?", "kind": "spend", "points": 5, "options": []})))
+          and attempt(as_user("ben"), scene, (bc, b1, 32, json.dumps({"prompt": "Where?", "kind": "spend", "points": 10, "options": ["A", "B"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Where?", "kind": "spend", "options": ["A", "B"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Where?", "kind": "spend", "points": 5, "options": ["i%d" % i for i in range(7)]}))))
     check("a part can plan a balance with its reasons still to come from the class, and never too many",
           attempt(as_user("ben"), scene, (bc, b1, 30, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2, "options": ["Keep it", "Leave it out"]})))
           and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2})))

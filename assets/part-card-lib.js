@@ -68,7 +68,8 @@
     st = st || {};
     if (kind === 'question' || kind === 'writing') {
       if (!st.asked) return [{ id: 'open', label: 'Open the question' }];
-      if (!st.open) return [{ id: 'reopen', label: 'Open it again' }];
+      // Closed before it was shown, it can still be shown.
+      if (!st.open) return [{ id: 'reopen', label: 'Open it again' }].concat(st.revealed === false && !st.short && kind === 'question' ? [{ id: 'reveal', label: 'Reveal answers' }] : []);
       var out = [];
       if (!st.short && kind === 'question') out.push({ id: 'reveal', label: st.revealed ? 'Hide answers' : 'Reveal answers' });
       out.push({ id: 'close', label: 'Close' });
@@ -129,13 +130,13 @@
   // their tooltip, since each person is a row of their own below.
   // r: { open, total, guests (call guests with it open), missing (names), asking, answered, here, ready, help,
   // dots (the question is Put a dot on it), marks (Mark it up), sorts (Sort
-  // into groups), weighs (Weigh it up), tabs (an open room: here counts tabs, not people; see
+  // into groups), weighs (Weigh it up), spends (Place your stones), tabs (an open room: here counts tabs, not people; see
   // RoomLib.here) }.
   function roomLines(r) {
     r = r || {};
     var out = [];
     if (r.open) out.push({ key: 'open', as: 'meter', icon: 'sidebar-simple', n: r.open, of: r.total || r.open, text: openLine({ here: r.open, total: r.total || r.open }, false, r.guests) });
-    if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + tabWord(r) + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : r.weighs ? ' weighed in' : ' answered'), tip: r.tabs ? TAB_TIP : '' });
+    if (r.asking && r.here) out.push({ key: 'answers', as: 'meter', icon: 'check-circle', n: r.answered || 0, of: r.here, text: (r.answered || 0) + ' of ' + r.here + tabWord(r) + (r.dots ? ' placed dots' : r.marks ? ' marked' : r.sorts ? ' sorted' : r.weighs ? ' weighed in' : r.spends ? ' placed stones' : ' answered'), tip: r.tabs ? TAB_TIP : '' });
     if (r.open && r.missing && r.missing.length) out.push({ key: 'missing', as: 'faces', icon: null, names: r.missing.slice(), text: 'Not open yet' });
     if (r.ready) out.push({ key: 'ready', as: 'badge', icon: 'hand-palm', n: r.ready, text: 'Ready to show: ' + r.ready });
     if (r.help) out.push({ key: 'help', as: 'badge', icon: 'hand-waving', n: r.help, text: 'Asking for help: ' + r.help });

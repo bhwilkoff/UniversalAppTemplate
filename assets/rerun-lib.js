@@ -5,7 +5,7 @@
 // the teacher alone sees who changed, to ask them why. Tested in
 // tools/test/rerun-lib.test.mjs.
 (function (root) {
-  var KINDS = ['choice', 'multi', 'scale', 'rank'];
+  var KINDS = ['choice', 'multi', 'scale', 'rank', 'spend'];
   function canRerun(kind) { return KINDS.indexOf(kind) >= 0; }
 
   // The same question again, unanswered and with its count hidden.

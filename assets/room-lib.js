@@ -467,12 +467,16 @@
       // A projector shows what the host reveals, and is never answered on.
       var hide = !isHost && !c.mine && !c.projector;
       var results = {}; results[q.id] = room.summary || { total: 0 };
+      // Place your stones, placed again after talking: the first time's stones, as a line.
+      var was = q.kind === 'spend' && q.of && room.first && room.first.id === q.of && room.first.summary ? { id: q.of, state: 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points } : null;
+      if (was) results[q.of] = room.first.summary;
       var v = A.stageView({
         part: part, onStage: { kind: 'check', id: q.id, results: !q.open }, answerable: !isHost && !c.projector && q.open, results: results,
         mineOf: function () { return c.mine || null; },
         // A dot or mark question is answered on the slide the room is on.
         besideSlides: (q.kind === 'dot' || q.kind === 'mark') && c.talk ? { text: c.talk, at: room.at, shown: room.shown } : null,
-        checks: [{ id: q.id, state: q.open ? 'open' : 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true, lifted: q.lifted || [] }]
+        checks: [{ id: q.id, state: q.open ? 'open' : 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true, lifted: q.lifted || [], rerun_of: was ? q.of : null }].concat(was || []),
+        gatheredOf: function () { return (room.summary || {}).total; }
       });
       v.host = isHost;
       if (pinned && v.mode === 'check') v.shown = pinned;
@@ -575,7 +579,11 @@
     return f && f.k === 'room' ? f : null;
   }
 
-  var lib = { QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, clockLive: clockLive, CLOCK_GRACE: CLOCK_GRACE, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
+  // A question a room in person can ask a second time, once: the relay's AGAIN_KINDS (tools/rooms/room-logic.js).
+  var AGAIN_KINDS = ['choice', 'multi', 'scale', 'spend'];
+  function goesAgain(q) { return !!q && q.round !== 2 && AGAIN_KINDS.indexOf(q.kind) >= 0; }
+
+  var lib = { AGAIN_KINDS: AGAIN_KINDS, goesAgain: goesAgain, QUESTIONS: QUESTIONS, isQuestions: isQuestions, retryDelay: retryDelay, steady: steady, refusedHere: refusedHere, CODE: CODE, TEMPLATE: TEMPLATE, STARTER: STARTER, blank: blank, code: code, codeOfSearch: codeOfSearch, typed: typed, link: link, socket: socket, repoOf: repoOf, siteOf: siteOf, pagesUrl: pagesUrl, pageFile: pageFile, commitUrl: commitUrl, rawUrl: rawUrl, editUrl: editUrl, assetBase: assetBase, withBase: withBase, titleOf: titleOf, deckBody: deckBody, stops: stops, stopAt: stopAt, nextStep: nextStep, clockLive: clockLive, CLOCK_GRACE: CLOCK_GRACE, people: people, here: here, HERE_TIP: HERE_TIP, toView: toView, roomCallView: roomCallView, frameMessage: frameMessage, readFrame: readFrame, toRoomPage: toRoomPage, fromRoomPage: fromRoomPage,
     shortOf: shortOf, shortOfSearch: shortOfSearch, shortShown: shortShown, codeCover: codeCover, pairOf: pairOf, pairLink: pairLink, keepAwake: keepAwake, inRoom: inRoom, roomLink: roomLink, projectorUrl: projectorUrl, resolveShort: resolveShort, leadOf: leadOf, hostKey: hostKey, keyHash: keyHash, newRoomCode: newRoomCode, inRoomBody: inRoomBody,
     roomsPhase: roomsPhase, markLink: markLink, markWords: markWords, roomNames: roomNames, roomsPresence: roomsPresence, roomsAsGroups: roomsAsGroups, meetTies: meetTies, runRows: runRows, roomsStage: roomsStage, roomAnswer: roomAnswer, answered: answered };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

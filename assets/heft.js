@@ -269,14 +269,14 @@
         o.sides.forEach(function (name, j) {
           var s = j ? 1 : -1, on = v * s > 0;
           var b = press('sort-chip', name, function () { put(i, on ? 0 : s * (Math.abs(v) || UNIT), 'side' + j); });
-          b.setAttribute('aria-pressed', String(on)); b.setAttribute('data-at', i + ':side' + j);
+          b.setAttribute('aria-pressed', String(on)); b.setAttribute('data-at', i + ':side' + j); b.setAttribute('data-keep-focus', 'heft-' + b.getAttribute('data-at'));
           pair.appendChild(b);
         });
         li.appendChild(pair);
         var how = el('span', 'heft-row-weights'); how.setAttribute('role', 'group'); how.setAttribute('aria-label', 'How heavy');
         [1, 2, 3].forEach(function (w) {
           var b = press('heft-weight is-w' + w, L.HEFT[w], function () { put(i, (v < 0 ? -1 : 1) * w, 'w' + w); });
-          b.setAttribute('aria-pressed', String(Math.abs(v) === w)); b.setAttribute('data-at', i + ':w' + w);
+          b.setAttribute('aria-pressed', String(Math.abs(v) === w)); b.setAttribute('data-at', i + ':w' + w); b.setAttribute('data-keep-focus', 'heft-' + b.getAttribute('data-at'));
           how.appendChild(b);
         });
         // It opens under the side just pressed, which stays where it is.

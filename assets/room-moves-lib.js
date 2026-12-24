@@ -40,6 +40,7 @@
     if (q.kind === 'multi') return (a.picks || []).map(function (c) { return (q.choices || [])[c - 1]; }).filter(Boolean).join(', ');
     if (q.kind === 'scale') return String(a.choice);
     if (q.kind === 'choice') return (q.choices || [])[a.choice - 1] || '';
+    if (q.kind === 'spend') return (q.choices || []).map(function (c, i) { return (a.spent || [])[i] ? c + ' ' + a.spent[i] : null; }).filter(Boolean).join(', ');
     return typeof a.body === 'string' ? a.body : '';
   }
 

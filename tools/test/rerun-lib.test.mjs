@@ -10,6 +10,7 @@ const second = Object.assign({}, first, { id: 'k2', rerun_of: 'k1' });
 
 test('only a question with choices is asked again, unanswered and hidden', () => {
   assert.equal(R.canRerun('choice'), true);
+  assert.equal(R.canRerun('spend'), true, 'stones are placed again after talking');
   assert.equal(R.canRerun('short'), false);
   assert.equal(R.canRerun('words'), false);
   assert.deepEqual(R.againRow(first, { cohortId: 'c', sessionId: 's', me: 't' }),

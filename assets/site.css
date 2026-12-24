@@ -1091,6 +1091,53 @@ button.heft-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .heft-turn { display: block; margin: var(--space-2) auto 0; }
 .heft-turn[hidden] { display: none; }
 .stage-heft .heft-says { font-size: clamp(0.95rem, 2.6vmin, 1.4rem); color: var(--ink); }
+/* Place your stones (stones.js; ADDON-DESIGN.md, Weight and touch): a place for
+   each choice, with everyone's stones held above it until the answers show. A
+   person's own are thistle among the class's forest, on their own screen. */
+.stones { display: grid; gap: var(--space-2); width: 100%; min-width: 0; }
+.stones-board { position: relative; min-width: 0; --tall: 150px; }
+.is-placing:not(.is-open) .stones-board { touch-action: none; }
+.stones-pic { display: block; width: 100%; height: var(--tall); pointer-events: none; position: relative; z-index: 1; }
+.stones-places { display: grid; grid-template-columns: repeat(var(--places, 2), minmax(0, 1fr)); margin-top: calc(-0.7 * var(--tall)); }
+.stones-place { position: relative; min-width: 0; padding: 0 2px; border-radius: var(--radius-sm); }
+.stones-spot { box-sizing: border-box; width: 100%; height: 100%; min-width: 0; margin: 0; padding: calc(0.7 * var(--tall) + var(--space-1)) var(--space-1) var(--space-1); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; text-align: center; display: grid; align-content: start; justify-items: center; }
+button.stones-spot { cursor: pointer; }
+.stones-spot:disabled { color: var(--ink); cursor: default; opacity: 1; }
+.is-placing:not(.is-open) .stones-spot { touch-action: none; user-select: none; -webkit-user-select: none; background: color-mix(in srgb, var(--rule) 35%, transparent); }
+.is-placing:not(.is-open) .stones-place:hover .stones-spot, .stones-place.is-over .stones-spot { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.stones-spot:focus-visible, .stones-back:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.stones-name { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
+.stones-spot .stones-name { font-size: var(--text-sm); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.stones-num { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.stones-spot .stones-num { min-height: 1.4em; }
+.stones-back { position: absolute; z-index: 2; right: 4px; top: 4px; width: 44px; height: 44px; margin: 0; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: var(--card); color: var(--ink); font: inherit; font-size: 1.25rem; font-weight: 600; line-height: 1; cursor: pointer; }
+.stones-back[hidden] { display: none; }
+.stones-says { margin: 0; min-height: 1.4em; color: var(--muted); font-size: var(--text-sm); text-align: center; }
+.stage-stones:not([hidden]) { display: block; width: 100%; }
+.stage-stones .stones { max-width: 62rem; margin-inline: auto; }
+.stage-stones .stones-board, .stage-heft .stones-board { --tall: clamp(150px, 48vh, 480px); }
+.stage-stones .stones-spot .stones-name, .stage-heft .stones-spot .stones-name { font-size: clamp(0.85rem, 2.6vmin, 1.5rem); }
+.stage-stones .stones-num, .stage-heft .stones-num { font-size: clamp(0.85rem, 2.4vmin, 1.25rem); }
+.stage-stones .stones-says { font-size: clamp(0.95rem, 2.6vmin, 1.4rem); color: var(--ink); }
+/* In a panel: a row for each choice, one more or one less at each end. */
+.stones-field { display: grid; gap: var(--space-2); min-width: 0; }
+.stones-hand { margin: 0; font-weight: 680; }
+.stones-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.stones-rows > li { display: grid; gap: var(--space-1-5); padding: var(--space-2) var(--space-2-5); border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--card); min-width: 0; }
+.stones-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.stones-step { width: 44px; height: 44px; margin: 0; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: var(--paper); color: var(--ink); font: inherit; font-size: 1.25rem; font-weight: 600; line-height: 1; cursor: pointer; }
+.stones-step[aria-disabled="true"] { border-color: var(--rule); color: var(--muted); cursor: default; }
+.stones-pips { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+.stones-dot { box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; background: var(--thistle); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-thistle) 40%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--on-thistle) 18%, transparent); }
+.stones-dot.is-empty { background: none; box-shadow: inset 0 0 0 1px var(--rule); }
+@media (prefers-reduced-motion: no-preference) { .stones-dot:not(.is-empty) { animation: stone-lands 0.22s ease-in; } .stones-dot.was { animation: none; } }
+@keyframes stone-lands { from { transform: translateY(-14px); opacity: 0; } }
+/* The results: how many stones each choice got, and from how many people. */
+.live-page .live-tally ul.stones-results, .stones-results { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2-5); }
+.live-page .live-tally .stones-results li, .stones-results li { display: grid; gap: var(--space-1); min-width: 0; }
+.stones-bar { position: relative; display: block; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--rule) 45%, transparent); overflow: hidden; }
+.stones-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--share); background: var(--forest); }
+.stones-bar.has-before::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--before); border-right: 2px solid var(--ink); }
 /* What people wrote, to choose from (PickList.gather). */
 .gather, .gather > div, .gather .addon-answers { display: grid; gap: var(--space-2); min-width: 0; }
 .gather-from { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; }

@@ -2100,6 +2100,14 @@ Ben, of which parts a cohort session may have: "I don't know why we would have d
 
 **How to apply:** ADDON-DESIGN.md, "Weight and touch: Weigh it up", holds the rules. `heft-lib.js` moves the balance with no physics library, since slabs that only go up and down cannot topple, and the words stay real text. A new tool like this names what it makes possible that a form cannot, and takes its content from the class. `/practice/weigh/` sends to `/plan/`, and Planck.js is gone.
 
+## Everyone has the same stones, and nobody sees where they went until all are shown (December 24, 2026)
+
+**Place your stones gives each person the same number, takes an answer only when all are placed, and holds the class's stones above a gate until the leader shows them.** It is the second way to answer that uses weight.
+
+**Why:** choosing several counts what people like, so every good idea wins. A fixed number makes a person give something up, which is the talk worth having. The pile above the gate grows in front of everyone while they work, and says only that people have finished: seeing where others put theirs would move the rest. Asked again after the talk, the line where each pile stood shows what the talk changed, which a second bar chart cannot.
+
+**How to apply:** ADDON-DESIGN.md, "Weight and touch: Place your stones", holds the rules. In a cohort a learner's page gets how many people have placed theirs from `stones_in` and nothing else until `check_results` allows it; in an open room the relay sends where they went only with a reveal, or when each person sees the answers after answering.
+
 ## Weight and touch come in where weighing is the lesson, on a practice page first (December 24, 2026)
 
 *Replaced the same day by the entry above.*

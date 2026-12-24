@@ -177,6 +177,11 @@ chooses them in the call from what people write, and nothing is asked until
 they do. In a cohort part the sides come first in its choices
 (ADDON-DESIGN.md, "Weight and touch: Weigh it up").
 
+**Place your stones (December 24, 2026).** How they answer also offers Place
+your stones, with Each person gets (three to ten stones). Its choices, two to
+six, may be left empty, and are then picked in the call from what people write
+(ADDON-DESIGN.md, "Weight and touch: Place your stones").
+
 **See the answers after answering (December 4, 2026).** Any question but In
 their own words can say "Each person sees the answers after answering": each
 learner sees the results, with no names, once their own answer is in, before

@@ -204,10 +204,11 @@ export function ownReviewPrompt(stage) {
 
 // The question bank's kinds (R4, migration 20261004080000; dot,
 // migration 20261203040000; mark, migration 20261203050000; sort,
-// migration 20261204060000; weigh, migration 20261226050000), in words for the agent. A question asked
+// migration 20261204060000; weigh, migration 20261226050000;
+// spend, migration 20261226060000), in words for the agent. A question asked
 // before there were kinds has choices (choose one) or none (their own words).
 function kindOf(k) {
-  return ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh'].includes(k.kind) ? k.kind : (k.choices ? 'choice' : 'short');
+  return ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'].includes(k.kind) ? k.kind : (k.choices ? 'choice' : 'short');
 }
 // A sort keeps its piles first in its choices, and points says how many.
 function sortParts(k) {
@@ -228,6 +229,7 @@ function checkHow(k) {
   if (kind === 'dot') return ` (answered by putting ${k.points > 1 ? `up to ${k.points} dots` : 'a dot'} on the part's slide or picture, shown together with no names if the teacher chooses)`;
   if (kind === 'mark') return ` (answered by drawing ${k.points > 1 ? `up to ${k.points} marks` : 'a mark'} on the part's slide or picture, shown together with no names if the teacher chooses)`;
   if (kind === 'sort') { const s = sortParts(k); return ` Sort each card into a pile. Piles: ${s.piles.join('; ')}. Cards: ${s.cards.join('; ')}.`; }
+  if (kind === 'spend') return ` Each person has ${k.points} stones and puts all of them on the choices, as many on each as they like. Choices: ${(k.choices || []).join('; ')}.`;
   if (kind === 'weigh') { const w = weighParts(k); return ` Put each reason on a side, light, medium, or heavy, and leave off any that do not matter. Sides: ${w.sides.join('; ')}. Reasons: ${w.reasons.join('; ')}.`; }
   return ' (answered in their own words)';
 }
@@ -241,6 +243,10 @@ function answerSaid(k, a) {
     const s = sortParts(k), v = Array.isArray(a.value) ? a.value : [];
     const said = s.piles.map((p, i) => { const in_ = s.cards.filter((c, j) => v[j] === i + 1); return in_.length ? `${p}: ${in_.join(', ')}` : null; }).filter(Boolean);
     return said.length ? said.join('; ') : null;
+  }
+  if (kind === 'spend') {
+    const v = Array.isArray(a.value) ? a.value : [], put = (k.choices || []).map((c, i) => (v[i] ? `${c}: ${v[i]} ${v[i] === 1 ? 'stone' : 'stones'}` : null)).filter(Boolean);
+    return put.length ? put.join('; ') : null;
   }
   if (kind === 'weigh') {
     const w = weighParts(k), v = Array.isArray(a.value) ? a.value : [];
@@ -269,6 +275,7 @@ function resultsLine(k, t) {
   if (kind === 'dot' && t.dots) return `  ${t.dots.length} dots placed so far, with no names.`;
   if (kind === 'mark' && t.marks) return `  ${t.marks.length} marks drawn so far, with no names.`;
   if (kind === 'sort' && t.piles) { const s = sortParts(k); return '  How many put each card in each pile so far, with no names: ' + s.cards.map((c, i) => `${c} (${s.piles.map((p, j) => `${p} ${(t.piles[i] || [])[j] || 0}`).join(', ')})`).join('; ') + '.'; }
+  if (kind === 'spend' && t.stones) return '  Stones on each choice so far, with no names: ' + (k.choices || []).map((c, i) => { const x = t.stones[i] || [0, 0]; return `${c} (${x[1]} from ${x[0]} ${x[0] === 1 ? 'person' : 'people'})`; }).join('; ') + '.';
   if (kind === 'weigh' && t.weights) { const w = weighParts(k); return '  How many put each reason on each side so far, with no names: ' + w.reasons.map((r, i) => { const x = t.weights[i] || [0, 0, 0, 0]; return `${r} (${w.sides[0]} ${x[0]}, ${w.sides[1]} ${x[2]})`; }).join('; ') + '.'; }
   if (kind === 'words' && t.words) return t.words.length ? '  Words so far, with no names: ' + t.words.map((w) => `${w.word} (${w.count})`).join(', ') + '.' : '  No words yet.';
   return null;
