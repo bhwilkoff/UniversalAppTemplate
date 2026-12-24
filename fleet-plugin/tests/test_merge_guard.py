@@ -103,7 +103,9 @@ class Variables(Case):
     def test_a_variable_holding_a_path_does_not_hide_a_merge(self):
         for command in ('N="$(gh pr list --json number -q .[0].number)"; gh api -X PUT repos/o/r/pulls/$N/merge',
                         'U=https://github.com/o/r/pull/7; N=${U##*/}; gh api -X PUT "repos/o/r/pulls/$N/merge"',
-                        "N=a/b; gh api -X PUT repos/o/r/pulls/$N/merge"):
+                        "N=a/b; gh api -X PUT repos/o/r/pulls/$N/merge",
+                        'gh pr comment 7 -b "$(printf "%s" "see #5")" && gh pr merge 7', "b=${a// #}; gh pr merge 7",
+                        'echo "$(echo "a #")" "b\\nc"; gh pr merge 7', "gh pr merge 7 # don't wait"):
             out = self.script("merge_guard.py", {"tool_name": "Bash", "tool_input": {"command": command}})
             self.assertIn('"deny"', out, command)
 

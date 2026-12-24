@@ -34,7 +34,8 @@ def expand(word, env):
 
 # A comment, or a quoted string, which may hold a `#`.
 COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<![^\s;&|()])#[^\n]*""", re.S)
-BINDS = re.compile(r"\b(?:for|select|read|local|declare|typeset|readonly|unset|mapfile|readarray|getopts|printf[ \t]+-v)\b([^;&|<>\n]*)")
+BINDS = re.compile(r"\b(?:for|select|read|local|declare|typeset|readonly|unset|mapfile|readarray|getopts|printf[ \t]+-v)\b"
+                   r"""((?:'[^']*'|"(?:\\.|[^"\\])*"|[^;&|<>\n'"])*)""")
 SOURCES = re.compile(r"(?:^|[;&|({\n]|\bthen|\bdo)\s*(?:source|eval|\.)\s")
 
 
@@ -44,10 +45,16 @@ def session_env(command):
     `source` or `eval` any name may have changed."""
     if SOURCES.search(command):
         return {}
-    bound = {"PWD", "OLDPWD"}
+    bound = {"PWD", "OLDPWD", *re.findall(r"(?<![\w$])([A-Za-z_]\w*)\+=", command)}
     for rest in BINDS.findall(command):
         bound.update(re.findall(r"(?<!\S)([A-Za-z_]\w*)(?![^\s=])", rest))
     return {k: v for k, v in os.environ.items() if k not in bound}
+
+
+def split(text):
+    lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    return list(lex)
 
 
 def commands(text, env=None):
@@ -55,11 +62,13 @@ def commands(text, env=None):
     With `env`, variables it holds or the line sets are filled in, and `env` follows the line."""
     filling, env = env is not None, {} if env is None else env
     text = re.sub(r"\\\n", " ", HEREDOC.sub(r"\3", text))
-    text = COMMENT.sub(lambda m: m[1] or "", text)
-    lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()\n")
-    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    text = re.sub(r"^[ \t]*#.*$", "", text, flags=re.M)
+    try:
+        words_in = split(text)
+    except ValueError:      # a trailing comment with an apostrophe. Only then: COMMENT can misread nested quotes
+        words_in = split(COMMENT.sub(lambda m: m[1] or "", text))
     out = [[]]
-    for word in lex:
+    for word in words_in:
         if word and not word.strip(";&|()\n"):
             out.append([])
         else:

@@ -215,7 +215,9 @@ class Submissions(Ship):
         self.env.update(PWD=str(self.app), VERSION="1.2.3", D=str(self.app))
         for command in (f'cd {other} && python3 "$PWD/tools/asc_release.py" ship --submit',
                         "for VERSION in 9.9; do python3 tools/asc_release.py ship --version $VERSION --submit; done",
-                        'read VERSION < next.txt; python3 tools/asc_release.py ship --version "$VERSION" --submit'):
+                        'read VERSION < next.txt; python3 tools/asc_release.py ship --version "$VERSION" --submit',
+                        "VERSION+=.9; python3 tools/asc_release.py ship --version $VERSION --submit",
+                        'read -p "version; then enter: " VERSION; python3 tools/asc_release.py ship --version $VERSION --submit'):
             self.assertIsNotNone(self.denied(command), command)
         self.assertIsNotNone(self.denied(f"for D in {other}; do cd $D && {SUBMIT}; done", cwd=other))
 
