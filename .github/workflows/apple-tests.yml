@@ -1,6 +1,4 @@
-# The Apple unit tests, only when Apple files change. design-tokens.json is not listed: what Apple
-# compiles from it is generated into apple/, and design-tokens.yml fails on Linux when that is stale.
-# A newer push cancels an older run.
+# The Apple unit tests, only when Apple files change. A newer push cancels an older run.
 name: Apple tests
 
 on:
@@ -10,6 +8,7 @@ on:
       - 'apple/**'
       - 'project.yml'
       - 'AppVersion.xcconfig'
+      - 'design-tokens.json'
       - 'tools/test_apple.sh'
       - 'tools/testproof.py'
       - '.github/workflows/apple-tests.yml'
@@ -22,6 +21,7 @@ on:
       - 'apple/**'
       - 'project.yml'
       - 'AppVersion.xcconfig'
+      - 'design-tokens.json'
       - 'tools/test_apple.sh'
       - 'tools/testproof.py'
       - '.github/workflows/apple-tests.yml'
