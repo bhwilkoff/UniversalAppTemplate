@@ -112,6 +112,7 @@ test('the keyboard alone does all of it, and each change is said', async () => {
   await f.focus('[data-copy] button'); await page.keyboard.press('Enter'); await f.waitForSelector('[data-words]', { state: 'visible' });
   assert.match(await f.inputValue('[data-words]'), /Build it\n- Two people asked for it \(medium\)[\s\S]*What tips it: The first one\./);
   assert.ok(refused.length, 'the browser really refused');
+  await f.waitForSelector('text=Not copied: copy the words below', WAIT);
   assert.equal(await f.evaluate(() => getSelection().toString().length > 20 || document.activeElement.selectionEnd > 20), true, 'and selected');
   await f.focus('#weigh-tips'); await page.keyboard.type(' Still.');
   assert.match(await f.inputValue('[data-words]'), /The first one\. Still\./, 'and they keep up with the page');
@@ -119,6 +120,7 @@ test('the keyboard alone does all of it, and each change is said', async () => {
   await f.focus('[data-clear] button'); await page.keyboard.press('Enter'); assert.deepEqual(await at(f), []); await settle(f);
   assert.equal(await name(), 'Put it back as it was'); await page.keyboard.press('Enter');
   assert.deepEqual(await at(f), ['Medium, on Build it', 'Light, on Leave it out']);
+  assert.ok(!(await f.textContent('[data-copy]')).includes('below'), 'no line points at words that are gone');
   // Closing the panel loses nothing: it is all there when it opens again.
   await page.reload(); const again = await (await page.waitForSelector('iframe')).contentFrame(); await drawn(again); await rest(again);
   assert.deepEqual(await at(again), ['Medium, on Build it', 'Light, on Leave it out']); assert.equal(await again.inputValue('#weigh-tips'), 'The first one. Still.');

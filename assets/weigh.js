@@ -95,7 +95,7 @@ const copy = C.button({ label: 'Copy your words', icon: 'copy', variant: 'primar
 $('copy').prepend(copy);
 $('clear').appendChild(C.button({ label: 'Clear reasons', icon: 'eraser', variant: 'text', onClick: () => {
   undo = JSON.stringify(state); const f = state.feature; state = L.blank(); state.feature = f; tips.value = ''; draw(); scene?.sync(state.reasons);
-  $('undo').hidden = false; $('words').hidden = true; back.focus(); say('Cleared');
+  $('undo').hidden = false; $('words').hidden = true; UI.say($('copy').querySelector('.ui-copied'), ''); back.focus(); say('Cleared');
 } }));
 const back = C.button({ label: 'Put it back as it was', variant: 'text', onClick: () => {
   const was = L.restore(undo); if (!was) return;

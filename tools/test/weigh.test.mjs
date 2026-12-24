@@ -148,7 +148,7 @@ test('the practice page is unlisted, sends nothing, and no session uses it', () 
   assert.ok(!read('sitemap.xml').includes('/practice/'));
   ['weigh.js', 'weigh-lib.js', 'weigh-scene.js', 'weigh-sound.js', 'weigh-sim.js'].forEach((f) => assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|supabase/i.test(read('assets/' + f)), f));
   // Every other page and script on the site, so a link made in code is found too.
-  const files = readdirSync(new URL('../../', import.meta.url), { recursive: true }).filter((f) => /\.(html|js|xml|json|webmanifest)$/.test(f) && !/node_modules|^assets\/(vendor\/|weigh|\.stamps)|^practice\/|^tools\/|^\.git/.test(f));
+  const files = readdirSync(new URL('../../', import.meta.url), { recursive: true }).filter((f) => /\.(html|js|xml|json|webmanifest)$/.test(f) && !/node_modules|^assets\/(vendor\/|weigh|\.stamps)|^practice\/|^tools\/|^\./.test(f));
   assert.ok(files.length > 100, 'looked through ' + files.length);
   assert.deepEqual(files.filter((f) => /practice\/weigh|assets\/weigh/.test(read(f))), []);
 });
