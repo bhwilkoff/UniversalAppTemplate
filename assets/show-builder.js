@@ -419,7 +419,7 @@
           wrap.appendChild(window.UI.link(n ? 'Change the workbook' : 'Write the workbook', '/teach/workbook/?w=' + id, 'btn-secondary'));
         });
       }
-      var qf = QV && LL && kinds ? QV.fields({ bank: bank }) : null;
+      var qf = QV && LL && kinds ? QV.fields({ bank: bank, planning: true }) : null;
       if (qf) {
         qf.fill(LL.questionFields(s && s.kind === 'question' ? c : null));
         f.insertBefore(qf.el, optionsL.nextSibling);

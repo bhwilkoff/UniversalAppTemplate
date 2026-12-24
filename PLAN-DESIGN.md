@@ -170,6 +170,13 @@ Cards, each a line, and the stage drawing shows the piles over the cards.
 Both go with it into a file, and the piles come first in a cohort part's
 choices (ADDON-DESIGN.md, "Sort into groups").
 
+**Weigh it up (December 24, 2026).** How they answer also offers Weigh it up,
+for a choice with reasons on both sides. It keeps the names of the two sides
+and up to eight Reasons. The reasons may be left empty: then the leader
+chooses them in the call from what people write, and nothing is asked until
+they do. In a cohort part the sides come first in its choices
+(ADDON-DESIGN.md, "Weight and touch: Weigh it up").
+
 **See the answers after answering (December 4, 2026).** Any question but In
 their own words can say "Each person sees the answers after answering": each
 learner sees the results, with no names, once their own answer is in, before

@@ -278,7 +278,7 @@
       // One place to answer (Ben, December 11, 2026): a choice, a scale, a set, or words are answered in the panel; the stage shows the question and, once answered, how everyone has.
       var pickable = false;
       // A sort's cards are drawn by drawSort, never as a list of choices.
-      var sorting = view.kind === 'sort';
+      var sorting = view.kind === 'sort' || view.kind === 'weigh';
       var byLabel = {};
       if (count) count.rows.forEach(function (r) { byLabel[r.label] = r; });
       var rows = sorting ? [] : pickable ? view.choices.map(function (c) { return Object.assign({}, byLabel[c] || {}, { label: c }); })
@@ -327,6 +327,7 @@
       if (window.QuizView && roomState && roomState.inperson) window.QuizView.stageMarks(ul, rows, view, roomState);
       drawDots(view);
       drawSort(view);
+      drawHeft(view);
       drawWriting();
       // Once a learner's answer is saved, their stage says so (Week 2: nobody
       // could tell whether pressing had answered).
@@ -336,7 +337,7 @@
       // in, or, for an order (answered in the panel), where to answer.
       var inPanel = view.answerable && ['rank', 'choice', 'scale', 'multi', 'short', 'words'].indexOf(view.kind) >= 0 && !saved;
       if (inPanel && view.kind !== 'rank') ap.dataset.base = 'Answer in your Human Shaped panel.'; else if (inPanel) ap.dataset.base = 'Put these in order in your Human Shaped panel.';
-      ap.textContent = view.answerable && saved ? (count && count.early ? 'Your answer is in. Here is how everyone has answered so far.' : 'Your answer is in. You can change it until the question closes.') : ap.dataset.base;
+      ap.textContent = view.answerable && saved && heftPending && !heftPending.mine.some(Boolean) ? STILL_COUNTS : view.answerable && saved ? (count && count.early && view.kind !== 'weigh' ? 'Your answer is in. Here is how everyone has answered so far.' : IS_IN) : ap.dataset.base;
       ap.classList.toggle('is-in', !!(view.answerable && saved));
       ap.hidden = !((view.answerable && saved) || inPanel);
       var words = $('[data-words]'); words.replaceChildren();
@@ -351,9 +352,10 @@
       $('[data-count-total]').textContent = count ? (view.kind === 'dot' ? L.counted(count.total, 'person', 'people') + ' placed dots so far, with no names.'
         : view.kind === 'mark' ? L.counted(count.total, 'person', 'people') + ' marked so far, with no names.' + (count.more ? ' Showing ' + count.marks.length + ' of ' + (count.marks.length + count.more) + ' marks.' : '')
         : view.kind === 'sort' ? L.counted(count.total, 'person', 'people') + ' sorted so far, with no names.'
+        : view.kind === 'weigh' ? L.counted(count.total, 'person', 'people') + ' weighed in so far, with no names.'
         : L.counted(count.total, 'answer', 'answers') + ' so far, with no names.') : '';
       hideWhileWriting();
-    } else { drawDots(null); drawSort(null); }
+    } else { drawDots(null); drawSort(null); drawHeft(null); }
     if (view.mode === 'rounds') drawRounds(view.rounds);
     if (view.mode === 'tables') drawTables(view);
     if (view.mode === 'tablesdebrief') drawDebrief(view);
@@ -753,18 +755,81 @@
     wrap.append(side('Yours', want[0]), side('Everyone', want[1]));
     box.replaceChildren(wrap);
   }
+  // Weigh it up (ADDON-DESIGN.md, Weight and touch): before the results, a
+  // learner loads their own balance here and their panel saves it as it
+  // changes; with the results, everyone's weight lands on one balance as it
+  // comes in. What the leader takes off comes off every stage. Anyone may also
+  // take a reason off their own, to see what it was holding up.
+  var STILL_COUNTS = 'Your last answer still counts until you put a reason on.', IS_IN = 'Your answer is in. You can change it until the question closes.';
+  var heftKey = null, heftApi = null, heftPending = null, heftTimer = null, heftOff = [], heftSent = '', heftOf = null, heftButton = null, heftSeen = null, heftHand = 0, heftWait = null, heftFresh = null;
+  function drawHeft(v) {
+    var box = $('[data-heft-stage]');
+    if (!box) return;
+    if (!v || v.kind !== 'weigh' || !v.sides || !window.Heft) {
+      box.hidden = true;
+      if (heftKey) { box.replaceChildren(); heftKey = null; heftApi = null; heftPending = null; heftOff = []; heftOf = null; clearTimeout(heftWait); }
+      return;
+    }
+    box.hidden = false;
+    // Nobody's balance is taken from under their hand (AddonLib.heftTurn).
+    var ready = !!(v.count && v.count.weights), hand = heftApi && heftApi.held() ? Date.now() : heftHand;
+    heftOf = A.heftTurn(heftOf, { id: v.id, all: ready, early: !!(v.count && v.count.early), answered: L.hasAnswer(v.mine), open: !!v.answerable, lifted: v.lifted }, hand, Date.now());
+    heftSeen = v;
+    clearTimeout(heftWait);
+    if (heftOf.due) heftWait = setTimeout(function () { drawHeft(heftSeen); }, 1000);
+    var together = heftOf.everyone, can = v.answerable && !together;
+    function turn() {
+      if (!heftButton) { heftButton = el('button', 'btn-secondary heft-turn'); heftButton.type = 'button'; heftButton.addEventListener('click', function () { heftOf.all = !heftOf.all; heftOf.due = false; drawHeft(heftSeen); }); }
+      heftButton.textContent = !together ? 'See everyone’s' : L.hasAnswer(v.mine) ? 'Change mine' : 'Weigh mine';
+      heftButton.hidden = !(v.answerable && ready);
+    }
+    var key = [v.id, together, can, v.sides.join('/'), v.choices.join('/')].join('|');
+    // A change the leader makes for everyone starts each person's own look again.
+    var sent = JSON.stringify(v.lifted || []);
+    if (sent !== heftSent || heftFresh !== v.id) { heftSent = sent; heftOff = []; heftFresh = v.id; }
+    var mine = v.mine && v.mine.weighed ? v.mine.weighed : [];
+    // Everything taken off is not an answer, so it stays here until there is one.
+    if (heftPending && heftPending.id === v.id && (Date.now() - heftPending.at < 6000 || !heftPending.mine.some(Boolean)) && JSON.stringify(mine) !== JSON.stringify(heftPending.mine)) mine = heftPending.mine;
+    else heftPending = null;
+    function off() { return (v.lifted || []).concat(heftOff.filter(function (n) { return (v.lifted || []).indexOf(n) < 0; })); }
+    turn();
+    if (key === heftKey && heftApi) return heftApi.set(together ? { rows: v.count.weights, lifted: off(), fixed: v.lifted || [] } : { mine: mine });
+    heftKey = key;
+    var had = !!v.count && v.count.total > 0;
+    heftApi = window.Heft.scene({
+      sides: v.sides, reasons: v.choices, words: true, enter: had, waiting: !together && !can,
+      rows: together ? v.count.weights : [], lifted: together ? off() : [], fixed: together ? v.lifted || [] : [], mine: mine,
+      onChange: can ? function (m) {
+        heftHand = Date.now();
+        heftPending = { id: v.id, mine: m, at: Date.now() };
+        clearTimeout(heftTimer);
+        if (L.hasAnswer(heftSeen.mine)) $('[data-answer-panel]').textContent = m.some(Boolean) ? IS_IN : STILL_COUNTS;
+        if (m.some(Boolean)) heftTimer = setTimeout(function () { act({ a: 'answer', id: v.id, weighed: m }); }, 500);
+      } : null,
+      onLift: together ? function (n, on) {
+        if (!on && JSON.parse(heftSent).indexOf(n) >= 0) return;
+        heftOff = heftOff.filter(function (x) { return x !== n; }).concat(on ? [n] : []);
+        heftApi.set({ lifted: JSON.parse(heftSent).concat(heftOff) });
+      } : null
+    });
+    box.replaceChildren(heftApi.el, heftButton);
+  }
   // Pick for discussion (ADDON-DESIGN.md, rule 3): one person's dots or marks
   // alone on the question's picture, or their piles with their cards in them.
   var pickedKey = null;
   function drawPicked(a) {
-    var field = $('[data-answer-field]'), piles = $('[data-answer-sort]'), QV = window.QuestionView;
+    var field = $('[data-answer-field]'), piles = $('[data-answer-sort]'), scales = $('[data-answer-heft]'), QV = window.QuestionView;
     if (!field || !piles) return;
-    var key = a && QV ? JSON.stringify([a.kind, a.dots, a.marks, a.sorted, a.cards, a.doc && a.doc.url, a.slide && [a.slide.at, a.slide.shown, a.slide.text.length]]) : null;
+    var key = a && QV ? JSON.stringify([a.kind, a.dots, a.marks, a.sorted, a.weighed, a.cards, a.doc && a.doc.url, a.slide && [a.slide.at, a.slide.shown, a.slide.text.length]]) : null;
     if (key === pickedKey) return;
     pickedKey = key;
     var onPic = !!key && (a.kind === 'dot' || a.kind === 'mark'), sorted = !!key && a.kind === 'sort';
     field.hidden = !onPic; piles.hidden = !sorted;
     field.replaceChildren(); piles.replaceChildren();
+    if (scales) {
+      scales.hidden = !(key && a.kind === 'weigh' && window.Heft); scales.replaceChildren();
+      if (!scales.hidden) scales.appendChild(window.Heft.scene({ sides: a.sides, reasons: a.reasons, rows: L.ownRows(a.weighed), words: true, enter: true }).el);
+    }
     if (onPic) {
       var svg = '';
       if (!a.doc && a.slide) { try { svg = a.slide.shown ? kit().frame(a.slide.text, a.slide.at, a.slide.shown) : (window.SlidesLib.render(kit(), a.slide.text)[a.slide.at] || ''); } catch (e) {} }
@@ -1222,7 +1287,7 @@
     root.classList.toggle('is-closing-view', on && view.mode === 'roomend');
   }
   function roomAct(a) {
-    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted });
+    if (a.a === 'answer') room.send({ t: 'answer', id: a.id, choice: a.choice, picks: a.picks, body: a.body, dots: a.dots, marks: a.marks, sorted: a.sorted, weighed: a.weighed });
     else if (a.a === 'deck') {
       editText = String(a.text || ''); store(TALK, editText);
       clearTimeout(deckTimer);

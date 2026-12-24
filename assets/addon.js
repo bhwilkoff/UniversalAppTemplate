@@ -760,6 +760,7 @@
     });
     zoomPresence();
     S.classChannel.onNudge('guests', function () { if (S.isGuest || S.teaching) { loadGuests(); refreshLive(); } });
+    S.classChannel.onNudge('answers', function () { if (!S.teaching) answersMoved(); });
     if (S.teaching) { S.classChannel.onNudge('places', loadPlaces); loadPlaces(); setInterval(loadPlaces, 60000); }
     // A leader's move reaches learners at once over the call's channel; the
     // database's own change events, seconds slower, stay as the fallback
@@ -1573,6 +1574,7 @@
       ['[data-sig-recording]', '[data-sig-where]', '[data-sig-card]', '[data-sig-stage]'].forEach(function (s) { S.pc.room.appendChild($(s)); });
       S.cardPart = el('div', 'p2-group'); S.pc.part.appendChild(S.cardPart);
       S.cardVideo = el('div', 'p2-group'); S.pc.part.appendChild(S.cardVideo);
+      S.cardFill = el('div', 'p2-group'); S.cardFill.hidden = true; S.pc.part.appendChild(S.cardFill);
       S.cardSaid = el('p', 'small'); S.cardSaid.setAttribute('role', 'status'); S.pc.part.appendChild(S.cardSaid);
       S.partToolsPart = el('div', 'p2-group'); S.pc.part.appendChild(S.partToolsPart);
       S.pc.room.appendChild(S.partTools);
@@ -2273,6 +2275,7 @@
       st.slide = stops.length && shared() ? { at: at, count: stops.length, last: at >= stops.length - 1 } : null;
     }
     if (kind === 'board') st.boardUp = PK.boardOn(currentView());
+    drawFill(part);
     C.actions(PK.actions(kind, st), function (id) { cardAct(id, part); });
     // A video part brings its own controls (VideoPart, when it is here).
     var vkey = kind === 'video' ? part.key : '';
@@ -2321,6 +2324,40 @@
     // Show a video, an unplanned tool: any link, played for everyone.
     if (S.teaching && S.svcVideo && S.svc) { S.svcVideo.hidden = false; window.VideoPart.panelActions(S.svcVideo, videoCtx({})); }
     if (S.teaching && S.cardVideoKey && S.cardVideo) window.VideoPart.panelActions(S.cardVideo, videoCtx(S.cardVideoPart));
+  }
+  // What people wrote in this session, newest question first, for the
+  // reasons, cards, or choices of the next one (PickList.gather).
+  function whatPeopleWrote() {
+    var out = (S.checks || []).filter(L.mayUse).map(function (k) {
+      return { id: k.id, title: k.prompt, lines: (S.answers || []).filter(function (a) { return a.check_id === k.id && a.body; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (a) { return a.body; }) };
+    });
+    var st = S.svc && S.svc.state ? S.svc.state() : null;
+    if (st && st.board && st.notes) out.unshift({ id: 'board ' + st.board, title: st.board, lines: st.notes.map(function (n) { return n.text; }) });
+    // An empty board stays, so a removed idea leaves the leader's list.
+    return out;
+  }
+  // A part planned with its reasons still to come: the leader chooses them
+  // here from what people wrote, and nothing is asked until they do.
+  function drawFill(part) {
+    var box = S.cardFill, fill = part && part.own && part.kind === 'question' && !plannedAsk(part) ? L.toFill(part.config) : null;
+    if (!box) return;
+    box.hidden = !fill;
+    if (!fill) { box.replaceChildren(); S.fillKey = null; return; }
+    var asked = L.askFor(fill), from = whatPeopleWrote(), asking = (S.checks || []).some(function (k) { return k.prompt === asked && k.state === 'open'; }), key = JSON.stringify([part.key, from, asking]);
+    if (key === S.fillKey) return;
+    S.fillKey = key;
+    var held = S.fill && S.fill.key === part.key ? S.fill : (S.fill = { key: part.key, picked: fill.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } });
+    window.PickList.fill(box, fill, {
+      from: from, picked: held.picked, own: held.own,
+      asking: asking,
+      onAsk: function () { return ask([{ kind: 'short', prompt: asked, choices: null, points: null, show_tally: false }], S.cardSaid).then(refreshLive); },
+      onUse: function (lines) {
+        (S.checks || []).forEach(function (k) { if (k.prompt === asked && k.state === 'open') changeCheck(k, { state: 'closed' }); });
+        var tally = typeof part.config.show_tally === 'boolean' ? part.config.show_tally : $('[data-ask-tally]').checked;
+        S.autoAsked[part.key] = true;
+        ask([{ kind: fill.kind, prompt: fill.prompt, choices: fill.sides.concat(lines), points: 2, show_tally: tally, see_after: part.config.see_after === true }], S.cardSaid);
+      }
+    });
   }
   function cardAct(id, part) {
     var said = S.cardSaid;
@@ -2405,6 +2442,7 @@
       dots: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'dot'; }),
       marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),
       sorts: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'sort'; }),
+      weighs: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'weigh'; }),
       ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
       help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length + roomFlags().length
     }));
@@ -2890,6 +2928,24 @@
         sendHeld();
       });
     });
+  }
+
+  // Someone else answered a question this learner sees the results of: only
+  // those results are read again, and thirty people answering at once make
+  // one read every few seconds, not thirty.
+  var movedTimer = null;
+  function answersMoved() {
+    if (movedTimer) return;
+    movedTimer = setTimeout(function () {
+      movedTimer = null;
+      var open = (S.allChecks || []).filter(function (k) { return k.state === 'open' && L.kindOf(k) !== 'short' && L.seesResults(k, myAnswer(k)); });
+      if (!open.length) return;
+      Promise.all(open.map(function (k) { return Q.readResults(db, k); })).then(function (t) {
+        open.forEach(function (k, i) { if (t[i]) S.results[k.id] = t[i]; });
+        render('[data-checks]', drawChecks);
+        sendStage();
+      });
+    }, 1200 + Math.random() * 1200);
   }
 
   // Redraw part of the panel, unless someone is typing an answer in it.
@@ -4374,7 +4430,22 @@
   }
 
   function resultsOf(check) {
-    return Q.results(check, S.results[check.id], { teaching: S.teaching, field: onPicture(check) ? dotPicture(check) : null });
+    return Q.results(check, S.results[check.id], {
+      teaching: S.teaching, field: onPicture(check) ? dotPicture(check) : null,
+      // Weigh it up: a leader takes a reason off everyone's balance (live_checks.lifted).
+      // Kept here at once, so a second press before the save lands adds to the first.
+      onLift: S.teaching ? function (n, on) {
+        // liftKept: what the database last took, for a change that does not land.
+        var was = check.lifted, next = L.cleanLifted((was || []).filter(function (x) { return x !== n; }).concat(on ? [n] : []), L.REASONS_MAX);
+        if (!check.liftKept) check.liftKept = was || [];
+        check.lifted = next;
+        changeCheck(check, { lifted: next }).then(function (r) {
+          if (!r.error) { check.liftKept = next; return; }
+          check.lifted = check.liftKept;
+          if (S.cardSaid) S.cardSaid.textContent = 'Not changed: ' + r.error.message;
+        });
+      } : null
+    });
   }
   function onPicture(k) { var kind = L.kindOf(k); return kind === 'dot' || kind === 'mark'; }
   // The picture a dot or mark question is answered on: its part's picture, or
@@ -4392,7 +4463,7 @@
     // A closed question takes its answer off the stage too (found in the call:
     // a closed question's answer was still up in the next part).
     if (change.state === 'closed' && S.onStage && S.onStage.kind === 'answer' && (S.answers || []).some(function (a) { return a.id === S.onStage.id && a.check_id === check.id; })) setPin(null);
-    return db.from('live_checks').update(change).eq('id', check.id).then(function (r) { if (!r.error) refreshLive(); });
+    return db.from('live_checks').update(change).eq('id', check.id).then(function (r) { if (!r.error) refreshLive(); return r; });
   }
   // Questions for everyone is on (RoomLib.isQuestions): the learner's words say question.
   function svcQuestions() { var r = S.svc && S.svc.state ? S.svc.state() : null; return !!(r && window.RoomLib && window.RoomLib.isQuestions(r.board)); }
@@ -4478,7 +4549,7 @@
   function editCheck(check) {
     var d = PC.disclosure({ title: 'Change the question', icon: 'pencil-simple', cls: 'question-edit' });
     var f = el('form', 'inline-form');
-    var fl = Q.fields();
+    var fl = Q.fields({ wrote: whatPeopleWrote });
     fl.fill(L.questionFields(check));
     f.appendChild(fl.el);
     var acts = el('div', 'actions');
@@ -4503,14 +4574,24 @@
   function myAnswer(k) {
     return S.answers.filter(function (a) { return a.check_id === k.id && (a.user_id === S.me.id || a.via_guest === S.me.id); })[0];
   }
+  // One at a time for each question: a stage saves as it is used, and a second
+  // change can come before the first has been read back. After the first is in,
+  // the next changes it, found by its question and person.
   function sendAnswer(k, row) {
-    var answer = myAnswer(k);
-    var write = answer
-      ? db.from('live_answers').update(row).eq('id', answer.id)
-      : db.from('live_answers').insert(Object.assign({ check_id: k.id, cohort_id: S.cohort.id, user_id: S.me.id }, row));
+    var held = S.sending || (S.sending = {}), mine = held[k.id] || (held[k.id] = { last: Promise.resolve(), isIn: false });
+    return (mine.last = mine.last.then(function () { return saveAnswer(k, row, mine); }, function () { return saveAnswer(k, row, mine); }));
+  }
+  function saveAnswer(k, row, held) {
+    var answer = myAnswer(k), t = db.from('live_answers');
+    var write = answer ? t.update(row).eq('id', answer.id)
+      : held.isIn ? t.update(row).eq('check_id', k.id).eq('user_id', S.me.id)
+      : t.insert(Object.assign({ check_id: k.id, cohort_id: S.cohort.id, user_id: S.me.id }, row));
     return write.then(function (r) {
       if (r.error) return r.error.message;
+      held.isIn = true;
       delete drafts[k.id]; refreshLive();
+      // Everyone who already sees the results sees this one land.
+      if (S.classChannel && L.kindOf(k) !== 'short' && (k.show_tally || k.see_after)) S.classChannel.nudge('answers');
       return null;
     });
   }
@@ -4559,7 +4640,7 @@
     if (a.a !== 'answer' || S.teaching) return;
     var k = S.checks.filter(function (x) { return x.id === a.id && x.state === 'open'; })[0];
     if (!k) { var at = partNow(); S.heldAnswer = at ? { key: at.key, act: a, at: Date.now() } : null; return sendHeld(); }
-    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.sorted ? { sorted: a.sorted } : a.picks ? { picks: a.picks } : { choice: a.choice });
+    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.sorted ? { sorted: a.sorted } : a.weighed ? { weighed: a.weighed } : a.picks ? { picks: a.picks } : { choice: a.choice });
     if (row.error) return;
     if (row.value == null) delete row.value;
     sendAnswer(k, row);
@@ -4658,7 +4739,7 @@
       return db.from('questions').select('id, cohort_id, kind, prompt, choices, points, updated_at').order('updated_at', { ascending: false });
     }).then(function (r) {
       var bank = r.error ? [] : (r.data || []).filter(function (q) { return !q.cohort_id || q.cohort_id === S.cohort.id; });
-      askFields = Q.fields({ bank: bank, basic: !S.kinds });
+      askFields = Q.fields({ bank: bank, basic: !S.kinds, wrote: whatPeopleWrote });
       $('[data-ask-fields]').replaceChildren(askFields.el);
       // A dot or mark question shows no one's dots or marks until it is revealed
       // (ADDON-DESIGN.md, "Put a dot on it", "Mark it up"), so it has no live results to offer.
@@ -4720,7 +4801,10 @@
       var q = L.fromScene(part.config);
       // A part can let each person see the answers once they answer (scenes.config.see_after).
       if (q && part.config.see_after === true) q.see_after = true;
-      return q;
+      if (q) return q;
+      // Reasons chosen in the call live in the question that was asked.
+      var fill = L.toFill(part.config), had = fill ? (S.checks || []).filter(function (k) { return k.prompt === fill.prompt && L.kindOf(k) === fill.kind; })[0] : null;
+      return had ? { kind: fill.kind, prompt: had.prompt, choices: had.choices, points: had.points, see_after: had.see_after === true } : null;
     }
     if (part.kind === 'reflection') return L.fromScene(Object.assign({}, part.config, { kind: 'short' }));
     return null;
@@ -4931,7 +5015,7 @@
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null)) || {}).stage,
       changingOf: function (k) { return L.changing(k, myAnswer(k), drafts[k.id]); },
-      mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
+      mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' && kind !== 'weigh' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, weighed: kind === 'weigh' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), appNames: appNames(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),
       doc: partDoc(part),
@@ -4959,7 +5043,7 @@
     if (part.kind === 'question') {
       var pair = rerunPair(part);
       if (pair && pair.first) return pair.again && pair.again.state === 'open' ? pair.again : null;
-      var q = L.fromScene(part.config);
+      var q = plannedAsk(part);
       return q ? (S.checks || []).filter(function (k) { return k.state === 'open' && k.prompt === q.prompt && !k.rerun_of; })[0] || null : null;
     }
     return resultsCheck(part);

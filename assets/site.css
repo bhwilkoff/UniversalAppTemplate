@@ -1012,6 +1012,92 @@ button.sort-pile-name { cursor: pointer; }
 .sort-compare .sort-field { margin: 0; }
 .sort-compare .sort-pile { min-height: 10vh; }
 .stage-sort .sort-compare .sort-results-row { grid-template-columns: minmax(0, 1.6fr) repeat(var(--piles), minmax(2.2em, 1fr)); }
+/* Weigh it up (heft.js; ADDON-DESIGN.md, Weight and touch): a beam on a post,
+   a level tray at each end, and a slab for each reason, as tall as it is
+   heavy. Forest is the first side and thistle the second, here and in every
+   chip and bar, so a side reads by place, by name, and by color. */
+.heft { display: grid; gap: var(--space-2); width: 100%; min-width: 0; }
+.heft-scene { position: relative; font-size: var(--text-sm); height: 150px; overflow: hidden; }
+.heft-scene > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.heft-beam { height: 6px; border-radius: 3px; background: var(--ink); }
+.heft-post { width: 26px; height: 24px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.heft-pan { height: 5px; border-radius: 3px; background: var(--muted); }
+.heft-slab, .heft-drop, .heft-ghost { box-sizing: border-box; border: 0; border-radius: 5px; background: var(--forest); color: var(--white); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--white) 28%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--black) 22%, transparent); }
+.heft-slab { display: grid; place-items: center; min-width: 0; margin: 0; padding: 0 8px; font: inherit; font-weight: 600; line-height: 1.2; text-align: center; overflow: hidden; }
+.heft-slab.is-right, .heft-drop.is-right { background: var(--thistle); color: var(--on-thistle); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-thistle) 22%, transparent), inset 0 -3px 0 color-mix(in srgb, var(--on-thistle) 18%, transparent); }
+.heft-word { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 1); overflow: hidden; max-width: 100%; overflow-wrap: anywhere; }
+.heft-drop { height: 12px; }
+button.heft-slab { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.heft-slab.is-held, .heft-chip.is-held { opacity: 0.25; }
+.heft-slab.is-leaving { opacity: 0.6; pointer-events: none; }
+.heft-slab:focus-visible, .heft-chip:focus-visible, button.heft-name:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; z-index: 2; }
+.heft-names { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.heft-name { margin: 0; padding: var(--space-1) var(--space-2); border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 680; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.heft-name::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.4em; border-radius: 2px; background: var(--forest); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent); }
+.heft-name.is-right::before { background: var(--thistle); }
+button.heft-name { min-height: 44px; border-radius: var(--radius-sm); cursor: default; }
+.has-chosen button.heft-name { cursor: pointer; background: color-mix(in srgb, var(--accent) 12%, transparent); outline: 2px dashed var(--accent); outline-offset: -2px; }
+.heft-name.is-over { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.heft-tray:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; align-items: center; }
+.heft-chip { margin: 0; min-height: 44px; max-width: 100%; padding: var(--space-1-5) var(--space-3); border: 2px solid var(--rule); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+button.heft-chip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-color: var(--muted); }
+button.heft-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.heft-off { color: var(--muted); font-size: var(--text-sm); }
+.heft-says { margin: 0; min-height: 1.4em; color: var(--muted); font-size: var(--text-sm); text-align: center; }
+.heft-ghost { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; max-width: min(18rem, 60vw); padding: 10px 16px; font-weight: 680; background: var(--ink); color: var(--paper); box-shadow: var(--shadow-menu); }
+.heft-ghost.is-medium { padding: 16px 20px; }
+.heft-ghost.is-heavy { padding: 24px 26px; }
+.is-carrying, .is-carrying * { cursor: grabbing; }
+/* In a panel: each reason, its side, and how heavy, with the balance above. */
+.heft-field { display: grid; gap: var(--space-3); min-width: 0; }
+.heft-field .heft-scene { height: 116px; font-size: var(--text-xs); }
+.heft-field .heft-slab { font-size: 0.625rem; line-height: 1; padding: 0; }
+.heft-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); counter-reset: heft; }
+.heft-rows > li { counter-increment: heft; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: var(--space-1-5) var(--space-1-5); padding: var(--space-2) var(--space-2-5); border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--card); }
+.heft-rows > li::before { content: counter(heft); font-weight: 680; color: var(--muted); font-variant-numeric: tabular-nums; }
+.heft-row-word { overflow-wrap: anywhere; font-weight: 600; }
+.heft-row-sides, .heft-row-weights { grid-column: 2; display: grid; gap: var(--space-1-5); }
+.heft-row-sides { grid-template-columns: 1fr 1fr; }
+.heft-row-weights { grid-template-columns: repeat(3, 1fr); }
+.heft-row-sides .sort-chip { min-height: 36px; width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.heft-weight { min-height: 36px; margin: 0; padding: 0 var(--space-1); border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.heft-weight.is-w2 { border-bottom-width: 3px; }
+.heft-weight.is-w3 { border-bottom-width: 5px; }
+.heft-weight[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-ink); font-weight: 680; }
+.in-room .heft-weight { min-height: var(--tap); font-size: 1rem; }
+/* The results: each reason between its two sides, bars growing out from the middle. */
+.heft-results { min-width: 0; }
+.heft-results-head { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); font-weight: 680; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.heft-results-head > :first-child { text-align: right; }
+.live-page .live-tally .heft-results ul, .heft-results ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2-5); }
+.live-page .live-tally .heft-results li, .heft-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); align-items: center; }
+.heft-results .heft-row-word { font-size: var(--text-md); }
+.heft-results li > .ctl { grid-column: 2; grid-row: 1; }
+.heft-bars { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.heft-bar { position: relative; min-height: 1.5rem; display: flex; align-items: center; background: color-mix(in srgb, var(--rule) 45%, transparent); }
+.heft-bar::before { content: ""; position: absolute; inset: 0 0 0 auto; width: var(--share); background: var(--forest); }
+.heft-bar.is-right::before { inset: 0 auto 0 0; background: var(--thistle); }
+.heft-bar.is-left { justify-content: flex-end; }
+.heft-count { position: relative; margin: 0 4px; padding: 0 5px; border-radius: 3px; background: var(--card); color: var(--ink); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.heft-count:empty { display: none; }
+.heft-results li.is-off .heft-row-word { text-decoration: line-through; color: var(--muted); }
+.heft-results li.is-off .heft-bar::before { opacity: 0.25; }
+/* On the stage it fills the room it is given. */
+.stage-heft:not([hidden]) { display: block; width: 100%; }
+.stage-heft .heft { max-width: 62rem; margin-inline: auto; }
+.stage-heft .heft-scene { height: clamp(150px, 46vh, 460px); font-size: clamp(0.85rem, 2.4vmin, 1.35rem); }
+.stage-heft .heft-name { font-size: clamp(1rem, 3vmin, 1.7rem); }
+.stage-heft .heft-chip { font-size: clamp(0.9rem, 2.4vmin, 1.25rem); }
+.heft-turn { display: block; margin: var(--space-2) auto 0; }
+.heft-turn[hidden] { display: none; }
+.stage-heft .heft-says { font-size: clamp(0.95rem, 2.6vmin, 1.4rem); color: var(--ink); }
+/* What people wrote, to choose from (PickList.gather). */
+.gather, .gather > div, .gather .addon-answers { display: grid; gap: var(--space-2); min-width: 0; }
+.gather-from { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; }
+.gather-from > legend { padding: 0; margin-bottom: var(--space-1); }
+.gather-from > .check { min-height: 36px; align-items: center; overflow-wrap: anywhere; }
+.question-weigh-sides { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.question-weigh-fields:not([hidden]) { display: grid; gap: var(--space-3); }
 .stage-dots:not([hidden]) { display: grid; justify-items: center; }
 .stage-dots .dot-field { width: 100%; margin: 0; }
 .stage-dots .dot-pic { width: min(100%, calc(58vh * var(--ar))); border-radius: var(--radius); }

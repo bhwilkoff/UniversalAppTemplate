@@ -2738,6 +2738,43 @@ def main():
           rows_as("bea", "select count(*) from public.live_answers where check_id = %s", (k_sort,)) == [(1,)])
     check("only a teacher turns See after on",
           not attempt(as_user("bea"), "update public.live_checks set see_after = false where id = %s returning id", (k_sort,)) or last_rows == [])
+    # Weigh it up (migration 20261226050000).
+    def asked(kind, prompt, choices, points):
+        attempt(as_user("ben"), ask, (bc, b1, people["ben"], kind, prompt, choices, points, None))
+        return last_rows[0][0]
+    def change(who, k, value):
+        return attempt(as_user(who), "update public.live_answers set value = %s::jsonb where check_id = %s returning id", (value, k)) and last_rows != []
+    check("a balance has two named sides, then two to eight reasons",
+          attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["Keep it", "Leave it out", "r1", "r2"], 2, people["ben"]))
+          and attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["Keep it", "Leave it out"] + ["r%d" % i for i in range(8)], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["Keep it", "Leave it out", "r1"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["Keep it", "Leave it out"] + ["r%d" % i for i in range(9)], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["Same", "Same", "r1", "r2"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["K" * 61, "Leave it out", "r1", "r2"], 2, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "weigh", "Does it stay?", ["Keep it", "Leave it out", "r1", "r2"], 3, people["ben"])))
+    k_weigh = asked("weigh", "Does it stay?", ["Keep it", "Leave it out", "My sister asked", "It costs a day", "It is fun"], 2)
+    check("a learner weighs each reason on a side, or leaves it off",
+          attempt(as_user("bea"), answer, (k_weigh, bc, people["bea"], None, None, '[-3, 1, 0]')))
+    check("and never past the heaviest, never an empty balance, and one number for each reason",
+          not change("bea", k_weigh, '[-4, 1, 0]') and not change("bea", k_weigh, '[0, 0, 0]') and not change("bea", k_weigh, '[1, 1]')
+          and not change("bea", k_weigh, '[1, 1, 1, 1]') and not change("bea", k_weigh, '[1.5, 1, 0]') and not change("bea", k_weigh, '["1", 1, 0]')
+          and not change("bea", k_weigh, '[null, 1, 0]') and not change("bea", k_weigh, '{"a": 1}'))
+    attempt(as_user("hana"), answer, (k_weigh, bc, people["hana"], None, None, '[-1, -2, 2]'))
+    check("the leader reads, for each reason, how many weighed it on each side and how heavily, with no names",
+          outcome(as_user("ben"), k_weigh) == {"kind": "weigh", "total": 2, "weights": [[2, 4, 0, 0], [1, 2, 1, 1], [0, 0, 1, 2]]})
+    check("a learner sees nobody else's weights until the leader shows them", outcome(as_user("bea"), k_weigh) is None)
+    check("and cannot change anyone else's",
+          not attempt(as_user("bea"), "update public.live_answers set value = '[3, 3, 3]' where check_id = %s and user_id = %s returning id", (k_weigh, people["hana"])) or last_rows == [])
+    lift = "update public.live_checks set lifted = %s where id = %s returning id"
+    check("a leader takes a reason off everyone's balance", attempt(as_user("ben"), lift, ([1], k_weigh)) and last_rows != [])
+    check("a learner reads what is off", rows_as("bea", "select lifted from public.live_checks where id = %s", (k_weigh,)) == [([1],)])
+    check("and never takes one off for everyone", not attempt(as_user("bea"), lift, ([], k_weigh)) or last_rows == [])
+    check("only a reason a balance could hold comes off",
+          not attempt(as_user("ben"), lift, ([0], k_weigh)) and not attempt(as_user("ben"), lift, ([9], k_weigh)))
+    as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_weigh,))
+    check("shown, everyone in the cohort sees the same balance, and nobody outside it does",
+          outcome(as_user("bea"), k_weigh) == outcome(as_user("ben"), k_weigh) and outcome(as_user("dee"), k_weigh) is None)
+
     scene = "insert into public.scenes (cohort_id, session_id, position, kind, title, minutes, config) values (%s, %s, %s, 'question', 'Check', 5, %s::jsonb) returning id"
     check("a question scene carries its kind, its scale, and the bank question it came from",
           attempt(as_user("ben"), scene, (bc, b1, 0, json.dumps({"prompt": "How sure?", "kind": "scale", "points": 5, "options": ["Not at all", "Completely"], "question_id": str(own_q)}))))
@@ -2745,6 +2782,11 @@ def main():
           not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "kind": "essay"})))
           and not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "kind": "scale", "points": 12})))
           and not attempt(as_user("ben"), scene, (bc, b1, 1, json.dumps({"prompt": "x", "question_id": "not-an-id"}))))
+    check("a part can plan a balance with its reasons still to come from the class, and never too many",
+          attempt(as_user("ben"), scene, (bc, b1, 30, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2, "options": ["Keep it", "Leave it out"]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2, "options": ["Keep it", "Leave it out"] + ["r%d" % i for i in range(9)]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "x", "kind": "choice", "options": ["only one"]}))))
     check("a dot scene carries one to three dots, and a scale still needs three points",
           attempt(as_user("ben"), scene, (bc, b1, 2, json.dumps({"prompt": "Where?", "kind": "dot", "points": 2})))
           and attempt(as_user("ben"), scene, (bc, b1, 3, json.dumps({"prompt": "Where?", "kind": "dot"})))

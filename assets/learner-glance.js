@@ -16,12 +16,12 @@
     var row = el('div', 'p2-glance-row');
     if (s.kind === 'question' && s.piles) {
       // A sort: its piles as the buttons, and how many cards go into them.
-      row.appendChild(el('span', 'p2-glance-key', 'Piles'));
+      row.appendChild(el('span', 'p2-glance-key', s.weigh ? 'Sides' : 'Piles'));
       s.piles.forEach(function (c) { row.appendChild(mock(c, false)); });
       box.appendChild(row);
       var cards = el('p', 'p2-glance-line');
-      cards.appendChild(el('span', 'p2-glance-key', 'Cards'));
-      cards.appendChild(el('span', null, s.cards.length + ' to sort: ' + s.cards.slice(0, 3).join(', ') + (s.cards.length > 3 ? ', and ' + (s.cards.length - 3) + ' more' : '')));
+      cards.appendChild(el('span', 'p2-glance-key', s.weigh ? 'Reasons' : 'Cards'));
+      cards.appendChild(el('span', null, s.cards.length + (s.weigh ? ' to weigh: ' : ' to sort: ') + s.cards.slice(0, 3).join(', ') + (s.cards.length > 3 ? ', and ' + (s.cards.length - 3) + ' more' : '')));
       box.appendChild(cards);
       return box;
     }

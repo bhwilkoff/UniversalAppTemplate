@@ -2092,7 +2092,17 @@ Ben, of which parts a cohort session may have: "I don't know why we would have d
 
 **How to apply:** never give Ben a feeling, an opinion, or a result that the record does not show. The stuck pages were checked against `docs/research/curriculum/01-mining-bens-process.md` on this date, and the claims it did not support came out.
 
+## Weight and touch are ways to answer that a leader chooses (December 24, 2026)
+
+**A tool with weight in it is a kind of question or a tool, set up by the leader and filled from the session. It is never placed in a session for them, and never a page of blank fields.** Weigh it up is the first. Ben, December 24, 2026: "This is better for users to decide how to use the tool rather than arbitrarily adding it to a session," and "the two blank text fields are odd and probably not how a user would actually want this activity to go."
+
+**Why:** as a kind of question it goes everywhere questions already go: the plan, a cohort's panel, an open room, the stage, and the leader's own bank. What a list cannot do is the reason to build one. Here it is the whole class's reasons on one balance, and finding out together what happens when one comes off.
+
+**How to apply:** ADDON-DESIGN.md, "Weight and touch: Weigh it up", holds the rules. `heft-lib.js` moves the balance with no physics library, since slabs that only go up and down cannot topple, and the words stay real text. A new tool like this names what it makes possible that a form cannot, and takes its content from the class. `/practice/weigh/` sends to `/plan/`, and Planck.js is gone.
+
 ## Weight and touch come in where weighing is the lesson, on a practice page first (December 24, 2026)
+
+*Replaced the same day by the entry above.*
 
 **A physical part is for a moment when handling the thing is the thinking. The first is one learner weighing one feature, at `/practice/weigh/`, and no session uses it yet.** Ben asked on December 24, 2026, to build and test this kind of interface in the sessions and the call add-ons. The moment is from Week 4, where a builder comes ready to show "the feature with the reason it exists" (the template's `COURSE.md`). The learner writes the reasons, says how heavy each is, and takes one off to find out which one the choice rests on.
 

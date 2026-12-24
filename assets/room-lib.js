@@ -472,7 +472,7 @@
         mineOf: function () { return c.mine || null; },
         // A dot or mark question is answered on the slide the room is on.
         besideSlides: (q.kind === 'dot' || q.kind === 'mark') && c.talk ? { text: c.talk, at: room.at, shown: room.shown } : null,
-        checks: [{ id: q.id, state: q.open ? 'open' : 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true }]
+        checks: [{ id: q.id, state: q.open ? 'open' : 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, show_tally: q.reveal && !hide, see_after: q.seeAfter === true, lifted: q.lifted || [] }]
       });
       v.host = isHost;
       if (pinned && v.mode === 'check') v.shown = pinned;

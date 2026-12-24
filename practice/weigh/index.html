@@ -2,82 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <style>html{background:#fff}@media (prefers-color-scheme:dark){html{background:#131916}}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Weigh one feature | Human Shaped</title>
-  <meta name="description" content="Put your reasons for and against one feature on a balance, and see which way it leans.">
-  <!-- Unlisted: a practice page for Ben to try. No page links here and no session uses it (PAGES.md, its row). -->
-  <meta name="robots" content="noindex, nofollow">
+  <title>Weigh it up | Human Shaped</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://humanshaped.org/plan/">
+  <meta http-equiv="refresh" content="0; url=/plan/">
   <link rel="icon" href="/assets/favicon.svg?v=20261006q" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/site.css?v=202612241bi8">
-  <link rel="stylesheet" href="/assets/weigh.css?v=20261224jfmh">
-  <script>
-    (function () {
-      var q = location.search, t = null;
-      if (/[?&]dark\b/.test(q)) t = 'dark'; else if (/[?&]light\b/.test(q)) t = 'light';
-      else { try { t = localStorage.getItem('hs-theme'); } catch (e) {} }
-      if (t) document.documentElement.setAttribute('data-theme', t);
-    })();
-  </script>
-  <script type="importmap">{ "imports": { "weigh/scene": "/assets/weigh-scene.js?v=202612241c2g", "weigh/sim": "/assets/weigh-sim.js?v=202612241v44", "weigh/sound": "/assets/weigh-sound.js?v=1" } }</script>
-  <script src="/assets/ui.js?v=2026122445mv" defer></script>
-  <script src="/assets/panel-controls.js?v=20261224sxa6" defer></script>
-  <script src="/assets/weigh-lib.js?v=202612241o8m" defer></script>
-  <script type="module" src="/assets/weigh.js?v=202612241e7z"></script>
+  <link rel="stylesheet" href="/assets/site.css?v=202612241ru0">
+  <script>location.replace('/plan/');</script>
 </head>
-<body class="addon-body" data-no-app-nav>
-  <main class="weigh">
-    <div class="weigh-top">
-      <h1>Weigh one feature</h1>
-      <label class="weigh-sound"><input type="checkbox" role="switch" data-sound>Sound</label>
-    </div>
-
-    <div class="weigh-field">
-      <label for="weigh-feature">The feature</label>
-      <input type="text" id="weigh-feature" data-feature maxlength="200" autocomplete="off" enterkeyhint="next" placeholder="Watch a film together">
-    </div>
-
-    <div class="weigh-scene" data-scene></div>
-    <p class="visually-hidden" data-lean></p>
-
-    <form class="weigh-field" method="post" data-add>
-      <label for="weigh-reason">A reason</label>
-      <div class="weigh-line">
-        <input type="text" id="weigh-reason" data-reason maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Two people asked for it">
-      </div>
-    </form>
-    <p class="visually-hidden" role="status" data-said></p>
-
-    <div class="weigh-list" data-reasons hidden></div>
-
-    <div class="weigh-after" data-after hidden>
-      <div class="weigh-field">
-        <label for="weigh-tips">What tips it?</label>
-        <p class="small" id="weigh-tips-hint">Take one reason off. Does it still lean the same way?</p>
-        <textarea id="weigh-tips" data-tips maxlength="600" rows="3" aria-describedby="weigh-tips-hint"></textarea>
-      </div>
-      <div class="weigh-copy" data-copy></div>
-      <textarea data-words aria-label="Your words" readonly hidden></textarea>
-    </div>
-
-    <!-- The three questions of an idea, from stage 00 of the method. kit: content -->
-    <details class="ui-disclosure weigh-ask">
-      <summary>Three questions to find reasons</summary>
-      <ul>
-        <li>Should it exist at all? If something already does this, what does yours give people that it does not?</li>
-        <li>Who does it touch, counting the people who will never open it?</li>
-        <li>What will people learn from using it every day, and what will they stop learning?</li>
-      </ul>
-    </details>
-
-    <div class="weigh-foot">
-      <span data-kept></span>
-      <span data-clear hidden></span>
-      <span data-undo hidden></span>
-    </div>
+<body>
+  <main id="main" class="wrap section first">
+    <p>Weighing is a way to answer a question now. <a href="/plan/">Plan a session with it</a>.</p>
   </main>
 </body>
 </html>
