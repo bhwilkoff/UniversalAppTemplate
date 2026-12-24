@@ -37,7 +37,7 @@ class DefaultBranch(unittest.TestCase):
 
     # MEASURES (feature): an app on a default branch called master shows its open issues and merged pull requests
     # IF RED (2): fix before merging; a newcomer's older repositories would look as if nobody had asked for anything
-    # SEEN RED: fleet-plugin/kit/tools/collect.py: `(a["github"] or {}).get("default_branch") or "main"` -> `"main"`
+    # SEEN RED: fleet-plugin/kit/tools/collect.py: `(info.get("default_branch") or "main")` -> `"main"`
     def test_issues_and_merges_follow_the_default_branch(self):
         app = self.collected("master")
         self.assertEqual([i["title"] for i in app["issues"] or []], ["The save button does nothing"])

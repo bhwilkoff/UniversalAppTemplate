@@ -41,6 +41,14 @@ elif args[0] == "api":
                                                 capture_output=True).returncode == 0
     if "reusable-fleet.yml?ref=" in path:
         sys.exit(1 if (home / "unreleased").exists() else 0)
+    if path == "repos/someone/first-app":
+        print(json.dumps({"template_repository": {"full_name": "bhwilkoff/UniversalAppTemplate"}}))
+        sys.exit(0)
+    if path.startswith("repos/someone/second-app"):
+        if path.endswith("template_sync.json"):
+            sys.exit(1)
+        print(json.dumps({"template_repository": None}))
+        sys.exit(0)
     if path == "repos/other/fleet":
         print(json.dumps({"owner": {"login": "other", "type": "User"}, "permissions": {"admin": True}}))
     elif path.endswith("/contents/data/fleet.json"):
@@ -222,6 +230,16 @@ class NewFleet(unittest.TestCase):
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(self.changes(), [])
         self.assertFalse(self.folder.exists())
+
+    # MEASURES (feature): a repository that was not made from the template is never offered the template's files as missing
+    # IF RED (2): fix before merging; the page would call an unrelated project 68 files behind, and a sync would add them all
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `**({} if a.get("from_template") else {"sync": {"add_new_files": False}})})` -> `})`
+    def test_only_an_app_made_from_the_template_takes_new_files(self):
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        made = {a["id"]: a for a in json.loads((self.folder / "fleet.json").read_text())["apps"]}
+        self.assertNotIn("sync", made["first-app"])
+        self.assertEqual(made["second-app"].get("sync"), {"add_new_files": False})
 
     # MEASURES (feature): a page that could not be turned on is said so, and running again finishes the fleet
     # IF RED (2): fix before merging

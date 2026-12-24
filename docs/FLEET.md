@@ -44,7 +44,9 @@ workflows call at the tag `v1`. `v1` moves only after the template owner's own
 fleet has run a commit for a day without a failure (`tools/release_kit.py`,
 twice a day). Your apps take template files from `v1` too. A fleet merges its
 sync pull requests without you reading them only if its `fleet.json` sets
-`"auto_merge_syncs": true`; a new one does not.
+`"auto_merge_syncs": true`; a new one does not. A repository that was not made
+from the template gets `"sync": {"add_new_files": false}`, so it is never sent
+the template's files it does not have.
 
 ## The manifest
 
@@ -66,6 +68,9 @@ nothing on a public repository. The collector uses only the standard library
 and `git`, reads public GitHub and each app's published Pulse data, and
 writes one data file. Each source is isolated: one that cannot be read is
 recorded under `errors` and shown on the page, and it never blanks the rest.
+The one exception is the first reading, whether the repository is public: when
+GitHub says it is not, or does not answer, nothing else about that app is
+collected, because everything collected is published.
 The workflow goes red only when nothing at all could be collected
 (`docs/CI-FLEET.md`: a red run must mean something).
 

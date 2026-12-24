@@ -14,6 +14,7 @@ import argparse
 import os
 import datetime as dt
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -54,6 +55,12 @@ def day(iso: str, tz: ZoneInfo | None = None) -> str:
     """A date as words. A timestamp is read in the fleet's zone; a bare date is taken as written."""
     d = parse(iso).astimezone(tz).date() if (tz and len(iso) > 10) else dt.date.fromisoformat(iso[:10])
     return f"{d.strftime('%B')} {d.day}"
+
+
+def plain(text) -> str:
+    """Words someone else wrote (a pull request title, a review, a note), as markdown that shows
+    them and does nothing else. Every mark is escaped, so no link, picture, or HTML rides in."""
+    return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", " ".join(str(text or "").split()))
 
 
 def plural(n: int, one: str, many: str) -> str:
@@ -107,7 +114,7 @@ def build(data: dict, usage: dict | None, name: str, start: dt.datetime, end: dt
         sync = [m for m in merged if m["title"].lower().startswith("template sync")]
         rest = [m for m in merged if m not in sync]
         for m in rest[:SHOW]:
-            lines.append(f"- Merged [#{m['number']}]({m['url']}), {m['title']}, {day(m['merged_at'], tz)}.")
+            lines.append(f"- Merged [#{m['number']}]({m['url']}), {plain(m['title'])}, {day(m['merged_at'], tz)}.")
         if len(rest) > SHOW:
             lines.append(f"- {plural(len(rest) - SHOW, 'more merged pull request', 'more merged pull requests')}, in [{a['repository']}]({a['repository_url']}/pulls?q=is%3Apr+is%3Amerged).")
         if sync:
@@ -147,7 +154,7 @@ def build(data: dict, usage: dict | None, name: str, start: dt.datetime, end: dt
         for n in needs:
             src = n.get("source") or {}
             link = f"[{src['label']}]({src['url']})" if src.get("url") and src["url"].startswith("http") else (src.get("label") or "")
-            out.append(f"- {n['app']}: {n['text']} ({link})")
+            out.append(f"- {n['app']}: {plain(n['text'])} ({link})")
         out += [""]
 
     rolls = [r for r in data.get("rollouts") or [] if r["state"] == "open"]
@@ -156,7 +163,7 @@ def build(data: dict, usage: dict | None, name: str, start: dt.datetime, end: dt
         for r in rolls:
             done = sum(1 for i in r["items"] if i["done"])
             behind = ", ".join(i["name"] for i in r["items"] if not i["done"])
-            out.append(f"- [#{r['number']}]({r['url']}), {r['title']}: {done} of {len(r['items'])} done" + (f"; open for {behind}." if behind else "."))
+            out.append(f"- [#{r['number']}]({r['url']}), {plain(r['title'])}: {done} of {len(r['items'])} done" + (f"; open for {behind}." if behind else "."))
     else:
         out.append("None open.")
     out += [""]
@@ -168,7 +175,7 @@ def build(data: dict, usage: dict | None, name: str, start: dt.datetime, end: dt
         out.append(f"- {label}: {plural(len(mine), 'pull request', 'pull requests')}" + (":" if mine else "."))
         for p in mine[:SHOW]:
             note = " (held)" if p.get("held") else ""
-            out.append(f"  - {p['app_name']} [#{p['number']}]({p['url']}), {p['title']}{note}, checks {p['checks']}.")
+            out.append(f"  - {p['app_name']} [#{p['number']}]({p['url']}), {plain(p['title'])}{note}, checks {p['checks']}.")
         if len(mine) > SHOW:
             out.append(f"  - {len(mine) - SHOW} more.")
     out += [""]
