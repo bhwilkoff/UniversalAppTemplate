@@ -75,10 +75,38 @@ class WhoReachesTheMac(unittest.TestCase):
         self.assertTrue(kill.called)
 
 
+class OneBadRepository(unittest.TestCase):
+    # MEASURES (function): a renamed repository is offered once, under its new name
+    # IF RED (2): hold; turning the runner on would stop it at the first write
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `return list(dict.fromkeys(n for n in names if n))` -> `return list(repos)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_old_names_are_resolved(self):
+        def github(method, path, body=None, missing=None):
+            return {"full_name": "me/new"}
+        self.assertEqual(m.current_names(github, ["me/old", "me/new"]), ["me/new"])
+
+    # MEASURES (function): one repository that refuses writes does not stop the others
+    # IF RED (2): hold; the runner would stop taking every job
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `except (RuntimeError, OSError) as refused:` -> `except KeyError as refused:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_the_others_are_still_offered(self):
+        def github(method, path, body=None, missing=None):
+            if "me/bad" in path:
+                raise RuntimeError("307")
+            return {}
+        renewed = {}
+        with redirect_stdout(io.StringIO()):
+            try:
+                m.offer(github, ["me/bad", "me/good"], renewed)
+            except RuntimeError:
+                self.fail("one repository's refusal stopped the rest")
+        self.assertEqual(list(renewed), ["me/good"])
+
+
 class QueuedHostedJobs(unittest.TestCase):
     # MEASURES (function): a queued store build is never taken onto the owner's Mac
     # IF RED (3): stop the release; signing would run against the owner's keychain
-    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `and not NEVER.search(info.get("name") or "")` -> `and True`
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `and not NEVER.search(name)` -> `and True`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_store_builds_stay_on_github(self):
         jobs = [{"status": "queued", "labels": ["xcode-27"]}]

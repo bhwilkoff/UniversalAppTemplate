@@ -422,10 +422,20 @@ def require_approval(github, repo):
 
 # ---------------------------------------------------------------- the heartbeat
 
+def current_names(github, repos):
+    """Each repository once, under the name it has now: an old name answers reads and then
+    refuses every write with a redirect."""
+    names = [github("GET", f"/repos/{repo}", missing={}).get("full_name") for repo in repos]
+    return list(dict.fromkeys(n for n in names if n))
+
+
 def withdraw(github, repos):
     """Stop offering the Mac: without the variable, new jobs go straight to GitHub."""
     for repo in repos:
-        github("DELETE", f"/repos/{repo}/actions/variables/{VARIABLE}", missing={})
+        try:
+            github("DELETE", f"/repos/{repo}/actions/variables/{VARIABLE}", missing={})
+        except (RuntimeError, OSError) as error:
+            say(repo, "skipped:", error)
 
 
 def offer(github, repos, renewed):
@@ -436,9 +446,12 @@ def offer(github, repos, renewed):
         until = int(now + HEARTBEAT)
         body = {"name": VARIABLE, "value": str(until)}
         path = f"/repos/{repo}/actions/variables"
-        if github("PATCH", f"{path}/{VARIABLE}", body, missing=False) is False:
-            github("POST", path, body)
-        renewed[repo] = until
+        try:
+            if github("PATCH", f"{path}/{VARIABLE}", body, missing=False) is False:
+                github("POST", path, body)
+            renewed[repo] = until
+        except (RuntimeError, OSError) as refused:
+            say(repo, "skipped:", refused)
 
 
 # ---------------------------------------------------------------- finding work
@@ -446,14 +459,21 @@ def offer(github, repos, renewed):
 def waiting(github, repos, hosted=(), skip=()):
     """(repo, run, label, asked) for jobs that want this Mac now."""
     for repo in repos:
-        runs = []
-        for status in ("in_progress", "queued"):
-            runs += github("GET", f"/repos/{repo}/actions/runs?status={status}&per_page=20")["workflow_runs"]
-        for info in runs:
-            jobs = github("GET", f"/repos/{repo}/actions/runs/{info['id']}/jobs?per_page=50")["jobs"]
-            found = wanted(info, jobs, hosted if info.get("name") not in skip and not NEVER.search(info.get("name") or "") else ())
-            if found:
-                yield repo, info, found[0], found[1]
+        try:
+            runs = []
+            for status in ("in_progress", "queued"):
+                runs += github("GET", f"/repos/{repo}/actions/runs?status={status}&per_page=20")["workflow_runs"]
+            matches = []
+            for info in runs:
+                jobs = github("GET", f"/repos/{repo}/actions/runs/{info['id']}/jobs?per_page=50")["jobs"]
+                name = info.get("name") or ""
+                found = wanted(info, jobs, hosted if name not in skip and not NEVER.search(name) else ())
+                if found:
+                    matches.append((repo, info, found[0], found[1]))
+        except (RuntimeError, OSError) as error:
+            say(repo, "skipped:", error)
+            continue
+        yield from matches
 
 
 def wanted(info, jobs, hosted=()):
@@ -784,7 +804,7 @@ def turn_on(args):
     install_self()
     install_runner(github)
     repos = args.repo or eligible_repositories(github, owner)
-    repos = [r for r in repos if r.split("/")[0] == owner and require_approval(github, r)]
+    repos = [r for r in current_names(github, repos) if r.split("/")[0] == owner and require_approval(github, r)]
     if not repos:
         print("No repository opts in (`local: true` on reusable-apple-runner.yml). Nothing to do.")
         return 1
