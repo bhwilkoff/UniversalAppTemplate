@@ -190,7 +190,7 @@ PUBLISHED = {"stores", "ratings", "reviews", "mentions", "distribution", "social
              "generatedAt",
              "health.appleDownloads", "health.playInstalls", "health.playAcquisition", "health.amazonInstalls", "health.webUsage",
              "health.webTitles", "health.searchConsole", "health.searchIndex", "health.playDaily", "health.playUsers", "health.playVitals",
-             "health.playCrashes", "health.rokuEngagement", "health.catalog", "health.issues", "health.tallies",
+             "health.playCrashes", "health.rokuEngagement", "health.applePerf", "health.catalog", "health.issues", "health.tallies",
              # an app's own parts, drawn as the series its fleet.json lists under `pulse_series`
              "health.together", "health.feeds"}
 LEFT_OUT = {
@@ -202,7 +202,6 @@ LEFT_OUT = {
     "health.playListing": "typed in by hand once, and stale",
     "health.amazonLive": "the fleet shows live versions",
     "health.amazonVitals": "Amazon publishes no figures in the reading",
-    "health.applePerf": "Apple has published no figure yet, and Sources says Too few to show",
     "health.workflows": "the fleet page reports failing runs itself",
     "health.cloudUsage": "quota use",
 }
@@ -241,7 +240,7 @@ def tally_series(raw, stored: dict | None = None) -> list[dict]:
     for name, t in tallies.items() if isinstance(tallies, dict) else []:
         for kind in (t.get("kinds") or []) if isinstance(t, dict) else []:
             sid = f"tally-{slug(name)}-{slug(kind)}"
-            out[sid] = {"id": sid, "name": f"{scrub(t.get('label') or name, 60)}: {scrub(kind, 30)}", "group": "use", "kind": "sum", "lag": 2,
+            out[sid] = {"id": sid, "name": f"{scrub(t.get('label') or name, 60)}: {scrub(kind, 30)}", "group": "use", "kind": "sum", "lag": 2, "sparse": True,
                         "reader": "counter_tallies", "path": f"health.tallies.{name}.daily", "field": kind}
     for sid in stored or {}:
         if sid.startswith("tally-") and sid not in out:
@@ -514,11 +513,18 @@ def tables(raw: dict) -> list[dict]:
     window = str(users.get("window") or "").split("..")
     window = window if len(window) == 2 and all(map(is_day, window)) else None
     by = users.get("byDimension") if isinstance(users.get("byDimension"), dict) else {}
-    for key, name in (("deviceBrand", "Android people by device maker"), ("apiLevel", "Android people by Android version"),
-                      ("deviceType", "Android people by kind of device"), ("versionCode", "Android people by app build")):
-        pairs = [(f"API {k}" if key == "apiLevel" else f"Build {k}" if key == "versionCode" else str(k).replace("_", " ").title() if key == "deviceType" else k, v)
-                 for k, v in items(by.get(key))]
-        out.append(split(f"users-{key.lower()}", name, "use", pairs, window))
+    # Play gives each day's users, so a part's sum counts one person once a day: a day's average is shown,
+    # and the fold is on that average.
+    spanned = (dt.date.fromisoformat(window[1]) - dt.date.fromisoformat(window[0])).days + 1 if window else 0
+    seen_days = len(rows_of(users.get("daily"))) or spanned
+    for key, name, kind in (("deviceBrand", "device maker", "count"), ("apiLevel", "Android version", "count"),
+                            ("deviceType", "kind of device", "count"), ("versionCode", "app build", "count"),
+                            ("deviceRamBucket", "memory", "count"), ("deviceModel", "device model", "count"),
+                            ("countryCode", "country", "country")):
+        pairs = [(f"API {k}" if key == "apiLevel" else f"Build {k}" if key == "versionCode" else f"{k} MB" if key == "deviceRamBucket"
+                  else str(k).replace("_", " ").title() if key == "deviceType" else k, round(n / seen_days, 1))
+                 for k, v in items(by.get(key)) if seen_days and (n := num(v)) is not None]
+        out.append(split(f"users-{key.lower()}", f"Android people a day by {name}", "use", pairs, window, kind))
     for field, tid, name in (("byDevice", "play-models", "Google Play installs by device model"),
                              ("byVersion", "play-builds", "Google Play installs by app build"),
                              ("byLanguage", "play-languages", "Google Play installs by language")):
@@ -655,11 +661,10 @@ def going_well(entry: dict, all_days: dict, raw: dict, today: dt.date) -> list[s
     for st in rows_of(raw.get("stores")):
         since = str(st.get("since") or "")[:10]
         state = str(st.get("state") or "").upper().replace("_", " ")
+        version = str(st.get("version") or "")
         if is_day(since) and 0 <= (today - dt.date.fromisoformat(since)).days <= FRESH_DAYS and re.search(r"LIVE|READY FOR SALE|COMPLETED", state) \
-                and not re.search(r"\bNOT\b", state):
-            version = str(st.get("version") or "")
-            version = f"Version {scrub(version, 30)}" if re.match(r"\d+\.\d+", version) else "A new version"
-            out.append(f"{version} went live on {scrub(st.get('store'), 30)}, {scrub(st.get('platform'), 30)}.")
+                and not re.search(r"\bNOT\b", state) and re.match(r"\d+\.\d+", version):      # a commit is a web deploy, not a release
+            out.append(f"Version {scrub(version, 30)} went live on {scrub(st.get('store'), 30)}, {scrub(st.get('platform'), 30)}.")
     return out
 
 
@@ -682,7 +687,18 @@ ROKU_FIGURES = (("Channel Crashes as % of Total Devices Streaming", "Roku device
 
 def figures(raw: dict) -> list[dict]:
     return [{"name": name, "value": round(v, 3), "unit": unit} for key, name, unit in ROKU_FIGURES
-            if (v := num((dig(raw, "health.rokuEngagement.headline") or {}).get(key))) is not None]
+            if (v := num((dig(raw, "health.rokuEngagement.headline") or {}).get(key))) is not None] + apple_figures(raw)
+
+
+def apple_figures(raw: dict) -> list[dict]:
+    """Apple's field measurements (launch time, hangs, memory), once it has enough devices to give any."""
+    out = []
+    for m in rows_of(dig(raw, "health.applePerf.metrics")):
+        unit = m.get("unit")
+        unit = unit.get("unitSymbol") or unit.get("displayName") or "" if isinstance(unit, dict) else unit or ""
+        if (v := num(m.get("value"))) is not None and m.get("metric"):
+            out.append({"name": scrub(f"{m.get('platform') or 'Apple'}: {m['metric']}", 80), "value": round(v, 3), "unit": f" {scrub(unit, 12)}" if unit else ""})
+    return out
 
 
 def sources(raw: dict, entry: dict) -> list[dict]:

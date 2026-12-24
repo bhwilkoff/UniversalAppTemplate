@@ -328,7 +328,8 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
 
     ratings = []
     for r in raw.get("ratings") or []:
-        if isinstance(r, dict) and _num(r.get("average")) is not None:
+        # an average of 0 is a store with no rating yet, not a rating
+        if isinstance(r, dict) and (_num(r.get("average")) or 0) > 0:
             ratings.append({"store": str(r.get("store") or ""), "average": round(r["average"], 2),
                             "count": _num(r.get("count"))})
     out["ratings"] = ratings
@@ -412,9 +413,6 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
     faults = len(idx.get("faults") or [])
     if faults:
         add("decide", f"Google cannot index {faults} sampled {'page' if faults == 1 else 'pages'} as written.", "index-faults")
-    for a in (raw.get("asks") or [])[:3]:
-        if isinstance(a, dict) and a.get("text"):
-            add("watch", f"Asked for: {readings.scrub(a['text'], 90)}", "asks")
     out["needs"] = needs
     return out
 

@@ -274,10 +274,11 @@ function numbersPage({ h, svgEl, link }) {
     const el = h("div", { class: "nsignals" });
     if (!app.numbers || !app.numbers.detail) return el;
     const needs = (app.pulse_data && app.pulse_data.needs) || [];
-    const draw = (well) => el.replaceChildren(...[["Needs attention", needs.map((n) => n.text)], ["Going well", well]].filter(([, l]) => l.length)
+    const draw = (well, asks = []) => el.replaceChildren(...[["Needs attention", [...needs.map((n) => n.text), ...asks]], ["Going well", well]].filter(([, l]) => l.length)
       .map(([title, l]) => h("section", {}, h("h2", { text: title }), h("ul", { class: "nlist" }, l.map((text) => h("li", { text }))))));
     draw([]);
-    load(app.id).then(({ doc }) => draw(doc.well || [])).catch(() => {});
+    // What folks asked for comes from the published file, never data/fleet.json, so a deleted review is not kept.
+    load(app.id).then(({ doc }) => draw(doc.well || [], (doc.asks || []).slice(0, 3).map((a) => `Asked for: ${a.text}`))).catch(() => {});
     return el;
   }
 
