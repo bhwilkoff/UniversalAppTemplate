@@ -9,7 +9,9 @@ description: "Use before building a web part people grab, throw, stack, or weigh
 
 Building a thing on a web page that has weight: it lags the hand when it is heavy, lands where it was let go, makes the sound of what it is made of, and comes to rest. When that helps and when it is noise, which free libraries, the loop, the hold, sound, budgets for weak laptops and call side panels, the equivalent for people who cannot drag, and how to test something you would otherwise only look at.
 
-The worked example is humanshaped.org's `/practice/weigh/` (bhwilkoff/UniversalAppTemplate, branch `site`): `assets/weigh-lib.js` (rules), `weigh-sim.js` (physics), `weigh-scene.js` (drawing and pointer), `weigh-sound.js`, and `weigh.js` (the page). Numbers below marked "measured" come from it or from the packages on December 24, 2026.
+There are two worked examples, both in bhwilkoff/UniversalAppTemplate:
+- **A 3D balance on a page of its own**, at commit e43e88ae9: `assets/weigh-lib.js` (rules), `weigh-sim.js` (physics), `weigh-scene.js` (drawing and pointer), `weigh-sound.js`, and `weigh.js` (the page). "The example" below means this one, and numbers marked "measured" come from it or from the packages on December 24, 2026.
+- **The same idea as a way to answer a question in a live class**, pull request 87 (Weigh it up): `assets/heft-lib.js` (motion) and `assets/heft.js` (drawing and pointer), with no library. It replaced the first, because a page with two blank fields was a demonstration and not something a class would do. Section 2 says what changed.
 
 Read first: `learning-orientation-design` (should it exist), `native-platform-first` (a native control wins when it does the job), and the app's own design doc.
 
@@ -27,7 +29,18 @@ It is noise when the answer is a choice from a list, when people do it many time
 
 **A test:** switch the physics off. If the page says the same thing, leave it off.
 
-## 2. Build the plain version first
+## 2. Put it where people already work
+
+The first example was well made and in the wrong place. Before building, settle these:
+
+- **Make it a choice inside something people already set up** (a kind of question, a type of slide), not a page of its own. The person running the session decides when to use it, and it gets their question, their settings, and their record for free.
+- **Fill it with what is already there.** An empty field asks people to invent content for your widget. Offer what the group has written, to tick.
+- **Check what people were told before showing their words to others.** If a question said only the leader reads the answers, its answers cannot turn up on a shared screen, even unnamed. Offer only words whose writers were told, and say it in the question that collects them.
+- **Name what the group can do that a list cannot.** For the balance: take one reason off for everyone, and watch what it was holding up.
+- **Nothing is taken from under a hand.** Results coming in leave a person's own in place, with the group's one press away. What the leader does for everyone (showing the results, taking something off) turns every screen to the group's, once a hand at work has rested for about five seconds, and their own stays one press back. Keep that decision in one small function with no page in it (`heftTurn` in `assets/addon-lib.js`) and test it: patched into the drawing code, it was wrong twice.
+- **Work out the awkward cases on paper first:** one person, thirty people, someone late, a dropped connection, two quick changes before the first is saved, a double press, and the leader and a learner changing the same thing.
+
+### Then build the plain version first
 
 1. Write the rules as a file with no page and no physics (`*-lib.js`).
 2. Build the whole task with native controls: fields, buttons, `<details>`. It must be complete.
@@ -47,6 +60,7 @@ Check versions and licenses again before adding one (`npm view <name> version li
 | Drawing with light, shadow, and materials | `three` | MIT | 171 KB at 0.170.0, one minified file |
 | Sound | the browser's Web Audio | none | 0 |
 
+- **Count the dimensions that move.** Things that stack in a column and tip a beam move in one: height. About 130 lines of your own arithmetic do that (`heft-lib.js`) with no engine, no canvas, and real text in ordinary elements, which stays sharp, wraps, and is read by a screen reader. Reach for an engine when bodies can hit each other from the side.
 - **Choose the plane before the engine.** People drag with a flat pointer on a flat screen. A 2D world drawn with 3D blocks is easier to handle, cannot topple out of reach, and is a twentieth of the download.
 - Rapier's `-compat` packages carry the WebAssembly inside the script: no bundler needed, `await RAPIER.init()` first, and larger still. Plain packages need a bundler. Where a Content-Security-Policy limits scripts, as a call's add-on often does, WebAssembly also needs `'wasm-unsafe-eval'`.
 - **Look inside the package before vendoring.** three 0.170.0 ships one minified file. 0.188.0 ships two unminified ones that import each other, 431 KB together, so pin 0.170.0 or bundle and minify first.
@@ -142,12 +156,14 @@ Looking at it is necessary and catches the least. In this order:
 2. **The hand in Node.** Carry a body along a path at a person's pace and let go. Assert where it lands, and that the same move leaves a heavier body measurably further behind.
 3. **The page in a real browser**, at the panel's size, inside a frame of another origin: a mouse drag, a touch drag with a scroll beside it, the whole task by keyboard, reduced motion, no WebGL, and silence until asked. Give the page a small handle that returns a body's position on screen so the test can press it.
 4. **Pictures** of rest, a tall stack, and both themes, at the narrowest and widest sizes. Read them for clipped words, muddy colors, and bodies cut by the edge.
-5. **A slow computer**: 4 to 6 times CPU throttling, then a real old laptop and a phone. A fast Mac proves nothing here.
-6. **Break it on purpose.** Put the old constants back and see the test fail.
+5. **The group.** One leader and several people in separate browser contexts against a test server, then thirty simulated ones. In the second example this is where a balance sent from a person's own stage still showed as empty in their panel.
+6. **A slow computer**: 4 to 6 times CPU throttling, then a real old laptop and a phone. A fast Mac proves nothing here.
+7. **Break it on purpose.** Put the old constants back and see the test fail.
 
-Traps in the harness, each one met while building the example:
-- Headless Chrome dropped presses on the last 90 px of a frame of another origin when the window was exactly the frame's size. Make the window larger.
+Traps in the harness, each one met while building the examples:
+- Headless Chrome drops presses on the last 90 px or so of a frame of another origin that fills the page. `--window-size` alone does not cure it. Make the page taller than the lowest thing you press. To tell this trap from a real fault, press at several heights in an empty page framed the same way.
 - A press in such a frame can arrive after the driver's call returns. Wait for what it changes.
+- Something animating out is still in the page. Select what is staying (`:not(.is-leaving)`), or focus and clicks land on a thing about to vanish.
 - A kit may ignore presses on buttons drawn a moment ago. Test at a person's pace.
 - Headless pictures may use software rendering; they show layout and color, not speed.
 
@@ -158,6 +174,7 @@ Study how a piece feels, name the technique in your own words, and write it your
 ## Done when
 
 - [ ] The sentence in section 1 is written down where the decision lives.
+- [ ] The person in charge chooses it, and its content comes from the people using it.
 - [ ] The task can be finished with the canvas deleted.
 - [ ] It rests, and at rest nothing runs.
 - [ ] The heavy one feels heavy with the sound off and the colors gone.
