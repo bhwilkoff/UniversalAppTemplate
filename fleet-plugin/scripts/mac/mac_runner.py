@@ -214,8 +214,11 @@ def command_refusal(tool, args):
             return "no simulator runs on this Mac"
         if any(not (d.startswith("generic/") or d.split(",")[0] == "platform=macOS") for d in destinations):
             return "only a generic or macOS destination: a named device can be a simulator"
-        if ("test" in args or "test-without-building" in args) and not read_json(CONFIG, {}).get("tests"):
-            return "tests open the app on this Mac: run them on GitHub"
+        if "test" in args or "test-without-building" in args:
+            if not read_json(CONFIG, {}).get("tests"):
+                return "tests open the app on this Mac: run them on GitHub"
+            if not destinations or any(d.split(",")[0] != "platform=macOS" for d in destinations):
+                return "a test names `-destination platform=macOS`: otherwise it can start a simulator"
     return None
 
 
@@ -1041,13 +1044,13 @@ def described(config):
     return lines
 
 
-def holding(state):
-    """A runner is registered, with a job or about to get one."""
-    return alive(state) and state.get("phase") in ("running a job", "waiting for the job")
+def needs_start(state, is_loaded):
+    """A live background program is never restarted, so no job of its can be killed: it reads
+    the setup on every pass and restarts itself between jobs when this file changes."""
+    return not (is_loaded and alive(state))
 
 
 def turn_on(args):
-    running = holding(read_json(STATE, {}))          # a running job is left alone
     last = read_json(CONFIG, {})
     setup = setup_from(args, last)
     github = GitHub()
@@ -1068,7 +1071,7 @@ def turn_on(args):
     BLOCKED.unlink(missing_ok=True)                  # the owner has had a chance to allow it
     ON.touch()
     write_plist()
-    if not (running or holding(read_json(STATE, {}))):   # one may have started meanwhile
+    if needs_start(read_json(STATE, {}), loaded()):
         start_daemon()
     why = unhealthy(measure())
     print("On.")

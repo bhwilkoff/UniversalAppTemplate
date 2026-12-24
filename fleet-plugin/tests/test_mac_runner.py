@@ -191,6 +191,8 @@ class TheSetupIsRemembered(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(m, "CONFIG", Path(d) / "config.json"):
             m.write_json(m.CONFIG, {"tests": True})
             self.assertIsNone(m.command_refusal("xcodebuild", args))
+            for elsewhere in (["test", "-scheme", "x"], ["test", "-destination", "generic/platform=iOS"]):
+                self.assertTrue(m.command_refusal("xcodebuild", elsewhere), elsewhere)
             m.write_json(m.CONFIG, {"tests": False})
             self.assertTrue(m.command_refusal("xcodebuild", args))
 
@@ -223,6 +225,19 @@ class TheWrongJobNeverComes(unittest.TestCase):
         with mock.patch.object(m, "workflow_refusal", return_value=None), \
                 mock.patch.object(m, "GAVE_UP", Path("/nonexistent")):
             self.assertEqual(m.takeable(github, REPO, "xcode-27", OWNER, {}), ([1], False))
+
+
+class ARunningJobSurvives(unittest.TestCase):
+    # MEASURES (function): `mac-runner on` never restarts a live background program, so it cannot kill a job
+    # IF RED (3): stop the release; updating the runner would kill the job on the Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `return not (is_loaded and alive(state))` -> `return True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_on_leaves_a_live_program_running(self):
+        with mock.patch.object(m, "alive", return_value=True):
+            self.assertFalse(m.needs_start({"pid": 1}, True))
+            self.assertTrue(m.needs_start({"pid": 1}, False))
+        with mock.patch.object(m, "alive", return_value=False):
+            self.assertTrue(m.needs_start({}, True))
 
 
 class WhenTheMacIsNeeded(unittest.TestCase):
