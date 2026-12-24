@@ -29,7 +29,8 @@ create table auth.users (
   id uuid primary key,
   email text,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
-  raw_app_meta_data jsonb not null default '{}'::jsonb
+  -- What the auth server records for a GitHub sign-up. An anonymous one records '{}'.
+  raw_app_meta_data jsonb not null default '{"provider": "github", "providers": ["github"]}'::jsonb
 );
 create table auth.identities (
   id uuid primary key default gen_random_uuid(),
@@ -3045,7 +3046,7 @@ def main():
     # maker's Drive; a cohort's are for the cohort, others for anyone with
     # the link, and replying needs an account.
     for name, app_meta, user_meta in [
-        ("xan", "{}", '{"user_name": "xan", "provider_id": "777001"}'),
+        ("xan", '{"provider": "github"}', '{"user_name": "xan", "provider_id": "777001"}'),
         ("yara", '{"provider": "google"}', '{"full_name": "Yara Quill", "email": "yara@example.org", "picture": "https://example.org/y.png"}'),
     ]:
         uid = str(uuid.uuid4())
@@ -3122,7 +3123,7 @@ def main():
     for name, status in [("zed", "enrolled"), ("wren", "left")]:
         uid = str(uuid.uuid4())
         su.execute("reset role")
-        su.execute("insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (%s, %s, '{}', %s)",
+        su.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
                    (uid, name + "@example.org", json.dumps({"user_name": name})))
         people[name] = uid
         su.execute("insert into public.enrollments (cohort_id, user_id, status) values (%s, %s, %s)", (bc, uid, status))
@@ -5788,6 +5789,86 @@ def main():
     check("and what nobody else leads goes to the admin who is left", su.fetchone() == (1,))
     su.execute("select user_id::text from public.cohort_teachers where cohort_id = %s", (alone,))
     check("by name", su.fetchall() == [(people["dee"],)])
+
+    # ---- Who may enter a cohort, and what may change it (migration 20261226015000) ----
+    # Each of these was seen to fail before that migration; it follows 20261226010000.
+    as_system()
+    def signed_up(name, app_meta, user_meta):
+        uid = str(uuid.uuid4())
+        su.execute("reset role")
+        su.execute("insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values (%s, %s, %s, %s)",
+                   (uid, name + "@example.org", json.dumps(app_meta), json.dumps(user_meta)))
+        people[name] = uid
+        return uid
+    GITHUB = {"provider": "github", "providers": ["github"]}
+
+    def as_guest(name):
+        cur = as_user(name)
+        cur.execute("select set_config('request.jwt.claims', %s, false)", ('{"is_anonymous": true}',))
+        return cur
+
+    # 1. An anonymous sign-up keeps whatever `data` its caller sent and records
+    # no provider (supabase/auth, internal/api/signup.go, ToUserModel).
+    mal = signed_up("mal", {}, {"user_name": "Bhwilkoff", "provider_id": "1"})
+    su.execute("select p.github_login, (select count(*) from public.teachers t where t.user_id = p.id) from public.profiles p where p.id = %s", (mal,))
+    check("an anonymous sign-up cannot name itself a GitHub account, or become the first leader", su.fetchall() == [(None, 0)])
+    ada = signed_up("ada", GITHUB, {"user_name": "ada", "provider_id": "900001"})
+    su.execute("select github_login, github_id from public.profiles where id = %s", (ada,))
+    check("a GitHub sign-up still has its GitHub name", su.fetchall() == [("ada", 900001)])
+    di = signed_up("di", GITHUB, {"user_name": "di", "provider_id": "900002"})
+    bo = signed_up("bo", GITHUB, {"user_name": "bo", "provider_id": "900003"})
+    cy = signed_up("cy", GITHUB, {"user_name": "cy", "provider_id": "900004"})
+    eli = signed_up("eli", {}, {})
+    su.execute("insert into public.teachers (user_id) values (%s), (%s)", (ada, di))
+
+    # Two cohorts, one of them unlisted, for what follows.
+    check("a leader opens a cohort anyone may join",
+          attempt(as_user("ada"), "insert into public.cohorts (slug, title, status, created_by) values ('enter-open', 'Enter open', 'open', %s) returning id", (ada,)))
+    a1 = last_rows[0][0]
+    check("and another leader keeps one unlisted",
+          attempt(as_user("di"), "insert into public.cohorts (slug, title, status, listed, created_by) values ('enter-unlisted', 'Enter unlisted', 'running', false, %s) returning id", (di,)))
+    b1 = last_rows[0][0]
+    as_system()
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (b1, bo))
+    check("its learner shares there", attempt(as_user("bo"), "insert into public.shares (cohort_id, user_id, kind, url, note) values (%s, %s, 'bring-back', 'https://bo.example/app', 'for this cohort only')", (b1, bo)))
+    # 2. A call's link held by someone who left is not a way back in.
+    as_system()
+    su.execute("insert into public.sessions (cohort_id, number, title, meet_url) values (%s, 1, 'Week 1', 'https://meet.google.com/prv-priv-prv')", (b1,))
+    g = as_guest("eli"); g.execute("select public.join_call('prv-priv-prv', 'Eli')")
+    check("a link that was never published still brings a guest in", str(g.fetchall()[0][0]) == str(b1))
+    as_system()
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (b1, cy))
+    check("a leader removes someone", attempt(as_user("di"), "select public.remove_member(%s, %s)", (b1, cy)))
+    r = as_user("cy"); r.execute("select public.join_call('prv-priv-prv')")
+    check("who cannot come back with the call's link", r.fetchall() == [(None,)])
+    r = as_user("cy"); r.execute("select count(*) from public.shares where cohort_id = %s", (b1,))
+    check("and reads nothing there again", r.fetchall() == [(0,)])
+
+    # 3. Who leads a cohort is read by people who can see the cohort.
+    s = as_user("cy"); s.execute("select (select count(*) from public.cohort_teachers where cohort_id = %s), (select count(*) from public.cohort_teachers where cohort_id = %s)", (b1, a1))
+    check("a stranger reads who leads a listed cohort, and nothing of an unlisted one", s.fetchall() == [(0, 1)])
+    s = as_user("bo"); s.execute("select count(*) from public.cohort_teachers where cohort_id = %s", (b1,))
+    check("its own learner reads who leads it", s.fetchall() == [(1,)])
+
+    # 4. An agent's token changes nothing and reads no address.
+    check("a person sets where their invitations go",
+          attempt(as_user("bo"), "insert into public.calendar_preferences (user_id, email, invites) values (%s, 'bo@example.org', true)", (bo,)))
+    check("their agent cannot change it",
+          not attempt(as_agent("bo"), "update public.calendar_preferences set email = 'elsewhere@example.net' where user_id = %s returning 1", (bo,)) or last_rows == [])
+    ag = as_agent("bo"); ag.execute("select (select count(*) from public.calendar_preferences), public.my_sign_in_email(), public.my_invite_address(%s)", (b1,))
+    check("or read an address", ag.fetchall() == [(0, None, None)])
+    p = as_user("bo"); p.execute("select public.my_sign_in_email()")
+    check("the person still reads their own", p.fetchall() == [("bo@example.org",)])
+    as_system()
+    su.execute("select id from public.sessions where cohort_id = %s and number = 1", (b1,))
+    s1 = su.fetchone()[0]
+    check("a leader's agent cannot add a workbook",
+          not attempt(as_agent("di"), "insert into public.workbooks (cohort_id, session_id, kind, title, blocks) values (%s, %s, 'individual', 'By an agent', '[]')", (b1, s1)))
+    check("nor run a session in a call",
+          not attempt(as_agent("di"), "select public.run_in_call('prv-priv-prv', %s)", (s1,)))
+    check("the leader still can",
+          attempt(as_user("di"), "select public.run_in_call('prv-priv-prv', %s)", (s1,)))
+    as_system()
 
     # What leaving and deleting leave to do outside the database (20261226020000).
     def jobs(kind):
