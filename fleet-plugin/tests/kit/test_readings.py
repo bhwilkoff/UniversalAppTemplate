@@ -128,7 +128,7 @@ class Readings(unittest.TestCase):
 class Depth(unittest.TestCase):
     # MEASURES (function): every part the collector writes is drawn or left out for a stated reason
     # IF RED (2): hold the merge; a new part of Pulse would be missing from the page without anyone deciding it
-    # SEEN RED: fleet-plugin/kit/tools/readings.py: take `"health.tallies", ` out of PUBLISHED
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"health.issues", "health.tallies",` -> `"health.issues",`
     def test_every_part_of_a_reading_is_accounted_for(self):
         source = (Path(__file__).resolve().parents[3] / "tools" / "pulse_collect.py").read_text()
         health = set(re.findall(r'state\["health"\]\["(\w+)"\]', source))
@@ -168,7 +168,7 @@ class Depth(unittest.TestCase):
 class Committed(unittest.TestCase):
     # MEASURES (feature): no review's words reach data/fleet.json, which is committed
     # IF RED (1): hold the merge; a deleted review would stay in the repository's history
-    # SEEN RED: fleet-plugin/kit/tools/collect.py: put `"text": v.get("body"),` back into the review row
+    # SEEN RED: fleet-plugin/kit/tools/collect.py: `"responded": bool(v.get("responded"))}` -> `"responded": bool(v.get("responded")), "text": v.get("body")}`
     def test_the_committed_summary_has_no_review_words(self):
         import collect
         got = collect.summarize_pulse({"reviews": [{"store": "App Store", "rating": 1, "date": "2026-06-30", "body": "Words a person wrote"}]}, None, NOW)
