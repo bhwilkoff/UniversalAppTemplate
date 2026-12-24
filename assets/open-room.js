@@ -1507,6 +1507,7 @@
       plan.at = i; put(PLAN, JSON.stringify(plan));
       // The question before this part: a room in person closes it just below.
       cameFrom = { at: i, id: room && room.question && (room.inperson || !room.question.open) ? room.question.id : null };
+      if (fillHeld && fillHeld.at === i) fillHeld.from = cameFrom.id; // here again, with what was ticked and typed
       if (liveLead()) { codeAway(); wrapping = false; confirmLive = false; try { sessionStorage.removeItem('hs-wrap:' + o.code); } catch (e) {} }
       // In a room in person a part starts at once: an open question closes first (it stays for the leader to show), and a timer that ran out goes.
       if (room && room.inperson) {

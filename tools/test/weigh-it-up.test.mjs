@@ -279,9 +279,12 @@ test('a question asked in person before the reasons are chosen keeps its answers
   const has = (t) => h.root.querySelectorAll('button').some((b) => b.textContent === t);
   // Straight from the first question, still open, to the balance.
   assert.equal(h.relay.room.question.open, true);
-  await h.press(h.root.querySelectorAll('button').map((b) => b.getAttribute('aria-label') || '').filter((t) => /Weigh\. Go to it/.test(t))[0]);
-  await h.advance(1000);
+  const goTo = async (title) => { await h.press(h.root.querySelectorAll('button').map((b) => b.getAttribute('aria-label') || '').filter((t) => t.includes(', ' + title) && /Go to it/.test(t))[0]); await h.advance(1000); };
+  await goTo('Weigh');
   assert.ok(has('Weigh these') && !has('Reveal answers'));
+  await goTo('First');
+  await goTo('Weigh');
+  assert.ok(has('Weigh these') && !has('Reveal answers'), 'and again on the way back');
   h.relay.sockets[0].send(JSON.stringify({ t: 'ask', kind: 'choice', prompt: 'Ready?', choices: ['Yes', 'No'], points: null }));
   await h.advance(1000);
   h.relay.answer('g1', { id: h.relay.room.question.id, choice: 1 });
