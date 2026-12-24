@@ -1036,7 +1036,7 @@ def status(_args):
     config, state = read_json(CONFIG, {}), read_json(STATE, {})
     print("On" if ON.exists() else "Off")
     if ON.exists() and not alive(state):
-        print("  The background program is not running. Run `mac-runner on` again.")
+        print("  Starting." if loaded() else "  The background program is not running. Run `mac-runner on` again.")
     elif alive(state):
         print("  " + state.get("phase", "starting"))
         if state.get("url"):
