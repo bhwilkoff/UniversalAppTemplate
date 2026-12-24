@@ -43,6 +43,8 @@ jobs:
         include: ${{ fromJSON(inputs.builds) }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false   # the build needs no token left on disk
       - uses: actions/checkout@v5   # the action at the same commit as this file
         with:
           repository: ${{ job.workflow_repository }}

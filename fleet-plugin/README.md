@@ -50,7 +50,7 @@ mac-runner off --now    # stop the running one and run it again on GitHub
 
 "Runner on" and "runner off", said to Claude, mean these commands. It stays on through sleep and restarts (a launch agent that starts at login) until it is turned off. One job at a time, at low priority, with `xcodebuild -jobs 2`, and none while on battery, short of memory or disk, or loaded.
 
-**What runs here:** unsigned compile jobs that opt in: `local: true` on `reusable-apple-runner.yml`, or a single device build through `reusable-apple-check.yml`. **What never does:** simulators, tests (they open the app), signing and store builds, anything that reads a secret, and software installs. The job's `PATH` refuses `simctl`, `xcodebuild test`, `security`, `sudo`, and a new `brew install`.
+**What runs here:** unsigned compile jobs that opt in: `local: true` on `reusable-apple-runner.yml`, or a single device build through `reusable-apple-check.yml`. **What never does:** simulators, tests (they open the app), signing and store builds, anything that reads a secret, and software installs. The job's `PATH` refuses `simctl`, a simulator or named-device destination, `xcodebuild test`, `open`, `security`, `sudo`, and changing Homebrew. A script that calls a program by its full path gets past that, so the rule for what may opt in is the first protection.
 
 **Who reaches it:** the owner's own runs from the repository itself. The workflow condition, the repository setting that holds outside contributors' workflows for approval (`on` sets it), a label made for one run, and a job-started hook on the Mac each refuse the rest.
 
@@ -58,7 +58,9 @@ mac-runner off --now    # stop the running one and run it again on GitHub
 
 **An outbound firewall** (LuLu, Little Snitch) asks about the runner's programs the first time, and again after a runner update: `Runner.Listener`, `Runner.Worker`, and the `node` under `~/.mac-runner/work/job/`. Until they are allowed the runner cannot connect; it then stops offering the Mac and `status` says why. Jobs go to GitHub meanwhile.
 
-**This is not a sandbox.** A job runs as you. It gets a throwaway home folder and no token of yours in its environment, but it can read what your account can read. Lend the Mac only to repositories whose code and dependencies you trust.
+**Jobs already sent here** are run again on GitHub when you turn it off, or when the Mac has been unfit for five minutes. A Mac that is asleep cannot do that: a job claimed just before the lid closed waits until the Mac wakes.
+
+**This is not a sandbox.** A job runs as you, and can change `~/.mac-runner`. It gets a throwaway home folder and no token of yours in its environment, but it can read what your account can read. Lend the Mac only to repositories whose code and dependencies you trust.
 
 Files and the log are in `~/.mac-runner/`. The runner is the official `actions/runner` release, checksum verified.
 

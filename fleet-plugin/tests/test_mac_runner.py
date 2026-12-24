@@ -2,8 +2,10 @@
 import io
 import re
 import sys
+import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,15 +64,46 @@ class WhoReachesTheMac(unittest.TestCase):
         self.assertTrue(m.hook_refusal(env, EXPECT, fork))
 
 
+    # MEASURES (function): a refused job runs none of its steps, not even `if: always()` ones
+    # IF RED (3): stop the release; a refused job's steps would still run on the Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        os.killpg(os.getpgrp(), signal.SIGKILL)` -> `        pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_a_refusal_stops_the_runner(self):
+        with mock.patch.object(m.os, "killpg") as kill, mock.patch.object(m, "EXPECT", Path("/nonexistent")), \
+                redirect_stdout(io.StringIO()):
+            m.hook()
+        self.assertTrue(kill.called)
+
+
+class NothingIsLeftWaiting(unittest.TestCase):
+    # MEASURES (function): a job routed to the Mac that it will not serve is run again on GitHub
+    # IF RED (2): hold; a job would sit queued for a day
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `            send_to_github(github, repo, int(run_id))` -> `            pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_a_queued_job_is_sent_to_github(self):
+        def github(method, path, body=None, missing=None):
+            if "/jobs" in path:
+                return {"jobs": [{"status": "queued", "labels": ["hsmac-7-1"]}]}
+            return {"status": "in_progress"}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(m, "CLAIMED", Path(d) / "c.json"), \
+                mock.patch.object(m, "send_to_github") as send:
+            m.write_json(m.CLAIMED, {"7": REPO})
+            m.sweep(github)
+        send.assert_called_once_with(github, REPO, 7)
+
+
 class WhatAJobMayDo(unittest.TestCase):
     # MEASURES (function): no simulator, test run, keychain command, or sudo happens on the owner's Mac
     # IF RED (3): stop the release; the Mac could be taken over by a simulator or lose a keychain
-    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        if "simulator" in text:` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        if "simulator" in text or ` -> `        if False and `
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_refused_commands(self):
         for tool, args in (("xcodebuild", ["build", "-destination", "generic/platform=iOS Simulator"]),
                            ("xcodebuild", ["test", "-destination", "platform=macOS"]),
                            ("xcrun", ["simctl", "list"]), ("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-path"]),
+                           ("xcrun", ["xcodebuild", "test"]), ("open", ["-a", "Simulator"]), ("brew", ["upgrade"]),
+                           ("xcodebuild", ["build", "-destination", "name=iPhone 17"]),
+                           ("xcodebuild", ["-downloadPlatform", "iOS"]),
                            ("security", ["default-keychain"]), ("sudo", ["true"])):
             with redirect_stderr(io.StringIO()):
                 self.assertEqual(m.shim(tool, args) if m.command_refusal(tool, args) else 0, 1, (tool, args))

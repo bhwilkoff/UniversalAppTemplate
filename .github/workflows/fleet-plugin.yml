@@ -6,10 +6,12 @@ on:
   push:
     branches: [main]
     paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
-            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml',
+            '.github/workflows/reusable-apple-runner.yml', '.github/workflows/reusable-apple-check.yml']
   pull_request:
     paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
-            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml',
+            '.github/workflows/reusable-apple-runner.yml', '.github/workflows/reusable-apple-check.yml']
   workflow_dispatch:
 
 permissions:

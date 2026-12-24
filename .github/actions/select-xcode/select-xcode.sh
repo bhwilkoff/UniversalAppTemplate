@@ -7,7 +7,7 @@ set -euo pipefail
 apps="${XCODE_APPS_DIR:-/Applications}"   # tests point this at a made-up folder
 XC=""
 # The owner's own Mac (mac-runner): use the Xcode it has, without sudo, and still never a beta.
-if [ "${RUNNER_ENVIRONMENT:-}" = self-hosted ]; then
+if [ -n "${MAC_RUNNER_ROOT:-}" ]; then
   XC="$(cd "$(xcode-select -p)/../.." && pwd -P)"
   case "$(basename "$XC")" in *[Bb]eta*) echo "::error::this Mac's Xcode is a beta"; exit 1 ;; esac
   echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"

@@ -47,6 +47,7 @@ ON = ROOT / "on"                    # present while the Mac is offered
 STOP_NOW = ROOT / "stop-now"
 BLOCKED = ROOT / "blocked"          # why the runner could not connect; nothing is offered while it is here
 CONFIG = ROOT / "config.json"
+CLAIMED = ROOT / "claimed.json"     # runs that were routed here and have not finished
 STATE = ROOT / "state.json"
 EXPECT = ROOT / "expect.json"       # what the one job may be; read by the hook
 LOG = ROOT / "mac-runner.log"
@@ -70,6 +71,7 @@ CLAIM_WAIT = 240                    # a registered runner that gets no job is wi
 CONNECT_WAIT = 90                   # a runner that has not connected by then is being blocked
 JOB_LIMIT = 2 * 60 * 60
 BUILD_JOBS = 2
+UNHEALTHY_WAIT = 300                # then jobs already routed here are sent to GitHub
 
 
 def say(*words):
@@ -134,7 +136,7 @@ class GitHub:
                 return cached[1]
             if error.code == 401:
                 self._token = None
-            if error.code in (404, 422) and missing is not None:
+            if error.code in (404, 409, 422) and missing is not None:
                 return missing
             raise RuntimeError(f"GitHub {method} {path}: {error.code}") from None
 
@@ -180,11 +182,23 @@ def command_refusal(tool, args):
         return "no job on this Mac uses sudo"
     if tool == "security":
         return "no job on this Mac touches a keychain"
-    if tool == "xcrun" and ("simctl" in args or re.search(r"(iphone|appletv|watch|xr)simulator", text)):
-        return "no simulator runs on this Mac"
-    if tool == "xcodebuild":
-        if "simulator" in text:
+    if tool == "open":
+        return "no job opens anything on this Mac"
+    if tool == "brew":
+        return None if args[:1] in (["install"], ["list"], ["info"], ["--version"], ["--prefix"]) else \
+            "a job may not change the software here"
+    if tool == "xcrun":
+        if "simctl" in args or "simulator" in text:
             return "no simulator runs on this Mac"
+        for at, word in enumerate(args):
+            if os.path.basename(word) == "xcodebuild":
+                return command_refusal("xcodebuild", args[at + 1:])
+    if tool == "xcodebuild":
+        destinations = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "-destination"]
+        if "simulator" in text or "-downloadPlatform" in args or "-downloadAllPlatforms" in args:
+            return "no simulator runs on this Mac"
+        if any(not (d.startswith("generic/") or d == "platform=macOS") for d in destinations):
+            return "only a generic or macOS destination: a named device can be a simulator"
         if "test" in args or "test-without-building" in args:
             return "tests open the app on this Mac: run them on GitHub"
     return None
@@ -192,8 +206,7 @@ def command_refusal(tool, args):
 
 def limited(args):
     """xcodebuild's arguments with its parallelism capped."""
-    info = {"-version", "-showsdks", "-list", "-showBuildSettings", "-downloadComponent", "-downloadPlatform",
-            "-showdestinations"}
+    info = {"-version", "-showsdks", "-list", "-showBuildSettings", "-downloadComponent", "-showdestinations"}
     if info.intersection(args) or "-jobs" in args:
         return list(args)
     return list(args) + ["-jobs", str(BUILD_JOBS)]
@@ -247,14 +260,22 @@ def shim(tool, args):
         print(f"::error::mac-runner refused `{tool}`: {why}", file=sys.stderr)
         return 1
     real = "/usr/bin/" + tool
-    os.execv(real, [real, *(limited(args) if tool == "xcodebuild" else args)])
+    if tool == "xcodebuild":
+        args = limited(args)
+    for at, word in enumerate(args):
+        if tool == "xcrun" and os.path.basename(word) == "xcodebuild":
+            args = args[:at + 1] + limited(args[at + 1:])
+            break
+    os.execv(real, [real, *args])
 
 
 def hook():
     event = read_json(os.environ.get("GITHUB_EVENT_PATH", ""), {})
     why = hook_refusal(os.environ, read_json(EXPECT, None), event)
     if why:
-        print(f"::error::mac-runner refused this job: {why}")
+        # A failed hook still lets `if: always()` steps run, so the runner itself is stopped.
+        print(f"::error::mac-runner refused this job: {why}", flush=True)
+        os.killpg(os.getpgrp(), signal.SIGKILL)
         return 1
     print("mac-runner: this job is the one it expected")
     return 0
@@ -264,7 +285,7 @@ def write_shims():
     python = sys.executable
     SHIMS.mkdir(parents=True, exist_ok=True)
     me = BIN / "mac_runner.py"
-    for tool in ("xcodebuild", "xcrun", "brew", "security", "sudo"):
+    for tool in ("xcodebuild", "xcrun", "brew", "security", "sudo", "open"):
         path = SHIMS / tool
         path.write_text(f'#!/bin/sh\nexec "{python}" -I "{me}" shim {tool} "$@"\n')
         path.chmod(0o755)
@@ -298,37 +319,34 @@ def checksum_of(release, name):
     return asset["browser_download_url"], values.pop()
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
+
+
 def install_runner(github):
-    """The current official actions/runner, checksum verified. Returns its folder."""
+    """The current official actions/runner archive. It is checked against GitHub's published
+    checksum every time, and each job runs a fresh copy unpacked from it."""
     release = github("GET", "/repos/actions/runner/releases/latest")
     version = release["tag_name"].lstrip("v")
-    folder = ROOT / f"runner-{version}"
-    if (folder / "run.sh").exists():
-        return folder
     name = f"actions-runner-osx-arm64-{version}.tar.gz"
     url, expected = checksum_of(release, name)
+    archive = ROOT / name
+    if digest(archive) == expected:
+        return archive
     if not url.startswith("https://github.com/actions/runner/releases/download/"):
         raise RuntimeError("unexpected download address; not installing")
     ROOT.mkdir(parents=True, exist_ok=True)
-    archive = ROOT / name
     say("downloading", name)
     with urllib.request.urlopen(url, timeout=60) as response, open(archive, "wb") as out:
         shutil.copyfileobj(response, out)
-    actual = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if actual != expected:
+    if digest(archive) != expected:
         archive.unlink()
         raise RuntimeError(f"checksum mismatch for {name}; deleted")
-    part = ROOT / f"runner-{version}.part"
-    shutil.rmtree(part, ignore_errors=True)
-    with tarfile.open(archive) as tar:
-        tar.extractall(part, filter="tar")
-    part.rename(folder)
-    archive.unlink()
-    for old in ROOT.glob("runner-*"):
-        if old != folder:
-            shutil.rmtree(old, ignore_errors=True)
+    for old in ROOT.glob("actions-runner-*"):
+        if old != archive:
+            old.unlink()
     say("installed runner", version, "sha256 verified")
-    return folder
+    return archive
 
 
 def eligible_repositories(github, owner):
@@ -430,7 +448,9 @@ def job_environment():
     return {"HOME": str(JOB_HOME), "USER": os.environ.get("USER", ""), "LOGNAME": os.environ.get("USER", ""),
             "PATH": f"{SHIMS}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "LANG": "en_US.UTF-8", "SHELL": "/bin/bash", "TMPDIR": os.environ.get("TMPDIR", "/tmp"),
-            "HOMEBREW_NO_AUTO_UPDATE": "1", "MAC_RUNNER_ROOT": str(ROOT)}
+            "HOMEBREW_NO_AUTO_UPDATE": "1",
+            # no credential helper: git in a job never asks the keychain
+            "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": "", "MAC_RUNNER_ROOT": str(ROOT)}
 
 
 def stop_group(process):
@@ -447,13 +467,15 @@ def stop_group(process):
             pass
 
 
-def serve(github, owner, repo, info, label, asked, folder):
+def serve(github, owner, repo, info, label, asked, archive):
     """Register a runner for one job, answer the router, and wait for the job to end."""
     shutil.rmtree(ROOT / "work", ignore_errors=True)
-    JOB.parent.mkdir(parents=True)
-    subprocess.run(["cp", "-cR", str(folder), str(JOB)], check=True)
+    JOB.mkdir(parents=True)
+    with tarfile.open(archive) as tar:
+        tar.extractall(JOB, filter="tar")
     (JOB / ".env").write_text(f"ACTIONS_RUNNER_HOOK_JOB_STARTED={BIN / 'job-started.sh'}\n")
     write_json(EXPECT, {"repo": repo, "run_id": info["id"], "owner": owner})
+    write_json(CLAIMED, {**read_json(CLAIMED, {}), str(info["id"]): repo})
     jit = github("POST", f"/repos/{repo}/actions/runners/generate-jitconfig",
                  {"name": PREFIX + secrets.token_hex(4), "runner_group_id": 1, "labels": [label], "work_folder": "_work"})
     runner_id = jit["runner"]["id"]
@@ -507,12 +529,15 @@ def serve(github, owner, repo, info, label, asked, folder):
     finally:
         if process:
             stop_group(process)
-        github("DELETE", f"/repos/{repo}/actions/runners/{runner_id}", missing={})
-        github("DELETE", f"/repos/{repo}/git/refs/{ref}", missing={})
+        for path in (f"/repos/{repo}/actions/runners/{runner_id}", f"/repos/{repo}/git/refs/{ref}"):
+            try:
+                github("DELETE", path, missing={})
+            except (RuntimeError, OSError) as error:       # offline: the folder still goes
+                say("could not remove", path, error)
         EXPECT.unlink(missing_ok=True)
         shutil.rmtree(ROOT / "work", ignore_errors=True)
         write_json(STATE, {"pid": os.getpid(), "phase": "idle"})
-    if interrupted and ran:
+    if interrupted:
         send_to_github(github, repo, info["id"])
     return ran
 
@@ -521,6 +546,9 @@ def send_to_github(github, repo, run_id):
     """Cancel the run and run all of it again. With no heartbeat variable, the router
     now chooses GitHub's Macs."""
     path = f"/repos/{repo}/actions/runs/{run_id}"
+    github.cache.pop(path, None)
+    if github("GET", path).get("conclusion") == "success":
+        return
     withdraw(github, [repo])
     github("POST", path + "/cancel", missing={})
     for _ in range(40):
@@ -533,6 +561,31 @@ def send_to_github(github, repo, run_id):
         say("sent to GitHub's Macs:", f"https://github.com/{path.removeprefix('/repos/')}")
     except RuntimeError as error:
         say("could not run it again:", error)
+
+
+def sweep(github):
+    """A job routed here that this Mac will not now serve is run again on GitHub. A run is
+    remembered until it finishes, because its build may not be queued yet."""
+    claimed = read_json(CLAIMED, {})
+    for run_id, repo in list(claimed.items()):
+        path = f"/repos/{repo}/actions/runs/{run_id}"
+        if github("GET", path, missing={"status": "completed"}).get("status") != "completed":
+            jobs = github("GET", path + "/jobs?per_page=50")["jobs"]
+            if not any(j["status"] == "queued" and any(n.startswith(PREFIX) for n in j.get("labels", []))
+                       for j in jobs):
+                continue
+            send_to_github(github, repo, int(run_id))
+        del claimed[run_id]
+        write_json(CLAIMED, claimed)
+
+
+def sweep_finished(github):
+    """Forget runs that have ended."""
+    claimed = read_json(CLAIMED, {})
+    left = {i: r for i, r in claimed.items() if github("GET", f"/repos/{r}/actions/runs/{i}",
+            missing={"status": "completed"}).get("status") != "completed"}
+    if left != claimed:
+        write_json(CLAIMED, left)
 
 
 def stranded(github, repos):
@@ -559,22 +612,32 @@ def daemon():
     github, renewed, served, reason = GitHub(), {}, set(), None
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     say("started for", ", ".join(repos))
-    offered = True
+    offered, since = True, None
     tidy_up()
-    while ON.exists():
+    while ON.exists() or read_json(CLAIMED, {}):
         try:
+            if not ON.exists():                      # off: only see that nothing is left waiting
+                withdraw(github, repos)
+                write_json(STATE, {"pid": os.getpid(), "phase": "off, watching a run that was routed here"})
+                sweep(github)
+                time.sleep(POLL)
+                continue
             why = BLOCKED.read_text().strip() if BLOCKED.exists() else unhealthy(measure())
             if why != reason:
                 say("waiting: " + why if why else "ready")
                 reason = why
+            since = (since or time.time()) if why else None
             if why:
+                if BLOCKED.exists() or time.time() - since > UNHEALTHY_WAIT:
+                    sweep(github)
                 if offered:
                     withdraw(github, repos)
                     renewed.clear()
                     offered = False
                 write_json(STATE, {"pid": os.getpid(), "phase": "waiting: " + why})
             else:
-                folder = install_runner(github)
+                archive = install_runner(github)
+                sweep_finished(github)
                 offer(github, repos, renewed)
                 offered = True
                 write_json(STATE, {"pid": os.getpid(), "phase": "idle"})
@@ -592,7 +655,7 @@ def daemon():
                     withdraw(github, repos)          # busy: others go straight to GitHub
                     renewed.clear()
                     offered = False
-                    serve(github, owner, repo, info, label, asked, folder)
+                    serve(github, owner, repo, info, label, asked, archive)
                     break
         except Exception as error:                   # one bad answer never ends the daemon
             say("error:", type(error).__name__, error)
@@ -602,6 +665,9 @@ def daemon():
         withdraw(github, repos)
     finally:
         write_json(STATE, {"phase": "off"})
+        STOP_NOW.unlink(missing_ok=True)
+        if not ON.exists():
+            PLIST.unlink(missing_ok=True)            # nothing starts at the next login
         say("off")
     return 0
 
@@ -671,7 +737,6 @@ def turn_off(args):
     config, state = read_json(CONFIG, {}), read_json(STATE, {})
     repos = config.get("repos", [])
     ON.unlink(missing_ok=True)
-    PLIST.unlink(missing_ok=True)                    # nothing starts at the next login
     if args.now:
         ROOT.mkdir(parents=True, exist_ok=True)
         STOP_NOW.touch()
@@ -689,11 +754,15 @@ def turn_off(args):
         if not alive(read_json(STATE, {})):
             break
         time.sleep(3)
-    if loaded():
-        run("launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}")
+    if alive(read_json(STATE, {})):
+        print("A run routed here is still going; the background program leaves once it is safe.")
+        return 0
+    sweep(github)
+    if not read_json(CLAIMED, {}):
+        PLIST.unlink(missing_ok=True)
+        if loaded():
+            run("launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}")
     withdraw(github, repos)
-    for repo, info in stranded(github, repos):
-        send_to_github(github, repo, info["id"])
     STOP_NOW.unlink(missing_ok=True)
     return 0
 
