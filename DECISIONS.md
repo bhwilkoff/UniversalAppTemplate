@@ -2076,3 +2076,10 @@ Ben, of which parts a cohort session may have: "I don't know why we would have d
 
 **How to apply:** a new kind of part is added to `/plan/` and to `scene-part.js`, `scenes_kind_check`, and `private.scene_config_ok` in the same change; `scene-part.test.mjs` fails when one has a kind the other lacks. The migration is applied by hand after review.
 
+## A leader ends a cohort session (December 23, 2026)
+
+**A cohort leader can end a session from the panel, on its last part or once it is past its time, and can carry on again.** Claude chose this as the recorded open item from the October loop (JOURNEYS.md); the wording and placement wait for Ben's review.
+
+**Why:** without it the session page kept saying the session was on, with Join the call, for 45 minutes after the class had finished.
+
+**How to apply:** `show_state.ended_at` (migration 20261226040000); a move of the part or slide clears it. `CohortLib.sessionEnded` decides whether an end counts. Apply the migration before or after the merge: without the column the button is not offered. The MCP server's "this week" does not read it yet. ADDON-DESIGN.md, "A leader ends the session".

@@ -2054,6 +2054,46 @@
     box.appendChild(said);
     return box;
   }
+  // End the session (ADDON-DESIGN.md, "A leader ends the session"): at the
+  // foot of the leader's card, asked once more; once ended, every panel says
+  // so (a learner's in its own line, above its footer and the session page's
+  // link). Words by Claude, awaiting Ben's review.
+  function sessionOver() { return !!(shared() && lib.sessionEnded(S.session, S.run.state())); }
+  function drawEnd(part, ended, at, count, roomsRun) {
+    var pane = S.teaching && (S.pc ? S.pc.part : S.frame.pane('now'));
+    if (!pane) return;
+    var begins = Date.parse(S.session.starts_at), minutes = S.cohort.session_minutes || 60;
+    var row = PK.endRow({ teaching: true, known: !!(shared() && S.run.canEnd()), ended: ended, started: begun(part),
+      early: Date.now() < begins - 10 * 60000, over: Date.now() > begins + minutes * 60000, at: at, count: count, rooms: roomsRun });
+    if (!S.endBox) { if (!row) return; S.endBox = el('section', 'p2-group p2-end'); S.endKey = ''; }
+    // At the foot, without moving a control someone is using.
+    if (S.endBox.parentNode !== pane || (S.endBox.nextSibling && !S.endBox.contains(document.activeElement))) pane.appendChild(S.endBox);
+    S.endBox.hidden = !row;
+    var key = row ? row + '|' + (part ? part.key : '') : '';
+    if (key === S.endKey) return;
+    S.endKey = key;
+    fillEnd(row, false);
+  }
+  function fillEnd(row, asked) {
+    var box = S.endBox, said = el('p', 'small'); said.setAttribute('role', 'status');
+    box.replaceChildren();
+    if (!row) return;
+    // A control drawn in answer to a press ignores a second press that lands
+    // with it (Controls in the panel, rule 14).
+    function press(go) { return function () { if (Date.now() - (S.endPressed || 0) < 700) return; S.endPressed = Date.now(); go(); }; }
+    function write(on) { S.run.end(on).then(function (problem) { if (problem) said.textContent = 'Not saved: ' + problem; }); }
+    if (row === 'ended') {
+      box.appendChild(el('p', 'small', 'The session has ended.'));
+      box.appendChild(el('div', 'actions')).appendChild(button('Carry on', 'text', press(function () { write(false); })));
+    } else {
+      box.appendChild(button(asked ? 'Yes, end it' : 'End the session', 'outline', press(function () {
+        if (!asked) return fillEnd(row, true);
+        write(true);
+      })));
+      if (asked) box.appendChild(el('p', 'small', 'The session page will read Finished. Moving to another part starts it again.'));
+    }
+    box.appendChild(said);
+  }
   function drawFrameNow(left) {
     var part = partNow(), st = S.signals && S.signals.state ? S.signals.state() || {} : {};
     var chips = [];
@@ -2083,18 +2123,21 @@
       clockText = '+' + window.LiveLib.clock(endedAt ? Math.max(0, (Date.now() - endedAt) / 1000) : 0);
       clockOver = true; clockLabel = 'Over this part’s time';
     } else if (S.teaching && left != null) clockText = window.LiveLib.clock(left);
+    var ended = sessionOver();
+    if (ended) { clockText = ''; clockOver = false; clockLabel = null; if (S.teaching) chips.push({ text: 'Ended', on: true }); }
     S.frame.draw({
       title: part ? part.name : lib.sessionTitle(S.session, S.cohort),
       // A leader's frame says "3 of 7" beside the stage's words (One card, one
       // button); a learner's panel keeps its own words.
       step: S.teaching ? PK.stepWords(part ? at : -1, list.length) : part && at >= 0 ? 'Part ' + (at + 1) + ' of ' + list.length : list.length ? 'Not started yet, ' + (list.length === 1 ? '1 part' : list.length + ' parts') : '',
       time: clockText, over: clockOver, clockLabel: clockLabel,
-      nudge: !!(S.teaching && left && !roomsRun), chips: chips, next: barNext() || undefined, canBack: !!part
+      nudge: !!(S.teaching && left && !roomsRun && !ended), chips: chips, next: barNext() || undefined, canBack: !!part
     });
     var first = (S.list || [])[0];
-    var what = S.teaching ? '' : A.learnerWhat(part, first);
+    var what = S.teaching ? '' : ended ? 'The session has ended.' : A.learnerWhat(part, first);
     if (S.nowWhat.textContent !== what) S.nowWhat.textContent = what;
     S.nowWhat.hidden = !what;
+    drawEnd(part, ended, at, list.length, roomsRun);
     if (!S.teaching) drawLearnerHead(part); else if (!S.pc) { drawNextPreview(part); drawLearnerGlance(part); }
     if (S.teaching) {
       var noteOf = part || first;

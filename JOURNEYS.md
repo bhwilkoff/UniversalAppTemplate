@@ -605,7 +605,8 @@ with what it found.
       Finished and took away the learners' panel while the leader was
       still moving through the plan (it now stays on while the show moved
       in the last 45 minutes). Open: there is no End the session button;
-      the page turns Finished 45 minutes after the last move.
+      the page turns Finished 45 minutes after the last move. (Built
+      December 23, 2026: ADDON-DESIGN.md, "A leader ends the session".)
 - [x] The panel outside Meet at phone width and in light mode. Seen at
       375px (a same-site frame, which now counts as outside Meet) and in
       light mode. Fixed: the panel ignored the theme a person chose on the

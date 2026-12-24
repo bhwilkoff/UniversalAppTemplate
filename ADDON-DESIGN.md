@@ -1108,3 +1108,15 @@ not Meet's side panel plus a main stage everyone shares.
    browser, the session opens); Show my Drive sessions lists the rest. The
    planning page's Run in Zoom starts the meeting and opens the app; sending a
    session to a meeting already open by typing a code sits under a disclosure.
+
+## A leader ends the session (December 23, 2026)
+
+The session page read Finished only 45 minutes after the last move (JOURNEYS.md, the October loop, recorded as open). A cohort leader can now say it is over.
+
+1. **Where.** *End the session*, outlined, at the foot of the leader's Session card, on the last part, or on any part once the session is past its time. Not before the session, not while breakout rooms run, and never in the bar: the bar's Next reads Last part, and a second press there must not end a class. An open room keeps its own End the session.
+2. **Asked once more.** The same place reads *Yes, end it*, with one line under it: *The session page will read Finished. Moving to another part starts it again.*
+3. **What it does.** `show_state.ended_at`, set from the database's time. The session page reads Finished and drops Join the call, the cohort page moves on to the next session, the panel's clock stops and reads *Ended*, and a learner's panel says *The session has ended.* It does not close the call, the main stage, or an open question.
+4. **Taken back.** *Carry on*, or any move to another part or slide.
+5. **A rehearsal does not count.** An end from more than ten minutes before the start is ignored.
+
+*Check: `tools/test/end-session.test.mjs`, `supabase/tests/test_policies.py`.*

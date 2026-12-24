@@ -99,6 +99,10 @@
     // A start time in the past resumes a stopped clock where it was.
     function clock(on, startedAt) { return write({ scene_started_at: on ? (startedAt || new Date()).toISOString() : null }); }
     function pin(onStage) { return write(K.stageChange(onStage)); }
+    // The leader ends the session, or takes that back; moving the show also
+    // takes it back (the database does that). canEnd: the row can record it.
+    function end(on) { return write({ ended_at: on ? new Date().toISOString() : null }); }
+    function canEnd() { return !!show && 'ended_at' in show; }
 
     // A scene's words, changed in the moment: checked as the class
     // builder checks them (ShowLib.problem), then saved, so every view
@@ -145,7 +149,7 @@
     api.slide = slide;
     api.own = function () { return rows.length > 0; };
     api.canOwn = function () { return o.teaching && ownTable && !rows.length && !!SL; };
-    api.go = go; api.step = step; api.clock = clock; api.pin = pin; api.save = save; api.startOwn = startOwn;
+    api.go = go; api.step = step; api.clock = clock; api.pin = pin; api.end = end; api.canEnd = canEnd; api.save = save; api.startOwn = startOwn;
     api.reload = load;
     api.ready = load().then(function () { listen(); return api; });
     return api;

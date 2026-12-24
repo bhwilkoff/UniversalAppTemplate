@@ -3,18 +3,30 @@
   // The week the cohort is in: the most recent session that has started,
   // or the first one if none has. "next" is the first session still to
   // come (a session counts as still to come until it has ended).
+  // A session a leader ended carries ended (sessionEnded, below) and is no
+  // longer still to come, whatever its hour says.
   function currentAndNext(sessions, now, minutes) {
     var sorted = sessions.filter(function (s) { return s.starts_at; })
       .slice().sort(function (a, b) { return a.starts_at.localeCompare(b.starts_at); });
     var length = (minutes || 60) * 60000;
     var t = now.getTime();
     var started = sorted.filter(function (s) { return Date.parse(s.starts_at) <= t; });
-    var upcoming = sorted.filter(function (s) { return Date.parse(s.starts_at) + length > t; });
+    var upcoming = sorted.filter(function (s) { return !s.ended && Date.parse(s.starts_at) + length > t; });
     return {
       current: started.length ? started[started.length - 1] : (sorted[0] || null),
       next: upcoming[0] || null,
       live: !!(upcoming[0] && Date.parse(upcoming[0].starts_at) <= t)
     };
+  }
+
+  // A leader ended this session (show_state ended_at). An end from before the
+  // session's ten minutes of arriving does not count, so a session run ahead
+  // of its day, or moved later, is still to come.
+  function sessionEnded(session, state) {
+    var at = Date.parse(state && state.ended_at);
+    if (!isFinite(at)) return false;
+    var begins = Date.parse(session && session.starts_at);
+    return !isFinite(begins) || at >= begins - 10 * 60000;
   }
 
   // A commit as a person reads it: the first line of its message, cut to
@@ -389,7 +401,7 @@
     welcome: welcome, blocks: blocks, sessionName: sessionName, sessionTitle: sessionTitle, sessionUrl: sessionUrl,
     setupSteps: setupSteps, isReady: isReady, notReadyFacts: notReadyFacts, readinessWindow: readinessWindow, readinessFor: readinessFor, LISTING: LISTING, agenda: agenda, partNow: partNow, stagesForWeek: stagesForWeek, stagesShownAt: stagesShownAt, stageFile: stageFile,
     readyBar: readyBar, readinessText: readinessText, seenText: seenText, canConfirm: canConfirm, partnersOf: partnersOf,
-    whenState: whenState, joinFilled: joinFilled, currentAndNext: currentAndNext, commitLine: commitLine, ago: ago, repoPath: repoPath, PARTS: PARTS
+    whenState: whenState, joinFilled: joinFilled, currentAndNext: currentAndNext, sessionEnded: sessionEnded, commitLine: commitLine, ago: ago, repoPath: repoPath, PARTS: PARTS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;
   else root.CohortLib = lib;

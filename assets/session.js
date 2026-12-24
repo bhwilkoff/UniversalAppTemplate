@@ -77,21 +77,25 @@
           // its hour (found in the loop's live test: running over, the page
           // said Finished and took away Join the call).
           var ends = session.starts_at ? Date.parse(session.starts_at) + cohort.session_minutes * 60000 : null;
-          if (live || ends == null || ends > Date.now() || ends < Date.now() - 3 * 3600000) return draw(cohort, sessions, session, live, leading);
-          return db.from('show_state').select('current_scene, updated_at').eq('session_id', session.id).maybeSingle().then(function (st) {
+          // A leader who ended it has the last word, before its hour is out
+          // or after.
+          var begun = session.starts_at && Date.parse(session.starts_at) - 10 * 60000 <= Date.now();
+          if (ends != null && (!begun || ends < Date.now() - 3 * 3600000)) return draw(cohort, sessions, session, live, leading);
+          return db.from('show_state').select('*').eq('session_id', session.id).maybeSingle().then(function (st) {
             var row = st && st.data;
-            var running = !!(row && row.current_scene && Date.parse(row.updated_at) > Date.now() - 45 * 60000);
-            draw(cohort, sessions, session, running, leading);
-          }, function () { draw(cohort, sessions, session, false, leading); });
+            if (lib.sessionEnded(session, row)) return draw(cohort, sessions, session, false, leading, true);
+            var running = ends != null && ends < Date.now() && !!(row && row.current_scene && Date.parse(row.updated_at) > Date.now() - 45 * 60000);
+            draw(cohort, sessions, session, live || running, leading);
+          }, function () { draw(cohort, sessions, session, live, leading); });
         });
       });
     }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
   }
 
-  function draw(cohort, sessions, session, live, leading) {
+  function draw(cohort, sessions, session, live, leading, ended) {
     K.cohort = cohort;
     var ends = session.starts_at ? Date.parse(session.starts_at) + cohort.session_minutes * 60000 : null;
-    var finished = !live && ends != null && ends < Date.now();
+    var finished = !!ended || (!live && ends != null && ends < Date.now());
     document.title = lib.sessionTitle(session, cohort) + ', ' + cohort.title + ' | Human Shaped';
     $('[data-title]').textContent = lib.sessionTitle(session, cohort);
 

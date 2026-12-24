@@ -2437,6 +2437,24 @@ def main():
     check("a teacher's agent cannot start a show", not attempt(ben_agent, start, (ro1, roc, "arrive")))
     check("a teacher's agent cannot end the show",
           attempt(ben_agent, "delete from public.show_state where session_id = %s returning session_id", (r1,)) and last_rows == [])
+    # Ending the session (migration 20261226040000).
+    ben = as_user("ben")
+    ended = "update public.show_state set ended_at = '2000-01-01' where session_id = %s returning ended_at > now() - interval '1 minute'"
+    check("a teacher ends the session, at the database's own time, not the one the page sends",
+          attempt(ben, ended, (r1,)) and last_rows == [(True,)])
+    check("a clock or a pin leaves it ended",
+          attempt(ben, "update public.show_state set scene_started_at = now(), stage = 'welcome' where session_id = %s returning ended_at is not null", (r1,)) and last_rows == [(True,)])
+    check("moving the show starts it again",
+          attempt(ben, "update public.show_state set current_scene = 'check' where session_id = %s returning ended_at", (r1,)) and last_rows == [(None,)])
+    attempt(ben, ended, (r1,))
+    check("so does moving a slide",
+          attempt(ben, "update public.show_state set slide = slide + 1 where session_id = %s returning ended_at", (r1,)) and last_rows == [(None,)])
+    attempt(ben, ended, (r1,))
+    check("a teacher takes the end back",
+          attempt(ben, "update public.show_state set ended_at = null where session_id = %s returning ended_at", (r1,)) and last_rows == [(None,)])
+    bea = as_user("bea")
+    check("a learner cannot end the session",
+          attempt(bea, "update public.show_state set ended_at = now() where session_id = %s returning session_id", (r1,)) and last_rows == [])
     ben = as_user("ben")
     attempt(ben, start, (ro1, roc, "arrive"))
     ben.execute("update public.cohorts set status = 'finished' where id = %s", (rc,))

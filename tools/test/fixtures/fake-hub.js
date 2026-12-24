@@ -35,7 +35,7 @@
   T.scene_notes.push({ cohort_id: CID, scene_id: 'sc-2', body: 'Ask it, wait for most answers, then reveal them.' });
   T.scene_notes.push({ cohort_id: CID, scene_id: 'sc-6', body: 'Send everyone to rooms of three, then visit each room once.' });
   var at = { slides: 'sc-1', question: 'sc-2', writing: 'sc-3', showing: 'sc-4', board: 'sc-5', rooms: 'sc-6' }[scene];
-  if (at) T.show_state.push({ session_id: SID, cohort_id: CID, current_scene: at, slide: 1, scene_started_at: new Date(Date.now() - 60000).toISOString(), clock_started_at: new Date(Date.now() - 60000).toISOString(), updated_at: NOW });
+  if (at) T.show_state.push({ session_id: SID, cohort_id: CID, current_scene: at, slide: 1, ended_at: null, scene_started_at: new Date(Date.now() - 60000).toISOString(), clock_started_at: new Date(Date.now() - 60000).toISOString(), updated_at: NOW });
   if (scene === 'question') {
     T.live_checks.push({ id: 'k-1', cohort_id: CID, session_id: SID, state: 'open', show_tally: false, prompt: 'Who would you build for?', choices: ['A friend', 'A classmate', 'Someone in my family'], created_at: NOW, created_by: ME.id });
     ['u-0', 'u-1', 'u-2', 'u-3'].forEach(function (u, i) { T.live_answers.push({ id: 'a-' + i, check_id: 'k-1', cohort_id: CID, user_id: u, choice: i % 2, body: null, created_at: NOW, updated_at: NOW }); });
