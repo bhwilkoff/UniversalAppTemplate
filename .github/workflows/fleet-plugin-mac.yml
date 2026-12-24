@@ -13,7 +13,6 @@ on:
       - 'fleet-plugin/agents/**'
       - 'fleet-plugin/tests/*.py'
       - '.github/workflows/fleet-plugin-mac.yml'
-      - '.github/workflows/reusable-apple-runner.yml'
       - '.github/workflows/reusable-apple-once.yml'
       - 'tools/apple_once.py'
   pull_request:
@@ -33,16 +32,14 @@ concurrency:
 jobs:
   # What a session leaves running is read differently on macOS. The tests use a made-up machine;
   # ci_real_stop.py signals only processes it started, on a runner that is thrown away.
-  runner:
-    uses: ./.github/workflows/reusable-apple-runner.yml
-
   once:
     uses: ./.github/workflows/reusable-apple-once.yml
 
   leftovers-on-macos:
-    needs: [runner, once]
-    if: ${{ !cancelled() && needs.runner.result == 'success' && needs.once.outputs.build != 'false' }}
-    runs-on: ${{ needs.runner.outputs.label }}
+    needs: once
+    if: ${{ !cancelled() && needs.once.outputs.build != 'false' }}
+    # Any current Mac: nothing here builds, so it does not wait for the newest Xcode's runners.
+    runs-on: macos-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
