@@ -83,6 +83,13 @@ GitHub starts `workflow_run` again when a re-run made with the default token end
 Watch, `verify-playback-strict` into `faststart-remux`), so each try follows the last without a
 watcher. When it gives up, the sweep run fails once and names the run.
 
+After the sweep, each caller runs `reusable-failure-issue.yml` as a second job
+(`tools/report_failures.py`, read from the template too). It keeps one issue, "CI: a run is
+failing": a run is listed when a step of ours failed, or when GitHub failed to start it twice. It
+is its own file because it needs `issues: write`; adding that to the sweep would have broken
+every caller that does not grant it. `reusable-workflow-health.yml` likewise falls back to the
+template's auditor in an app that has no copy.
+
 ## Survey (origin default branches; "differs" = no copy in the template's git history)
 
 | Workflow | Template | Ear Drama | CentMemo | Tidbits Trivia | Archive Watch | Bsky Dreams |

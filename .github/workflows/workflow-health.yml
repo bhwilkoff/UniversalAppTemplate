@@ -1,10 +1,9 @@
 name: Workflow health
 
-# DORMANT BY DEFAULT: uncomment the schedule once this repo has scheduled
-# workflows of its own to guard (docs/CI-FLEET.md).
+# Daily in every app (docs/CI-FLEET.md).
 on:
-  # schedule:
-  # - cron: '13 7 * * *'      # daily, off the hour so it does not pile onto :00
+  schedule:
+    - cron: '13 7 * * *'      # daily, off the hour so it does not pile onto :00
   workflow_dispatch:
     inputs:
       lookback_hours:

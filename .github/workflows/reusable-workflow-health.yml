@@ -43,6 +43,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      # An app keeps its own copy of the auditor if it has one. One without gets the template's.
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ job.workflow_repository }}   # the same commit as this file
+          ref: ${{ job.workflow_sha }}
+          path: .auditor
+          sparse-checkout: tools
+      - name: Where the auditor is
+        run: |
+          if [ -f tools/audit_workflow_health.py ]; then dir=tools; else dir=.auditor/tools; fi
+          echo "AUDIT_TOOLS=$dir" >> "$GITHUB_ENV"
+          echo "REPO_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -59,7 +71,7 @@ jobs:
           # The auditor exits 0 whenever it ran; a non-zero rc is its OWN
           # mechanics (gh unreachable) and must not skip the summary below.
           set +e
-          python3 tools/audit_workflow_health.py | tee health.log
+          python3 "$AUDIT_TOOLS/audit_workflow_health.py" | tee health.log
           echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
           {
             echo '## Workflow health'
@@ -75,7 +87,7 @@ jobs:
       - name: Check every split workflow is fully gated
         run: |
           set +e
-          python3 tools/check_workflow_gates.py > gates.log 2>&1
+          python3 "$AUDIT_TOOLS/check_workflow_gates.py" > gates.log 2>&1
           rc=$?
           cat gates.log
           {
@@ -108,4 +120,4 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/report_workflow_health.py --summary "$GITHUB_STEP_SUMMARY"
+        run: python3 "$AUDIT_TOOLS/report_workflow_health.py" --summary "$GITHUB_STEP_SUMMARY"

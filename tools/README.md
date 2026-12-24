@@ -109,6 +109,7 @@ The runbooks are `docs/CLOUD-SUBMISSION.md` (build, sign, upload) and
 | `report_workflow_health.py` | Carries the auditor's findings to one GitHub issue that closes itself when they clear. |
 | `check_workflow_gates.py` | Static checks on every workflow: gated writers, a token wherever `gh` runs, reporters that cannot fail. |
 | `retry_infra_failures.py` | Re-runs workflows that GitHub's runners never actually started. |
+| `report_failures.py` | Keeps one GitHub issue listing the runs that are failing now, and closes it when none is. |
 | `gh_retry.sh`, `gh_dispatch.sh` | Retry a `gh` command or a workflow dispatch through GitHub's brief outages. |
 | `sqlite_publish_guard.py` | Refuses to publish a shared database that lost rows. |
 | `catalog_delta.py` | Makes a data-mutating tool safe to run without holding a lock. |

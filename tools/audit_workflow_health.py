@@ -53,7 +53,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
-_REPO_DIR = pathlib.Path(__file__).resolve().parents[1]
+# REPO_DIR: set when this runs from the template's copy, beside an app that has none.
+_REPO_DIR = pathlib.Path(os.environ.get("REPO_DIR") or pathlib.Path(__file__).resolve().parents[1])
 WORKFLOWS_DIR = _REPO_DIR / ".github" / "workflows"
 # Workflows whose runs print no yield line: they build, deploy, submit or sweep. A GREEN run of one of these says
 # nothing about what it did, so the SILENT / BROKEN / DRAINED analysis is

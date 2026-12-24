@@ -966,3 +966,20 @@ changes after one day on his.
 
 **Who was in the room, who gains, who pays:** the owner decided; people who copy the template
 gain the whole fleet and a day's buffer; the owner's fleet takes each change first.
+
+## 068 - A failing run is one GitHub issue, not an email each time
+
+**Decision**: after every retry sweep, `tools/report_failures.py` keeps one issue per repository
+listing the runs that are failing now. A run is listed when a step of ours failed, or GitHub did
+not start it twice. A branch with no open pull request is left out. Workflow health runs daily in
+the template and every app, and keeps its own issue for the failures that show green.
+
+**Why**: the owner, December 24, 2026, asked for the fleet tooling to keep improving until it
+works as planned. A count that day found most failure email came from runs where GitHub never
+supplied a Mac.
+
+**How to apply**: a new app's retry caller has both jobs. Turning failure email off is the
+owner's own setting.
+
+**Who was in the room, who gains, who pays:** the owner asked; he gains a quiet inbox and one
+list per app; he gives up instant notice of a failure.
