@@ -78,13 +78,14 @@ class Readings(unittest.TestCase):
         raw["health"]["playCrashes"] = [{"type": "CRASH", "cause": "java.lang.IllegalStateException: no user pat@mail.test", "users": 3, "lastSeen": "2026-06-20T00:00:00Z",
                                          "url": "https://play.google.com/console/u/0/developers/777"}]
         raw["sources"]["search_console"] = {"ok": True}
-        raw["health"]["searchConsole"] = {"through": "2026-06-27", "pages": [{"key": "https://a.test/?q=pat%40mail.test", "clicks": 9}, {"key": "https://a.test/films", "clicks": 9}]}
+        raw["health"]["searchConsole"] = {"through": "2026-06-27", "pages": [{"key": "https://a.test/?q=pat%40mail.test", "clicks": 9}, {"key": "https://a.test/films", "clicks": 9}],
+                                           "queries": [{"key": "+44 7911 123456", "clicks": 9}]}
         _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
         text = "".join(files.values())
         self.assertIn("https://a.test/films", text)
         self.assertIn("It stopped.", text)
         self.assertIn("https://forum.test/t/1", text)
-        for private in ("Pat Q", "Pixel 99", "NZL", "console", "777", "mail.test", "555", "07911", "patq", "Sam Poster", "robot"):
+        for private in ("Pat Q", "Pixel 99", "NZL", "console", "777", "mail.test", "555", "7911", "patq", "Sam Poster", "robot"):
             self.assertNotIn(private, text)
 
     # MEASURES (feature): a split never singles out a handful of people, and still adds up
@@ -107,7 +108,7 @@ class Readings(unittest.TestCase):
 
     # MEASURES (function): a figure that is not a number is left out, so the page can still be read
     # IF RED (3): stop the release; one NaN makes the whole data file unreadable in a browser
-    # SEEN RED: fleet-plugin/kit/tools/readings.py: ` and math.isfinite(v) else None` -> ` else None`
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: ` and abs(v) < 1e15 else None` -> ` else None`
     def test_not_a_number_is_not_kept(self):
         self.assertIsNone(readings.num(float("nan")))
         got = downloads(reading(days("2026-06-01", [5, float("nan"), 7])))

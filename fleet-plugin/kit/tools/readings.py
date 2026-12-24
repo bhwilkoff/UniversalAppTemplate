@@ -21,7 +21,6 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
-import math
 import re
 import urllib.parse
 from pathlib import Path
@@ -77,7 +76,7 @@ SERIES = [
     {"id": "play-crashes", "name": "Android crashes", "group": "stability", "kind": "sum", "path": "health.playDaily.crashes",
      "field": "crashes", "reader": "play_daily_exports", "lag": 5, "sparse": True, "better": "down"},
     {"id": "apple-rating", "name": "App Store rating", "group": "reviews", "kind": "level", "path": "history",
-     "field": "appleRating", "lag": 2, "snapshot": True, "digits": 1},
+     "field": "appleRating", "lag": 2, "snapshot": True, "digits": 1, "positive": True},
     {"id": "play-rating", "name": "Google Play rating", "group": "reviews", "kind": "level", "path": "health.playDaily.ratings",
      "field": "total", "reader": "play_daily_exports", "lag": 5, "digits": 1, "positive": True},
 ]
@@ -138,7 +137,7 @@ def dig(raw, path: str):
 
 
 def num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e15 else None     # NaN too is not under it
 
 
 def is_day(text) -> bool:
@@ -354,7 +353,7 @@ def cells(entry: dict, all_days: dict, raw: dict | None, state: str, today: dt.d
                 out[m["id"]]["weeks"] = weekly(by_id[m["id"]], all_days)
             if m["id"] == "apple-rating":
                 count = next((num(r.get("count")) for r in rows_of(dig(raw, "ratings")) if r.get("store") == "App Store"), None)
-                if count is not None:
+                if count:
                     out[m["id"]]["count"] = count
         elif state == "read":
             why, code = reason(dig(raw, f"sources.{m.get('reader') or by_id[m['id']]['reader']}"))
@@ -383,7 +382,7 @@ def scrub(text, limit: int = TEXT_MAX) -> str:
 
 def is_clean(key: str) -> bool:
     """Whether a search or a page address holds nothing the filter would take out, written plainly or encoded."""
-    plain = " ".join(html.unescape(urllib.parse.unquote_plus(key)).split())
+    plain = " ".join(html.unescape(urllib.parse.unquote(key)).split())
     return scrub(plain, len(plain) + 1) == plain
 
 
@@ -401,6 +400,8 @@ def split(tid, name, group, pairs, period, kind="count", total=None, fold=FOLD, 
     """`cut`: the source keeps only its largest parts and gives no total, so the page says how many there are."""
     rows = ranked(pairs, total, fold)
     more = {"largest": len(pairs)} if cut and len(pairs) >= PULSE_KEEPS else {}
+    if more and rows[-1][0] == "Everything else":
+        rows[-1][0] = f"The rest of the {len(pairs)}"
     return {"id": tid, "name": name, "group": group, "period": period, "columns": [kind], "rows": rows, **more} if len(rows) > 1 else None
 
 
@@ -458,7 +459,7 @@ def tables(raw: dict) -> list[dict]:
     return [t for t in out if t]
 
 
-METHOD = re.compile(r"(?:Native method - )?((?:\[[\w.-]+\] (?:\w+::)*\w+)|(?:[A-Za-z_]\w*\.){2,}[A-Za-z_][\w$]*)")
+METHOD = re.compile(r"(?:Native method - )?((?:\[[\w.-]+\] (?:\w+(?:::|\.))*\w+)|(?:[A-Za-z_][\w$]*\.){2,}[A-Za-z_][\w$]*)")
 
 
 def crashes(raw: dict) -> list[dict]:
@@ -476,7 +477,7 @@ def crashes(raw: dict) -> list[dict]:
 
 def public_link(url) -> str | None:
     host = re.match(r"https://([\w.-]+)/", url) if isinstance(url, str) else None
-    return url if host and not re.search(r"console|appstoreconnect|^developer\.", host[1] + url[host.end():]) else None
+    return url if host and not re.search(r"console|appstoreconnect|^developer\.", host[1]) and not url.startswith("https://play.google.com/console") else None
 
 
 def voices(raw: dict) -> dict:

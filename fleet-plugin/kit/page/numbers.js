@@ -36,7 +36,7 @@ const ABSENT = { off: "Not set up", unread: "Not read", withheld: "Too few to sh
 function cellWords(cell, col) {
   if (!cell || cell.state !== "ok") {
     const state = cell ? cell.state : "off";
-    if (state === "withheld" && /rating/i.test(col.name)) return { figure: null, note: "No rating yet" };
+    if ((state === "withheld" || state === "empty") && /rating/i.test(col.name)) return { figure: null, note: "No rating yet" };
     return { figure: null, note: (state in ABSENT ? ABSENT[state] : ABSENT.unread) + (cell && cell.code ? ` (${cell.code})` : "") };
   }
   const notes = [];
