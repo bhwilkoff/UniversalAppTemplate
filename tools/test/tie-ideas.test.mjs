@@ -77,6 +77,17 @@ test('whatever is tied, no idea covers another or leaves the stage', () => {
   }
 });
 
+const LONG = Array.from({ length: 12 }, (_, i) => 'Ask the neighbors what they need before we build anything else for them ' + (i + 1));
+test('twelve long ideas still move, and any two that everyone tied end up side by side', () => {
+  const rows = TL.layout(LONG, [], 10).at, chain = TL.layout(LONG, [1, 2, 3, 4, 5, 6].map((i) => [i, i + 1, 5]), 10).at;
+  assert.ok(chain.some((p, i) => Math.hypot(p.x - rows[i].x, p.y - rows[i].y) > 20), 'a chain is pulled, not left in its rows');
+  for (let i = 1; i <= 12; i += 1) for (let j = i + 1; j <= 12; j += 1) {
+    const ps = TL.layout(LONG, [[i, j, 10]], 10).at, d = TL.apart(ps[i - 1], ps[j - 1]);
+    assert.ok(d.gap < 40, i + ' and ' + j + ' are ' + Math.round(d.gap) + ' apart');
+    ps.forEach((p, k) => ps.slice(k + 1).forEach((q) => { const e = TL.apart(p, q); assert.ok(e.x > 4 || e.y > 4, 'room between'); }));
+  }
+});
+
 test('ideas everyone tied end up nearer than they began, and nearer than ones a few people tied', () => {
   const gap = (ties) => { const ps = TL.layout(TWELVE, ties, 10).at; return TL.apart(ps[0], ps[11]).gap; };
   const none = gap([]), few = gap([[1, 12, 2]]), all = gap([[1, 12, 10]]);
@@ -101,6 +112,39 @@ test('on a stage two presses tie, the same two untie, and everyone’s ties can 
   got = null; s.set({ rows: [[1, 2, 3], [1, 4, 1]], total: 3 });
   b[0].click(); assert.equal(says(), 'Rest: Sound, 3 people; Help each other, 1 person.');
   b[1].click(); assert.equal(got, null);
+});
+
+test('a press holds the stage for five seconds and no longer, so it never keeps everyone’s from showing', () => {
+  const w = page(), real = Date.now; let now = 1e6; w.Date.now = Date.now = () => now;
+  try {
+    const s = w.Ties.scene({ ideas: Q.choices, editing: true, mine: [], onChange: () => {} });
+    s.el.querySelectorAll('.ties-idea')[0].click(); assert.equal(s.held(), true); now += 5001; assert.equal(s.held(), false);
+  } finally { Date.now = real; }
+});
+
+test('an answer that comes during a drag is kept, and the drop adds to it', () => {
+  const w = page(); let got = null;
+  const s = w.Ties.scene({ ideas: Q.choices, editing: true, mine: [[1, 2]], onChange: (m) => { got = JSON.parse(JSON.stringify(m)); } }), room = s.el.querySelector('.ties-room'), b = s.el.querySelectorAll('.ties-idea');
+  w.document.body.appendChild(s.el); room.getBoundingClientRect = () => ({ left: 0, top: 0, width: TL.WIDE, height: TL.TALL });
+  const heard = {}; w.document.addEventListener = (t, f) => { (heard[t] = heard[t] || []).push(f); }; w.document.removeEventListener = () => {};
+  const go = (on, type, x, y) => { const e = new w.Event(type, { bubbles: true }); Object.assign(e, { pointerId: 1, button: 0, isPrimary: true, clientX: x, clientY: y }); if (on === w.document) heard[type].forEach((f) => f(e)); else on.dispatchEvent(e); };
+  const mid = (k) => [parseFloat(b[k].style.left) / 100 * TL.WIDE, parseFloat(b[k].style.top) / 100 * TL.TALL];
+  go(b[0], 'pointerdown', ...mid(0)); go(w.document, 'pointermove', 500, 200);
+  s.set({ mine: [[2, 3]] }); assert.equal(s.el.querySelectorAll('.is-loose').length, 1, 'the thread is still in the hand');
+  go(w.document, 'pointerup', ...mid(3)); assert.deepEqual(got, [[1, 4], [2, 3]]);
+});
+
+test('a stage shows what the hand has until it is saved, and gives way to an answer sent from the panel', () => {
+  const held = (o) => Object.assign({ id: 'k', mine: [[1, 2], [3, 4]], whole: true, at: 1000, over: '[]', said: ['[[1,2]]'] }, o);
+  const who = (h, saved, now) => A.handOr(h, 'k', saved, now || 1500);
+  assert.equal(who(held(), []), 'hand', 'nothing has come back yet');
+  assert.equal(who(held(), [[1, 2]]), 'hand', 'its own earlier answer, coming back late');
+  assert.equal(who(held(), [[1, 2], [3, 4]]), 'saved', 'saved');
+  assert.equal(who(held(), [[2, 4]]), 'other', 'sent from the panel since');
+  assert.equal(who(held(), [], 7001), 'saved', 'an answer that never saved is not shown as if it had');
+  assert.equal(who(held({ mine: [], whole: false }), [[1, 2]], 60000), 'hand', 'what is not an answer yet stays as long as it takes');
+  assert.equal(who(held({ mine: [], whole: false }), [[2, 4]], 60000), 'other');
+  assert.equal(A.handOr(held(), 'another question', [], 1500), 'saved'); assert.equal(A.handOr(null, 'k', [], 1500), 'saved');
 });
 
 test('in a panel the idea already pressed survives the panel being drawn again', () => {

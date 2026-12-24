@@ -419,6 +419,19 @@
     st.everyone = see.all && (!see.open || st.all);
     return st;
   }
+  // A hand on the stage is quicker than the save. held: { id, mine, whole (it is
+  // an answer as it stands), at, over: what was saved when the hand moved, said:
+  // everything this stage has sent for the question }. saved: what is saved now.
+  // -> 'hand' to go on showing the hand's, 'other' when the person has answered
+  // somewhere else since, or 'saved'. Something this stage sent, coming back
+  // late, is not an answer from somewhere else.
+  function handOr(held, id, saved, now) {
+    if (!held || held.id !== id) return 'saved';
+    var is = JSON.stringify(saved);
+    if (is === JSON.stringify(held.mine)) return 'saved';
+    if (is !== held.over && held.said.indexOf(is) < 0) return 'other';
+    return !held.whole || now - held.at < 6000 ? 'hand' : 'saved';
+  }
   function stageView(state) {
     state = state || {};
     var part = state.part ? { key: cut(state.part.key, 20), name: cut(state.part.name, 80), endsAt: num(state.part.endsAt) } : null;
@@ -1336,7 +1349,7 @@
 
   var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
-    heftTurn: heftTurn, stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
+    heftTurn: heftTurn, handOr: handOr, stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, panelAt: panelAt, showingOf: showingOf, cleanPlace: cleanPlace, placeLine: placeLine, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, showSlices: showSlices, sliceWords: sliceWords, turnClock: turnClock, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen

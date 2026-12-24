@@ -765,6 +765,10 @@
   // comes in. What the leader takes off comes off every stage. Anyone may also
   // take a reason off their own, to see what it was holding up.
   var STILL_COUNTS = 'Your last answer still counts until you put a reason on.', IS_IN = 'Your answer is in. You can change it until the question closes.';
+  // What each question's stage has sent, and whose answer it shows (AddonLib.handOr).
+  var stageSaid = {};
+  function say(id, field, m) { var a = { a: 'answer', id: id }; a[field] = m; (stageSaid[id] = stageSaid[id] || []).push(JSON.stringify(m)); act(a); }
+  function hold(id, mine, whole, was) { return { id: id, mine: mine, whole: whole, at: Date.now(), over: JSON.stringify(was || []), said: stageSaid[id] = stageSaid[id] || [] }; }
   var heftKey = null, heftApi = null, heftPending = null, heftTimer = null, heftOff = [], heftSent = '', heftOf = null, heftButton = null, heftSeen = null, heftHand = 0, heftWait = null, heftFresh = null;
   function drawHeft(v) {
     var box = $('[data-heft-stage]');
@@ -793,8 +797,9 @@
     if (sent !== heftSent || heftFresh !== v.id) { heftSent = sent; heftOff = []; heftFresh = v.id; }
     var mine = v.mine && v.mine.weighed ? v.mine.weighed : [];
     // Everything taken off is not an answer, so it stays here until there is one.
-    if (heftPending && heftPending.id === v.id && (Date.now() - heftPending.at < 6000 || !heftPending.mine.some(Boolean)) && JSON.stringify(mine) !== JSON.stringify(heftPending.mine)) mine = heftPending.mine;
-    else heftPending = null;
+    var heftWhose = A.handOr(heftPending, v.id, mine, Date.now());
+    if (heftWhose === 'hand') mine = heftPending.mine; else heftPending = null;
+    if (heftWhose === 'other') clearTimeout(heftTimer);
     function off() { return (v.lifted || []).concat(heftOff.filter(function (n) { return (v.lifted || []).indexOf(n) < 0; })); }
     turn();
     if (key === heftKey && heftApi) return heftApi.set(together ? { rows: v.count.weights, lifted: off(), fixed: v.lifted || [] } : { mine: mine });
@@ -805,10 +810,10 @@
       rows: together ? v.count.weights : [], lifted: together ? off() : [], fixed: together ? v.lifted || [] : [], mine: mine,
       onChange: can ? function (m) {
         heftHand = Date.now();
-        heftPending = { id: v.id, mine: m, at: Date.now() };
+        heftPending = hold(v.id, m, m.some(Boolean), heftSeen.mine && heftSeen.mine.weighed);
         clearTimeout(heftTimer);
         if (L.hasAnswer(heftSeen.mine)) $('[data-answer-panel]').textContent = m.some(Boolean) ? IS_IN : STILL_COUNTS;
-        if (m.some(Boolean)) heftTimer = setTimeout(function () { act({ a: 'answer', id: v.id, weighed: m }); }, 500);
+        if (m.some(Boolean)) heftTimer = setTimeout(function () { say(v.id, 'weighed', m); }, 500);
       } : null,
       onLift: together ? function (n, on) {
         if (!on && JSON.parse(heftSent).indexOf(n) >= 0) return;
@@ -822,7 +827,7 @@
   // go where they put them, everyone's gather above a closed gate, and when the
   // answers show the gate opens and all of them fall. One scene from start to
   // end, so what falls is what was waiting.
-  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null, stonesSent = '', stonesDue = null;
+  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null, stonesDue = null;
   function drawStones(v) {
     var box = $('[data-stones-stage]');
     if (!box) return;
@@ -836,10 +841,9 @@
     var mine = v.mine && v.mine.spent ? v.mine.spent : [];
     // Stones partly placed are not an answer yet, so they stay here until they are.
     function count(m) { return m.reduce(function (a, b) { return a + b; }, 0); }
-    // Sent from the panel since: that is the answer now.
-    var saidNow = JSON.stringify(mine);
-    if (stonesPending && saidNow !== stonesPending.over && saidNow !== stonesPending.sent && count(mine) === v.each) stonesPending = null;
-    if (stonesPending && stonesPending.id === v.id && (count(stonesPending.mine) < v.each || Date.now() - stonesPending.at < 6000) && JSON.stringify(mine) !== JSON.stringify(stonesPending.mine)) mine = stonesPending.mine; else stonesPending = null;
+    var stonesWhose = A.handOr(stonesPending, v.id, mine, Date.now());
+    if (stonesWhose === 'hand') mine = stonesPending.mine; else stonesPending = null;
+    if (stonesWhose === 'other') { clearTimeout(stonesTimer); stonesDue = null; }
     // Someone with stones still to place keeps them until their hand rests; with none left there is nothing to wait for.
     var hand = stonesApi && stonesApi.held() ? Date.now() : stonesApi && !stonesApi.left() ? 0 : stonesHand;
     stonesOf = A.heftTurn(stonesOf, { id: v.id, all: ready, early: !!(v.count && v.count.early), answered: saved, open: !!v.answerable, lifted: [] }, hand, Date.now());
@@ -862,10 +866,10 @@
         stonesHand = Date.now(); stonesTold = null;
         clearTimeout(stonesTimer);
         var full = count(m) === v.each;
-        function send(all) { stonesDue = null; stonesSent = JSON.stringify(all); act({ a: 'answer', id: v.id, spent: all }); }
+        function send(all) { stonesDue = null; say(v.id, 'spent', all); }
         // One taken back right away: the full answer before it is still the last one, and goes first.
         if (!full && stonesDue && stonesDue.id === v.id) send(stonesDue.mine);
-        stonesPending = { id: v.id, mine: m, at: Date.now(), over: JSON.stringify(stonesSeen.mine && stonesSeen.mine.spent || []), sent: stonesSent };
+        stonesPending = hold(v.id, m, full, stonesSeen.mine && stonesSeen.mine.spent);
         stonesDue = full ? { id: v.id, mine: m } : null;
         if (full) stonesTimer = setTimeout(function () { send(m); }, 500);
       }
@@ -876,7 +880,7 @@
   // pull their own ideas close, and when the answers show the same ideas move
   // to where everyone's ties pull them.
   var TIES_COUNT = 'Your last answer still counts until you tie two ideas.';
-  var tiesKey = null, tiesApi = null, tiesOf = null, tiesButton = null, tiesSeen = null, tiesHand = 0, tiesWait = null, tiesPending = null, tiesTimer = null, tiesSent = '';
+  var tiesKey = null, tiesApi = null, tiesOf = null, tiesButton = null, tiesSeen = null, tiesHand = 0, tiesWait = null, tiesPending = null, tiesTimer = null;
   function drawTies(v) {
     var box = $('[data-ties-stage]');
     if (!box) return;
@@ -887,10 +891,10 @@
     }
     box.hidden = false;
     var ready = !!(v.count && v.count.ties), saved = L.hasAnswer(v.mine), mine = v.mine && v.mine.tied ? v.mine.tied : [];
-    var tiedNow = JSON.stringify(mine);
     // Nothing tied is not an answer, so it stays here until something is, here or from the panel.
-    if (tiesPending && !tiesPending.mine.length && tiedNow !== tiesPending.over && tiedNow !== tiesPending.sent) tiesPending = null;
-    if (tiesPending && tiesPending.id === v.id && (!tiesPending.mine.length || Date.now() - tiesPending.at < 6000) && JSON.stringify(mine) !== JSON.stringify(tiesPending.mine)) mine = tiesPending.mine; else tiesPending = null;
+    var tiesWhose = A.handOr(tiesPending, v.id, mine, Date.now());
+    if (tiesWhose === 'hand') mine = tiesPending.mine; else tiesPending = null;
+    if (tiesWhose === 'other') clearTimeout(tiesTimer);
     tiesOf = A.heftTurn(tiesOf, { id: v.id, all: ready, early: !!(v.count && v.count.early), answered: saved, open: !!v.answerable, lifted: [] }, tiesApi && tiesApi.held() ? Date.now() : tiesHand, Date.now());
     tiesSeen = v;
     clearTimeout(tiesWait);
@@ -906,10 +910,10 @@
       ideas: v.choices, editing: !!v.answerable, enter: together, far: projector,
       onChange: function (m) {
         tiesHand = Date.now();
-        tiesPending = { id: v.id, mine: m, at: Date.now(), over: JSON.stringify(tiesSeen.mine && tiesSeen.mine.tied || []), sent: tiesSent };
+        tiesPending = hold(v.id, m, m.length > 0, tiesSeen.mine && tiesSeen.mine.tied);
         clearTimeout(tiesTimer);
         if (L.hasAnswer(tiesSeen.mine)) $('[data-answer-panel]').textContent = m.length ? IS_IN : TIES_COUNT;
-        if (m.length) tiesTimer = setTimeout(function () { tiesSent = JSON.stringify(m); act({ a: 'answer', id: v.id, tied: m }); }, 500);
+        if (m.length) tiesTimer = setTimeout(function () { say(v.id, 'tied', m); }, 500);
       }
     }));
     box.replaceChildren(tiesApi.el, tiesButton);

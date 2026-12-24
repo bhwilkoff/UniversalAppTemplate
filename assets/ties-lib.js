@@ -57,27 +57,62 @@
     }
     return false;
   }
+  function places(ps) { return ps.map(function (p) { return { x: p.x, y: p.y }; }); }
   function layout(ideas, ties, total) {
     var n = ideas.length, sizes = ideas.map(function (t) { return sizeOf(t, n); }), home = seats(sizes);
     var ps = home.map(function (p) { return Object.assign({}, p); }), pull = {};
     (ties || []).forEach(function (t) { if (ps[t[0] - 1] && ps[t[1] - 1]) pull[t[0] + '-' + t[1]] = Math.min(1, t[2] / Math.max(1, total || 1)); });
     if (!Object.keys(pull).length) { part(ps, 200); return { font: fontOf(n), at: ps }; }
+    // Nudging cannot pass through a full room, so tied ideas trade seats first.
+    return { font: fontOf(n), at: pulled(traded(home, pull), pull) };
+  }
+  // Tied by everyone, side by side; by one of many, only a little nearer. Not tied, room between.
+  function wanted(w) { return w ? GAP + 14 + (1 - w) * 260 : 150; }
+  function slack(ps, pull) {
+    return Object.keys(pull).reduce(function (sum, k) { var t = k.split('-'); return sum + pull[k] * Math.max(0, apart(ps[t[0] - 1], ps[t[1] - 1]).gap - wanted(pull[k])); }, 0);
+  }
+  // Trade two seats at a time while it brings tied ideas nearer. Every seat has room for any idea.
+  function traded(home, pull) {
+    var ps = home.map(function (p) { return Object.assign({}, p); }), least = slack(ps, pull);
+    function trade(a, b) { var x = a.x, y = a.y; a.x = b.x; a.y = b.y; b.x = x; b.y = y; }
+    for (var turn = 0; turn < 40; turn++) {
+      var best = null;
+      for (var i = 0; i < ps.length; i++) for (var j = i + 1; j < ps.length; j++) {
+        trade(ps[i], ps[j]);
+        var now = slack(ps, pull); if (now < least - 1) { least = now; best = [i, j]; }
+        trade(ps[i], ps[j]);
+      }
+      if (!best) break;
+      trade(ps[best[0]], ps[best[1]]);
+    }
+    return ps;
+  }
+  function pulled(home, pull) {
+    var ps = home.map(function (p) { return Object.assign({}, p); }), n = ps.length, stride = 1;
+    // Kept apart the whole way, so there is always a picture with none over another to stop at.
+    part(ps, 200);
+    var good = places(ps);
+    function back() { ps.forEach(function (p, k) { p.x = good[k].x; p.y = good[k].y; }); }
     for (var step = 0; step < 320; step++) {
       var ease = 1 - step / 400, move = ps.map(function () { return { x: 0, y: 0 }; });
       for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
-        var a = ps[i], b = ps[j], w = pull[(i + 1) + '-' + (j + 1)], g = apart(a, b).gap;
+        var a = ps[i], b = ps[j], w = pull[(i + 1) + '-' + (j + 1)], g = apart(a, b).gap, want = wanted(w);
         var dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-        // Tied by everyone, side by side; by one of many, only a little nearer. Not tied, room between.
-        var want = w ? GAP + 14 + (1 - w) * 260 : 150, by = w ? Math.max(0, g - want) * (0.03 + 0.12 * w) : -Math.max(0, want - g) * 0.02;
+        var by = w ? Math.max(0, g - want) * (0.03 + 0.12 * w) : -Math.max(0, want - g) * 0.02;
         move[i].x += dx / len * by; move[i].y += dy / len * by; move[j].x -= dx / len * by; move[j].y -= dy / len * by;
       }
       ps.forEach(function (p, k) {
-        p.x += move[k].x * ease + (home[k].x - p.x) * 0.004; p.y += move[k].y * ease + (home[k].y - p.y) * 0.004;
+        var x = move[k].x * ease + (home[k].x - p.x) * 0.004, y = move[k].y * ease + (home[k].y - p.y) * 0.004, far = Math.hypot(x, y);
+        far = stride * (far > 12 ? 12 / far : 1);
+        p.x += x * far; p.y += y * far;
         keepIn(p);
       });
+      if (part(ps, 24)) { good = places(ps); stride = Math.min(1, stride * 1.3); }
+      // No room that way: back to where there was, and a shorter step.
+      else { back(); stride = Math.max(0.02, stride / 2); }
     }
-    if (!part(ps, 600)) { ps = home; part(ps, 200); }
-    return { font: fontOf(n), at: ps };
+    if (!part(ps, 600)) back();
+    return ps;
   }
 
   // The bend of a tie, so it goes around an idea it does not belong to: how far

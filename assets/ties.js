@@ -35,7 +35,7 @@
     says.setAttribute('role', 'status');
     var loose = document.createElementNS(SVG, 'path'); loose.setAttribute('class', 'tie is-loose');
     room.appendChild(pic); box.append(room, says);
-    var to = [], at = [], threads = [], running = 0, last = 0, drag = null;
+    var to = [], at = [], threads = [], running = 0, last = 0, drag = null, late = false, pressed = 0;
     function name(i) { return ideas[i - 1]; }
     var chips = ideas.map(function (text, k) {
       var b = press('ties-idea'), w = el('span', null, text);
@@ -56,6 +56,7 @@
       return b;
     });
     function choose(i) {
+      pressed = Date.now();
       if (rows || !o.editing) { from = from === i ? 0 : i; tell(); mark(); return; }
       if (!from || from === i) { from = from === i ? 0 : i; tell(); mark(); return; }
       var a = from; from = 0; tie(a, i);
@@ -163,7 +164,8 @@
       // The click that follows a drag is not a press.
       setTimeout(function () { drag = null; }, 0);
       d.up = false;
-      if (i && i !== d.from && !has(mine, d.from, i)) tie(d.from, i); else tell();
+      if (late) { late = false; redraw(); }
+      if (i && !rows && i !== d.from && !has(mine, d.from, i)) tie(d.from, i); else tell();
     }
     if (o.editing) room.addEventListener('pointerdown', function (ev) {
       var b = ev.target.closest('.ties-idea');
@@ -179,15 +181,15 @@
       el: box,
       set: function (x) {
         var turnedOver = 'rows' in x && !rows !== !x.rows, before = JSON.stringify([rows, mine, total]);
-        // A thread in the hand is never pulled away by an answer arriving.
-        if (drag && drag.up) return;
         if ('rows' in x) rows = x.rows;
         if (x.total != null) total = x.total;
         if (x.mine) mine = x.mine.slice();
         if (turnedOver) from = 0;
-        if (JSON.stringify([rows, mine, total]) !== before) redraw();
+        if (JSON.stringify([rows, mine, total]) === before) return;
+        // A thread in the hand is never pulled away: what came is drawn once it is let go.
+        if (drag && drag.up) late = true; else redraw();
       },
-      held: function () { return !!(drag && drag.up) || (!rows && from > 0); }
+      held: function () { return !!(drag && drag.up) || (!rows && from > 0 && Date.now() - pressed < 5000); }
     };
   }
 
