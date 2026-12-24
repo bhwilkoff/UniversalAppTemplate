@@ -834,6 +834,8 @@ if (typeof document !== "undefined") (function () {
   };
   const link = (href, text, cls) => h("a", { href, class: cls, target: href && href.startsWith("http") ? "_blank" : null, rel: "noopener" }, text);
 
+  const numbers = globalThis.FleetNumbers({ h, svgEl, link });
+
   function ago(iso) {
     if (!iso) return "unknown";
     const mins = Math.round((Date.now() - new Date(iso)) / 60000);
@@ -1139,7 +1141,7 @@ if (typeof document !== "undefined") (function () {
     if (!data.apps.length) return h("p", { class: "muted", text: "No apps in fleet.json." });
     return h("div", { class: "fleet" }, summaryLine(),
       h("section", {}, h("h2", { text: "Every app, same standards" }), grid()),
-      forYouBlock(), nextBlock());
+      numbers.fleetNumbers(data), forYouBlock(), nextBlock());
   }
 
   function viewForYou() {
@@ -1274,9 +1276,11 @@ if (typeof document !== "undefined") (function () {
 
   function appHasPlanned(f) { return f.parity.length || f.questions.length || f.reviews.length || f.issues.length; }
 
-  function detail(id) {
+  function detail(id, part, number) {
     const app = data.apps.find((a) => a.id === id);
     if (!app) return h("div", {}, h("p", { class: "crumb" }, link("#/apps", "Apps")), h("h1", { text: "Not in the fleet" }), h("p", { class: "muted", text: "No app has that name." }));
+    if (part) return h("div", { class: "detail" }, h("p", { class: "crumb" }, link("#/apps", "Apps")), h("h1", { text: app.name }), numbers.nav(app, part, number),
+      numbers.page(app, part, number, (iso) => fmtDayTime(iso, tz())));
     const nx = nextFor(app, data);
     const f = featuresFor(app);
     const errs = (data.errors || []).filter((e) => e.app === id);
@@ -1290,6 +1294,8 @@ if (typeof document !== "undefined") (function () {
       h("div", { class: "dhead" }, h("h1", { text: app.name }), copyButton(app)),
       h("p", { class: "muted", text: [app.platforms && app.platforms.length ? app.platforms.map(platformName).join(", ") : app.kind, app.local_dir ? `Local folder ~/Documents/GitHub/${app.local_dir}` : null].filter(Boolean).join(" · ") }),
       links(app),
+      numbers.nav(app, ""),
+      numbers.tiles(app, data.number_columns),
       h("h2", { text: "Next" }),
       written ? h("div", { class: "nexts" }, h("p", { class: "ntitle", text: written.title }), h("p", { class: "nwhy muted", text: written.why }),
         h("p", { class: "source muted" }, srcLink(written.source))) : h("p", { class: "muted", text: "No next step written yet." }),
@@ -1626,8 +1632,8 @@ if (typeof document !== "undefined") (function () {
   function parseHash() {
     const hash = location.hash || "#/";
     const view = VIEWS.find((v) => v.test(hash) && (!v.when || v.when(data)));
-    const m = hash.match(/^#\/app\/([\w-]+)/);
-    if (m) return { view: "apps", app: m[1] };
+    const m = hash.match(/^#\/app\/([\w-]+)(?:\/([\w-]+))?(?:\/([\w-]+))?/);
+    if (m) return { view: "apps", app: m[1], part: m[2], number: m[3] };
     const w = hash.match(/^#\/work\/([\d-]+)/);
     return { view: view ? view.id : null, arg: w ? w[1] : null };
   }
@@ -1660,7 +1666,7 @@ if (typeof document !== "undefined") (function () {
       weekLine(!(r.view === "fleet" && !r.app && location.hash !== "#/for-you"));
       usageLine();
       if (r.app) {
-        body = detail(r.app);
+        body = detail(r.app, r.part, r.number);
         title = `${(data.apps.find((a) => a.id === r.app) || {}).name || "App"} - ${brand}`;
       } else if (r.view === "fleet" && /^#\/for-you$/.test(location.hash)) { body = viewForYou(); title = `For you - ${brand}`; }
       else if (r.view === "fleet") body = viewFleet();

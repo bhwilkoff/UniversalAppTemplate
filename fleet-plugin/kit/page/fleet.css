@@ -251,3 +251,73 @@ h3.who a:hover { text-decoration: underline; }
 .cmd { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cmd code { font: 14px var(--mono); overflow-wrap: anywhere; flex: 1 1 14rem; }
 .tabs { flex-wrap: wrap; row-gap: 0; }   /* a sixth tab must not sit off a phone's screen */
+
+/* ---- Numbers: the first screen's table, and each app's number pages ---- */
+:root { --data: #2a78d6; --hair: var(--border); }
+@media (prefers-color-scheme: dark) { :root { --data: #3987e5; } }
+.tabs.sub { margin-top: 16px; }
+.tabs.sub + * { margin-top: 20px; }
+.nline { fill: none; stroke: var(--data); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nline.thin { stroke-width: 1.5; }
+.ndot { fill: var(--data); }
+.ndot.ring { stroke: var(--bg); stroke-width: 2; }
+.ngrid, .nbase, .nhair { stroke: var(--hair); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.nbase, .nhair { stroke: var(--muted); }
+
+table.ntable { border-collapse: collapse; width: 100%; table-layout: fixed; margin-top: 8px; }
+table.ntable th, table.ntable td { text-align: left; vertical-align: top; font-weight: 400; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--border); }
+table.ntable thead th { font-size: 13px; color: var(--muted); vertical-align: bottom; }
+table.ntable thead th:first-child { width: 132px; }
+table.ntable tbody th { font-size: 14px; font-weight: 600; }
+table.ntable tbody th a, .nfig { color: var(--text); text-decoration: none; }
+table.ntable a:hover { text-decoration: underline; }
+.nfig { font-size: 18px; font-weight: 600; display: block; }
+.nnote { font-size: 13px; color: var(--muted); display: block; }
+.nspark { display: block; margin-top: 6px; }
+
+.ntiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 24px; margin: 20px 0 0; }
+.ntile { color: var(--text); text-decoration: none; display: flex; flex-direction: column; gap: 2px; }
+.ntile:hover .nname { text-decoration: underline; }
+.nname { font-size: 13px; color: var(--muted); }
+.nbig { font-size: 26px; line-height: 1.2; font-weight: 700; margin: 2px 0 0; }
+.nsub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+.nsub.block { display: block; }
+.npage h2 { margin-top: 24px; }
+.nranges { display: flex; gap: 8px; margin: 10px 0 16px; }
+.nranges button { font: inherit; font-size: 13px; color: var(--text); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 0 14px; min-height: 44px; cursor: pointer; }
+.nranges button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.nblocks, .nsplits { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px 40px; margin-top: 24px; }
+.nblocks + .nsplits { margin-top: 48px; }
+.nblock h3 a { color: var(--text); }
+.nchart { position: relative; margin-top: 8px; max-width: 760px; }
+.nsvg { display: block; width: 100%; height: auto; touch-action: pan-y; overflow: visible; }
+.nsvg:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ntop { position: absolute; left: 0; top: -2px; font-size: 12px; color: var(--muted); }
+.nends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ntip { position: absolute; top: 0; left: calc(var(--at) + 10px); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; pointer-events: none; display: flex; flex-direction: column; white-space: nowrap; }
+.ntip.left { left: auto; right: calc(100% - var(--at) + 10px); }
+.ntip[hidden] { display: none; }
+.ntip span { color: var(--muted); }
+table.nrows { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; }
+table.nrows th, table.nrows td { text-align: left; font-weight: 400; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--border); vertical-align: baseline; }
+table.nrows tbody th { overflow-wrap: anywhere; }
+table.nrows thead th { color: var(--muted); font-size: 13px; vertical-align: bottom; }
+table.nrows .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.nrows.days { max-width: 420px; margin-top: 24px; }
+.nbarcell { width: 34%; }
+.nbar { display: block; height: 10px; width: var(--w); background: var(--data); border-radius: 0 4px 4px 0; }
+.nlist { list-style: none; margin: 8px 0 12px; padding: 0; border-top: 1px solid var(--border); max-width: 80ch; }
+.nlist li { padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.nlist p { margin: 4px 0 0; }
+.nlist code { font: 13px var(--mono); }
+
+@media (min-width: 900px) { .nblocks, .nsplits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 899px) {
+  table.ntable, table.ntable tbody, table.ntable tr, table.ntable th, table.ntable td { display: block; }
+  table.ntable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.ntable tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; border-top: 1px solid var(--border); padding: 12px 0; }
+  table.ntable tbody th { grid-column: 1 / -1; font-size: 15px; }
+  table.ntable tbody th, table.ntable tbody td { border: 0; padding: 0; }
+  table.ntable td::before { content: attr(data-col); display: block; font-size: 13px; color: var(--muted); }
+  table.ntable td.na { display: none; }
+}
