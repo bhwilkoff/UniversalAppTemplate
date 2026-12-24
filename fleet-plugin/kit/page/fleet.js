@@ -1377,7 +1377,7 @@ if (typeof document !== "undefined") (function () {
   function fromPulse(app, limit) {
     const p = app.pulse_data;
     if (!p || p.unreadable) return null;
-    const to = app.pulse || p.url;
+    const to = app.pulse || p.url || (app.numbers ? `#/app/${app.id}` : null);
     // An app's own page already lists these under Needs attention.
     const listed = !limit && app.numbers && app.numbers.detail;
     const rows = [...pulseLines(p), ...(listed ? [] : (p.needs || []).filter((n) => n.rule !== "inflight").map((n) => n.text))];
@@ -1385,7 +1385,7 @@ if (typeof document !== "undefined") (function () {
     const shownRows = limit ? rows.slice(0, limit) : rows;
     return h("div", { class: "frompulse" },
       h("h4", {}, to ? link(to, "From Pulse") : "From Pulse"),
-      h("ul", {}, shownRows.map((r) => h("li", {}, r)), rows.length > shownRows.length ? h("li", {}, to ? link(to, `${rows.length - shownRows.length} more in Pulse`) : `${rows.length - shownRows.length} more`) : null));
+      h("ul", {}, shownRows.map((r) => h("li", {}, r)), rows.length > shownRows.length ? h("li", {}, to ? link(to, `${rows.length - shownRows.length} more`) : `${rows.length - shownRows.length} more`) : null));
   }
 
   function facts(app) {
