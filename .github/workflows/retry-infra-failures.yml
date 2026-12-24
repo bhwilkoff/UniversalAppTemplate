@@ -5,7 +5,7 @@ on:
   # As soon as a Mac build fails: GitHub runs the cron below hours apart, not every 30 minutes.
   # A new workflow that uses a Mac goes in this list (tools/test_retry_infra_failures.py checks).
   workflow_run:
-    workflows: ["Apple tests", "App Store build (cloud)", "Fleet plugin"]
+    workflows: ["Apple tests", "App Store build (cloud)", "Fleet plugin on macOS"]
     types: [completed]
   schedule:
     - cron: "*/30 * * * *"

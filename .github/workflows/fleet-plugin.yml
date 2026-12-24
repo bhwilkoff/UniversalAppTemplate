@@ -6,20 +6,17 @@ on:
   push:
     branches: [main]
     paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
-            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml', '.github/workflows/fleet-plugin-mac.yml']
   pull_request:
     paths: ['fleet-plugin/**', 'tools/apple_device.py', 'tools/bench.py', 'tools/ios_run.py', 'tools/qa_suite.py',
-            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml']
+            'tools/devlease.py', 'tools/test_app_only_device.py', '.github/workflows/fleet-plugin.yml', '.github/workflows/fleet-plugin-mac.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read          # once per change: the pull request's run
-  pull-requests: read    # once per change: which pull request made a main commit
 
-# Main runs do not share a group: a merge that skips the Mac must not cancel a direct push's build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,22 +33,3 @@ jobs:
       - run: python tools/test_app_only_device.py       # what the tools may do to the owner's phone
       - run: node --test fleet-plugin/tests/kit/*.test.js   # the fleet page
       - run: python fleet-plugin/tests/ci_real_stop.py        # real signals, only to what it starts itself
-
-  # What a session leaves running is read differently on macOS. The tests use a made-up machine;
-  # ci_real_stop.py signals only processes it started, on a runner that is thrown away.
-  runner:
-    uses: ./.github/workflows/reusable-apple-runner.yml
-
-  once:
-    uses: ./.github/workflows/reusable-apple-once.yml
-
-  leftovers-on-macos:
-    needs: [runner, once]
-    if: ${{ !cancelled() && needs.runner.result == 'success' && needs.once.outputs.build != 'false' }}
-    runs-on: ${{ needs.runner.outputs.label }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - run: python3 -m unittest -v test_leftovers test_wait_guard
-        working-directory: fleet-plugin/tests
-      - run: python3 fleet-plugin/tests/ci_real_stop.py
