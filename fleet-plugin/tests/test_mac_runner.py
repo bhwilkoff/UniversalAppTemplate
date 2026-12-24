@@ -97,6 +97,17 @@ class WhenTheMacIsNeeded(unittest.TestCase):
             self.assertTrue(m.unhealthy({**fine, **change}), change)
 
 
+class ABlockedRunner(unittest.TestCase):
+    # MEASURES (function): a Mac whose runner cannot connect stops taking jobs instead of failing each one
+    # IF RED (2): hold; every job would wait for a runner that never connects
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `and seconds > CONNECT_WAIT` -> `and False`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_no_connection_counts_as_blocked(self):
+        self.assertTrue(m.never_connected("", 100))
+        self.assertFalse(m.never_connected("", 10))
+        self.assertFalse(m.never_connected("Listening for Jobs", 100))
+
+
 class Software(unittest.TestCase):
     # MEASURES (function): runner software is installed only when GitHub's published checksums agree
     # IF RED (3): stop the release; an altered download could run on the Mac

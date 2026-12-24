@@ -47,8 +47,9 @@ class SelectXcode(unittest.TestCase):
             stub(root / "bin/xcode-select", f"echo {developer}")
             stub(root / "bin/sudo", "exit 1")
             env = {**os.environ, "RUNNER_ENVIRONMENT": "self-hosted", "GITHUB_ENV": str(root / "env"),
-                   "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
-            subprocess.run(["bash", str(SCRIPT)], env=env, check=True, capture_output=True)
+                   "XCODE_APPS_DIR": str(root / "none"), "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+            done = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True)
+            self.assertEqual(done.returncode, 0, done.stdout)
             self.assertEqual((root / "env").read_text().strip(), f"DEVELOPER_DIR={developer}")
 
 

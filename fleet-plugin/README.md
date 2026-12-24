@@ -56,6 +56,8 @@ mac-runner off --now    # stop the running one and run it again on GitHub
 
 **Asleep or busy:** the Mac renews the repository variable `MAC_RUNNER_UNTIL` only while it has room. Without it a job goes straight to GitHub. With it, the job waits 90 seconds for this Mac to claim it, then goes to GitHub.
 
+**An outbound firewall** (LuLu, Little Snitch) asks about the runner's programs the first time, and again after a runner update: `Runner.Listener`, `Runner.Worker`, and the `node` under `~/.mac-runner/work/job/`. Until they are allowed the runner cannot connect; it then stops offering the Mac and `status` says why. Jobs go to GitHub meanwhile.
+
 **This is not a sandbox.** A job runs as you. It gets a throwaway home folder and no token of yours in its environment, but it can read what your account can read. Lend the Mac only to repositories whose code and dependencies you trust.
 
 Files and the log are in `~/.mac-runner/`. The runner is the official `actions/runner` release, checksum verified.

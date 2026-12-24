@@ -45,6 +45,7 @@ JOB = ROOT / "work" / "job"
 JOB_HOME = ROOT / "work" / "home"
 ON = ROOT / "on"                    # present while the Mac is offered
 STOP_NOW = ROOT / "stop-now"
+BLOCKED = ROOT / "blocked"          # why the runner could not connect; nothing is offered while it is here
 CONFIG = ROOT / "config.json"
 STATE = ROOT / "state.json"
 EXPECT = ROOT / "expect.json"       # what the one job may be; read by the hook
@@ -66,6 +67,7 @@ MIN_FREE_MEMORY = 25                # percent
 MIN_FREE_DISK = 30                  # GB
 MAX_LOAD_PER_CPU = 2.0
 CLAIM_WAIT = 240                    # a registered runner that gets no job is withdrawn
+CONNECT_WAIT = 90                   # a runner that has not connected by then is being blocked
 JOB_LIMIT = 2 * 60 * 60
 BUILD_JOBS = 2
 
@@ -195,6 +197,11 @@ def limited(args):
     if info.intersection(args) or "-jobs" in args:
         return list(args)
     return list(args) + ["-jobs", str(BUILD_JOBS)]
+
+
+def never_connected(output, seconds):
+    """A runner that cannot reach GitHub will not reach it on a second try either."""
+    return "Listening for Jobs" not in output and seconds > CONNECT_WAIT
 
 
 def unhealthy(facts):
@@ -482,6 +489,11 @@ def serve(github, owner, repo, info, label, asked, folder):
             last = now
             if STOP_NOW.exists():
                 interrupted = True
+            if never_connected(text, now - started):
+                BLOCKED.write_text("the runner could not connect to GitHub. If a firewall such as LuLu is asking "
+                                   "about Runner.Listener, allow it, then run `mac-runner on`.\n")
+                say("blocked:", BLOCKED.read_text().strip())
+                break
             if not ran and (now - started > CLAIM_WAIT or not ON.exists()):
                 say("no job came; withdrawing the runner")
                 break
@@ -551,7 +563,7 @@ def daemon():
     tidy_up()
     while ON.exists():
         try:
-            why = unhealthy(measure())
+            why = BLOCKED.read_text().strip() if BLOCKED.exists() else unhealthy(measure())
             if why != reason:
                 say("waiting: " + why if why else "ready")
                 reason = why
@@ -644,6 +656,7 @@ def turn_on(args):
         return 1
     write_json(CONFIG, {"owner": owner, "repos": repos})
     STOP_NOW.unlink(missing_ok=True)
+    BLOCKED.unlink(missing_ok=True)                  # the owner has had a chance to allow it
     ON.touch()
     write_plist()
     if not running:
@@ -695,6 +708,8 @@ def status(_args):
         if state.get("url"):
             print(f"  {state.get('repo')}: {state.get('workflow')}  {state.get('url')}")
     print("  Mac: " + (unhealthy(measure()) or "has room for a job"))
+    if BLOCKED.exists():
+        print("  Blocked: " + BLOCKED.read_text().strip())
     print("  Repositories: " + (", ".join(config.get("repos", [])) or "none yet"))
     if config.get("repos"):
         for repo, info in stranded(GitHub(), config["repos"]):
