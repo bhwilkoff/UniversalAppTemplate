@@ -22,6 +22,9 @@ on:
 jobs:
   runner:
     uses: ./.github/workflows/reusable-apple-runner.yml
+    # The owner's Mac takes one job at a time, so only a single device build may wait for it.
+    with:
+      local: ${{ fromJSON(inputs.builds)[1] == null && !contains(inputs.builds, 'Simulator') }}
 
   once:
     uses: ./.github/workflows/reusable-apple-once.yml

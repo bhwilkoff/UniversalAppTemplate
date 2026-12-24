@@ -36,6 +36,21 @@ class SelectXcode(unittest.TestCase):
             self.assertEqual((root / "env").read_text().strip(),
                              f"DEVELOPER_DIR={apps}/Xcode_27.0.app/Contents/Developer")
 
+    # MEASURES (function): on the owner's own Mac the job uses its Xcode without asking for a password
+    # IF RED (2): hold; every job on that Mac would stop at sudo
+    # SEEN RED: .github/actions/select-xcode/select-xcode.sh: `[ "${RUNNER_ENVIRONMENT:-}" = self-hosted ]` -> `false`
+    def test_a_self_hosted_mac_uses_its_own_xcode_without_sudo(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            developer = root / "Xcode.app/Contents/Developer"
+            stub(developer / "usr/bin/xcodebuild", "echo Xcode")
+            stub(root / "bin/xcode-select", f"echo {developer}")
+            stub(root / "bin/sudo", "exit 1")
+            env = {**os.environ, "RUNNER_ENVIRONMENT": "self-hosted", "GITHUB_ENV": str(root / "env"),
+                   "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+            subprocess.run(["bash", str(SCRIPT)], env=env, check=True, capture_output=True)
+            self.assertEqual((root / "env").read_text().strip(), f"DEVELOPER_DIR={developer}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ The first line is needed once on a machine that has never added the marketplace;
 |---|---|
 | Session brief (`SessionStart`) | Fetches, fast-forwards a clean checkout (new sessions only, and only with no other session in the folder), and says who else is here (including sessions Claude Code records that started before the plugin), what is leased, and what is next. `/fleet:brief` runs it again |
 | `/fleet:new` | Makes your own fleet: a public repository holding your data, and its page (`kit/new_fleet.py`, which also runs without Claude) |
+| `/fleet:runner`, `mac-runner on`, `off`, `status` | Lends this Mac to your own GitHub compile jobs, one at a time. See "The Mac as a runner" |
 | `/fleet:upstream` | Opens a template pull request for a lesson learned in an app, and leaves the app's copy alone |
 | `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs`, `fleet:test-judge` | Agents with a fixed model and effort |
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
@@ -37,6 +38,27 @@ Session leases follow `scripts/mac/devlease.py`, the same file as the template's
 **Kill switch:** `touch ~/.humanshaped/fleet/guards-off` in your own terminal turns every guard off; remove the file to turn them on again. Agents are refused when they try to create it.
 
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.
+
+## The Mac as a runner
+
+```
+python3 fleet-plugin/scripts/mac/mac_runner.py on    # once; it installs `mac-runner` in ~/.local/bin
+mac-runner status
+mac-runner off          # no new job; a running one finishes
+mac-runner off --now    # stop the running one and run it again on GitHub
+```
+
+"Runner on" and "runner off", said to Claude, mean these commands. It stays on through sleep and restarts (a launch agent that starts at login) until it is turned off. One job at a time, at low priority, with `xcodebuild -jobs 2`, and none while on battery, short of memory or disk, or loaded.
+
+**What runs here:** unsigned compile jobs that opt in: `local: true` on `reusable-apple-runner.yml`, or a single device build through `reusable-apple-check.yml`. **What never does:** simulators, tests (they open the app), signing and store builds, anything that reads a secret, and software installs. The job's `PATH` refuses `simctl`, `xcodebuild test`, `security`, `sudo`, and a new `brew install`.
+
+**Who reaches it:** the owner's own runs from the repository itself. The workflow condition, the repository setting that holds outside contributors' workflows for approval (`on` sets it), a label made for one run, and a job-started hook on the Mac each refuse the rest.
+
+**Asleep or busy:** the Mac renews the repository variable `MAC_RUNNER_UNTIL` only while it has room. Without it a job goes straight to GitHub. With it, the job waits 90 seconds for this Mac to claim it, then goes to GitHub.
+
+**This is not a sandbox.** A job runs as you. It gets a throwaway home folder and no token of yours in its environment, but it can read what your account can read. Lend the Mac only to repositories whose code and dependencies you trust.
+
+Files and the log are in `~/.mac-runner/`. The runner is the official `actions/runner` release, checksum verified.
 
 ## What sessions leave running
 

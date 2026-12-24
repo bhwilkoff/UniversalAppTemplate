@@ -1,0 +1,148 @@
+"""mac-runner's rules: who may reach the owner's Mac, and what a job may do there."""
+import io
+import re
+import sys
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "fleet-plugin/scripts/mac"))
+import mac_runner as m  # noqa: E402
+
+OWNER, REPO = "me", "me/app"
+
+
+def run_info(**changes):
+    base = {"id": 7, "event": "push", "run_attempt": 1, "actor": {"login": OWNER},
+            "triggering_actor": {"login": OWNER}, "head_repository": {"full_name": REPO}}
+    return {**base, **changes}
+
+
+def hook_env(**changes):
+    base = {"GITHUB_REPOSITORY": REPO, "GITHUB_RUN_ID": "7", "GITHUB_ACTOR": OWNER,
+            "GITHUB_TRIGGERING_ACTOR": OWNER, "GITHUB_EVENT_NAME": "push"}
+    return {**base, **changes}
+
+
+EXPECT = {"repo": REPO, "run_id": 7, "owner": OWNER}
+
+
+class WhoReachesTheMac(unittest.TestCase):
+    # MEASURES (function): a fork's or an outsider's code is never given a runner on the owner's Mac
+    # IF RED (3): stop the release; a stranger's code could run on the Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `return "code from a fork"` -> `return None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_a_fork_or_outsider_is_refused(self):
+        self.assertIsNone(m.refusal(run_info(), OWNER, REPO))
+        self.assertTrue(m.refusal(run_info(head_repository={"full_name": "them/app"}), OWNER, REPO))
+        self.assertTrue(m.refusal(run_info(actor={"login": "them"}), OWNER, REPO))
+        self.assertTrue(m.refusal(run_info(triggering_actor={"login": "dependabot[bot]"}), OWNER, REPO))
+        self.assertTrue(m.refusal(run_info(event="pull_request_target"), OWNER, REPO))
+
+    # MEASURES (function): a job that reaches the runner without being the expected one never starts
+    # IF RED (3): stop the release; a hand-written `runs-on` could use the Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        if environ.get(key) != value:` -> `        if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_the_hook_starts_only_the_expected_job(self):
+        self.assertIsNone(m.hook_refusal(hook_env(), EXPECT, {}))
+        self.assertTrue(m.hook_refusal(hook_env(GITHUB_RUN_ID="8"), EXPECT, {}))
+        self.assertTrue(m.hook_refusal(hook_env(GITHUB_REPOSITORY="them/app"), EXPECT, {}))
+        self.assertTrue(m.hook_refusal(hook_env(), None, {}))
+
+    # MEASURES (function): a pull request from a fork is stopped on the Mac itself
+    # IF RED (3): stop the release; the last check on the Mac would pass a stranger's code
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `            return "pull request from a fork"` -> `            return None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_the_hook_refuses_a_fork_pull_request(self):
+        env = hook_env(GITHUB_EVENT_NAME="pull_request")
+        fork = {"pull_request": {"head": {"repo": {"full_name": "them/app"}}}}
+        ours = {"pull_request": {"head": {"repo": {"full_name": REPO}}}}
+        self.assertIsNone(m.hook_refusal(env, EXPECT, ours))
+        self.assertTrue(m.hook_refusal(env, EXPECT, fork))
+
+
+class WhatAJobMayDo(unittest.TestCase):
+    # MEASURES (function): no simulator, test run, keychain command, or sudo happens on the owner's Mac
+    # IF RED (3): stop the release; the Mac could be taken over by a simulator or lose a keychain
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        if "simulator" in text:` -> `        if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_refused_commands(self):
+        for tool, args in (("xcodebuild", ["build", "-destination", "generic/platform=iOS Simulator"]),
+                           ("xcodebuild", ["test", "-destination", "platform=macOS"]),
+                           ("xcrun", ["simctl", "list"]), ("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-path"]),
+                           ("security", ["default-keychain"]), ("sudo", ["true"])):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(m.shim(tool, args) if m.command_refusal(tool, args) else 0, 1, (tool, args))
+        self.assertIsNone(m.command_refusal("xcodebuild", ["build", "-destination", "generic/platform=iOS"]))
+
+    # MEASURES (function): a build on the Mac leaves cores free for the owner
+    # IF RED (2): hold; a build would take every core
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `return list(args) + ["-jobs", str(BUILD_JOBS)]` -> `return list(args)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_builds_are_limited(self):
+        self.assertEqual(m.limited(["build"]), ["build", "-jobs", "2"])
+        self.assertEqual(m.limited(["-version"]), ["-version"])
+
+
+class WhenTheMacIsNeeded(unittest.TestCase):
+    # MEASURES (function): no job starts on battery, short of memory or disk, or with the Mac loaded
+    # IF RED (2): hold; a job would start while the owner needs the Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    if not facts["ac"]:` -> `    if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_each_limit_holds_the_job(self):
+        fine = {"ac": True, "pressure": 2, "free_memory": 40, "free_disk": 90, "load": 6, "cpus": 8}
+        self.assertIsNone(m.unhealthy(fine))
+        for change in ({"ac": False}, {"pressure": 4}, {"free_memory": 10}, {"free_disk": 5}, {"load": 30}):
+            self.assertTrue(m.unhealthy({**fine, **change}), change)
+
+
+class Software(unittest.TestCase):
+    # MEASURES (function): runner software is installed only when GitHub's published checksums agree
+    # IF RED (3): stop the release; an altered download could run on the Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    if len(values) != 1:` -> `    if not values:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_checksums_must_agree(self):
+        def release(digest, noted):
+            return {"assets": [{"name": "r.tar.gz", "digest": "sha256:" + digest, "browser_download_url": "u"}],
+                    "body": f"<!-- BEGIN SHA osx-arm64 -->{noted}<!-- END SHA osx-arm64 -->"}
+        self.assertEqual(m.checksum_of(release("a" * 64, "a" * 64), "r.tar.gz"), ("u", "a" * 64))
+        with self.assertRaises(RuntimeError):
+            m.checksum_of(release("a" * 64, "b" * 64), "r.tar.gz")
+
+
+class Routing(unittest.TestCase):
+    workflows = ROOT / ".github/workflows"
+
+    # MEASURES (function): the shared workflow asks the Mac only for the owner's own, opted-in runs
+    # IF RED (3): stop the release; fork or outsider runs could be routed to the Mac
+    # SEEN RED: .github/workflows/reusable-apple-runner.yml: `head.repo.full_name == github.repository)` -> `head.repo.full_name != '')`
+    # SOURCE RULE: the condition is a GitHub expression that nothing here can run
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_the_router_keeps_outsiders_out(self):
+        text = " ".join((self.workflows / "reusable-apple-runner.yml").read_text().split())
+        for clause in ("inputs.local && vars.MAC_RUNNER_UNTIL != ''", "github.actor == github.repository_owner",
+                       "github.triggering_actor == github.repository_owner",
+                       "github.event.pull_request.head.repo.full_name == github.repository)"):
+            self.assertIn(clause, text)
+
+    # MEASURES (function): a workflow that opts a job in to the Mac holds no simulator, test, signing, or secret
+    # IF RED (3): stop the merge; such a job must stay on GitHub's Macs
+    # SEEN RED: .github/workflows/reusable-apple-check.yml: `CODE_SIGNING_ALLOWED=NO 2>&1` -> `CODE_SIGNING_ALLOWED=NO "${{ secrets.KEY }}" 2>&1`
+    # SOURCE RULE: the rule is about what a workflow file says
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_opted_in_workflows_need_no_simulator_or_secret(self):
+        checked = []
+        for path in self.workflows.glob("*.yml"):
+            text = path.read_text()
+            if path.name == "reusable-apple-runner.yml" or not re.search(r"^\s+local:\s", text, re.M):
+                continue
+            checked.append(path.name)
+            code = "\n".join(line for line in text.splitlines() if not line.strip().startswith(("#", "local:")))
+            for banned in ("secrets.", "Simulator", "simctl", "xcodebuild test", "security "):
+                self.assertNotIn(banned, code, path.name)
+        self.assertIn("reusable-apple-check.yml", checked)
+
+
+if __name__ == "__main__":
+    unittest.main()
