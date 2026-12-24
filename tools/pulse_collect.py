@@ -464,7 +464,7 @@ def apple_downloads(state):
     aid = need("appleAppId", "apple.appStoreId")
     vendor = os.environ.get("ASC_VENDOR_NUMBER", "").strip()
     if not vendor:
-        raise RuntimeError("set ASC_VENDOR_NUMBER (App Store Connect -> Payments and "
+        raise NotConfigured("set ASC_VENDOR_NUMBER (App Store Connect -> Payments and "
                            "Financial Reports) to read downloads")
     import gzip
     days, by_dev, by_country, by_version, skipped = [], {}, {}, {}, {}
@@ -875,7 +875,7 @@ def _bucket():
     need("playPackage", "play.package")
     b = ID.get("playBucket")
     if not b:
-        raise RuntimeError("set PLAY_REPORTS_BUCKET (Play Console -> Download reports -> "
+        raise NotConfigured("set PLAY_REPORTS_BUCKET (Play Console -> Download reports -> "
                            "Statistics -> Copy Cloud Storage URI; NOT the developer id in the URL)")
     return b
 
