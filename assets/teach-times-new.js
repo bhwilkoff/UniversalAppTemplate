@@ -84,7 +84,7 @@
     var err = root.querySelector('[data-form-error]');
     if (checked.error) {
       err.textContent = '';
-      var bad = !f.title.value.trim() ? [f.title, 'Enter a name']
+      var bad = !f.title.value.trim() ? [f.title, 'Enter what people will see']
         : /first day/.test(checked.error) ? [f.first_day, checked.error]
         : /one day/.test(checked.error) ? [form.querySelector('input[name="' + (session ? 'dates' : 'days') + '"]'), checked.error]
         : /part of the day/.test(checked.error) ? [form.querySelector('input[name="parts"]'), checked.error]

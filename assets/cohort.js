@@ -26,7 +26,6 @@
   }
   function link(href, text) { var a = el('a', null, text); a.href = href; return a; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
-  function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
   // The page could not be read: the kit's error gate, with Try again.
   function broke(error) {
     var box = $('[data-state="error"]');

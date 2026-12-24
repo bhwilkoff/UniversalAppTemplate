@@ -106,7 +106,7 @@
     if (v.charAt(0) !== '/' || v.charAt(1) === '/' || v.charAt(1) === '\\') return null;
     var u;
     try { u = new URL(v, origin); } catch (e) { return null; }
-    if (u.origin !== origin || u.pathname.slice(0, 2) === '//' || u.pathname === '/account/') return null;
+    if (u.origin !== origin || u.pathname.slice(0, 2) === '//' || /^\/account(\/|$)/.test(u.pathname)) return null;
     return u.pathname + u.search + u.hash;
   }
   var lib = {

@@ -25,7 +25,7 @@ test('the next address is a path on this site and nothing else', () => {
   const at = 'https://humanshaped.org';
   assert.equal(safeNext('/session/?c=x&s=2', at), '/session/?c=x&s=2');
   assert.equal(safeNext('/exchange/#abc', at), '/exchange/#abc');
-  for (const bad of ['//evil.example', 'https://evil.example', '/\\evil.example', '/.//evil.example', '/\t/evil.example', 'session', '/account/', '']) assert.equal(safeNext(bad, at), null, bad);
+  for (const bad of ['//evil.example', 'https://evil.example', '/\\evil.example', '/.//evil.example', '/\t/evil.example', 'session', '/account/', '/account', '/account/?sign-out', '']) assert.equal(safeNext(bad, at), null, bad);
 });
 
 test('signing in from a closed page comes back to it', T, async () => {
@@ -89,6 +89,23 @@ test('an empty form marks and shows the first field that is wrong', T, async () 
       return { invalid: a.getAttribute('aria-invalid'), onScreen: r.top >= 0 && r.bottom <= innerHeight, message: !!m && m.textContent.length > 0 }; })()`);
     assert.deepEqual(at, { invalid: 'true', onScreen: true, message: true }, path);
   }
+});
+
+test('any choice in a group clears its error, and a field asked twice names it once', T, async () => {
+  await p.go('/teach/times/new/', { scene: 'leader' });
+  const got = await p.js(`(() => {
+    const days = [...document.querySelectorAll('input[name="days"]')];
+    days.forEach((d) => { d.checked = false; });
+    UI.fieldError(days[0], 'Choose one day');
+    const shown = !!document.getElementById('error-days');
+    days[3].click();
+    const title = document.querySelector('[data-poll-form] [name="title"]');
+    UI.fieldError(title, 'Enter a name'); UI.fieldError(title, 'Enter a name');
+    const ids = title.getAttribute('aria-describedby').split(' ').filter((x) => x.startsWith('error-')).length;
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    return { shown, cleared: !document.getElementById('error-days') && !days[0].hasAttribute('aria-invalid'), ids, left: /error-/.test(title.getAttribute('aria-describedby') || '') };
+  })()`);
+  assert.deepEqual(got, { shown: true, cleared: true, ids: 1, left: false });
 });
 
 test('the Join button for an open cohort is near the top of a phone', T, async () => {

@@ -75,8 +75,10 @@ Every word on the site follows
 `../UniversalAppTemplate/docs/maintaining/WRITING.md`: Ben's voice, a
 teacher's register, real anchors only (never invent an anecdote), no em
 dashes, none of the banned words. The site's own values are the
-template's: only essential words on screen, no AI-written copy presented
-as Ben's without his review, $0 to run.
+template's: only essential words on screen, $0 to run, and no AI-written
+copy presented as Ben's unless it was drafted with his voice guide
+(`BEN.md`) and another agent checked it. Copy made that way carries no
+"Written by Claude" note (DECISIONS.md, December 24, 2026).
 
 ## How it is built
 

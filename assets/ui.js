@@ -304,9 +304,12 @@
     var p = el('p', 'ui-field-error', text);
     p.id = id;
     var box = input.closest('label') || input;
-    if (input.type === 'radio' || input.type === 'checkbox') box = input.closest('fieldset') || box;
+    // Any choice in a group answers it, not only the first one.
+    var heard = input;
+    if (input.type === 'radio' || input.type === 'checkbox') heard = box = input.closest('fieldset') || box;
     box.after(p);
-    var before = input.getAttribute('aria-describedby');
+    // A second error on the same field keeps the hint's id and not its own.
+    var before = (input.getAttribute('aria-describedby') || '').split(' ').filter(function (x) { return x && x !== id; }).join(' ');
     input.setAttribute('aria-invalid', 'true');
     input.setAttribute('aria-describedby', (before ? before + ' ' : '') + id);
     input.scrollIntoView({ block: 'center' });
@@ -315,11 +318,11 @@
       p.remove();
       input.removeAttribute('aria-invalid');
       if (before) input.setAttribute('aria-describedby', before); else input.removeAttribute('aria-describedby');
-      input.removeEventListener('input', clear);
-      input.removeEventListener('change', clear);
+      heard.removeEventListener('input', clear);
+      heard.removeEventListener('change', clear);
     }
-    input.addEventListener('input', clear);
-    input.addEventListener('change', clear);
+    heard.addEventListener('input', clear);
+    heard.addEventListener('change', clear);
   }
 
   // ---- confirm: a native dialog before something hard to undo -----------

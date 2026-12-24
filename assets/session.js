@@ -19,7 +19,6 @@
   function $(s) { return root.querySelector(s); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
-  function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
   // The page could not be read: the kit's error gate, with Try again.
   function broke(error) {
     var box = $('[data-state="error"]');
