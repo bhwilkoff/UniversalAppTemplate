@@ -20,7 +20,7 @@ with open(home / "log", "a") as log:
     log.write(json.dumps(args) + "\n")
 bare = home / "remote.git"
 if args[:3] == ["api", "-i", "user"]:
-    print("HTTP/2.0 200 OK\nX-Oauth-Scopes: repo, workflow\n\n" + json.dumps({"login": "someone"}))
+    print("HTTP/2.0 200 OK\nX-Oauth-Scopes: repo, workflow\n\n" + json.dumps({"login": "someone", "id": 4242}))
 elif args[:2] == ["repo", "list"]:
     row = lambda n, private: {"nameWithOwner": "someone/" + n, "isPrivate": private, "isArchived": False,
                               "isFork": False, "defaultBranchRef": {"name": "main"}, "description": ""}
@@ -177,11 +177,49 @@ class NewFleet(unittest.TestCase):
 
     # MEASURES (feature): a commit that cannot be made leaves nothing behind on GitHub
     # IF RED (2): fix before merging; the person is left with an empty repository
-    # SEEN RED: fleet-plugin/kit/new_fleet.py: `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder)` -> `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder, check=False)`
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder, env=author())` -> `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder, env=author(), check=False)`
     def test_a_failed_commit_creates_nothing(self):
-        self.env["GIT_COMMITTER_NAME"] = ""
+        self.env.update(GIT_CONFIG_COUNT="3", GIT_CONFIG_KEY_1="commit.gpgsign", GIT_CONFIG_VALUE_1="true",
+                        GIT_CONFIG_KEY_2="gpg.program", GIT_CONFIG_VALUE_2="false")
         r = self.fleet(*self.APPS, "--yes")
         self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.changes(), [])
+        self.assertFalse(self.folder.exists())
+
+    # MEASURES (feature): the public first commit carries the GitHub account, never this machine's git name or address
+    # IF RED (3): stop the release; a person's private address, or their computer's name, would be published
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder, env=author())` -> `run(["git", "commit", "-q", "-m", "My fleet"], cwd=folder)`
+    def test_the_public_commit_is_made_as_the_github_account(self):
+        self.env.update(GIT_AUTHOR_NAME="Real Name", GIT_AUTHOR_EMAIL="private@home.example",
+                        GIT_COMMITTER_NAME="Real Name", GIT_COMMITTER_EMAIL="me@my-laptop.local")
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        who = subprocess.run(["git", "-C", str(self.gh / "remote.git"), "log", "--format=%an <%ae> %cn <%ce>", "main"],
+                             capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual(who, ["someone <4242+someone@users.noreply.github.com> "
+                               "someone <4242+someone@users.noreply.github.com>"])
+
+    # MEASURES (feature): before the yes, the person is told what changes on their own machine and that their time zone is published
+    # IF RED (2): hold the merge; skills would be installed and the brief repointed with no one told
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `    print(ON_THIS_MACHINE.format(` -> `    str(ON_THIS_MACHINE.format(`
+    # EXPECTS: docs/FLEET.md "says what will be public, and makes nothing until you say yes"
+    def test_the_plan_says_what_changes_on_this_machine(self):
+        r = self.fleet(*self.APPS)
+        self.assertIn("time zone", r.stdout, r.stdout + r.stderr)
+        self.assertIn("session brief will read that checkout", r.stdout)
+        for skill in json.loads((KIT / "plugins.json").read_text())["core"]:
+            self.assertIn(skill, r.stdout)
+
+    # MEASURES (feature): machine settings that cannot be read stop the work before a public repository exists
+    # IF RED (2): fix before merging; the person is left with a public repository, no page data, and a Python error
+    # SEEN RED: fleet-plugin/kit/new_fleet.py: `_ = machine_config()` -> `_ = None`
+    def test_unreadable_machine_settings_stop_it_before_anything_is_made(self):
+        self.state.mkdir()
+        (self.state / "config.json").write_text("{broken")
+        r = self.fleet(*self.APPS, "--yes")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("cannot be read", r.stdout)
+        self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(self.changes(), [])
         self.assertFalse(self.folder.exists())
 
