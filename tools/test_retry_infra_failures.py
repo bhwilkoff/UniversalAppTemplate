@@ -35,7 +35,7 @@ def run(**over):
     return {**base, **over}
 
 
-def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slept=None):
+def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slept=None, pulls=()):
     """Run the sweep; return (exit code, what was re-run, what was printed)."""
     posted, looks = [], []
 
@@ -57,6 +57,8 @@ def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slep
         if "?status=success" in path:   # passed: (branch, run) pairs
             return {"workflow_runs": [r for b, r in passed
                                       if "&branch=" not in path or path.endswith(f"&branch={b}")]}
+        if "/pulls?" in path:
+            return [{"state": s} for s in pulls]
         if "?branch=" in path:
             return {"workflow_runs": [failed, *newer]}
         return {"workflow_runs": []}
@@ -180,6 +182,14 @@ class Sweep(unittest.TestCase):
         same = [("main", run(id=4, created_at=ago(60)))]
         self.assertEqual(len(sweep(run(), NEVER, passed=other)[1]), 1)
         self.assertEqual(sweep(run(), NEVER, passed=same)[1], [])
+
+    # MEASURES (function): a merged pull request's dropped build is not re-run into a missing branch
+    # IF RED (2): fix the closed check; every such merge would add a red run nobody can fix
+    # SEEN RED: tools/retry_infra_failures.py: `return bool(pulls) and all(p.get("state") == "closed" for p in pulls)` -> `return False`
+    def test_a_closed_pull_request_is_left_alone(self):
+        pr = run(event="pull_request", head_branch="fix/x")
+        self.assertEqual(sweep(pr, NEVER, pulls=["closed"])[1], [])
+        self.assertEqual(len(sweep(pr, NEVER, pulls=["open"])[1]), 1)
 
 
 if __name__ == "__main__":
