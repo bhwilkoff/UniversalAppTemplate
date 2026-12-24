@@ -19,7 +19,7 @@ ALLOWED carries its reason.
 
     python3 tools/test_us_english.py
 """
-import re, sys, pathlib
+import re, sys, pathlib, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -68,13 +68,35 @@ ALLOWED = [
 ]
 
 STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
-COMMENT_START = ("//", "///", "*", "'", "<!--", "#")
+COMMENT_START = ("//", "///", "*", "<!--", "#")
+# A script is read whole: it has three quotes, and a template literal spans
+# lines. Comments and regex literals are matched only so that a quote inside
+# one does not open a string.
+JS_TOKEN = re.compile(
+    r"""(?P<skip>//[^\n]*|/\*.*?\*/|(?:(?<=[(,=:\[!&|?{};])|(?<=return))[ \t]*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)"""
+    r"""|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`""", re.S)
+
+
+def script_literals(src):
+    lines = src.split("\n")
+    for m in JS_TOKEN.finditer(src):
+        if m.group("skip"):
+            continue
+        first = src.count("\n", 0, m.start()) + 1
+        for i, part in enumerate(m.group(0).split("\n"), first):
+            yield i, part, lines[i - 1]
 
 
 def literals(path):
-    for i, line in enumerate(path.read_text(errors="ignore").split("\n"), 1):
+    src = path.read_text(errors="ignore")
+    if path.suffix == ".js":
+        yield from script_literals(src)
+        return
+    # In BrightScript an apostrophe starts a comment.
+    comment = COMMENT_START + ("'",) if path.suffix == ".brs" else COMMENT_START
+    for i, line in enumerate(src.split("\n"), 1):
         st = line.lstrip()
-        if st.startswith(COMMENT_START):
+        if st.startswith(comment):
             continue
         if path.suffix in (".html", ".xml"):
             # Prose in markup is the text between tags, not a quoted literal.
@@ -113,6 +135,17 @@ def main():
     probe = "the programme is a colour behaviour"
     if len(WORD.findall(probe)) != 3:
         print("FAIL: control — the matcher does not find known British spellings.")
+        return 1
+    planted = ("// don't read the colour\n"
+               "a('the colour'); b(\"a behaviour\"); s.replace(/'/g, '')\n"
+               "c(`one\n${x} programme`)  // a theatre")
+    with tempfile.TemporaryDirectory() as tmp:
+        script = pathlib.Path(tmp, "planted.js")
+        script.write_text(planted)
+        read = [(i, w) for i, text, _ in literals(script) for w in WORD.findall(text)]
+    if read != [(2, "colour"), (2, "behaviour"), (4, "programme")]:
+        print(f"FAIL: control — a script's strings in all three quotes, and only "
+              f"its strings, must be read: {read}")
         return 1
     print(f"  ok   control — {checked} strings examined; the matcher finds "
           f"{len(WORD.findall(probe))} of 3 planted spellings")
