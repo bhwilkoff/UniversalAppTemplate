@@ -295,8 +295,11 @@ def shim(tool, args):
 
 def hook():
     event = read_json(os.environ.get("GITHUB_EVENT_PATH", ""), {})
-    why = hook_refusal(os.environ, read_json(EXPECT, None), event)
+    expect = read_json(EXPECT, None)
     run_id = os.environ.get("GITHUB_RUN_ID", "")
+    if expect and expect.get("hosted") and run_id.isdigit() and int(run_id) not in expect.get("run_ids", []):
+        expect = ask_about(int(run_id)) or expect    # queued since the last look
+    why = hook_refusal(os.environ, expect, event)
     write_json(ASSIGNED, {"refused" if why else "run_id": int(run_id) if run_id.isdigit() else None, "why": why})
     if why:
         # A failed hook still lets `if: always()` steps run, so the runner itself is stopped.
@@ -306,6 +309,17 @@ def hook():
     print("mac-runner: this job is the one it expected")
     use_local_tool_cache(JOB / "_work" / "_actions", ROOT / "tools")
     return 0
+
+
+def ask_about(run_id, seconds=30):
+    """Ask the daemon, which can reach GitHub, to judge a run it has not seen yet."""
+    write_json(ASSIGNED, {"asking": run_id})
+    for _ in range(seconds):
+        expect = read_json(EXPECT, None)
+        if expect and run_id in expect.get("judged", []):
+            return expect
+        time.sleep(1)
+    return None
 
 
 def use_local_tool_cache(actions, tools):
@@ -586,6 +600,8 @@ def rerun_refused(github):
     Only the owner's own; five tries, then it is reported and dropped."""
     owed = read_json(REFUSED, {})
     for run_id, entry in list(owed.items()):
+        if isinstance(entry, str):                    # written by an earlier version
+            entry = [entry, read_json(CONFIG, {}).get("owner"), 0]
         repo, owner, tries = entry
         path = f"/repos/{repo}/actions/runs/{run_id}"
         try:
@@ -648,7 +664,8 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
     JOB.mkdir(parents=True)
     with tarfile.open(archive) as tar:
         tar.extractall(JOB, filter="tar")
-    write_json(EXPECT, {"repo": repo, "run_ids": allowed, "owner": owner})
+    expect = {"repo": repo, "run_ids": allowed, "owner": owner, "hosted": hosted, "judged": []}
+    write_json(EXPECT, expect)
     write_json(CLAIMED, {**read_json(CLAIMED, {}), str(info["id"]): repo})
     jit = github("POST", f"/repos/{repo}/actions/runners/generate-jitconfig",
                  {"name": PREFIX + secrets.token_hex(4), "runner_group_id": 1, "labels": [label], "work_folder": "_work"})
@@ -690,9 +707,19 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
                 try:
                     more = takeable(github, repo, label, owner, read_json(CONFIG, {}))[0]
                     allowed = sorted(set(allowed) | set(more))
-                    write_json(EXPECT, {"repo": repo, "run_ids": allowed, "owner": owner})
+                    write_json(EXPECT, {**expect, "run_ids": allowed})
                 except (RuntimeError, OSError) as error:       # a job may have just started
                     say("could not look again:", error)
+            asking = read_json(ASSIGNED, {}).get("asking")
+            if asking and asking not in expect["judged"]:
+                try:
+                    asked_run = github("GET", f"/repos/{repo}/actions/runs/{asking}", missing={})
+                    if asked_run and not not_taken(github, repo, asked_run, owner, read_json(CONFIG, {})):
+                        allowed = sorted({*allowed, asking})
+                except (RuntimeError, OSError) as error:
+                    say("could not judge run", asking, error)
+                expect["judged"].append(asking)
+                write_json(EXPECT, {**expect, "run_ids": allowed})
             came = read_json(ASSIGNED, {}).get("run_id")
             if came and came != run_id:
                 claimed = read_json(CLAIMED, {})
