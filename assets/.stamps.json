@@ -8,12 +8,12 @@
     "stamp": "20261214a"
   },
   "assets/addon-lib.js": {
-    "hash": "12ae87be329e",
-    "stamp": "2026122456lu"
+    "hash": "df7653cc068c",
+    "stamp": "202612241q03"
   },
   "assets/addon-stage.js": {
-    "hash": "6bd856f09a91",
-    "stamp": "20261224tx8f"
+    "hash": "31a26f2531dc",
+    "stamp": "20261224drs9"
   },
   "assets/addon.js": {
     "hash": "c33d35271686",
@@ -280,8 +280,8 @@
     "stamp": "20261224s2gq"
   },
   "assets/heft.js": {
-    "hash": "a4b158c147fb",
-    "stamp": "2026122419p2"
+    "hash": "f1414135559f",
+    "stamp": "202612241uxt"
   },
   "assets/home.js": {
     "hash": "d3b393528d9b",
@@ -352,8 +352,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "4127501f777e",
-    "stamp": "20261224i2st"
+    "hash": "494eaede83cd",
+    "stamp": "20261224kc8v"
   },
   "assets/panel-controls.js": {
     "hash": "91adf3b361b1",
@@ -368,8 +368,8 @@
     "stamp": "20261214wclt"
   },
   "assets/part-card-lib.js": {
-    "hash": "d2e5e7fc43dd",
-    "stamp": "202612241mil"
+    "hash": "afb2e3a94b16",
+    "stamp": "202612241cr0"
   },
   "assets/part-card.js": {
     "hash": "96d38c3de857",
@@ -492,8 +492,8 @@
     "stamp": "20261224dr9a"
   },
   "assets/room-moves-lib.js": {
-    "hash": "e43fdd306b8f",
-    "stamp": "20261212m1"
+    "hash": "1cab3fb34c9e",
+    "stamp": "202612247yd6"
   },
   "assets/room-page.js": {
     "hash": "98a692a1ca41",
@@ -628,8 +628,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "227c078df8da",
-    "stamp": "202612249kge"
+    "hash": "0ccf88501503",
+    "stamp": "202612243jyn"
   },
   "assets/site.js": {
     "hash": "9e13872514b3",
@@ -650,6 +650,14 @@
   "assets/slides-lib.js": {
     "hash": "a19d9160ac96",
     "stamp": "20261209h6"
+  },
+  "assets/stones-lib.js": {
+    "hash": "0186325daa53",
+    "stamp": "1"
+  },
+  "assets/stones.js": {
+    "hash": "254cc3a31f81",
+    "stamp": "1"
   },
   "assets/submit-lib.js": {
     "hash": "5eb2f4515270",

@@ -79,6 +79,7 @@
       else if (editing && (o.shown || o.after) && !full) out = 'All placed.';
       else if (editing) out = full ? 'All of yours are placed. Take one back to move it.' : gathered > 1 ? people(gathered) + ' have placed theirs. They all fall when your leader shows them.' : 'All placed. They fall with everyone’s when your leader shows them.';
       else out = gathered ? people(gathered) + (gathered === 1 ? ' has' : ' have') + ' placed their stones.' : 'Nobody has placed a stone yet.';
+      if (!rows && per > 1) out += ' Each one drawn is ' + stones(per) + '.';
       says.textContent = out;
     }
     function redraw(how) {
@@ -230,6 +231,8 @@
       pips.setAttribute('role', 'img');
       var less = press('stones-step', '−', function () { move(i, -1); }), more = press('stones-step', '+', function () { move(i, 1); });
       less.setAttribute('aria-label', 'Take one back from ' + name); more.setAttribute('aria-label', 'Put one on ' + name);
+      // The panel draws this again as others answer; the key stays where it was.
+      less.setAttribute('data-keep-focus', 'stones-less-' + i); more.setAttribute('data-keep-focus', 'stones-more-' + i);
       row.append(less, pips, more); li.append(el('span', 'stones-name', name), row); ul.appendChild(li);
       return { less: less, more: more, pips: pips };
     });

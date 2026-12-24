@@ -2403,7 +2403,8 @@
       // The bar's Close the question is the question's Close, so the card has
       // none of its own; a closed question offers Ask it again (rule 6; H7).
       var acts = kind === 'question' && q && !q.open
-        ? (q.kind !== 'sort' ? [{ id: 'again', label: 'Ask it again' }] : [])
+        // Dots, marks, and stones stay hidden through a close, so they can still be shown.
+        ? (['dot', 'mark', 'spend'].indexOf(q.kind) >= 0 && !q.reveal ? [{ id: 'reveal', label: 'Reveal answers' }] : []).concat(q.kind !== 'sort' ? [{ id: 'again', label: 'Ask it again' }] : [])
         : kind !== (SHOW_KIND[room.show] || null) ? [] : K.actions(kind, st).filter(function (a) { return !(kind === 'question' && a.id === 'close'); });
       // In a room in person, a question asked can go round again: the same
       // question as round two, with round one's answers kept.

@@ -72,6 +72,22 @@ test('a stage knows how many are waiting before the answers show, and where they
   assert.deepEqual(stage({ show_tally: true, rerun_of: 'f' }).count.before, [10, 0, 0], 'placed again, the first time stays as a line');
 });
 
+test('closed before the leader shows them, the gate stays shut: nothing told is not none placed', () => {
+  const closed = (kind, results) => A.readStageMessage(A.stageMessage(A.stageView({ onStage: { kind: 'check', id: 'k', results: true }, answerable: true, mineOf: () => null, gatheredOf: () => 3, results: { k: results }, checks: [{ id: 'k', state: 'closed', ...kind }] })));
+  const W = { kind: 'weigh', prompt: 'Does it stay?', choices: ['Keep it', 'Leave it out', 'It is fun', 'It costs a day'], points: 2 };
+  for (const told of [null, { total: 3 }]) {
+    const v = closed(Q, told);
+    assert.equal(v.count, null, 'no row of zeros'); assert.equal(v.gathered, 3);
+    assert.equal(closed(W, told).count, null, 'and no empty balance');
+  }
+  assert.deepEqual(closed(Q, { total: 1, stones: [[1, 5], [0, 0], [0, 0]] }).count.stones[0], [1, 5], 'the leader, who may read them, still does');
+});
+
+test('a second time in person, each person can read where they put theirs the first time', () => {
+  const RM = require('../../assets/room-moves-lib.js');
+  assert.equal(RM.answerText(Q, { spent: [2, 0, 3] }), Q.choices[0] + ' 2, ' + Q.choices[2] + ' 3');
+});
+
 test('in a room in person, stones can be placed again after talking, and the stage keeps the first time', () => {
   const room = started(), opts = { inperson: true };
   RL.apply(room, who('h'), { t: 'ask', ...Q }, 1, opts);

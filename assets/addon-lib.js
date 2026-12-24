@@ -441,8 +441,10 @@
         // results once their answer is in, before the leader shows everyone.
         if (k.see_after) view.seeAfter = true;
         var sees = L ? L.seesResults(k, view.mine, showing, !!(state.changingOf && state.changingOf(k))) : (k.show_tally || showing) && kind !== 'short';
+        var summary = (state.results || {})[k.id];
+        // Closed before the leader showed it: nothing was handed over, and nothing is not the same as none.
+        if (!summary && !state.tallies || kind === 'spend' && !(summary && summary.stones) || kind === 'weigh' && !(summary && summary.weights)) sees = false;
         if (sees && kind !== 'short' && L) {
-          var summary = (state.results || {})[k.id];
           if (!summary && state.tallies) {
             var t = L.tally(k, state.tallies[k.id] || []);
             summary = { total: t.total, counts: t.rows.map(function (r) { return r.count; }) };
@@ -733,6 +735,7 @@
           if (Array.isArray(v.count.before) && v.count.before.length === choices.length) count.before = v.count.before.map(function (x) { return Math.max(0, Math.floor(Number(x) || 0)); });
         }
         if (v.count.early === true) count.early = true;
+        if (v.kind === 'spend' && !Array.isArray(v.count.stones)) count = null;
       }
       var cv = { mode: 'check', id: typeof v.id === 'string' ? cut(v.id, 40) : null, answerable: v.answerable === true, mine: mineOf(v.mine), part: part, kind: kinds.indexOf(v.kind) >= 0 ? v.kind : 'choice', prompt: cut(v.prompt, 500), choices: choices, count: count };
       if (v.rerun === true) cv.rerun = true;

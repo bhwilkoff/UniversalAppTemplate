@@ -68,7 +68,8 @@
     st = st || {};
     if (kind === 'question' || kind === 'writing') {
       if (!st.asked) return [{ id: 'open', label: 'Open the question' }];
-      if (!st.open) return [{ id: 'reopen', label: 'Open it again' }];
+      // Closed before it was shown, it can still be shown.
+      if (!st.open) return [{ id: 'reopen', label: 'Open it again' }].concat(st.revealed === false && !st.short && kind === 'question' ? [{ id: 'reveal', label: 'Reveal answers' }] : []);
       var out = [];
       if (!st.short && kind === 'question') out.push({ id: 'reveal', label: st.revealed ? 'Hide answers' : 'Reveal answers' });
       out.push({ id: 'close', label: 'Close' });

@@ -820,7 +820,7 @@
   // go where they put them, everyone's gather above a closed gate, and when the
   // answers show the gate opens and all of them fall. One scene from start to
   // end, so what falls is what was waiting.
-  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null;
+  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null, stonesSent = '';
   function drawStones(v) {
     var box = $('[data-stones-stage]');
     if (!box) return;
@@ -834,6 +834,9 @@
     var mine = v.mine && v.mine.spent ? v.mine.spent : [];
     // Stones partly placed are not an answer yet, so they stay here until they are.
     function count(m) { return m.reduce(function (a, b) { return a + b; }, 0); }
+    // Sent from the panel since: that is the answer now.
+    var saidNow = JSON.stringify(mine);
+    if (stonesPending && saidNow !== stonesPending.over && saidNow !== stonesPending.sent && count(mine) === v.each) stonesPending = null;
     if (stonesPending && stonesPending.id === v.id && (count(stonesPending.mine) < v.each || Date.now() - stonesPending.at < 6000) && JSON.stringify(mine) !== JSON.stringify(stonesPending.mine)) mine = stonesPending.mine; else stonesPending = null;
     // Someone with stones still to place keeps them until their hand rests; with none left there is nothing to wait for.
     var hand = stonesApi && stonesApi.held() ? Date.now() : stonesApi && !stonesApi.left() ? 0 : stonesHand;
@@ -855,9 +858,9 @@
       places: v.choices, each: v.each, editing: !!v.answerable, enter: v.gathered > 0 || together,
       onChange: function (m) {
         stonesHand = Date.now(); stonesTold = null;
-        stonesPending = { id: v.id, mine: m, at: Date.now() };
+        stonesPending = { id: v.id, mine: m, at: Date.now(), over: JSON.stringify(stonesSeen.mine && stonesSeen.mine.spent || []), sent: stonesSent };
         clearTimeout(stonesTimer);
-        if (count(m) === v.each) stonesTimer = setTimeout(function () { act({ a: 'answer', id: v.id, spent: m }); }, 500);
+        if (count(m) === v.each) stonesTimer = setTimeout(function () { stonesSent = JSON.stringify(m); act({ a: 'answer', id: v.id, spent: m }); }, 500);
       }
     }));
     box.replaceChildren(stonesApi.el, stonesButton);
